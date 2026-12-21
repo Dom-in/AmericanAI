@@ -1,4 +1,6 @@
 export default {
+  ownPlanApp: "{app} (your subscription)",
+  apiKeyApp: "{app} (API key)",
   title: "AI apps on this PC",
   description: "AI apps such as Claude Code that your employees can work through. You sign in to the app yourself, or use a key you stored.",
   checkAgain: "Check again",
@@ -59,4 +61,6 @@ export default {
   usageSeen: "reported {when}",
   companyStays: "Your company's rules were already changed and could not be changed back: {reason}",
   quotaNotReported: "Not available: this app has not reported its usage during a run yet. AmericanAI shows only what the app itself reports and never estimates.",
+  oneAccount: "One account at a time: the maker of this app describes no way for other programs to keep several apart.",
+  manageAccount: "Manage this account",
 };

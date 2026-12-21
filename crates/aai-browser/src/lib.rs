@@ -15,7 +15,8 @@ mod document;
 mod error;
 mod extract;
 mod fetch;
-pub mod injection;
+/// The shared detector ([`aai_security::injection`]), under its old name.
+pub use aai_security::injection;
 mod provenance;
 mod ratelimit;
 pub mod robots;

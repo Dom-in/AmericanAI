@@ -95,6 +95,8 @@ export default {
   "access.open_endpoint.note": "Adres używany bez klucza. O tym, czy coś kosztuje, decyduje ten, kto go prowadzi.",
   "access.local_server.label": "Na tym komputerze",
   "access.local_server.note": "Działa na tym komputerze. Żadna opłata za wiadomość nie jest zapisywana.",
+  "access.paired_computer.label": "Na innym twoim komputerze",
+  "access.paired_computer.note": "Działa na twoim sprzęcie. Żadna opłata za wiadomość nie jest zapisywana.",
   "access.demo.label": "Tryb próbny (bez AI)",
   "access.demo.note": "Wbudowany, do wypróbowania aplikacji. Odpowiada gotowym tekstem i z nikim się nie łączy.",
   "limitSource.configured_monthly_budget": "Miesięczny budżet ustawiony przez ciebie",

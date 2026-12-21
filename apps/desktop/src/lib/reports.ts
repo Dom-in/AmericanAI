@@ -1,6 +1,6 @@
 /** Reports presentation: kinds, periods and how each recorded value is shown. No JSX. */
 import type { Cell, RangePreset, ReportKind } from "./api-reports";
-import { UNKNOWN, formatDateTime, formatInt, formatUsd, humanize } from "./format";
+import { UNKNOWN, fixed, formatDateTime, formatInt, formatUsd, humanize } from "./format";
 import { t, formatNumber, localizeTable, localizeFields } from "@/lib/i18n";
 import { columnText } from "./reportText";
 
@@ -31,7 +31,7 @@ export function formatSeconds(seconds: number): string {
   if (d > 0) return `${d}d ${h}h`;
   if (h > 0) return `${h}h ${m}m`;
   if (m > 0) return `${m}m ${s}s`;
-  return seconds < 10 ? `${seconds.toFixed(1)}s` : `${s}s`;
+  return seconds < 10 ? `${fixed(seconds, 1)}s` : `${s}s`;
 }
 
 /** A recorded value as text. Unknown is the word "unknown", never zero or blank. */

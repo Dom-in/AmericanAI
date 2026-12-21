@@ -495,6 +495,7 @@ async fn new_commits_of_a_connected_repository_start_work() {
     let repo = ConnectedRepo {
         id: RepositoryId::new(),
         account_id: Some(account.id),
+        company_id: Some(w.company),
         project_id: None,
         owner: "acme".into(),
         name: "widgets".into(),

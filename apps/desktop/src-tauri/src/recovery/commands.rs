@@ -184,7 +184,7 @@ fn file_error(what: &str, e: &std::io::Error) -> ApiError {
 }
 
 #[cfg(windows)]
-fn show_folder(folder: &Path) -> ApiResult<()> {
+pub(crate) fn show_folder(folder: &Path) -> ApiResult<()> {
     let root = std::env::var_os("SystemRoot")
         .ok_or_else(|| CoreError::Internal("SystemRoot is not set".into()))?;
     // Explorer's exit code says nothing useful, so only a failure to start it is reported.
@@ -196,7 +196,7 @@ fn show_folder(folder: &Path) -> ApiResult<()> {
 }
 
 #[cfg(not(windows))]
-fn show_folder(folder: &Path) -> ApiResult<()> {
+pub(crate) fn show_folder(folder: &Path) -> ApiResult<()> {
     Err(CoreError::Invalid(format!(
         "opening a folder is only supported on Windows; open {} yourself",
         folder.display()

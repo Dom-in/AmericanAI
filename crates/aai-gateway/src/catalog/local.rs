@@ -1,4 +1,4 @@
-//! Servers on the owner's machine, plus Custom and Mock.
+//! Servers on the owner's machine, plus Custom, Mock and a paired computer.
 //! Facts: docs/integrations/providers/<slug>.md and LOCAL_DETECTION.md.
 
 use super::{ChatFeatures, Discovery, KeyTest, Protocol, ProviderDescriptor, ProviderKind};
@@ -72,6 +72,23 @@ pub(super) fn descriptor(k: ProviderKind) -> Option<ProviderDescriptor> {
                 "Custom (OpenAI-compatible)",
                 "https://example.invalid",
                 "Any endpoint implementing the OpenAI Chat Completions API.",
+            )
+        },
+        PairedDevice => D {
+            protocol: Protocol::PairedDevice,
+            default_base_url: None,
+            discovery: Discovery::Native,
+            key_test: KeyTest::ModelsList,
+            adapter_ready: false,
+            chat: ChatFeatures {
+                streaming: false,
+                ..ChatFeatures::FULL
+            },
+            ..D::local(
+                k,
+                "Paired computer",
+                "http://localhost",
+                "Another computer of yours. Pair it on the Bridge Network page.",
             )
         },
         Mock => D {

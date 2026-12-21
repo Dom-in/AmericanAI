@@ -13,6 +13,7 @@ use aai_org::{
 use common::{Harness, ids, new_employee, profile};
 
 mod chart;
+mod comeback;
 mod companies;
 mod concurrency;
 mod departments;

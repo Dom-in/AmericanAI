@@ -516,3 +516,66 @@ async fn work_for_a_connected_repository_starts_only_from_a_branch_or_a_commit()
     }
     assert!(f.manager.list(&f.root).await.unwrap().is_empty());
 }
+
+#[tokio::test]
+async fn a_cleaned_up_folder_comes_back_only_for_its_own_task() {
+    let f = fixture().await;
+    let mut ask = request(&f.root, "Ada Lovelace", "Add parser");
+    ask.branch = Some("work/parser".into());
+    let w = f.manager.create(ask.clone()).await.unwrap();
+    let commit = commit_file(&f, &w, "parser.rs", "fn parse() {}\n", "Ada").await;
+    f.manager.clean_up(w.id).await.unwrap();
+    assert!(!w.path.exists());
+    assert_eq!(f.repo.rev_parse("work/parser").await.unwrap(), commit);
+
+    // Another task does not get someone else's branch.
+    let mut other = request(&f.root, "Bob", "Other");
+    other.branch = Some("work/parser".into());
+    assert!(matches!(
+        f.manager.create(other).await,
+        Err(GitError::Conflict(_))
+    ));
+
+    let back = f.manager.create(ask).await.unwrap();
+    assert_eq!((back.id, &back.path), (w.id, &w.path));
+    assert_eq!(back.base_commit, w.base_commit);
+    assert_eq!(f.manager.changed_paths(&back).await.unwrap(), ["parser.rs"]);
+}
+
+/// Windows refuses to move a folder with a file open in it: all or nothing.
+#[cfg(windows)]
+#[tokio::test]
+async fn a_folder_in_use_is_not_deleted_halfway() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let f = fixture().await;
+    let w = f
+        .manager
+        .create(request(&f.root, "Ada Lovelace", "Add parser"))
+        .await
+        .unwrap();
+    std::fs::write(w.path.join("a.txt"), "a").unwrap();
+    std::fs::create_dir(w.path.join("z")).unwrap();
+    std::fs::write(w.path.join("z/open.log"), "z").unwrap();
+    let open = std::fs::OpenOptions::new()
+        .read(true)
+        .share_mode(0)
+        .open(w.path.join("z/open.log"))
+        .unwrap();
+    let err = f.manager.clean_up(w.id).await.unwrap_err();
+    assert!(matches!(err, GitError::Conflict(_)), "{err:?}");
+    assert!(w.path.join("a.txt").is_file(), "nothing was deleted");
+
+    drop(open);
+    f.manager.clean_up(w.id).await.unwrap();
+    assert!(!w.path.exists());
+    let left: Vec<_> = w
+        .path
+        .ancestors()
+        .skip(1)
+        .take(3)
+        .flat_map(|p| std::fs::read_dir(p).unwrap())
+        .map(|e| e.unwrap().file_name())
+        .filter(|n| n.to_string_lossy().starts_with(".removing-"))
+        .collect();
+    assert!(left.is_empty(), "{left:?}");
+}

@@ -221,9 +221,10 @@ impl AppCore {
             return Err(CheckProblem::NotAllowed.because("they have no access to repositories"));
         }
         let repo = self
-            .company_repos(who.company)
+            .git
+            .list_company_repositories(who.company)
             .await
-            .map_err(other)?
+            .map_err(|e| other(e.into()))?
             .into_iter()
             .find(|r| r.id == id)
             .ok_or_else(gone)?;

@@ -182,7 +182,7 @@ impl ExternalAgentRunner {
         let Some(_slot) = self.take_slot(spec)? else {
             return Ok(RunOutcome::Busy {
                 reason: format!(
-                    "{} is already running {} task(s) on this login; the cap is {}",
+                    "{} is already running {} task(s) (counted over all accounts of the same app); the cap is {}",
                     spec.display_name, spec.max_concurrent_runs, spec.max_concurrent_runs
                 ),
             });
@@ -326,7 +326,7 @@ impl ExternalAgentRunner {
             program: exe,
             args,
             cwd: req.worktree.path().to_path_buf(),
-            env: build_env(spec, &move |n| env_source(n), key.as_deref()),
+            env: build_env(spec, &move |n| env_source(n), key.as_deref())?,
             stdin,
             timeout: Duration::from_secs(spec.timeout_secs),
             max_stdout_bytes: usize::try_from(spec.max_output_bytes).unwrap_or(usize::MAX),

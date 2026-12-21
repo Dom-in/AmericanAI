@@ -59,6 +59,7 @@ export function RestartDialog() {
       version={version}
       canInstall={state.canInstall}
       installing={state.phase.kind === "installing"}
+      unconfirmed={state.unconfirmed}
       working={working}
       generating={generating}
       pausing={pause.isPending}
@@ -68,6 +69,7 @@ export function RestartDialog() {
       onWait={() => updateActions.waitForWork(true)}
       onPause={busy && (companies.data?.length ?? 0) > 0 ? () => void pauseAndWait() : null}
       onRestart={() => void updateActions.install()}
+      onInstallAnyway={() => void updateActions.install(true)}
     />
   );
 }
@@ -77,6 +79,8 @@ export interface RestartDialogViewProps {
   version: string;
   canInstall: boolean;
   installing: boolean;
+  /** The release could not be asked again: say so, and let the owner decide. */
+  unconfirmed: boolean;
   working: number;
   generating: number;
   pausing: boolean;
@@ -86,6 +90,7 @@ export interface RestartDialogViewProps {
   onWait: () => void;
   onPause: (() => void) | null;
   onRestart: () => void;
+  onInstallAnyway: () => void;
 }
 
 /** Pure, so both cases can be rendered without a backend. */
@@ -94,17 +99,28 @@ export function RestartDialogView(p: RestartDialogViewProps) {
   return (
     <Dialog
       open={p.open}
-      onClose={p.onClose}
-      title={busy ? t("updateBar.busyTitle") : t("updates.restartTitle")}
+      // The last check takes a few seconds and then installs: closing meanwhile would look like "no".
+      onClose={p.installing ? () => undefined : p.onClose}
+      title={p.unconfirmed ? t("updateBar.unconfirmedTitle") : busy ? t("updateBar.busyTitle") : t("updates.restartTitle")}
       size={busy ? "md" : "sm"}
       footer={
-        busy ? (
+        p.unconfirmed ? (
           <>
-            <Button variant="ghost" onClick={p.onWait} data-autofocus>
+            <Button variant="ghost" onClick={p.onClose} data-autofocus>
+              {t("common.cancel")}
+            </Button>
+            <Button onClick={p.onRestart}>{t("updateBar.checkAgain")}</Button>
+            <Button variant="danger" onClick={p.onInstallAnyway}>
+              {t("updateBar.installAnyway")}
+            </Button>
+          </>
+        ) : busy ? (
+          <>
+            <Button variant="ghost" onClick={p.onWait} disabled={p.installing} data-autofocus>
               {t("updateBar.wait")}
             </Button>
             {p.onPause && (
-              <Button onClick={p.onPause} busy={p.pausing}>
+              <Button onClick={p.onPause} busy={p.pausing} disabled={p.installing}>
                 {t("updateBar.pauseAndWait")}
               </Button>
             )}
@@ -114,7 +130,7 @@ export function RestartDialogView(p: RestartDialogViewProps) {
           </>
         ) : (
           <>
-            <Button variant="ghost" onClick={p.onClose} data-autofocus>
+            <Button variant="ghost" onClick={p.onClose} disabled={p.installing} data-autofocus>
               {t("common.cancel")}
             </Button>
             <Button variant="primary" onClick={p.onRestart} busy={p.installing} disabled={!p.canInstall}>
@@ -125,6 +141,7 @@ export function RestartDialogView(p: RestartDialogViewProps) {
       }
     >
       <div className="confirm-body">
+        {p.unconfirmed && <p>{t("updateBar.unconfirmedBody", { version: p.version })}</p>}
         {busy && (
           <>
             <p>

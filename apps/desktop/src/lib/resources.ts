@@ -3,7 +3,7 @@ import type { Tone } from "@/components/ui";
 import { t, tr } from "@/lib/i18n";
 import type { AccessKind, AccountResource, FallbackEntry, LimitBar, PreviewStep } from "./api-resources";
 
-const ACCESS_KINDS: AccessKind[] = ["api_key", "subscription", "open_endpoint", "local_server", "demo"];
+const ACCESS_KINDS: AccessKind[] = ["api_key", "subscription", "open_endpoint", "local_server", "paired_computer", "demo"];
 
 /** Read when shown, so the text follows the chosen language. */
 export const ACCESS_COPY = Object.fromEntries(

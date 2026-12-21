@@ -99,6 +99,15 @@ impl TestHub {
     }
 
     pub async fn with_clock(clock: ManualClock) -> Self {
+        Self::build(clock, false).await
+    }
+
+    /// Like the desktop app: a pairing counts only once the owner confirmed it.
+    pub async fn confirming() -> Self {
+        Self::build(ManualClock::default(), true).await
+    }
+
+    async fn build(clock: ManualClock, confirm: bool) -> Self {
         let dir = tempfile::tempdir().unwrap();
         let db = Db::open(&dir.path().join("hub.db")).await.unwrap();
         let identity = DeviceIdentity::load_or_create(&db, &MemoryKeyStore::new(), "hub")
@@ -106,7 +115,7 @@ impl TestHub {
             .unwrap();
         let bus = EventBus::new(256);
         let backend = Arc::new(TestBackend::new("hub-model"));
-        let hub = build_hub(&db, &identity, &clock, &bus, &backend).await;
+        let hub = build_hub(&db, &identity, &clock, &bus, &backend, confirm).await;
         Self {
             hub,
             db,
@@ -127,6 +136,7 @@ impl TestHub {
             &self.clock,
             &self.bus,
             &self.backend,
+            false,
         )
         .await;
     }
@@ -149,6 +159,7 @@ async fn build_hub(
     clock: &ManualClock,
     bus: &EventBus,
     backend: &Arc<TestBackend>,
+    confirm_pairing: bool,
 ) -> BridgeHub {
     BridgeHub::builder(db.clone(), identity.clone())
         .clock(Arc::new(clock.clone()))
@@ -158,6 +169,7 @@ async fn build_hub(
             handshake_timeout: Duration::from_secs(2),
             request_timeout: REQUEST_TIMEOUT,
             halt_timeout: HALT_TIMEOUT,
+            confirm_pairing,
             ..HubConfig::default()
         })
         .event_bus(bus.clone())
@@ -184,6 +196,15 @@ impl TestNode {
     }
 
     pub async fn with_toolchains(name: &str, clock: &ManualClock, toolchains: &[&str]) -> Self {
+        Self::build(name, clock, toolchains, false).await
+    }
+
+    /// Like the desktop app: a pairing counts only once the owner confirmed it.
+    pub async fn confirming(name: &str, clock: &ManualClock) -> Self {
+        Self::build(name, clock, &["rust-1.100"], true).await
+    }
+
+    async fn build(name: &str, clock: &ManualClock, toolchains: &[&str], confirm: bool) -> Self {
         let dir = tempfile::tempdir().unwrap();
         let db = Db::open(&dir.path().join("node.db")).await.unwrap();
         let identity = DeviceIdentity::load_or_create(&db, &MemoryKeyStore::new(), name)
@@ -192,7 +213,16 @@ impl TestNode {
         let executor = Arc::new(TestExecutor::new(name));
         let backend = Arc::new(TestBackend::new("local-llm"));
         let toolchains: Vec<String> = toolchains.iter().map(|s| s.to_string()).collect();
-        let node = build_node(&db, &identity, clock, &executor, &backend, &toolchains).await;
+        let node = build_node(
+            &db,
+            &identity,
+            clock,
+            &executor,
+            &backend,
+            &toolchains,
+            confirm,
+        )
+        .await;
         Self {
             node,
             db,
@@ -218,6 +248,7 @@ impl TestNode {
             &self.executor,
             &self.backend,
             &self.toolchains,
+            false,
         )
         .await;
     }
@@ -248,6 +279,7 @@ async fn build_node(
     executor: &Arc<TestExecutor>,
     backend: &Arc<TestBackend>,
     toolchains: &[String],
+    confirm_pairing: bool,
 ) -> BridgeNode {
     let inventory = Arc::new(StaticInventory {
         toolchains: toolchains.to_vec(),
@@ -259,6 +291,7 @@ async fn build_node(
             request_timeout: Duration::from_secs(5),
             resource_interval: Duration::from_secs(30),
             models_interval: Duration::from_secs(60),
+            confirm_pairing,
             ..NodeConfig::default()
         })
         .executor(executor.clone())

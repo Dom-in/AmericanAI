@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-employee-comeback"
+description = "Enables the employee_comeback command without any pre-configured scope."
+commands.allow = ["employee_comeback"]
+
+[[permission]]
+identifier = "deny-employee-comeback"
+description = "Denies the employee_comeback command without any pre-configured scope."
+commands.deny = ["employee_comeback"]

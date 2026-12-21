@@ -43,7 +43,7 @@ pub use participant::Participant;
 pub use service::{
     ChannelUnread, Clock, CommsConfig, CommsEvent, CommsService, CommsServiceBuilder,
     DirectSummary, DroppedMention, InboxFilter, InboxItem, InboxReason, LastMessage,
-    MentionDropReason, PostOutcome, Presence, PresenceStatus, ReadState, SearchBackend,
-    SearchQuery, TaskDigest, estimate_tokens,
+    MentionDropReason, PostOutcome, Presence, PresenceStatus, ReadState, RecordEntry, RecordFilter,
+    RecordPage, RecordScope, SearchBackend, SearchQuery, TaskDigest, estimate_tokens,
 };
 pub use summary::{ChannelSummary, StructuredSummariser, Summariser};

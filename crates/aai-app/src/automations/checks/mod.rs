@@ -424,7 +424,8 @@ impl AppCore {
             .await?;
         self.org.get_company(company).await?;
         let repositories = self
-            .company_repos(company)
+            .git
+            .list_company_repositories(company)
             .await?
             .into_iter()
             .filter(|r| r.account_id.is_some())
@@ -451,7 +452,8 @@ impl AppCore {
         let state = self.automation.health(wf.id).await?.check;
         let repository = match (&source, wf.spec.company) {
             (CheckSource::Repository { repository_id }, Some(company)) => self
-                .company_repos(company)
+                .git
+                .list_company_repositories(company)
                 .await?
                 .into_iter()
                 .find(|r| r.id == *repository_id)

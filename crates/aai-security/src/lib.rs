@@ -27,6 +27,7 @@ mod crypto;
 pub mod error;
 pub mod grants;
 pub mod ids;
+pub mod injection;
 pub mod keys;
 pub mod password;
 pub mod policy;

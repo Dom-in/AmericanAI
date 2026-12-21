@@ -11,6 +11,10 @@ pub(crate) const CUT_OFF_CALL: &str = "Not run: your reply reached its output li
 /// names no reason of its own.
 pub const CALL_CANCELLED: &str = "a running tool call was cancelled";
 
+/// Why a run pauses when its model request was dropped and the control names
+/// no reason of its own.
+pub const REQUEST_CUT_OFF: &str = "a running model request was stopped";
+
 impl Engine {
     /// Drive a run until it completes, fails, blocks, pauses or has to wait.
     /// Safe to call again later: it continues from the last checkpoint.
@@ -181,7 +185,28 @@ impl Engine {
                 by_owner: None,
             };
 
-            match self.models.call(&model, &req, &ctx).await {
+            // Dropping the request closes its connection. Nothing of it is in
+            // the transcript, so the same step is asked again on resume.
+            let cut_off = self.control.cut_off(&run);
+            let answer = tokio::select! {
+                biased;
+                () = async {
+                    match &cut_off {
+                        Some(token) => token.cancelled().await,
+                        None => std::future::pending().await,
+                    }
+                } => None,
+                answer = self.models.call(&model, &req, &ctx) => Some(answer),
+            };
+            let Some(answer) = answer else {
+                let reason = self
+                    .control
+                    .should_pause(&run)
+                    .unwrap_or_else(|| REQUEST_CUT_OFF.to_string());
+                self.pause(&mut run, reason, &mut act).await?;
+                break;
+            };
+            match answer {
                 Ok(resp) => {
                     self.store.append_message(run.id, &resp.message).await?;
                     run.state.steps += 1;

@@ -891,6 +891,36 @@ a.btn {
   min-width: 220px;
 }
 
+/* Its employee is retired or suspended: why it waits, and the two ways on. */
+.left-assignee {
+  display: flex;
+  gap: var(--s3);
+  padding: var(--s4);
+  border-bottom: 1px solid var(--border);
+}
+.left-assignee > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--warn);
+}
+.left-assignee-body {
+  display: grid;
+  gap: var(--s2);
+  min-width: 0;
+}
+.left-assignee-body p {
+  margin: 0;
+}
+.left-assignee-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+.left-assignee .task-give {
+  padding: 0;
+  border-bottom: 0;
+}
+
 /* ---- Board ----------------------------------------------------------------- */
 
 .board-page {

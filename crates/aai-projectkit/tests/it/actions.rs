@@ -267,12 +267,15 @@ async fn runs_outlive_their_action_and_old_ones_are_dropped() {
     );
     assert!(
         store
-            .runs(repo, 5)
+            .runs(repo, None, 5)
             .await
             .unwrap()
             .iter()
             .all(|r| r.output.is_empty())
     );
+    // One task sees only the runs in its own folder.
+    let other = Some(aai_core::id::TaskId::new());
+    assert!(store.runs(repo, other, 5).await.unwrap().is_empty());
 }
 
 fn git(dir: &Path, args: &[&str]) {

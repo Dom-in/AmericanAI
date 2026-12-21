@@ -265,6 +265,28 @@ impl DeviceIdentity {
         })
     }
 
+    /// Throw the identity away, with every pairing made under it: to the
+    /// other devices this installation is a stranger from here on. The way
+    /// out when the private key is lost, e.g. after the database was moved to
+    /// another computer. The caller closes hub and node first.
+    pub async fn reset(db: &Db, keys: &dyn KeyStore) -> BridgeResult<()> {
+        let mut tx = aai_storage::begin_write(db.pool()).await?;
+        let id: Option<(String,)> =
+            sqlx::query_as("SELECT device_id FROM bridge_local_device WHERE id = 1")
+                .fetch_optional(&mut *tx)
+                .await?;
+        for table in ["bridge_held_leases", "bridge_peers", "bridge_local_device"] {
+            sqlx::query(sqlx::AssertSqlSafe(format!("DELETE FROM {table}")))
+                .execute(&mut *tx)
+                .await?;
+        }
+        tx.commit().await?;
+        if let Some(device_id) = id.and_then(|(id,)| id.parse::<DeviceId>().ok()) {
+            keys.delete(&Self::key_reference(device_id))?;
+        }
+        Ok(())
+    }
+
     /// An identity that is not persisted anywhere. For tests and tools.
     pub fn ephemeral(name: &str) -> BridgeResult<Self> {
         let (private_key, public_key) = crate::transport::noise::generate_keypair()?;
@@ -330,6 +352,32 @@ mod tests {
             DeviceIdentity::load_or_create(&db, &keys, "desk").await,
             Err(BridgeError::KeyStore(_))
         ));
+    }
+
+    #[tokio::test]
+    async fn after_a_reset_there_is_a_new_identity_and_no_pairing() {
+        let db = Db::open_in_memory().await.unwrap();
+        let keys = MemoryKeyStore::new();
+        let old = DeviceIdentity::load_or_create(&db, &keys, "desk")
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO bridge_peers (device_id, public_key, name, role, status, grants, paired_at) VALUES ('d', 'k', 'n', 'node', 'active', '{}', '')")
+            .execute(db.pool())
+            .await
+            .unwrap();
+        DeviceIdentity::reset(&db, &keys).await.unwrap();
+        let reference = DeviceIdentity::key_reference(old.device_id);
+        assert!(keys.load(&reference).unwrap().is_none());
+        let (peers,): (i64,) = sqlx::query_as("SELECT COUNT(*) FROM bridge_peers")
+            .fetch_one(db.pool())
+            .await
+            .unwrap();
+        assert_eq!(peers, 0);
+        let new = DeviceIdentity::load_or_create(&db, &keys, "desk")
+            .await
+            .unwrap();
+        assert_ne!(new.device_id, old.device_id);
+        assert_ne!(new.public_key, old.public_key);
     }
 
     #[test]
