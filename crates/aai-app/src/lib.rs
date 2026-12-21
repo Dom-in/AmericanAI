@@ -36,6 +36,7 @@ pub mod goals;
 mod grant_check;
 pub mod grant_choices;
 pub mod handbook;
+pub mod knowledge;
 pub mod last_looked;
 pub mod learning;
 pub mod local;
@@ -475,6 +476,7 @@ impl AppCore {
         let memory = MemoryService::new(&db).with_events(bus.clone());
         let learning = LessonRecorder::new(memory.clone(), tasks.clone());
         toolkit.memory = Some(memory);
+        toolkit.knowledge = Some(aai_memory::knowledge::KnowledgeBase::new(&db));
         toolkit.tasks = Some(tasks.clone());
         let automation_comms = comms.clone();
         toolkit.comms = Some(comms.clone());
@@ -679,9 +681,17 @@ impl AppCore {
         // Employees staffed on an external agent CLI work through it instead
         // of the engine (bound to the core once it is built, below).
         let ext_work = Arc::new(ext_agents::ExtWork::default());
+        // Employees without tools cannot search the Knowledge Base: they are
+        // given the passages that fit.
+        let known = Arc::new(knowledge::handover::KnowledgePreparer::new(
+            org.clone(),
+            comms.clone(),
+            &db,
+            goal_preparer,
+        ));
         // A reply in the chat also gets the conversation it belongs to.
         let chat_context =
-            team_chat::ChatPreparer::new(comms.clone(), &db, engine.store().clone(), goal_preparer);
+            team_chat::ChatPreparer::new(comms.clone(), &db, engine.store().clone(), known);
         let dispatcher = Dispatcher::new(tasks.clone(), engine.clone(), directory)
             .with_external(ext_work.clone())
             // Each activation gets the employee's granted skills, its current

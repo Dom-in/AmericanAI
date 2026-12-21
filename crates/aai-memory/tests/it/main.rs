@@ -2,6 +2,7 @@
 
 mod context;
 mod dedupe;
+mod knowledge;
 mod lessons;
 mod lifecycle;
 mod listing;
