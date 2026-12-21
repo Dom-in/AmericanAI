@@ -48,6 +48,10 @@ or command. The bell in the title bar shows notifications (completed tasks,
 blocked or failed work, approval requests). The status bar at the bottom shows
 how many employees are working and how many items are waiting for you.
 
+Windows notifications play a sound when someone needs you or something failed. **Settings >
+Alerts and phone** turns the sound off and sends a test notification. Quiet hours are always
+silent.
+
 **Home** lists what needs you first (approvals, work that could not continue,
 work interrupted when the app closed), then what is in progress.
 

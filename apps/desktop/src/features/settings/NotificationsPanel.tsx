@@ -8,6 +8,7 @@ import { DEFAULT_QUIET_HOURS, NOTIFY_CHOICE_ORDER, choiceState, inQuietHours, in
 import { toast } from "@/lib/toast";
 import { MoreOptions } from "@/features/tasks/MoreOptions";
 import { FocusModeSection } from "./FocusModeSection";
+import { SoundSection } from "./SoundSection";
 import "./notifications.css";
 
 const KEY = ["notify-prefs"] as const;
@@ -75,6 +76,7 @@ export function NotificationsPanel() {
     >
       <div className="form">
         <Switch label={t("notifySettings.enabled")} checked={draft.enabled} onChange={(v) => set({ enabled: v })} />
+        <SoundSection draft={draft} saved={prefs.data} set={set} />
         <fieldset className="stack notify-group">
           <legend className="field-label">{t("notifySettings.choicesTitle")}</legend>
           {NOTIFY_CHOICE_ORDER.map((c) => {

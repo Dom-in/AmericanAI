@@ -1,0 +1,15 @@
+export default {
+  play: "Odtwarzaj dźwięk",
+  hint: "Gdy ktoś cię potrzebuje albo coś się nie udało. O ukończonej pracy i w godzinach ciszy powiadomienia są bez dźwięku.",
+  test: "Wyślij powiadomienie próbne",
+  saveFirst: "Najpierw zapisz zmiany.",
+  turnOnFirst: "Najpierw włącz powiadomienia Windows.",
+  testTitle: "Powiadomienie próbne",
+  testBody: "Tak AmericanAI da ci znać, że ktoś cię potrzebuje.",
+  sent: "Wysłano powiadomienie próbne",
+  sentWithSound: "Wysłano je z dźwiękiem powiadomień Windows. Jeśli nic nie słychać, sprawdź głośność i ustawienia powiadomień Windows.",
+  sentSoundOff: "Bez dźwięku, bo dźwięk jest wyłączony.",
+  sentQuiet: "Bez dźwięku, bo trwają godziny ciszy.",
+  sentSilent: "Bez dźwięku.",
+  failed: "Nie udało się pokazać powiadomienia próbnego",
+};
