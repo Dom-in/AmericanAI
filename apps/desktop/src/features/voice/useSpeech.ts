@@ -23,7 +23,10 @@ function subscribe(listener: () => void): () => void {
 
 export const useSpeech = (): SpeechState => useSyncExternalStore(subscribe, speech.get, speech.get);
 /** Changes only for the message it is about, so a long conversation is not drawn again. */
-export const useIsRead = (key: string): boolean => useSyncExternalStore(subscribe, () => speech.get().key === key);
+export function useIsRead(key: string): boolean {
+  const get = () => speech.get().key === key;
+  return useSyncExternalStore(subscribe, get, get);
+}
 
 export interface Answer {
   id: string;
