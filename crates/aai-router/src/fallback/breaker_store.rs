@@ -6,7 +6,8 @@
 //! a single connection and would wait forever.
 
 use super::breaker::{
-    self, Breaker, BreakerConfig, BreakerScope, Wait, effects, parse_provider, provider_name,
+    self, AfterSuccess, Breaker, BreakerConfig, BreakerScope, Wait, effects, parse_provider,
+    provider_name,
 };
 use super::failure::{FailureKind, FailureReport};
 use aai_core::id::AccountId;
@@ -28,11 +29,21 @@ const UPSERT: &str = "INSERT INTO router_breakers
        trials = excluded.trials, needs_owner = excluded.needs_owner, reason = excluded.reason,
        message = excluded.message, retry_after_ms = excluded.retry_after_ms,
        updated_at = excluded.updated_at";
-const SET_TRIALS: &str = "UPDATE router_breakers SET trials = ? WHERE scope = ? AND scope_key = ?";
+const SET_TRIALS: &str =
+    "UPDATE router_breakers SET trials = ?, updated_at = ? WHERE scope = ? AND scope_key = ?";
 /// A success closes the model's, its account's and its provider's breakers.
 const DELETE_AFTER_SUCCESS: &str = "DELETE FROM router_breakers
      WHERE (scope = 'model' AND scope_key = ?) OR (scope = 'account' AND scope_key = ?)
         OR (scope = 'provider' AND scope_key = ?)";
+/// Only the row that was read: a failure recorded meanwhile stands.
+const DELETE_SEEN: &str =
+    "DELETE FROM router_breakers WHERE scope = 'account' AND scope_key = ? AND updated_at = ?";
+const HALF_OPEN_SEEN: &str = "UPDATE router_breakers
+     SET until = ?, trials = 0, needs_owner = 0, updated_at = ?
+     WHERE scope = 'account' AND scope_key = ? AND updated_at = ?";
+const HALF_OPEN_ACCOUNT: &str = "UPDATE router_breakers
+     SET until = ?, trials = 0, needs_owner = 0, updated_at = ?
+     WHERE account_id = ? AND state = 'open'";
 const DELETE_ACCOUNT: &str = "DELETE FROM router_breakers WHERE account_id = ?";
 
 /// Table access for breakers. Cheap to clone.
@@ -164,9 +175,11 @@ impl BreakerStore {
             Some(b) => match b.phase(now) {
                 breaker::BreakerPhase::Closed => true,
                 breaker::BreakerPhase::Open => false,
-                breaker::BreakerPhase::HalfOpen if b.trials < cfg.half_open_trials => {
+                breaker::BreakerPhase::HalfOpen if b.trials_left(now, cfg) > 0 => {
+                    let used = cfg.half_open_trials - b.trials_left(now, cfg);
                     sqlx::query(SET_TRIALS)
-                        .bind(i64::from(b.trials + 1))
+                        .bind(i64::from(used + 1))
+                        .bind(ts(now))
                         .bind(scope.as_str())
                         .bind(key)
                         .execute(&mut *tx)
@@ -191,6 +204,44 @@ impl BreakerStore {
             .bind(Breaker::key(BreakerScope::Model, account, provider, model))
             .bind(account.to_string())
             .bind(provider_name(provider))
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
+    /// A successful request to the account made `breaker` out of date.
+    pub async fn account_succeeded(
+        &self,
+        breaker: &Breaker,
+        now: DateTime<Utc>,
+    ) -> Result<(), StorageError> {
+        let Some(account) = breaker.account_id.map(|a| a.to_string()) else {
+            return Ok(());
+        };
+        let query = match breaker.after_account_success() {
+            AfterSuccess::Keep => return Ok(()),
+            AfterSuccess::Close => sqlx::query(DELETE_SEEN),
+            AfterSuccess::OneTrial => sqlx::query(HALF_OPEN_SEEN).bind(ts(now)).bind(ts(now)),
+        };
+        query
+            .bind(account)
+            .bind(ts(breaker.updated_at))
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
+    /// The account's key or address changed: what was open may be tried by
+    /// one real request each. Nothing is taken as healthy yet.
+    pub async fn half_open_account(
+        &self,
+        account: AccountId,
+        now: DateTime<Utc>,
+    ) -> Result<(), StorageError> {
+        sqlx::query(HALF_OPEN_ACCOUNT)
+            .bind(ts(now))
+            .bind(ts(now))
+            .bind(account.to_string())
             .execute(&self.pool)
             .await?;
         Ok(())

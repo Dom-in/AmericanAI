@@ -50,6 +50,27 @@ describe("backend text", () => {
     expect(backendText("all options exhausted: no models are registered (connect an account and discover its models)").key).toBe("router.noModels");
   });
 
+  it("says which account blocks the work and what the owner can do", async () => {
+    await setLocale("pl");
+    const key = backendText('Waiting for an available model: all options exhausted: a on "Lokalny": account disabled; b on "Praca": account paused after rejected credentials: needs the owner\'s attention');
+    expect(key.text).toContain("Klucz konta „Praca” został odrzucony");
+    expect(key.text).toContain("Konta AI");
+    const local = new Date();
+    local.setUTCHours(22, 51, 0, 0);
+    const time = `${String(local.getHours()).padStart(2, "0")}:${String(local.getMinutes()).padStart(2, "0")}`;
+    for (const why of ["in cooldown until 22:51 UTC", "paused after credits or usage limit until 22:51 UTC"]) {
+      const rest = backendText(`Waiting for an available model: all options exhausted: b on "Praca": account ${why}`);
+      expect(rest.text).toContain(`„Praca” po błędzie odpoczywa do ${time}`);
+    }
+  });
+
+  it("says why a task waits for another one, and when the owner has to start it", async () => {
+    await setLocale("pl");
+    expect(backendLine('Waits for "Fix the pool": both change src/db.rs. It starts when that work ends.')).toMatch(/„Fix the pool”.*ruszy samo/);
+    expect(backendLine('Waited for "Fix the pool", which has ended, but cannot start yet: conflict: busy. It is tried again by itself.')).toContain("spróbuje ponownie");
+    expect(backendLine("Waited for another task when everything was stopped. It does not start by itself any more: start it when you are ready.")).toContain("Rozpocznij pracę");
+  });
+
   it("translates fixed reasons and stop sources, with parameters", async () => {
     await setLocale("pl");
     expect(backendLine("Waiting for a person to approve `write_file`")).toBe("Czeka, aż zatwierdzisz write_file.");

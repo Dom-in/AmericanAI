@@ -10,7 +10,7 @@
  * When the backend sends a code for one of these, read the code instead and drop the pattern.
  */
 import type { AppEvent } from "./api";
-import { t } from "@/lib/i18n";
+import { formatDate, t } from "@/lib/i18n";
 
 export interface BackendText {
   /** What to show: translated when the text was recognised, otherwise the text itself. */
@@ -26,7 +26,22 @@ type Rule = [RegExp, (m: RegExpExecArray) => { key: string; params?: Record<stri
 /** Prefixes the backend's error types put before the message. */
 const PREFIX = /^(?:invalid input|conflict|permission denied|provider error|internal error|storage error|routing failed|planner model failed): /i;
 
+/** "22:51" in UTC, as the router writes it, on the owner's clock. */
+function localTime(utc: string): string {
+  const [h, m] = utc.split(":").map(Number);
+  const d = new Date();
+  d.setUTCHours(h ?? 0, m ?? 0, 0, 0);
+  return formatDate(d, { hour: "2-digit", minute: "2-digit" });
+}
+
 const RULES: Rule[] = [
+  // aai-router selection/types.rs CircuitOpen and AccountCoolingDown: what the owner can do comes before the general sentence
+  [new RegExp(`^all options exhausted: (?:.*; )?[^;]*? on "([^"]+)": account paused after rejected credentials: needs the owner's attention`), (m) => ({ key: "router.badKey", params: { name: m[1] ?? "" }, detail: true })],
+  [new RegExp(`^all options exhausted: (?:.*; )?[^;]*? on "([^"]+)": account (?:in cooldown|paused after [a-z ]+) until (\\d\\d:\\d\\d) UTC`), (m) => ({ key: "router.resting", params: { name: m[1] ?? "", time: localTime(m[2] ?? "") }, detail: true })],
+  // aai-app overlap.rs: why a task waits for another one
+  [/^Waits for "(.+?)": .*It starts when that work ends\.$/s, (m) => ({ key: "wait.overlap", params: { name: m[1] ?? "" }, detail: true })],
+  [/^Waited for "(.+?)", which has ended, but cannot start yet: /, (m) => ({ key: "wait.overlapRetry", params: { name: m[1] ?? "" }, detail: true })],
+  [/^Waited for another task when everything was stopped\./, () => ({ key: "wait.overlapOwner", detail: false })],
   // aai-router fallback/plan.rs OptionsExhausted / NoEligibleOption
   [/^all options exhausted: no models are registered/, () => ({ key: "router.noModels", detail: false })],
   [/^all options exhausted\b/, () => ({ key: "router.exhausted", detail: true })],
