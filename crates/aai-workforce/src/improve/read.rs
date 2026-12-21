@@ -6,7 +6,7 @@ use super::model::{
     FailureItem, LearnedAction, LearnedEvent, LearnedId, LearnedItem, LearnedKind, LearnedState,
     undoable,
 };
-use super::store::{ImproveStore, WORK_KIND, internal};
+use super::store::{ImproveStore, RECORDED, WORK_KIND, internal};
 use aai_core::id::{CompanyId, EmployeeId, TaskId};
 use aai_core::{CoreError, CoreResult};
 use aai_storage::parse_ts;
@@ -155,7 +155,9 @@ impl ImproveStore {
                     can_undo: undoable(&history).map(|e| e.action),
                     history,
                     work_kind: text(r, "work_kind")?,
-                    memory_id: maybe_id(r, "memory_id")?,
+                    memory_id: maybe(r, "memory_id")?
+                        .map(|v| v.parse().map_err(internal))
+                        .transpose()?,
                     title: text(r, "title")?,
                     signature: maybe(r, "signature")?,
                     in_use_since: at(r, "in_use_since")?,
@@ -218,7 +220,7 @@ impl ImproveStore {
         let mut out: HashMap<EmployeeId, HashMap<TaskId, TaskRecord>> = HashMap::new();
         let who = employee.map(|e| e.to_string());
         let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
-            "SELECT t.id AS task_id, t.assignee_id, {WORK_KIND} AS work_kind, h.from_status, h.to_status, h.at, h.actor \
+            "SELECT t.id AS task_id, t.assignee_id, {WORK_KIND} AS work_kind, {RECORDED} AS recorded, h.from_status, h.to_status, h.at, h.actor \
              FROM tasks t JOIN task_status_history h ON h.task_id = t.id \
              WHERE t.company_id = ?1 AND t.assignee_id IS NOT NULL AND (?2 IS NULL OR t.assignee_id = ?2) \
                AND h.to_status IN ('reviewing', 'testing', 'completed', 'in_progress', 'assigned', 'ready') \
@@ -237,6 +239,7 @@ impl ImproveStore {
                 .entry(id(r, "task_id")?)
                 .or_default();
             record.work_kind = text(r, "work_kind")?;
+            record.recorded = r.try_get("recorded").map_err(internal)?;
             let when = at(r, "at")?;
             let from = maybe(r, "from_status")?
                 .map(|v| v.parse::<TaskStatus>().map_err(internal))

@@ -7,6 +7,12 @@
 -- decisions; no text from a task's result, a web page or a repository is
 -- stored in it.
 
+-- When failures began to be recorded. Older work, and work from before an
+-- employee's learning was last switched on, has no recorded failures; that it
+-- went well is not known, so it is never counted as if it had.
+CREATE TABLE learning_started (at TEXT NOT NULL);
+INSERT INTO learning_started (at) VALUES (strftime('%Y-%m-%dT%H:%M:%f000Z', 'now'));
+
 -- Something learned. While it is in use, its text is the employee's lesson
 -- in `memories` (`memory_id`) and nowhere else. Out of use, the memory is
 -- deleted, so no run and no memory search can find it, and the text waits in
@@ -54,6 +60,14 @@ CREATE TRIGGER memories_cleanup_learned AFTER DELETE ON memories
 WHEN OLD.kind = 'lesson'
 BEGIN
     DELETE FROM learned_items WHERE memory_id = OLD.id;
+END;
+
+-- The owner can also correct a lesson in the employee's memory. Its words are
+-- then the owner's, not the app's.
+CREATE TRIGGER memories_edit_learned AFTER UPDATE OF content ON memories
+WHEN OLD.kind = 'lesson' AND NEW.content <> OLD.content
+BEGIN
+    UPDATE learned_items SET edited = 1 WHERE memory_id = OLD.id;
 END;
 
 -- Work that did not go well, with the likely cause worked out by fixed rules

@@ -16,7 +16,7 @@
 
 use aai_core::id::{EmployeeId, RunId, TaskId};
 use aai_core::{CoreError, CoreResult};
-use aai_runtime::{AgentIdentity, AgentStatus, Engine, ModelNeeds, Run, StartRun};
+use aai_runtime::{AgentIdentity, AgentStatus, Engine, ModelNeeds, Run, StartRun, StopCause};
 use aai_tasks::{
     Actor, FailureCategory, FailureInfo, Origin, Task, TaskError, TaskResult, TaskService,
     TaskStatus, Transition,

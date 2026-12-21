@@ -384,8 +384,10 @@ impl AppCore {
         };
         match ended {
             Ok(outcome) => {
-                drop(guard);
+                // Before the worker is deregistered: work that starts next, and an
+                // orderly shutdown, find what was learned from this one.
                 self.record_model_outcome(&outcome.task, &outcome.run).await;
+                drop(guard);
                 self.bus.publish(Event::new(
                     EventKind::TaskUpdated,
                     format!("Work on \"{}\" ended: task is {}", outcome.task.title, outcome.task.status),
