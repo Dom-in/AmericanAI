@@ -8,7 +8,7 @@
 use super::replies::note_body;
 use super::speaker;
 use super::store::{Delivery, HoldCause, QueueRow};
-use super::{MAX_CHAT_CHARS, MessageDelivery, chat_resource, retried, text_facts};
+use super::{MAX_CHAT_CHARS, MessageDelivery, chat_resource, text_facts};
 use crate::AppCore;
 use aai_comms::{Message, NewNotification, NotificationKind, Participant, Severity};
 use aai_core::id::{EmployeeId, MessageId};
@@ -193,15 +193,9 @@ impl AppCore {
             if let Some(wait) = wait {
                 tokio::time::sleep(*wait).await;
             }
-            match notes.withdraw_note(note).await {
-                Ok(true) => {
-                    let store = self.chat_store();
-                    retried(&TAKE_BACK, || {
-                        store.put_back(std::slice::from_ref(&q.message), Delivery::Waiting, None)
-                    })
-                    .await?;
-                    return Ok(true);
-                }
+            // One step: the note goes and the message waits again, or neither.
+            match self.chat_store().take_back_note(id, note).await {
+                Ok(true) => return Ok(true),
                 Ok(false) => return self.chat_unedit(q, me).await,
                 Err(e) => last = e.into(),
             }

@@ -596,21 +596,33 @@ impl ChatStore {
         tx.commit().await.map_err(db)
     }
 
-    /// Messages handed to a run whose note was taken back but which could not
-    /// be marked as waiting again (see `chat_rewrite`): they wait again, to be
-    /// sent with the text the conversation shows. Returns how many.
-    pub async fn requeue_lost_notes(&self) -> Res<u64> {
-        let done = sqlx::query(
+    /// Take a message back from the run it was handed to: its note, if no run
+    /// has read it, goes and the message waits again, in one transaction, so a
+    /// failure leaves both as they were. `false` when a run read the note.
+    pub async fn take_back_note(&self, message: MessageId, note: &str) -> Res<bool> {
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await.map_err(db)?;
+        let gone = sqlx::query("DELETE FROM owner_notes WHERE id = ? AND status = 'queued'")
+            .bind(note)
+            .execute(&mut *tx)
+            .await
+            .map_err(db)?
+            .rows_affected();
+        if gone == 0 {
+            return Ok(false);
+        }
+        sqlx::query(
             "UPDATE chat_deliveries SET state = 'waiting', reason = NULL, cause = NULL, needs = NULL,
                     note_id = NULL, task_id = NULL, reply_id = NULL, updated_at = ?
-             WHERE state = 'in_run' AND note_id IS NOT NULL
-               AND NOT EXISTS (SELECT 1 FROM owner_notes n WHERE n.id = chat_deliveries.note_id)",
+             WHERE message_id = ? AND note_id = ?",
         )
         .bind(ts(aai_core::now()))
-        .execute(&self.pool)
+        .bind(message.to_string())
+        .bind(note)
+        .execute(&mut *tx)
         .await
         .map_err(db)?;
-        Ok(done.rows_affected())
+        tx.commit().await.map_err(db)?;
+        Ok(true)
     }
 
     pub async fn in_run(

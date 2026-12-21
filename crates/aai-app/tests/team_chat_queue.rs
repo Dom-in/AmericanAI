@@ -225,11 +225,12 @@ async fn when_even_the_old_text_cannot_go_back_the_owner_is_told() {
 }
 
 #[tokio::test]
-async fn a_message_left_without_its_note_is_sent_again_at_the_next_start() {
+async fn a_take_back_that_cannot_finish_changes_nothing() {
     let w = world().await;
     let ada = w.hire("Ada").await;
     let [one, _] = writing(&w, ada).await;
-    // The note is taken back, but the message cannot be marked as waiting again.
+    // The note cannot change, and the message cannot be marked as waiting again:
+    // taking the note back is one step with that, so it does not happen either.
     refuse(&w, "no_change", "BEFORE UPDATE OF body ON owner_notes").await;
     refuse(
         &w,
@@ -244,14 +245,41 @@ async fn a_message_left_without_its_note_is_sent_again_at_the_next_start() {
     assert!(r.is_err(), "{r:?}");
     allow(&w, "no_change").await;
     allow(&w, "no_waiting").await;
+    let page = w.page(ada).await;
+    let shown = page.messages.iter().find(|m| m.id == one.id).unwrap();
+    assert_eq!(
+        shown.body, "First follow-up",
+        "the chat shows what the run will read"
+    );
 
-    // What startup finds: it waits again and goes out with the text the chat shows.
-    w.core.recover_interrupted_work().await.unwrap();
     w.open();
     w.until(ada, |p| p.queue.is_empty()).await;
     w.settle().await;
-    assert!(w.model_saw("First, said again"));
-    assert!(!w.model_saw("First follow-up"));
+    assert!(w.model_saw("First follow-up"), "nothing was lost");
+    assert!(!w.model_saw("First, said again"));
+}
+
+#[tokio::test]
+async fn a_message_whose_note_is_gone_is_not_sent_again_at_the_next_start() {
+    let w = world().await;
+    let ada = w.hire("Ada").await;
+    let [one, _] = writing(&w, ada).await;
+    // Its note disappears, as when old runs are cleaned up after reading.
+    aai_storage::sqlx::query(
+        "DELETE FROM owner_notes WHERE id = (SELECT note_id FROM chat_deliveries WHERE message_id = ?)",
+    )
+    .bind(one.id.to_string())
+    .execute(w.core.db.pool())
+    .await
+    .unwrap();
+    w.core.recover_interrupted_work().await.unwrap();
+    w.open();
+    w.until(ada, |p| p.messages.len() >= 4).await;
+    w.settle().await;
+    assert!(
+        !w.model_saw("First follow-up"),
+        "start-up only takes up what waits; it does not guess that a message was never read"
+    );
 }
 
 #[tokio::test]

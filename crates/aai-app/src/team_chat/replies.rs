@@ -714,13 +714,6 @@ impl AppCore {
                 "the app was closed while it was being answered",
             ))
             .await?;
-        let lost = store.requeue_lost_notes().await?;
-        if lost > 0 {
-            tracing::warn!(
-                count = lost,
-                "messages whose note was taken back wait again"
-            );
-        }
         for task in store.tasks_with_unread().await? {
             let open = self.dispatcher.open_run(task).await?;
             let parked = open.is_some_and(|r| {
