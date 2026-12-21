@@ -90,6 +90,15 @@ export interface RepoFolderChange {
   decides_what_runs: boolean;
 }
 
+/** `aai_git::StartPoint`: where new work folders start, as the app last read it. */
+export interface RepoStartPoint {
+  branch: string;
+  commit: string;
+  /** Fetched by the app from the remote, not read from the local branch. */
+  fetched: boolean;
+  recorded_at: string;
+}
+
 /** `RepoActionsView`. */
 export interface RepoActionsView {
   repository_id: string;
@@ -99,6 +108,10 @@ export interface RepoActionsView {
   suggestions: RepoActionDraft[];
   has_clone: boolean;
   max_actions: number;
+  /** `null` until the first work folder is made. */
+  start_point: RepoStartPoint | null;
+  /** The local branch no longer matches: new work folders are refused until it is read again. */
+  branch_moved: boolean;
 }
 
 export const repoActionsApi = {
@@ -111,5 +124,7 @@ export const repoActionsApi = {
   run: (actionId: string, sha256: string, taskId: TaskId | null, confirmedFiles: readonly PinnedFile[]) => call<RepoActionRun>("repo_action_run", { actionId, sha256, taskId, confirmedFiles }),
   getRun: (runId: string) => call<RepoActionRun>("repo_action_run_get", { runId }),
   stop: (runId: string) => call<void>("repo_action_run_stop", { runId }),
+  /** Owner or admin: read again where new work folders start (fetched from the remote when there is one). */
+  refreshStartPoint: (repositoryId: string) => call<RepoStartPoint>("repo_action_start_point_refresh", { repositoryId }),
   useAsProof: (runId: string, criterion: number) => call<RepoActionRun>("repo_action_use_as_proof", { runId, criterion }),
 } as const;

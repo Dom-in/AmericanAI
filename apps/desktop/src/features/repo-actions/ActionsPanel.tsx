@@ -4,7 +4,7 @@
  * Self-contained: give it the repository's id and name.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Pencil, Play, Plus, Square, Trash2 } from "lucide-react";
+import { Pencil, Play, Plus, RefreshCw, Square, Trash2 } from "lucide-react";
 import { useId, useState } from "react";
 import { ConfirmDialog } from "@/components/Dialog";
 import { Badge, Button, EmptyState, ErrorState, IconButton, Panel, Skeleton, Status, cx } from "@/components/ui";
@@ -195,6 +195,37 @@ function ActionsBody({ view, repositoryName }: { view: RepoActionsView; reposito
         </Panel>
       )}
 
+      <Panel variant="plain" title={t("repoActions.startTitle")}>
+        <div className="ra-item">
+          <div className="ra-what">
+            {view.start_point ? (
+              <p>
+                {t("repoActions.startAt", {
+                  commit: view.start_point.commit.slice(0, 10),
+                  branch: view.start_point.branch,
+                  how: t(view.start_point.fetched ? "repoActions.startFetched" : "repoActions.startLocal"),
+                  when: formatRelative(view.start_point.recorded_at),
+                })}
+              </p>
+            ) : (
+              <p>{t("repoActions.startNone")}</p>
+            )}
+            {view.branch_moved && view.start_point && <p className="ra-warn">{t("repoActions.startMoved", { branch: view.start_point.branch })}</p>}
+            <p className="ra-note">{t("repoActions.startHelp")}</p>
+          </div>
+          <div className="ra-buttons">
+            <Button
+              size="sm"
+              icon={RefreshCw}
+              busy={busy === "start-point"}
+              onClick={() => void act("start-point", t("repoActions.startRefreshFailed"), () => repoActionsApi.refreshStartPoint(view.repository_id))}
+            >
+              {t("repoActions.startRefresh")}
+            </Button>
+          </div>
+        </div>
+      </Panel>
+
       {view.runs.length > 0 && (
         <Panel variant="plain" title={t("repoActions.recent")}>
           <ul className="ra-runs">
@@ -240,6 +271,7 @@ function ActionsBody({ view, repositoryName }: { view: RepoActionsView; reposito
           onConfirm={() => void start(confirming.action, confirming.changes)}
         >
           <p>{t("repoActions.confirmBody", { task: folder.task_title })}</p>
+          <p className="ra-note">{t("repoActions.confirmLimit")}</p>
           <ChangeList title={t("repoActions.groupRuns")} changes={confirming.changes.filter((c) => c.decides_what_runs)} />
           <ChangeList title={t("repoActions.groupOther")} changes={confirming.changes.filter((c) => !c.decides_what_runs)} />
         </ConfirmDialog>
