@@ -101,7 +101,10 @@ impl AppCore {
         self.finish_permission().row(id).await
     }
 
-    async fn finish_choice_of(&self, repo: &ConnectedRepo) -> CoreResult<RepoFinishChoice> {
+    pub(super) async fn finish_choice_of(
+        &self,
+        repo: &ConnectedRepo,
+    ) -> CoreResult<RepoFinishChoice> {
         let settings = self
             .repos
             .sync

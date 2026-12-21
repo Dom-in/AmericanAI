@@ -152,6 +152,14 @@ impl AppCore {
         Ok(saved.unwrap_or_default())
     }
 
+    /// The repository the owner chose for a task, if any.
+    pub(crate) async fn place_repository(&self, task: TaskId) -> CoreResult<Option<RepositoryId>> {
+        Ok(match self.place_record(task).await?.choice {
+            Some(PlaceChoice::Repository { repository_id }) => Some(repository_id),
+            _ => None,
+        })
+    }
+
     /// The owner's choice, else the one repository of the project or company
     /// ([`aai_git::GitService::repositories_for_work`]), else the app's own
     /// folder. Anything else is the owner's to settle.

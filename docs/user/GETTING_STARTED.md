@@ -22,7 +22,9 @@ guide was not sure whether something works, it says **Coming soon**.
 
 You do not need GitHub, a repository or any code. Employees chat and work on
 tasks without them. If you want them to work on code, add GitHub later in
-**Marketplace > Apps**. **Repositories** joins the navigation once you do.
+**Marketplace > Apps**. **Repositories** joins the navigation once you do, and
+[one page](repositories.md#step-by-step-to-your-first-pull-request) leads you
+from there to the first pull request.
 
 1. **Connect your AI.** Open the **Agents** tab (in **AI Resources**). Add an
    API key, or a model that runs on your own computer.
@@ -45,7 +47,7 @@ tasks without them. If you want them to work on code, add GitHub later in
 |---|---|
 | [Connecting your AI](connecting-ai.md) | API keys, "Sign in with your account", models on your own computer |
 | [Companies, the boss and hiring](companies-and-hiring.md) | Creating a company, choosing a boss and its fallbacks, hiring, Researcher and Reverse Engineer |
-| [Working on a GitHub repository](repositories.md) | Connecting a repository, the work branch, "Keep up to date", the AmericasM example, the missing-tool popup |
+| [Working on a GitHub repository](repositories.md) | Step by step to your first pull request, connecting a repository, the work branch, "Keep up to date", the AmericasM example, the missing-tool popup |
 | [Approvals, the emergency stop and budgets](safety-and-budgets.md) | Approving risky actions, stopping everything, spending limits |
 | [Telegram and Discord](telegram-and-discord.md) | Telegram messages from the app, Discord presence |
 

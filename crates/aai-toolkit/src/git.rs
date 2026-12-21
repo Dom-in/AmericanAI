@@ -155,7 +155,8 @@ impl GitShared {
                 let mut repos = repos;
                 match repos.len() {
                     0 => Err(ToolError::Execution(
-                        "no repository with a local clone belongs to this task's project or company"
+                        "no repository with a local clone belongs to this task's project or company; \
+                         a person can set one up in the app under Repositories"
                             .into(),
                     )),
                     1 => Ok(repos.remove(0)),
