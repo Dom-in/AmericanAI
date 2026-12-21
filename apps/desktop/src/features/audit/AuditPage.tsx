@@ -176,7 +176,7 @@ function AuditRow({ entry, who, company, open, onToggle }: { entry: AuditEntry; 
   return (
     <>
       <tr>
-        <td title={formatDateTime(entry.at)}>{formatRelative(entry.at)}</td>
+        <td className="audit-when num" title={formatDateTime(entry.at)}>{formatRelative(entry.at)}</td>
         <td>{who}</td>
         <td title={entry.action}>{actionLabel(entry.action)}</td>
         <td>
