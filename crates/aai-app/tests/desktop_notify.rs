@@ -331,3 +331,43 @@ async fn spend_warnings_toast_once_per_threshold() {
             .all(|t| t.title != "Budget limit hit")
     );
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn sound_follows_the_switch_and_the_owner_can_test_it() {
+    let w = world().await;
+    let sink = Arc::new(MemorySink::new());
+    let notifier = DesktopNotifier::open(w.core.db.clone(), sink.clone()).await;
+    let sounds = || -> Vec<bool> {
+        let shown = sink.snapshot().unwrap().toasts;
+        shown.iter().map(|t| t.sound).collect()
+    };
+    // Two at once: one sound.
+    for id in ["a", "b"] {
+        notifier.offer(Candidate::new(NotifyKind::EmergencyStop, id, "Stopped"));
+    }
+    assert_eq!(sounds(), [true, false]);
+    // The test sounds at once, and says that it did.
+    assert!(notifier.test("Test", "This is a test").unwrap());
+    let shown = sink.snapshot().unwrap().toasts;
+    assert_eq!(shown[2].purpose, ToastPurpose::Test);
+    assert_eq!(shown[2].title, "Test");
+
+    let mut prefs = notifier.prefs().await.unwrap();
+    prefs.sound = false;
+    notifier.set_prefs(Some(prefs.clone())).await.unwrap();
+    assert!(!notifier.test("Test", "This is a test").unwrap());
+    assert_eq!(sounds(), [true, false, true, false]);
+    // The choice survives a restart.
+    let again = DesktopNotifier::open(w.core.db.clone(), sink.clone()).await;
+    assert!(!again.test("Test", "").unwrap());
+
+    prefs.enabled = false;
+    notifier.set_prefs(Some(prefs)).await.unwrap();
+    assert!(notifier.test("Test", "").is_err(), "nothing is shown");
+    assert_eq!(sounds().len(), 5);
+
+    let broken = Arc::new(MemorySink::failing("no toasts here"));
+    let notifier = DesktopNotifier::open(w.core.db.clone(), broken).await;
+    notifier.set_prefs(None).await.unwrap();
+    assert!(notifier.test("Test", "").is_err(), "a failure is told");
+}

@@ -8,6 +8,7 @@
 use crate::kind::NotifyKind;
 use crate::link::{DeepLink, Screen};
 use crate::sanitize::sanitize_title;
+use crate::sound::worth_a_sound;
 use chrono::Duration;
 use serde::{Deserialize, Serialize};
 
@@ -51,6 +52,8 @@ pub enum ToastPurpose {
     Digest,
     /// A reminder about decisions that have waited a long time.
     Reminder,
+    /// Sent by the owner from the settings, to see and hear one.
+    Test,
 }
 
 /// A toast ready for a [`crate::NotificationSink`].
@@ -69,6 +72,10 @@ pub struct Toast {
     pub critical: bool,
     #[serde(default)]
     pub purpose: ToastPurpose,
+    /// Make a sound. Set here when it needs the owner or tells of a failure;
+    /// the host clears it when a sound is not wanted now ([`crate::SoundGate`]).
+    #[serde(default)]
+    pub sound: bool,
 }
 
 /// One item, one toast.
@@ -86,6 +93,7 @@ pub fn single(c: &Candidate) -> Toast {
         count: 1,
         critical: c.kind.is_critical(),
         purpose: ToastPurpose::Item,
+        sound: worth_a_sound(c.kind),
     }
 }
 
@@ -105,6 +113,7 @@ pub fn coalesced(kind: NotifyKind, count: u32, only: Option<&Candidate>) -> Toas
         count,
         critical: kind.is_critical(),
         purpose: ToastPurpose::Item,
+        sound: worth_a_sound(kind),
     }
 }
 
@@ -129,6 +138,21 @@ pub fn summary(parts: &[(NotifyKind, u32)]) -> Toast {
         count: total,
         critical: parts.iter().any(|(k, _)| k.is_critical()),
         purpose: ToastPurpose::Summary,
+        sound: parts.iter().any(|(k, _)| worth_a_sound(*k)),
+    }
+}
+
+/// The owner's own test, in the text the settings screen gives it.
+pub fn test(title: &str, body: &str) -> Toast {
+    Toast {
+        kind: None,
+        title: sanitize_title(title),
+        body: sanitize_title(body),
+        link: DeepLink::screen(Screen::Settings),
+        count: 1,
+        critical: false,
+        purpose: ToastPurpose::Test,
+        sound: true,
     }
 }
 
@@ -157,6 +181,7 @@ pub fn digest(parts: &[(NotifyKind, u32)]) -> Toast {
         count: total,
         critical: false,
         purpose: ToastPurpose::Digest,
+        sound: parts.iter().any(|(k, _)| worth_a_sound(*k)),
     }
 }
 
@@ -193,6 +218,7 @@ pub fn reminder(items: &[(Candidate, Duration)]) -> Option<Toast> {
             count: 1,
             critical: false,
             purpose: ToastPurpose::Reminder,
+            sound: true,
         });
     }
     let n = u32::try_from(items.len()).unwrap_or(u32::MAX);
@@ -212,5 +238,6 @@ pub fn reminder(items: &[(Candidate, Duration)]) -> Option<Toast> {
         count: n,
         critical: false,
         purpose: ToastPurpose::Reminder,
+        sound: true,
     })
 }

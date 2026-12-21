@@ -15,8 +15,8 @@ use aai_core::{Event, EventKind};
 use aai_digest::{AttentionItem, AttentionOptions, BadgeOptions};
 use aai_notify::{
     BadgeSuggestion, Candidate, Decision, DeepLink, DigestStatus, FocusState, Moment,
-    NotificationSink, NotifyKind, NotifyPolicy, NotifyPrefs, NotifyResult, Screen, Toast, Waiting,
-    badge_suggestion, deliver_all, load_prefs, save_prefs,
+    NotificationSink, NotifyError, NotifyKind, NotifyPolicy, NotifyPrefs, NotifyResult, Screen,
+    SoundGate, Toast, Waiting, badge_suggestion, deliver_all, format, load_prefs, save_prefs,
 };
 use aai_storage::Db;
 use std::collections::BTreeSet;
@@ -39,6 +39,7 @@ struct State {
     /// Digest items offered already, as `(kind, subject)`.
     seen: BTreeSet<(NotifyKind, String)>,
     badge: Option<BadgeSuggestion>,
+    sound: SoundGate,
 }
 
 /// The owner's toast policy and focus, over a sink. Cheap to clone.
@@ -83,6 +84,7 @@ impl DesktopNotifier {
                 focus: FocusState::background(),
                 seen: BTreeSet::new(),
                 badge: None,
+                sound: SoundGate::default(),
             })),
         }
     }
@@ -187,8 +189,38 @@ impl DesktopNotifier {
         }
     }
 
+    /// Show the owner a test toast the way every other one is shown. Returns
+    /// whether it was sent with a sound; fails when it could not be shown.
+    pub fn test(&self, title: &str, body: &str) -> NotifyResult<bool> {
+        {
+            let mut s = self.lock();
+            if !s.policy.prefs().enabled {
+                return Err(NotifyError::InvalidPrefs(
+                    "desktop notifications are switched off".into(),
+                ));
+            }
+            // Asked for by hand: it sounds however recent the last one is.
+            s.sound.reset();
+        }
+        let toast = self.with_sound(&format::test(title, body));
+        self.sink.show(&toast)?;
+        Ok(toast.sound)
+    }
+
+    /// `toast` with its sound decided for this moment.
+    fn with_sound(&self, toast: &Toast) -> Toast {
+        let mut s = self.lock();
+        let prefs = s.policy.prefs().clone();
+        let sound = s.sound.admit(toast, &prefs, Moment::now());
+        Toast {
+            sound,
+            ..toast.clone()
+        }
+    }
+
     fn deliver(&self, toasts: &[Toast]) {
-        for (toast, e) in deliver_all(self.sink.as_ref(), toasts) {
+        let toasts: Vec<Toast> = toasts.iter().map(|t| self.with_sound(t)).collect();
+        for (toast, e) in deliver_all(self.sink.as_ref(), &toasts) {
             tracing::warn!(error = %e, kind = ?toast.kind, "a desktop notification could not be shown");
         }
     }

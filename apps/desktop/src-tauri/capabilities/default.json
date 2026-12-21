@@ -581,6 +581,7 @@
     "allow-notify-focus",
     "allow-notify-digest-status",
     "allow-notify-digest-now",
+    "allow-notify-test",
     "allow-ownerlink-status",
     "allow-ownerlink-setup",
     "allow-ownerlink-pair",

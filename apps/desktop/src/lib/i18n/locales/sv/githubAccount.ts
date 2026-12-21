@@ -4,7 +4,7 @@ export default {
   connectAnother: "Anslut ett till",
   connectDesc: "Så att medarbetarna kan kopiera din kod, arbeta i egna grenar och öppna pull requests.",
   about: "För kodarbete: medarbetarna kopierar dina kodförråd, skickar grenar och öppnar pull requests via det här kontot.",
-  needBody: "Anslut GitHub först. Välj sedan kodförrådet som medarbetarna ska arbeta i.",
+  needBody: "Medarbetarna arbetar även utan kodförråd; det behövs bara för kod. Anslut GitHub först. Välj sedan kodförrådet som medarbetarna ska arbeta i.",
   step1: "1. Skapa en token på GitHub",
   step1Body: "En token är ett lösenord bara för den här appen. GitHub öppnas med rätt inställningar ifyllda. Välj kodförråd under ”Repository access”, tryck på ”Generate token” och kopiera den.",
   openNew: "Öppna GitHub",

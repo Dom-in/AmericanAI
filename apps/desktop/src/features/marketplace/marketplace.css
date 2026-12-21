@@ -168,6 +168,18 @@ a.market-back:hover {
   font-size: var(--t-12);
 }
 
+/* A long note folds inside the card instead of pushing the page sideways. */
+.market-card-foot > *,
+.market-card-foot .badge {
+  min-width: 0;
+  max-width: 100%;
+}
+.market-card-foot .badge {
+  height: auto;
+  min-height: 20px;
+  white-space: normal;
+}
+
 .market-icon {
   display: inline-grid;
   place-items: center;

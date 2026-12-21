@@ -1,0 +1,16 @@
+export default {
+  title: "Signaler un problème",
+  public: "Le signalement est public : tout le monde sur Internet peut le lire.",
+  filled: "Le formulaire s'ouvre dans votre navigateur. Seul ceci est déjà rempli :",
+  version: "Version d'AmericanAI",
+  windows: "Windows",
+  unknown: "Inconnue. Vous pouvez l'écrire dans le formulaire.",
+  you: "Vous décrivez ce qui s'est passé et envoyez vous-même le signalement sur GitHub. Il faut pour cela un compte GitHub.",
+  keepOut: "N'indiquez ni mots de passe, ni clés, ni rien de privé, même dans les images.",
+  security: "Vous avez trouvé un problème de sécurité ?",
+  securityLink: "Signalez-le plutôt en privé",
+  noBrowser: "Le navigateur ne s'est pas ouvert ?",
+  copy: "Copier l'adresse",
+  copied: "Adresse du formulaire copiée",
+  open: "Ouvrir le formulaire",
+};
