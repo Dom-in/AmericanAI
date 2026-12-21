@@ -54,7 +54,11 @@ impl AppCore {
                 "files changed while this ran, so it is unclear what was checked; run it again",
             );
         };
-        let now = tree_state(Path::new(&run.folder)).await?;
+        let repo = self.git.get_repository(run.repository_id).await?;
+        let Some(head) = run.head_commit.as_deref() else {
+            return no("it is unclear which commit this run was compared with; run it again");
+        };
+        let now = tree_state(&super::clone_of(&repo)?, Path::new(&run.folder), head).await?;
         if now.all.as_ref() != Some(digest) {
             return Err(CoreError::Conflict(
                 "the work changed after this run; run it again and use the new result".into(),

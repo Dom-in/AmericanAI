@@ -1,33 +1,52 @@
-//! What differs in a task's folder from the commit it started from. An
-//! action run there executes whatever the employee left in it: changed source
-//! and tests, but also files that decide what runs without being named
-//! (`package.json` scripts, `build.rs`, `conftest.py`) and ignored folders
-//! such as `node_modules` or `target` that hold programs. So every difference
-//! is listed, each with a hash of its content; the person confirms exactly
-//! that list, and the run is refused when the folder no longer matches it.
+//! What differs in a task's folder from a commit. An action run there
+//! executes whatever the employee left in it: changed source and tests, but
+//! also files that decide what runs without being named (`package.json`
+//! scripts, `build.rs`, `conftest.py`) and untracked folders such as
+//! `node_modules` or `target` that hold programs. So every difference is
+//! listed, each with a hash of its content; the person confirms exactly that
+//! list, and the run is refused when the folder no longer matches it.
 //!
-//! Git is asked with replace refs off (`git replace` cannot make the start
-//! commit look like the employee's work), and tracked files git is told to
-//! skip (`--skip-worktree`, `--assume-unchanged`) are listed and hashed
-//! whether or not they show as changed. Files are compared by content;
-//! folders and files over 64 MiB only by name, size and time, which the
-//! screen says.
+//! Git is not asked what changed in the folder: its index, stat cache,
+//! skip flags, attributes, filters and worktree settings can all be set from
+//! inside the folder. Git only lists the commit's tree, from the
+//! repository's own `.git` folder named outright, with replace refs off. The
+//! folder itself (the path the app recorded) is walked and every file's raw
+//! bytes are compared with the stored blob; only a change of line endings
+//! alone (CRLF and LF) counts as the same. Folders that hold no tracked file
+//! are one entry each, compared by the names, sizes and times of what is in
+//! them, as are files over 64 MiB; the screen says so.
 
 use super::PinnedFile;
 use super::hex;
 use crate::error::{KitResult, ProjectKitError};
 use aai_git::GitCli;
-use aai_git::local::{DiffOptions, DiffTarget};
-
-/// Git for looking at a work folder: replace refs are ignored, so they
-/// cannot make one commit look like another.
-pub fn plain_git() -> GitCli {
-    GitCli::new().with_env("GIT_NO_REPLACE_OBJECTS", "1")
-}
+use aai_git::local::{Repo, TreeEntry};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::collections::BTreeSet;
-use std::path::Path;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+
+/// Git on the repository's own objects: its `.git` folder named outright,
+/// so nothing in a work folder (a `.git` file, `core.worktree`) can point it
+/// elsewhere, and replace refs off, so one commit cannot pose as another.
+pub fn objects_git(clone: &Path) -> KitResult<Repo> {
+    let git_dir = clone.join(".git");
+    if !git_dir.is_dir() {
+        return Err(ProjectKitError::Invalid(format!(
+            "{} is not a plain git checkout (no .git folder)",
+            clone.display()
+        )));
+    }
+    Ok(GitCli::new()
+        .with_env("GIT_DIR", &git_dir)
+        .with_env("GIT_NO_REPLACE_OBJECTS", "1")
+        .at(clone))
+}
+
+/// The commit `rev` (`HEAD`, `refs/heads/...`) names in the repository.
+pub async fn commit_of(clone: &Path, rev: &str) -> KitResult<String> {
+    Ok(objects_git(clone)?.rev_parse(rev).await?)
+}
 
 /// Files larger than this are hashed by size and time, not content.
 const MAX_HASHED_BYTES: u64 = 64 * 1024 * 1024;
@@ -44,6 +63,9 @@ pub struct ChangedFile {
     /// A file that decides what commands run (see [`is_project_file`]), or
     /// an ignored folder: shown first.
     pub decides_what_runs: bool,
+    /// The path is in the commit (changed or deleted), not new.
+    #[serde(skip)]
+    pub in_commit: bool,
 }
 
 impl ChangedFile {
@@ -204,60 +226,182 @@ pub fn is_project_file(path: &str) -> bool {
             .any(|f| lower.starts_with(f) || lower.contains(&format!("/{f}")))
 }
 
-/// Every difference in `folder` from where its branch left `upstream` (the
-/// repository's own checkout): tracked files changed, added, removed or
-/// renamed, in commits or not; new files; and everything git ignores, a
-/// whole ignored folder as one entry. Files that decide what runs first.
-pub async fn folder_changes(folder: &Path, upstream: &str) -> KitResult<Vec<ChangedFile>> {
-    let repo = plain_git().at(folder);
-    let head = repo.head_commit().await?;
-    let base = repo
-        .merge_base(upstream, &head)
-        .await?
-        .unwrap_or_else(|| upstream.to_string());
-    let diff = repo
-        .diff(
-            &DiffTarget::Against(base),
-            &DiffOptions {
-                // Only the file list is used.
-                max_patch_bytes: 1,
-                context_lines: 0,
-                ..DiffOptions::default()
-            },
-        )
-        .await?;
-    let status = repo.status().await?;
-    let ignored = repo.ignored().await?;
-    let masked = repo.masked().await?;
-
-    let mut paths: BTreeSet<String> = diff
-        .stat
-        .into_iter()
-        .flat_map(|s| std::iter::once(s.path).chain(s.old_path))
-        .collect();
-    paths.extend(status.untracked().into_iter().map(str::to_string));
-    paths.extend(ignored);
-    paths.extend(masked);
-
-    let root = folder.to_path_buf();
-    let mut out = tokio::task::spawn_blocking(move || -> std::io::Result<Vec<ChangedFile>> {
-        paths
-            .into_iter()
-            .map(|path| {
-                let sha256 = content_hash(&root.join(path.trim_end_matches('/')))?;
-                Ok(ChangedFile {
-                    decides_what_runs: path.ends_with('/') || is_project_file(&path),
-                    path,
-                    sha256,
-                })
-            })
-            .collect()
-    })
-    .await
-    .map_err(|e| io(folder, e.to_string()))?
-    .map_err(|e| io(folder, e.to_string()))?;
+/// Every difference in `folder` from `commit` of the repository at
+/// `clone`: tracked files changed, added or removed, and every file or
+/// folder that is not in the commit. Files that decide what runs first.
+pub async fn folder_changes(
+    clone: &Path,
+    folder: &Path,
+    commit: &str,
+) -> KitResult<Vec<ChangedFile>> {
+    let tree = objects_git(clone)?.ls_tree(commit).await?;
+    let (root, repo) = (folder.to_path_buf(), clone.to_path_buf());
+    let mut out = tokio::task::spawn_blocking(move || compare(&root, &repo, tree))
+        .await
+        .map_err(|e| io(folder, e.to_string()))?
+        .map_err(|e| io(folder, e.to_string()))?;
     out.sort_by(|a, b| (!a.decides_what_runs, &a.path).cmp(&(!b.decides_what_runs, &b.path)));
     Ok(out)
+}
+
+/// Walk `root` against the commit's tree.
+fn compare(root: &Path, clone: &Path, tree: Vec<TreeEntry>) -> std::io::Result<Vec<ChangedFile>> {
+    let tracked: BTreeMap<String, TreeEntry> =
+        tree.into_iter().map(|e| (e.path.clone(), e)).collect();
+    let mut dirs: BTreeSet<String> = BTreeSet::new();
+    for path in tracked.keys() {
+        let mut at = path.as_str();
+        while let Some((parent, _)) = at.rsplit_once('/') {
+            dirs.insert(parent.to_string());
+            at = parent;
+        }
+    }
+    let mut seen: BTreeSet<String> = BTreeSet::new();
+    let mut out = Vec::new();
+    let mut stack: Vec<(PathBuf, String)> = vec![(root.to_path_buf(), String::new())];
+    while let Some((dir, prefix)) = stack.pop() {
+        for e in std::fs::read_dir(&dir)? {
+            let e = e?;
+            let name = e.file_name().to_string_lossy().into_owned();
+            // The folder's own link to git is not part of the project, but
+            // one pointing anywhere else is listed: git run by the action
+            // would work on another repository.
+            if prefix.is_empty() && name == ".git" {
+                if !own_git_link(&e.path(), clone) {
+                    out.push(changed(".git".into(), content_hash(&e.path())?, false));
+                }
+                continue;
+            }
+            let rel = format!("{prefix}{name}");
+            let path = e.path();
+            let meta = std::fs::symlink_metadata(&path)?;
+            let entry = tracked.get(&rel);
+            if meta.is_dir() && entry.is_none() {
+                if dirs.contains(&rel) {
+                    stack.push((path, format!("{rel}/")));
+                } else {
+                    // Holds no tracked file: one entry for all of it.
+                    out.push(changed(format!("{rel}/"), content_hash(&path)?, false));
+                }
+                continue;
+            }
+            if let Some(t) = entry {
+                seen.insert(rel.clone());
+                if same_as_stored(&path, &meta, t)? {
+                    continue;
+                }
+            }
+            let suffix = if meta.is_dir() { "/" } else { "" };
+            out.push(changed(
+                format!("{rel}{suffix}"),
+                content_hash(&path)?,
+                entry.is_some(),
+            ));
+        }
+    }
+    for path in tracked.keys() {
+        if !seen.contains(path) {
+            out.push(changed(path.clone(), "deleted".into(), true));
+        }
+    }
+    Ok(out)
+}
+
+/// Whether `link` (a folder's `.git`) is the repository's own `.git`
+/// folder, or a worktree link into it as `git worktree add` writes one.
+fn own_git_link(link: &Path, clone: &Path) -> bool {
+    let canon = |p: &Path| std::fs::canonicalize(p).ok();
+    let Ok(meta) = std::fs::symlink_metadata(link) else {
+        return false;
+    };
+    if meta.is_dir() {
+        return canon(link).is_some() && canon(link) == canon(&clone.join(".git"));
+    }
+    if !meta.is_file() {
+        return false;
+    }
+    let Ok(text) = std::fs::read_to_string(link) else {
+        return false;
+    };
+    let Some(target) = text.trim_end().strip_prefix("gitdir: ") else {
+        return false;
+    };
+    if text.trim_end().contains('\n') {
+        return false;
+    }
+    let target = match Path::new(target) {
+        t if t.is_absolute() => t.to_path_buf(),
+        t => link.parent().unwrap_or(link).join(t),
+    };
+    let (Some(target), Some(worktrees)) = (canon(&target), canon(&clone.join(".git/worktrees")))
+    else {
+        return false;
+    };
+    target.parent() == Some(worktrees.as_path())
+}
+
+fn changed(path: String, sha256: String, in_commit: bool) -> ChangedFile {
+    ChangedFile {
+        decides_what_runs: path.ends_with('/') || path == ".git" || is_project_file(&path),
+        path,
+        sha256,
+        in_commit,
+    }
+}
+
+/// Whether the file at `path` holds what the tree stores, byte for byte or
+/// differing only in CRLF line endings.
+fn same_as_stored(
+    path: &Path,
+    meta: &std::fs::Metadata,
+    stored: &TreeEntry,
+) -> std::io::Result<bool> {
+    let bytes = match stored.mode.as_str() {
+        "100644" | "100755" if meta.is_file() && meta.len() <= MAX_HASHED_BYTES => {
+            std::fs::read(path)?
+        }
+        "120000" if meta.file_type().is_symlink() => std::fs::read_link(path)?
+            .to_string_lossy()
+            .replace('\\', "/")
+            .into_bytes(),
+        // A submodule, a large file, or a different kind of entry now.
+        _ => return Ok(false),
+    };
+    if blob_id(&bytes, &stored.id) == stored.id {
+        return Ok(true);
+    }
+    if !bytes.contains(&b'\r') {
+        return Ok(false);
+    }
+    let mut lf = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'\r' && bytes.get(i + 1) == Some(&b'\n') {
+            i += 1;
+            continue;
+        }
+        lf.push(bytes[i]);
+        i += 1;
+    }
+    Ok(blob_id(&lf, &stored.id) == stored.id)
+}
+
+/// Git's id of a blob holding `bytes`, in the hash the repository uses
+/// (SHA-1, or SHA-256 when `like` is 64 characters long).
+fn blob_id(bytes: &[u8], like: &str) -> String {
+    let header = format!("blob {}\0", bytes.len());
+    if like.len() == 64 {
+        let mut h = Sha256::new();
+        h.update(header.as_bytes());
+        h.update(bytes);
+        hex(&h.finalize())
+    } else {
+        use sha1::Digest as _;
+        let mut h = sha1::Sha1::new();
+        h.update(header.as_bytes());
+        h.update(bytes);
+        hex(&h.finalize())
+    }
 }
 
 fn io(path: &Path, message: String) -> ProjectKitError {

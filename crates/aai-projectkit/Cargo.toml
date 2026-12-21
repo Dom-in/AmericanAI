@@ -38,6 +38,7 @@ sysinfo = { version = "0.40", default-features = false, features = ["disk"] }
 # Binding an install pre-approval to the exact command (already in the tree via sqlx).
 sha2 = "0.11"
 hmac = "0.13"
+sha1 = "0.11"
 
 [dev-dependencies]
 tempfile.workspace = true

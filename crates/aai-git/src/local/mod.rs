@@ -33,7 +33,7 @@ pub use diff::{
 };
 pub use repo::{
     Branch, CloneOptions, Commit, Identity, MergeOptions, MergeOutcome, PushOptions, RebaseOutcome,
-    Repo, WorktreeInfo,
+    Repo, TreeEntry, WorktreeInfo,
 };
 pub use status::{BranchStatus, EntryKind, FileState, Status, StatusEntry, parse_porcelain_v2};
 

@@ -301,23 +301,31 @@ async fn the_state_of_a_folder_changes_with_every_kind_of_edit() {
     std::fs::write(root.join(".gitignore"), "out/\n").unwrap();
     git(root, &["add", "."]);
     git(root, &["commit", "-q", "-m", "one"]);
-    let clean = tree_state(root).await.unwrap();
+    let head = commit_of(root, "HEAD").await.unwrap();
+    let state = || tree_state(root, root, &head);
+    let clean = state().await.unwrap();
     assert!(!clean.uncommitted && clean.all.is_some());
 
-    // What git ignores (build output) does not count.
+    // Ignored build output is not a change to the commit's files, but it is
+    // part of what ran.
     std::fs::create_dir(root.join("out")).unwrap();
     std::fs::write(root.join("out/x"), "x").unwrap();
-    assert_eq!(tree_state(root).await.unwrap(), clean);
+    let built = state().await.unwrap();
+    assert_eq!(built.tracked, clean.tracked);
+    assert_ne!(built.all, clean.all);
 
     std::fs::write(root.join("new.txt"), "1").unwrap();
-    let new = tree_state(root).await.unwrap();
+    let new = state().await.unwrap();
     assert_eq!(new.tracked, clean.tracked);
-    assert_ne!(new.all, clean.all);
+    assert_ne!(new.all, built.all);
     std::fs::write(root.join("new.txt"), "2").unwrap();
-    assert_ne!(tree_state(root).await.unwrap().all, new.all);
+    assert_ne!(state().await.unwrap().all, new.all);
 
     std::fs::write(root.join("a.txt"), "b\n").unwrap();
-    let edited = tree_state(root).await.unwrap();
+    let edited = state().await.unwrap();
     assert_ne!(edited.tracked, clean.tracked);
     assert!(edited.uncommitted);
+    // Only the line endings differ: the same file.
+    std::fs::write(root.join("a.txt"), "a\r\n").unwrap();
+    assert_eq!(state().await.unwrap().tracked, clean.tracked);
 }

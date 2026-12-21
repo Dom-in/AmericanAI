@@ -36,8 +36,8 @@ use aai_git::worktree::WorktreeStatus;
 use aai_git::{ConnectedRepo, GitCli, ManagedWorktree, RepositoryId};
 use aai_projectkit::actions::{
     ActionDraft, ActionKind, ActionRun, ChangedFile, MAX_ACTIONS, PinnedFile, RepoAction,
-    RepoActionStore, SERVER_LIMIT_SECS, SealKey, changed_pins, folder_changes, pin_files,
-    plain_git, seal,
+    RepoActionStore, SERVER_LIMIT_SECS, SealKey, changed_pins, commit_of, folder_changes,
+    pin_files, seal,
 };
 use aai_projectkit::{ProjectKitError, StepKind, StepShell};
 use aai_security::{Action, Actor, Resource, Role};
@@ -233,16 +233,22 @@ impl AppCore {
     }
 
     /// Where an action runs: the repository's own clone, or the work folder
-    /// of `task` (which must belong to the repository's company).
+    /// of `task` (which must belong to the repository's company); with the
+    /// company and the commit the folder is compared with: the clone's
+    /// `HEAD`, or the tip of the branch the app recorded for the task. Both
+    /// come from the app's own records, never from git settings inside the
+    /// folder.
     pub(crate) async fn repo_action_folder(
         &self,
         actor: &Actor,
         repo: &ConnectedRepo,
         task: Option<TaskId>,
-    ) -> CoreResult<(PathBuf, Option<CompanyId>)> {
+    ) -> CoreResult<(PathBuf, Option<CompanyId>, String)> {
         let company = self.repo_company(repo).await?;
+        let clone = clone_of(repo)?;
         let Some(t) = task else {
-            return Ok((clone_of(repo)?, company));
+            let head = commit_of(&clone, "HEAD").await?;
+            return Ok((clone, company, head));
         };
         let task = self.tasks.get_task(t).await?;
         // Before anything about the task is told.
@@ -253,16 +259,16 @@ impl AppCore {
                 "the task belongs to another company than the repository".into(),
             ));
         }
-        let folder = self
+        let w = self
             .repo_action_worktrees(repo, task.company)
             .await?
             .into_iter()
             .find(|w| w.task_id == Some(t))
-            .map(|w| w.path)
             .ok_or_else(|| {
                 CoreError::Invalid("this task has no work folder for this repository yet".into())
             })?;
-        Ok((folder, Some(task.company)))
+        let tip = commit_of(&clone, &format!("refs/heads/{}", w.branch)).await?;
+        Ok((w.path, Some(task.company), tip))
     }
 
     /// Everything that differs in a task's work folder from where the task
@@ -279,9 +285,10 @@ impl AppCore {
         // Allowed first: a refusal must not tell whether the task exists.
         self.repo_action_require_view(actor, self.repo_company(&repo).await?)
             .await?;
-        let (folder, _) = self.repo_action_folder(actor, &repo, Some(task)).await?;
-        let upstream = plain_git().at(&clone_of(&repo)?).head_commit().await?;
-        Ok(folder_changes(&folder, &upstream).await?)
+        let (folder, _, _) = self.repo_action_folder(actor, &repo, Some(task)).await?;
+        let clone = clone_of(&repo)?;
+        let upstream = commit_of(&clone, "HEAD").await?;
+        Ok(folder_changes(&clone, &folder, &upstream).await?)
     }
 
     /// The signed-in person, allowed to approve high-risk work here.

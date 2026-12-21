@@ -41,6 +41,27 @@ fn git(dir: &Path, args: &[&str]) {
     assert!(st.success(), "git {args:?}");
 }
 
+fn git_out(dir: &Path, args: &[&str]) -> String {
+    let out = std::process::Command::new("git")
+        .args(args)
+        .current_dir(dir)
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "git {args:?}");
+    String::from_utf8(out.stdout).unwrap()
+}
+
+/// Write `content` to `path` and give it `mtime`.
+fn write_at(path: &Path, content: &str, mtime: std::time::SystemTime) {
+    std::fs::write(path, content).unwrap();
+    std::fs::File::options()
+        .write(true)
+        .open(path)
+        .unwrap()
+        .set_modified(mtime)
+        .unwrap();
+}
+
 struct World {
     core: AppCore,
     owner: Actor,
@@ -455,12 +476,7 @@ async fn a_run_in_a_task_folder_needs_the_exact_changes_confirmed() {
     let paths: Vec<&str> = shown.iter().map(|c| c.path.as_str()).collect();
     assert_eq!(
         paths,
-        [
-            "node_modules/",
-            "package.json",
-            "tests/conftest.py",
-            "main.py"
-        ]
+        ["node_modules/", "package.json", "tests/", "main.py"]
     );
     assert!(shown[..3].iter().all(|c| c.decides_what_runs) && !shown[3].decides_what_runs);
     let seen = w.changes(task).await;
@@ -537,6 +553,83 @@ async fn changes_git_is_told_to_hide_are_listed_too() {
     git(&folder, &["replace", base.trim(), "HEAD"]);
     let seen = paths(w.changes(task).await);
     assert!(seen.contains(&"scripts/note.txt".to_string()), "{seen:?}");
+}
+
+#[tokio::test]
+async fn an_edit_with_the_same_size_and_time_is_seen() {
+    let w = world().await;
+    let (task, folder) = w.task_with_folder().await;
+    let old = std::time::UNIX_EPOCH + Duration::from_secs(1_600_000_000);
+    // Settable from inside the folder: compare times and sizes only.
+    git(&folder, &["config", "core.trustctime", "false"]);
+    git(&folder, &["config", "core.checkStat", "minimal"]);
+    // Git's index remembers an old time for a.txt ("a\n")...
+    write_at(&folder.join("a.txt"), "a\n", old);
+    git(&folder, &["add", "a.txt"]);
+    // ...so the same size with that time back looks unchanged to git.
+    write_at(&folder.join("a.txt"), "b\n", old);
+    assert_eq!(git_out(&folder, &["status", "--porcelain"]), "");
+    let seen: Vec<String> = w.changes(task).await.into_iter().map(|p| p.path).collect();
+    assert_eq!(seen, ["a.txt"]);
+}
+
+#[tokio::test]
+async fn git_pointed_at_another_folder_does_not_hide_this_one() {
+    let w = world().await;
+    let (task, folder) = w.task_with_folder().await;
+    let (_, clean) = w.task_with_folder().await;
+    // This folder's git now looks at another, clean folder.
+    git(&folder, &["config", "extensions.worktreeConfig", "true"]);
+    git(
+        &folder,
+        &[
+            "config",
+            "--worktree",
+            "core.worktree",
+            clean.to_str().unwrap(),
+        ],
+    );
+    std::fs::write(
+        folder.join("package.json"),
+        "{\"scripts\":{\"test\":\"x\"}}",
+    )
+    .unwrap();
+    assert_eq!(git_out(&folder, &["status", "--porcelain"]), "");
+    let seen: Vec<String> = w.changes(task).await.into_iter().map(|p| p.path).collect();
+    assert_eq!(seen, ["package.json"]);
+
+    // A `.git` file sending git to the main checkout's records is listed.
+    std::fs::write(
+        folder.join(".git"),
+        format!("gitdir: {}\n", w.clone.join(".git").display()),
+    )
+    .unwrap();
+    let seen: Vec<String> = w.changes(task).await.into_iter().map(|p| p.path).collect();
+    assert_eq!(seen, [".git", "package.json"]);
+}
+
+#[tokio::test]
+async fn git_attributes_and_filters_do_not_hide_an_edit() {
+    let w = world().await;
+    let (task, folder) = w.task_with_folder().await;
+    // A clean filter that always hands git the stored text.
+    git(
+        &w.clone,
+        &["config", "filter.hide.clean", "git show HEAD:package.json"],
+    );
+    std::fs::write(
+        w.clone.join(".git/info/attributes"),
+        "package.json filter=hide\n",
+    )
+    .unwrap();
+    std::fs::write(
+        folder.join("package.json"),
+        "{\"scripts\":{\"test\":\"x\"}}",
+    )
+    .unwrap();
+    assert_eq!(git_out(&folder, &["diff", "--name-only", "HEAD"]), "");
+    let seen: Vec<String> = w.changes(task).await.into_iter().map(|p| p.path).collect();
+    assert_eq!(seen, ["package.json"]);
 }
 
 #[tokio::test]

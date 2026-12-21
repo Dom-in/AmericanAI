@@ -235,6 +235,18 @@ impl GitCli {
     }
 }
 
+/// One file of a commit's tree (see [`Repo::ls_tree`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TreeEntry {
+    /// `100644`, `100755`, `120000` (link) or `160000` (submodule).
+    pub mode: String,
+    /// `blob` or `commit`.
+    pub kind: String,
+    pub id: String,
+    /// Forward slashes, from the top of the repository.
+    pub path: String,
+}
+
 impl Repo {
     pub fn dir(&self) -> &Path {
         &self.dir
@@ -326,6 +338,28 @@ impl Repo {
             .split('\0')
             .filter(|p| !p.is_empty())
             .map(str::to_string)
+            .collect())
+    }
+
+    /// Every file of `commit`'s tree, as stored (no filters, attributes or
+    /// index involved): `git ls-tree -r --full-tree`.
+    pub async fn ls_tree(&self, commit: &str) -> GitResult<Vec<TreeEntry>> {
+        check_ref(commit, "revision")?;
+        let out = self
+            .git(["ls-tree", "-r", "-z", "--full-tree", commit])
+            .await?;
+        Ok(out
+            .split('\0')
+            .filter_map(|record| {
+                let (meta, path) = record.split_once('\t')?;
+                let mut parts = meta.split(' ');
+                Some(TreeEntry {
+                    mode: parts.next()?.to_string(),
+                    kind: parts.next()?.to_string(),
+                    id: parts.next()?.to_string(),
+                    path: path.to_string(),
+                })
+            })
             .collect())
     }
 

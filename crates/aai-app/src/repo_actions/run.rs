@@ -9,7 +9,7 @@ use aai_core::id::TaskId;
 use aai_core::{CoreError, CoreResult};
 use aai_projectkit::ProjectKitError;
 use aai_projectkit::actions::{
-    ActionRun, ChangedFile, PinnedFile, RunEnd, RunStatus, TreeState, folder_changes, plain_git,
+    ActionRun, ChangedFile, PinnedFile, RunEnd, RunStatus, TreeState, commit_of, folder_changes,
     tree_state,
 };
 use aai_security::{Actor, redact};
@@ -133,7 +133,8 @@ impl AppCore {
         // Allowed to look first: a refusal must not tell whether the task exists.
         self.repo_action_require_view(actor, self.repo_company(&repo).await?)
             .await?;
-        let (folder, company) = self.repo_action_folder(actor, &repo, task).await?;
+        let (folder, company, commit) = self.repo_action_folder(actor, &repo, task).await?;
+        let clone = clone_of(&repo)?;
         let by = self
             .repo_action_authorise(
                 actor,
@@ -165,12 +166,12 @@ impl AppCore {
                 action.draft.name
             )));
         }
-        let before = tree_state(&folder).await?;
+        let before = tree_state(&clone, &folder, &commit).await?;
         // Last, right before the start: the task's folder is exactly what
         // the person looked at.
         if task.is_some() {
-            let upstream = plain_git().at(&clone_of(&repo)?).head_commit().await?;
-            let now: BTreeSet<PinnedFile> = folder_changes(&folder, &upstream)
+            let upstream = commit_of(&clone, "HEAD").await?;
+            let now: BTreeSet<PinnedFile> = folder_changes(&clone, &folder, &upstream)
                 .await?
                 .iter()
                 .map(ChangedFile::pin)
@@ -234,7 +235,7 @@ impl AppCore {
         let core = self.clone();
         let id = run.id;
         tokio::spawn(async move {
-            let end = execute(guarded, folder, before, &cancel, &tap).await;
+            let end = execute(guarded, clone, folder, before, &cancel, &tap).await;
             // Off the list only after the end is stored, or it would be
             // taken for a run the app lost.
             if let Err(e) = core
@@ -368,6 +369,7 @@ fn without_escapes(text: &str) -> String {
 
 async fn execute(
     guarded: Guarded,
+    clone: PathBuf,
     folder: PathBuf,
     before: TreeState,
     cancel: &CancellationToken,
@@ -387,7 +389,7 @@ async fn execute(
     // Only a good run can become proof, and only for files that stayed the
     // same while it ran.
     let tree_digest = if status == RunStatus::Passed {
-        match tree_state(&folder).await {
+        match tree_state(&clone, &folder, &before.head).await {
             Ok(after) if after.tracked.is_some() && after.tracked == before.tracked => after.all,
             Ok(_) => None,
             Err(e) => {
