@@ -324,3 +324,170 @@ async fn the_rights_are_tried_once_and_on_request() {
     let again = w.core.github_access(&w.owner, account.id).await.unwrap();
     assert!(posts() > tried && again.checked_at >= access.checked_at);
 }
+
+mod with_the_tools {
+    //! The account and the Marketplace app are one connection.
+    use super::*;
+    use crate::extensions::apps::{AppConnectionView, AppScope, ConnectAppInput, GithubUse};
+    use aai_org::{NewCompany, NewEmployee, RoleKind};
+    use std::collections::BTreeMap;
+
+    impl World {
+        /// The account's address: the stand-in, or `None` as for github.com.
+        /// Nothing is sent while it is `None`.
+        async fn address(&self, id: GitAccountId, base: Option<&str>) {
+            aai_storage::sqlx::query("UPDATE git_accounts SET base_url = ? WHERE id = ?")
+                .bind(base)
+                .bind(id.to_string())
+                .execute(self.core.db.pool())
+                .await
+                .unwrap();
+        }
+
+        async fn input(&self) -> ConnectAppInput {
+            let company = NewCompany::named("Acme");
+            let company_id = self.core.org.create_company(company).await.unwrap().id;
+            ConnectAppInput {
+                app_id: GITHUB_APP.into(),
+                scope: AppScope::Company { company_id },
+                git_account: None,
+                values: BTreeMap::new(),
+            }
+        }
+
+        async fn tools(&self, account: GitAccountId) -> AppConnectionView {
+            let mut input = self.input().await;
+            input.git_account = Some(account);
+            self.address(account, None).await;
+            let view = self.core.app_connect(&self.owner, input).await.unwrap();
+            self.address(account, Some(&self.base)).await;
+            view
+        }
+
+        async fn tools_token(&self, view: &AppConnectionView) -> Option<String> {
+            let server = self.core.mcp.get_server(view.server_id).await.unwrap();
+            let refs = server.transport.secret_refs();
+            assert_eq!(refs.len(), 1);
+            self.core.secrets.get(refs[0].as_str()).unwrap()
+        }
+
+        async fn card(&self) -> crate::extensions::apps::AppCard {
+            let apps = self.core.apps().await.unwrap().apps;
+            apps.into_iter().find(|a| a.app.id == GITHUB_APP).unwrap()
+        }
+    }
+
+    #[tokio::test]
+    async fn the_tools_use_the_accounts_token_and_follow_it() {
+        let w = World::new().await;
+        assert!(!w.card().await.signed_in);
+        let account = w.connected(GOOD, None).await;
+        let card = w.card().await;
+        assert!(card.signed_in && card.connection.is_none());
+
+        let view = w.tools(account.id).await;
+        assert_eq!(view.git_account, Some(account.id));
+        assert!(!view.open_to_employees, "connecting gives nobody access");
+        assert_eq!(w.tools_token(&view).await.as_deref(), Some(GOOD));
+
+        w.connected(NEWER, Some(account.id)).await;
+        assert_eq!(w.tools_token(&view).await.as_deref(), Some(NEWER));
+        assert!(!w.audit().await.contains("TESTtoken"));
+    }
+
+    #[tokio::test]
+    async fn disconnecting_says_what_stops_and_leaves_employees_and_folders() {
+        let w = World::new().await;
+        let account = w.connected(GOOD, None).await;
+        let repo = w.repository(account.id).await;
+        let folder = w._dir.path().join("shop");
+        std::fs::create_dir(&folder).unwrap();
+        std::fs::write(folder.join("notes.txt"), "mine").unwrap();
+        let mut saved = w.core.git.get_repository(repo).await.unwrap();
+        saved.local_path = Some(folder.clone());
+        w.core.git.update_repository(&saved).await.unwrap();
+        let view = w.tools(account.id).await;
+        let AppScope::Company { company_id } = view.scope else {
+            panic!("connected for a company")
+        };
+        let ada = NewEmployee::new(company_id, "Ada", "Writer", RoleKind::Specialist);
+        let ada = w.core.org.hire_employee(ada).await.unwrap();
+
+        let used = w.core.github_account_use(&w.owner, account.id).await;
+        let used = used.unwrap();
+        assert_eq!(used.repositories[0].full_name, "octo-owner/shop");
+        assert_eq!(used.repositories[0].folder.as_ref(), Some(&folder));
+        assert!(used.employee_tools);
+
+        let disconnected = w.core.disconnect_github(&w.owner, account.id).await;
+        disconnected.unwrap();
+        let card = w.card().await;
+        assert!(!card.signed_in && card.connection.is_none());
+        assert!(w.core.mcp.get_server(view.server_id).await.is_err());
+        assert_eq!(w.stored(account.id), None);
+        assert_eq!(
+            std::fs::read_to_string(folder.join("notes.txt")).unwrap(),
+            "mine"
+        );
+        let after = w.core.org.get_employee(ada.id).await.unwrap();
+        assert_eq!(after.status, ada.status);
+    }
+
+    #[tokio::test]
+    async fn tools_with_their_own_token_stay_until_the_owner_joins_them() {
+        let w = World::new().await;
+        let mut input = w.input().await;
+        input.values.insert("token".into(), NEWER.into());
+        let own = w.core.app_connect(&w.owner, input).await.unwrap();
+        assert_eq!(own.git_account, None);
+
+        // Another account comes and goes: these tools are not touched.
+        let first = w.connected(GOOD, None).await;
+        w.core.disconnect_github(&w.owner, first.id).await.unwrap();
+        assert_eq!(w.tools_token(&own).await.as_deref(), Some(NEWER));
+
+        let account = w.connected(GOOD, None).await;
+        w.address(account.id, None).await;
+        let joined = w.core.github_tools_use_account(&w.owner, account.id).await;
+        let joined = joined.unwrap();
+        assert_eq!(joined.server_id, own.server_id, "what was reviewed stays");
+        assert_eq!(joined.git_account, Some(account.id));
+        assert_eq!(w.tools_token(&joined).await.as_deref(), Some(GOOD));
+    }
+
+    #[tokio::test]
+    async fn a_token_is_shared_only_by_a_person_and_only_with_github() {
+        let w = World::new().await;
+        let account = w.connected(GOOD, None).await;
+        let mut input = w.input().await;
+        input.git_account = Some(account.id);
+        // Another server's token (here the stand-in's) never goes to GitHub's tools.
+        assert!(w.core.app_connect(&w.owner, input.clone()).await.is_err());
+        w.address(account.id, None).await;
+        let mut other_app = input.clone();
+        other_app.app_id = "linear".into();
+        assert!(w.core.app_connect(&w.owner, other_app).await.is_err());
+        for actor in [
+            Actor::System,
+            Actor::Employee(aai_core::id::EmployeeId::new()),
+        ] {
+            let refused = [
+                w.core.app_connect(&actor, input.clone()).await.map(drop),
+                w.core
+                    .github_tools_use_account(&actor, account.id)
+                    .await
+                    .map(drop),
+                w.core
+                    .github_account_use(&actor, account.id)
+                    .await
+                    .map(drop),
+            ];
+            for r in refused {
+                assert!(matches!(r, Err(CoreError::PermissionDenied(_))), "{r:?}");
+            }
+        }
+        assert!(w.core.mcp.list_servers().await.unwrap().is_empty());
+        let nothing = w.core.github_account_use(&w.owner, account.id).await;
+        assert_eq!(nothing.unwrap(), GithubUse::default());
+    }
+}

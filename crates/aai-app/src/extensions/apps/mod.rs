@@ -15,11 +15,15 @@
 //!   that the server adds later are pointed out (see `tools`).
 //!
 //! Disconnecting removes the server and deletes its credentials.
+//!
+//! GitHub's tools use the token of the connected GitHub account (see `github`).
 
 pub mod catalogue;
+mod github;
 mod model;
 pub mod tools;
 
+pub use github::{GITHUB_APP, GithubUse, GithubUseRepository};
 pub use model::*;
 
 use crate::AppCore;
@@ -59,6 +63,7 @@ impl AppCore {
                 None => None,
             };
             apps.push(AppCard {
+                signed_in: app.id == GITHUB_APP && self.github_signed_in().await?,
                 support: app.support(),
                 app: app.clone(),
                 connection,
@@ -75,6 +80,7 @@ impl AppCore {
             app_id: c.app_id.clone(),
             server_id: c.server_id,
             scope: c.scope.clone(),
+            git_account: c.git_account,
             connected_at: c.connected_at,
             server_present: false,
             launch: None,
@@ -114,7 +120,7 @@ impl AppCore {
     pub async fn app_connect(
         &self,
         actor: &Actor,
-        input: ConnectAppInput,
+        mut input: ConnectAppInput,
     ) -> CoreResult<AppConnectionView> {
         let app = entry(&input.app_id)?;
         if app.support() != Support::Supported {
@@ -146,6 +152,15 @@ impl AppCore {
             return Err(CoreError::Invalid(format!(
                 "{extra} is not asked for by this app"
             )));
+        }
+        if let Some(account) = input.git_account {
+            if app.id != GITHUB_APP || !input.values.is_empty() {
+                return Err(CoreError::Invalid(
+                    "only the GitHub app uses a connected account, and then nothing else".into(),
+                ));
+            }
+            let token = self.github_token_for_tools(actor, account).await?;
+            input.values.insert(github::GITHUB_NEED.into(), token);
         }
         let mut secrets = BTreeMap::new();
         let mut settings = BTreeMap::new();
@@ -182,6 +197,7 @@ impl AppCore {
             json!({
                 "app": app.id,
                 "scope": input.scope,
+                "git_account": input.git_account,
                 "provided": app.needs.iter().map(|n| &n.id).collect::<Vec<_>>(),
             }),
         )
@@ -195,6 +211,7 @@ impl AppCore {
             app_id: app.id.clone(),
             server_id,
             scope: input.scope,
+            git_account: input.git_account,
             secret_refs: refs.into_values().collect(),
             reviewed_tools: ReviewedTools::new(),
             reviewed_once: false,
