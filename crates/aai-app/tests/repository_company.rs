@@ -187,7 +187,7 @@ async fn the_only_company_gets_the_repositories_nobody_was_chosen_for() {
     let acme = w.company("Acme").await;
     assert_eq!(read().await, Some(acme));
     // A second company changes nothing.
-    let other = w.company("Globex").await;
+    w.company("Globex").await;
     assert_eq!(read().await, Some(acme));
     assert!(
         w.core
