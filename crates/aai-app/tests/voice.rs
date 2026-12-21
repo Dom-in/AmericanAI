@@ -399,8 +399,8 @@ async fn a_voice_message_stays_here_and_the_model_gets_its_words() {
         .messages
         .iter()
         .flat_map(|m| &m.content)
-        .filter_map(|p| match p {
-            ContentPart::Text { text } => Some(text.as_str()),
+        .map(|p| match p {
+            ContentPart::Text { text } => text.as_str(),
             _ => panic!("only text goes out"),
         })
         .collect();
