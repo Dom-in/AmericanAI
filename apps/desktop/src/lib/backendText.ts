@@ -63,6 +63,8 @@ const RULES: Rule[] = [
   [/^Work finished; awaiting verification of acceptance criteria$/, () => ({ key: "wait.verify", detail: false })],
   // The rest is the task's own error: kept as the detail.
   [/^Work finished, but \S/, () => ({ key: "wait.finishedBut", detail: true })],
+  // aai-app left_assignee.rs: the task's employee is retired or suspended
+  [/^(.+) is (retired|suspended) and cannot start work; assign someone else or bring them back$/, (m) => ({ key: `start.${m[2]}`, params: { name: m[1] ?? "" }, detail: false })],
   // aai-app team_chat/replies.rs: why an answer stopped or waits, and a reply that never began
   [/^The reply did not start$/, () => ({ key: "reply.notStarted", detail: false })],
   [/^the run failed$/, () => ({ key: "run.failed", detail: false })],

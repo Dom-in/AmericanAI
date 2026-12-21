@@ -292,6 +292,7 @@ impl AppCore {
     ///
     /// Returns once the worker is registered. Refused while the emergency stop
     /// is engaged, when the task already has a worker, when its assignee is
+    /// retired or suspended (see [`crate::left_assignee`]), when they are
     /// working on as many tasks as their wake rules allow (one by default) or
     /// held by an owner pause (see
     /// [`crate::safety::pauses`]), when the company is at its
@@ -316,6 +317,7 @@ impl AppCore {
                 task.title
             )));
         };
+        self.refuse_left_assignee(assignee).await?;
         let limit = self
             .org
             .get_company(task.company)
@@ -389,13 +391,21 @@ impl AppCore {
         Ok(work)
     }
 
+    async fn make_way(&self, task_id: TaskId) -> CoreResult<()> {
+        let task = self.tasks.get_task(task_id).await?;
+        self.close_run_left_behind(&task).await
+    }
+
     /// The worker: drive the task's run until it settles.
     async fn drive(&self, task_id: TaskId) {
         let guard = WorkerGuard {
             state: self.work.clone(),
             task: task_id,
         };
-        let ended = self.dispatcher.work_on(task_id).await;
+        let ended = match self.make_way(task_id).await {
+            Ok(()) => self.dispatcher.work_on(task_id).await,
+            Err(e) => Err(e),
+        };
         // A run that is over, or could not be driven, gives up its leases; one
         // left waiting (approval, a model, a pause) keeps them until they lapse.
         let release_leases = match &ended {
@@ -875,6 +885,8 @@ impl AppCore {
         employee: EmployeeId,
     ) -> CoreResult<ActiveWork> {
         self.ensure_running()?;
+        // Before anything about the task changes.
+        self.refuse_left_assignee(employee).await?;
         let tasks = self.owner_tasks();
         let task = tasks.get_task(task_id).await?;
         if matches!(task.status, TaskStatus::Backlog | TaskStatus::Planned) {

@@ -15,6 +15,8 @@ export default {
   "wait.paused": "Pausiert.",
   "wait.verify": "Die Arbeit ist fertig und wartet auf eine Prüfung anhand ihrer Abnahmekriterien.",
   "wait.finishedBut": "Die Arbeit ist fertig, braucht aber deine Entscheidung.",
+  "start.retired": "{name} ist im Ruhestand, deshalb startet diese Arbeit nicht. Geben Sie sie jemand anderem, oder holen Sie die Person zurück.",
+  "start.suspended": "{name} ist gesperrt, deshalb startet diese Arbeit nicht. Geben Sie sie jemand anderem, oder holen Sie die Person zurück.",
   "run.failed": "Die Arbeit wurde durch einen Fehler beendet.",
   "run.blocker": "Der Mitarbeiter ist auf etwas gestoßen, das die Arbeit blockiert.",
   "reply.notStarted": "Die Antwort hat nicht begonnen.",

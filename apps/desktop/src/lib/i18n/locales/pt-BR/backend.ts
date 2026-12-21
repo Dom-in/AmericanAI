@@ -15,6 +15,8 @@ export default {
   "wait.paused": "Pausado.",
   "wait.verify": "O trabalho está pronto e espera uma verificação pelos critérios de aceitação.",
   "wait.finishedBut": "O trabalho está pronto, mas precisa da sua decisão.",
+  "start.retired": "{name} não trabalha mais na empresa, então este trabalho não começa. Passe para outra pessoa ou traga essa pessoa de volta.",
+  "start.suspended": "O trabalho de {name} está suspenso, então isto não começa. Passe para outra pessoa ou traga essa pessoa de volta.",
   "run.failed": "O trabalho parou com um erro.",
   "run.blocker": "O funcionário encontrou algo que bloqueia o trabalho.",
   "reply.notStarted": "A resposta não começou.",

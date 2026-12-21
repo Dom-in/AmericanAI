@@ -15,6 +15,8 @@ export default {
   "wait.paused": "Pausad.",
   "wait.verify": "Arbetet är klart och väntar på en kontroll mot sina godkännandekriterier.",
   "wait.finishedBut": "Arbetet är klart, men det behöver ditt beslut.",
+  "start.retired": "{name} har slutat, så det här arbetet startar inte. Ge det till någon annan eller ta tillbaka personen.",
+  "start.suspended": "{name} är avstängd, så det här arbetet startar inte. Ge det till någon annan eller ta tillbaka personen.",
   "run.failed": "Arbetet stoppades av ett fel.",
   "run.blocker": "Medarbetaren stötte på något som blockerar arbetet.",
   "reply.notStarted": "Svaret startade inte.",

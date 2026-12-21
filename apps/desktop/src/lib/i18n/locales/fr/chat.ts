@@ -182,6 +182,7 @@ export default {
   "cause.paused": "{name} est en pause.",
   "cause.company_stopped": "L’entreprise est arrêtée.",
   "cause.left": "{name} a quitté l’entreprise.",
+  "cause.suspended": "L’activité de {name} est suspendue.",
   "cause.wakes_off": "Dans cette entreprise, un message ne lance pas de travail tout seul. Envoyez-le quand vous voulez que {name} le lise.",
   "cause.busy": "{name} a un autre travail en cours et le lit ensuite.",
   "cause.company_limit": "L’entreprise a déjà autant de réponses en cours qu’elle le permet. Ceci part dès qu’une se termine.",
