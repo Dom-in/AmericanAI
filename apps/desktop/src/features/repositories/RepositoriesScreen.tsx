@@ -13,10 +13,11 @@ import { Button, EmptyState, ErrorState, Page, Skeleton } from "@/components/ui"
 import { toast } from "@/lib/toast";
 import { useAdapterLoad } from "./common";
 import { ConnectRepoDialog } from "./ConnectRepoDialog";
+import { FinishNotice } from "./FinishChoice";
 import { applySettings } from "./logic";
 import { RepoDetail, type DetailTab } from "./RepoDetail";
 import { RepoList } from "./RepoList";
-import type { EmployeeRef, PrereqStatus, RepoSyncSettings, RepoSyncView, RepositoriesApi, SettingsPatch } from "./types";
+import type { EmployeeRef, FinishChoice, PrereqStatus, RepoSyncSettings, RepoSyncView, RepositoriesApi, SettingsPatch } from "./types";
 import "./repositories.css";
 import { useT } from "@/lib/i18n";
 
@@ -32,27 +33,28 @@ export interface RepositoriesScreenProps {
   reachable?: (accountId: string) => Promise<readonly string[]>;
   /** Known to have no git account yet: the empty screen starts with adding one. */
   needsAccount?: boolean;
-  /** Default parent folder offered for new clones, for example C:\Code. */
-  cloneBase?: string;
+  /** The way to the checklist up to the first pull request, above the list. */
+  guide?: ReactNode;
 }
 
 interface ScreenData {
   repos: RepoSyncView[];
   employees: EmployeeRef[];
+  choices: FinishChoice[];
 }
 
 export function RepositoriesScreen(props: RepositoriesScreenProps) {
   const { api } = props;
   const t = useT();
   const { load, reload, update } = useAdapterLoad<ScreenData>(
-    () => Promise.all([api.listRepositories(), api.listEmployees()]).then(([repos, employees]) => ({ repos, employees })),
+    () => Promise.all([api.listRepositories(), api.listEmployees(), api.finishChoices()]).then(([repos, employees, choices]) => ({ repos, employees, choices })),
     "repositories",
   );
   return (
     <Page title={t("repositories.screen.title")} description={t("repositories.screen.description")} wide>
       {load.status === "loading" && <Skeleton lines={5} />}
       {load.status === "error" && <ErrorState error={load.error} title={t("repositories.screen.loadFailed")} onRetry={reload} />}
-      {load.status === "ready" && <RepositoriesBody {...props} repos={load.data.repos} employees={load.data.employees} onRepos={(fn) => update((d) => ({ ...d, repos: fn(d.repos) }))} onReload={reload} />}
+      {load.status === "ready" && <RepositoriesBody {...props} repos={load.data.repos} employees={load.data.employees} choices={load.data.choices} onChoice={(c) => update((d) => ({ ...d, choices: d.choices.map((x) => (x.repository_id === c.repository_id ? c : x)) }))} onRepos={(fn) => update((d) => ({ ...d, repos: fn(d.repos) }))} onReload={reload} />}
     </Page>
   );
 }
@@ -60,6 +62,9 @@ export function RepositoriesScreen(props: RepositoriesScreenProps) {
 export interface RepositoriesBodyProps extends RepositoriesScreenProps {
   repos: RepoSyncView[];
   employees: EmployeeRef[];
+  /** What happens with finished work, by repository. */
+  choices?: FinishChoice[];
+  onChoice?: (choice: FinishChoice) => void;
   /** Change the list shown (applied to the latest list, so answers arriving out of order do not undo each other). */
   onRepos: (update: (repos: RepoSyncView[]) => RepoSyncView[]) => void;
   /** Read the list again (after a sync or a new connection). */
@@ -69,13 +74,19 @@ export interface RepositoriesBodyProps extends RepositoriesScreenProps {
 }
 
 /** The screen once data has arrived. Exported for tests. */
-export function RepositoriesBody({ api, repos, employees, onRepos, onReload, onInstallPrereq, onOpenTask, addAccount, needsAccount, reachable, cloneBase, initialSelectedId, initialTab }: RepositoriesBodyProps) {
+export function RepositoriesBody({ api, repos, employees, choices: saved = [], onChoice, onRepos, onReload, onInstallPrereq, onOpenTask, addAccount, needsAccount, reachable, guide, initialSelectedId, initialTab }: RepositoriesBodyProps) {
   const t = useT();
   const [selectedId, setSelectedId] = useState<string | null>(initialSelectedId ?? repos.find((r) => !r.company_id)?.repository_id ?? repos.find((r) => r.settings.selected_for_agents)?.repository_id ?? repos[0]?.repository_id ?? null);
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
   const [connecting, setConnecting] = useState(false);
   const names = new Map(employees.map((e) => [e.id, e.name]));
   const selected = repos.find((r) => r.repository_id === selectedId) ?? null;
+
+  // The list may have changed since the choices were read.
+  const choices = saved.map((c) => {
+    const repo = repos.find((r) => r.repository_id === c.repository_id);
+    return repo ? { ...c, selected: repo.settings.selected_for_agents, work_branch: repo.work_branch } : c;
+  });
 
   const changed = (id: string, after: RepoSyncSettings) => onRepos((list) => list.map((r) => (r.repository_id === id ? applySettings(r, after) : r)));
 
@@ -105,6 +116,7 @@ export function RepositoriesBody({ api, repos, employees, onRepos, onReload, onI
 
   return (
     <div className="rp-screen">
+      {guide}
       {repos.length === 0 ? (
         <EmptyState icon={GitBranch} title={t("repositories.screen.emptyTitle")} actions={needsAccount && addAccount ? addAccount(() => setConnecting(true)) : connectButton(true)}>
           {needsAccount && addAccount ? t("githubAccount.needBody") : t("repositories.screen.emptyBody")}
@@ -117,7 +129,8 @@ export function RepositoriesBody({ api, repos, employees, onRepos, onReload, onI
             </span>
             {connectButton(false)}
           </div>
-          <RepoList api={api} repos={repos} employees={names} selectedId={selectedId} busy={busy} onOpen={setSelectedId} onPatch={(v, p) => void patch(v, p)} onChanged={changed} />
+          <FinishNotice api={api} choices={choices} onChanged={(c) => onChoice?.(c)} />
+          <RepoList api={api} repos={repos} employees={names} choices={choices} selectedId={selectedId} busy={busy} onOpen={setSelectedId} onPatch={(v, p) => void patch(v, p)} onChanged={changed} />
           {selected && (
             <RepoDetail
               key={selected.repository_id}
@@ -125,7 +138,13 @@ export function RepositoriesBody({ api, repos, employees, onRepos, onReload, onI
               view={selected}
               employees={names}
               onChanged={(after) => changed(selected.repository_id, after)}
+              choice={choices.find((c) => c.repository_id === selected.repository_id)}
+              onChoice={onChoice}
               onSynced={onReload}
+              onForgotten={() => {
+                setSelectedId(repos.find((r) => r.repository_id !== selected.repository_id)?.repository_id ?? null);
+                onReload();
+              }}
               onInstallPrereq={onInstallPrereq}
               onOpenTask={onOpenTask}
               {...(initialTab ? { initialTab } : {})}
@@ -138,7 +157,6 @@ export function RepositoriesBody({ api, repos, employees, onRepos, onReload, onI
         open={connecting}
         addAccount={addAccount}
         reachable={reachable}
-        cloneBase={cloneBase}
         onClose={() => setConnecting(false)}
         onConnected={(repo) => {
           setConnecting(false);

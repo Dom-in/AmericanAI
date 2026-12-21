@@ -8,8 +8,9 @@
 //! worker, the activity views and the pause and approval flows see it.
 //!
 //! What the CLI did is untrusted: a finished external run never completes
-//! its task. Its changes stay uncommitted in the worktree and the task goes
-//! to review.
+//! its task. The application decides what becomes of its changes (kept in
+//! the worktree, or a prepared or opened pull request) and the task goes to
+//! review.
 
 use aai_core::CoreResult;
 use aai_core::id::EmployeeId;
@@ -23,8 +24,13 @@ use chrono::{DateTime, Utc};
 pub enum ExternalOutcome {
     /// The CLI ran to the end. `summary` is already fenced as untrusted
     /// content. `success` is false when the CLI reported an error, timed
-    /// out or was killed.
-    Finished { summary: String, success: bool },
+    /// out or was killed. `notice` is something the owner must know about
+    /// work that ended well.
+    Finished {
+        summary: String,
+        success: bool,
+        notice: Option<Notice>,
+    },
     /// The launch waits for a person's approval; retried once decided.
     NeedsApproval { reason: String },
     /// Not now: the login is at its concurrent-run cap, or the vendor said
@@ -48,8 +54,21 @@ pub enum ExternalOutcome {
     /// A token limit applies and the CLI documents no way to hold a run to
     /// a number of tokens. Needs a person: not retried on its own.
     NoRunLimit { reason: String },
+    /// The owner stopped it: it waits until they start it again.
+    Stopped { reason: String },
     /// There is no place to work in until the owner settles `cause`.
     NoWorkPlace { reason: String, cause: StopCause },
+    /// Not started, or it ended without doing what it wanted to do, because
+    /// of `cause`. Needs a person; not retried on its own.
+    Held { reason: String, cause: StopCause },
+}
+
+/// See [`ExternalOutcome::Finished`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Notice {
+    pub cause: StopCause,
+    /// The files it is about; empty when it is about none.
+    pub detail: String,
 }
 
 /// Implemented by the application over its external agent runner.
@@ -62,6 +81,20 @@ pub trait ExternalWork: Send + Sync {
     /// whose id is stable across retries of the same work.
     async fn work(&self, task: &Task, run: &Run, agent: &str) -> CoreResult<ExternalOutcome>;
 
-    /// While a run waits for a launch approval: has a person decided?
-    async fn approval_decided(&self, task: &Task) -> CoreResult<bool>;
+    /// While a run waits for a launch approval: where that question stands.
+    async fn launch_wait(&self, task: &Task) -> CoreResult<LaunchWait>;
+}
+
+/// The question a held run waits for, as [`ExternalWork::launch_wait`] and
+/// [`Dispatcher::launch_wait`](crate::Dispatcher::launch_wait) find it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LaunchWait {
+    /// Asked, and nobody has answered yet: starting would change nothing.
+    Unanswered,
+    /// A person said yes or no: the run can go on and find out which.
+    Answered,
+    /// There is no such question, for example because the program's settings
+    /// changed. That is no answer: nothing goes on by itself, and only a
+    /// person who starts the work has it asked again.
+    NotAsked,
 }

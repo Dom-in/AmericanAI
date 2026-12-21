@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-bundle-export-file"
+description = "Enables the bundle_export_file command without any pre-configured scope."
+commands.allow = ["bundle_export_file"]
+
+[[permission]]
+identifier = "deny-bundle-export-file"
+description = "Denies the bundle_export_file command without any pre-configured scope."
+commands.deny = ["bundle_export_file"]

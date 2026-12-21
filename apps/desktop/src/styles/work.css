@@ -1199,10 +1199,13 @@ a.btn {
 
 .inbox-entry {
   max-width: 760px;
+  /* A long line in a diff scrolls inside its block, never widens the card. */
+  grid-template-columns: minmax(0, 1fr);
 }
 .inbox-risk,
 .inbox-files {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s2);
   padding: var(--s3);
   border: 1px solid var(--border);
@@ -1254,6 +1257,7 @@ a.btn {
 }
 .inbox-files .fact-list > li > :last-child:not(.row-actions) {
   flex-basis: 100%;
+  min-inline-size: 0;
   margin: 0;
 }
 

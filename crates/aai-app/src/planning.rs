@@ -12,7 +12,7 @@
 use crate::AppCore;
 use crate::planner_adapters::CeoModel;
 use aai_core::id::CompanyId;
-use aai_core::{CoreError, CoreResult};
+use aai_core::{CoreError, CoreResult, Refusal, RefusalCode};
 use aai_org::RoleKind;
 use aai_planner::{
     Answer, ApplyReport, NewSession, OwnerApproval, PlanSessionId, PlannerActor, PlannerService,
@@ -31,6 +31,16 @@ pub struct PlanApproval {
 }
 
 /// Work in a company, as the security service sees a plan.
+/// Plans are drafted by the company's boss, and there is none.
+pub(crate) fn no_boss(company: CompanyId) -> CoreError {
+    Refusal::new(
+        RefusalCode::NoBoss,
+        "the company has no CEO to draft a plan; hire or reinstate one first",
+    )
+    .about("company", company)
+    .into()
+}
+
 fn planning_resource(company: CompanyId) -> Resource {
     Resource::Task {
         company,
@@ -65,6 +75,7 @@ impl AppCore {
         }
         self.ensure_running()?;
         let planner = self.planner_with_ceo(company).await?;
+        self.require_an_ai().await?;
         let by = self
             .authorise_planning(
                 actor,
@@ -105,6 +116,7 @@ impl AppCore {
         self.ensure_running()?;
         let session = self.planner.session(id).await?;
         let planner = self.planner_with_ceo(session.company).await?;
+        self.require_an_ai().await?;
         let answered: Vec<&str> = answers.iter().map(|a| a.question.as_str()).collect();
         let by = self.authorise_planning(actor, session.company, json!({ "planning": "revise", "session": id, "feedback": feedback, "answered": answered })).await?;
         let revised = planner
@@ -132,6 +144,7 @@ impl AppCore {
         self.ensure_running()?;
         let session = self.planner.session(id).await?;
         let planner = self.planner_with_ceo(session.company).await?;
+        self.require_an_ai().await?;
         self.authorise_planning(
             actor,
             session.company,
@@ -210,11 +223,7 @@ impl AppCore {
             .find(|e| {
                 e.role_kind == RoleKind::Ceo && e.status != aai_org::EmploymentStatus::Suspended
             })
-            .ok_or_else(|| {
-                CoreError::Conflict(
-                    "the company has no CEO to draft a plan; hire or reinstate one first".into(),
-                )
-            })?;
+            .ok_or_else(|| no_boss(company))?;
         Ok(self
             .planner
             .clone()

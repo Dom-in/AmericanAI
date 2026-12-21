@@ -64,5 +64,5 @@ export default {
   gatewayAccounts: "Włączone konta AI: {count}",
   gatewayModels: "dostępne modele: {count}",
   noCompanyTitle: "Utwórz pierwszą firmę",
-  noCompanyBody: "Firma skupia Twoich pracowników AI i ich pracę. Gdy powstanie, tutaj pojawi się to, co czeka na Ciebie, i kto pracuje.",
+  noCompanyBody: "Firma skupia twoich pracowników AI i ich pracę. Gdy powstanie, tutaj pojawi się to, co czeka na ciebie, i kto pracuje.",
 };

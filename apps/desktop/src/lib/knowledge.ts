@@ -16,6 +16,11 @@ export interface Names {
 }
 
 /** Who can read a document, in words. `nobody` when no employee can right now for lack of a reader. */
+/** Who saved a document. The owner's account is created with the name "Owner" (src-tauri state.rs) until they change it: said in the chosen language. */
+export function authorName(author: string): string {
+  return author === "Owner" ? t("org.owner") : author;
+}
+
 export function audienceLabel(audience: Audience, names: Names | undefined): { text: string; nobody: boolean } {
   const nobody = { text: t("knowledge.readers.nobody"), nobody: true };
   switch (audience.kind) {

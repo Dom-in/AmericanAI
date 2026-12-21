@@ -56,7 +56,7 @@ export default {
   "command.pause": "Wstrzymuje pracownika lub firmę. Wznowienie tylko w aplikacji.",
   "command.stop": "Zatrzymanie awaryjne. Zwolnić je można tylko w aplikacji.",
   approvals: "Zatwierdzanie przez Discorda",
-  approvalsNote: "Domyślnie wyłączone. Włącz tylko dla własnego konta. Działania czekające na Ciebie trafią wtedy do wiadomości prywatnych tego konta z jednorazowym kodem. Inne konta z listy i kanały serwera nigdy nie mogą zatwierdzać. Działania o wysokim ryzyku albo takie, które usuwają, publikują lub wychodzą poza obszar roboczy, można tam tylko odrzucić; zatwierdzaj je w aplikacji.",
+  approvalsNote: "Domyślnie wyłączone. Włącz tylko dla własnego konta. Działania czekające na ciebie trafią wtedy do wiadomości prywatnych tego konta z jednorazowym kodem. Inne konta z listy i kanały serwera nigdy nie mogą zatwierdzać. Działania o wysokim ryzyku albo takie, które usuwają, publikują lub wychodzą poza obszar roboczy, można tam tylko odrzucić; zatwierdzaj je w aplikacji.",
   approves: "{name} może zatwierdzać i odrzucać",
   approvalsOn: "Napisz approve lub deny z kodem z wiadomości, w wiadomościach prywatnych z botem. Każdy kod działa raz. Zatrzymanie awaryjne unieważnia wszystkie kody.",
   approvalsOff: "Wyłączone: zatwierdzenia rozstrzyga się tylko w aplikacji.",

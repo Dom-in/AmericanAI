@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-pull-request-guide"
+description = "Enables the pull_request_guide command without any pre-configured scope."
+commands.allow = ["pull_request_guide"]
+
+[[permission]]
+identifier = "deny-pull-request-guide"
+description = "Denies the pull_request_guide command without any pre-configured scope."
+commands.deny = ["pull_request_guide"]

@@ -17,6 +17,7 @@ const agent = (over: Partial<ExtAgentView> = {}): ExtAgentView => ({
   enabled: true,
   access: "account",
   owners_sign_in: true,
+  file_work: "limited",
   one_account: false,
   detection: { agent_id: "claude-code", installed: true, path: "C:\\bin\\claude.exe", version: "2.1.0", problem: null },
   connection: { state: "signed_in" },

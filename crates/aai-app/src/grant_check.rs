@@ -7,8 +7,8 @@
 use aai_core::id::{CompanyId, RunId};
 use aai_security::Actor;
 use aai_security::grants::{
-    ActionKind, Attendance, CallScope, GrantPolicy, GrantRequest, Outcome, RefusalKind,
-    hard_refusal,
+    ActionKind, Attendance, CallScope, CallStanding, GrantPolicy, GrantRequest, Outcome,
+    RefusalKind, hard_refusal,
 };
 use aai_tools::{GrantAction, GrantAnswer, GrantCall, GrantCheck, GrantRefusal};
 use async_trait::async_trait;
@@ -45,6 +45,16 @@ fn attendance(a: aai_tools::Attendance) -> Attendance {
     }
 }
 
+fn standing(s: aai_tools::CallStanding) -> CallStanding {
+    CallStanding {
+        policy_allows: s.policy_allows,
+        always_ask: s.always_ask,
+        reads_workspace: s.reads_workspace,
+        reads_sensitive: s.reads_sensitive,
+        origin_known: s.origin_known,
+    }
+}
+
 fn scope(call: &GrantCall, company: CompanyId) -> CallScope {
     CallScope {
         company,
@@ -58,9 +68,9 @@ fn scope(call: &GrantCall, company: CompanyId) -> CallScope {
     }
 }
 
-#[async_trait]
-impl GrantCheck for PolicyGrants {
-    async fn check(&self, call: &GrantCall) -> Result<GrantAnswer, String> {
+impl PolicyGrants {
+    /// `uses`: count and audit the use of a grant, or only look.
+    async fn answer(&self, call: &GrantCall, uses: bool) -> Result<GrantAnswer, String> {
         // Grants are per company: work that belongs to none gets no grant,
         // but the hard-refused list still applies.
         let Some(company) = call.company else {
@@ -74,16 +84,19 @@ impl GrantCheck for PolicyGrants {
                 reason: "this work belongs to no company, so no standing approval applies".into(),
             });
         };
-        let outcome = self
-            .policy
-            .evaluate(&GrantRequest {
-                call: scope(call, company),
-                run: call.run,
-                delegated_by: call.delegated_by.clone(),
-                attendance: attendance(call.attendance),
-            })
-            .await
-            .map_err(|e| e.to_string())?;
+        let request = GrantRequest {
+            call: scope(call, company),
+            run: call.run,
+            delegated_by: call.delegated_by.clone(),
+            attendance: attendance(call.attendance),
+            standing: call.standing.map(standing),
+        };
+        let outcome = if uses {
+            self.policy.evaluate(&request).await
+        } else {
+            self.policy.look(&request).await
+        }
+        .map_err(|e| e.to_string())?;
         Ok(match outcome {
             Outcome::Allowed { grant_id } => GrantAnswer::Allowed {
                 grant_id: grant_id.to_string(),
@@ -98,6 +111,17 @@ impl GrantCheck for PolicyGrants {
                 reason,
             },
         })
+    }
+}
+
+#[async_trait]
+impl GrantCheck for PolicyGrants {
+    async fn check(&self, call: &GrantCall) -> Result<GrantAnswer, String> {
+        self.answer(call, true).await
+    }
+
+    async fn look(&self, call: &GrantCall) -> Result<GrantAnswer, String> {
+        self.answer(call, false).await
     }
 
     fn hard_refusal(&self, call: &GrantCall) -> Option<String> {
@@ -169,6 +193,7 @@ mod tests {
                 summary: format!("Run {command}"),
                 delegated_by: vec![],
                 attendance: aai_tools::Attendance::Attended,
+                standing: None,
             }
         }
     }

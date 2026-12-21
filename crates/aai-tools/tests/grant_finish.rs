@@ -79,6 +79,10 @@ impl GrantCheck for Recorder {
         })
     }
 
+    async fn look(&self, call: &GrantCall) -> Result<GrantAnswer, String> {
+        self.check(call).await
+    }
+
     fn hard_refusal(&self, _call: &GrantCall) -> Option<String> {
         None
     }

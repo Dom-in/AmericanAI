@@ -10,14 +10,17 @@ use aai_app::bridge::{
 use aai_bridge::identity::DeviceIdentity;
 use aai_core::id::{AccountId, DeviceId};
 use aai_gateway::{CallContext, ChatRequest, Message, NewAccount, ProviderKind};
-use aai_security::{Actor, AuditQuery};
+use aai_security::{Actor, AuditQuery, SessionAuthority};
 use axum::extract::State;
 use axum::{Json, Router, routing};
 use serde_json::{Value, json};
+use std::collections::VecDeque;
 use std::net::{Ipv4Addr, SocketAddr};
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU16, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
+
+mod bridge_tasks;
 
 const HERE: Ipv4Addr = Ipv4Addr::LOCALHOST;
 
@@ -27,17 +30,26 @@ struct Model {
     asked: AtomicUsize,
     /// Never answer.
     hang: AtomicBool,
+    /// What it says next; then always the same greeting.
+    script: Mutex<VecDeque<Value>>,
+    /// Everything it was sent.
+    heard: Mutex<String>,
 }
 
-async fn complete(State(model): State<Arc<Model>>) -> Json<Value> {
+async fn complete(State(model): State<Arc<Model>>, body: String) -> Json<Value> {
     model.asked.fetch_add(1, Ordering::SeqCst);
+    model.heard.lock().unwrap().push_str(&body);
     if model.hang.load(Ordering::SeqCst) {
         std::future::pending::<()>().await;
     }
+    let next = model.script.lock().unwrap().pop_front();
+    let message = next.unwrap_or_else(
+        || json!({ "role": "assistant", "content": "Hello from the other computer" }),
+    );
+    let tool = message.get("tool_calls").is_some();
     Json(json!({
         "model": "tiny-chat",
-        "choices": [{ "message": { "role": "assistant", "content": "Hello from the other computer" },
-                      "finish_reason": "stop" }],
+        "choices": [{ "message": message, "finish_reason": if tool { "tool_calls" } else { "stop" } }],
         "usage": { "prompt_tokens": 5, "completion_tokens": 6 }
     }))
 }
@@ -64,6 +76,7 @@ impl Model {
 struct Pc {
     core: AppCore,
     owner: Actor,
+    authority: SessionAuthority,
     _dir: tempfile::TempDir,
 }
 
@@ -80,6 +93,7 @@ impl Pc {
         Self {
             core,
             owner,
+            authority,
             _dir: dir,
         }
     }
@@ -97,11 +111,39 @@ impl Pc {
         };
         let account = pc.core.gateway.add_account(account).await.unwrap();
         pc.core.discover_and_catalog(account.id).await.unwrap();
+        // Its server does not say whether it can use tools; the owner had it checked.
+        let checked = pc
+            .core
+            .catalog
+            .record_tool_check(account.id, "tiny-chat", true, "called it");
+        checked.await.unwrap();
         (pc, model)
     }
 
+    /// A port no other test takes while this one has it closed. The app
+    /// remembers the port it once got, so it is put where it remembers it.
+    /// Below the range Windows gives out by itself.
+    async fn keep_a_port(&self) {
+        static NEXT: AtomicU16 = AtomicU16::new(0);
+        let settings = self.core.db.settings();
+        let known: Option<Value> = settings.get("bridge_network").await.unwrap();
+        if known.is_some_and(|s| s["port"].is_u64()) {
+            return;
+        }
+        // Another run of these tests has other numbers.
+        let first = 20_000 + (std::process::id() % 400) as u16 * 50;
+        let port = loop {
+            let port = first + NEXT.fetch_add(1, Ordering::SeqCst);
+            if std::net::TcpListener::bind((HERE, port)).is_ok() {
+                break port;
+            }
+        };
+        let chosen = json!({ "port": port });
+        settings.set("bridge_network", &chosen).await.unwrap();
+    }
+
     async fn status(&self) -> aai_app::bridge::BridgeStatus {
-        self.core.bridge_status().await.unwrap()
+        self.core.bridge_status(&self.owner).await.unwrap()
     }
 
     /// The computer this one is paired with, seen from here.
@@ -206,6 +248,7 @@ fn port_is_open(address: SocketAddr) -> bool {
 
 /// Paired, not confirmed yet.
 async fn linked(main: &Pc, other: &Pc) {
+    main.keep_a_port().await;
     main.core
         .bridge_accept_computers(&main.owner, HERE)
         .await
@@ -570,7 +613,7 @@ async fn it_comes_back_after_a_restart() {
     .await
     .unwrap();
     restarted.start_bridge().await;
-    let s = restarted.bridge_status().await.unwrap();
+    let s = restarted.bridge_status(&main.owner).await.unwrap();
     assert!(s.listening.is_none());
     assert_eq!(s.problem, Some(BridgeProblem::PortInUse));
 
@@ -578,12 +621,21 @@ async fn it_comes_back_after_a_restart() {
     // By itself, a little later; here right away.
     restarted.start_bridge().await;
     assert_eq!(
-        restarted.bridge_status().await.unwrap().listening,
+        restarted
+            .bridge_status(&main.owner)
+            .await
+            .unwrap()
+            .listening,
         Some(address)
     );
-    let id: DeviceId = restarted.bridge_status().await.unwrap().computers[0].id;
+    let id: DeviceId = restarted
+        .bridge_status(&main.owner)
+        .await
+        .unwrap()
+        .computers[0]
+        .id;
     until("connected", || async {
-        let s = restarted.bridge_status().await.unwrap();
+        let s = restarted.bridge_status(&main.owner).await.unwrap();
         s.computers[0].id == id && s.computers[0].connected && other.other().await.connected
     })
     .await;
@@ -623,15 +675,22 @@ async fn a_lost_key_is_reported_and_starting_over_helps() {
     .await
     .unwrap();
     moved.start_bridge().await;
-    let s = moved.bridge_status().await.unwrap();
+    let s = moved.bridge_status(&main.owner).await.unwrap();
     assert_eq!(s.problem, Some(BridgeProblem::KeyMissing));
     assert!(s.listening.is_none());
     moved.bridge_start_over(&main.owner).await.unwrap();
-    let s = moved.bridge_status().await.unwrap();
+    let s = moved.bridge_status(&main.owner).await.unwrap();
     assert!(!s.on && s.problem.is_none() && s.computers.is_empty());
     moved
         .bridge_accept_computers(&main.owner, HERE)
         .await
         .unwrap();
-    assert!(moved.bridge_status().await.unwrap().listening.is_some());
+    assert!(
+        moved
+            .bridge_status(&main.owner)
+            .await
+            .unwrap()
+            .listening
+            .is_some()
+    );
 }

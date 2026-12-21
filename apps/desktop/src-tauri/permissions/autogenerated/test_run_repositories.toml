@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-test-run-repositories"
+description = "Enables the test_run_repositories command without any pre-configured scope."
+commands.allow = ["test_run_repositories"]
+
+[[permission]]
+identifier = "deny-test-run-repositories"
+description = "Denies the test_run_repositories command without any pre-configured scope."
+commands.deny = ["test_run_repositories"]

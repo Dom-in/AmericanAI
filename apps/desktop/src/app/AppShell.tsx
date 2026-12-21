@@ -1,16 +1,18 @@
 import { OctagonX } from "lucide-react";
-import { useCallback, useMemo, useState, type MouseEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type MouseEvent } from "react";
 import { Outlet, useNavigate } from "react-router";
 import { Announcer } from "@/components/Announcer";
 import { ConfirmDialog } from "@/components/Dialog";
 import { Toasts } from "@/components/Toasts";
 import { PrereqPopup } from "@/features/prereq-popup/PrereqPopup";
+import { SpeakingBar } from "@/features/voice/SpeakingBar";
 import { UpdateBanner } from "@/features/updates/UpdateBanner";
 import { prereqApi } from "@/lib/api-prereqs";
 import { Button } from "@/components/ui";
 import { focusProgrammatically } from "@/lib/focusReturn";
 import { StopNotSaved } from "@/features/emergency-stop/StopNotSaved";
 import { useEmergencyStop, usePreferenceState, useSetEmergencyStop } from "@/lib/queries";
+import { onAskReleaseStop } from "@/lib/refusals";
 import { useAppActions } from "./actions";
 import { AuditBanner } from "./AuditBanner";
 import { CommandPalette } from "./CommandPalette";
@@ -51,6 +53,7 @@ export function AppShell() {
   // Engaging is immediate by design; releasing asks first.
   const engageStop = useCallback(() => setStop.mutate(true), [setStop]);
   const requestResume = useCallback(() => setConfirmResume(true), []);
+  useEffect(() => onAskReleaseStop(requestResume), [requestResume]);
 
   const shortcuts = useMemo(
     () => [
@@ -107,6 +110,7 @@ export function AppShell() {
           <div className="app-content">
             <Outlet />
           </div>
+          <SpeakingBar />
         </main>
       </div>
       <StatusBar showAll={preferences.show_all_features} />

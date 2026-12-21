@@ -60,8 +60,8 @@ impl AppCore {
     ) -> CoreResult<HelperJob> {
         let app = helper_app(app_id).ok_or_else(|| CoreError::not_found("helper app", app_id))?;
         if self.is_stopped() {
-            return Err(CoreError::Conflict(
-                "the emergency stop is on; release it before installing anything".into(),
+            return Err(crate::stop_refusal(
+                "the emergency stop is on; release it before installing anything",
             ));
         }
         let update = action == HelperAction::Update;

@@ -12,8 +12,9 @@
 
 pub use crate::cancel::RunCancellation;
 use crate::dispatch::RunPreparer;
+use crate::folders::CompanyFolders;
 use crate::run_context::{RunContextSource, RunGrantContext};
-use aai_core::id::{CompanyId, RunId};
+use aai_core::id::{CompanyId, EmployeeId, RunId, TaskId};
 use aai_core::{ApprovalPolicy, CoreError, CoreResult};
 use aai_gateway::ToolSpec;
 use aai_org::OrgService;
@@ -32,11 +33,19 @@ use std::sync::{Arc, RwLock};
 /// What one run may do: fixed when the run is prepared.
 #[derive(Clone)]
 struct Grant {
+    employee: EmployeeId,
     permissions: PermissionSet,
     workspace: Workspace,
     policy: ApprovalPolicy,
     /// Attendance and delegation chain, for the grant check.
     context: RunGrantContext,
+}
+
+/// What an employee may do, before anything a single run adds.
+struct Standing {
+    permissions: PermissionSet,
+    workspace: Workspace,
+    policy: ApprovalPolicy,
 }
 
 /// What every employee holds as soon as it has any tool grant at all: it
@@ -216,8 +225,8 @@ pub fn company_workspace(workspaces: &Path, company: Option<CompanyId>) -> PathB
 pub struct RegistryTools {
     registry: Arc<ToolRegistry>,
     org: OrgService,
-    /// Each company works in its own folder under this directory.
-    workspaces: PathBuf,
+    /// Each company works in its own folder.
+    folders: CompanyFolders,
     emergency_stop: Arc<AtomicBool>,
     grants: RwLock<HashMap<RunId, Grant>>,
     offers: Vec<Arc<dyn ToolOffer>>,
@@ -240,7 +249,7 @@ impl RegistryTools {
         Self {
             registry,
             org,
-            workspaces: workspaces.into(),
+            folders: CompanyFolders::from(workspaces.into()),
             emergency_stop,
             grants: RwLock::new(HashMap::new()),
             offers: Vec::new(),
@@ -256,6 +265,12 @@ impl RegistryTools {
     /// instance has its own, reachable through [`Self::cancellation`].
     pub fn with_cancellation(mut self, cancellation: RunCancellation) -> Self {
         self.cancellation = cancellation;
+        self
+    }
+
+    /// Honour the folders the owner chose for some companies.
+    pub fn with_folders(mut self, folders: CompanyFolders) -> Self {
+        self.folders = folders;
         self
     }
 
@@ -292,8 +307,140 @@ impl RegistryTools {
         self
     }
 
+    /// The employee's permissions and when they ask a person, as both
+    /// are stored now: what every run and every check is prepared with.
+    async fn rules(&self, employee: EmployeeId) -> CoreResult<(PermissionSet, ApprovalPolicy)> {
+        let org_tools = self
+            .org
+            .effective_tools(employee)
+            .await
+            .map_err(CoreError::from)?;
+        let policy = self
+            .org
+            .approval_policy_of(employee)
+            .await
+            .map_err(CoreError::from)?;
+        Ok((permissions_for(&org_tools), policy))
+    }
+
+    /// The rules a call is decided under. The emergency stop and
+    /// the way to cancel it are added by [`ToolExecutor::execute`].
+    fn context(
+        &self,
+        grant: Grant,
+        run: RunId,
+        task: Option<TaskId>,
+        company: Option<CompanyId>,
+    ) -> ToolContext {
+        let mut ctx = ToolContext::new(run, grant.employee, grant.workspace)
+            .with_permissions(grant.permissions)
+            .with_policy(grant.policy)
+            .with_attendance(grant.context.attendance)
+            .with_delegated_by(grant.context.delegated_by)
+            .with_origin_known(grant.context.origin_known);
+        if let Some(t) = task {
+            ctx = ctx.with_task(t);
+        }
+        if let Some(g) = &self.grant_check {
+            ctx = ctx.with_grants(g.clone());
+        }
+        if let Some(c) = company {
+            ctx = ctx.with_company(c);
+        }
+        ctx
+    }
+
+    /// The rules the calls of `employee` would be decided under in a new task,
+    /// for [`ToolRegistry::preview`]. `context` says whose work it would be:
+    /// the default is an ordinary task somebody follows in the app. Built by the same code as a run's; the
+    /// emergency stop is left out, so the answer is what applies once it is
+    /// released.
+    pub async fn look_context(
+        &self,
+        employee: EmployeeId,
+        company: CompanyId,
+        workspace: Workspace,
+        context: RunGrantContext,
+    ) -> CoreResult<ToolContext> {
+        let (permissions, policy) = self.rules(employee).await?;
+        let grant = Grant {
+            employee,
+            permissions,
+            workspace,
+            policy,
+            context,
+        };
+        Ok(self.context(grant, RunId::new(), Some(TaskId::new()), Some(company)))
+    }
+
+    /// Something was taken from `employee`: work already under way loses it
+    /// now, not only when it is prepared the next time. Never adds anything.
+    pub async fn take_back(&self, employee: EmployeeId) -> CoreResult<()> {
+        let (now, policy) = self.rules(employee).await?;
+        let mut grants = self
+            .grants
+            .write()
+            .map_err(|_| CoreError::Internal("tool grants lock poisoned".into()))?;
+        for g in grants.values_mut().filter(|g| g.employee == employee) {
+            g.policy = g.policy.stricter(policy);
+            g.permissions = g
+                .permissions
+                .iter()
+                .filter(|p| now.has(p))
+                .map(str::to_string)
+                .collect();
+        }
+        Ok(())
+    }
+
     fn grant(&self, run: RunId) -> Option<Grant> {
         self.grants.read().ok()?.get(&run).cloned()
+    }
+
+    /// What an employee may do for a company right now, from current
+    /// organisation data.
+    async fn standing(
+        &self,
+        employee: EmployeeId,
+        company: Option<CompanyId>,
+    ) -> CoreResult<Standing> {
+        let (permissions, policy) = self.rules(employee).await?;
+        let root = self.folders.ready(company).map_err(|e| {
+            let folder = self.folders.of(company);
+            CoreError::Internal(format!("cannot open workspace {}: {e}", folder.display()))
+        })?;
+        Ok(Standing {
+            permissions,
+            workspace: Workspace::new(&root).map_err(CoreError::from)?,
+            policy,
+        })
+    }
+
+    /// One call made for an employee by the app itself, outside any run of
+    /// theirs: an automation looking whether something changed. It passes the
+    /// same gatekeeper with the same permissions, company policy and emergency
+    /// stop as the employee's own calls and is audited as theirs under `id`.
+    /// What would wait for a person's approval is refused, because nothing
+    /// would come back to it.
+    pub async fn check_call(
+        &self,
+        id: RunId,
+        employee: EmployeeId,
+        company: CompanyId,
+        tool: &str,
+        arguments: serde_json::Value,
+    ) -> CoreResult<ToolResult> {
+        let standing = self.standing(employee, Some(company)).await?;
+        let mut ctx = ToolContext::new(id, employee, standing.workspace)
+            .with_company(company)
+            .with_permissions(standing.permissions)
+            .with_policy(standing.policy)
+            .with_emergency_stop(self.emergency_stop.clone())
+            .refusing_instead_of_holding();
+        if let Some(g) = &self.grant_check {
+            ctx = ctx.with_grants(g.clone());
+        }
+        Ok(self.registry.invoke(&ctx, tool, arguments).await)
     }
 }
 
@@ -302,26 +449,7 @@ impl RunPreparer for RegistryTools {
     /// Build the run's grant from current organisation data. Called before
     /// every activation, so a permission removed since the last one is gone.
     async fn prepare(&self, run: &Run) -> CoreResult<()> {
-        let org_tools = self
-            .org
-            .effective_tools(run.employee_id)
-            .await
-            .map_err(CoreError::from)?;
-        let policy = match run.company_id {
-            Some(c) => {
-                self.org
-                    .get_company(c)
-                    .await
-                    .map_err(CoreError::from)?
-                    .policy
-                    .approval_policy
-            }
-            None => ApprovalPolicy::default(),
-        };
-        let root = company_workspace(&self.workspaces, run.company_id);
-        std::fs::create_dir_all(&root).map_err(|e| {
-            CoreError::Internal(format!("cannot create workspace {}: {e}", root.display()))
-        })?;
+        let standing = self.standing(run.employee_id, run.company_id).await?;
         let context = match &self.run_context {
             None => RunGrantContext::default(),
             Some(source) => source.context(run).await.unwrap_or_else(|e| {
@@ -331,13 +459,15 @@ impl RunPreparer for RegistryTools {
                         approver_reachable: false,
                     },
                     delegated_by: Vec::new(),
+                    origin_known: false,
                 }
             }),
         };
         let grant = Grant {
-            permissions: permissions_for(&org_tools),
-            workspace: Workspace::new(&root).map_err(CoreError::from)?,
-            policy,
+            employee: run.employee_id,
+            permissions: standing.permissions,
+            workspace: standing.workspace,
+            policy: standing.policy,
             context,
         };
         self.grants
@@ -401,22 +531,10 @@ impl ToolExecutor for RegistryTools {
                 "ERROR [permission_denied]: this run has not been granted any tools",
             );
         };
-        let mut ctx = ToolContext::new(run.id, run.employee_id, grant.workspace)
-            .with_permissions(grant.permissions)
-            .with_policy(grant.policy)
+        let mut ctx = self
+            .context(grant, run.id, run.task_id, run.company_id)
             .with_emergency_stop(self.emergency_stop.clone())
-            .with_cancel(self.cancellation.run_token(run.id))
-            .with_attendance(grant.context.attendance)
-            .with_delegated_by(grant.context.delegated_by);
-        if let Some(t) = run.task_id {
-            ctx = ctx.with_task(t);
-        }
-        if let Some(g) = &self.grant_check {
-            ctx = ctx.with_grants(g.clone());
-        }
-        if let Some(c) = run.company_id {
-            ctx = ctx.with_company(c);
-        }
+            .with_cancel(self.cancellation.run_token(run.id));
         if let Some(scope) = self.network_scopes.as_ref().and_then(|s| s.get(run.id)) {
             ctx = ctx.with_network_scope(scope);
         }
@@ -482,6 +600,12 @@ impl ToolExecutor for RegistryTools {
 /// decision. Use this for the result of `ToolRegistry::invoke_approved` too,
 /// when reporting it with `Engine::resolve_approval`.
 pub fn tool_output(result: &ToolResult) -> ToolOutput {
+    let mut out = output_of(result);
+    out.masked_arguments = result.masked_arguments.clone();
+    out
+}
+
+fn output_of(result: &ToolResult) -> ToolOutput {
     match (result.status, result.approval_id) {
         (ToolStatus::ApprovalPending, Some(id)) => {
             ToolOutput::held(result.render_for_model(), id.to_string())
@@ -508,6 +632,7 @@ pub fn tool_output(result: &ToolResult) -> ToolOutput {
             files_modified: result.files_modified.clone(),
             held_for_approval: None,
             cancelled: false,
+            masked_arguments: None,
         },
     }
 }

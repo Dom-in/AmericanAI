@@ -108,6 +108,8 @@ pub struct Gate {
     pub company_paused: AtomicBool,
     pub paused: AtomicBool,
     pub permitted: AtomicBool,
+    /// May change files.
+    pub files: AtomicBool,
     pub trusted: AtomicBool,
     pub policy: Mutex<ApprovalPolicy>,
     /// What the spending limits answer.
@@ -121,6 +123,7 @@ impl Default for Gate {
             company_paused: AtomicBool::new(false),
             paused: AtomicBool::new(false),
             permitted: AtomicBool::new(true),
+            files: AtomicBool::new(true),
             trusted: AtomicBool::new(true),
             policy: Mutex::new(ApprovalPolicy::AskForHighRisk),
             spend: Mutex::new(SpendCheck::Allowed),
@@ -140,10 +143,13 @@ impl LaunchGate for Gate {
         Ok(self.paused.load(Ordering::SeqCst))
     }
     async fn employee_has_permission(&self, _e: EmployeeId, perm: &str) -> ExtResult<bool> {
+        if perm == PERM_CHANGE_FILES {
+            return Ok(self.files.load(Ordering::SeqCst));
+        }
         assert_eq!(perm, PERM_EXTERNAL_AGENT);
         Ok(self.permitted.load(Ordering::SeqCst))
     }
-    async fn approval_policy(&self, _c: CompanyId) -> ExtResult<ApprovalPolicy> {
+    async fn approval_policy(&self, _e: EmployeeId) -> ExtResult<ApprovalPolicy> {
         Ok(*self.policy.lock().unwrap())
     }
     async fn repo_trusted(&self, _c: CompanyId, repository: &str) -> ExtResult<bool> {
@@ -172,6 +178,7 @@ pub fn ctx(launch_ref: &str) -> LaunchContext {
         employee: EmployeeId(uuid::Uuid::from_u128(2)),
         launch_ref: launch_ref.into(),
         repository: "repo-1".into(),
+        own_folder: None,
     }
 }
 

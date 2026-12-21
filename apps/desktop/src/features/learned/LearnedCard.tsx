@@ -40,7 +40,7 @@ export function LearnedCard({ item }: { item: LearnedItem }) {
       </p>
       {!(advice && item.state === "trying") && (
         <p className="learned-result">
-          <Status tone={tone(item)}>{verdictText(item.measure)}</Status>
+          <Status tone={tone(item)}>{verdictText(item.measure, item.rule)}</Status>
           {numbers && <span className="faint">{numbers}</span>}
         </p>
       )}

@@ -43,6 +43,7 @@ export default {
   "withheld.not_known": "kein AmericanAI-Werkzeug",
   hireNote: "Als Nächstes wählen Sie einen Namen und eine Ihrer verbundenen KIs. Vor Ihrer Bestätigung wird niemand eingestellt, und die Regeln des Unternehmens gelten weiterhin.",
   alreadyIn: "Bereits hinzugefügt zu",
+  hireLabel: "{name} in {company} einstellen",
   remove: "Entfernen",
   removeLabel: "{name} aus {company} entfernen",
   notFoundTitle: "Dieser Agent ist nicht gelistet",

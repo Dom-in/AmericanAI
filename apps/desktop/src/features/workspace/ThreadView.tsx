@@ -13,13 +13,19 @@ import { useConversationThread, useEmergencyStop, useModels } from "@/lib/querie
 import { toast } from "@/lib/toast";
 import { clearTurnStartFailure, startTurn, stopTurn, useActiveTurn, useTurnStartFailure } from "@/lib/turns";
 import { RichReply } from "@/features/chat/rich/RichReply";
-import { MessageView } from "./MessageView";
 import { ModelPicker } from "./ModelPicker";
 import { rich } from "@/components/RichText";
 import { ChatGptPlanNote } from "@/features/chatgpt-sign-in";
 import { useAttachments, useConversationFiles } from "@/features/attachments/useAttachments";
 import { attachmentsApi } from "@/lib/api-attachments";
 import type { DraftFile } from "@/lib/attachments";
+import { ConverseButton } from "@/features/voice/ConverseButton";
+import { useVoiceSettings } from "@/features/voice/data";
+import { dropKeptWords, joinWords, keepWords, keptWords } from "@/features/voice/talk";
+import { recordings } from "@/features/voice/recordings";
+import { useSpeakLive, useSpeakNew } from "@/features/voice/useSpeech";
+import { useTalk } from "@/features/voice/useTalk";
+import { MessageView, messageText } from "./MessageView";
 import { Composer } from "./Composer";
 import { shownBody } from "@/features/chat/people";
 
@@ -37,10 +43,19 @@ export function ThreadView({ conversationId }: { conversationId: string }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const stickRef = useRef(true);
   const [away, setAway] = useState(false);
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useState(() => keptWords(conversationId));
+  useEffect(() => dropKeptWords(conversationId), [conversationId]);
 
   const conversation = thread.data?.conversation;
   const messages = thread.data?.messages ?? [];
+  useSpeakLive(conversationId, turn?.text ?? null);
+  useSpeakNew(
+    conversationId,
+    useMemo(
+      () => (thread.data?.messages ?? []).filter((m) => m.role === "assistant").map((m) => ({ id: m.id, at: m.created_at, text: m.error || m.reply?.cancelled ? null : shownBody(messageText(m), false) })),
+      [thread.data],
+    ),
+  );
   const allModels = useMemo(() => models.data ?? [], [models.data]);
   const stored = findModel(allModels, conversation?.account_id ?? null, conversation?.model_id ?? null);
   const selected = stored && isSelectable(stored) ? stored : undefined;
@@ -105,16 +120,31 @@ export function ThreadView({ conversationId }: { conversationId: string }) {
     void startTurn(client, { conversationId, text, accountId: selected.account_id, accountName: selected.account_name, modelId: selected.info.model_id, files, olderFilesOk: attachments.olderFilesOk });
   };
 
-  const send = () => {
-    const text = draft.trim();
-    if ((!text && attachments.ids.length === 0) || !attachments.canSend || !selected || generating || stopped) return;
+  const canSend = attachments.canSend && selected !== undefined && !generating && !stopped;
+  const send = (written = draft) => {
+    const text = written.trim();
+    if ((!text && attachments.ids.length === 0) || !canSend) return;
     setDraft("");
-    begin(
-      text,
-      attachments.files.filter((f) => f.attachment),
-    );
+    const voice = text ? recordings.take(conversationId) : null;
+    begin(text, [...attachments.files.filter((f) => f.attachment), ...(voice ? [{ key: voice.id, name: voice.name, size: voice.size_bytes, state: "ready" as const, attachment: voice }] : [])]);
     attachments.sent();
   };
+
+  const checkFirst = useVoiceSettings().data?.check_before_sending ?? false;
+  const speech = useTalk({
+    // Words added to a message that was already begun are never sent by themselves.
+    onWords: (words, { send: wanted, recording }) => {
+      if (recording) recordings.set(conversationId, recording);
+      if (wanted && !checkFirst && !recordings.get(conversationId) && draft.trim() === "" && canSend) send(words);
+      else setDraft(joinWords(draft, words));
+    },
+    onLeft: (words, recording) => {
+      if (recording) recordings.set(conversationId, recording);
+      keepWords(conversationId, words);
+    },
+    busy: generating,
+    stopping: turn?.stopping ?? false,
+  });
 
   if (thread.isPending) return <Skeleton lines={5} />;
   if (thread.error || !conversation) {
@@ -136,6 +166,7 @@ export function ThreadView({ conversationId }: { conversationId: string }) {
         <h1 className="truncate" title={conversation.title}>
           {conversation.title}
         </h1>
+        <ConverseButton conversationId={conversationId} disabled={stopped || !selected} />
         <ModelPicker models={allModels} selected={selected} staleLabel={staleLabel} onSelect={(m) => pick.mutate(m)} disabled={models.isPending} />
       </header>
 
@@ -223,7 +254,9 @@ export function ThreadView({ conversationId }: { conversationId: string }) {
                     size="sm"
                     onClick={() => {
                       setDraft(startFailure.text ?? "");
-                      attachments.restore(startFailure.files);
+                      const voice = startFailure.files.find((f) => f.attachment?.kind === "voice")?.attachment;
+                      if (voice) recordings.set(conversationId, voice);
+                      attachments.restore(startFailure.files.filter((f) => f.attachment?.kind !== "voice"));
                       clearTurnStartFailure(conversationId);
                     }}
                   >
@@ -256,10 +289,11 @@ export function ThreadView({ conversationId }: { conversationId: string }) {
         )}
       </div>
 
-      <Composer
+      <Composer conversationId={conversationId}
         draft={draft}
         onDraft={setDraft}
-        onSend={send}
+        onSend={() => send()}
+        speech={speech}
         onStop={() => void stopTurn(conversationId)}
         generating={generating}
         stopping={turn?.stopping ?? false}

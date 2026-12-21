@@ -10,6 +10,7 @@ mod gemini;
 mod generic;
 mod windows;
 
+pub(crate) use claude::writes_files;
 pub use windows::{UsageWindow, latest_windows};
 
 use crate::spec::OutputFormat;
@@ -158,6 +159,13 @@ pub enum AgentEvent {
     /// change set taken after the run.
     FileChanged {
         path: String,
+    },
+    /// The CLI refused a call of its own tool, because nobody allowed it.
+    /// `target` is the file it was about, when the CLI names it.
+    Denied {
+        call: String,
+        name: String,
+        target: Option<String>,
     },
     FinalResult {
         text: String,

@@ -235,9 +235,7 @@ impl UpdatePosts<'_> {
 
     fn not_stopped(&self) -> CoreResult<()> {
         if self.core.is_stopped() {
-            return Err(CoreError::PermissionDenied(
-                "emergency stop is engaged".into(),
-            ));
+            return Err(crate::stop_refusal("emergency stop is engaged"));
         }
         Ok(())
     }

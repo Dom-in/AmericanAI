@@ -354,7 +354,7 @@ async fn the_emergency_stop_holds_a_step_waiting_for_approval() {
     w.core.set_emergency_stop(true).await.unwrap();
     let approved = w.core.automation_decide(&w.owner, run.id, true, None).await;
     assert!(
-        matches!(approved, Err(CoreError::PermissionDenied(_))),
+        matches!(&approved, Err(e) if e.is_refused_for(aai_core::RefusalCode::EmergencyStop)),
         "{approved:?}"
     );
     // Released: still waiting for the owner, nothing was sent.

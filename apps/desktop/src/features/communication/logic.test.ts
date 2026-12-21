@@ -4,7 +4,7 @@ import type { PageAt, RecordCompany, RecordConversation, RecordThread } from "@/
 import { groups, isMe, messagesIn, nameOf, newerPage, olderPage, peopleById, previewOf, snippet, titleOf, unreached } from "./logic";
 
 const employee = (id: string): ChatParticipant => ({ type: "employee", id });
-const person = (id: string, over: object = {}) => ({ id, name: id.toUpperCase(), title: "", retired: false, reads_channels: true, ...over });
+const person = (id: string, over: object = {}) => ({ id, name: id.toUpperCase(), title: "", retired: false, reads_channels: true, could_read: false, ...over });
 const companies: RecordCompany[] = [{ id: "c", name: "Acme", people: [person("ada"), person("ben", { reads_channels: false }), person("cy", { reads_channels: false, retired: true })] }];
 const people = peopleById(companies);
 const talk = (over: Partial<RecordConversation>): RecordConversation => ({

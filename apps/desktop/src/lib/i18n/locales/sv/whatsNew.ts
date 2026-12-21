@@ -9,4 +9,10 @@ export default {
   "v0_1_2.marketplace": "En större Marknadsplats: fler färdiga medarbetare, färdigheter och appar, nu med logotyper.",
   "v0_1_2.discord": "Skriv till dina medarbetare från Discord, via en egen bot.",
   "v0_1_2.language": "Fel och meddelanden från appen visas nu också på ditt språk.",
+  "v0_1_3.voice": "Röst: prata, lyssna på svaren eller samtala handsfree. Efter en nedladdning sker allt på din dator.",
+  "v0_1_3.knowledge": "Kunskapsbas: skriv ner vad dina medarbetare ska veta och välj vem som får läsa det.",
+  "v0_1_3.learned": "”Vad ditt team har lärt sig” visar varje lärdom och om den hjälpte. Kanaler finns under Kommunikation.",
+  "v0_1_3.files": "Medarbetare som använder Claude Code kan nu ändra filer, när du har tillåtit det.",
+  "v0_1_3.bridge": "Bridge-nätverk: använd AI-modellerna på din andra dator hemma.",
+  "v0_1_3.mayDo": "”Vad AI får göra” visar för varje medarbetare vad den gör själv och vad den frågar dig om.",
 };

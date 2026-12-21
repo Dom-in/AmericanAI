@@ -148,7 +148,11 @@ pub enum RejectReason {
 pub enum CloseReason {
     Revoked,
     Replaced,
+    /// The other end goes away and may be back: leases go on until they run
+    /// out.
     Shutdown,
+    /// The owner switched the Bridge off there. Nothing may go on for it.
+    SwitchedOff,
     Timeout,
     ProtocolError,
 }

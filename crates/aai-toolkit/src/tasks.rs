@@ -24,6 +24,7 @@ use crate::perm;
 use aai_comms::{Blocker, CommsService, MessagePayload, NewMessage, Participant, Question};
 use aai_core::RiskLevel;
 use aai_core::id::{EmployeeId, RunId};
+use aai_projectkit::testruns::{TestRunFilter, TestRunRow, TestRunStore};
 use aai_tasks::{
     Actor, CompletionReport, Deliverable, LinkKind, NewLink, NewTask, Priority, SortKey, Task,
     TaskCategory, TaskFilter, TaskResult, TaskService, TaskSort, TaskSpec, TaskStatus,
@@ -125,6 +126,7 @@ fn task_list_output(tasks: &[Task], limit: usize, me: EmployeeId) -> ToolOutput 
 pub(crate) struct TaskTools {
     pub tasks: TaskService,
     pub comms: Option<CommsService>,
+    pub test_runs: Option<TestRunStore>,
     pub org: Org,
 }
 
@@ -283,6 +285,24 @@ impl Tool for TaskGet {
                 d.verified
             ));
         }
+        if let Some(store) = &self.s.test_runs {
+            let runs = store
+                .list(&TestRunFilter {
+                    task: Some(task.id),
+                    limit: TEST_RUNS_SHOWN,
+                    ..TestRunFilter::default()
+                })
+                .await
+                .map_err(|e| {
+                    ToolError::Execution(format!("the test runs could not be read: {e}"))
+                })?;
+            if !runs.is_empty() {
+                out.push_str("\nTest runs of this task, recorded by the app from the real exit code (newest first; compare the commit before relying on one):\n");
+                for r in &runs {
+                    out.push_str(&format!("  - {}\n", test_run_line(r)));
+                }
+            }
+        }
         if opt_bool(&args, "include_discussion", true)
             && let Some(comms) = &self.s.comms
         {
@@ -306,6 +326,33 @@ impl Tool for TaskGet {
             }))
             .untrusted())
     }
+}
+
+/// Newest test runs listed with a task.
+const TEST_RUNS_SHOWN: u32 = 5;
+
+fn test_run_line(r: &TestRunRow) -> String {
+    let mut line = format!("[{}] {}", r.status.as_str(), one_line(&r.command, 200));
+    if let Some(c) = r.counts {
+        line.push_str(&format!(
+            " - {} passed, {} failed, {} skipped",
+            c.passed, c.failed, c.skipped
+        ));
+    }
+    match &r.commit {
+        Some(c) => line.push_str(&format!(
+            " - on commit {}{}",
+            c.get(..10).unwrap_or(c),
+            if r.uncommitted {
+                " with uncommitted changes"
+            } else {
+                ""
+            }
+        )),
+        None => line.push_str(" - commit not known"),
+    }
+    line.push_str(&format!(" - {}", r.started_at.to_rfc3339()));
+    line
 }
 
 // ---- task.list / task.search --------------------------------------------------------
@@ -869,7 +916,7 @@ impl Tool for TaskPropose {
             new.priority = parse_enum::<Priority>(p, "priority")?;
         }
         if let Some(c) = opt_str(&args, "category") {
-            new.category = c.parse().map_err(ToolError::InvalidArguments)?;
+            new.category = Some(c.parse().map_err(ToolError::InvalidArguments)?);
         }
         new.spec = TaskSpec {
             acceptance_criteria: str_list(&args, "acceptance_criteria"),

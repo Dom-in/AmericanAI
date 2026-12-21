@@ -1,11 +1,11 @@
 export default {
   "state.ok": "erledigt",
   "state.error": "Fehler",
-  "state.held": "wartet auf dich",
+  "state.held": "wartet auf Sie",
   "state.running": "läuft",
   "state.cancelled": "abgebrochen",
   "state.unknown": "Ergebnis unbekannt",
-  heldBody: "Nichts lief: Dieser Aufruf wartet auf deine Entscheidung.",
+  heldBody: "Nichts lief: Dieser Aufruf wartet auf Ihre Entscheidung.",
   openInbox: "Prüfeingang öffnen",
   input: "Eingabe",
   output: "Ausgabe",

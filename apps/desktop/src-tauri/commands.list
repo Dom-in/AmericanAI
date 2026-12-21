@@ -57,6 +57,10 @@ company_template
 companies_list
 company_create
 company_create_from_template
+company_delete_preview
+company_delete_stop
+company_delete
+deleted_companies_list
 company_update
 company_overview
 org_view
@@ -75,6 +79,7 @@ tasks_list
 task_board
 task_get
 task_create
+task_kind_suggest
 task_update
 task_transition
 task_assign
@@ -98,6 +103,7 @@ run_wall
 run_status
 employee_run_status
 run_keep_going
+task_hold
 briefing
 approvals_pending
 approvals_decided
@@ -178,6 +184,8 @@ app_connect
 app_test
 app_accept_tools
 app_disconnect
+github_account_use
+github_tools_use_account
 mcp_servers
 mcp_server_add
 mcp_approve_launch
@@ -301,10 +309,13 @@ ext_agent_status
 ext_agent_open_login
 ext_agent_approvals
 ext_agent_decide
+ext_agent_refusals
+ext_agent_ask_again
 ext_agent_repos
 ext_agent_set_repo_trusted
 ext_agent_staffing
 ext_agent_set_staffing
+ext_agent_allow_files
 vendor_sign_ins
 vendor_sign_in
 vendor_sign_in_start
@@ -365,6 +376,7 @@ job_check_tools
 job_hire_models
 job_hire_preview
 job_hire_confirm
+job_rules_unclear
 job_hire_proposals_list
 job_hire_proposal_decide
 agent_marketplace
@@ -374,9 +386,10 @@ company_hiring_options
 agent_model_fit
 employee_template_preview
 employee_template_save
-analysis_authorisation_record
-analysis_authorisation_revoke
-analysis_authorisation_get
+analysis_go_ahead
+analysis_files_pick
+analysis_files_allow
+analysis_files_withdraw
 # git
 git_accounts_list
 github_connect
@@ -386,7 +399,19 @@ github_repositories
 github_disconnect
 github_open_page
 git_connect_repository
+repo_finish_choices
+repo_finish_choice_set
+repo_pull_requests
+task_pull_requests
+pull_request_open
+pull_request_guide
 git_repository_assign
+git_repository_download
+git_repository_forget
+git_repository_pick_folder
+task_work_place
+task_work_place_choose
+task_folder_open
 # repo sync
 repo_sync_list
 repo_sync_remote_branches
@@ -444,6 +469,29 @@ prereqs_cancel_install
 prereqs_dismiss
 prereqs_list_assignees
 prereqs_open_download_page
+voice_status
+voice_settings_get
+voice_settings_set
+voice_install
+voice_install_cancel
+voice_remove
+voice_open_page
+voice_listen_start
+voice_listen_finish
+voice_listen_cancel
+voice_open_microphone_settings
+voice_voices
+voice_speak_start
+voice_speak_add
+voice_speak_end
+voice_speak_stop
+voice_message_finish
+voice_message_attach
+voice_messages
+voice_message_play
+voice_hands_free_start
+voice_hands_free_next
+voice_message_remove
 helper_apps_list
 helper_apps_check
 helper_app_job
@@ -467,12 +515,23 @@ spend_check_in_answer
 # task cost
 task_cost_preview
 task_spend_meter
+# testing
+test_runs_list
+test_run_get
+test_runs_code
+test_run_repositories
+test_run_use_as_proof
 # save as
 save_as_conversation
 save_as_task
+# what each employee may do without asking
+unasked_view
+unasked_set
+unasked_save
 # grants
 grants_list
 grant_allow_for_run
+grant_allow_for_day
 grant_create_standing
 grant_revoke
 grant_set_forbid_standing
@@ -512,6 +571,9 @@ github_watches_list
 github_watch_create
 automation_run_options_set
 automation_ask_set
+automation_check_choices
+automation_check_set
+automation_model_set
 # updates to Discord channels
 update_posts_list
 update_post_create
@@ -590,6 +652,8 @@ team_chat_set_pinned
 team_chat_set_archived
 team_chat_mark_unread
 team_chat_reply
+chat_lessons
+chat_lesson_add
 # channels, announcements and the record of messages
 communication_list
 communication_page
@@ -602,6 +666,7 @@ channel_update
 channel_set_archived
 # bundle
 bundle_export
+bundle_export_file
 bundle_preview
 bundle_set_value
 bundle_exclude
@@ -662,3 +727,12 @@ bridge_set_permission
 bridge_set_main_address
 bridge_remove
 bridge_start_over
+bridge_work_models
+bridge_work_pick_folder
+bridge_work_allow
+bridge_work_without_asking
+bridge_work_answer
+bridge_work_stop
+bridge_hand_over
+bridge_take_back
+bridge_hand_over_of

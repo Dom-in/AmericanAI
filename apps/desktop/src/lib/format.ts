@@ -86,6 +86,11 @@ export function formatLatency(ms: number): string {
 }
 
 /** Binary sizes as Windows shows them: 2_019_393_189 -> "1.88 GB". */
+/** A path as the computer shows it: on Windows with backslashes only, even when parts were joined with "/". */
+export function shownPath(path: string): string {
+  return /^[A-Za-z]:[\\/]|\\/.test(path) ? path.replace(/\//g, "\\") : path;
+}
+
 export function formatBytes(bytes: number | null | undefined): string {
   if (bytes == null) return UNKNOWN;
   if (bytes < 1024) return `${bytes} B`;

@@ -101,6 +101,7 @@ impl AppCore {
             .complete_or_await_merge(task_id, result)
             .await?
             .into_task();
+        self.keep_after_acceptance(&done).await;
         self.learn_from_review(
             aai_tasks::Actor::Owner,
             task_id,

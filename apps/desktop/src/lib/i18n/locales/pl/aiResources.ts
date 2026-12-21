@@ -1,6 +1,6 @@
 export default {
   description: "Konta AI, z których korzystają Twoi pracownicy: które teraz działają, ile dziś zużyto i które jest używane najpierw.",
-  limitNote: "Limit pokazujemy tylko tam, gdzie jest znany: to miesięczny budżet ustawiony przez Ciebie. Innych limitów ani tego, ile z nich zostało, nie pokazujemy, bo niczego nie zgadujemy.",
+  limitNote: "Limit pokazujemy tylko tam, gdzie jest znany: to miesięczny budżet ustawiony przez ciebie. Innych limitów ani tego, ile z nich zostało, nie pokazujemy, bo niczego nie zgadujemy.",
   connect: "Podłącz AI",
   emptyTitle: "Nie podłączono jeszcze AI",
   emptyBody: "Twoi pracownicy potrzebują co najmniej jednej AI. Podłącz ją, a tutaj zobaczysz, jak działa.",

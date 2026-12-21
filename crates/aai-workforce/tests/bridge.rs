@@ -207,10 +207,12 @@ impl Owner {
         self.tasks.get_task(task).await.unwrap().status
     }
 
+    /// The task is there and its hand-over is closed, which comes after it.
     async fn wait_status(&self, task: TaskId, status: TaskStatus) {
-        let tasks = self.tasks.clone();
         eventually(&format!("task {status}"), || async {
-            tasks.get_task(task).await.unwrap().status == status
+            let given = self.work.offloads(task).await.unwrap();
+            self.status(task).await == status
+                && given.iter().all(|o| o.state != OffloadState::Running)
         })
         .await;
     }
@@ -813,6 +815,66 @@ async fn reconcile_settles_what_happened_while_events_were_not_watched() {
     assert_eq!(owner.status(task).await, TaskStatus::Reviewing);
     assert_eq!(owner.work.reconcile().await.unwrap(), 0);
     assert!(owner.work.running().await.unwrap().is_empty());
+}
+
+/// A hand-over is closed only after its task moved, and one that was cut short
+/// between the two is closed at the next start.
+#[tokio::test]
+async fn a_hand_over_never_ends_before_its_task_moved() {
+    let owner = owner().await;
+    let device = new_device("worker-pc", &owner.clock, &["llama-local"]).await;
+    pair(&owner, &device, grants()).await;
+    sqlx::query(
+        "CREATE TRIGGER task_first BEFORE UPDATE OF state ON bridge_offloads
+         WHEN (SELECT status FROM tasks WHERE id = NEW.task_id) = 'in_progress'
+         BEGIN SELECT RAISE(ABORT, 'closed before its task moved'); END",
+    )
+    .execute(owner.db.pool())
+    .await
+    .unwrap();
+
+    // Taken back.
+    let task = owner.assigned_task("Write release notes", "").await;
+    device.gate.hold();
+    owner.work.offload(task, device.id()).await.unwrap();
+    let back = owner.work.recall(task).await.unwrap().unwrap();
+    assert_eq!(back.state, OffloadState::Recalled);
+    assert_eq!(owner.status(task).await, TaskStatus::Assigned);
+    device.gate.release();
+
+    // The app ended after the task moved: the hand-over is still open.
+    device.gate.hold();
+    let offload = owner.work.offload(task, device.id()).await.unwrap();
+    owner.hub.cancel_task(offload.bridge_task_id).await.unwrap();
+    let home = aai_tasks::Transition::to(TaskStatus::Assigned);
+    owner.tasks.transition(task, home).await.unwrap();
+    assert_eq!(owner.work.running().await.unwrap().len(), 1);
+    assert_eq!(owner.work.reconcile().await.unwrap(), 1);
+    let last = owner.work.offloads(task).await.unwrap().pop().unwrap();
+    assert_eq!(last.state, OffloadState::Returned);
+    assert_eq!(owner.status(task).await, TaskStatus::Assigned);
+
+    // It ended before the task moved: the next start brings it home.
+    let offload = owner.work.offload(task, device.id()).await.unwrap();
+    owner.hub.cancel_task(offload.bridge_task_id).await.unwrap();
+    assert_eq!(owner.status(task).await, TaskStatus::InProgress);
+    assert_eq!(owner.work.reconcile().await.unwrap(), 1);
+    assert_eq!(owner.status(task).await, TaskStatus::Assigned);
+    device.gate.release();
+
+    // Done.
+    device.mock.push(MockStep::Text("Notes are ready".into()));
+    let offload = owner.work.offload(task, device.id()).await.unwrap();
+    let hub = owner.hub.clone();
+    eventually("bridge task finished", || async {
+        let there = hub.task(offload.bridge_task_id).await.unwrap();
+        there.unwrap().outcome.is_some()
+    })
+    .await;
+    assert_eq!(owner.work.reconcile().await.unwrap(), 1);
+    assert_eq!(owner.status(task).await, TaskStatus::Reviewing);
+    let last = owner.work.offloads(task).await.unwrap().pop().unwrap();
+    assert_eq!(last.state, OffloadState::Reviewing);
 }
 
 // ---------------------------------------------------------------------------

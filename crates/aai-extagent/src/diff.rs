@@ -4,10 +4,14 @@
 //! git runs hermetically: no system or global config, `core.fsmonitor` off,
 //! no external diff drivers or textconv, so nothing the vendor CLI may have
 //! written into the repository's configuration gets executed here.
+//! Only how the computer's git writes line endings is read from its settings
+//! and passed on ([`line_endings`]): without it every file checked out with
+//! `core.autocrlf` could count as changed.
 
 use crate::error::{ExtAgentError, ExtResult};
 use crate::launch::{ExitKind, LaunchPlan, StdinSource, launch};
 use crate::paths::{Worktree, resolve_executable};
+use crate::policy::OwnFolder;
 use serde::{Deserialize, Serialize};
 use std::ffi::OsString;
 use std::time::Duration;
@@ -15,6 +19,8 @@ use tokio_util::sync::CancellationToken;
 
 const GIT_TIMEOUT: Duration = Duration::from_secs(60);
 const MAX_STATUS_BYTES: usize = 1024 * 1024;
+/// Path names only, of everything an own folder holds.
+const MAX_LIST_BYTES: usize = 16 * 1024 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ChangedFile {
@@ -63,7 +69,63 @@ fn git_env() -> Vec<(OsString, OsString)> {
     env
 }
 
+/// Where git finds this computer's settings, for [`line_endings`] only.
+const SETTINGS_FROM: [&str; 13] = [
+    "PATH",
+    "SYSTEMROOT",
+    "TEMP",
+    "TMP",
+    "HOME",
+    "HOMEDRIVE",
+    "HOMEPATH",
+    "USERPROFILE",
+    "XDG_CONFIG_HOME",
+    "PROGRAMDATA",
+    "GIT_CONFIG_NOSYSTEM",
+    "GIT_CONFIG_SYSTEM",
+    "GIT_CONFIG_GLOBAL",
+];
+
+fn settings_env() -> Vec<(OsString, OsString)> {
+    SETTINGS_FROM
+        .iter()
+        .filter_map(|n| std::env::var_os(n).map(|v| ((*n).into(), v)))
+        .collect()
+}
+
+/// How git writes line endings in this work folder, by all its settings: the
+/// folder was checked out, and is committed, with them. Reading a setting
+/// runs nothing, and only the known values are passed on, never a filter or
+/// a program. Call after [`check_repo_config`].
+async fn line_endings(worktree: &Worktree, env: &[(OsString, OsString)]) -> ExtResult<Vec<String>> {
+    const BOOLS: [&str; 8] = ["true", "yes", "on", "1", "false", "no", "off", "0"];
+    let mut out = Vec::new();
+    for (key, more) in [
+        ("core.autocrlf", ["input"].as_slice()),
+        ("core.eol", &["lf", "crlf", "native"]),
+    ] {
+        let ask = ["config", "--default", "", "--get", key];
+        let (value, _) = git_as(worktree, &ask, MAX_STATUS_BYTES, env.to_vec()).await?;
+        let value = value.trim().to_ascii_lowercase();
+        let known = more.contains(&value.as_str())
+            || (key == "core.autocrlf" && BOOLS.contains(&value.as_str()));
+        if known {
+            out.extend(["-c".to_string(), format!("{key}={value}")]);
+        }
+    }
+    Ok(out)
+}
+
 async fn git(worktree: &Worktree, args: &[&str], cap: usize) -> ExtResult<(String, bool)> {
+    git_as(worktree, args, cap, git_env()).await
+}
+
+async fn git_as(
+    worktree: &Worktree,
+    args: &[&str],
+    cap: usize,
+    env: Vec<(OsString, OsString)>,
+) -> ExtResult<(String, bool)> {
     let program = resolve_executable("git", std::env::var_os("PATH").as_deref())?;
     let mut full: Vec<OsString> = [
         "-c",
@@ -94,7 +156,7 @@ async fn git(worktree: &Worktree, args: &[&str], cap: usize) -> ExtResult<(Strin
         program,
         args: full,
         cwd: worktree.path().to_path_buf(),
-        env: git_env(),
+        env,
         stdin: StdinSource::Null,
         timeout: GIT_TIMEOUT,
         max_stdout_bytes: cap,
@@ -157,16 +219,31 @@ pub async fn check_repo_config(worktree: &Worktree) -> ExtResult<()> {
 
 /// Collect the change set of `worktree`. `max_diff_bytes` bounds the diff text.
 pub async fn change_set(worktree: &Worktree, max_diff_bytes: usize) -> ExtResult<ChangeSet> {
+    change_set_as(worktree, max_diff_bytes, &settings_env()).await
+}
+
+/// `settings`: the environment in which git finds the computer's settings.
+async fn change_set_as(
+    worktree: &Worktree,
+    max_diff_bytes: usize,
+    settings: &[(OsString, OsString)],
+) -> ExtResult<ChangeSet> {
     check_repo_config(worktree).await?;
+    let endings = line_endings(worktree, settings).await?;
+    let with_endings = |args: &[&'static str]| -> Vec<String> {
+        let args = args.iter().map(|a| a.to_string());
+        endings.iter().cloned().chain(args).collect()
+    };
+    let status_args = with_endings(&[
+        "status",
+        "--porcelain=v1",
+        "-z",
+        "--untracked-files=all",
+        "--ignore-submodules=all",
+    ]);
     let (status, status_truncated) = git(
         worktree,
-        &[
-            "status",
-            "--porcelain=v1",
-            "-z",
-            "--untracked-files=all",
-            "--ignore-submodules=all",
-        ],
+        &status_args.iter().map(String::as_str).collect::<Vec<_>>(),
         MAX_STATUS_BYTES,
     )
     .await?;
@@ -177,16 +254,17 @@ pub async fn change_set(worktree: &Worktree, max_diff_bytes: usize) -> ExtResult
     }
     let files = parse_porcelain_z(&status);
     let (diff, diff_truncated) = if files.iter().any(|f| f.status != "??") {
+        let diff_args = with_endings(&[
+            "diff",
+            "--ignore-submodules=all",
+            "--no-ext-diff",
+            "--no-textconv",
+            "--no-color",
+            "HEAD",
+        ]);
         git(
             worktree,
-            &[
-                "diff",
-                "--ignore-submodules=all",
-                "--no-ext-diff",
-                "--no-textconv",
-                "--no-color",
-                "HEAD",
-            ],
+            &diff_args.iter().map(String::as_str).collect::<Vec<_>>(),
             max_diff_bytes,
         )
         .await?
@@ -303,6 +381,72 @@ pub async fn hidden_repo_config(worktree: &Worktree) -> ExtResult<Vec<String>> {
     Ok(hidden)
 }
 
+/// Instruction files the CLIs load by themselves. In a connected repository
+/// they are the repository's content; in a folder AmericanAI made they can
+/// only come from an earlier run.
+pub(crate) const INSTRUCTION_FILES: &[&str] = &[
+    "claude.md",
+    "claude.local.md",
+    "agents.md",
+    "agents.override.md",
+    "gemini.md",
+    "copilot-instructions.md",
+];
+
+/// Whether any part of `path` is configuration or instructions an agent CLI
+/// loads by itself, at any depth. Used for folders AmericanAI made itself.
+pub fn is_agent_file(path: &str) -> bool {
+    let p = path.replace('\\', "/").to_ascii_lowercase();
+    p.split('/').any(|part| {
+        INSTRUCTION_FILES.contains(&part)
+            || REPO_CONFIG_PATHS
+                .iter()
+                .any(|c| c.trim_end_matches('/') == part)
+    })
+}
+
+/// Every agent file in a folder AmericanAI made: whatever git sees at any
+/// depth, and by name (so ignored files and links count too) at the top of
+/// the worktree and of the folders around it.
+pub async fn agent_files(worktree: &Worktree, own: &OwnFolder) -> ExtResult<Vec<String>> {
+    check_repo_config(worktree).await?;
+    let mut found = Vec::new();
+    // What git sees, then what it ignores (a run can write `.gitignore`);
+    // folders ignored as a whole, such as installed packages, are one entry.
+    for more in [
+        ["--cached", "--others", "--exclude-standard"].as_slice(),
+        &["--others", "--ignored", "--exclude-standard", "--directory"],
+    ] {
+        let args = [&["ls-files", "-z"][..], more].concat();
+        let (out, truncated) = git(worktree, &args, MAX_LIST_BYTES).await?;
+        if truncated {
+            return Err(ExtAgentError::ProcessControl(
+                "the folder holds too many files to check for agent configuration".into(),
+            ));
+        }
+        found.extend(
+            out.split('\0')
+                .filter(|p| is_agent_file(p))
+                .map(|p| worktree.path().join(p).display().to_string()),
+        );
+    }
+    for dir in std::iter::once(worktree.path()).chain(own.around.iter().map(|p| p.as_path())) {
+        let entries = std::fs::read_dir(dir).map_err(|e| ExtAgentError::io("listing", e))?;
+        for entry in entries {
+            let entry = entry.map_err(|e| ExtAgentError::io("listing", e))?;
+            if is_agent_file(&entry.file_name().to_string_lossy()) {
+                found.push(dir.join(entry.file_name()).display().to_string());
+            }
+        }
+    }
+    for f in &mut found {
+        *f = f.replace('/', std::path::MAIN_SEPARATOR_STR);
+    }
+    found.sort();
+    found.dedup();
+    Ok(found)
+}
+
 /// Files changed on the worktree's branch since `base` (`git diff
 /// --name-only base...HEAD`). `base` must look like a ref, not an option.
 pub async fn changed_since(worktree: &Worktree, base: &str) -> ExtResult<Vec<String>> {
@@ -337,4 +481,84 @@ pub async fn changed_since(worktree: &Worktree, base: &str) -> ExtResult<Vec<Str
         .filter(|p| !p.is_empty())
         .map(str::to_string)
         .collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::process::Command;
+
+    /// As Git for Windows is installed: `core.autocrlf=true` in the settings
+    /// of the computer, not of the repository. Next to it a filter, which
+    /// must stay unused.
+    #[tokio::test]
+    async fn line_endings_the_computers_git_wrote_are_no_change() {
+        let dir = tempfile::tempdir().unwrap();
+        let settings = dir.path().join("computer.gitconfig");
+        std::fs::write(
+            &settings,
+            "[core]\n\tautocrlf = true\n[filter \"x\"]\n\tclean = echo ran\n\tsmudge = cat\n",
+        )
+        .unwrap();
+        let work = dir.path().join("work");
+        std::fs::create_dir(&work).unwrap();
+        let git = |args: &[&str]| {
+            let done = Command::new("git")
+                .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
+                .args(["-c", "commit.gpgsign=false", "-c", "core.autocrlf=false"])
+                .args(args)
+                .current_dir(&work)
+                .status()
+                .unwrap();
+            assert!(done.success(), "git {args:?}");
+        };
+        git(&["init", "-q"]);
+        std::fs::write(work.join(".gitattributes"), "f.txt filter=x\n").unwrap();
+        for name in ["same.txt", "changed.txt", "f.txt"] {
+            std::fs::write(work.join(name), "one\ntwo\n").unwrap();
+        }
+        git(&["add", "--all"]);
+        git(&["commit", "-q", "-m", "first"]);
+        // A checkout with these settings: CRLF on disk, LF in the commit.
+        for name in ["same.txt", "f.txt", "changed.txt"] {
+            std::fs::remove_file(work.join(name)).unwrap();
+        }
+        git(&["-c", "core.autocrlf=true", "checkout", "--", "."]);
+        assert_eq!(
+            std::fs::read_to_string(work.join("same.txt")).unwrap(),
+            "one\r\ntwo\r\n"
+        );
+        // Touched since (or written in the second the index was): git then
+        // compares the content, and only then do the settings matter.
+        let later = std::time::SystemTime::now() + std::time::Duration::from_secs(10);
+        for name in ["same.txt", "f.txt"] {
+            let file = std::fs::File::options().write(true).open(work.join(name));
+            file.unwrap().set_modified(later).unwrap();
+        }
+        std::fs::write(work.join("changed.txt"), "one\r\nthree\r\n").unwrap();
+        std::fs::write(work.join("new.txt"), "new\r\n").unwrap();
+
+        let worktree = Worktree::open(&work, dir.path()).unwrap();
+        let without: Vec<(OsString, OsString)> = vec![
+            ("GIT_CONFIG_NOSYSTEM".into(), "1".into()),
+            ("GIT_CONFIG_GLOBAL".into(), NULL_DEVICE.into()),
+        ];
+        let blind = change_set_as(&worktree, 64 * 1024, &without).await;
+        let blind: Vec<String> = blind.unwrap().files.into_iter().map(|f| f.path).collect();
+        assert!(blind.contains(&"same.txt".to_string()), "{blind:?}");
+        let mut env = settings_env();
+        env.retain(|(name, _)| !name.to_string_lossy().starts_with("GIT_CONFIG"));
+        env.push(("GIT_CONFIG_NOSYSTEM".into(), "1".into()));
+        env.push(("GIT_CONFIG_GLOBAL".into(), settings.into()));
+        let seen = change_set_as(&worktree, 64 * 1024, &env).await.unwrap();
+        let files: Vec<_> = seen
+            .files
+            .iter()
+            .map(|f| (f.status.as_str(), f.path.as_str()))
+            .collect();
+        assert_eq!(files, [(" M", "changed.txt"), ("??", "new.txt")]);
+        assert!(seen.diff.contains("+three"), "{}", seen.diff);
+        assert!(!seen.diff.contains("same.txt"), "{}", seen.diff);
+        assert!(!seen.diff.contains("+one"), "{}", seen.diff);
+    }
 }

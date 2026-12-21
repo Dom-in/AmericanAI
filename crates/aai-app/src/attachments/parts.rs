@@ -52,6 +52,8 @@ impl AppCore {
             let room = match file.kind {
                 AttachmentKind::Image => &mut image_room,
                 AttachmentKind::Text => &mut text_room,
+                // Already left out by `of_conversation`; never sent, whatever happens.
+                AttachmentKind::Voice => continue,
             };
             let left_out = if file.kind == AttachmentKind::Image && sees_pictures == Support::No {
                 Some("this model cannot see pictures")
@@ -152,6 +154,7 @@ impl AppCore {
                             media_type: a.media_type,
                             data: BASE64.encode(bytes),
                         },
+                        AttachmentKind::Voice => continue,
                         AttachmentKind::Text => fenced(&a.name, &String::from_utf8_lossy(&bytes)),
                     }
                 }

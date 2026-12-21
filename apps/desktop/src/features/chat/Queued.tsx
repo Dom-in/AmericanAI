@@ -6,7 +6,6 @@ import { Clock3, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui";
-import { failText } from "@/components/LoadProblem";
 import { chatApi, type ChatQueued } from "@/lib/api-chat";
 import { queryKeys } from "@/lib/events";
 import { useT } from "@/lib/i18n";
@@ -21,12 +20,12 @@ export function QueuedLine({ employeeId, name, item }: { employeeId: string; nam
   const edit = useMutation({
     mutationFn: (body: string) => chatApi.edit(employeeId, item.message_id, body),
     onSuccess: () => setText(null),
-    onError: (e) => toast("error", t("chat.notChanged"), failText(e)),
+    onError: (e) => toast("error", t("chat.notChanged"), e),
     onSettled: done,
   });
   const remove = useMutation({
     mutationFn: () => chatApi.remove(employeeId, item.message_id),
-    onError: (e) => toast("error", t("chat.notRemoved"), failText(e)),
+    onError: (e) => toast("error", t("chat.notRemoved"), e),
     onSettled: done,
   });
   // A held message is explained once, in the card below the thread.

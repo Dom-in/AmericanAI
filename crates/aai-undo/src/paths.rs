@@ -8,6 +8,7 @@
 
 use crate::error::{UndoError, UndoResult};
 use std::path::{Component, Path, PathBuf};
+use std::sync::{Arc, PoisonError, RwLock};
 
 /// A path that passed the checks.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -35,31 +36,46 @@ fn utf8(p: &Path) -> UndoResult<&str> {
 }
 
 /// The folders snapshots and restores may touch, canonicalised once.
+/// Clones share them.
 #[derive(Debug, Clone)]
 pub struct Roots {
-    roots: Vec<PathBuf>,
+    roots: Arc<RwLock<Vec<PathBuf>>>,
 }
 
 impl Roots {
     /// Every root must be an existing directory.
     pub fn new(roots: &[PathBuf]) -> UndoResult<Self> {
-        let mut out = Vec::with_capacity(roots.len());
+        let out = Self {
+            roots: Arc::default(),
+        };
         for r in roots {
-            let canon = std::fs::canonicalize(r)
-                .map_err(|e| UndoError::io(format!("resolving allowed root {}", r.display()), e))?;
-            let meta = std::fs::metadata(&canon)
-                .map_err(|e| UndoError::io(format!("inspecting root {}", canon.display()), e))?;
-            if !meta.is_dir() {
-                return Err(UndoError::refused(r, "allowed root is not a directory"));
-            }
-            utf8(&canon)?;
-            out.push(canon);
+            out.add(r)?;
         }
-        Ok(Self { roots: out })
+        Ok(out)
     }
 
-    pub fn list(&self) -> &[PathBuf] {
-        &self.roots
+    /// Allow one more folder, an existing directory the owner chose.
+    pub fn add(&self, root: &Path) -> UndoResult<()> {
+        let canon = std::fs::canonicalize(root)
+            .map_err(|e| UndoError::io(format!("resolving allowed root {}", root.display()), e))?;
+        let meta = std::fs::metadata(&canon)
+            .map_err(|e| UndoError::io(format!("inspecting root {}", canon.display()), e))?;
+        if !meta.is_dir() {
+            return Err(UndoError::refused(root, "allowed root is not a directory"));
+        }
+        utf8(&canon)?;
+        let mut roots = self.roots.write().unwrap_or_else(PoisonError::into_inner);
+        if !roots.contains(&canon) {
+            roots.push(canon);
+        }
+        Ok(())
+    }
+
+    pub fn list(&self) -> Vec<PathBuf> {
+        self.roots
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
     }
 
     /// Check `path` and return its canonical form. See the module docs.
@@ -110,12 +126,11 @@ impl Roots {
             }
         }
         let root = self
-            .roots
-            .iter()
-            .filter(|r| abs.starts_with(r) && abs != **r)
+            .list()
+            .into_iter()
+            .filter(|r| abs.starts_with(r) && abs != *r)
             .max_by_key(|r| r.components().count())
-            .ok_or_else(|| UndoError::refused(path, "outside the allowed folders"))?
-            .clone();
+            .ok_or_else(|| UndoError::refused(path, "outside the allowed folders"))?;
         let rel = abs
             .strip_prefix(&root)
             .map_err(|_| UndoError::refused(path, "outside the allowed folders"))?

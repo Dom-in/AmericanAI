@@ -190,6 +190,7 @@ export default {
   "signal.accepted": "De trabalho aceito",
   "signal.repeated_failure": "De falhas repetidas",
   "signal.failure": "De trabalho que deu errado",
+  "signal.corrected": "Da sua mensagem no chat",
   "reviewer.you": "você",
   "reviewer.system": "o sistema",
   "reviewer.manager": "um gerente",

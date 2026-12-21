@@ -26,6 +26,8 @@ describe("external agent commands", () => {
     expect(invoke).toHaveBeenLastCalledWith("ext_agent_set_repo_trusted", { companyId: "c1", repositoryId: "r1", trusted: true });
     await extAgentsApi.staffing("e1");
     expect(invoke).toHaveBeenLastCalledWith("ext_agent_staffing", { employeeId: "e1" });
+    await extAgentsApi.allowFiles("e1");
+    expect(invoke).toHaveBeenLastCalledWith("ext_agent_allow_files", { employeeId: "e1" });
     await extAgentsApi.setStaffing("e1", null);
     expect(invoke).toHaveBeenLastCalledWith("ext_agent_set_staffing", { employeeId: "e1", agentId: null });
   });

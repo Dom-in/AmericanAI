@@ -16,6 +16,7 @@ export default {
   "kind.skill": "Habilidad",
   "kind.automation": "Automatización",
   "kind.mcp_server": "Servidor MCP",
+  "kind.document": "Documento",
   "action.create": "Se crea",
   "action.create_offline": "Se crea sin conexión, sin cuenta de IA ni acceso a archivos",
   "action.assign_inactive": "Se asigna, desactivada",

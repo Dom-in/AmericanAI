@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-unasked-view"
+description = "Enables the unasked_view command without any pre-configured scope."
+commands.allow = ["unasked_view"]
+
+[[permission]]
+identifier = "deny-unasked-view"
+description = "Denies the unasked_view command without any pre-configured scope."
+commands.deny = ["unasked_view"]

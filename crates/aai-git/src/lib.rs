@@ -41,9 +41,13 @@ pub mod untrusted;
 pub mod watch;
 pub mod worktree;
 
+/// Domain of the employees' commit addresses. It is not deliverable by
+/// design, and never the owner's own address.
+pub const EMPLOYEE_EMAIL_DOMAIN: &str = "employees.americanai.invalid";
+
 pub use accounts::{AccountStore, AuthKind, ConnectedRepo, GitAccount, RepoStore};
 pub use error::{GitError, GitResult};
-pub use ids::{ClaimId, GitAccountId, RepositoryId, TraceId, WatchId, WorktreeId};
+pub use ids::{ClaimId, GitAccountId, ProposalId, RepositoryId, TraceId, WatchId, WorktreeId};
 pub use local::{GitAuth, GitCli, GitHold, Identity, Repo};
 pub use policy::{ChangeSet, PolicyReport, RepoPolicy, Violation, evaluate_change};
 pub use pr::{MergeReadiness, PrMode, Templates, TraceRecord, TraceStore, merge_readiness};
@@ -51,7 +55,7 @@ pub use provider::{
     DefaultProviderFactory, GitHubProvider, GitProvider, ProviderFactory, ProviderKind, RepoRef,
     lacks_right,
 };
-pub use service::{GitService, PullRequestOpened};
+pub use service::{GitService, PullRequestOpened, StoredCredentials};
 pub use token::{MemoryTokenStore, TokenStore, token_ref};
 pub use untrusted::Untrusted;
 pub use watch::{

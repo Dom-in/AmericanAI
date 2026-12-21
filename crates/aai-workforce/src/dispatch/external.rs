@@ -4,7 +4,7 @@
 //! finished external run always goes to review.
 
 use super::{Dispatcher, WorkOutcome};
-use crate::external::ExternalOutcome;
+use crate::external::{ExternalOutcome, LaunchWait};
 use aai_core::{CoreError, CoreResult};
 use aai_runtime::{AgentStatus, Run, StopCause};
 use aai_tasks::{FailureCategory, FailureInfo, Task, TaskResult, TaskStatus, Transition};
@@ -22,18 +22,27 @@ impl Dispatcher {
         }
     }
 
-    /// Whether a run waiting for approval may continue: for an external run
-    /// its launch approval, otherwise the tool call it holds.
+    /// Whether a run waiting for approval may continue by itself: a person
+    /// answered. Never true because no question was found.
     pub async fn approval_decided(&self, run: &Run) -> CoreResult<bool> {
+        Ok(self.launch_wait(run).await? == LaunchWait::Answered)
+    }
+
+    /// Where the question stands that a run waiting for approval waits for:
+    /// for an external run its launch, otherwise the tool call it holds.
+    pub async fn launch_wait(&self, run: &Run) -> CoreResult<LaunchWait> {
         if run.status == AgentStatus::WaitingForApproval
             && run.state.awaiting_approval.is_none()
             && let (Some(x), Some(task)) = (&self.external, run.task_id)
             && x.staffed_on(run.employee_id).await?.is_some()
         {
             let task = self.tasks.get_task(task).await?;
-            return x.approval_decided(&task).await;
+            return x.launch_wait(&task).await;
         }
-        Ok(self.engine.approval_decided(run).await?)
+        Ok(match self.engine.approval_decided(run).await? {
+            true => LaunchWait::Answered,
+            false => LaunchWait::Unanswered,
+        })
     }
 
     pub(super) async fn work_external(
@@ -47,7 +56,9 @@ impl Dispatcher {
             return Err(CoreError::Internal("external work is not connected".into()));
         };
         // Still waiting for the owner to approve the launch: nothing to do.
-        if run.status == AgentStatus::WaitingForApproval && !x.approval_decided(&task).await? {
+        if run.status == AgentStatus::WaitingForApproval
+            && x.launch_wait(&task).await? == LaunchWait::Unanswered
+        {
             let task = if task.status == TaskStatus::Waiting {
                 task
             } else {
@@ -130,10 +141,9 @@ impl Dispatcher {
                 };
                 self.tasks.record_result(task_id, result).await?;
                 // An external agent's report is untrusted and its changes are
-                // uncommitted: a person or a reviewer checks them.
-                let t = Transition::to(TaskStatus::Reviewing).with_reason(format!(
-                    "{agent} finished; its changes are in the worktree, uncommitted, and await review"
-                ));
+                // unmerged: a person or a reviewer checks them.
+                let t = Transition::to(TaskStatus::Reviewing)
+                    .with_reason(format!("{agent} finished; its changes await review"));
                 Ok(self.tasks.transition(task_id, t).await?.task)
             }
             AgentStatus::Failed => {
@@ -146,6 +156,10 @@ impl Dispatcher {
             AgentStatus::Blocked => self.hold(task_id, TaskStatus::Blocked, reason).await,
             AgentStatus::WaitingForApproval | AgentStatus::WaitingForResources => {
                 self.hold(task_id, TaskStatus::Waiting, reason).await
+            }
+            AgentStatus::Paused => {
+                self.hold(task_id, TaskStatus::Waiting, format!("Paused: {reason}"))
+                    .await
             }
             other => Err(CoreError::Internal(format!(
                 "external run ended in unexpected status {other:?}"
@@ -160,13 +174,19 @@ fn apply(run: &mut Run, outcome: ExternalOutcome) {
         ExternalOutcome::Finished {
             summary,
             success: true,
+            notice,
         } => {
             run.status = AgentStatus::Completed;
             run.state.result = Some(summary);
+            if let Some(n) = notice {
+                run.state.stop_cause = Some(n.cause);
+                run.state.status_reason = Some(n.detail).filter(|d| !d.is_empty());
+            }
         }
         ExternalOutcome::Finished {
             summary,
             success: false,
+            ..
         } => {
             run.status = AgentStatus::Failed;
             run.state.status_reason = Some(summary);
@@ -208,7 +228,12 @@ fn apply(run: &mut Run, outcome: ExternalOutcome) {
             run.state.status_reason = Some(reason);
             run.state.stop_cause = Some(StopCause::NoRunLimit);
         }
-        ExternalOutcome::NoWorkPlace { reason, cause } => {
+        ExternalOutcome::Stopped { reason } => {
+            run.status = AgentStatus::Paused;
+            run.state.status_reason = Some(reason);
+        }
+        ExternalOutcome::NoWorkPlace { reason, cause }
+        | ExternalOutcome::Held { reason, cause } => {
             run.status = AgentStatus::Blocked;
             run.state.status_reason = Some(reason);
             run.state.stop_cause = Some(cause);

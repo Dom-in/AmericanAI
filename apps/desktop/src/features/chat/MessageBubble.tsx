@@ -1,5 +1,5 @@
 /** One message. The owner's are accent pills on the right; everyone else's quiet cards on the left. */
-import { AlertTriangle, Check, Copy, FileText, Info, Link2, RotateCcw } from "lucide-react";
+import { AlertTriangle, Check, Copy, FileText, GraduationCap, Info, Link2, RotateCcw } from "lucide-react";
 import { memo, useId, useState } from "react";
 import { Link } from "react-router";
 import { Button, IconButton, cx } from "@/components/ui";
@@ -15,7 +15,12 @@ import type { Outgoing } from "./data";
 import { shownBody } from "./people";
 import { RichReply } from "./rich/RichReply";
 import { taskOf, type QuestionState } from "./work";
+import type { Attachment } from "@/lib/api-attachments";
+import { SentRecording } from "@/features/voice/VoicePlayer";
+import { SpeakButton } from "@/features/voice/SpeakButton";
 import { BackendReason } from "@/components/BackendReason";
+import { failText } from "@/components/LoadProblem";
+import { RefusalStep } from "@/components/Refusal";
 import { SentAt } from "@/components/SentAt";
 
 /** Kinds worth naming above the text; plain chat and the owner's own words are not. */
@@ -53,10 +58,14 @@ interface Props {
   onOpenQuoted: (messageId: string) => void;
   /** The work this message is the answer of, when known. */
   reply: ChatReply | null;
+  /** The recording of a voice message; its words are the text. */
+  recording: Attachment | null;
   companyId: string;
+  /** Set on the owner's own message when it can become a lesson. */
+  onRemember: ((message: ChatMessage) => void) | null;
 }
 
-export const MessageBubble = memo(function MessageBubble({ message: m, name, first, last, question, onAnswer, employeeId, onQuote, onOpenQuoted, reply, companyId }: Props) {
+export const MessageBubble = memo(function MessageBubble({ message: m, name, first, last, question, onAnswer, employeeId, onQuote, onOpenQuoted, reply, recording, companyId, onRemember }: Props) {
   const t = useT();
   const time = formatClock(m.created_at);
   const [facts, setFacts] = useState(false);
@@ -76,6 +85,7 @@ export const MessageBubble = memo(function MessageBubble({ message: m, name, fir
       <div className={cx("bubble", asks && "needs-owner")}>
         {!mine && NAMED.has(m.kind) && <p className="bubble-kind">{t(`chat.kind.${m.kind}`)}</p>}
         {/* An employee's words are untrusted: the safe renderer ignores HTML, opens no link and loads no image. */}
+        {recording && <SentRecording recording={recording} />}
         <div className="selectable" data-message-id={m.id}>
           {mine ? <QuotedText message={m} onOpen={onOpenQuoted} /> : <RichReply text={shownBody(m.body, mine)} />}
         </div>
@@ -122,7 +132,9 @@ export const MessageBubble = memo(function MessageBubble({ message: m, name, fir
       </div>
       <div className="bubble-side">
         <IconButton icon={Copy} size={13} label={t("chat.copyMessage")} onClick={() => void copyText(shownBody(m.body, mine), t("chat.messageCopied"))} />
+        {!mine && <SpeakButton id={m.id} text={shownBody(m.body, mine)} />}
         {onQuote && <MessageTools message={m} employeeId={employeeId} onQuote={onQuote} />}
+        {onRemember && <IconButton icon={GraduationCap} size={13} label={t("learned.chat.ask")} onClick={() => onRemember(m)} />}
         {reply?.usage && <IconButton icon={Info} size={13} label={t("chat.answerDetails")} aria-expanded={facts} aria-controls={facts ? factsId : undefined} onClick={() => setFacts((f) => !f)} />}
       </div>
       {facts && reply?.usage && <AnswerFacts id={factsId} usage={reply.usage} />}
@@ -132,7 +144,7 @@ export const MessageBubble = memo(function MessageBubble({ message: m, name, fir
 
 /** Messages already shown are not rendered again while the rest of the page updates. */
 function sameBubble(a: Props, b: Props): boolean {
-  return a.message === b.message && a.name === b.name && a.first === b.first && a.last === b.last && a.onAnswer === b.onAnswer && a.employeeId === b.employeeId && a.onQuote === b.onQuote && a.onOpenQuoted === b.onOpenQuoted && a.reply === b.reply && a.question?.answered === b.question?.answered && a.question?.blocking === b.question?.blocking;
+  return a.message === b.message && a.name === b.name && a.first === b.first && a.last === b.last && a.onAnswer === b.onAnswer && a.employeeId === b.employeeId && a.onQuote === b.onQuote && a.onOpenQuoted === b.onOpenQuoted && a.reply === b.reply && a.recording === b.recording && a.onRemember === b.onRemember && a.question?.answered === b.question?.answered && a.question?.blocking === b.question?.blocking;
 }
 
 /** A message on its way, or one that did not go out. */
@@ -148,7 +160,7 @@ export function OutgoingBubble({ message: m, onRetry, onPutBack }: { message: Ou
         <div className="bubble-failed" role="alert">
           <AlertTriangle size={14} aria-hidden />
           <span>
-            {t("chat.notSent")} <span className="muted selectable">{m.error.message}</span>
+            {t("chat.notSent")} <span className="muted selectable">{failText(m.error)}</span> <RefusalStep error={m.error} />
           </span>
           <Button size="sm" icon={RotateCcw} onClick={onRetry}>
             {t("chat.sendAgain")}

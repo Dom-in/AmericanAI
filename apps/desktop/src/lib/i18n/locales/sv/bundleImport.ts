@@ -16,6 +16,7 @@ export default {
   "kind.skill": "Färdighet",
   "kind.automation": "Automatisering",
   "kind.mcp_server": "MCP-server",
+  "kind.document": "Dokument",
   "action.create": "Skapas",
   "action.create_offline": "Skapas offline, utan AI-konto och filåtkomst",
   "action.assign_inactive": "Tilldelas, avstängd",

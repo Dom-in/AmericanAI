@@ -45,7 +45,7 @@ call = CallScope {
     working_folder: ctx.workspace root,
     summary:        assessment.summary,
 }
-outcome = GrantPolicy::evaluate(GrantRequest { call, run: ctx.run_id, delegated_by, attendance })
+outcome = GrantPolicy::evaluate(GrantRequest { call, run: ctx.run_id, delegated_by, attendance, standing })
 ```
 
 | `evaluate` returns | gatekeeper does |
@@ -56,6 +56,14 @@ outcome = GrantPolicy::evaluate(GrantRequest { call, run: ctx.run_id, delegated_
 | `Allowed { grant_id }` | if the emergency stop is engaged, still deny; otherwise run with `AuditDecision::Allowed`, recording `grant_id` on the tool audit row |
 | `NeedsHuman { reason }` | fall through to the existing `approval_policy.decide`; if that says `RequireApproval`, hold as today and put `reason` on the card |
 | `Err(_)` | treat as not allowed: hold for approval if the policy would, otherwise refuse. Never run. |
+
+Unattended work with nobody to ask gets `NeedsHuman` instead of `Refused` for
+one narrow case, and the approval policy, which allows it, then lets it run:
+low-risk `fs.read`, `fs.list` and `fs.search` in the workspace, for work that
+nobody delegated, by an employee who neither always asks nor holds
+`fs.sensitive` (`inherit::may_read_unattended`). `standing` carries what the
+gatekeeper knows about that; without it nothing is let through. It is no grant:
+none is counted, and nothing is recorded as refused.
 
 Important orderings:
 
@@ -91,6 +99,9 @@ When unsure, pick the more dangerous kind: the one-time-only kinds
   ..."). Never apply it automatically.
 * **Allow for this run**: `decide_approval` for the held call, then
   `GrantPolicy::allow_for_run(&actor, &call, run, ArgScope::Exact, note)`.
+* **Allow for 24 hours** (hidden in the same cases as Always allow):
+  `allow_for_day(&actor, &call, ArgScope::Exact, note)`. Call `keep_time()`
+  every minute, so a clock that is set back is noticed while nobody works.
 * **Always allow** (hidden for one-time-only kinds, critical risk, and when
   `forbids_standing(company)`): `create_standing(&actor, &call, scope,
   Some(days), note)`. Offer `ArgScope::ReadPattern` only for read-only, low-

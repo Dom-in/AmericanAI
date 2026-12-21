@@ -13,7 +13,6 @@ use aai_workforce::*;
 use async_trait::async_trait;
 use chrono::Utc;
 use serde_json::json;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 struct Staff;
@@ -37,7 +36,7 @@ impl EmployeeDirectory for Staff {
 struct Scripted {
     staffed: EmployeeId,
     answers: Mutex<Vec<CoreResult<ExternalOutcome>>>,
-    decided: AtomicBool,
+    wait: Mutex<LaunchWait>,
     launches: Mutex<Vec<(String, String)>>,
 }
 
@@ -56,8 +55,8 @@ impl ExternalWork for Scripted {
         self.answers.lock().unwrap().remove(0)
     }
 
-    async fn approval_decided(&self, _task: &Task) -> CoreResult<bool> {
-        Ok(self.decided.load(Ordering::SeqCst))
+    async fn launch_wait(&self, _task: &Task) -> CoreResult<LaunchWait> {
+        Ok(*self.wait.lock().unwrap())
     }
 }
 
@@ -100,7 +99,7 @@ async fn world(answers: Vec<CoreResult<ExternalOutcome>>) -> World {
     let external = Arc::new(Scripted {
         staffed: ada,
         answers: Mutex::new(answers),
-        decided: AtomicBool::new(false),
+        wait: Mutex::new(LaunchWait::Unanswered),
         launches: Mutex::default(),
     });
     let dispatcher =
@@ -128,6 +127,7 @@ async fn a_finished_external_run_goes_to_review_not_done() {
     let w = world(vec![Ok(ExternalOutcome::Finished {
         summary: "<untrusted>added hello.txt</untrusted>".into(),
         success: true,
+        notice: None,
     })])
     .await;
     let task = w.task("Add a greeting").await;
@@ -158,6 +158,7 @@ async fn a_launch_waits_for_approval_and_continues_once_decided() {
         Ok(ExternalOutcome::Finished {
             summary: "done".into(),
             success: true,
+            notice: None,
         }),
     ])
     .await;
@@ -172,7 +173,11 @@ async fn a_launch_waits_for_approval_and_continues_once_decided() {
     assert_eq!(still.task.status, TaskStatus::Waiting);
     assert_eq!(w.external.launches.lock().unwrap().len(), 1);
 
-    w.external.decided.store(true, Ordering::SeqCst);
+    // No question at all is no answer: it does not go on by itself.
+    *w.external.wait.lock().unwrap() = LaunchWait::NotAsked;
+    assert!(!w.dispatcher.approval_decided(&held.run).await.unwrap());
+
+    *w.external.wait.lock().unwrap() = LaunchWait::Answered;
     assert!(w.dispatcher.approval_decided(&held.run).await.unwrap());
     let done = w.dispatcher.work_on(task.id).await.unwrap();
     assert_eq!(done.run.id, held.run.id, "the same run continues");
@@ -188,12 +193,16 @@ async fn limits_refusals_and_failures_are_recorded_honestly() {
             reason: "Claude subscription limit reached".into(),
             retry_at: Some(resets),
         }),
+        Ok(ExternalOutcome::Stopped {
+            reason: "stopped by the owner".into(),
+        }),
         Ok(ExternalOutcome::Denied {
             reason: "the repository is not trusted".into(),
         }),
         Ok(ExternalOutcome::Finished {
             summary: "the agent exited with code 1".into(),
             success: false,
+            notice: None,
         }),
         Err(CoreError::Internal("worktree could not be made".into())),
     ])
@@ -204,6 +213,13 @@ async fn limits_refusals_and_failures_are_recorded_honestly() {
     assert_eq!(out.run.status, AgentStatus::WaitingForResources);
     assert_eq!(out.run.state.retry_at, Some(resets));
     assert_eq!(out.task.status, TaskStatus::Waiting);
+
+    let stopped = w.task("Stopped").await;
+    let out = w.dispatcher.work_on(stopped.id).await.unwrap();
+    assert_eq!(out.run.status, AgentStatus::Paused);
+    assert_eq!(out.task.status, TaskStatus::Waiting);
+    let open = w.dispatcher.open_run(stopped.id).await.unwrap();
+    assert_eq!(open.map(|r| r.id), Some(out.run.id), "it can go on");
 
     let refused = w.task("Two").await;
     let out = w.dispatcher.work_on(refused.id).await.unwrap();

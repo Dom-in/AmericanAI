@@ -4,7 +4,7 @@ export default {
   clearFilters: "Limpar filtros",
   wholeCompany: "Empresa toda",
   reportsTo: "Responde a {name}",
-  hireLede: "Dê um nome e um cargo. Você pode mudar tudo depois.",
+  hireLede: "Dê um nome e um cargo. Você pode mudar os dois depois e escolher na página da pessoa o que mais ela pode fazer.",
   moreChoices: "Mais opções",
   moreChoicesHint: "Nível, departamento, gestor e habilidades. Pode deixar como está.",
   otherWays: "Outras formas de começar:",

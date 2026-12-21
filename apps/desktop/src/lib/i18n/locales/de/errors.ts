@@ -69,7 +69,7 @@ export default {
   "update.download_superseded": "Während des Downloads lief eine weitere Update-Prüfung. Laden Sie es erneut herunter.",
   "update.recheck_failed": "Der Update-Server konnte nicht gefragt werden, ob diese Version noch angeboten wird. Nichts wurde installiert.",
   "update.withdrawn": "Diese Version wird nicht mehr angeboten. Nichts wurde installiert.",
-  "update.replaced": "Jetzt wird ein anderes Paket angeboten. Nichts wurde installiert. Lade es erneut herunter.",
+  "update.replaced": "Jetzt wird ein anderes Paket angeboten. Nichts wurde installiert. Laden Sie es erneut herunter.",
   "update.dev_build": "Dies ist ein Entwicklungs-Build. Updates können gesucht, aber nicht installiert werden.",
   "update.signature_mismatch": "Das heruntergeladene Update passt nicht mehr zu seiner Signatur und wurde verworfen.",
   "update.installer_failed": "Das Installationsprogramm konnte nicht gestartet werden.",
@@ -90,4 +90,7 @@ export default {
   "feature.staffing_pool": "Modelle für Mitarbeiter aus Ihren verbundenen Konten wählen",
   "feature.skill_from_run": "Einen Lauf als Fähigkeit speichern",
   "undo.files_changed": "Die Dateien dieser Arbeit haben sich geändert, seit Sie sie geöffnet haben. Es wurde nichts wiederhergestellt. Sehen Sie sich die Liste noch einmal an.",
+  "learned.orders": "Das liest sich wie eine Anweisung, Freigaben oder Regeln zu umgehen, und wird deshalb nicht als Lektion gemerkt. Ändern Sie den Text und versuchen Sie es erneut.",
+  "learned.off": "Das Lernen ist für diese Person ausgeschaltet.",
+  "learned.known": "Diese Nachricht ist bereits gemerkt.",
 };

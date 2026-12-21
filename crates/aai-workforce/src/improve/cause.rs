@@ -199,8 +199,20 @@ pub fn diagnose(
             | StopCause::NoRunLimit
             | StopCause::Rewound
             | StopCause::RepositoryCompany
+            | StopCause::ChooseRepository
+            | StopCause::DownloadRepository
+            | StopCause::RepositoryClosed
+            | StopCause::RepositoryNotTrusted
+            | StopCause::AgentFiles
+            | StopCause::GitMissing
+            | StopCause::FilesNotAllowed
+            | StopCause::AgentTooOld
+            | StopCause::ChangesDenied
+            | StopCause::NothingChanged
             | StopCause::Model { .. },
         ) => return None,
+        // The service answered, only without content: "refused" would be wrong.
+        Some(StopCause::RequestRejected { code }) if code == "empty_answer" => return None,
         Some(StopCause::RequestRejected { .. }) => Diagnosis::new(FailureRule::RequestRejected),
         Some(StopCause::LoopBreaker) => with_tool(FailureRule::LoopBreaker),
         Some(StopCause::StepLimit) if facts.cut_offs * 2 >= facts.steps.max(1) => {
@@ -268,6 +280,17 @@ mod tests {
     fn what_the_owner_or_a_limit_stopped_is_not_a_failure() {
         for stop in [
             StopCause::LaunchRefused,
+            StopCause::RepositoryCompany,
+            StopCause::ChooseRepository,
+            StopCause::DownloadRepository,
+            StopCause::RepositoryClosed,
+            StopCause::RepositoryNotTrusted,
+            StopCause::AgentFiles,
+            StopCause::GitMissing,
+            StopCause::FilesNotAllowed,
+            StopCause::AgentTooOld,
+            StopCause::ChangesDenied,
+            StopCause::NothingChanged,
             StopCause::NoRunLimit,
             StopCause::Rewound,
             StopCause::Model {

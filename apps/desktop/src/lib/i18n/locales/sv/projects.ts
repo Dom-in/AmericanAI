@@ -45,6 +45,7 @@ export default {
   nUnassigned: "{count} utan tilldelad person",
   allAssigned: "alla tilldelade",
   inFlight: "Pågår",
+  waitingToStart: "Tilldelade, inte påbörjade än: {count}",
   blockedOrFailed: "Blockerade eller misslyckade",
   overdue: "Försenade",
   risksCount: "Risker ({count})",

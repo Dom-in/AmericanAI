@@ -83,6 +83,8 @@ pub struct ApprovalView {
     pub company_name: Option<String>,
     /// The company's approval policy at the time of reading: the rule that held the call.
     pub policy: Option<ApprovalPolicy>,
+    /// Set when the employee is retired or suspended: it can only be denied.
+    pub left: Option<LeftAssignee>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -162,6 +164,10 @@ pub struct EmployeeProfileView {
     pub direct_reports: Vec<EmployeeSummary>,
     /// Tool grants in force now: the employee's own, limited by company policy.
     pub effective_tools: Vec<String>,
+    /// When this employee asks the owner: the company's policy, or the
+    /// employee's own if that is stricter.
+    pub approval_policy: ApprovalPolicy,
+    pub company_approval_policy: ApprovalPolicy,
     /// The exact registry permissions those grants translate to.
     pub permissions: Vec<String>,
     /// Grants with no registered tool behind them: they change nothing yet.
@@ -327,9 +333,15 @@ impl Lookup {
         ApprovalView {
             employee_name: employee.map(|e| e.name.clone()),
             employee_title: employee.map(|e| e.title.clone()),
+            left: employee.and_then(LeftAssignee::of),
             task_title: request.task_id.and_then(|t| self.titles.get(&t).cloned()),
             company_name: company.map(|c| c.name.clone()),
-            policy: company.map(|c| c.policy.approval_policy),
+            policy: company.map(|c| {
+                let own = employee.and_then(|e| e.profile.approval_policy);
+                own.map_or(c.policy.approval_policy, |own| {
+                    c.policy.approval_policy.stricter(own)
+                })
+            }),
             request,
         }
     }
@@ -453,7 +465,8 @@ impl AppCore {
                 .approvals()
                 .list_pending(Some(company))
                 .await?
-                .len(),
+                .len()
+                + self.launch_questions(Some(company)).await?,
             blocked_tasks: look.briefs(TaskStatus::Blocked, Some(company)),
             reviewing_tasks: self.reviewing_briefs(&look, Some(company)).await?,
             company: record,
@@ -512,7 +525,8 @@ impl AppCore {
         let accepted = self.accepted_awaiting_merge(None).await?.len();
         Ok(WorkCounts {
             working: self.running_map().len(),
-            pending_approvals: self.tools.approvals().list_pending(None).await?.len(),
+            pending_approvals: self.tools.approvals().list_pending(None).await?.len()
+                + self.launch_questions(None).await?,
             // Accepted work that only waits for its merge needs no review.
             reviewing_tasks: count(TaskStatus::Reviewing).saturating_sub(accepted),
             blocked_tasks: count(TaskStatus::Blocked),
@@ -730,6 +744,8 @@ impl AppCore {
                 .map(summary_of)
                 .collect(),
             effective_tools,
+            approval_policy: self.org.approval_policy_of(id).await?,
+            company_approval_policy: company.policy.approval_policy,
             permissions,
             unbacked_tools,
             workload: self

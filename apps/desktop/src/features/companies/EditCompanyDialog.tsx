@@ -9,7 +9,22 @@ import { parseReviewLimit } from "./review-limit";
 import { toast } from "@/lib/toast";
 import { t as tt } from "@/lib/i18n";
 
-export function EditCompanyDialog({ company, onClose }: { company: Company; onClose: () => void }) {
+type CapField = "max_concurrent_working" | "max_employees" | "max_employees_per_department";
+const CAPS: readonly { field: CapField; label: string; hint?: string }[] = [
+  { field: "max_concurrent_working", label: "refusals.limits.working", hint: "refusals.limits.workingHint" },
+  { field: "max_employees", label: "refusals.limits.employees" },
+  { field: "max_employees_per_department", label: "refusals.limits.perDepartment" },
+];
+const MAX_CAP = 500;
+
+function parseCap(text: string): number | "invalid" {
+  const t = text.trim();
+  const n = Number(t);
+  return /^\d+$/.test(t) && n >= 1 && n <= MAX_CAP ? n : "invalid";
+}
+
+/** `atLimits`: opened to raise a limit, so they come first and the keyboard starts there. */
+export function EditCompanyDialog({ company, atLimits = false, onClose }: { company: Company; atLimits?: boolean; onClose: () => void }) {
   const client = useQueryClient();
   const [name, setName] = useState(company.name);
   const [mission, setMission] = useState(company.mission);
@@ -18,9 +33,13 @@ export function EditCompanyDialog({ company, onClose }: { company: Company; onCl
   const [overlap, setOverlap] = useState<OverlapMode>(company.policy.parallel_overlap ?? "serialize");
   const storedLimit = company.policy.review_backlog_limit ?? null;
   const [reviewLimit, setReviewLimit] = useState(storedLimit != null ? String(storedLimit) : "");
+  const [caps, setCaps] = useState(() => Object.fromEntries(CAPS.map((c) => [c.field, String(company.policy[c.field])])) as Record<CapField, string>);
+  const parsedCaps = Object.fromEntries(CAPS.map((c) => [c.field, parseCap(caps[c.field])])) as Record<CapField, number | "invalid">;
+  const capsInvalid = CAPS.some((c) => parsedCaps[c.field] === "invalid");
+  const capsChanged = CAPS.some((c) => parsedCaps[c.field] !== company.policy[c.field]);
   const parsedBudget = parseOptionalNumber(budget);
   const parsedLimit = parseReviewLimit(reviewLimit);
-  const policyChanged = overlap !== (company.policy.parallel_overlap ?? "serialize") || (parsedLimit !== "invalid" && parsedLimit !== storedLimit);
+  const policyChanged = capsChanged || overlap !== (company.policy.parallel_overlap ?? "serialize") || (parsedLimit !== "invalid" && parsedLimit !== storedLimit);
   const save = useMutation({
     mutationFn: () =>
       api.companyUpdate(company.id, {
@@ -29,7 +48,7 @@ export function EditCompanyDialog({ company, onClose }: { company: Company; onCl
         description: description.trim(),
         monthly_budget_usd: parsedBudget === "invalid" ? null : parsedBudget,
         // The policy is sent only when one of its settings changed: it replaces the whole policy.
-        ...(policyChanged ? { policy: { ...company.policy, parallel_overlap: overlap, review_backlog_limit: parsedLimit === "invalid" ? storedLimit : parsedLimit } } : {}),
+        ...(policyChanged ? { policy: { ...company.policy, ...(capsInvalid ? {} : (parsedCaps as Record<CapField, number>)), parallel_overlap: overlap, review_backlog_limit: parsedLimit === "invalid" ? storedLimit : parsedLimit } } : {}),
       }),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: queryKeys.companies });
@@ -37,6 +56,16 @@ export function EditCompanyDialog({ company, onClose }: { company: Company; onCl
       onClose();
     },
   });
+  const limits = (
+    <div className="form" role="group" aria-labelledby="company-limits">
+      <h3 id="company-limits">{tt("refusals.limits.title")}</h3>
+      {CAPS.map((c) => (
+        <Field key={c.field} label={tt(c.label)} hint={c.hint && tt(c.hint)} error={parsedCaps[c.field] === "invalid" ? tt("refusals.limits.invalid", { max: MAX_CAP }) : null}>
+          {(p) => <input className="input" inputMode="numeric" value={caps[c.field]} onChange={(e) => setCaps({ ...caps, [c.field]: e.target.value })} {...p} />}
+        </Field>
+      ))}
+    </div>
+  );
   return (
     <Dialog
       open
@@ -47,7 +76,7 @@ export function EditCompanyDialog({ company, onClose }: { company: Company; onCl
           <Button variant="ghost" onClick={onClose}>
             {tt("common.cancel")}
           </Button>
-          <Button variant="primary" type="submit" form="edit-company" busy={save.isPending} disabled={parsedBudget === "invalid" || parsedLimit === "invalid"}>
+          <Button variant="primary" type="submit" form="edit-company" busy={save.isPending} disabled={parsedBudget === "invalid" || parsedLimit === "invalid" || capsInvalid}>
             {tt("common.save")}
           </Button>
         </>
@@ -61,6 +90,7 @@ export function EditCompanyDialog({ company, onClose }: { company: Company; onCl
           save.mutate();
         }}
       >
+        {atLimits && limits}
         <Field label={tt("companies.name")}>{(p) => <input className="input" value={name} onChange={(e) => setName(e.target.value)} {...p} />}</Field>
         <Field label={tt("companies.mission")} optional>
           {(p) => <input className="input" value={mission} onChange={(e) => setMission(e.target.value)} {...p} />}
@@ -87,6 +117,7 @@ export function EditCompanyDialog({ company, onClose }: { company: Company; onCl
         >
           {(p) => <input className="input" inputMode="numeric" value={reviewLimit} onChange={(e) => setReviewLimit(e.target.value)} {...p} />}
         </Field>
+        {!atLimits && limits}
         {save.error && <ErrorState compact error={save.error} title={tt("companies.saveFailed")} />}
       </form>
     </Dialog>

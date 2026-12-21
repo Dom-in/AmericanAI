@@ -1,6 +1,6 @@
 export default {
   title: "Marketplace",
-  description: "Znajdź pracownika, naucz zespół nowej umiejętności albo połącz aplikację. Nic nie zostanie dodane bez Twojej zgody.",
+  description: "Znajdź pracownika, naucz zespół nowej umiejętności albo połącz aplikację. Nic nie zostanie dodane bez twojej zgody.",
   tabs: "Sekcje Marketplace",
   search: "Szukaj",
   searchPlaceholder: "Szukaj agentów, umiejętności i aplikacji",

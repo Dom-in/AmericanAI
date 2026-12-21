@@ -17,6 +17,7 @@ use crate::context::ToolContext;
 use crate::descriptor::{Effect, ExecEnvironment, ToolDescriptor, perm};
 use crate::destructive::{Destructive, expand_glob};
 use crate::error::ToolError;
+use crate::outgoing::Outgoing;
 use crate::output::ToolOutput;
 use crate::process::{
     ProcessOutput, ProcessSpec, employee_home, find_program, run_process, tool_env,
@@ -440,6 +441,11 @@ impl Tool for ShellRun {
             return None;
         }
         Some(destructive_plan(ctx.workspace.root(), &cwd, &findings))
+    }
+
+    /// A program can connect to anywhere; only its command line is known.
+    async fn outgoing(&self, _: &ToolContext, _: &Value) -> Result<Outgoing, ToolError> {
+        Ok(Outgoing::default())
     }
 
     async fn execute(&self, ctx: &ToolContext, args: Value) -> Result<ToolOutput, ToolError> {

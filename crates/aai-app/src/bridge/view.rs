@@ -7,6 +7,7 @@ use aai_bridge::net::{LocalAddress, local_addresses};
 use aai_bridge::pairing::check_number;
 use aai_bridge::peers::{PeerRecord, PeerRole, PeerStatus};
 use aai_core::{CoreError, CoreResult};
+use aai_security::Actor;
 use aai_workforce::GatewayInferenceBackend;
 use chrono::{DateTime, Utc};
 
@@ -51,6 +52,8 @@ pub struct PairedComputer {
     /// Main computer: it may use our models. Others: we use theirs.
     pub models_allowed: bool,
     pub reports_allowed: bool,
+    /// Main computer: it may send tasks here. Others: they may be given ours.
+    pub tasks_allowed: bool,
     /// Models it offers us, as last heard.
     pub models: Vec<String>,
     pub cpu_percent: Option<f32>,
@@ -81,6 +84,13 @@ pub struct BridgeStatus {
     pub main_problem: Option<MainProblem>,
     /// What this computer offers when the owner shares it.
     pub own_models: Vec<String>,
+    /// How tasks of the main computer are done here, once set up for it.
+    pub work: Option<WorkSetup>,
+    /// Its tasks: open ones first, then the last ones that ended.
+    pub requests: Vec<WorkRequest>,
+    /// False: this person may not see the company that does them, so their
+    /// title and text, how they ended and the folder are left out.
+    pub may_see_work: bool,
 }
 
 fn model_names(models: &[serde_json::Value]) -> Vec<String> {
@@ -94,7 +104,8 @@ fn model_names(models: &[serde_json::Value]) -> Vec<String> {
 }
 
 impl AppCore {
-    pub async fn bridge_status(&self) -> CoreResult<BridgeStatus> {
+    /// The page as `actor` may see it.
+    pub async fn bridge_status(&self, actor: &Actor) -> CoreResult<BridgeStatus> {
         let settings = self.bridge_settings().await?;
         let engine = self.bridge.engine_if_built();
         let mut computers = Vec::new();
@@ -115,6 +126,22 @@ impl AppCore {
         };
         let own = GatewayInferenceBackend::new(self.gateway.clone()).on_this_pc_only();
         let own_models = model_names(&own.models().await);
+        let mut work = self.work_setup_for(main.as_ref().map(|m| m.id)).await?;
+        let store = super::work::Requests::new(&self.db);
+        let mut requests = store.open().await?;
+        requests.extend(store.recent().await?);
+        let may_see_work = self.may_see_work(actor).await?;
+        if !may_see_work {
+            if let Some(w) = &mut work {
+                w.folder.clear();
+            }
+            for r in &mut requests {
+                r.title.clear();
+                r.body.clear();
+                r.detail = None;
+                r.task_id = None;
+            }
+        }
         let parts = self.bridge.parts();
         let now = Utc::now();
         Ok(BridgeStatus {
@@ -132,6 +159,9 @@ impl AppCore {
             computers,
             main,
             own_models,
+            work,
+            requests,
+            may_see_work,
         })
     }
 
@@ -153,6 +183,7 @@ impl AppCore {
             last_seen_at: p.last_seen_at,
             models_allowed: p.grants.serve_inference,
             reports_allowed: p.grants.report_resources,
+            tasks_allowed: p.grants.run_tasks,
             models: model_names(&p.models),
             cpu_percent: report.as_ref().and_then(|r| r.cpu.usage_percent),
             memory_total_bytes: report.as_ref().map(|r| r.memory.total_bytes),

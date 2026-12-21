@@ -7,6 +7,7 @@
  */
 import { ArrowRight, Search, Settings2, UserPlus } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { Link } from "react-router";
 import { useAnnounce } from "@/components/Announcer";
 import { Dialog } from "@/components/Dialog";
 import { Button, EmptyState, ErrorState, Field, Skeleton, Status, cx } from "@/components/ui";
@@ -42,6 +43,7 @@ import {
   type HireDraft,
   type HireStep,
   type ModelChoice,
+  toolLabel,
 } from "./logic";
 import { JobProfilesDialog } from "./JobProfilesManager";
 import { ProfileCard, ProfilePreview, PurposeForm, ReverseEngineerRules, TierBadge } from "./ProfileViews";
@@ -402,7 +404,7 @@ export function HireFlow({ api, org, profiles, initial, initialModels, onClose, 
             <dt>{t("hireFromProfile.approvalTitle")}</dt>
             <dd>{APPROVAL_LABEL[profile.spec.approval_policy]}</dd>
             <dt>{t("hireFromProfile.tools")}</dt>
-            <dd className="mono">{profile.spec.tools.join(", ")}</dd>
+            <dd>{profile.spec.tools.map(toolLabel).join(", ")}</dd>
           </dl>
           {chosen?.unrated && (
             <p className="hfp-model-reason">
@@ -418,7 +420,9 @@ export function HireFlow({ api, org, profiles, initial, initialModels, onClose, 
               ))}
             </ul>
           )}
-          {!chosen?.selectable && (
+          {!chosen?.selectable && models.status === "ready" && !canPick(choices) ? (
+            <NoModels connected={models.models.length > 0} />
+          ) : !chosen?.selectable && (
             <Button size="sm" variant="ghost" onClick={() => setStep("details")}>
               {t("hireFromProfile.changeDetails")}
             </Button>
@@ -494,6 +498,29 @@ interface ModelPickerProps {
   onRetry: () => void;
 }
 
+/** Something the person can choose here, or have checked here and then choose. */
+const canPick = (choices: readonly ModelChoice[]) => choices.some((c) => c.selectable || c.check !== null);
+
+/** Without an AI that can take the job nobody can be hired here: the ways to one, and that this dialog does not wait. */
+export function NoModels({ connected = false }: { connected?: boolean }) {
+  const t = useT();
+  return (
+    <div className="stack">
+      <p>{t(connected ? "hireFromProfile.noModelFits" : "hireFromProfile.noModels")}</p>
+      <div className="row-actions">
+        {connected && (
+          <Link to="/models" className="btn btn-secondary btn-sm">
+            <span>{t("nav.area.models.label")}</span>
+          </Link>
+        )}
+        <Link to="/accounts?add=1" className="btn btn-secondary btn-sm">
+          <span>{t("aiResources.connect")}</span>
+        </Link>
+      </div>
+    </div>
+  );
+}
+
 function ModelPicker({ models, wantKey, choices, chosen, checking, checkNote, onCheck, onChoose, onRetry }: ModelPickerProps) {
   const t = useT();
   const id = useId();
@@ -505,7 +532,7 @@ function ModelPicker({ models, wantKey, choices, chosen, checking, checkNote, on
       ) : models.status !== "ready" || models.key !== wantKey ? (
         <Skeleton lines={3} />
       ) : choices.length === 0 ? (
-        <p className="hfp-faint">{t("hireFromProfile.noModels")}</p>
+        <NoModels />
       ) : (
         <div role="radiogroup" aria-label={t("hireFromProfile.model")} className="hfp-model-list">
           {choices.map((c, i) => {
@@ -545,6 +572,7 @@ function ModelPicker({ models, wantKey, choices, chosen, checking, checkNote, on
           })}
         </div>
       )}
+      {models.status === "ready" && models.key === wantKey && choices.length > 0 && !canPick(choices) && <NoModels connected />}
     </fieldset>
   );
 }

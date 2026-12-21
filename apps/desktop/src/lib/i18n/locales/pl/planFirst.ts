@@ -16,7 +16,7 @@ export default {
   statusApproved: "Plan tego zadania jest zatwierdzony",
   statusRequired: "To zadanie wymaga zatwierdzonego planu przed pracą",
   statusNotRequired: "To zadanie nie wymaga planu",
-  pendingTitle: "Plan czeka na Twoją decyzję",
+  pendingTitle: "Plan czeka na twoją decyzję",
   untrusted: "Napisany przez pracownika. Sprawdź go przed zatwierdzeniem; zatwierdzenie rozpoczyna pracę.",
   files: "Pliki:",
   tools: "Narzędzia:",

@@ -4,8 +4,7 @@
 //!
 //! Hiring from a profile (preview, models, confirm, suggested hires) runs in
 //! aai-app (`AppCore::job_hire_*`); a hire happens only on the signed-in
-//! owner's click and is audited. The owner's analysis authorisation for a
-//! task is recorded and withdrawn here too.
+//! owner's click and is audited.
 
 use crate::error::ApiResult;
 use crate::state::AppState;
@@ -13,10 +12,10 @@ use aai_app::Readable;
 use aai_app::change_audit::ChangeRecord;
 use aai_app::jobs::{
     DraftRequest, DraftedJob, HireDecision, HireModelOption, HireOutcome, HirePreview, ProfileHire,
-    SuggestedHire, ToolCheckRequest, ToolCheckRun,
+    SuggestedHire, ToolCheckRequest, ToolCheckRun, UnclearRule,
 };
-use aai_core::id::{CompanyId, DepartmentId, TaskId};
-use aai_jobs::{AnalysisAuthorisation, AnalysisPurpose, JobProfile, JobSpec, PolicyFlag};
+use aai_core::id::{CompanyId, DepartmentId};
+use aai_jobs::{JobProfile, JobSpec, PolicyFlag};
 use serde::Serialize;
 use serde_json::{Value, json};
 use tauri::State;
@@ -260,6 +259,13 @@ pub async fn job_hire_confirm(
     Ok(outcome)
 }
 
+/// Employees whose job is gone, for the owner to decide when they ask.
+#[tauri::command]
+pub async fn job_rules_unclear(state: State<'_, AppState>) -> ApiResult<Vec<UnclearRule>> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.job_rules_unclear(&actor).await?)
+}
+
 #[tauri::command]
 pub async fn job_hire_proposals_list(
     state: State<'_, AppState>,
@@ -289,79 +295,4 @@ pub async fn job_hire_proposal_decide(
     )
     .await;
     Ok(outcome)
-}
-
-/// The owner's purpose and file list for analysis work on a task. Every
-/// `re.*` tool call on the task is checked against it.
-#[tauri::command]
-#[allow(clippy::too_many_arguments)]
-pub async fn analysis_authorisation_record(
-    state: State<'_, AppState>,
-    company_id: CompanyId,
-    task_id: TaskId,
-    purpose: AnalysisPurpose,
-    statement: String,
-    files: Vec<String>,
-    rights_confirmed: bool,
-) -> ApiResult<AnalysisAuthorisation> {
-    let actor = state.owner.current().await?.actor();
-    let auth = state
-        .core
-        .record_analysis_authorisation(
-            &actor,
-            company_id,
-            task_id,
-            purpose,
-            &statement,
-            &files,
-            rights_confirmed,
-        )
-        .await?;
-    state
-        .core
-        .record_change(
-            &actor,
-            ChangeRecord::new("analysis_authorisation.record", "task")
-                .id(task_id.to_string())
-                .details(
-                    json!({ "company_id": company_id, "purpose": purpose, "files": auth.files }),
-                ),
-        )
-        .await;
-    Ok(auth)
-}
-
-#[tauri::command]
-pub async fn analysis_authorisation_revoke(
-    state: State<'_, AppState>,
-    company_id: CompanyId,
-    task_id: TaskId,
-) -> ApiResult<bool> {
-    let actor = state.owner.current().await?.actor();
-    let revoked = state
-        .core
-        .revoke_analysis_authorisation(&actor, company_id, task_id)
-        .await?;
-    state
-        .core
-        .record_change(
-            &actor,
-            ChangeRecord::new("analysis_authorisation.revoke", "task")
-                .id(task_id.to_string())
-                .details(json!({ "company_id": company_id, "revoked": revoked })),
-        )
-        .await;
-    Ok(revoked)
-}
-
-#[tauri::command]
-pub async fn analysis_authorisation_get(
-    state: State<'_, AppState>,
-    task_id: TaskId,
-) -> ApiResult<Option<AnalysisAuthorisation>> {
-    Ok(state
-        .reading(Readable::Task(task_id))
-        .await?
-        .analysis_authorisation(task_id)
-        .await?)
 }

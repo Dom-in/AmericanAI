@@ -4,8 +4,9 @@
 //! One computer is the **main** one: it listens on an address the owner chose
 //! and makes the pairing codes (`aai_bridge::hub`). The others dial it and,
 //! when their owner allows it, answer model requests with the models running
-//! on them (`aai_bridge::node`). Nothing else travels: no tasks, tools or
-//! files, and a computer never passes on the models of a third one.
+//! on them (`aai_bridge::node`), and do single tasks for the main one in a
+//! folder they chose ([`work`]). No files travel, and a computer never passes
+//! on the models of a third one.
 //!
 //! What holds here, whatever the page does:
 //!
@@ -29,21 +30,28 @@ mod actions;
 mod devices;
 mod lifecycle;
 mod view;
+mod work;
 
 pub use actions::{BridgePermission, JoinFailure, JoinOutcome, PairingCode};
 pub use view::{BridgeProblem, BridgeStatus, MainProblem, PairedComputer};
+pub(crate) use work::company_folders;
+pub use work::{
+    HandOver, HandOverStage, RequestId, RequestState, WorkModel, WorkRequest, WorkRules, WorkSetup,
+};
 
 use aai_bridge::app::CancelHandle;
 use aai_bridge::hub::BridgeHub;
 use aai_bridge::identity::{DeviceIdentity, KeyStore};
 use aai_bridge::node::BridgeNode;
+use aai_bridge::protocol::LeaseId;
 use aai_bridge::transport::noise::NoiseTcpListener;
 use aai_bridge::{BridgeError, BridgeResult};
 use aai_core::id::DeviceId;
 use aai_gateway::SecretStore;
+use aai_workforce::RemoteWork;
 use data_encoding::HEXLOWER;
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::net::{Ipv4Addr, SocketAddr};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use tokio::task::AbortHandle;
@@ -68,6 +76,24 @@ pub(crate) struct Bridge {
     /// and switching off do not wait for it.
     change: tokio::sync::Mutex<()>,
     parts: Mutex<Parts>,
+    /// Held while a task for the main computer is done: one at a time.
+    work_turn: tokio::sync::Mutex<()>,
+    /// A task from the main computer was answered, stopped or ended.
+    requests_changed: tokio::sync::Notify,
+    /// Tasks from the main computer this process looks after.
+    working: Mutex<HashSet<LeaseId>>,
+}
+
+/// Until dropped, this process looks after the task.
+struct WorkingOn<'a> {
+    bridge: &'a Bridge,
+    id: LeaseId,
+}
+
+impl Drop for WorkingOn<'_> {
+    fn drop(&mut self) {
+        self.bridge.working_set().remove(&self.id);
+    }
 }
 
 #[derive(Default)]
@@ -88,6 +114,19 @@ impl Bridge {
         self.parts.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    fn working_set(&self) -> MutexGuard<'_, HashSet<LeaseId>> {
+        self.working.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn working(&self, id: LeaseId) -> WorkingOn<'_> {
+        self.working_set().insert(id);
+        WorkingOn { bridge: self, id }
+    }
+
+    fn is_working(&self, id: LeaseId) -> bool {
+        self.working_set().contains(&id)
+    }
+
     fn engine_if_built(&self) -> Option<Arc<Engine>> {
         self.parts().engine.clone()
     }
@@ -104,7 +143,7 @@ impl Bridge {
             if halt {
                 engine.hub.stop_now();
             } else {
-                engine.hub.close();
+                engine.hub.switch_off();
             }
             engine.node.stop_now();
         }
@@ -117,6 +156,8 @@ struct Engine {
     identity: DeviceIdentity,
     hub: BridgeHub,
     node: BridgeNode,
+    /// Tasks of this computer given to others.
+    work: RemoteWork,
     followers: Vec<AbortHandle>,
 }
 

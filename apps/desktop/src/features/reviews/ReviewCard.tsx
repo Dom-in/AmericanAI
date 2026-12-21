@@ -1,3 +1,4 @@
+import { ResultText } from "@/components/ResultText";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router";
@@ -11,6 +12,7 @@ import { toast } from "@/lib/toast";
 import { t as tt, tr } from "@/lib/i18n";
 import { OwnerNoteComments } from "@/features/passage-comments/OwnerNoteComments";
 import { acceptedMessage } from "@/features/merged-done/MergedDone";
+import { TaskTests } from "@/features/testing/TaskTests";
 import { cleanComments, composeFeedback, type ReviewComment } from "./inbox-logic";
 import { taskTitle } from "@/lib/backendText";
 
@@ -76,11 +78,16 @@ export function ReviewCard({ view, fingerprint, comments = [], onSentBack }: { v
       {!result?.summary ? (
         <p className="muted">{tt("reviews.noSummary")}</p>
       ) : view.assignee ? (
-        <OwnerNoteComments id={`result:${task.id}`} title={task.title} passages={result.summary.split("\n")} runId={null} taskId={task.id}>
-          <p className="prose selectable">{result.summary}</p>
-        </OwnerNoteComments>
+        <ResultText
+          text={result.summary}
+          around={(words, lines) => (
+            <OwnerNoteComments id={`result:${task.id}`} title={task.title} passages={lines} runId={null} taskId={task.id}>
+              {words}
+            </OwnerNoteComments>
+          )}
+        />
       ) : (
-        <p className="prose selectable">{result.summary}</p>
+        <ResultText text={result.summary} />
       )}
       {view.runs[0] && (
         <p>
@@ -89,6 +96,8 @@ export function ReviewCard({ view, fingerprint, comments = [], onSentBack }: { v
           </Link>
         </p>
       )}
+
+      <TaskTests companyId={task.company} taskId={task.id} />
 
       {criteria.length === 0 ? (
         <p className="muted">{tt("reviews.noCriteria")}</p>

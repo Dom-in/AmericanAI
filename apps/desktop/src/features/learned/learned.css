@@ -78,3 +78,14 @@
   margin: 0;
   padding: 0;
 }
+
+/* Under the owner's own message in the chat, like the line of a message that waits. */
+.remember-line {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--s1);
+  margin: var(--s1) 0 var(--s2);
+  color: var(--text-muted);
+  font-size: var(--t-12);
+}

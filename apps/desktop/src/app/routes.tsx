@@ -1,6 +1,5 @@
 /**
- * Routes for areas that are live. Planned areas get their route from the
- * navigation registry (`nav.ts`) and render `PlannedPage`.
+ * The route of every area in the navigation registry (`nav.ts`).
  *
  * Only the chat, which the app opens in, is in the startup bundle. Every other page is
  * its own chunk, loaded the first time it is opened (from disk, so it is quick).
@@ -88,12 +87,14 @@ export const LIVE_ROUTES: readonly { path: string; element: ReactElement }[] = [
   { path: "/settings", element: lazyPage(() => import("@/features/settings/SettingsPage"), (m) => m.SettingsPage) },
   { path: "/backups", element: lazyPage(() => import("@/features/backups/BackupsPage"), (m) => m.BackupsPage) },
   { path: "/budgets", element: lazyPage(() => import("@/features/budgets/BudgetsPage"), (m) => m.BudgetsPage) },
+  { path: "/testing", element: lazyPage(() => import("@/features/testing/TestingPage"), (m) => m.TestingPage) },
   { path: "/knowledge", element: lazyPage(() => import("@/features/knowledge/KnowledgePage"), (m) => m.KnowledgePage) },
   { path: "/files", element: lazyPage(() => import("@/features/file-library/FileLibraryPage"), (m) => m.FileLibraryPage) },
   { path: "/undo", element: lazyPage(() => import("@/features/undo/UndoPage"), (m) => m.UndoPage) },
   { path: "/permissions", element: lazyPage(() => import("@/features/permissions/PermissionsPage"), (m) => m.PermissionsPage) },
   { path: "/checkup", element: lazyPage(() => import("@/features/checkup/CheckupPage"), (m) => m.CheckupPage) },
   { path: "/repositories", element: lazyPage(() => import("@/features/repositories/RepositoriesPage"), (m) => m.RepositoriesPage) },
+  { path: "/repositories/guide", element: lazyPage(() => import("@/features/pull-request-guide/PullRequestGuidePage"), (m) => m.PullRequestGuidePage) },
   { path: "/development", element: lazyPage(() => import("@/features/development/DevelopmentPage"), (m) => m.DevelopmentPage) },
   { path: "/development/:workspaceId", element: lazyPage(() => import("@/features/development/WorkspaceDetailPage"), (m) => m.WorkspaceDetailPage) },
 ];

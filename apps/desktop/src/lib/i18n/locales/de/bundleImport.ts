@@ -16,6 +16,7 @@ export default {
   "kind.skill": "Fähigkeit",
   "kind.automation": "Automatisierung",
   "kind.mcp_server": "MCP-Server",
+  "kind.document": "Dokument",
   "action.create": "Erstellt",
   "action.create_offline": "Offline erstellt, ohne KI-Konto und Dateizugriff",
   "action.assign_inactive": "Zugewiesen, ausgeschaltet",

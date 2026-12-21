@@ -2,7 +2,6 @@ import { ClipboardCheck, Inbox, ShieldQuestion } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Link } from "react-router";
 import { Badge, EmptyState, ErrorState, Kbd, Page, Panel, Segmented, Skeleton } from "@/components/ui";
-import { RiskMark } from "@/components/work";
 import { List, ListRow } from "@/components/ListRow";
 import { SplitView } from "@/components/SplitView";
 import { EditedText } from "@/features/draft-cards/DraftText";
@@ -14,12 +13,16 @@ import { formatRelative, humanize } from "@/lib/format";
 import { useApprovalsDecided, useReviewInbox } from "@/lib/queries";
 import { formatNumber, t as tt, tr } from "@/lib/i18n";
 import { MoreOptions } from "@/features/tasks/MoreOptions";
-import { InboxEntry } from "./InboxEntry";
+import { LaunchQuestions } from "@/features/external-agents/LaunchQuestions";
+import { useLaunchQuestions } from "@/features/external-agents/waitingLaunches";
+import { UnclearJobRules } from "@/features/organisation/AskRule";
+import { InboxEntry, InboxRiskMark } from "./InboxEntry";
 import { filterInbox, keepSelection, type InboxTab } from "./inbox-logic";
 
 export function ReviewsPage() {
   const inbox = useReviewInbox();
   const decided = useApprovalsDecided();
+  const launches = useLaunchQuestions().data ?? [];
   const items = useMemo(() => inbox.data?.items ?? [], [inbox.data]);
   const [tab, setTab] = useState<InboxTab>("all");
   const shown = useMemo(() => (tab === "decided" ? [] : filterInbox(items, tab)), [items, tab]);
@@ -62,8 +65,8 @@ export function ReviewsPage() {
 
   const approvals = items.filter((i) => i.kind === "tool_approval").length;
   const tabs: { value: InboxTab; label: string }[] = [
-    { value: "all", label: tt("reviewInbox.tab.all", { count: formatNumber(items.length) }) },
-    { value: "approvals", label: tt("reviewInbox.tab.approvals", { count: formatNumber(approvals) }) },
+    { value: "all", label: tt("reviewInbox.tab.all", { count: formatNumber(items.length + launches.length) }) },
+    { value: "approvals", label: tt("reviewInbox.tab.approvals", { count: formatNumber(approvals + launches.length) }) },
     { value: "work", label: tt("reviewInbox.tab.work", { count: formatNumber(items.length - approvals) }) },
     { value: "decided", label: tt("reviewInbox.tab.decided") },
   ];
@@ -84,10 +87,12 @@ export function ReviewsPage() {
             <Skeleton />
           </div>
         )}
+        {(tab === "all" || tab === "approvals") && <LaunchQuestions questions={launches} />}
+        {tab !== "decided" && <UnclearJobRules />}
         {tab !== "decided" && tab !== "approvals" && <MergeWaitList />}
         {tab === "decided" ? (
           <Decided decided={decided} />
-        ) : inbox.data && items.length === 0 ? (
+        ) : launches.length > 0 && tab !== "work" && shown.length === 0 ? null : inbox.data && items.length === 0 ? (
           <div className="panel">
             <EmptyState
               icon={Inbox}
@@ -169,7 +174,7 @@ function InboxRow({ item, selected, onSelect }: { item: InboxItem; selected: boo
       }
       trailing={
         <span className="inbox-row-end">
-          <RiskMark risk={item.risk.level} />
+          <InboxRiskMark item={item} />
           {item.seen === "unseen" && <Badge tone="accent">{tt("reviewInbox.seen.unseen")}</Badge>}
           {item.seen === "changed_since_seen" && <Badge tone="warn">{tt("reviewInbox.changedShort")}</Badge>}
         </span>

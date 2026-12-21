@@ -57,6 +57,8 @@ interface ApiErrorPayload {
   key?: string;
   /** Values for the translated text. */
   params?: Record<string, string | number>;
+  /** Ids of what a refusal is about, for its button (lib/refusals.ts). Never shown. */
+  about?: Record<string, string>;
 }
 
 export class AppError extends Error {
@@ -65,6 +67,7 @@ export class AppError extends Error {
   readonly retryAfterSecs: number | null;
   readonly key: string | null;
   readonly params: Record<string, string | number>;
+  readonly about: Record<string, string>;
 
   constructor(payload: ApiErrorPayload) {
     super(payload.message);
@@ -74,6 +77,7 @@ export class AppError extends Error {
     this.retryAfterSecs = payload.retry_after_secs;
     this.key = payload.key ?? null;
     this.params = payload.params ?? {};
+    this.about = payload.about ?? {};
   }
 }
 
@@ -97,6 +101,7 @@ export function toAppError(value: unknown): AppError {
       retry_after_secs: value.retry_after_secs ?? null,
       key: typeof value.key === "string" ? value.key : undefined,
       params: typeof value.params === "object" && value.params !== null ? value.params : undefined,
+      about: typeof value.about === "object" && value.about !== null ? value.about : undefined,
     });
   }
   // Tauri itself rejected the call (bad arguments, missing permission, no backend).
@@ -761,6 +766,17 @@ export interface EmployeePatch {
   name?: string;
   title?: string;
   description?: string;
+  /** When they ask the owner; never looser than the company. */
+  approval_policy?: ApprovalPolicy;
+}
+
+/** An employee whose job is gone: the owner decides when they ask (aai-app jobs/kept_rules.rs). */
+export interface UnclearJobRule {
+  employee_id: EmployeeId;
+  employee_name: string;
+  company_name: string;
+  job: string;
+  company_approval_policy: ApprovalPolicy;
 }
 
 export interface EmployeeSummary {
@@ -865,8 +881,13 @@ export const TASK_STATUSES = ["backlog", "planned", "ready", "assigned", "in_pro
 export type TaskStatus = (typeof TASK_STATUSES)[number];
 export const PRIORITIES = ["low", "normal", "high", "critical"] as const;
 export type Priority = (typeof PRIORITIES)[number];
-export const TASK_CATEGORIES = ["feature", "bug", "improvement", "research", "tech_debt", "infrastructure", "documentation", "testing", "release", "other"] as const;
+export const TASK_CATEGORIES = ["feature", "bug", "improvement", "research", "tech_debt", "infrastructure", "documentation", "testing", "release", "writing", "design", "communication", "analysis", "other"] as const;
 export type TaskCategory = (typeof TASK_CATEGORIES)[number];
+/** aai-tasks `KindSuggestion`: fixed rules over the words of the title, or else of the job title. */
+export interface KindSuggestion {
+  category: TaskCategory;
+  from: "title" | "job";
+}
 
 /** `Actor` (tagged `kind`, content `id`). */
 export type Actor = { kind: "owner" } | { kind: "system" } | { kind: "employee"; id: EmployeeId };
@@ -1228,6 +1249,14 @@ export interface ToolExecution {
 
 export type ApprovalStatus = "pending" | "approved" | "rejected" | "executed";
 
+/** Why a call is held by the check for secrets in what employees send out. Never the secret. */
+export interface OutgoingHold {
+  /** e.g. `github_token`, `stored_credential`. */
+  kinds: string[];
+  /** Where it was going; null when that is not known. */
+  destination: string | null;
+}
+
 export interface ApprovalRequest {
   id: ApprovalId;
   tool: string;
@@ -1250,6 +1279,8 @@ export interface ApprovalRequest {
   created_at: IsoDateTime;
   decided_at: IsoDateTime | null;
   executed_at: IsoDateTime | null;
+  /** Set when the call would send out a secret; `arguments` then lack it. */
+  outgoing?: OutgoingHold | null;
 }
 
 export interface ToolResult {
@@ -1396,6 +1427,8 @@ export interface ApprovalView {
   task_title: string | null;
   company_name: string | null;
   policy: ApprovalPolicy | null;
+  /** Set when the employee is retired or suspended: it can only be denied. */
+  left?: "task_employee_retired" | "task_employee_suspended" | null;
 }
 
 export interface CompanyOverview {
@@ -1459,6 +1492,9 @@ export interface EmployeeProfileView {
   chain_of_command: EmployeeSummary[];
   direct_reports: EmployeeSummary[];
   effective_tools: string[];
+  /** When this employee asks the owner: the company's policy, or their own if stricter. */
+  approval_policy: ApprovalPolicy;
+  company_approval_policy: ApprovalPolicy;
   permissions: string[];
   /** Grants with no tool behind them in this build. */
   unbacked_tools: string[];
@@ -1719,6 +1755,7 @@ export const api = {
   departmentCreate: (department: NewDepartment) => call<Department>("department_create", { department }),
   employeeProfile: (id: EmployeeId) => call<EmployeeProfileView>("employee_profile", { id }),
   employeeHire: (employee: NewEmployee) => call<Employee>("employee_hire", { employee }),
+  jobRulesUnclear: () => call<UnclearJobRule[]>("job_rules_unclear"),
   employeeUpdate: (id: EmployeeId, patch: EmployeePatch) => call<Employee>("employee_update", { id, patch }),
   employeeSetStatus: (id: EmployeeId, status: EmploymentStatus) => call<Employee>("employee_set_status", { id, status }),
   employeeReinstate: (id: EmployeeId) => call<Employee>("employee_reinstate", { id }),
@@ -1731,6 +1768,7 @@ export const api = {
   taskBoard: (companyId: CompanyId) => call<Board>("task_board", { companyId, projectId: null }),
   taskGet: (id: TaskId) => call<TaskView>("task_get", { id }),
   taskCreate: (task: NewTask) => call<Task>("task_create", { task }),
+  taskKindSuggest: (title: string, job: string | null) => call<KindSuggestion | null>("task_kind_suggest", { title, job }),
   taskUpdate: (id: TaskId, patch: TaskPatch) => call<Task>("task_update", { id, patch }),
   taskTransition: (id: TaskId, transition: Transition) => call<TransitionOutcome>("task_transition", { id, transition }),
   taskAssign: (id: TaskId, employeeId: EmployeeId | null) => call<Task>("task_assign", { id, employeeId }),

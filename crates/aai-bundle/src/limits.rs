@@ -13,6 +13,10 @@ pub struct Limits {
     pub max_automations: usize,
     pub max_mcp_servers: usize,
     pub max_placeholders: usize,
+    pub max_documents: usize,
+    /// All documents of one bundle together, as JSON text, in bytes. Leaves
+    /// room for the rest within `max_bundle_bytes`.
+    pub max_document_bytes: usize,
     /// Entries in any one list inside a record (traits, tools, args, ...).
     pub max_list_items: usize,
     /// Names, titles, keys, ids and other short strings, in characters.
@@ -28,13 +32,15 @@ pub struct Limits {
 impl Default for Limits {
     fn default() -> Self {
         Self {
-            max_bundle_bytes: 4 * 1024 * 1024,
+            max_bundle_bytes: 32 * 1024 * 1024,
             max_departments: 200,
             max_employees: 500,
             max_skills: 2_000,
             max_automations: 200,
             max_mcp_servers: 100,
             max_placeholders: 2_000,
+            max_documents: aai_memory::knowledge::MAX_DOCUMENTS,
+            max_document_bytes: 28 * 1024 * 1024,
             max_list_items: 256,
             max_short_chars: 200,
             max_text_chars: 20_000,

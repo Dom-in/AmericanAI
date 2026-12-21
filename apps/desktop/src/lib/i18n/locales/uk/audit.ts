@@ -157,6 +157,7 @@ export default {
   "act.account.connect": "підключення облікового запису",
   "act.account.disconnect": "відключення облікового запису",
   "act.repository.connect": "підключення репозиторію",
+  "act.repository.forget": "прибирання репозиторію із застосунку",
   "act.answer": "відповідь",
   "event.account_connected": "Обліковий запис ШІ підключено",
   "event.account_updated": "Обліковий запис ШІ змінено",

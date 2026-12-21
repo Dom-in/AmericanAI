@@ -22,65 +22,29 @@ P2 (important), P3 (later).
 Reachable: **App** (usable in the desktop app), **Engine** (committed and
 tested, not reachable from the app), **-** (not usable).
 
-Last reviewed 2026-12-18 against commit `5fbd44b` and the working tree on
-`E:\AmericanAI`. Almost all new code is still uncommitted, so few rows moved
-to done. Test counts marked "round 2" come from the December 2026 build round
-(each crate's own `cargo test`, clippy and fmt); rows without them were not
-re-run. Reachable **App (uncommitted)** means the screen works in a build of
-the working tree but is not committed yet.
+## State at v0.1.3
 
-## Left to finish v0.1.0
+The rows in the phase tables below were last reviewed on 2026-12-18, before
+v0.1.0 was released. Much of what they call uncommitted, built-not-wired or
+planned is now in the app: see [CHANGELOG.md](CHANGELOG.md) for what each
+version added. Treat a row's state as history until it is reviewed again.
 
-This is the short list. The tables below have the detail.
+Open after v0.1.3:
 
-1. **Commit the working tree** in the batches main is preparing, each with its
-   tests, and get CI green on `main` (the last CI runs on `main` failed).
-   Run the whole workspace once: `cargo test --workspace`, `cargo test` in
-   `apps/desktop/src-tauri`, clippy, `pnpm typecheck`, `pnpm test`.
-2. **Connect what is built but not wired.** Runtime hooks first, because
-   without them some buttons do nothing:
-   - budget gate before every model call (`aai-budget`);
-   - standing-approval check in `ToolRegistry::invoke` (`aai-security`
-     grants, `grants/WIRING.md`);
-   - scoped-pause check in the worker and dispatcher (`aai-org`,
-     `PAUSE_WIRING.md`); the pause buttons already show in the app;
-   - undo snapshot before file writes, and a run report at run end;
-   - router fallback chains (`FALLBACK_WIRING.md`) and token saving in
-     request building (`aai-context/WIRING.md`).
-   Then the app commands that still answer "not connected yet": repository
-   sync (12), project setup (7), missing-tool popup (7), vendor CLI agents
-   (8), Telegram (10), desktop notifications (3), CI watch (4), hiring from a
-   job profile (5), three staffing commands, two grant commands, and one each
-   for checkup fixes, catalogue refresh, connecting a repository, saving a
-   run as a skill and accepting a staff proposal.
-   Then the screens that are built but have no route: company wizard, model
-   catalogue, hire from profile, repositories, provider dashboard (the new
-   Agents tab), token usage and Discord presence. Budget, undo, company
-   export, checkup, standing approvals and the Today digest have commands but
-   no screen.
-   Crates not yet in `aai-app` at all: `aai-projectkit`, `aai-ownerlink`,
-   `aai-extagent`, `aai-codeindex`, `aai-researchkit`, `aai-notify`,
-   `aai-presence`, `aai-context`.
-3. **First release.** The update signing key exists, the GitHub secrets
-   `TAURI_SIGNING_PRIVATE_KEY` and `_PASSWORD` are set, and `tauri.conf.json`
-   has the public key and the endpoint
-   `https://github.com/Dom-in/AmericanAI/releases/latest/download/latest.json`
-   (the repository is public; that config change is uncommitted). Left: commit
-   it, check that `release.yml` builds the update package and `latest.json`
-   (`createUpdaterArtifacts` is still `false` in `tauri.conf.json`; the
-   release script turns it on with `-UpdaterArtifacts`), tag `v0.1.0`, check
-   the draft's files (setup `.exe`, update `.exe` and `.sig`, `latest.json`,
-   `SHA256SUMS.txt`), publish it, then install, update and uninstall on a
-   clean machine. Code signing is skipped by the owner's choice, so Windows
-   will show an "unknown publisher" warning.
-4. **Translation review by native speakers** for Polish, Swedish, German,
-   Spanish, French, Ukrainian and Portuguese (Brazil). All translations are
-   machine-made. Known gaps: German fallback wording (Ausweich/Ersatz),
-   Ukrainian and Portuguese first-person gender, the labels in
-   `extensions.ts`, and release dates on the Updates screen not following
-   the chosen language.
-5. **Security leftovers**: the low findings N6 to N14 of the second security
-   review are open; the Telegram person-check (N5) is fixed but untested.
+1. **Try with the real thing.** Claude Code changing files and several Claude
+   accounts were tested against a stand-in program only. Plan sign-in, voice
+   with a real microphone, Bridge Network on two real PCs, the Discord bot on
+   the real Discord, program updates and most Marketplace apps were not tried
+   for real.
+2. **Translations by native speakers.** All seven translations are made by a
+   machine.
+3. **The 39 Marketplace apps that sign in only through the browser** cannot be
+   connected from the Marketplace yet.
+4. **Limits named in the README** under "What it cannot do yet", such as the
+   Knowledge Base reading text only and the phone link not chatting.
+5. **What an AI app does by itself.** AmericanAI decides whether Claude Code or
+   another AI app may start and can stop it, but does not control each of its
+   steps.
 
 ## Phase 1: Foundation
 
@@ -209,7 +173,7 @@ component-level UI tests.
 | U-14 | Notifications centre and preferences | P1 | C-02 | desktop | in progress | App (list) | Configurable per kind; quiet hours | Bell, list and mark-read committed in `ecd50ea`. Preferences and quiet hours screen not started |
 | U-15 | Global search and saved views | P2 | W-16, C-01, M-01 | desktop, aai-app | in progress | App (uncommitted) | Tasks, projects, agents, activity, comments | Uncommitted: `crates/aai-app/src/search.rs`, `global_search` command, `apps/desktop/src/lib/search.ts`, `search.test.ts` |
 | U-16 | Fallback order editor | P0 | R-06 | desktop | in progress | App (uncommitted) | Ordered chain across providers, per company and per agent | Uncommitted `fallback_order_set` command and `routing_preview` on the Resources screen. Still to reconcile with the router's fallback chains (CR-03) and the `fallback-blocks` screen |
-| U-17 | Desktop phase list matches ROADMAP.md | P2 | - | desktop | planned | - | `ROADMAP` in `apps/desktop/src/app/nav.ts` uses the same phases as ROADMAP.md | The uncommitted `nav.ts` changes area statuses, not the phase table |
+| U-17 | Desktop phase list matches ROADMAP.md | P2 | - | desktop | done | - | `ROADMAP` in `apps/desktop/src/app/nav.ts` uses the same phases as ROADMAP.md | No longer needed: the desktop phase table was removed with the page for unbuilt screens (`0e987280`) |
 
 ## Phase 8: Tools and development
 
@@ -370,24 +334,20 @@ From NEW_CRATES.md, not already covered above. None is committed or wired.
 
 ## Known issues and risks
 
-- The working tree holds a large amount of uncommitted work (357 changed
-  files and about 25 new crates). None of it counts as done until committed
-  with tests.
-- Some app commands answer "not connected yet" and some built screens have
-  no route (see "Left to finish v0.1.0").
-- The pause buttons show in the app but do not hold work yet (CR-06).
-- The task list is still fetched in full; `TaskFilter` has no paging yet.
-- Some files are far over the 400-line guideline (for example
-  `aai-workforce/src/wintest_tools.rs`, `aai-bridge/src/hub.rs`,
-  `apps/desktop/src/lib/api.ts`).
-- The event persister in `aai-app` is best-effort (SECURITY.md rule 8).
-- `keyring` pinned to 3.6; version 4 restructures the crate.
+- Employees' commands run as your Windows user. The command guard checks names
+  and settings; it is not a wall (README, "What the command guard does not stop").
 - Ollama, LM Studio, GitHub and real provider APIs are covered by wire-format
   and stand-in tests, not by live tests against real services.
-- Migration `0015_tasks_ext` adds an index to `events`, a table owned by
-  `aai-storage` (see `docs/architecture/STORAGE.md`).
+- Some files are far over the 400-line guideline (for example
+  `apps/desktop/src/lib/api.ts`).
+- `keyring` pinned to 3.6; version 4 restructures the crate.
 
 ## Test runs
+
+v0.1.3 release texts, on the joined branch `v0.1.3/combined-8`: in
+`apps/desktop`, `tsc --noEmit`, `node tools/check-i18n.mjs`,
+`node scripts/check-tokens.mjs` and the full vitest run pass. No cargo run is
+recorded here for this version.
 
 Round 2, December 2026, on `E:\AmericanAI` (each crate's own `cargo test`,
 `cargo clippy --all-targets -D warnings` and `cargo fmt --check`, all

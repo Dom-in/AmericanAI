@@ -137,7 +137,7 @@ async fn launch_policy_denies_holds_and_consumes() {
     let gate = Gate::default();
     let s = spec(
         "p",
-        &["claude", "{prompt_file}"],
+        &["writes", "{prompt_file}"],
         OutputFormat::ClaudeStreamJson,
     );
     let stored = store.save_spec(&s).await.unwrap();
@@ -214,6 +214,20 @@ async fn launch_policy_denies_holds_and_consumes() {
     };
     assert_eq!(request.scope, ApprovalScope::Launch);
     store.decide(&request.id, true).await.unwrap();
+    // S215: it was asked for this employee. Someone else who gets the task
+    // needs their own yes, and does not use this one up.
+    let other = LaunchContext {
+        employee: aai_core::id::EmployeeId::new(),
+        ..c.clone()
+    };
+    let LaunchDecision::NeedsApproval { request: theirs } =
+        check_launch(&gate, &store, &stored, &other).await.unwrap()
+    else {
+        panic!("another employee's approval must not be used");
+    };
+    assert_eq!(theirs.scope, ApprovalScope::Launch);
+    assert_ne!(theirs.id, request.id);
+    store.decide(&theirs.id, false).await.unwrap();
     let LaunchDecision::Allowed { consume: Some(id) } =
         check_launch(&gate, &store, &stored, &c).await.unwrap()
     else {
@@ -231,14 +245,14 @@ async fn launch_policy_denies_holds_and_consumes() {
 async fn detection_and_connection_status() {
     let installed = detect(&spec(
         "d",
-        &["claude", "{prompt_file}"],
+        &["writes", "{prompt_file}"],
         OutputFormat::PlainText,
     ))
     .await;
     assert!(installed.installed);
     assert_eq!(installed.version.as_deref(), Some("fake-cli 1.2.3 (test)"));
 
-    let mut missing = spec("m", &["claude", "{prompt_file}"], OutputFormat::PlainText);
+    let mut missing = spec("m", &["writes", "{prompt_file}"], OutputFormat::PlainText);
     missing.executable = "definitely-not-installed-cli-xyz".into();
     let d = detect(&missing).await;
     assert!(!d.installed && d.problem.is_some());
@@ -248,7 +262,7 @@ async fn detection_and_connection_status() {
         ConnectionStatus::CliMissing { .. }
     ));
 
-    let mut s = spec("s", &["claude", "{prompt_file}"], OutputFormat::PlainText);
+    let mut s = spec("s", &["writes", "{prompt_file}"], OutputFormat::PlainText);
     s.auth.status = Some(StatusCheck {
         args: vec!["status-in".into()],
         signed_in_exit_codes: vec![0],
@@ -312,7 +326,7 @@ async fn terminal_windows_need_a_human_and_no_emergency_stop() {
     };
     let s = spec(
         "login",
-        &["claude", "{prompt_file}"],
+        &["writes", "{prompt_file}"],
         OutputFormat::PlainText,
     );
     let err = open_login_window(&s, &owner, true).err().expect("stopped");

@@ -4,7 +4,7 @@ use crate::AppCore;
 use aai_core::{CoreError, CoreResult};
 use aai_projectkit::actions::{ActionKind, ActionRun, RunStatus, tree_state};
 use aai_security::{Action, Actor, AuditEntry, AuditOutcome, Resource};
-use aai_tasks::{Evidence, EvidenceKind, TaskResult};
+use aai_tasks::{Evidence, EvidenceKind, Task, TaskResult};
 use serde_json::json;
 use std::path::Path;
 use uuid::Uuid;
@@ -65,47 +65,81 @@ impl AppCore {
             ));
         }
 
+        let kind = match run.kind {
+            ActionKind::Test => EvidenceKind::Test,
+            _ => EvidenceKind::Measurement,
+        };
+        self.record_run_proof(
+            actor,
+            &task,
+            RunProof {
+                criterion: index,
+                kind,
+                description: describe(&run),
+                reference: format!("{PROOF_PREFIX}{run_id}"),
+                details: json!({
+                    "repo_action": "use_as_proof",
+                    "run": run_id.to_string(),
+                    "criterion": index,
+                    "sha256": run.sha256,
+                }),
+            },
+        )
+        .await?;
+        let store = self.repo_action_store();
+        store.mark_proof(run_id, criterion, aai_core::now()).await?;
+        Ok(store.run(run_id).await?)
+    }
+
+    /// Store a person's decision that a run proves a criterion of `task`:
+    /// authorised, audited, and as evidence that points back to the run. The
+    /// caller has checked the run and that the criterion exists.
+    pub(crate) async fn record_run_proof(
+        &self,
+        actor: &Actor,
+        task: &Task,
+        proof: RunProof,
+    ) -> CoreResult<()> {
         let resource = Resource::Task {
             company: task.company,
-            task: Some(task_id),
+            task: Some(task.id),
         };
-        let details = json!({
-            "repo_action": "use_as_proof",
-            "run": run_id.to_string(),
-            "criterion": index,
-            "sha256": run.sha256,
-        });
         self.security
-            .require_and_record(actor, Action::TaskUpdate, &resource, details.clone())
+            .require_and_record(actor, Action::TaskUpdate, &resource, proof.details.clone())
             .await?;
         let evidence = Evidence {
-            criterion_index: Some(index),
-            kind: match run.kind {
-                ActionKind::Test => EvidenceKind::Test,
-                _ => EvidenceKind::Measurement,
-            },
-            description: describe(&run),
+            criterion_index: Some(proof.criterion),
+            kind: proof.kind,
+            description: proof.description,
             passed: true,
             verified_by: None,
-            reference: Some(format!("{PROOF_PREFIX}{run_id}")),
+            reference: Some(proof.reference),
         };
         let result = TaskResult {
             evidence: vec![evidence],
             ..TaskResult::default()
         };
-        if let Err(e) = self.owner_tasks().record_result(task_id, result).await {
+        if let Err(e) = self.owner_tasks().record_result(task.id, result).await {
             let entry = AuditEntry::new(actor, Action::TaskUpdate, &resource, AuditOutcome::Failed)
                 .with_reason(e.to_string())
-                .with_details(details);
+                .with_details(proof.details);
             if let Err(audit) = self.security.audit().record(entry).await {
                 tracing::error!(error = %audit, "could not record that a run was not used as proof");
             }
             return Err(e.into());
         }
-        let store = self.repo_action_store();
-        store.mark_proof(run_id, criterion, aai_core::now()).await?;
-        Ok(store.run(run_id).await?)
+        Ok(())
     }
+}
+
+/// A run used as proof, as [`AppCore::record_run_proof`] stores it.
+pub(crate) struct RunProof {
+    pub criterion: usize,
+    pub kind: EvidenceKind,
+    pub description: String,
+    pub reference: String,
+    /// For the security log.
+    pub details: serde_json::Value,
 }
 
 /// Facts of the run only.

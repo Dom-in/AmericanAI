@@ -68,10 +68,58 @@ export interface ConnectRepositoryInput {
   name: string;
   /** Folder the repository is cloned into; agents' worktrees are made from it. */
   local_path: string;
+  /** `true`: AmericanAI opens pull requests by itself (the owner's standing permission); `false`: it prepares them. */
+  open_pull_requests: boolean;
   /** The company that works in it; may be left out while there is only one. */
   company_id?: string;
   /** One project of that company, when only it uses the repository. */
   project_id?: string;
+}
+
+/** `RepoFinishChoice` (aai-app repos/finish.rs): what happens with finished work. */
+export interface FinishChoice {
+  repository_id: RepositoryId;
+  /** `owner/name`. */
+  repository: string;
+  opens_itself: boolean;
+  /** False until a person chose; until then pull requests are only prepared. */
+  chosen: boolean;
+  chosen_at: string | null;
+  /** "Employees may work here". */
+  selected: boolean;
+  /** Without an account there are no pull requests. */
+  has_account: boolean;
+  work_branch: string;
+}
+
+/** `PullRequestView` (aai-app repos/proposals.rs): a pull request prepared from a task's work. */
+export interface PreparedPullRequest {
+  id: string;
+  repository_id: RepositoryId;
+  /** `owner/name`. */
+  repository: string;
+  branch: string;
+  task_id: string | null;
+  employee_id: string | null;
+  employee: string | null;
+  base_branch: string;
+  head_commit: string;
+  title: string;
+  body: string;
+  files: { path: string; added: number; deleted: number }[];
+  /** `ready` waits for a click, `open` is on the host as it is, `blocked` was refused by the repository's rules. */
+  state: "ready" | "open" | "blocked";
+  /** Why it was not opened (English), when something stood in the way. */
+  problem: string | null;
+  /** Set once it was opened; with `ready`, new work waits to be added to it. */
+  pr_number: number | null;
+  pr_url: string | null;
+  created_at: string;
+  updated_at: string;
+  /** The merge card follows it; false for a fork's pull request. */
+  tracked: boolean;
+  merged: boolean;
+  closed: boolean;
 }
 
 /** A company the owner can choose, with its projects. */
@@ -81,7 +129,7 @@ export interface CompanyRef {
   projects: { id: string; name: string }[];
 }
 
-/** `aai_app::repos::RepositoryHold`: another company's unfinished work in a repository. */
+/** `aai_app::repos::RepositoryHold`: unfinished work in a repository. */
 export interface RepositoryHold {
   task_id: TaskId;
   title: string;
@@ -93,6 +141,11 @@ export interface RepositoryAssignment {
   held_by: RepositoryHold[];
   /** Tasks that waited for a repository and started again. */
   started: TaskId[];
+}
+
+/** `aai_app::repos::RepositoryForgotten`. Nothing changed while `held_by` names work. */
+export interface RepositoryForgotten {
+  held_by: RepositoryHold[];
 }
 
 // ---- aai-reposync ---------------------------------------------------------------
@@ -675,8 +728,20 @@ export interface RepositoriesApi {
   listAccounts(): Promise<GitAccount[]>;
   /** `git_connect_repository` (clones, then connects with default policy and templates). */
   connectRepository(input: ConnectRepositoryInput): Promise<ConnectedRepo>;
+  /** `repo_finish_choices` */
+  finishChoices(): Promise<FinishChoice[]>;
+  /** `repo_finish_choice_set` (owner only, audited). */
+  setFinishChoice(repositoryId: RepositoryId, opensItself: boolean): Promise<FinishChoice>;
+  /** `repo_pull_requests` */
+  pullRequests(repositoryId: RepositoryId): Promise<PreparedPullRequest[]>;
+  /** `task_pull_requests` */
+  taskPullRequests(taskId: string): Promise<PreparedPullRequest[]>;
+  /** `pull_request_open`: pushes the branch and opens or updates the pull request. `commit` is the shown one; newer work is refused. */
+  openPullRequest(id: string, commit: string): Promise<PreparedPullRequest>;
   /** `git_repository_assign` (owner only, audited). */
   assignRepository(repositoryId: RepositoryId, companyId: string, projectId: string | null): Promise<RepositoryAssignment>;
+  /** `git_repository_forget` (owner only, audited): the app's own records go, no file and nothing on the host. */
+  forgetRepository(repositoryId: RepositoryId): Promise<RepositoryForgotten>;
   // organisation
   /** The adapter joins `companies_list` with each company's `projects_list`. */
   listCompanies(): Promise<CompanyRef[]>;

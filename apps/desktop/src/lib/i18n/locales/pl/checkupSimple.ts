@@ -1,6 +1,6 @@
 export default {
   description: "Szuka ryzykownych ustawień, starych kopii zapasowych i zablokowanej pracy. Tylko sprawdza; nic się nie zmienia, dopóki nie klikniesz poprawki.",
-  start: "Uruchom, aby zobaczyć, czy coś wymaga Twojej uwagi.",
+  start: "Uruchom, aby zobaczyć, czy coś wymaga twojej uwagi.",
   when: "Sprawdzono {when}.",
   allClear: "Wszystko wygląda dobrze",
   incomplete: "Niczego nie znaleziono, ale nie wszystko sprawdzono",

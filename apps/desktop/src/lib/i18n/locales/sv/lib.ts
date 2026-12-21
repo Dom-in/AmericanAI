@@ -190,6 +190,7 @@ export default {
   "signal.accepted": "Från godkänt arbete",
   "signal.repeated_failure": "Från upprepade misslyckanden",
   "signal.failure": "Från arbete som gick fel",
+  "signal.corrected": "Från ditt meddelande i chatten",
   "reviewer.you": "du",
   "reviewer.system": "systemet",
   "reviewer.manager": "en chef",

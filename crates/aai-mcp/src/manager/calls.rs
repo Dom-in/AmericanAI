@@ -192,6 +192,13 @@ impl McpManager {
             args_digest: resolved.args_digest.clone(),
         };
         self.authorize(&resolved, scope, Some(&stand_in))?;
+        self.pass_gate(
+            &resolved.server,
+            scope,
+            &resolved.tool.name,
+            &resolved.arguments,
+        )
+        .await?;
         Ok(CallPreview {
             server_id: resolved.server.id,
             server_name: resolved.server.name.clone(),
@@ -308,6 +315,13 @@ impl McpManager {
         if request.for_workforce {
             self.check_workforce(server).await?;
         }
+        self.pass_gate(
+            server,
+            &request.scope,
+            &resolved.tool.name,
+            &resolved.arguments,
+        )
+        .await?;
         let conn = self.ensure_connected(server).await?;
         let slot = self.inner.slot(server.id);
 
@@ -335,6 +349,15 @@ impl McpManager {
         check_arguments(&current.tool.input_schema, &current.arguments).map_err(|reason| {
             McpError::Invalid(format!("{}: {reason}", current.tool.exposed_name))
         })?;
+
+        // Again: connecting takes time, and what is connected to whom may have changed.
+        self.pass_gate(
+            &current.server,
+            &request.scope,
+            &current.tool.name,
+            &current.arguments,
+        )
+        .await?;
 
         let options = CallOptions {
             timeout: request.timeout.unwrap_or(self.inner.config.call_timeout),

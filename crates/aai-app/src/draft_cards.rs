@@ -84,7 +84,11 @@ impl AppCore {
             .require(actor, Action::ApprovalView, &approval_resource(&request))
             .await?;
         let fields = match self.tools.get(&request.tool) {
-            Some(tool) if request.status == ApprovalStatus::Pending => {
+            // A call held because of a secret is stored without it: it goes
+            // out as it is, or not at all.
+            Some(tool)
+                if request.status == ApprovalStatus::Pending && request.outgoing.is_none() =>
+            {
                 draft_fields(tool.as_ref(), &request.arguments)
             }
             _ => Vec::new(),
@@ -163,6 +167,7 @@ impl AppCore {
                 "this request was already decided".into(),
             ));
         }
+        self.refuse_left_requester(&request).await?;
         let key = approval_key(id);
         let current = match &approval.fingerprint {
             Some(seen) => self.review_inbox_fingerprint(&key).await? == *seen,

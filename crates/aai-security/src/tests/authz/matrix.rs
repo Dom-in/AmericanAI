@@ -266,7 +266,7 @@ fn reauthentication_is_required_exactly_where_expected() {
     for name in EXPECTED_REAUTH {
         assert!(MATRIX.iter().any(|r| r.name == *name), "{name}");
     }
-    // The four floors cannot be switched off by an empty policy list.
+    // The five floors cannot be switched off by an empty policy list.
     let mut lax = SecurityPolicy::default();
     lax.reauth_actions.clear();
     lax.risk.critical.require_reauth = false;
@@ -276,6 +276,7 @@ fn reauthentication_is_required_exactly_where_expected() {
         Action::BackupRestore,
         Action::UserManage,
         Action::AppLockChange,
+        Action::CompanyDelete,
     ] {
         assert!(action.always_requires_reauth());
         assert_eq!(

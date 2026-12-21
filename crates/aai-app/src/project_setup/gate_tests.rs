@@ -96,6 +96,7 @@ impl T {
             attendance: Attendance::Unattended {
                 approver_reachable: false,
             },
+            standing: None,
         }
     }
 }

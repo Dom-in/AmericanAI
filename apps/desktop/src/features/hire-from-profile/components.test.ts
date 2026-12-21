@@ -4,6 +4,7 @@
  */
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 import { setLocale } from "@/lib/i18n";
 import { HireDialog, HireFlow, type HireFlowProps } from "./HireDialog";
@@ -16,7 +17,7 @@ const noop = () => {};
 const ordered = orderProfiles(PROFILES);
 
 function flow(over: Partial<HireFlowProps> = {}) {
-  return renderToStaticMarkup(createElement(HireFlow, { api: pendingApi, org: ORG, profiles: ordered, onClose: noop, ...over }));
+  return renderToStaticMarkup(createElement(MemoryRouter, null, createElement(HireFlow, { api: pendingApi, org: ORG, profiles: ordered, onClose: noop, ...over })));
 }
 
 /** The opening tag of the button whose visible text is `label`. */
@@ -63,6 +64,24 @@ describe("HireFlow", () => {
     expect(html).toContain("No DRM or licence-check bypass");
     // The rules come before the summary.
     expect(html.indexOf("hfp-rules")).toBeLessThan(html.indexOf("hfp-summary"));
+  });
+
+  it("leads on when no connected model can take the job, before and after the review", () => {
+    const small = MODELS.filter((m) => m.model_id === "small");
+    for (const step of ["details", "confirm"] as const) {
+      const html = flow({ initial: { profileId: REVERSE_ENGINEER.id, departmentId: null, step }, initialModels: small });
+      expect(html, step).toContain("None of your connected models can take this job yet.");
+      expect(html, step).toContain('href="/models"');
+      expect(html, step).toContain('href="/accounts?add=1"');
+      expect(flow({ initial: { profileId: REVERSE_ENGINEER.id, departmentId: null, step }, initialModels: MODELS }), step).not.toContain('href="/models"');
+    }
+  });
+
+  it("does not send the person away from a model they can have checked here", () => {
+    const open = MODELS.filter((m) => m.model_id === "tiny").map((m) => ({ ...m, eligible: false, can_check_tools: true }));
+    const html = flow({ initial: { profileId: RESEARCHER.id, departmentId: null, step: "details" }, initialModels: open });
+    expect(html).toContain("hfp-tool-check");
+    expect(html).not.toContain('href="/models"');
   });
 
   it("greys out ineligible models with the reason; only eligible ones can be chosen", () => {
@@ -248,6 +267,14 @@ describe("Job profiles manager", () => {
 
 describe("hire from profile in Polish", () => {
   afterEach(() => setLocale("en"));
+
+  it("shows the way to connect an AI when there is none, and says that it closes", () => {
+    for (const step of ["details", "confirm"] as const) {
+      const html = flow({ initial: { profileId: QA.id, departmentId: null, step }, initialModels: [] });
+      expect(html, step).toContain('href="/accounts?add=1"');
+      expect(html, step).toContain("this window closes and what you filled in is not kept");
+    }
+  });
 
   it("renders translated text with no missing keys", async () => {
     const render = () => [

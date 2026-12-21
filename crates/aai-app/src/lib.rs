@@ -22,6 +22,7 @@ pub mod bridge;
 pub mod chat;
 pub mod checkup;
 pub mod cli_chat;
+pub mod company_delete;
 mod company_scope;
 mod company_writes;
 pub mod context_meter;
@@ -95,14 +96,19 @@ pub mod run_status;
 pub mod run_trace;
 pub mod run_wall;
 pub mod safety;
+mod secret_vault;
 // v0.1.2: from one connected AI to the first chat.
 pub mod simple_start;
 pub mod staffing;
+mod start_check;
 pub mod storage_health;
 pub mod task_cost;
+pub mod test_runs;
 pub mod thinking;
+pub mod unasked;
 pub mod undo_hooks;
 pub mod update_posts;
+pub mod voice;
 // v0.1.1 (FG-10): overlap detection for parallel tasks.
 pub mod overlap;
 mod overlap_git;
@@ -143,7 +149,7 @@ pub use work::{
 use aai_automation::AutomationService;
 use aai_browser::{BrowserConfig, BrowserService};
 use aai_comms::{CommsService, NotificationService};
-use aai_core::{CoreError, CoreResult, EventBus};
+use aai_core::{CoreError, CoreResult, EventBus, Refusal, RefusalCode};
 use aai_gateway::{Gateway, MemorySecretStore, SecretStore};
 use aai_git::{DefaultProviderFactory, GitCli, GitService};
 use aai_mcp::McpManager;
@@ -200,6 +206,8 @@ pub struct AppCore {
     /// Messages between the owner and employees (the same service the
     /// employees' `message.*` tools post through; see `team_chat`).
     pub comms: CommsService,
+    /// The credentials stored in the app, and the hidden parts of held calls.
+    vault: Arc<secret_vault::SecretVault>,
     /// Whose messages are being taken up right now (see `team_chat`).
     pub(crate) chat: team_chat::ChatState,
     /// Who may do what, and the audit trail. Human decisions (approvals) are
@@ -213,8 +221,8 @@ pub struct AppCore {
     /// The last verification of the audit trail (see `audit`).
     integrity: Arc<std::sync::Mutex<Option<audit::AuditIntegrity>>>,
     staff: OrgStaff,
-    /// Each company works in its own folder under this directory.
-    workspaces: PathBuf,
+    /// Each company works in its own folder.
+    folders: aai_workforce::CompanyFolders,
     /// The one emergency-stop flag: chat turns, new task work, runs in flight
     /// and tool execution all read this same value.
     emergency_stop: Arc<AtomicBool>,
@@ -226,6 +234,9 @@ pub struct AppCore {
     /// Grant check for tool calls: runs get it through `RegistryTools`, and an
     /// owner-approved call still meets its hard-refused list.
     grant_check: Arc<dyn aai_tools::GrantCheck>,
+    /// What a run of an employee is prepared with; the Permissions screen
+    /// asks it for the same rules (see `unasked`).
+    run_rules: Arc<RegistryTools>,
     /// Each run's network limit from its third-party skills (written by the
     /// skills preparer, read by run tools and by owner-approved calls; kept
     /// in the database, migration 0075).
@@ -297,10 +308,14 @@ pub struct AppCore {
     /// Claude Code, Codex CLI, Git and the project tools, installed or updated
     /// on the owner's click (aai-projectkit).
     pub helper_apps: helper_apps::HelperService,
+    /// The microphone, and speech to text on this computer (aai-voice).
+    pub voice: aai_voice::VoiceService,
     /// External agent CLIs: specs, approvals, the runner and sign-in windows (aai-extagent).
     pub ext_agents: ext_agents::ExtAgents,
     /// Approved repository actions that are running now (see `repo_actions`).
     repo_action_runs: repo_actions::LiveRuns,
+    /// Test commands employees are running now (see `test_runs`).
+    live_tests: test_runs::LiveTests,
     /// Repository sync, CI watch and their approval queue (see `repos`).
     pub repos: repos::RepoServices,
     /// Links to the owner's other computers (see `bridge`). Off by default.
@@ -320,6 +335,23 @@ pub fn credential_store() -> Arc<dyn SecretStore> {
     static STORE: std::sync::LazyLock<Arc<MemorySecretStore>> =
         std::sync::LazyLock::new(Default::default);
     STORE.clone()
+}
+
+/// What [`AppCore::assemble_with`] can be given. The default is the real thing.
+pub struct AssembleOptions {
+    /// The clock automations are scheduled by.
+    pub automation_clock: Arc<dyn aai_automation::Clock>,
+    /// How web pages are read, with the protection against private addresses.
+    pub browser: BrowserConfig,
+}
+
+impl Default for AssembleOptions {
+    fn default() -> Self {
+        Self {
+            automation_clock: Arc::new(aai_automation::SystemClock),
+            browser: BrowserConfig::default(),
+        }
+    }
 }
 
 impl AppCore {
@@ -398,6 +430,20 @@ impl AppCore {
         secrets: Arc<dyn SecretStore>,
         workspaces: PathBuf,
     ) -> CoreResult<Self> {
+        Self::assemble_with(db, secrets, workspaces, AssembleOptions::default()).await
+    }
+
+    /// [`Self::assemble`] with the parts a test has to control.
+    pub async fn assemble_with(
+        db: Db,
+        secrets: Arc<dyn SecretStore>,
+        workspaces: PathBuf,
+        options: AssembleOptions,
+    ) -> CoreResult<Self> {
+        // Everything below reads and writes credentials through it, so it can
+        // recognise them in what employees send out.
+        let vault = Arc::new(secret_vault::SecretVault::new(secrets, db.pool().clone()));
+        let secrets: Arc<dyn SecretStore> = vault.clone();
         let bus = EventBus::default();
         let installation = installation_id(&db).await?;
         let security = SecurityService::new(
@@ -419,7 +465,12 @@ impl AppCore {
 
         let org = OrgService::new(db.clone(), bus.clone());
         let tasks = TaskService::new(db.clone(), bus.clone());
-        let router = Router::new(&db, gateway.clone(), bus.clone());
+        // Requests outside a run (plans, the assistant) end with the stop too.
+        let stop = cancellation.clone();
+        let router =
+            Router::new(&db, gateway.clone(), bus.clone()).with_stop(Arc::new(move || {
+                Box::pin(stop.app_token().cancelled_owned())
+            }));
 
         // The data folder and the undo store come first: run tools snapshot
         // every file before they write it (see `undo_hooks`), and the
@@ -434,11 +485,14 @@ impl AppCore {
             .unwrap_or_else(std::env::temp_dir);
         // Beside the workspaces in a real data folder. An in-memory instance's
         // parent is a shared temp folder, so there it stays inside its own.
-        let attachments_dir =
+        let (attachments_dir, voice_dir) =
             if workspaces.file_name() == Some(std::ffi::OsStr::new(backups::WORKSPACES_DIR_NAME)) {
-                data_dir.join(attachments::ATTACHMENTS_DIR_NAME)
+                (
+                    data_dir.join(attachments::ATTACHMENTS_DIR_NAME),
+                    data_dir.join("voice"),
+                )
             } else {
-                workspaces.join(".attachments")
+                (workspaces.join(".attachments"), workspaces.join(".voice"))
             };
         // The folders of further agent-app accounts, by the same rule. They
         // hold the vendor's own login, so no backup contains them.
@@ -453,8 +507,25 @@ impl AppCore {
             aai_undo::UndoConfig::new(data_dir.join("undo"), vec![workspaces.clone()]),
         )
         .map_err(|e| CoreError::Internal(format!("the undo store could not be opened: {e}")))?;
+        let test_run_store = aai_projectkit::testruns::TestRunStore::new(&db);
+        let live_tests = test_runs::LiveTests::default();
+        // One Git for the whole app: an update of Git in the app is seen everywhere.
+        let git_cli = GitCli::new();
+        // A folder of the owner's that one company works in (`bridge::work`).
+        let folders = bridge::company_folders(&db, &workspaces, &undo).await?;
         let mut registry = ToolRegistry::new(db.pool().clone())
             .with_events(bus.clone())
+            .with_vault(vault.clone())
+            // What an employee's test command really ended with.
+            .with_call_watch(Arc::new(test_runs::watch::TestWatch::new(
+                test_run_store.clone(),
+                aai_git::WorktreeManager::new(
+                    db.pool().clone(),
+                    git_cli.clone(),
+                    workspaces.clone(),
+                ),
+                live_tests.clone(),
+            )))
             .with_undo_snapshots(Arc::new(undo_snapshots::UndoSnapshots::new(
                 undo.clone(),
                 aai_runtime::RunStore::new(&db),
@@ -468,21 +539,22 @@ impl AppCore {
             Arc::new(adapters::OrgDirectory::new(org.clone())),
         )
         .build();
-        let git_cli = GitCli::new();
         let git_tokens: Arc<dyn aai_git::TokenStore> =
             Arc::new(adapters::SecretTokenStore(secrets.clone()));
         let git_providers = Arc::new(DefaultProviderFactory::new(git_tokens.clone())?);
-        let git_service = GitService::new(&db, git_tokens.clone(), git_providers, git_cli.clone());
+        let git_service = GitService::new(&db, git_tokens.clone(), git_providers, git_cli.clone())
+            .with_stored_credentials(vault.clone());
         // Kept on AppCore for repository sync, CI watching and connecting
         // repositories (GitService is Clone and shares its state).
         let git = git_service.clone();
+        git.set_work_branches(Arc::new(aai_reposync::SettingsReader::new(&db)));
         let guard_extras = aai_tools::GuardExtras::default();
         guard_extras.set(guard_settings::stored_patterns(&db).await);
         let mut toolkit = ToolkitServices::new(db.clone());
         toolkit.browser = Some(BrowserService::new(
             db.clone(),
             bus.clone(),
-            BrowserConfig::default(),
+            options.browser,
         )?);
         // One memory service: the employees' memory tools and the lessons
         // learned from reviews read and write the same store.
@@ -491,6 +563,7 @@ impl AppCore {
         toolkit.memory = Some(memory);
         toolkit.knowledge = Some(aai_memory::knowledge::KnowledgeBase::new(&db));
         toolkit.tasks = Some(tasks.clone());
+        toolkit.test_runs = Some(test_run_store);
         let automation_comms = comms.clone();
         toolkit.comms = Some(comms.clone());
         register_workforce_tools(
@@ -519,7 +592,12 @@ impl AppCore {
             Arc::new(extensions::McpSecrets(secrets.clone())),
             extensions::mcp_config(&db).await?,
         )
-        .with_token_store(secrets.clone());
+        .with_token_store(secrets.clone())
+        // GitHub's tools on the connected account stay in the caller's repositories.
+        .with_call_gate(Arc::new(extensions::apps::GithubGate {
+            db: db.clone(),
+            git: git.clone(),
+        }))?;
         let mcp_tools = McpToolset::new(mcp.clone());
         let mcp_registration = mcp_tools.register(&mut registry).await?;
         extensions::log_registration(&mcp_registration);
@@ -574,6 +652,20 @@ impl AppCore {
             &project_setup,
             Arc::new(grant_check::PolicyGrants::new(grant_policy.clone())),
         ));
+        // Where the owner lets pull requests be opened by themselves, the
+        // engine's employees need not ask for exactly that either.
+        let grant_check: Arc<dyn aai_tools::GrantCheck> =
+            Arc::new(repos::publish_grants::PublishGrants {
+                inner: grant_check,
+                permission: repos::finish::FinishPermission::new(db.clone(), grant_policy.clone()),
+                git: git.clone(),
+                runs: aai_runtime::RunStore::new(&db),
+                worktrees: aai_git::WorktreeManager::new(
+                    db.pool().clone(),
+                    git.cli().clone(),
+                    &workspaces,
+                ),
+            });
         // What the owner put under "ask me first" in a job is held before any
         // grant is asked; it can only add a question (see `outcomes`).
         let grant_check: Arc<dyn aai_tools::GrantCheck> = Arc::new(outcomes::JobGrants {
@@ -604,6 +696,7 @@ impl AppCore {
                 workspaces.clone(),
                 emergency_stop.clone(),
             )
+            .with_folders(folders.clone())
             .with_cancellation(cancellation.clone())
             .with_offer_filter(Arc::new(mcp_tools.clone()))
             .with_offer_filter(Arc::new(ext_agents::HidePermissionTool))
@@ -613,6 +706,7 @@ impl AppCore {
             // Attendance and delegation chain of each run (see `grant_choices`).
             .with_run_context(Arc::new(grant_choices::TaskRunContext::new(tasks.clone()))),
         );
+        let run_rules = run_tools.clone();
         // Tasks that need a plan first: only reading until a person approves it.
         let run_tools =
             Arc::new(plan_first.gate(run_tools, tasks.clone(), aai_runtime::RunStore::new(&db)));
@@ -630,7 +724,14 @@ impl AppCore {
         // Every model call of a run is checked against the spending caps first.
         let run_models = aai_workforce::BudgetedModels::new(
             // Each employee's model comes from the router's fallback chain.
-            Arc::new(run_hooks::FallbackModels::new(&db, router.clone())),
+            Arc::new(
+                run_hooks::FallbackModels::new(&db, router.clone())
+                    // An automation's tasks use the model the owner gave it.
+                    .with_automation_models(automations::AutomationModels::new(
+                        db.pool().clone(),
+                        notifications.clone(),
+                    )),
+            ),
             budget.clone(),
             gateway.clone(),
             &db,
@@ -661,10 +762,10 @@ impl AppCore {
                     Arc::new(undo_hooks::UndoTools::new(
                         run_tools.clone(),
                         undo_hooks::UndoGuard::new(undo.clone(), tools.clone()),
-                        workspaces.clone(),
+                        folders.clone(),
                     )),
                     undo_hooks::UndoGuard::new(undo.clone(), tools.clone()),
-                    workspaces.clone(),
+                    folders.clone(),
                     tools.clone(),
                     overlap_tools::LeaseContext {
                         db: db.clone(),
@@ -690,7 +791,9 @@ impl AppCore {
         )));
         let staff = OrgStaff::new(org.clone());
         // Runs carry their employee in the model policy (see `run_hooks`).
-        let directory = Arc::new(run_hooks::ContextDirectory::new(Arc::new(staff.clone())));
+        let directory = Arc::new(
+            run_hooks::ContextDirectory::new(Arc::new(staff.clone())).with_tasks(tasks.clone()),
+        );
         // Employees staffed on an external agent CLI work through it instead
         // of the engine (bound to the core once it is built, below).
         let ext_work = Arc::new(ext_agents::ExtWork::default());
@@ -766,6 +869,7 @@ impl AppCore {
             )));
         // Automations do real work through the same services, as the system.
         let automation_starter = automations::LateWorkStarter::default();
+        let automation_checks = automations::LateChecks::default();
         let actions = WorkforceActions::new(
             tasks.clone(),
             org.clone(),
@@ -797,9 +901,12 @@ impl AppCore {
         .config(aai_automation::EngineConfig {
             // Companies' own policies are applied by the executor on top.
             approval_policy: aai_core::ApprovalPolicy::AskForHighRisk,
+            pre_check_timeout: automations::CHECK_TIMEOUT,
             ..Default::default()
         })
         .secrets(automation_secrets)
+        .probe(Arc::new(automation_checks.clone()))
+        .clock(options.automation_clock)
         .build();
         hook_engine.bind(automation.clone());
         let planner = PlannerService::new(db.clone(), bus.clone(), PlannerConfig::default())
@@ -841,6 +948,7 @@ impl AppCore {
             .with_skills(skills.clone())
             .with_automation(automation.clone())
             .with_mcp(mcp.clone())
+            .with_knowledge(knowledge::KnowledgeBase::new(&db))
             // So an imported employee keeps the limit of the package they came from.
             .with_origins(Arc::new(jobs::market::HiredPackages::new(
                 &db,
@@ -868,6 +976,7 @@ impl AppCore {
         });
 
         let core = Self {
+            vault,
             db,
             bus,
             gateway,
@@ -884,11 +993,12 @@ impl AppCore {
             planner,
             integrity: Arc::default(),
             staff,
-            workspaces,
+            folders,
             emergency_stop,
             stop: Arc::default(),
             cancellation,
             grant_check,
+            run_rules,
             network_scopes,
             turns: chat::TurnRegistry::default(),
             work,
@@ -920,12 +1030,15 @@ impl AppCore {
             bundle,
             project_setup,
             helper_apps: helper_apps::HelperService::new(Arc::new(helper_apps::ThisComputer)),
+            voice: aai_voice::VoiceService::new(voice_dir),
             ext_agents,
             repo_action_runs: repo_actions::LiveRuns::default(),
+            live_tests,
             repos,
             bridge: Arc::default(),
         };
         automation_starter.bind(core.clone());
+        automation_checks.bind(core.clone());
         ext_work.bind(core.clone());
         core.spawn_event_persister();
         core.spawn_mcp_gate_refresh();
@@ -949,6 +1062,16 @@ impl AppCore {
                 tracing::error!(error = %e, "could not carry over skills that moved to the marketplace");
             }
         }
+        // Before any work resumes: employees ask as the job they were hired for says.
+        match core.keep_job_rules().await {
+            Ok(kept) if kept != Default::default() => {
+                tracing::info!(?kept, "approval rules of jobs that count again");
+            }
+            Ok(_) => {}
+            Err(e) => {
+                tracing::error!(error = %e, "could not give employees the approval rule of their job");
+            }
+        }
         Ok(core)
     }
 
@@ -965,7 +1088,7 @@ impl AppCore {
 
     /// Where company workspaces live.
     pub fn workspaces_dir(&self) -> &Path {
-        &self.workspaces
+        self.folders.workspaces()
     }
 
     /// Single writer of the durable event log: everything published on the bus is persisted.
@@ -1064,13 +1187,19 @@ impl AppCore {
     /// Guard for anything that would start model or tool activity.
     pub fn ensure_running(&self) -> CoreResult<()> {
         if self.is_stopped() {
-            return Err(CoreError::PermissionDenied(
-                "emergency stop is engaged".into(),
-            ));
+            return Err(stop_refusal("emergency stop is engaged"));
         }
         Ok(())
     }
 }
+
+/// Refused because the emergency stop is on.
+pub(crate) fn stop_refusal(message: &str) -> CoreError {
+    Refusal::new(RefusalCode::EmergencyStop, message).into()
+}
+
+#[cfg(test)]
+mod unattended_reads_tests;
 
 #[cfg(test)]
 mod tests {

@@ -34,11 +34,12 @@ use crate::AppCore;
 use crate::change_audit::ChangeRecord;
 use aai_comms::{CommsError, NewMessage, Participant};
 use aai_core::id::{EmployeeId, MessageId, TaskId};
-use aai_core::{CoreError, CoreResult, Event, EventKind};
+use aai_core::{CoreError, CoreResult, Event, EventKind, RefusalCode};
 use aai_org::Employee;
 use aai_runtime::{AgentStatus, NewNote, NoteChannel};
 use aai_security::{Action, Actor};
 use aai_tasks::{NewTask, TaskStatus};
+use aai_workforce::LaunchWait;
 use serde_json::json;
 use std::collections::HashMap;
 use std::future::Future;
@@ -57,6 +58,15 @@ const MAX_ANSWER_CHARS: usize = 30_000;
 
 fn stopped() -> Why {
     Why::new(HoldCause::EmergencyStop, "the emergency stop is on")
+}
+
+/// Why held messages were not sent on when the owner asked for it.
+fn not_sent(why: &Why) -> CoreError {
+    let message = format!("not sent: {}", why.detail);
+    match why.cause {
+        HoldCause::EmergencyStop => crate::stop_refusal(&message),
+        _ => CoreError::Conflict(message),
+    }
 }
 
 fn not_woken() -> Why {
@@ -215,7 +225,7 @@ impl AppCore {
             let turn = self.chat.turn(employee);
             let _turn = turn.lock().await;
             if let Some(why) = self.chat_hold_reason(&to).await? {
-                return Err(CoreError::Conflict(format!("not sent: {}", why.detail)));
+                return Err(not_sent(&why));
             }
             let store = self.chat_store();
             let me = speaker(actor)?;
@@ -231,7 +241,7 @@ impl AppCore {
             if let Some(why) = self.chat_hold_reason(&to).await? {
                 store.hold(&held, Delivery::Waiting, &why).await?;
                 self.chat_changed(employee);
-                return Err(CoreError::Conflict(format!("not sent: {}", why.detail)));
+                return Err(not_sent(&why));
             }
             let ids: Vec<_> = held.iter().map(|m| m.message_id).collect();
             if !ids.is_empty() {
@@ -263,13 +273,10 @@ impl AppCore {
         let Some(task) = reply.as_ref().and_then(|r| r.task_id) else {
             return Err(CoreError::Conflict("no reply is in progress".into()));
         };
-        let running = self.is_task_running(task);
+        if self.ask_work_to_stop(task, true).await {
+            return Ok(());
+        }
         match reply.and_then(|r| r.run) {
-            Some(run) if running => self.stop_run(run.id).await,
-            None if running => {
-                self.request_stop_before_run(task);
-                Ok(())
-            }
             // Nothing runs, so there is nothing to stop: say what it waits for.
             Some(run) => Err(CoreError::Conflict(match run.status {
                 AgentStatus::WaitingForApproval => "nothing is running: the answer waits for your \
@@ -522,7 +529,7 @@ impl AppCore {
         // Nor is a question answered by one: its card sends the answer.
         let (undecided, asks) = match self.dispatcher.open_run(task).await? {
             Some(run) if run.status == AgentStatus::WaitingForApproval => (
-                !self.dispatcher.approval_decided(&run).await?,
+                self.dispatcher.launch_wait(&run).await? == LaunchWait::Unanswered,
                 crate::questions::waits_for_answer(&run),
             ),
             _ => (false, false),
@@ -589,12 +596,23 @@ impl AppCore {
     /// A start was refused: a conflict (someone is working, a limit is
     /// reached) passes by itself, anything else needs a person.
     async fn chat_not_started(&self, task: TaskId, e: &CoreError) -> CoreResult<()> {
-        let to = match e {
-            CoreError::Conflict(_) => Delivery::Waiting,
+        let to = match e.code() {
+            "conflict" => Delivery::Waiting,
             _ => Delivery::Held,
         };
-        let cause = match to {
-            Delivery::Waiting => HoldCause::Busy,
+        let cause = match (e.refusal().map(|r| r.code), to) {
+            (Some(RefusalCode::EmergencyStop), _) => HoldCause::EmergencyStop,
+            (Some(RefusalCode::CompanyStopped), _) => HoldCause::CompanyStopped,
+            (Some(RefusalCode::CompanyFull), _) => HoldCause::CompanyLimit,
+            (
+                Some(
+                    RefusalCode::CompanyPaused
+                    | RefusalCode::DepartmentPaused
+                    | RefusalCode::EmployeePaused,
+                ),
+                _,
+            ) => HoldCause::Paused,
+            (_, Delivery::Waiting) => HoldCause::Busy,
             _ => HoldCause::Failed,
         };
         let why = Why::new(cause, reason_of(e));
@@ -881,10 +899,5 @@ fn cause_of_run(run: &aai_runtime::Run) -> HoldCause {
 
 /// The plain reason in an error, without its category.
 pub(super) fn reason_of(e: &CoreError) -> String {
-    match e {
-        CoreError::Conflict(m) | CoreError::PermissionDenied(m) | CoreError::Invalid(m) => {
-            m.clone()
-        }
-        other => other.to_string(),
-    }
+    e.reason()
 }

@@ -1,5 +1,5 @@
 export default {
-  description: "KI, die auf diesem Computer läuft. Was du ihr sendest, bleibt hier, und die Nutzung kostet nichts pro Anfrage.",
+  description: "KI, die auf diesem Computer läuft. Was Sie ihr senden, bleibt hier, und die Nutzung kostet nichts pro Anfrage.",
   find: "KI auf diesem Computer suchen",
   programs: "Programme, die KI ausführen",
   connect: "Verbinden",
@@ -9,6 +9,6 @@ export default {
   aboutCheck: "Über die Prüfung",
   checkColumn: "Funktioniert es?",
   details: "Details",
-  emptyBody: "Verbinde eines der Programme oben, dann erscheinen seine Modelle hier.",
+  emptyBody: "Verbinden Sie eines der Programme oben, dann erscheinen seine Modelle hier.",
   contextTokens: "{value} Kontext",
 };

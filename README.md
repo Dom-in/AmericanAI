@@ -9,16 +9,16 @@
 # AmericanAI
 
 **AmericanAI is a Windows app where you run a small company of AI employees.**
-You write to them like in a messenger. They do the work, show you what they did,
-and ask you before anything risky. They think with an AI that you connect: your
-own Claude or ChatGPT plan, a key from an AI service, or an AI that runs on your
-computer.
+You write to them like in a messenger, or talk to them. They do the work, show
+you what they did, and ask you before anything risky. They think with an AI that
+you connect: your own Claude or ChatGPT plan, a key from an AI service, or an AI
+that runs on your computer.
 
 ![The chat screen: your employees on the left, the conversation with Nora on the right, with a question from her, her plan and a Stop button](https://raw.githubusercontent.com/Dom-in/AmericanAI/screenshots/chat-avatars/after.png)
 
 *All pictures on this page show sample data, not real people or real work.*
 
-This page describes **v0.1.2**, released on 21 December 2026. AmericanAI is in early development, so expect
+This page describes **v0.1.3**. AmericanAI is in early development, so expect
 rough edges. What changed: [CHANGELOG.md](CHANGELOG.md).
 
 **On this page:** [Start in 3 steps](#start-in-3-steps) ·
@@ -31,7 +31,8 @@ rough edges. What changed: [CHANGELOG.md](CHANGELOG.md).
 
 ## Start in 3 steps
 
-You need Windows 10 or 11 (64-bit).
+You need Windows 10 or 11 (64-bit). You need no code, no GitHub account and no
+AmericanAI account.
 
 **1. Install.** Open the
 [latest release](https://github.com/Dom-in/AmericanAI/releases/latest) and
@@ -48,8 +49,8 @@ release page lets you check the file first.
 | Way | What happens | What it costs |
 |---|---|---|
 | **Use your Claude account** | You sign in on Anthropic's website, through Anthropic's own Claude Code app. If that app is missing, the card offers to install it. | Your own Claude plan, within its limits. AmericanAI adds no charge. |
-| **Use your ChatGPT plan** | You sign in on OpenAI's website. OpenAI decides which plans work here. If yours does not, the app shows what OpenAI says. | Your own ChatGPT plan, within its limits. AmericanAI adds no charge. |
-| **An AI on this PC** | The app finds programs such as Ollama or LM Studio that are already running. | No charge per message. It uses your computer. |
+| **Use your ChatGPT plan** | You sign in on OpenAI's website. OpenAI lists the Go, Plus, Pro and Business plans; a free account usually does not work here. If OpenAI refuses yours, the app says so and shows other ways. | Your own ChatGPT plan, within its limits. AmericanAI adds no charge. |
+| **An AI on this PC** | The app finds programs such as Ollama or LM Studio that are already running. | No charge per message, unless the server passes requests on to a paid AI service. It uses your computer. |
 | **A key from an AI service** | You paste an API key from a service such as OpenAI, Anthropic or Google. | Most services charge for each use. |
 | **Just look around** | Practice mode. The replies are made up, not written by an AI. Later, **Connect a real AI** in the chat switches over in one click. | Nothing. |
 
@@ -59,8 +60,8 @@ AmericanAI never sees your password. An API key is a separate thing that you get
 from the service's developer pages, and it is usually billed for each use.
 
 No key yet? The app can show you services where you can make a key and try it
-within their free limits. The service sets those limits and can change them.
-Some services, Google among them, say they use what you send on a free key to
+within their limits. The service sets those limits and can change them.
+Some services, Google among them, say they use what you send on such a key to
 improve their products, so do not send private things with one.
 
 **3. Say what you need.** One sentence is enough, for example "Answer emails from
@@ -74,68 +75,97 @@ the job in one sentence, or pick a ready-made profile from the Marketplace.
 
 **Updates.** If you turn on update checks, the app tells you when there is a new
 version. It checks the update's signature and installs it only after you click.
-After an update, the app shows a short **What's new** window once, with a few
-highlights and a link to the full release notes. A new install does not show it.
+After an update, a short **What's new** window shows once.
+
+**Stuck?** Press **Ctrl+K** and type a question, such as "how do I hire someone".
+You get a one-sentence answer and the right screen. The
+[owner's guide](docs/user/GETTING_STARTED.md) explains the rest.
 
 ## What you can do
 
 The app opens in the chat. The bar on the left has five buttons: Chat, Tasks,
-Marketplace, Activity and Settings. Everything else is under **More**. **Quick
-search** (Ctrl+K, or the search button on the bar) finds people, chats, tasks,
-apps and skills by name. **Ctrl+/** shows every keyboard shortcut. Text size,
-contrast and density are in Settings. Keyboard use and Windows high contrast
-work better than before. After a break, a **While you were away** card sums up
-what happened since you last looked. The app speaks English, Polish, Swedish, German,
-Spanish, French, Ukrainian and Portuguese (Brazil).
+Marketplace, Activity and Settings. Everything else is under **More**. The
+screens for code (Repositories, Development, Testing) are listed only once you
+connect a repository or a GitHub account. The app speaks English, Polish,
+Swedish, German, Spanish, French, Ukrainian and Portuguese (Brazil).
 
 ### Talk to your employees
 
-- Write to anyone and watch the answer appear. **Stop** ends it. Every message
-  shows when it was sent.
-- Attach pictures and text files: pick them, paste them or drop them in.
-- Write while they are busy. Your message waits. Until they read it, you can
-  change it or take it back.
+- Write to anyone and watch the answer appear. **Stop** ends it. An empty chat
+  shows three first messages that suit the employee's job.
+- Attach pictures and text files. Write while they are busy: your message waits,
+  and you can change it or take it back until they read it.
 - See their plan, their steps and their questions inside the conversation. When
   they ask you to choose, you get a card with the choices.
-- Quote a message, pin a person, mark a conversation as unread, or archive it.
-  An archived chat comes back by itself when there is something new. The Chat
-  button shows how many chats have unread messages.
-- Save a conversation or a task as a Markdown or web page (HTML) file.
-- Choose how hard the AI thinks, for an employee or for one conversation, when
-  the AI offers levels.
-- Answers can contain tables, code, checklists and diagrams. You see what an
-  answer used: time, tokens, and a price when one is known.
+- Quote a message, pin a person, archive a chat, or save it as a Markdown or web
+  page (HTML) file.
+- Answers can contain tables, code, checklists and diagrams. A web page or
+  drawing (HTML, SVG) that the AI wrote is shown as a preview in which nothing
+  runs and nothing is loaded from the internet.
+- **Communication** is for more than two: channels, announcements to everyone in
+  a company, and a searchable record of what employees write to each other.
+  Employees read it the next time they work. It starts no work by itself.
+
+### Use your voice
+
+![The chat with Felix while a voice message is being recorded, with a Done button](https://raw.githubusercontent.com/Dom-in/AmericanAI/screenshots/voice-messages/rec-emp-dark.png)
+
+- **Talk instead of typing.** Hold the microphone in the message box, or
+  Ctrl+Space, speak, and let go.
+- **Record a voice message.** Listen to it and correct its text before you send
+  it. The recording stays in the chat, on your computer, until you delete it.
+- **Hear the answers.** Read one aloud, or let the app read new ones as they
+  arrive.
+- **Hold a conversation.** Press the headphones at the top of a chat. Answers are
+  read aloud, and with **Hands-free** the microphone stays on, so you only speak.
+  While an answer is read, press **Interrupt** to speak. If you wear headphones and
+  say so, speaking interrupts the voice by itself.
+
+Speech is turned into text, and text into speech, on your computer. Only the text
+goes to the AI you write to. Speaking needs a download of about 670 MB first. For
+reading aloud you can use the voices that Windows already has, or download the
+natural Supertonic voices (about 400 MB). They are a separate download under their
+own licence, OpenRAIL-M, which forbids misuse such as pretending to be a real person.
+Nothing is downloaded before you agree. More:
+[Voice](docs/user/voice.md).
 
 ### Run a company
 
-- Start with one person, or with a whole team from a template, including six
-  small teams such as a small online shop, a content creator or a study helper.
-- Hire by describing the job in a sentence, or from a ready-made profile.
+- Start with one person, or with a whole team from a template, such as a small
+  online shop, a content creator or a study helper.
+- Hire by describing the job in a sentence, or from a ready-made profile. A
+  retired employee can come back.
 - Write a **handbook**: rules every employee in the company gets.
-- Set **goals** and link projects and tasks to them. Employees are told what
-  their work is for.
-- Give an employee a **result** to reach, with a deadline and a spending limit.
-- Let employees **suggest** the next task (off until you turn it on). A
-  suggestion never starts by itself.
-- Read, correct or delete what an employee remembers.
-- Share an employee as a template, without keys or company data.
+- **Knowledge Base**: documents your employees look things up in, such as prices
+  and rules. You choose who may read each one. Under an answer you see which
+  documents the employee was given.
+- Set **goals**, and give an employee a **result** to reach, with a deadline and a
+  spending limit.
+- **What your team has learned** shows each lesson from work that went wrong or
+  that you sent back, and whether it helped. You can keep, change, forget or pass
+  on a lesson. A correction you write in the chat becomes a lesson only when you
+  press **Remember this as a lesson?** and check the words.
+- **Who does what best** compares employees on the same kind of work, with the time,
+  tokens and cost a usual task took. A cost that was not recorded stays "not known".
+- Share an employee as a template, save a company's setup to a file, or delete a
+  company for good.
 
 ### Give work and check it
 
 - Create a task, choose who does it, and say what must be true when it is done.
-- Ask for a plan first. Select a passage of the plan, comment on it, and send all
-  comments together.
-- Send a note to someone who is working, without stopping them.
+  Ask for a plan first if you like, and comment on it.
 - See everyone at work side by side: the current step, the files and the cost so
-  far.
-- **Files** shows everything employees made or changed, with a preview.
-- Read what changed, then accept the work or send it back.
-- Undo file changes, or take a run back to an earlier step.
-- Turn finished work into a skill, test the skill, and run it on a schedule.
-- **Automations** repeat work for you. Write the schedule in plain words, add
-  "ask me first" steps, and choose what happens when a time was missed or a step
-  fails. A calendar shows what comes next. Each automation's card says when it
-  last worked, when it last failed and why, and warns when it keeps failing.
+  far. Send a note to someone who is working, without stopping them.
+- When something cannot start, the app says why and what to do, usually with a
+  button that takes you there. A failed task has **Try again**.
+- **Files** shows everything employees made or changed. Read it, then accept the
+  work or send it back. Undo file changes, or take a run back to an earlier step.
+- **Automations** repeat work for you. Write the schedule in plain words and add
+  "ask me first" steps. An automation can also look first, without using AI, and
+  work only when a web page, a feed, a file, a folder or a repository changed.
+  Each one can have its own AI model.
+- Turn finished work into a skill. When a company has done the same work three
+  times, the app drafts one for you to approve.
 
 ### Add people, skills and apps
 
@@ -159,97 +189,144 @@ service's own pages. Most apps were not tried with real accounts, so use
 
 ### Stay in control
 
-- **Approvals** show in plain words what an employee wants to do, and how long it
-  has waited. You can correct the text of a message or comment before it goes
-  out.
+- **Approvals** show in plain words what an employee wants to do. You can correct
+  the text of a message or comment before it goes out.
+- **What AI may do** shows for each employee what they do alone, what they ask you
+  about and what they may never do. The answers come from the same check that
+  decides the real actions. **Change** gives or takes back an ability; before you
+  give one, the window lists everything else that comes into effect with it.
+  Taking back counts at once, also for work under way.
+- You choose for each employee when they ask you. It can be stricter than the
+  company's rule, never looser. Something you allowed can count once, for this
+  work, for 24 hours or for longer, and you can take it back.
+- **Secrets are held back.** When a tool call would send out a key or password
+  that the app recognises, it waits for you, whatever you allowed before.
 - **Spending limits** per company and employee. You get a warning at 70% and
   85% of a money limit. A task can also stop and ask when it passes an amount
   you set. Read
   [what limits do not cover](#what-it-cannot-do-yet).
-- **Notifications**: choose in plain words what you want to hear about, and set
-  quiet hours. Approvals can still reach you in quiet hours if you want.
-- A **work bar** at the top shows how many employees are working and when the
-  next scheduled run is, next to the **Stop** button.
+- **Notifications** with a sound when someone needs you or work failed. You can
+  switch the sound off, and quiet hours are always silent.
 - **Telegram** on your phone can approve or deny, and pull the emergency stop.
 - A **Discord bot** that you own lets you write to your employees, add tasks,
-  pause work or stop everything from Discord. You can also let it **approve or
-  deny** waiting actions in your direct messages with the bot. That is off until
-  you turn it on for one account, works only for lower-risk actions (anything
-  risky can only be denied there), and needs a one-time code that you type. The
-  bot was tested only against a stand-in for Discord, not the real Discord.
-- **GitHub news in a Discord channel**: pick repositories and kinds of news.
-- If you close the window while work is running, the app asks what to do: keep
-  working next to the clock, or stop and quit.
+  pause work or stop everything from Discord. If you turn it on for one account,
+  it can also approve lower-risk actions with a one-time code; anything risky can
+  only be denied there. The bot was tested only against a stand-in for Discord,
+  not the real Discord.
 - **Backups**, a **health check** with storage clean-up, and a **recovery
   window** that opens when the app fails to start three times in a row.
 
+### Use a second PC
+
+**Bridge Network** links two of your PCs on the same home network. Your companies
+can then use the AI models running on the other PC, and you can let it do single
+tasks. It is off until you turn it on, and you confirm the link on both PCs. A
+task runs there only if that PC's owner agrees, in one folder they chose, without
+programs and without internet. Switching it off stops the other PC's work for you
+at once. People who may not see a company do not see its tasks' titles there. It
+was tested with two copies of the app on one PC, not yet with two real PCs. More: [Bridge Network](docs/user/bridge-network.md).
+
 ### For developers
 
-- Connect a GitHub account with an access token. The app opens GitHub's page
-  with the rights filled in, and names any right that is missing.
-- Employees can read code, work on their own branch and open pull requests.
-  They use the repository's https address and your token. ssh addresses are
-  refused.
+All of this is optional.
+
+- **Connect GitHub** with an access token under **Marketplace > Apps > GitHub**.
+  [One page](docs/user/repositories.md#step-by-step-to-your-first-pull-request)
+  leads you step by step to the first pull request.
+- A repository belongs to one company, and to one of its projects if you like.
+  Employees work only in a repository you opened to them, on their own branch,
+  starting from the branch you chose. They use the repository's https address and
+  your token; ssh addresses are refused.
+- You choose the folder for the copy with a folder picker. **Remove from the app**
+  forgets a repository; its folder, branches and everything on GitHub stay.
+- For each repository you choose: prepare the pull request and let me open it, or
+  open it by itself. Until you choose, it is only prepared.
+- **Development** shows the work folder of every task, what changed in it and what
+  is running there. **Testing** lists every recorded test run with its real
+  result. A passed run can be the proof for a task.
+- **Repository actions**: save named commands such as "run tests". Before you
+  approve one, you see exactly what will run. If a file it uses changes, it asks
+  you again.
 - Failed checks and comments from reviewers you trust can become tasks.
-- Automations can start from a GitHub issue, label or review comment.
-- A task with a pull request is done only when the pull request is merged. If
-  the app cannot read the check results, it leaves the merge to you.
+  Automations can start from a GitHub issue, label or review comment.
+- **Employees can work through Claude Code**, with or without a repository. After
+  you allow it, Claude Code may read and change files in the task's own folder. It
+  cannot run commands or use the web. It needs Claude Code 2.1.314 or newer. This
+  was tested against a stand-in program only, not the real Claude Code.
+- A coding app is told the employee's job and what they are responsible for, with
+  their lessons. Questions it needs, such as its first use or whether you trust a
+  repository it loads settings from, appear on the task's page.
+- When you approve the work of a coding app, you see the files it changed, read
+  from git. Its risk is never shown as low, and a file that cannot be read makes it
+  "unknown". If anything the app asked for was refused, the project's checks are
+  skipped and the task says so.
 - 45 kinds of AI connection, including any OpenAI-compatible address, with backup
   models if the first one fails.
 - Outside tools through MCP, and outside agents through the Agent Client
-  Protocol (ACP). Each permission an outside agent asks for needs your yes.
-- **Repository actions**: save a setup script and named commands for a
-  repository, such as "run tests" or "start the dev server". Before you approve
-  one, you see exactly what will run, in which folder and with which files.
-  After that it runs with one click, and a passing run can be the proof for a
-  task. If a file it uses changes, it asks you again.
-- New work in a repository starts from the commit the app read from GitHub
-  (its **start point**), not from a branch a work folder may have moved. One
-  clone folder belongs to one repository.
+  Protocol (ACP).
+- The app can update Git, Node.js, rustup, PowerShell 7, the .NET 8 SDK, Claude
+  Code and the Codex CLI when you click. (It only updates the Codex CLI:
+  employees cannot work through it.)
 
 ## What it cannot do yet
 
 - **It runs on Windows only.** There is no Mac or Linux version.
 - **Plan sign-in is new.** Signing in with Claude or ChatGPT was not tried with
   a real account yet. In the chat, an answer through Claude Code uses no tools.
-- **Only you can put your own plan to work.** Your Claude Code sign-in and your
-  ChatGPT plan work only when you, the owner, set them up and allow them.
-  Nobody else, not even an admin, can connect them, switch them on or give them
-  to an employee. A linked device can never use your ChatGPT plan.
+- **Voice is new.** We measured it with recordings and did not try it with a real
+  microphone. Ctrl+Space works only while the app is in front. Hands-free hears
+  everyone in the room, and a television too.
+- **Only you can put your own plan to work.** Your Claude sign-ins and your
+  ChatGPT plan work only when you, the owner, set them up and allow them. A
+  linked device can never use your ChatGPT plan. You can save several accounts to
+  keep, say, work and private apart. AmericanAI never moves work to another
+  account because one has reached its limit.
 - **A plan is not an API key.** A Claude or ChatGPT plan does not give you one.
   The vendor decides what your plan allows.
 - **Spending limits and AI apps on this PC.** Task runs and chat answers through
-  Claude Code, Codex and other AI apps on this PC count towards spending limits,
+  Claude Code and other AI apps on this PC count towards spending limits,
   but their cost is always "unknown". So under a money limit they wait for you,
   unless you allowed work with no known price. Under a token limit they do not
   start at all, because these apps cannot promise to stay within a number of
   tokens. Your ChatGPT plan is not used under a token limit either, for the same
   reason. In the chat, under a money limit, an answer through Claude Code is
   held to one turn and 8,192 output tokens. Prices are estimates.
+- **Work that an automation started is stricter.** Nobody is there to answer, so
+  an employee may only read, list and search ordinary files alone. What can wipe
+  work waits for you, and anything else is refused unless you allowed exactly that
+  before. Such work never opens a pull request by itself.
 - **Browser sign-in apps wait.** The 39 Marketplace apps that only sign in
   through the browser cannot be connected yet.
+- **The Knowledge Base reads text only.** Paste the text of a PDF or Word file.
+  Its search looks for words, not for meaning.
 - **The phone link does not chat.** Telegram handles approvals and the
   emergency stop. To write to employees away from your desk, use the Discord bot.
 - **Undo has gaps.** Files changed by a command, and anything outside the work
   folder, cannot be put back.
 - **Scheduled work runs only while the app is open** or next to the clock.
-- **Translations are made by a machine.**
-- Communication, Bridge Network, Development, Testing and Knowledge Base are
-  listed under **Coming later** and do nothing yet.
+- **Translations are made by a machine.** A few texts are still English only.
 
 ## Privacy and safety
 
 - **Your data stays on your computer**, in one data folder that Settings shows
   you. There is no AmericanAI account and no AmericanAI server.
 - **What leaves your computer:** what you and your employees send to the AI and
-  apps you connected, web pages employees open, and update checks on GitHub if
-  you turn them on. Telegram and Discord are used only if you set them up. With
-  an AI on your own computer, the conversation stays there.
+  apps you connected, web pages employees open or automations watch, downloads
+  you start, and update checks if you turn them on. If the Discord app is running,
+  your Discord profile shows that you use AmericanAI and how many employees are
+  working, without names; you can switch that off under **Settings > Discord**.
+  Telegram and the Discord bot are used only if you set them up. With an AI on
+  your own computer, the conversation stays there.
+- **Your voice stays on your computer.** Sound is never sent anywhere.
 - **Keys are kept in Windows' own password store.** The app cannot show them
   again, and the app never gives them to the AI (see
   [what the command guard does not stop](#what-the-command-guard-does-not-stop)).
   Passwords and keys in log lines and employee memories are hidden when they
   match known patterns.
+- **A secret on its way out is held** until you decide. The check covers tool
+  calls such as web requests, connected apps, commits and pull requests. It does
+  not see what a started program sends, what Claude Code does with its own tools,
+  the text sent to your AI service, or a cleverly hidden secret.
 - **Your logins stay yours.** Employees' git runs without your logins: no
   credential helper, no extra web headers, and ssh without your keys or
   ssh-agent. Only you can set up or pair the Telegram phone link and the
@@ -259,15 +336,15 @@ service's own pages. Most apps were not tried with real accounts, so use
   always asks, whatever you allowed before. You can add your own "always ask"
   patterns. The guard cannot be turned off.
 - **The emergency stop** (the red **Stop** button, or Ctrl+Shift+E) halts all AI
-  work, on this PC and on linked devices. Approvals that were waiting stay
-  waiting: nothing can be approved while the stop is on. It stays on until you
-  release it, also after a restart.
+  work, on this PC and on linked devices, and drops requests that are already
+  running. The AI service may still charge for those. Nothing can be approved
+  while the stop is on. It stays on until you release it, also after a restart.
 - **A security log** records who allowed what, and shows if someone changed it.
 - **Restores are checked.** A backup is put back only if it is the restore you
-  asked for. If an unfinished restore that you did not ask for stops the app
-  from starting, the recovery window can undo it. Nothing is deleted.
-- **An AI can be wrong, and a web page or file can try to trick it.** Read before
-  you approve.
+  asked for.
+- **An AI can be wrong, and a web page or file can try to trick it.** When the app
+  recognises a text that gives your employees orders, it warns them and tells
+  you. It misses reworded ones. Read before you approve.
 
 ### What the command guard does not stop
 
@@ -319,7 +396,8 @@ connect is separate:
   limits apply. AmericanAI adds no charge.
 - **An API key:** you pay the service under your own agreement with it. Most
   charge for each use.
-- **An AI on your computer:** no charge per message. It uses your computer.
+- **An AI on your computer, and voice:** no charge per use. They use your
+  computer.
 
 The app shows a price only when it knows one, and says "unknown" when it does
 not.
@@ -366,8 +444,8 @@ $env:AMERICANAI_TEST_PROFILE = "D:\aai-test"   # an existing folder, apart from 
 
 Then start the built program from that window. It keeps its data and browser
 profile in the test folder, keeps secrets in memory only, never checks for
-updates, and does not find Claude Code or Codex. It refuses to start without the
-folder.
+updates, and does not look for Claude Code or the other AI apps on the computer.
+It refuses to start without the folder.
 
 Before you push, run this from the top folder:
 
@@ -384,8 +462,10 @@ front end. Start with [ARCHITECTURE.md](ARCHITECTURE.md),
 
 ## More
 
-- [User guide](docs/user-guide/index.md). Parts of it still use the screen names
-  of v0.1.1; the [changelog](CHANGELOG.md) lists the new ones.
+- [Owner's guide](docs/user/GETTING_STARTED.md): short pages without technical
+  words
+- [User guide](docs/user-guide/index.md): every screen in more detail.
+- [Roadmap](ROADMAP.md): what is there now and what is wished for later
 - [Marketplace apps and where each entry comes from](docs/integrations/APPS.md)
-- [Report a problem or ask for something](https://github.com/Dom-in/AmericanAI/issues)
-- [Roadmap](ROADMAP.md)
+- [Report a problem or ask for something](https://github.com/Dom-in/AmericanAI/issues),
+  or use **Settings > About > Report a problem** in the app

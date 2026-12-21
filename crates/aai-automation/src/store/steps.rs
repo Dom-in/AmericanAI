@@ -46,6 +46,29 @@ impl Store {
         row.as_ref().map(step_from_row).transpose()
     }
 
+    /// The records of the step `step_id` in each of these runs, where there is one.
+    pub async fn steps_named(
+        &self,
+        runs: &[WorkflowRunId],
+        step_id: &str,
+    ) -> AutomationResult<Vec<StepRun>> {
+        let mut out = Vec::new();
+        for chunk in runs.chunks(200) {
+            let marks = vec!["?"; chunk.len()].join(",");
+            let mut query = sqlx::query(AssertSqlSafe(format!(
+                "SELECT {STEP_COLS} FROM automation_step_runs WHERE step_id=? AND run_id IN ({marks})"
+            )))
+            .bind(step_id);
+            for run in chunk {
+                query = query.bind(run.to_string());
+            }
+            for row in query.fetch_all(&self.pool).await? {
+                out.push(step_from_row(&row)?);
+            }
+        }
+        Ok(out)
+    }
+
     /// Step records of a run in execution order.
     pub async fn steps_of(&self, run: WorkflowRunId) -> AutomationResult<Vec<StepRun>> {
         let rows = sqlx::query(AssertSqlSafe(format!(

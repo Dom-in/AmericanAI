@@ -13,7 +13,7 @@
 //!   `model_usage`, which budgets and analytics read.
 
 use aai_core::CoreResult;
-use aai_core::id::RunId;
+use aai_core::id::{RunId, TaskId};
 use aai_extagent::{ExternalRunReport, ModelTokens, OutputFormat};
 use aai_gateway::{ProviderKind, RunStepUsage};
 use aai_models::{CatalogStore, PriceInfo};
@@ -151,6 +151,21 @@ pub struct RunTraceStore {
 impl RunTraceStore {
     pub fn new(db: Db) -> Self {
         Self { db }
+    }
+
+    /// The latest run of `task` in which an outside agent was launched.
+    pub async fn last_cli_run(&self, task: TaskId) -> CoreResult<Option<RunId>> {
+        let run: Option<String> = sqlx::query_scalar(
+            "SELECT u.run_id FROM ext_run_usage u JOIN agent_runs r ON r.id = u.run_id \
+             WHERE r.task_id = ? ORDER BY u.at DESC LIMIT 1",
+        )
+        .bind(task.to_string())
+        .fetch_optional(self.db.pool())
+        .await
+        .map_err(aai_storage::StorageError::from)?;
+        run.map(|r| r.parse())
+            .transpose()
+            .map_err(|e| aai_core::CoreError::Internal(format!("run id: {e}")))
     }
 
     /// Keep what one external launch reported. A launch that reported no
@@ -368,6 +383,9 @@ mod tests {
 
     fn report(cost: Option<f64>, models: Vec<ModelTokens>) -> ExternalRunReport {
         ExternalRunReport {
+            denials: vec![],
+            declined: 0,
+            no_change_allowed: false,
             agent_id: "claude-code".into(),
             cli_version: None,
             exit_code: Some(0),

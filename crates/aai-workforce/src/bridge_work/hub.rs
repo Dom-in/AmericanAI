@@ -35,6 +35,7 @@ impl RemoteWork {
             directory,
             pool: db.pool().clone(),
             emergency_stop,
+            moving: Default::default(),
             cfg: RemoteWorkConfig::default(),
         }
     }
@@ -121,7 +122,8 @@ impl RemoteWork {
             employee: RemoteEmployee {
                 name: profile.name,
                 title: profile.title,
-                instructions: profile.instructions,
+                // The other computer works by its own rules; ours stay here.
+                instructions: String::new(),
             },
         };
         let bridge_task_id = TaskId::new();
@@ -138,6 +140,7 @@ impl RemoteWork {
                 auto_assign: false,
             })
             .await?;
+        let _moving = self.moving.lock().await;
         let now = Utc::now();
         let inserted = sqlx::query(
             "INSERT INTO bridge_offloads (bridge_task_id, task_id, device_id, device_name, state, created_at)
@@ -177,7 +180,7 @@ impl RemoteWork {
         if let Err(e) = self.hub.assign_task(bridge_task_id, device).await {
             let offload = self.offload_by_bridge(bridge_task_id).await?;
             if let Some(offload) = offload {
-                self.settle_returned(&offload, &format!("it could not be offered: {e}"))
+                self.bring_back(&offload, &format!("it could not be offered: {e}"))
                     .await?;
             }
             return Err(e.into());
@@ -194,22 +197,12 @@ impl RemoteWork {
         let Some(offload) = self.running_for_task(task_id).await? else {
             return Ok(None);
         };
-        if !self
-            .claim(
-                offload.bridge_task_id,
-                OffloadState::Recalled,
-                "taken back by the owner",
-            )
-            .await?
-        {
+        let _moving = self.moving.lock().await;
+        let reason = format!("Taken back from paired device \"{}\"", offload.device_name);
+        let (state, detail) = (OffloadState::Recalled, "taken back by the owner");
+        if !self.close(&offload, state, detail, &reason).await? {
             return Ok(None);
         }
-        self.cancel_bridge_task(offload.bridge_task_id).await;
-        self.return_task(
-            &offload,
-            &format!("Taken back from paired device \"{}\"", offload.device_name),
-        )
-        .await?;
         self.offload_by_bridge(offload.bridge_task_id).await
     }
 
@@ -293,10 +286,24 @@ impl RemoteWork {
         }
     }
 
+    /// Whether the task is still where the hand-over left it: the owner did
+    /// not move it, and nobody here took it up after an earlier attempt to
+    /// close the hand-over was cut short.
+    pub(super) async fn is_still_away(&self, offload: &Offload) -> CoreResult<bool> {
+        let task = self.tasks.get_task(offload.task_id).await?;
+        let runs = self.runs.list_for_task(offload.task_id).await?;
+        Ok(task.status == TaskStatus::InProgress && runs.iter().all(|r| r.status.is_terminal()))
+    }
+
+    /// Whether nothing settled this hand-over yet.
+    pub(super) async fn is_open(&self, offload: &Offload) -> CoreResult<bool> {
+        let now = self.offload_by_bridge(offload.bridge_task_id).await?;
+        Ok(now.is_some_and(|o| o.state == OffloadState::Running))
+    }
+
     /// The task is assigned again, if it is still where the hand-over left it.
     async fn return_task(&self, offload: &Offload, reason: &str) -> CoreResult<()> {
-        let task = self.tasks.get_task(offload.task_id).await?;
-        if task.status != TaskStatus::InProgress {
+        if !self.is_still_away(offload).await? {
             return Ok(());
         }
         self.tasks_for(offload.device_id)
@@ -308,21 +315,40 @@ impl RemoteWork {
         Ok(())
     }
 
-    pub(super) async fn settle_returned(&self, offload: &Offload, why: &str) -> CoreResult<()> {
-        if !self
-            .claim(offload.bridge_task_id, OffloadState::Returned, why)
-            .await?
-        {
-            return Ok(());
+    /// End a hand-over without a result: stop the device, bring the task
+    /// home, then close the record. False if something settled it first. The
+    /// caller holds `moving`.
+    async fn close(
+        &self,
+        offload: &Offload,
+        state: OffloadState,
+        detail: &str,
+        reason: &str,
+    ) -> CoreResult<bool> {
+        if !self.is_open(offload).await? {
+            return Ok(false);
         }
         self.cancel_bridge_task(offload.bridge_task_id).await;
-        self.return_task(
-            offload,
-            &format!(
-                "Returned from paired device \"{}\": {why}",
-                offload.device_name
-            ),
-        )
-        .await
+        let moved = self.return_task(offload, reason).await;
+        // Also when the task could not move: the device has it no longer.
+        let closed = self.claim(offload.bridge_task_id, state, detail).await?;
+        moved?;
+        Ok(closed)
+    }
+
+    /// [`Self::settle_returned`] for a caller that holds `moving`.
+    pub(super) async fn bring_back(&self, offload: &Offload, why: &str) -> CoreResult<()> {
+        let reason = format!(
+            "Returned from paired device \"{}\": {why}",
+            offload.device_name
+        );
+        self.close(offload, OffloadState::Returned, why, &reason)
+            .await?;
+        Ok(())
+    }
+
+    pub(super) async fn settle_returned(&self, offload: &Offload, why: &str) -> CoreResult<()> {
+        let _moving = self.moving.lock().await;
+        self.bring_back(offload, why).await
     }
 }

@@ -76,6 +76,7 @@ fn told(e: CoreError) -> String {
         CoreError::Invalid(why) | CoreError::Conflict(why) | CoreError::PermissionDenied(why) => {
             format!("Not done: {why}")
         }
+        CoreError::Refused(r) => format!("Not done: {}", r.message),
         other => {
             tracing::warn!(error = %other, "a Discord command failed");
             NOT_DONE.into()

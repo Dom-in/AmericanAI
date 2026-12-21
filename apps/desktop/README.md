@@ -204,18 +204,18 @@ working and items waiting for you.
 - Mutations live in the screen that uses them and report failure with `toast("error", ...)`
   or inline; nothing is swallowed.
 - **No invented data.** A screen shows what the backend returned or an honest empty,
-  loading, error or planned state. Unknown values say "unknown"; unknown cost is never
+  loading or error state. Unknown values say "unknown"; unknown cost is never
   shown as `$0.00`. No sample rows, placeholder numbers or inert buttons.
 
-**Adding the screen for a planned area** (Projects, Workflows, ...)
+**Adding a screen**
 
 1. Backend: commands in `src-tauri/src/commands/<area>.rs` (see "Adding a command").
 2. `lib/api.ts`: types + wrappers. `lib/events.ts`: query keys and the event kinds that
    invalidate them. `lib/queries.ts`: read hooks.
 3. `features/<id>/<Area>Page.tsx`, built from `Page`, `Panel`, `.table`, `EmptyState`,
    `ErrorState`, `Skeleton`, `Dialog`. Handle all four states: loading, error, empty, data.
-4. `app/routes.tsx`: add the route. `app/nav.ts`: set the area's `status` to `"live"`.
-   The rail and list markers, palette hint and planned page update themselves. An area's
+4. `app/routes.tsx`: add the route. `app/nav.ts`: add the area. The rail, the lists and the
+   palette read it from there. An area's
    `hub` decides where it appears; a hub with one area shows no section list.
 5. Pure logic goes in `lib/` with a `*.test.ts` beside it.
 
@@ -243,9 +243,6 @@ working and items waiting for you.
   `--delay-loading` (300 ms). All of it is disabled under `prefers-reduced-motion`.
 - Failures show a copyable reference (`ErrorReference`: stable code + classification).
 - Both themes must keep WCAG AA contrast; check new colours in light and dark.
-
-**Roadmap phases** shown on planned pages come from `ROADMAP` in `app/nav.ts`; align that
-table with the product roadmap when it is finalised.
 
 ## Design brief status
 

@@ -212,3 +212,27 @@ async fn a_tampered_snapshot_is_reported_as_corrupt() {
     let r = w.undo.changes(run).await;
     assert!(matches!(r, Err(UndoError::Corrupt(_))), "{r:?}");
 }
+
+/// An agent app wrote already: what was there before comes from the caller.
+#[tokio::test]
+async fn files_written_outside_the_tools_are_recorded_with_what_was_there_before() {
+    let w = world().await;
+    let (run, emp) = (RunId::new(), EmployeeId::new());
+    std::fs::write(w.path("menu.txt"), "soup\ncake\n").unwrap();
+    std::fs::write(w.path("new.txt"), "hi\n").unwrap();
+    let record = async |name: &str, before: Option<&[u8]>| {
+        w.undo
+            .record_outside_write(run, emp, &w.path(name), before.map(<[u8]>::to_vec))
+            .await
+    };
+    record("menu.txt", Some(b"soup\n")).await.unwrap();
+    record("new.txt", None).await.unwrap();
+    assert!(record("../elsewhere.txt", None).await.is_err());
+
+    let files = w.undo.changes(run).await.unwrap().files;
+    let of = |name: &str| files.iter().find(|f| f.file.rel_path == name).unwrap();
+    assert_eq!(files.len(), 2);
+    assert_eq!(of("menu.txt").kind, ChangeKind::Modified);
+    assert!(text(&of("menu.txt").diff).ends_with("+cake\n"));
+    assert_eq!(of("new.txt").kind, ChangeKind::Created);
+}

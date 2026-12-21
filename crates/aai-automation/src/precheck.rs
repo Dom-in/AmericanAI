@@ -26,6 +26,8 @@
 //!   kept on the run and committed when the run finishes successfully, so
 //!   items found by a run that then fails are offered again next time.
 //! * Runs started by hand skip the pre-check: a person asked for the work.
+//! * While a run of the automation is unfinished its schedule starts no second
+//!   one (unless its policy is to queue them): both would find the same change.
 //!
 //! The check's result is available to the steps as `check.found`,
 //! `check.items`, `check.summary` (and `check.cursor`).
@@ -88,6 +90,10 @@ pub struct ProbeFindings {
     pub items: Vec<Value>,
     /// The cursor to store once the run succeeds (`None` keeps the old one).
     pub cursor: Option<Value>,
+    /// There was nothing to compare with yet: this check only recorded what
+    /// is there now.
+    #[serde(default)]
+    pub first_look: bool,
 }
 
 /// Where a probe is being called from.
@@ -141,6 +147,9 @@ pub struct CheckOutput {
     /// Cursor to commit when the run succeeds.
     #[serde(default)]
     pub cursor: Option<Value>,
+    /// Nothing to compare with yet; the check only recorded a baseline.
+    #[serde(default)]
+    pub first_look: bool,
     pub summary: String,
     pub checked_at: DateTime<Utc>,
 }
@@ -161,8 +170,11 @@ pub(crate) async fn evaluate(
             let found = !findings.items.is_empty();
             Ok(CheckOutput {
                 found,
+                first_look: findings.first_look && !found,
                 summary: if found {
                     format!("{} new item(s) from {kind}", findings.items.len())
+                } else if findings.first_look {
+                    format!("first look at {kind}; baseline recorded")
                 } else {
                     format!("nothing new from {kind}")
                 },
@@ -199,6 +211,7 @@ fn payload_matches(
             vec![]
         },
         cursor: None,
+        first_look: false,
         summary: if holds {
             "the payload matches".into()
         } else {
@@ -262,6 +275,7 @@ async fn file_changed(
             vec![]
         },
         cursor: Some(current),
+        first_look: !found && cursor.is_none(),
         summary,
         checked_at: now,
     })

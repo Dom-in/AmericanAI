@@ -762,3 +762,71 @@ async fn ssh_remotes_are_refused_when_added_or_cloned() {
         .await
         .unwrap();
 }
+
+#[tokio::test]
+async fn files_leave_the_history_and_the_history_moves_without_touching_the_disk() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().join("repo");
+    let repo = init_repo(&cli(tmp.path()), &dir).await;
+    let start = repo.head_commit().await.unwrap();
+    write(&dir, "a[1].txt", "one\r\n");
+    write(&dir, "a1.txt", "other");
+    repo.add_all().await.unwrap();
+    // The name is literal: `a[1].txt` as a pattern would match `a1.txt`.
+    repo.forget(&["a[1].txt", "never-there.txt"]).await.unwrap();
+    repo.commit("a1 only", &ident("Ada")).await.unwrap();
+    let names = async |c: &str| -> Vec<String> {
+        let tree = repo.ls_tree(c).await.unwrap();
+        tree.into_iter().map(|e| e.path).collect()
+    };
+    let now = names("HEAD").await;
+    assert!(now.contains(&"a1.txt".into()) && !now.contains(&"a[1].txt".into()));
+    assert!(dir.join("a[1].txt").is_file());
+
+    let id = repo
+        .ls_tree("HEAD")
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|e| e.path == "a1.txt")
+        .unwrap()
+        .id;
+    assert_eq!(repo.blob(&id, 100).await.unwrap(), b"other");
+    assert!(repo.blob(&id, 2).await.is_err(), "too large");
+
+    repo.reset_to(&start).await.unwrap();
+    assert_eq!(repo.head_commit().await.unwrap(), start);
+    assert!(dir.join("a1.txt").is_file());
+    assert!(repo.reset_to("--hard").await.is_err());
+}
+
+#[cfg(windows)]
+#[tokio::test]
+async fn files_behind_a_junction_that_leads_out_are_not_staged() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().join("repo");
+    let repo = init_repo(&cli(tmp.path()), &dir).await;
+    let outside = tmp.path().join("outside");
+    write(&outside, "private.txt", "private");
+    write(&dir, "docs/real.txt", "mine");
+    let out = std::process::Command::new("cmd")
+        .args(["/C", "mklink", "/J"])
+        .arg(dir.join("docs").join("linked"))
+        .arg(&outside)
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{out:?}");
+    let staged = async || {
+        let entries = repo.status().await.unwrap().entries;
+        let mut paths: Vec<_> = entries.into_iter().filter(|e| e.is_staged()).collect();
+        paths.sort_by(|a, b| a.path.cmp(&b.path));
+        paths.into_iter().map(|e| e.path).collect::<Vec<_>>()
+    };
+    // Plain `git add --all` takes them: the reason for this function.
+    repo.add_all().await.unwrap();
+    assert!(staged().await.contains(&"docs/linked/private.txt".into()));
+
+    assert_eq!(repo.add_all_inside().await.unwrap(), ["docs/linked"]);
+    assert_eq!(staged().await, ["docs/real.txt"]);
+    assert!(outside.join("private.txt").is_file());
+}

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-grant-allow-for-day"
+description = "Enables the grant_allow_for_day command without any pre-configured scope."
+commands.allow = ["grant_allow_for_day"]
+
+[[permission]]
+identifier = "deny-grant-allow-for-day"
+description = "Denies the grant_allow_for_day command without any pre-configured scope."
+commands.deny = ["grant_allow_for_day"]

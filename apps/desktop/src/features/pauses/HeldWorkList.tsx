@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { ErrorState, Skeleton } from "@/components/ui";
 import { pausesApi } from "@/lib/api-pauses";
+import { backendLine } from "@/lib/backendText";
 import { queryKeys } from "@/lib/events";
 import { formatRelative } from "@/lib/format";
 import { useT } from "@/lib/i18n";
@@ -30,7 +31,7 @@ export function HeldWorkList({ companyId }: { companyId: string }) {
               {h.task_title}
             </Link>
             <span className="pause-row-end">
-              <span className="muted truncate">{h.check_failed ? t("pauses.heldCheckFailed") : h.reason}</span>
+              <span className="muted truncate">{h.check_failed ? t("pauses.heldCheckFailed") : backendLine(h.reason)}</span>
               <span className="faint">{formatRelative(h.since)}</span>
             </span>
           </li>

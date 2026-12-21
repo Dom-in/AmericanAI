@@ -15,11 +15,12 @@ import { queryKeys } from "@/lib/events";
 import { failureCopy } from "@/lib/failures";
 import { useAccounts, useCatalog, useModels } from "@/lib/queries";
 import { toast } from "@/lib/toast";
-import { GitHubAccounts } from "@/features/github-account/GitHubAccounts";
+import { GitHubMoved } from "@/features/github-account/GitHubMoved";
 import { AccountDialog } from "./AccountDialog";
 import { AccountItem } from "./AccountItem";
 import { ConnectWays } from "./ConnectWays";
 import { FreeKeyDialog } from "./FreeKeyDialog";
+import { testThenList } from "./testFlow";
 import { ConnectedSignIns, useClaudeAccounts } from "./SignInCards";
 import { t as tt } from "@/lib/i18n";
 import "./accounts.css";
@@ -83,7 +84,11 @@ export function AccountsPage() {
   /** The gateway's connection test. A billed chat test waits for the owner's confirmation. */
   const runTest = (account: ProviderAccount, allowPaidChat: boolean) =>
     busy(account, async () => {
-      const report = await connectionApi.test(account.id, { allow_paid_chat: allowPaidChat });
+      const report = await testThenList({
+        test: () => connectionApi.test(account.id, { allow_paid_chat: allowPaidChat }),
+        list: () => api.modelsDiscover(account.id),
+        refresh: () => client.invalidateQueries({ queryKey: queryKeys.models }),
+      });
       toast("success", tt("accounts.reachable", { name: account.display_name }), tt("accounts.testPassedBody", { latency: report.latency_ms, billing: testBillingText(report.billing) }));
     });
 
@@ -205,7 +210,7 @@ export function AccountsPage() {
         </div>
       )}
 
-      <GitHubAccounts />
+      <GitHubMoved />
 
       {(adding || editing) && catalog.data && (
         <AccountDialog

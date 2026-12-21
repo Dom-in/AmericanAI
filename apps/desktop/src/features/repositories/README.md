@@ -28,6 +28,8 @@ approving a push starts a sync.
 | `BranchesTab.tsx`, `SettingsTab.tsx`, `ProjectSetupTab.tsx`, `SyncTab.tsx` | The four tabs; each exports its loader and a body component for tests |
 | `RepoCompany.tsx` | "Which company works on this?": the company and project selects (also in the connect dialog), saving them, and the work that keeps a repository where it is |
 | `ConnectRepoDialog.tsx` | "Connect a repository": account, `owner/name` or URL, clone folder |
+| `FinishChoice.tsx` | "When an employee finishes": open the pull request by itself, or prepare it. The field (connecting, settings), the line under "Employees may work here" and the one-time notice for repositories connected before the choice existed |
+| `PullRequests.tsx`, `pullRequestText.ts` | Prepared and opened pull requests with their text, files and "Open pull request"; on the Work tab and on the task |
 | `common.tsx` | `useAdapterLoad`, `Loaded`, `Checkbox`, `DerivedFrom`, `CiBadgeMark`, `BranchName` |
 | `repositories.css` | Styles, tokens only; imported by the screen |
 | `logic.test.ts`, `RepositoriesScreen.test.ts`, `fixtures.test-data.ts` | Tests (pure logic, static rendering) and their fixtures |
@@ -41,6 +43,7 @@ approving a push starts a sync.
 - **Sync history.** "Preview sync now" is the dry run (`RepoSync::preview`); "Sync now" is `RepoSync::sync_now`, then the list is read again.
 - **Project setup.** Before the first detection `profile`, `plan`, `prereqs` and `detected_at` are `null` and the tab offers **Detect now** (build settings can still be set). Missing tools come from `prereqs.items` with `ok: false`; "Install…" appears only for tools with an install recipe (`rust`, `dotnet-sdk-8`, `node`, `pwsh`, `git`) and only calls the `onInstallPrereq(prereq, view)` prop; the popup in `features/prereq-popup` does the rest. Others show the backend's plain-words `message`. The check plan is saved whole with the revision it was loaded at (`saveCheckPlan(id, plan, revision)`); a `conflict` error shows a Reload prompt instead of overwriting. When the owner edited the plan, **Use detected plan** calls `resetCheckPlan`; when CI changed since the edit (`detected_differs`) a banner says so. Steps added by hand start disabled. Build settings use the backend names (`target_dir`, `max_parallel_builds`, `min_free_disk_gb`, whole numbers); the current free space is `free_disk_gb` on the setup view.
 - **CI watching.** For repositories selected for agents, the Settings tab shows "Watch CI on agent pull requests" and the fix-attempt cap (1 to 10), read and saved on their own (`ciWatchSettings` / `setCiWatchSettings`).
+- **Finished work.** `finishChoices` / `setFinishChoice` read and save the owner's standing permission to open pull requests; only a click changes it and merging is never offered. `openPullRequest` publishes one prepared pull request; the backend checks the rules and the emergency stop again.
 - The acting person is never sent from the webview: commands take the session's `HumanActor` (aai-reposync refuses machine actors), as approval commands do.
 
 ## Wiring steps
@@ -87,9 +90,8 @@ command.
      api={repositoriesApi}
      onInstallPrereq={(prereq) => openPrereqPopup(prereq.id)}
      onOpenTask={(taskId) => navigate(`/tasks/${taskId}`)}
-     cloneBase="C:\\Code"
    />
    ```
    `onInstallPrereq` receives this screen's `PrereqStatus`; open the popup for that `id` (the popup reads its own install recipe from the backend).
-5. **Navigation.** In `app/nav.ts` change the `repositories` entry's `status` from `"planned"` to live.
+5. **Navigation.** The `repositories` entry is in `app/nav.ts`.
 6. **Events.** When the backend emits sync, CI or settings events, call the screen's reload (wrap the adapter in React Query later if other screens need the same data). Until then the list is read on open, after a sync and after connecting.

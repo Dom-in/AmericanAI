@@ -16,6 +16,7 @@ export default {
   "kind.skill": "Навичка",
   "kind.automation": "Автоматизація",
   "kind.mcp_server": "Сервер MCP",
+  "kind.document": "Документ",
   "action.create": "Створюється",
   "action.create_offline": "Створюється офлайн, без облікового запису ШІ та доступу до файлів",
   "action.assign_inactive": "Призначається, вимкнено",

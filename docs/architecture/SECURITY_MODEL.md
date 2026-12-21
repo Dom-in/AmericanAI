@@ -23,7 +23,7 @@ user-reachable feature. Nothing here has had an external security review.
 | 7 | Agents cannot grant themselves permissions | Enforced in recruitment; tested |
 | 8 | Sensitive actions leave an audit trail | Partly: best-effort event log, with gaps |
 | 9 | External content is untrusted input | In progress in several crates; not end to end |
-| 10 | No unrestricted remote execution | Holds: off by default, a linked PC can only ask for or give AI answers |
+| 10 | No unrestricted remote execution | Holds: off by default, a linked PC can ask for or give AI answers and, if the owner there allows it, hand over tasks limited to files in one folder; no programs |
 
 ### 1. Credentials are never stored in the database, config files or logs
 
@@ -164,11 +164,59 @@ block telling the model to treat them as data; the runtime adds no framing of
 its own. Package scanning exists only as the in-progress static scan in
 `aai-skills`, which nothing calls yet.
 
-Text that tries to give orders ("ignore your previous instructions", a fake
-system message) is found by `aai_security::injection::orders`. The fence then
-says so to the model, and the owner gets a quiet notice (`OrdersInContent`).
-Nothing is stopped for it: a rewording is missed, and a text about the subject
-reads the same.
+Text that tries to give orders ("ignore your previous instructions") is found by
+`aai_security::injection::orders`, a short list of English phrases. The fence
+then says so to the model, and the owner gets a quiet notice
+(`OrdersInContent`). Nothing is stopped for it: a rewording or another language
+is missed, and a text about the subject reads the same.
+
+### What leaves is checked for secrets
+
+Before a tool call that can reach outside runs, the gatekeeper looks for
+credentials in it (`aai-tools`, `outgoing.rs`): known key formats, values whose
+field name says they are secret, and every credential stored in the app, also
+when it is cut into pieces, base64, hex or percent-encoded. A hit holds the call
+as critical risk, so no policy and no grant lets it through and the phone cannot
+allow it. The owner or an admin sees the kind of secret and where it was going,
+and may deny it or send it once. If nobody can answer, or the check cannot run,
+nothing is sent.
+
+A decision covers what was held and nothing later. For a push that is the commit
+the branch was at, for a pull request also where it left its base and the text;
+after any change the call is refused and has to be asked again. An allowed push
+sends exactly that commit.
+
+The secret is cut out of the request, the audit trail, the notices, the answer of
+the call and the call in the transcript of the run. The cut-out part waits in the
+credential store. It is deleted with the decision, and at start-up and every hour
+when the request can no longer run (`held_secrets`).
+
+| Way out | Checked |
+|---------|---------|
+| Web requests and searches, research | the address and the words |
+| MCP servers and Marketplace apps | every argument |
+| `git.commit` | the message; the repository's rules refuse a secret in the files |
+| `git.push` | every commit `origin` does not have: messages, file names, added lines, also of files marked binary |
+| Pull requests opened by an employee | title and description |
+| Programs (`shell.run`, `cargo`) | the command line only |
+| What an outside agent asks permission for | the request, unless it is about files here |
+| Pull requests the app opens itself for finished work | not a tool call, so not held: `GitService::check_leaving` refuses it |
+| Discord and phone messages about the work | not held; secrets of a known format are cut out |
+| Webhooks of an automation | not needed: a person sets the address, and only the automation's name, the event and ids are sent |
+
+Not covered:
+
+- What a program does once it runs, including what it reads from files.
+- What an outside agent (Claude Code, Codex) does with its own tools and
+  network without asking. Its files are checked when they are committed or
+  published through the app.
+- Text sent to the AI provider that runs the employee, also when that is a paired PC.
+- Encryption, compression, one letter at a time, pictures, and a secret of an
+  unknown format cut over several calls.
+- The rest of the transcript of a run: a file or an answer that held the secret,
+  and what the employee writes about it in its own words.
+- An employee who may run programs can change the local record of what `origin`
+  has, and so hide a commit from the check of a push.
 
 **Pages shown in a message.** HTML and SVG in an answer, or in a file an employee
 made, are shown as a preview (`features/chat/rich/PreviewFrame.tsx`). The page is
@@ -197,8 +245,12 @@ address the owner chose. `aai-bridge` provides pairing with one-time codes
 confirmed on both PCs, pinned device keys, a Noise-encrypted transport and
 per-device grants that default to resource reports only; see
 [../bridge/OVERVIEW.md](../bridge/OVERVIEW.md). The application installs no
-handler for remote tasks, commands, files or logs, so no remote execution path
-exists.
+handler for remote commands, files or logs.
+
+A task from the main PC runs only after the owner of the PC that does it set
+that up. It is an ordinary local task under the local rules, with file tools for
+one folder and no way to start programs; the section "Tasks" there lists every
+limit and what stops the work.
 
 ## Gaps not tied to one rule
 

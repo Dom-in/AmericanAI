@@ -259,10 +259,11 @@ pub async fn extension_grant_set(
     employee_id: Option<EmployeeId>,
     tool: String,
     granted: bool,
+    named: Vec<String>,
 ) -> ApiResult<()> {
     let actor = state.owner.current().await?.actor();
     Ok(state
         .core
-        .extension_grant_set(&actor, company_id, employee_id, &tool, granted)
+        .extension_grant_switch(&actor, company_id, employee_id, &tool, granted, &named)
         .await?)
 }

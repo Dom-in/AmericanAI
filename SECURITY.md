@@ -25,7 +25,7 @@ more narrowly than the rule says), **In progress** (uncommitted code),
 | 7 | Agents cannot grant themselves permissions. | Enforced in recruitment | `Recruiter` requires a recruit's tools to be a subset of the requester's and the company's. Tests: `crates/aai-org/tests/recruitment.rs`. The owner-level `OrgService::update_profile` is not restricted the same way. |
 | 8 | Sensitive actions leave an audit trail. | Partial | The event log is **best-effort**: one subscriber on a lossy broadcast channel writes events after commit; if it lags, events are dropped with an error log; a crash between commit and publish loses the event; the `events` table is not tamper-evident. `aai-memory` and `aai-git` publish no events. Stronger per-subsystem records are written in the same code path as the action: `model_usage`, `tool_audit` (`every_invocation_writes_an_audit_row`), `tool_executions`, `handovers`, `git_trace`. |
 | 9 | Repository, web and marketplace content is untrusted input. | Partial | Marking exists: `ToolOutput::untrusted` in `aai-tools`, `Untrusted<T>` in `aai-git`, untrusted wrapping and SSRF checks in `aai-browser`; in progress in `aai-mcp` and `aai-skills` (package scan before approval). Marking does not stop a model following injected instructions; the real defence is rule 4. Package scanning is not called by anything yet. |
-| 10 | No unrestricted remote execution. | Holds | The Bridge is off by default and listens only on a private address the owner chose. A linked PC can only ask for or give AI answers, after pairing with a one-time code confirmed on both PCs; there is no remote command, task or file access. See [docs/bridge/OVERVIEW.md](docs/bridge/OVERVIEW.md). |
+| 10 | No unrestricted remote execution. | Holds | The Bridge is off by default and listens only on a private address the owner chose. A linked PC can ask for or give AI answers, after pairing with a one-time code confirmed on both PCs. It can hand over tasks only if the owner of the PC that does them set that up: files in one chosen folder, one AI model, a yes for each task or for a limited time, and no way to start programs. See [docs/bridge/OVERVIEW.md](docs/bridge/OVERVIEW.md). |
 
 ## Approvals
 
@@ -67,6 +67,8 @@ an install, releasing the emergency stop.
 
 `aai-security::grants` adds "Allow for this run" and "Always allow" for one
 exact tool call (matched by fingerprint). Migration `0034_standing_grants.sql`.
+"Allow for 24 hours" (`GrantKind::Day`, migration `0135_timed_grants.sql`) is a
+standing grant that ends after 24 hours of real time.
 **Being connected** (`aai-tools` gets a `GrantCheck` trait; `aai-app`
 implements it).
 
@@ -74,6 +76,14 @@ implements it).
 - Destructive and Critical actions never get a grant. A fixed hard-refused
   list is refused at every autonomy level, whatever form the command takes.
 - Standing grants expire. Run grants end with the run.
+- 24-hour grants end at once, audited, when the clock is set back
+  (`grants/timekeeper.rs`). The latest time seen is stored, so this holds
+  across a restart. Not noticed: a clock set back while the app is closed that
+  still shows a later time than the last one seen. 30-day grants keep their
+  date.
+- The Permissions screen asks the gatekeeper (`ToolRegistry::preview`), which
+  shares its decision code with `invoke`. `aai-app/src/unasked/tests.rs`
+  compares both for every tool.
 - Every grant use is audited before the call runs; if the audit write fails,
   the call does not run.
 - The emergency stop beats every grant.

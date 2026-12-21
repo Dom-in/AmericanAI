@@ -12,7 +12,7 @@ export default {
   changesIn: "Co zmieniono: {field}",
   before: "Przed:",
   after: "Po:",
-  covers: "Po zgodzie zostanie wysłany dokładnie Twój tekst, jeden raz. Pracownik dowie się, co zmieniono.",
+  covers: "Po zgodzie zostanie wysłany dokładnie twój tekst, jeden raz. Pracownik dowie się, co zmieniono.",
   send: "Wyślij mój tekst",
   edited: "Tekst zmieniono przed wysłaniem, {when}",
   editsFailed: "Nie udało się wczytać zmian tekstu rozpatrzonych próśb",

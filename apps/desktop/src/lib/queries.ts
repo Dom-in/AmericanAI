@@ -10,6 +10,7 @@ import { api, BACKEND_EVENT, BACKEND_EVENTS_LAGGED, BACKEND_NOTIFICATION, hasBac
 import { auditApi } from "./api-audit";
 import { automationsApi } from "./api-automations";
 import { backupsApi } from "./api-backups";
+import { companyDeleteApi } from "./api-company-delete";
 import { extensionsApi } from "./api-extensions";
 import { learningApi } from "./api-learning";
 import { reviewInboxApi } from "./api-review-inbox";
@@ -20,6 +21,7 @@ import { teamApi } from "./api-team";
 import { AUDIT_PAGE_SIZE, auditQuery, type AuditFilters } from "./audit";
 import { invalidateAllPrefixes, invalidationsFor, queryKeys } from "./events";
 import { createInvalidator } from "./invalidation";
+import { deletedCompanyId, forgetCompanyQueries } from "./forgetCompany";
 import { resourcesApi, type FallbackEntry, type SampleTask } from "./api-resources";
 import { searchApi } from "./api-search";
 import { dismissToast, toast } from "./toast";
@@ -57,6 +59,9 @@ export function useBackendEvents(): void {
     const stopNotices: number[] = [];
     track(
       listen<AppEvent>(BACKEND_EVENT, ({ payload }) => {
+        // A deleted company (here or in another window): stop asking about it before the rest is read again.
+        const deleted = payload.kind === "company_deleted" ? deletedCompanyId(payload.payload) : null;
+        if (deleted) forgetCompanyQueries(client, deleted);
         stale.add(invalidationsFor(payload));
         if (payload.kind === "emergency_resume") stopNotices.splice(0).forEach(dismissToast);
       }),
@@ -199,6 +204,7 @@ export function useSetEmergencyStop() {
 // ---- companies, organisation, tasks, work -----------------------------------
 
 export const useCompanies = () => useQuery({ queryKey: queryKeys.companyList, queryFn: api.companiesList });
+export const useDeletedCompanies = () => useQuery({ queryKey: queryKeys.deletedCompanies, queryFn: companyDeleteApi.deleted });
 export const useCompanyTemplates = () => useQuery({ queryKey: queryKeys.companyTemplates, queryFn: api.companyTemplates });
 export const useCompanyTemplate = (id: string | null) =>
   useQuery({ queryKey: queryKeys.companyTemplate(id ?? ""), queryFn: () => api.companyTemplate(id as string), enabled: !!id });

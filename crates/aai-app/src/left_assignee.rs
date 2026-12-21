@@ -11,8 +11,10 @@ use crate::AppCore;
 use aai_core::id::EmployeeId;
 use aai_core::{CoreError, CoreResult};
 use aai_org::{Employee, EmploymentStatus};
-use aai_runtime::AgentStatus;
+use aai_runtime::{AgentStatus, Run};
 use aai_tasks::Task;
+use aai_tools::{ApprovalId, ApprovalRequest, ApprovalStatus};
+use aai_workforce::LaunchWait;
 use serde::Serialize;
 
 /// Why the employee of a task cannot work on it. The strings are stable:
@@ -71,10 +73,53 @@ impl AppCore {
         }
     }
 
+    /// `Err(Conflict)` when the employee who asked for a held action is
+    /// retired or suspended: they may use no tool, so once approved it could
+    /// never run. Checked before anything is decided; it can still be denied.
+    pub(crate) async fn refuse_left_requester(&self, request: &ApprovalRequest) -> CoreResult<()> {
+        let e = self.org.get_employee(request.employee_id).await?;
+        match LeftAssignee::of(&e) {
+            // The desktop app recognises this sentence too.
+            Some(left) if request.status == ApprovalStatus::Pending => {
+                Err(CoreError::Conflict(format!(
+                    "{} is {}, so this action cannot run; deny it",
+                    e.name,
+                    left.word()
+                )))
+            }
+            _ => Ok(()),
+        }
+    }
+
+    /// The action `run` waits for was approved, but its employee left before
+    /// it ran. Whether it was taken back, so that it can never run.
+    async fn withdraw_approval_left_behind(
+        &self,
+        run: &Run,
+        employee: &Employee,
+        left: LeftAssignee,
+    ) -> CoreResult<bool> {
+        let Some(id) = run
+            .state
+            .awaiting_approval
+            .as_ref()
+            .and_then(|a| a.approval_id.parse::<ApprovalId>().ok())
+        else {
+            return Ok(false);
+        };
+        let why = format!("never run: {} is {}", employee.name, left.word());
+        let taken_back = self.tools.approvals().withdraw_unrun(id, &why).await?;
+        if taken_back {
+            tracing::info!(approval = %id, run = %run.id, code = left.code(), "an approved action that never ran was taken back");
+        }
+        Ok(taken_back)
+    }
+
     /// Close the unfinished run a retired or suspended employee left on a
     /// task that now belongs to someone else, so that the new employee can
     /// start their own. The run stays in the task's history. Refused while it
-    /// waits for a decision: the owner decides on that first.
+    /// waits for a decision: the owner decides on that first. An action that
+    /// was approved but never ran is over with it.
     ///
     /// Call it only as the task's registered worker: nothing else drives the
     /// run then.
@@ -90,7 +135,10 @@ impl AppCore {
             return Ok(());
         };
         if run.status == AgentStatus::WaitingForApproval
-            && !self.dispatcher.approval_decided(&run).await?
+            && self.dispatcher.launch_wait(&run).await? == LaunchWait::Unanswered
+            && !self
+                .withdraw_approval_left_behind(&run, &before, left)
+                .await?
         {
             return Err(CoreError::Conflict(
                 "an action waits for your decision".into(),

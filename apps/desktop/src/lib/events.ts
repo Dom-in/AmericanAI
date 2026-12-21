@@ -16,6 +16,8 @@ export const queryKeys = {
   conversationList: ["conversations", "list"] as const,
   conversationThread: (id: string) => ["conversations", "thread", id] as const,
   usage: ["usage"] as const,
+  // Names and recorded use of deleted companies, for Usage, the audit trail and reports.
+  deletedCompanies: ["companies", "deleted"] as const,
   usageSummary: (since: string, accountId: string | null) => ["usage", "summary", since, accountId] as const,
   usageBreakdown: (since: string, by: string) => ["usage", "breakdown", since, by] as const,
   usageTimeseries: (since: string, bucket: string) => ["usage", "timeseries", since, bucket] as const,
@@ -42,9 +44,12 @@ export const queryKeys = {
   orgView: (companyId: string, includeRetired: boolean) => ["org", "view", companyId, includeRetired] as const,
   employeeProfile: (id: string) => ["org", "profile", id] as const,
   // Lessons and review numbers change with reviews, which are task changes: those refresh "org".
+  /** Fixed rules over these words: the answer never changes. */
+  taskKind: (title: string, job: string | null) => ["task-kind", title, job] as const,
   employeeLessons: (id: string) => ["org", "lessons", id] as const,
   companyLearning: (companyId: string) => ["org", "learned", companyId] as const,
   taskLearned: (taskId: string) => ["org", "learned-from", taskId] as const,
+  chatLessons: (employeeId: string) => ["org", "chat-lessons", employeeId] as const,
   employeeMemory: (id: string) => ["org", "memory", id] as const,
   employeeReviewStats: (id: string) => ["org", "review-stats", id] as const,
   // Pauses live under "org": work_paused / work_resumed refresh them.
@@ -145,7 +150,8 @@ export type QueryKeyPrefix = readonly string[];
 const K = queryKeys;
 
 // A company's overview counts people and tasks, the briefing lists companies.
-const ORG_CHANGE: QueryKeyPrefix[] = [K.org, K.companies, K.work, K.teamChatList, K.communication];
+// What an employee may do without asking (under "grants") follows its tools, its status and the company's rules.
+const ORG_CHANGE: QueryKeyPrefix[] = [K.org, K.companies, K.work, K.teamChatList, K.communication, K.grants];
 // A task change can alter the board, a review queue, an employee's open work and the briefing.
 const TASK_CHANGE: QueryKeyPrefix[] = [K.tasks, K.reviews, K.work, K.companies, K.org, K.teamChatList];
 // A run changing state shows on the task, the employee and the agents screen; the files it changed on Undo changes.
@@ -153,8 +159,9 @@ const RUN_CHANGE: QueryKeyPrefix[] = [K.work, K.tasks, K.org, K.companies, K.tea
 
 const BY_KIND: Partial<Record<EventKind, QueryKeyPrefix[]>> = {
   company_created: [K.companies, K.work],
-  company_updated: [K.companies, K.work, K.org],
-  company_deleted: [K.companies, K.work, K.org, K.tasks, K.approvals, K.reviews],
+  company_updated: [K.companies, K.work, K.org, K.grants],
+  // Its rows are gone from every table: read everything again (`invalidationsFor`).
+  company_deleted: [],
   department_created: ORG_CHANGE,
   department_deleted: ORG_CHANGE,
   employee_hired: ORG_CHANGE,
@@ -211,8 +218,8 @@ const BY_KIND: Partial<Record<EventKind, QueryKeyPrefix[]>> = {
   workflow_needs_approval: [K.automations, K.digest, K.work],
   notification_created: [K.notifications],
   // Stopping pauses runs in flight; releasing lets waiting ones continue.
-  emergency_stop: [K.emergencyStop, K.work, K.tasks],
-  emergency_resume: [K.emergencyStop, K.work, K.tasks],
+  emergency_stop: [K.emergencyStop, K.work, K.tasks, K.grants],
+  emergency_resume: [K.emergencyStop, K.work, K.tasks, K.grants],
   // Arrives as a notification as well.
   device_stop_incomplete: [K.notifications],
   // Integration kinds (INTEGRATION_PLAN.md §4). "home" is the digest and the
@@ -251,6 +258,7 @@ const BY_KIND: Partial<Record<EventKind, QueryKeyPrefix[]>> = {
  * no screens for (kinds from a newer backend) only refresh the feed.
  */
 export function invalidationsFor(event: Pick<AppEvent, "kind">): QueryKeyPrefix[] {
+  if (event.kind === "company_deleted") return invalidateAllPrefixes().filter((p) => p !== K.conversations);
   const byKind = BY_KIND[event.kind as EventKind] ?? [];
   // The review inbox (under "reviews") also lists held tool calls.
   const inbox = byKind.includes(K.approvals) && !byKind.includes(K.reviews) ? [K.reviews] : [];

@@ -38,10 +38,12 @@ use aai_staffing::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// Provider id of the built-in test provider, whose replies are scripted.
 const MOCK: &str = "mock";
+/// Provider id of a server at an address the owner gives.
+const CUSTOM: &str = "custom";
 /// The only vendor app that can answer in the chat (`crate::cli_chat`).
 const CHAT_AGENT: &str = "claude-code";
 /// Most models offered: a newcomer picks from a short list.
@@ -59,6 +61,13 @@ pub enum StartCost {
     Plan,
     /// The provider charges for use, or does not say what it charges.
     Metered,
+    /// A server at an address the owner gave, on this computer, with no known
+    /// price. Free per message unless it passes requests on to a paid service
+    /// (a proxy), so it is never priced as local.
+    LocalServer,
+    /// A server at an address the owner gave, not on this computer, with no
+    /// known price: its provider may charge for use.
+    MayCharge,
     /// The built-in test provider: not a real AI.
     TestOnly,
 }
@@ -120,7 +129,7 @@ pub struct SimpleStarted {
 
 /// Ids that name something other than a chat model. A hint from the name
 /// only: such a model is not offered here, and stays available elsewhere.
-fn looks_like_chat(provider: &str, model_id: &str) -> bool {
+pub(crate) fn looks_like_chat(provider: &str, model_id: &str) -> bool {
     const OTHER: &[&str] = &[
         "dall-e",
         "image",
@@ -153,17 +162,22 @@ fn looks_like_chat(provider: &str, model_id: &str) -> bool {
         && !(provider == "open_ai" && OPENAI_OTHER.iter().any(|f| id.contains(f)))
 }
 
-fn cost_of(m: &AvailableModel) -> StartCost {
+/// `on_this_computer`: the model's account has this computer's address.
+fn cost_of(m: &AvailableModel, on_this_computer: bool) -> StartCost {
     match m.facts.price {
         _ if m.facts.key.provider == MOCK => StartCost::TestOnly,
         Price::Local => StartCost::Local,
         Price::FreeTier => StartCost::ListedFree,
         Price::Subscription => StartCost::Plan,
+        Price::Unknown if m.facts.key.provider == CUSTOM && on_this_computer => {
+            StartCost::LocalServer
+        }
+        Price::Unknown if m.facts.key.provider == CUSTOM => StartCost::MayCharge,
         _ => StartCost::Metered,
     }
 }
 
-fn option_of(m: &AvailableModel) -> StartModel {
+fn option_of(m: &AvailableModel, on_this_computer: bool) -> StartModel {
     StartModel {
         account_id: m.account_id,
         account_name: m.account_name.clone(),
@@ -171,7 +185,7 @@ fn option_of(m: &AvailableModel) -> StartModel {
         provider_name: m.provider_name.clone(),
         model_id: m.facts.key.model_id.clone(),
         display_name: m.facts.display_name.clone(),
-        cost: cost_of(m),
+        cost: cost_of(m, on_this_computer),
     }
 }
 
@@ -187,7 +201,11 @@ fn listed_created(details: &serde_json::Value) -> Option<i64> {
 impl AppCore {
     /// An agent app or a ChatGPT plan answers on the owner's own account and
     /// plan: only the owner may start an employee on it.
-    async fn owner_for_own_sign_in(&self, actor: &Actor, ai: &StartAi) -> CoreResult<()> {
+    pub(crate) async fn owner_for_own_sign_in(
+        &self,
+        actor: &Actor,
+        ai: &StartAi,
+    ) -> CoreResult<()> {
         match ai {
             StartAi::Agent { .. } => crate::ext_agents::require_owner(actor),
             StartAi::Model { account_id, .. } => {
@@ -280,7 +298,18 @@ impl AppCore {
             });
         }
         models.truncate(MAX_OPTIONS);
-        Ok(models.iter().map(|(_, m)| option_of(m)).collect())
+        let here: HashSet<_> = self
+            .gateway
+            .accounts()
+            .await?
+            .into_iter()
+            .filter(|a| a.on_this_computer())
+            .map(|a| a.id)
+            .collect();
+        Ok(models
+            .iter()
+            .map(|(_, m)| option_of(m, here.contains(&m.account_id)))
+            .collect())
     }
 
     /// Create what the first chat needs. Everything is checked first. Asking
@@ -487,7 +516,7 @@ impl AppCore {
         }
     }
 
-    async fn start_on_model(
+    pub(crate) async fn start_on_model(
         &self,
         actor: &Actor,
         employee: EmployeeId,
@@ -699,7 +728,36 @@ mod tests {
                 })
             },
         };
-        assert_eq!(cost_of(&priced(Price::Subscription)), StartCost::Plan);
-        assert_eq!(cost_of(&priced(Price::Unknown)), StartCost::Metered);
+        assert_eq!(
+            cost_of(&priced(Price::Subscription), false),
+            StartCost::Plan
+        );
+        assert_eq!(cost_of(&priced(Price::Unknown), false), StartCost::Metered);
+    }
+
+    #[test]
+    fn a_custom_server_is_never_called_free_and_may_charge_elsewhere() {
+        let custom = |price| AvailableModel {
+            account_id: AccountId::new(),
+            account_name: "a".into(),
+            provider_name: "a".into(),
+            facts: aai_staffing::ModelFacts {
+                price,
+                ..aai_staffing::ModelFacts::bare(aai_staffing::ModelKey {
+                    provider: CUSTOM.into(),
+                    model_id: "m".into(),
+                })
+            },
+        };
+        // On this computer it may still be a proxy to a paid service: not Local.
+        assert_eq!(
+            cost_of(&custom(Price::Unknown), true),
+            StartCost::LocalServer
+        );
+        // Elsewhere, with no price known: never "free", never a certain charge.
+        assert_eq!(
+            cost_of(&custom(Price::Unknown), false),
+            StartCost::MayCharge
+        );
     }
 }

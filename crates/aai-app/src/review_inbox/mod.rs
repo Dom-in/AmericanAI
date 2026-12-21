@@ -12,6 +12,7 @@
 //! asked) and records the decision in the audit trail.
 
 mod facts;
+mod outside;
 mod seen;
 
 use crate::AppCore;
@@ -24,8 +25,9 @@ use aai_digest::review_risk::{self, PathKind, ReviewFacts, RiskRank, TestEvidenc
 use aai_security::Actor;
 use aai_tasks::Task;
 use aai_tools::{ApprovalId, GrantAction};
-use aai_undo::{ChangeKind, RunChanges, UndoError};
+use aai_undo::{ChangeKind, Diff, RunChanges, UndoError};
 use chrono::{DateTime, Utc};
+use outside::Outside;
 use serde::Serialize;
 use serde_json::json;
 use std::collections::HashMap;
@@ -54,7 +56,8 @@ pub enum SeenState {
     ChangedSinceSeen,
 }
 
-/// One changed file, from the run's undo snapshots.
+/// One changed file, from the run's undo snapshots or, when an outside agent
+/// did the work, from git.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct DiffFile {
     pub run_id: RunId,
@@ -63,6 +66,9 @@ pub struct DiffFile {
     /// Lines added plus removed; `None` for binary or oversized files.
     pub lines_changed: Option<u64>,
     pub sensitive: Option<PathKind>,
+    /// The change itself, for a file without a snapshot; `None` means that
+    /// it is in the run's undo record.
+    pub diff: Option<Diff>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
@@ -71,6 +77,12 @@ pub struct DiffSummary {
     /// Over the measured files; `None` when none could be measured.
     pub lines_changed: Option<u64>,
     pub unmeasured_files: usize,
+    /// What an outside agent changed could not all be read, so there may be
+    /// more than `files`.
+    pub files_unknown: bool,
+    /// Files too large to compare by content: a later change to them that
+    /// keeps their size and time is not noticed.
+    pub files_by_size: usize,
 }
 
 /// The parts of the latest run's report that rank and explain the item.
@@ -271,7 +283,8 @@ impl AppCore {
         let r = &view.request;
         let mut problems = Vec::new();
         let changes = self.changes_of_runs(&[r.run_id], &mut problems).await?;
-        let diff = facts::diff_summary(&changes);
+        let outside = Outside::default();
+        let diff = facts::diff_summary(&changes, &outside);
         // The same classification the grant check uses; a tool that is not in
         // this registry (an MCP or extension tool) is judged by its risk class.
         let action = self
@@ -294,9 +307,11 @@ impl AppCore {
             tests: TestEvidence::NotApplicable,
             contradicted_claims: 0,
             unconfirmed_calls: 0,
+            outside_agent_files: 0,
+            files_unknown: false,
         };
         let subject = json!({ "approval": r.id, "tool": r.tool, "args": r.args_digest });
-        let fingerprint = facts::fingerprint(subject, &[r.run_id], &changes);
+        let fingerprint = facts::fingerprint(subject, &[r.run_id], &changes, &outside);
         Ok(Built {
             diff,
             report: None,
@@ -317,8 +332,11 @@ impl AppCore {
             ));
             runs.drain(..runs.len() - MAX_RUNS_PER_TASK);
         }
-        let changes = self.changes_of_runs(&runs, &mut problems).await?;
-        let diff = facts::diff_summary(&changes);
+        let mut changes = self.changes_of_runs(&runs, &mut problems).await?;
+        let outside = self
+            .outside_changes(task.id, &mut changes, &mut problems)
+            .await?;
+        let diff = facts::diff_summary(&changes, &outside);
         let report = match runs.last() {
             Some(run) => match aai_runreport::build(&self.db, *run).await {
                 Ok(r) => Some(facts::report_summary(&r)),
@@ -330,17 +348,21 @@ impl AppCore {
             },
             None => None,
         };
+        let mut paths: Vec<String> = diff.files.iter().map(|f| f.path.clone()).collect();
+        paths.extend(outside.files.iter().filter_map(|f| f.old_path.clone()));
         let facts = ReviewFacts {
             risk_class: None,
             action_deletes: false,
             action_reaches_outside: false,
-            paths: diff.files.iter().map(|f| f.path.clone()).collect(),
+            paths,
             deleted_files: facts::deleted_files(&diff),
             lines_changed: diff.lines_changed,
             unmeasured_files: diff.unmeasured_files,
             tests: facts::test_evidence(report.as_ref(), &diff),
             contradicted_claims: report.as_ref().map_or(0, |r| r.contradicted_claims.len()),
             unconfirmed_calls: report.as_ref().map_or(0, |r| r.unconfirmed_calls),
+            outside_agent_files: outside.files.len(),
+            files_unknown: outside.unknown,
         };
         let result = task.result.as_ref().map(|r| {
             json!({
@@ -350,7 +372,7 @@ impl AppCore {
             })
         });
         let subject = json!({ "task": task.id, "result": result });
-        let fingerprint = facts::fingerprint(subject, &runs, &changes);
+        let fingerprint = facts::fingerprint(subject, &runs, &changes, &outside);
         Ok(Built {
             diff,
             report,

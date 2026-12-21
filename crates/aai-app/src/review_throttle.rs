@@ -23,7 +23,7 @@
 use crate::AppCore;
 use crate::overlap::OverlapKind;
 use aai_core::id::{CompanyId, TaskId};
-use aai_core::{CoreError, CoreResult, Event, EventKind};
+use aai_core::{CoreError, CoreResult, Event, EventKind, Refusal, RefusalCode};
 use aai_security::{Action, Actor, Resource};
 use aai_tasks::{Task, TaskStatus};
 use chrono::{DateTime, Utc};
@@ -178,6 +178,20 @@ pub fn wait_reason(limit: u32, waiting: usize) -> String {
     )
 }
 
+pub(crate) fn review_queue_full(task: &Task, limit: u32, waiting: usize) -> Refusal {
+    Refusal::new(
+        RefusalCode::ReviewQueueFull,
+        format!(
+            "\"{}\" was not started: {}",
+            task.title,
+            wait_reason(limit, waiting)
+        ),
+    )
+    .fact("waiting", waiting)
+    .fact("limit", limit)
+    .about("company", task.company)
+}
+
 /// Events after which the review inbox count or the limit may have changed,
 /// or a worker ended. Not the release of the emergency stop: what it held
 /// waits for a person.
@@ -216,9 +230,9 @@ impl AppCore {
         Ok(approvals + reviews)
     }
 
-    /// The start check: `Err(Conflict)` with the reason when the company's
-    /// review inbox is at or over its limit and `task` would start new work.
-    pub(crate) async fn hold_if_review_backlog(&self, task: &Task) -> CoreResult<()> {
+    /// The company's limit and what waits for review now, when that holds
+    /// `task` back.
+    pub(crate) async fn review_backlog(&self, task: &Task) -> CoreResult<Option<(u32, usize)>> {
         let limit = self
             .org
             .get_company(task.company)
@@ -226,16 +240,22 @@ impl AppCore {
             .policy
             .review_backlog_limit;
         let Some(limit) = limit else {
-            return Ok(());
+            return Ok(None);
         };
         // Work already under way (an unfinished run) is never held here.
         if self.dispatcher.open_run(task.id).await?.is_some() {
-            return Ok(());
+            return Ok(None);
         }
         let waiting = self.review_inbox_count(task.company).await?;
-        if waiting < limit as usize {
+        Ok((waiting >= limit as usize).then_some((limit, waiting)))
+    }
+
+    /// The start check: refused with the reason when the company's review
+    /// inbox is at or over its limit and `task` would start new work.
+    pub(crate) async fn hold_if_review_backlog(&self, task: &Task) -> CoreResult<()> {
+        let Some((limit, waiting)) = self.review_backlog(task).await? else {
             return Ok(());
-        }
+        };
         let reason = wait_reason(limit, waiting);
         let wait = ReviewWait {
             task_id: task.id,
@@ -261,10 +281,7 @@ impl AppCore {
                 }),
             ));
         }
-        Err(CoreError::Conflict(format!(
-            "\"{}\" was not started: {reason}",
-            task.title
-        )))
+        Err(review_queue_full(task, limit, waiting).into())
     }
 
     /// The company's held tasks, oldest first. Only for a signed-in person

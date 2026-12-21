@@ -255,7 +255,7 @@ export default {
   "note.mock": "Tylko do ćwiczeń: odpowiedzi to przygotowany lub powtórzony tekst, nie prawdziwa AI. Nic nie opuszcza tego komputera.",
   "note.jan": "Serwer w Jan (Settings > Local API Server). Jeśli w Jan ustawiono klucz API, wpisz go tutaj.",
   "note.gpt4all": "Serwer w GPT4All (Settings > Application > Advanced). Tylko tekst: bez pisania na żywo i bez narzędzi. Projekt wygląda na nieaktywny.",
-  "note.nvidia_nim_self_hosted": "Kontener NIM na Twojej karcie graficznej. Używa portu 8000, tak jak vLLM. Użycie produkcyjne wymaga licencji NVIDIA AI Enterprise.",
+  "note.nvidia_nim_self_hosted": "Kontener NIM na twojej karcie graficznej. Używa portu 8000, tak jak vLLM. Użycie produkcyjne wymaga licencji NVIDIA AI Enterprise.",
   "notFor.moonshot": "Subskrypcje aplikacji Kimi i Kimi Code to osobne produkty; użyj klucza API platformy.",
   "notFor.baidu_qianfan": "Plany Qianfan Token Plan (osobisty) i Coding Plan są tylko do interaktywnych narzędzi programistycznych; użyj zwykłego klucza API Qianfan.",
   "notFor.minimax": "Klucze z subskrypcji M Plan: MiniMax nie podaje, czy inne aplikacje mogą ich używać, więc użyj klucza rozliczanego za użycie.",

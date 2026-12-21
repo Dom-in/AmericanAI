@@ -18,6 +18,8 @@ pub const MAX_EXPIRY_DAYS: u32 = 90;
 /// A run grant also lapses after this long, in case the run's end is never
 /// reported (crash, lost event).
 pub const RUN_GRANT_MAX_HOURS: u64 = 24;
+/// How long "Allow for 24 hours" lasts.
+pub const DAY_GRANT_HOURS: u32 = 24;
 /// Identical one-time approvals before a standing grant is proposed.
 pub const DEFAULT_SUGGEST_AFTER: u32 = 3;
 
@@ -146,6 +148,9 @@ pub enum GrantKind {
     Standing,
     /// "Allow for this run": ends when the run ends.
     Run,
+    /// "Allow for 24 hours": ends then, whichever run asks, and at once when
+    /// the computer's clock is set back.
+    Day,
 }
 
 impl GrantKind {
@@ -153,6 +158,7 @@ impl GrantKind {
         match self {
             GrantKind::Standing => "standing",
             GrantKind::Run => "run",
+            GrantKind::Day => "day",
         }
     }
 }
@@ -196,6 +202,25 @@ pub enum Attendance {
     Unattended { approver_reachable: bool },
 }
 
+/// What the tool gatekeeper found out about a call before it asked. Mirrors
+/// the tool layer's `CallStanding`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CallStanding {
+    /// The approval policy lets the call run without a person, also after the
+    /// tool's own demand for one and the destructive-command guard.
+    pub policy_allows: bool,
+    /// The stricter policy of company and employee is "always ask", which
+    /// lets low-risk calls run too.
+    pub always_ask: bool,
+    /// The tool only reads, and only inside the workspace.
+    pub reads_workspace: bool,
+    /// The employee may read files that usually hold credentials.
+    pub reads_sensitive: bool,
+    /// Attendance and delegation were read from the work's records, not
+    /// assumed because they could not be read.
+    pub origin_known: bool,
+}
+
 /// What [`super::GrantPolicy::evaluate`] is asked about.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GrantRequest {
@@ -206,6 +231,9 @@ pub struct GrantRequest {
     /// not delegated by another AI employee.
     pub delegated_by: Vec<EmployeeId>,
     pub attendance: Attendance,
+    /// `None`: not known, so unattended work gets nothing by it.
+    #[serde(default)]
+    pub standing: Option<CallStanding>,
 }
 
 /// Why a call was refused outright.

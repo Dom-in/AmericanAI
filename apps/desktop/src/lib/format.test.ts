@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { setLocale } from "./i18n";
-import { formatBytes, formatCompact, formatCost, formatDate, formatLatency, formatPricing, formatRelative, formatSentAt, formatTokens, formatUntil, formatUsd, humanize, share } from "./format";
+import { formatBytes, formatCompact, formatCost, formatDate, formatLatency, formatPricing, formatRelative, formatSentAt, formatTokens, formatUntil, formatUsd, humanize, share, shownPath } from "./format";
 
 describe("formatCompact", () => {
   it("keeps small numbers exact and abbreviates large ones", () => {
@@ -123,5 +123,16 @@ describe("numbers in the app language", () => {
     expect(plain(formatUsd(0))).toBe("0,00 USD");
     expect(plain(formatUsd(12.5))).toBe("12,50 USD");
     expect(plain(formatUsd(0.0421))).toBe("0,0421 USD");
+  });
+});
+
+describe("shownPath", () => {
+  it("shows a Windows path with backslashes only", () => {
+    expect(shownPath("D:/AmericanAI/data\\workspaces\\c1")).toBe("D:\\AmericanAI\\data\\workspaces\\c1");
+    expect(shownPath("C:\\Users\\a")).toBe("C:\\Users\\a");
+  });
+
+  it("leaves other paths as they are", () => {
+    expect(shownPath("/home/a/data/workspaces")).toBe("/home/a/data/workspaces");
   });
 });

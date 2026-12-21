@@ -361,3 +361,54 @@ async fn a_backup_brings_a_deleted_document_back_searchable() {
     let whole = core.knowledge_document(&owner, c, doc.id).await.unwrap();
     assert_eq!(whole.body, "The walrus plan");
 }
+
+/// Export, delete the company, import: its documents are back, and an
+/// employee it named can look them up. Someone who may only look at the
+/// company takes along no more than they can open.
+#[tokio::test]
+async fn a_setup_file_brings_the_documents_of_a_deleted_company_back() {
+    let w = world().await;
+    let c = w.company;
+    let named = Audience::Employees {
+        employees: vec![w.ada],
+    };
+    for draft in [
+        add("Holidays", "Zebra days for all", Audience::Company),
+        add("Pay", "Zebra pay for Ada", named),
+    ] {
+        saved(w.core.knowledge_save(&w.owner, c, draft).await.unwrap());
+    }
+    let export = async |who: &Actor| {
+        let shown = w.core.knowledge_shown(who, c).await?;
+        let out = w.core.bundle.export_company_shown(c, shown).await.unwrap();
+        Ok::<_, CoreError>((aai_bundle::to_json(&out.bundle).unwrap(), out.documents))
+    };
+    let viewer = w.person("Vic", UserRole::Viewer, c).await;
+    let (text, documents) = export(&viewer).await.unwrap();
+    assert_eq!((documents.included, documents.not_shown), (1, 1));
+    assert!(!text.contains("Zebra pay"));
+    let elsewhere = company(&w.core, "Other").await;
+    denied(export(&w.person("Oz", UserRole::Manager, elsewhere).await).await);
+
+    let (text, documents) = export(&w.owner).await.unwrap();
+    assert_eq!((documents.included, documents.not_shown), (2, 0));
+    w.core.org.delete_company(c).await.unwrap();
+
+    let Actor::Human(owner) = &w.owner else {
+        panic!("the owner is a person");
+    };
+    let mut plan = w.core.bundle.preview_text(&text).await.unwrap();
+    plan.set_author(w.core.knowledge_author(&w.owner, owner).await);
+    let back = w.core.bundle.apply(&plan, owner).await.unwrap().company_id;
+    let seen = w.core.knowledge_overview(&w.owner, back).await.unwrap();
+    assert_eq!(seen.documents.len(), 2);
+    assert!(seen.documents.iter().all(|d| d.author == "Olga"));
+    let pay = seen.documents.iter().find(|d| d.title == "Pay").unwrap();
+    let ada = w.core.org.list_employees(back, false).await.unwrap()[0].id;
+    let readers = Audience::Employees {
+        employees: vec![ada],
+    };
+    assert_eq!(pay.audience, readers);
+    let found = w.core.knowledge_search(&w.owner, back, "zebra").await;
+    assert_eq!(found.unwrap().len(), 2);
+}

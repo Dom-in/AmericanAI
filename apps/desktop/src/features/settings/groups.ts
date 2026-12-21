@@ -7,6 +7,7 @@ const GROUP_OF: Readonly<Record<string, SettingsGroup>> = {
   "settings-sec-appearance": "look",
   "settings-sec-pins": "look",
   "settings-sec-keys": "look",
+  "settings-sec-voice": "app",
   "settings-sec-notify": "alerts",
   "settings-sec-phone": "alerts",
   "settings-sec-discord": "alerts",

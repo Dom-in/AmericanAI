@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { audienceLabel, excerpt, fileRefusalText, saveRefusalText, type Names } from "./knowledge";
+import { afterEach, describe, expect, it } from "vitest";
+import { setLocale } from "./i18n";
+import { audienceLabel, authorName, excerpt, fileRefusalText, saveRefusalText, type Names } from "./knowledge";
 
 const names: Names = {
   departments: [{ id: "d1", name: "Sales" }],
@@ -51,5 +52,15 @@ describe("excerpt", () => {
   it("starts at the beginning when nothing matches, and keeps short text whole", () => {
     expect(excerpt(long, "zebra").startsWith("Lorem ipsum")).toBe(true);
     expect(excerpt("a\n\n b", "x")).toBe("a b");
+  });
+});
+
+describe("authorName", () => {
+  afterEach(() => setLocale("en"));
+
+  it("says the owner's default name in the chosen language, and any other name as it is", async () => {
+    await setLocale("pl");
+    expect(authorName("Owner")).toBe("Właściciel");
+    expect(authorName("Dana")).toBe("Dana");
   });
 });

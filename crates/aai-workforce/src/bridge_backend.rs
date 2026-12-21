@@ -68,6 +68,16 @@ impl GatewayInferenceBackend {
                 .is_none_or(|only| only.contains(&account.id))
     }
 
+    /// Whether this very model of this very account is one that is served.
+    pub async fn has(&self, account: AccountId, model: &str) -> Result<bool, GatewayError> {
+        if !self.servable(&self.gateway.account(account).await?) {
+            return Ok(false);
+        }
+        let models = self.gateway.models(Some(account)).await?;
+        let mut same = models.iter().filter(|m| m.info.model_id == model);
+        Ok(same.any(|m| !runs_in_a_cloud(&m.info, self.this_pc_only)))
+    }
+
     /// `(account, model descriptor)` for every model served, first account wins a model id.
     async fn served(&self) -> Result<Vec<(AccountId, String, Value)>, GatewayError> {
         let mut out: Vec<(AccountId, String, Value)> = Vec::new();

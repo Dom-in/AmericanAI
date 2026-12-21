@@ -1,6 +1,6 @@
 export default {
   title: "Pamięć",
-  lede: "Co {name} zachowuje między zadaniami: lekcje z Twoich przeglądów, z których korzysta w pracy, oraz notatki, które postanowił zapamiętać. Usunięcie kasuje je na zawsze.",
+  lede: "Co {name} zachowuje między zadaniami: lekcje z twoich przeglądów, z których korzysta w pracy, oraz notatki, które postanowił zapamiętać. Usunięcie kasuje je na zawsze.",
   cut: "Pokazano {shown} najnowszych z {total}.",
   notesHeading: "Własne notatki",
   loadFailed: "Nie udało się wczytać pamięci",
@@ -48,5 +48,5 @@ export default {
   "source.message": "z wiadomości",
   "source.document": "z dokumentu",
   "source.url": "ze strony internetowej",
-  "source.user": "od Ciebie",
+  "source.user": "od ciebie",
 };

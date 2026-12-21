@@ -91,6 +91,8 @@ async fn world() -> World {
         task: p.task,
         spec: p.spec,
         timezone: "Europe/Warsaw".into(),
+        check: None,
+        model: None,
     };
     core.automation_create_scheduled_task(&owner, &draft, true)
         .await
@@ -158,7 +160,13 @@ async fn nothing_from_before_acts_until_the_owner_resumes_them() {
     let pass = w.core.wake_pass(aai_core::now()).await.unwrap();
     assert!(pass.started.is_empty() && pass.deferred.is_empty());
     match w.core.start_task_work(task).await {
-        Err(CoreError::Conflict(m)) => assert!(m.contains("Just back"), "{m}"),
+        Err(e) => {
+            assert!(
+                e.is_refused_for(aai_core::RefusalCode::EmployeePaused),
+                "{e}"
+            );
+            assert!(e.reason().contains("Just back"), "{e}");
+        }
         other => panic!("work started: {other:?}"),
     }
     assert!(w.mock.requests().is_empty(), "no model was asked");

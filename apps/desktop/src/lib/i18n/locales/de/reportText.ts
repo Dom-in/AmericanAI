@@ -14,7 +14,7 @@ export default {
   "tbl.usage.by_model": "Nutzung nach Konto und Modell",
   "tbl.usage.by_employee": "Nutzung nach Mitarbeitenden",
   "tbl.usage.over_time": "Nutzung im Zeitverlauf",
-  "tbl.spend.budgets": "Ausgaben in diesem Kalendermonat im Vergleich zu deinen Limits",
+  "tbl.spend.budgets": "Ausgaben in diesem Kalendermonat im Vergleich zu Ihren Limits",
   "tbl.model_reliability.accounts": "Konten",
   "tbl.model_reliability.errors": "Fehler nach Art",
   "tbl.model_reliability.switches": "Wechsel zur Reserve und Modellwechsel nach Grund",

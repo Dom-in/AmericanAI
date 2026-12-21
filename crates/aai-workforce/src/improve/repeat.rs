@@ -4,15 +4,17 @@
 //! can use it before that. Counting is by fixed rules, no model is asked.
 //!
 //! "The same" is narrow on purpose: the same kind of work in the same
-//! company with the same words in the title, leaving out numbers, so
-//! "Weekly report 51" and "Weekly report 52" are one piece of work.
+//! company with the same words in the title, leaving out numbers and the
+//! names of months, so "Report for May 3" and "Report for June 7" are one
+//! piece of work.
 
-use super::store::{ImproveStore, internal};
+use super::months::{is_month, leads_to_date};
+use super::store::{CHAT_REPLY, ImproveStore, internal};
 use crate::learning::LessonRecorder;
 use aai_core::CoreResult;
 use aai_core::id::{CompanyId, TaskId};
 use aai_storage::ts;
-use aai_tasks::{Task, TaskStatus};
+use aai_tasks::{Task, TaskCategory, TaskStatus};
 use serde::Serialize;
 use sqlx::Row;
 use uuid::Uuid;
@@ -47,10 +49,14 @@ pub struct NewRepeat {
 /// What makes two tasks the same work, or `None` when the title says too little.
 fn work_key(kind: &str, title: &str) -> Option<String> {
     let lower = title.to_lowercase();
-    let words: Vec<&str> = lower
+    let mut words: Vec<&str> = lower
         .split(|c: char| !c.is_alphanumeric())
-        .filter(|w| !w.is_empty() && !w.chars().any(char::is_numeric))
+        .filter(|w| !w.is_empty() && !w.chars().any(char::is_numeric) && !is_month(w))
         .collect();
+    // "Report for March": without the month, the "for" says nothing.
+    while words.last().is_some_and(|w| leads_to_date(w)) {
+        words.pop();
+    }
     (words.len() >= MIN_WORDS).then(|| {
         format!("{kind}: {}", words.join(" "))
             .chars()
@@ -61,7 +67,7 @@ fn work_key(kind: &str, title: &str) -> Option<String> {
 
 fn kind_of(task: &Task) -> &str {
     match task.spec.kind.as_deref() {
-        Some(k) if !k.is_empty() => k,
+        Some(k) if !k.is_empty() && k.parse::<TaskCategory>().is_err() => k,
         _ => task.category.as_str(),
     }
 }
@@ -78,6 +84,10 @@ impl LessonRecorder {
             return Ok(None);
         }
         let kind = kind_of(task);
+        // Every answer in the chat has the same title and is not one piece of work.
+        if kind == CHAT_REPLY {
+            return Ok(None);
+        }
         let Some(key) = work_key(kind, &task.title) else {
             return Ok(None);
         };
@@ -225,7 +235,24 @@ mod tests {
         assert_eq!(a.as_deref(), Some("other: weekly report"));
         assert_ne!(a, work_key("documentation", "Weekly report 51"));
         assert_ne!(a, work_key("other", "Weekly sales report"));
+        // Dates written with the month's name, in the owner's language.
+        for (a, b) in [
+            ("Sales report May 2026", "Sales report, 3 June"),
+            ("Sales report for March", "Sales report from 3 June"),
+            (
+                "Raport sprzedaży za grudzień",
+                "Raport sprzedaży, 21 stycznia",
+            ),
+            ("Звіт продажів за травень", "Звіт продажів, 3 червня"),
+            ("Informe de ventas enero", "Informe de ventas marzo"),
+            ("Bericht Umsatz März", "Bericht Umsatz Dezember"),
+        ] {
+            assert_eq!(work_key("other", a), work_key("other", b), "{a}");
+            assert!(work_key("other", a).is_some());
+        }
+        assert_eq!(work_key("other", "Report December"), None);
         assert_eq!(work_key("other", "Report 12"), None);
+        assert_eq!(work_key("other", "Report for March"), None);
         assert!(work_key("other", "Raport o sprzedaży").is_some());
     }
 }
