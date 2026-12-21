@@ -127,7 +127,7 @@ pub(crate) async fn build_report(
         ));
     }
     let handover = first_limit(&events).map(|notice| Handover {
-        message: notice.describe(&spec.display_name),
+        message: notice.describe(spec.app_name()),
         notice,
     });
     let (exit_code, timed_out) = match &out.exit {
@@ -161,7 +161,7 @@ pub(crate) async fn build_report(
 /// CLI does not keep retrying against the limit.
 pub(crate) fn limit_watch(spec: &ExternalAgentSpec) -> Option<LineWatch> {
     let format = spec.output_format;
-    let name = spec.display_name.clone();
+    let name = spec.app_name().to_string();
     Some(Arc::new(move |line: &str| {
         limit_in_line(format, line).map(|n| n.describe(&name))
     }))
