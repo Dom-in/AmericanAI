@@ -50,6 +50,8 @@ pub enum AccessKind {
     OpenEndpoint,
     /// A model server on this machine.
     LocalServer,
+    /// Another computer of the owner's, over the Bridge Network.
+    PairedComputer,
     /// The built-in offline demo provider.
     Demo,
 }
@@ -58,6 +60,8 @@ pub fn access_kind(account: &ProviderAccount) -> AccessKind {
     let d = account.provider.descriptor();
     if account.provider == ProviderKind::Mock {
         AccessKind::Demo
+    } else if account.provider == ProviderKind::PairedDevice {
+        AccessKind::PairedComputer
     } else if d.local {
         AccessKind::LocalServer
     } else if account.auth_method == AuthMethod::Oauth {

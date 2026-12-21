@@ -17,6 +17,8 @@ export default {
   practiceAction: "Prova övningsläget",
   "place.practice": "Övning",
   "place.thisPc": "På den här datorn",
+  "place.otherPc": "På en annan dator du har",
+  manageOtherPc: "Hantera på sidan Bridge-nätverk",
   "place.online": "Online",
   "state.ready": "Redo",
   "state.trouble": "Har problem",

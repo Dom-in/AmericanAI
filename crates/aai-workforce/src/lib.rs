@@ -40,8 +40,8 @@ pub use automation::{
 };
 pub use bridge_backend::GatewayInferenceBackend;
 pub use bridge_models::{
-    BridgeModels, MODEL_ERROR_PREFIX, REMOTE_CHAT_KIND, REMOTE_MODELS_POLICY_KEY, RemoteModel,
-    RemoteModelError, RemoteModelUse, device_account_id, is_device_account,
+    BridgeModels, DeviceModels, MODEL_ERROR_PREFIX, REMOTE_CHAT_KIND, REMOTE_MODELS_POLICY_KEY,
+    RemoteModel, RemoteModelError, RemoteModelUse, device_account_id, is_device_account,
 };
 pub use bridge_stop::{EMERGENCY_STOP_REASON, follow_emergency_stop, sync_bridge_halt};
 pub use bridge_work::{

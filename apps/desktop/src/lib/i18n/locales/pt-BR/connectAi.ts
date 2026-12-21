@@ -17,6 +17,8 @@ export default {
   practiceAction: "Testar o modo de prática",
   "place.practice": "Prática",
   "place.thisPc": "Neste PC",
+  "place.otherPc": "Em outro PC seu",
+  manageOtherPc: "Gerenciar na página Rede Bridge",
   "place.online": "Online",
   "state.ready": "Pronta",
   "state.trouble": "Com problemas",

@@ -107,6 +107,7 @@ async fn owner() -> Owner {
         .clock(Arc::new(clock.clone()))
         .config(HubConfig {
             request_timeout: Duration::from_secs(5),
+            confirm_pairing: false,
             ..HubConfig::default()
         })
         .event_bus(bus.clone())
@@ -341,6 +342,7 @@ async fn new_device(name: &str, clock: &ManualClock, models: &[&str]) -> Device 
         .clock(Arc::new(clock.clone()))
         .config(NodeConfig {
             request_timeout: Duration::from_secs(5),
+            confirm_pairing: false,
             ..NodeConfig::default()
         })
         .executor(Arc::new(executor))
