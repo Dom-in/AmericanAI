@@ -373,6 +373,9 @@ fn usage_from(r: &SqliteRow) -> Option<ReplyUsage> {
         r.get::<Option<i64>, _>(col)
             .and_then(|n| u64::try_from(n).ok())
     };
+    // No report yet (or never, for an answer that was cut off): nothing to
+    // show, though the launch still counts as one use in the limits.
+    let duration_ms = n("duration_ms")?;
     Some(ReplyUsage {
         agent_id: r.get::<Option<String>, _>("agent_id")?,
         input_tokens: n("input_tokens"),
@@ -380,7 +383,7 @@ fn usage_from(r: &SqliteRow) -> Option<ReplyUsage> {
         cache_read_tokens: n("cache_read_tokens"),
         cache_write_tokens: n("cache_write_tokens"),
         api_list_price_usd: r.get("reported_cost_usd"),
-        duration_ms: n("duration_ms").unwrap_or(0),
+        duration_ms,
         counted_in_limits: true,
     })
 }
@@ -778,6 +781,33 @@ impl ChatStore {
         .await
         .map_err(db)?;
         Ok(reply)
+    }
+
+    /// The program is about to start for `reply`: from now on the answer
+    /// counts as one use of unknown size, until its report replaces that
+    /// ([`Self::add_usage`]). Nothing else changes.
+    pub async fn mark_launched(&self, reply: &str, agent_id: &str) -> Res<()> {
+        sqlx::query("UPDATE chat_replies SET agent_id = ? WHERE id = ? AND path = 'cli'")
+            .bind(agent_id)
+            .bind(reply)
+            .execute(&self.pool)
+            .await
+            .map_err(db)?;
+        Ok(())
+    }
+
+    /// The program never started for `reply` after all (refused, busy, not
+    /// installed): it used nothing.
+    pub async fn unmark_launched(&self, reply: &str) -> Res<()> {
+        sqlx::query(
+            "UPDATE chat_replies SET agent_id = NULL WHERE id = ? AND input_tokens IS NULL
+                AND output_tokens IS NULL AND duration_ms IS NULL",
+        )
+        .bind(reply)
+        .execute(&self.pool)
+        .await
+        .map_err(db)?;
+        Ok(())
     }
 
     pub async fn add_usage(&self, reply: &str, u: &ReplyUsage) -> Res<()> {

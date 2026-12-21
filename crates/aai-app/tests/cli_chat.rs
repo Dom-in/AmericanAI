@@ -96,6 +96,7 @@ impl World {
             model: None,
             origin: Origin::Owner,
             cancel: CancellationToken::new(),
+            reply: None,
         }
     }
 

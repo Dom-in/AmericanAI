@@ -152,6 +152,12 @@ impl AppCore {
         self.team_chat_send_held(actor, employee).await
     }
 
+    /// The program is about to start for the chat answer `reply`: it counts
+    /// as one use from now on (see [`CliChatRequest::reply`]).
+    pub(crate) async fn chat_reply_launched(&self, reply: &str, agent: &str) -> CoreResult<()> {
+        self.chat_store().mark_launched(reply, agent).await
+    }
+
     /// Start one answer for `waiting`. The caller holds the employee's turn.
     pub(super) async fn start_cli_reply(
         &self,
@@ -169,7 +175,7 @@ impl AppCore {
         let conversation = conversation(&self.comms, &store, e.id, with, &new).await?;
         let bodies: Vec<&str> = waiting.iter().map(|m| m.body.as_str()).collect();
         let cancel = CancellationToken::new();
-        let request = CliChatRequest {
+        let mut request = CliChatRequest {
             employee: e.id,
             conversation: conversation
                 .into_iter()
@@ -186,6 +192,7 @@ impl AppCore {
             // The limits of work nobody watches, like any other reply.
             origin: Origin::Unattended,
             cancel: cancel.clone(),
+            reply: None,
         };
         let reply = store
             .add_reply(e.id, e.company_id, with, ReplyPath::Cli, None)
@@ -203,6 +210,7 @@ impl AppCore {
                 cancel,
             },
         );
+        request.reply = Some(reply.clone());
         let core = self.clone();
         let e = e.clone();
         tokio::spawn(async move { core.write_cli_reply(e, with, reply, waiting, request).await });
@@ -322,9 +330,12 @@ impl AppCore {
                 return store.hold(messages, Delivery::Answering, &why).await;
             }
         };
-        // Whatever the end: what was used was used.
+        // Whatever the end: what was used was used. An answer refused before
+        // the program started used nothing, so its mark from the launch goes.
         if !matches!(answer.end, CliChatEnd::Busy { .. }) && answer.latency_ms > 0 {
             store.add_usage(reply, &ReplyUsage::of(&answer)).await?;
+        } else {
+            store.unmark_launched(reply).await?;
         }
         let text = answer.text.trim();
         let mut why = why_not(&answer.end, &e.name);
