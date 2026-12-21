@@ -82,7 +82,9 @@ a {
   text-underline-offset: 2px;
 }
 @media (hover: hover) and (pointer: fine) {
-  a:hover {
+  /* `:where` keeps this as weak as `a` alone, so any class that sets text-decoration (a tab, a
+     button, a card, a rail icon) wins without repeating it for :hover. */
+  a:where(:hover) {
     text-decoration: underline;
   }
 }

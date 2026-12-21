@@ -1,5 +1,6 @@
 //! What the helper-app service needs from the computer. Tests use fakes.
 
+use crate::prereq::quiet_env;
 use aai_tools::CancellationToken;
 use aai_tools::process::{ProcessSpec, find_program, run_process, tool_env};
 use async_trait::async_trait;
@@ -47,18 +48,22 @@ pub trait HelperHost: Send + Sync {
 
 /// Runs a program confined to a job that dies with it, without a shell, in
 /// the temp folder, as the user (never elevated) and without secrets in its
-/// environment.
+/// environment. An installer that needs administrator rights asks Windows for
+/// them itself; the owner answers Windows, and nothing here sees or changes
+/// that question.
 async fn run_confined(
     program: &Path,
     args: Vec<String>,
     timeout: Duration,
     cancel: &CancellationToken,
 ) -> HostRun {
+    let mut env = tool_env();
+    env.extend(quiet_env());
     let spec = ProcessSpec {
         program: program.to_path_buf(),
         args,
         cwd: std::env::temp_dir(),
-        env: tool_env(),
+        env,
         timeout,
         max_output_bytes: MAX_OUTPUT,
     };

@@ -105,7 +105,7 @@ describe("the owner's ChatGPT plan", () => {
   it("is a way to connect only when OpenAI lets it work", () => {
     const use = (p: ReturnType<typeof plan>[]) => planOption(withPlans(models, p), p)?.account_id ?? null;
     expect(use([plan("plan")])).toBe("plan");
-    for (const state of ["limit_reached", "not_eligible", "plan_not_allowed", "signed_out", "problem"] as const) expect(use([plan("plan", { state })])).toBeNull();
+    for (const state of ["limit_reached", "not_eligible", "refused_here", "plan_not_allowed", "signed_out", "problem"] as const) expect(use([plan("plan", { state })])).toBeNull();
     expect(use([plan("without-models")])).toBeNull();
     expect(use([])).toBeNull();
   });
