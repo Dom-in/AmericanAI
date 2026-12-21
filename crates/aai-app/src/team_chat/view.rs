@@ -200,7 +200,6 @@ impl AppCore {
         messages: &[MessageId],
     ) -> CoreResult<(Vec<DeliveryView>, Vec<ReplyView>)> {
         let store = self.chat_store();
-        let deliveries = store.deliveries(messages).await?;
         let rows = store.replies(employee, me, messages).await?;
         let runs: Vec<RunId> = rows
             .iter()
@@ -218,6 +217,8 @@ impl AppCore {
                 self.reply_view(r, mine)
             })
             .collect();
+        // Read last: a reply shown as ended has its messages settled.
+        let deliveries = store.deliveries(messages).await?;
         Ok((deliveries.into_iter().map(delivery_view).collect(), replies))
     }
 
@@ -241,7 +242,7 @@ impl AppCore {
     }
 
     fn reply_view(&self, r: ReplyRow, tools: Vec<(RunId, String, u32, u32)>) -> ReplyView {
-        let executing = r.task_id.is_some_and(|t| self.is_task_running(t));
+        let executing = r.task_id.is_some_and(|t| self.reply_moving(t));
         let (state, reason) = match &r.run {
             // An ended reply keeps what was recorded when it ended.
             _ if !r.state.is_open() => (r.state, r.reason),
