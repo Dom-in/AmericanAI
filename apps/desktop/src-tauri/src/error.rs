@@ -21,12 +21,17 @@ pub struct ApiError {
     pub key: Option<Cow<'static, str>>,
     /// Values for the translated text: short, user-facing, never secrets,
     /// ids or paths.
-    #[serde(skip_serializing_if = "Map::is_empty")]
-    pub params: Map<String, Value>,
+    #[serde(skip_serializing_if = "no_values")]
+    pub params: Box<Map<String, Value>>,
     /// Ids of what a refusal is about (`task`, `employee`, `company`), so the
     /// screen can open the place where it is put right. Never shown.
-    #[serde(skip_serializing_if = "Map::is_empty")]
-    pub about: Map<String, Value>,
+    #[serde(skip_serializing_if = "no_values")]
+    pub about: Box<Map<String, Value>>,
+}
+
+// The maps are boxed to keep every `ApiResult` small.
+fn no_values(map: &Map<String, Value>) -> bool {
+    map.is_empty()
 }
 
 pub type ApiResult<T> = Result<T, ApiError>;
@@ -213,8 +218,8 @@ impl ApiError {
             provider_kind: None,
             retry_after_secs: None,
             key: None,
-            params: Map::new(),
-            about: Map::new(),
+            params: Box::default(),
+            about: Box::default(),
         }
     }
 
