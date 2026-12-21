@@ -129,7 +129,7 @@ export function useChords(go: (path: string) => void): void {
  * combinations (a test reads AppShell to keep them in step). "?" is registered as Shift+?.
  */
 export const SHORTCUT_HELP: readonly { combo: string; description: string }[] = [
-  { combo: "Ctrl+K", description: "Open the command palette" },
+  { combo: "Ctrl+K", description: "Quick search" },
   { combo: "Ctrl+/", description: "Show keyboard shortcuts" },
   { combo: "?", description: "Show keyboard shortcuts (outside text fields)" },
   { combo: "Ctrl+N", description: "New conversation" },
