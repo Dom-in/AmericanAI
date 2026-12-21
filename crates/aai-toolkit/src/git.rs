@@ -49,7 +49,7 @@ impl GitTools {
             // A repository's first start point is read from its host.
             worktrees: worktrees.with_hosts(std::sync::Arc::new(service.clone())),
             service,
-            commit_email_domain: "employees.americanai.invalid".to_string(),
+            commit_email_domain: aai_git::EMPLOYEE_EMAIL_DOMAIN.to_string(),
         }
     }
 }
@@ -126,18 +126,14 @@ impl GitShared {
         }
     }
 
-    /// A repository connected to the run task's project, with a local clone.
+    /// A repository the run's task may work in, with a local clone (the
+    /// same rule as for external agents).
     async fn repo(&self, run: &RunInfo, args: &Value) -> Result<ConnectedRepo, ToolError> {
         let task = run.require_task()?;
-        let project = task.project.ok_or_else(|| {
-            ToolError::PolicyDenied(
-                "this run's task belongs to no project, and git tools only work on repositories connected to the task's project".into(),
-            )
-        })?;
         let repos: Vec<ConnectedRepo> = self
             .git
             .service
-            .list_project_repositories(project)
+            .repositories_for_work(run.company, task.project)
             .await
             .map_err(git_error)?
             .into_iter()
@@ -152,19 +148,19 @@ impl GitShared {
                         || r.id.to_string() == name
                 })
                 .ok_or_else(|| ToolError::NotFound {
-                    entity: "repository connected to this task's project",
+                    entity: "repository of this task's project or company",
                     id: name.to_string(),
                 }),
             None => {
                 let mut repos = repos;
                 match repos.len() {
                     0 => Err(ToolError::Execution(
-                        "no repository with a local clone is connected to this task's project"
+                        "no repository with a local clone belongs to this task's project or company"
                             .into(),
                     )),
                     1 => Ok(repos.remove(0)),
                     _ => Err(ToolError::InvalidArguments(format!(
-                        "this project has several repositories; pass repository as one of: {}",
+                        "this task can use several repositories; pass repository as one of: {}",
                         repos
                             .iter()
                             .map(ConnectedRepo::full_name)
@@ -210,6 +206,10 @@ impl GitShared {
         })
     }
 
+    async fn work_branch(&self, repo: &ConnectedRepo) -> Result<String, ToolError> {
+        self.git.service.work_branch(repo).await.map_err(git_error)
+    }
+
     fn repo_at(&self, w: &ManagedWorktree) -> Repo {
         self.git.worktrees.repo(w)
     }
@@ -252,7 +252,7 @@ fn location(ctx: &ToolContext, w: &ManagedWorktree) -> String {
 
 fn repo_schema(extra: Value) -> Value {
     let mut props = json!({
-        "repository": {"type": "string", "maxLength": 200, "description": "owner/name of the repository; needed only when the project has several."}
+        "repository": {"type": "string", "maxLength": 200, "description": "owner/name of the repository; needed only when the task can use several."}
     });
     if let (Some(p), Some(e)) = (props.as_object_mut(), extra.as_object()) {
         for (k, v) in e {
@@ -317,11 +317,12 @@ impl Tool for GitStatus {
         let run = self.s.org.run(ctx).await?;
         let repo = self.s.repo(&run, &args).await?;
         let Some(w) = self.s.worktree(&run, &repo).await? else {
+            let work = self.s.work_branch(&repo).await?;
             return Ok(ToolOutput::text(format!(
-                "Repository {} (default branch {}, pull request mode {}). You have no worktree for this task yet: \
+                "Repository {} (work branch {}, pull request mode {}). You have no worktree for this task yet: \
                  call git_branch with action=start to create one.",
                 repo.full_name(),
-                repo.default_branch,
+                work,
                 repo.pr_mode.as_str()
             ))
             .with_data(json!({"repository": repo.full_name(), "worktree": null})));
@@ -496,7 +497,7 @@ impl GitLog {
             "git.log",
             "Git log",
             "List recent commits, newest first. scope branch (default) shows the commits on your task branch since it \
-             was started; history shows the latest commits reachable from your branch (or from the default branch when \
+             was started; history shows the latest commits reachable from your branch (or from the work branch when \
              you have no worktree yet).",
             repo_schema(json!({
                 "scope": {"type": "string", "enum": ["branch", "history"]},
@@ -539,7 +540,7 @@ impl Tool for GitLog {
                     .open(local)
                     .await
                     .map_err(git_error)?;
-                (git, repo.default_branch.clone())
+                (git, self.s.work_branch(&repo).await?)
             }
         };
         let commits = git.log(&range, max).await.map_err(git_error)?;
@@ -603,9 +604,10 @@ impl GitBranch {
         own: &ManagedWorktree,
         name: &str,
     ) -> Result<(), ToolError> {
-        if name == repo.default_branch || repo.policy.is_protected(name) {
+        let work = self.s.work_branch(repo).await?;
+        if name == work || name == repo.default_branch || repo.policy.is_protected(name) {
             return Err(ToolError::PolicyDenied(format!(
-                "branch {name:?} is the default or a protected branch; work on a task branch and open a pull request"
+                "branch {name:?} is the work branch, the default branch or a protected one; work on a task branch and open a pull request"
             )));
         }
         let others = self
@@ -662,9 +664,11 @@ impl Tool for GitBranch {
                 Some(n) => n,
                 None => repo.templates.branch_name(&vars).map_err(git_error)?,
             };
-            if branch == repo.default_branch || repo.policy.is_protected(&branch) {
+            let work = self.s.work_branch(&repo).await?;
+            if branch == work || branch == repo.default_branch || repo.policy.is_protected(&branch)
+            {
                 return Err(ToolError::PolicyDenied(format!(
-                    "branch {branch:?} is the default or a protected branch"
+                    "branch {branch:?} is the work branch, the default branch or a protected one"
                 )));
             }
             let local = repo
@@ -678,7 +682,7 @@ impl Tool for GitBranch {
                 .create(NewWorktree {
                     repo_root: local,
                     repository_id: Some(repo.id),
-                    base_ref: repo.default_branch.clone(),
+                    base_ref: work,
                     vars,
                     branch: Some(branch),
                 })
@@ -909,7 +913,7 @@ impl GitOpenPullRequest {
             with_required(
                 repo_schema(json!({
                     "summary": {"type": "string", "minLength": 10, "maxLength": 8000, "description": "What changed and why, how it was tested."},
-                    "base": {"type": "string", "maxLength": 120, "description": "Target branch (default: the repository's default branch)."},
+                    "base": {"type": "string", "maxLength": 120, "description": "Target branch (default: the branch the owner chose to work on)."},
                     "draft": {"type": "boolean"},
                     "labels": {"type": "array", "maxItems": 10, "items": {"type": "string", "minLength": 1, "maxLength": 50}}
                 })),

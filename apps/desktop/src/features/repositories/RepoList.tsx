@@ -2,8 +2,9 @@
 import { Badge, Status, cx } from "@/components/ui";
 import { formatDateTime, formatRelative } from "@/lib/format";
 import { Checkbox } from "./common";
+import { FinishLine } from "./FinishChoice";
 import { keepUpToDateBlocked, selectionPatch, syncHealth } from "./logic";
-import type { RepoSyncSettings, RepoSyncView, RepositoriesApi, SettingsPatch } from "./types";
+import type { FinishChoice, RepoSyncSettings, RepoSyncView, RepositoriesApi, SettingsPatch } from "./types";
 import { WorkBranchPicker } from "./WorkBranchPicker";
 import { plural, useT } from "@/lib/i18n";
 
@@ -11,6 +12,8 @@ export interface RepoListProps {
   api: RepositoriesApi;
   repos: readonly RepoSyncView[];
   employees: ReadonlyMap<string, string>;
+  /** What happens with finished work, by repository. */
+  choices: readonly FinishChoice[];
   selectedId: string | null;
   /** Rows with a settings change in flight. */
   busy: ReadonlySet<string>;
@@ -19,7 +22,7 @@ export interface RepoListProps {
   onChanged: (repositoryId: string, after: RepoSyncSettings) => void;
 }
 
-export function RepoList({ api, repos, employees, selectedId, busy, onOpen, onPatch, onChanged }: RepoListProps) {
+export function RepoList({ api, repos, employees, choices, selectedId, busy, onOpen, onPatch, onChanged }: RepoListProps) {
   const t = useT();
   return (
     <div className="table-wrap">
@@ -44,7 +47,7 @@ export function RepoList({ api, repos, employees, selectedId, busy, onOpen, onPa
                     {r.full_name}
                   </button>
                   <div className="rp-sub">
-                    <Status tone={health.tone}>{health.label}</Status>
+                    {r.company_id ? <Status tone={health.tone}>{health.label}</Status> : <Status tone="warn">{t("repositories.company.question")}</Status>}
                     {r.pending_conflicts > 0 && (
                       <Badge tone="warn" title={t("repositories.list.conflictsTitle")}>
                         {plural("repositories.list.nConflicts", r.pending_conflicts)}
@@ -68,6 +71,7 @@ export function RepoList({ api, repos, employees, selectedId, busy, onOpen, onPa
                 </td>
                 <td>
                   <Checkbox checked={r.settings.selected_for_agents} disabled={rowBusy} label={t("repositories.list.selectedFor", { name: r.full_name })} hideLabel onChange={(on) => onPatch(r, selectionPatch(on, r))} />
+                  <FinishLine choice={choices.find((c) => c.repository_id === r.repository_id)} />
                 </td>
                 <td>
                   <WorkBranchPicker api={api} view={r} employees={employees} disabled={rowBusy} label={t("repositories.list.workBranchOf", { name: r.full_name })} onChanged={(after) => onChanged(r.repository_id, after)} />

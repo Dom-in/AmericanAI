@@ -155,6 +155,7 @@ impl ExtAgents {
                     employee: input.employee,
                     launch_ref: input.launch_ref,
                     repository: input.repository,
+                    own_folder: input.own_folder,
                 },
                 spec_id: input.spec_id,
                 worktree: input.worktree,

@@ -1,24 +1,23 @@
 //! The workforce's [`ExternalWork`] over the app: the tasks of an employee
-//! staffed on an external agent CLI run through that CLI in a worktree of
-//! the task's repository, behind the runner's launch gate.
+//! staffed on an external agent CLI run through that CLI in a work folder of
+//! the task (`place`), behind the runner's launch gate.
 //!
 //! Bound to the [`AppCore`] once it is built (the dispatcher is created
 //! before it). What the CLI says is untrusted: only its fenced summary
-//! reaches the task, and its changes stay uncommitted for review.
+//! reaches the task. What becomes of its changes is [`publish`]'s.
 
 use super::ExtRunInput;
+use super::place::WorkPlace;
+use super::publish::{self, Finished};
 use super::staffing::staffed_on;
 use super::usage::{observed, reported_reset, waiting_for_reset};
 use crate::AppCore;
 use aai_core::id::EmployeeId;
 use aai_core::{CoreError, CoreResult};
-use aai_extagent::{ApprovalState, ExternalRunReport, RunOutcome, Worktree};
-use aai_git::pr::TemplateVars;
-use aai_git::worktree::{NewWorktree, WorktreeStatus};
-use aai_git::{GitCli, ManagedWorktree};
-use aai_runtime::Run;
+use aai_extagent::{ApprovalState, ExternalRunReport, RunOutcome};
+use aai_runtime::{Run, StopCause};
 use aai_tasks::Task;
-use aai_workforce::{CompanyGit, ExternalOutcome, ExternalWork};
+use aai_workforce::{ExternalOutcome, ExternalWork};
 use async_trait::async_trait;
 use chrono::Utc;
 use std::sync::{Arc, OnceLock};
@@ -42,42 +41,11 @@ impl ExtWork {
     }
 }
 
-/// The task's own worktree, or a new one from the repository's default branch.
-async fn worktree_for(
-    company_git: &CompanyGit,
-    task: &Task,
-    run: &Run,
-    repo: &aai_git::ConnectedRepo,
-    root: &std::path::Path,
-) -> CoreResult<ManagedWorktree> {
-    let manager = company_git.worktrees(task.company)?;
-    if let Some(w) = manager
-        .list(root)
-        .await?
-        .into_iter()
-        .find(|w| w.task_id == Some(task.id) && w.status == WorktreeStatus::Active)
-    {
-        return Ok(w);
-    }
-    Ok(manager
-        .create(NewWorktree {
-            repo_root: root.to_path_buf(),
-            repository_id: Some(repo.id),
-            base_ref: repo.default_branch.clone(),
-            vars: TemplateVars {
-                task_id: Some(task.id),
-                title: task.title.clone(),
-                employee: run.state.identity.name.clone(),
-                employee_id: Some(run.employee_id),
-                issue_number: None,
-                summary: String::new(),
-            },
-            branch: None,
-        })
-        .await?)
-}
-
-fn finished(report: &ExternalRunReport, wt: &ManagedWorktree) -> ExternalOutcome {
+fn finished(
+    report: &ExternalRunReport,
+    place: &WorkPlace,
+    published: Option<String>,
+) -> ExternalOutcome {
     if let Some(h) = &report.handover {
         return ExternalOutcome::Later {
             reason: h.message.clone(),
@@ -86,12 +54,8 @@ fn finished(report: &ExternalRunReport, wt: &ManagedWorktree) -> ExternalOutcome
     }
     let success = report.succeeded();
     let mut summary = report.fenced_summary.clone();
-    summary.push_str(&format!(
-        "\n\nWorktree {} (branch {}): {} changed file(s), uncommitted.",
-        wt.path.display(),
-        wt.branch,
-        report.change_set.files.len()
-    ));
+    summary.push_str("\n\n");
+    summary.push_str(&place.changes_note(report.change_set.files.len(), published.as_deref()));
     if !success {
         summary.push_str(&match (report.timed_out, report.exit_code) {
             (true, _) => " The run timed out.".to_string(),
@@ -145,23 +109,10 @@ impl ExternalWork for ExtWork {
                 retry_at: Some(at),
             });
         }
-        let repo = match core.task_repo(task).await? {
-            Ok(r) => r,
-            Err(reason) => return Ok(ExternalOutcome::Denied { reason }),
+        let place = match core.work_place(task, run).await? {
+            Ok(p) => p,
+            Err(outcome) => return Ok(outcome),
         };
-        let Some(root) = repo.local_path.clone() else {
-            return Ok(ExternalOutcome::Denied {
-                reason: "the repository has no local clone".into(),
-            });
-        };
-        let company_git = CompanyGit::new(
-            core.db.clone(),
-            core.git.clone(),
-            GitCli::new(),
-            core.workspaces_dir(),
-        );
-        let wt = worktree_for(&company_git, task, run, &repo, &root).await?;
-        let worktree = Worktree::open(&wt.path, &company_git.worktree_root(task.company)?)?;
         // What the task is for, as the engine's employees are told (`GoalPreparer`).
         let goal = match core
             .goal_store()
@@ -175,7 +126,7 @@ impl ExternalWork for ExtWork {
             }
         };
         let permissions = core
-            .ext_run_permissions(run, task.company, agent, &wt.path)
+            .ext_run_permissions(run, task.company, agent, &place.worktree.path)
             .await?;
         let outcome = core
             .ext_agents
@@ -184,16 +135,17 @@ impl ExternalWork for ExtWork {
                     company: task.company,
                     employee: run.employee_id,
                     launch_ref: task.id.to_string(),
-                    repository: repo.id.to_string(),
+                    repository: place.repository_ref(),
+                    own_folder: place.own.clone(),
                     spec_id: agent.to_string(),
-                    worktree,
-                    prompt: format!("{}\n\n{goal}", run.objective)
+                    worktree: place.open()?,
+                    prompt: format!("{}{}\n\n{goal}", run.objective, place.briefing())
                         .trim_end()
                         .to_string(),
                     // The commit the branch started from: what the CLI's
                     // repository-config check compares against.
-                    base_ref: Some(wt.base_commit.clone()),
-                    permissions: Some(permissions),
+                    base_ref: Some(place.worktree.base_commit.clone()),
+                    permissions: Some(permissions.clone()),
                 },
                 core.is_stopped(),
             )
@@ -201,7 +153,27 @@ impl ExternalWork for ExtWork {
         Ok(match outcome {
             RunOutcome::Finished(report) => {
                 record_trace(core, run, agent, &report).await;
-                finished(&report, &wt)
+                let published = match &place.repository {
+                    Some(repo) => {
+                        publish::after_run(
+                            core,
+                            Finished {
+                                task,
+                                run,
+                                repo,
+                                worktree: &place.worktree,
+                                report: &report,
+                                permissions,
+                            },
+                        )
+                        .await
+                    }
+                    None => {
+                        core.record_own_results(run, &place.worktree).await;
+                        None
+                    }
+                };
+                finished(&report, &place, published)
             }
             RunOutcome::NeedsApproval { request } => ExternalOutcome::NeedsApproval {
                 reason: format!(
@@ -210,6 +182,10 @@ impl ExternalWork for ExtWork {
                 ),
             },
             RunOutcome::Denied { reason } => ExternalOutcome::Denied { reason },
+            RunOutcome::AgentFiles { files } => ExternalOutcome::NoWorkPlace {
+                reason: format!("an earlier run left agent settings: {}", files.join(", ")),
+                cause: StopCause::AgentFiles,
+            },
             RunOutcome::OverBudget {
                 reason,
                 resumes_at,

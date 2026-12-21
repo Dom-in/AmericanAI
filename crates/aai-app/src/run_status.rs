@@ -79,6 +79,17 @@ pub enum RunReason {
     /// An external agent did not start: a token limit applies and it has
     /// no documented way to hold a run to a number of tokens.
     NoRunLimit,
+    /// An external agent did not start: the owner has not chosen which
+    /// company works in the connected repository.
+    RepositoryCompany,
+    /// It did not start: several repositories could hold the work.
+    ChooseRepository,
+    /// It did not start: the repository is not on this computer.
+    DownloadRepository,
+    /// It did not start: its folder holds agent settings nobody checked.
+    AgentFiles,
+    /// It did not start: git is not installed.
+    GitMissing,
     /// No AI was called: a token limit applies, and the account cannot be
     /// held to a number of output tokens (a ChatGPT plan).
     NoTokenLimitSent,
@@ -189,6 +200,11 @@ pub(crate) fn reason_of(run: &Run) -> (RunPhase, RunReason) {
                 Some(StopCause::LoopBreaker) => RunReason::LoopBreaker,
                 Some(StopCause::LaunchRefused) => RunReason::LaunchRefused,
                 Some(StopCause::NoRunLimit) => RunReason::NoRunLimit,
+                Some(StopCause::RepositoryCompany) => RunReason::RepositoryCompany,
+                Some(StopCause::ChooseRepository) => RunReason::ChooseRepository,
+                Some(StopCause::DownloadRepository) => RunReason::DownloadRepository,
+                Some(StopCause::AgentFiles) => RunReason::AgentFiles,
+                Some(StopCause::GitMissing) => RunReason::GitMissing,
                 _ => RunReason::Blocker,
             },
         ),
@@ -242,6 +258,7 @@ fn shows_detail(reason: RunReason) -> bool {
     matches!(
         reason,
         RunReason::ModelLimit
+            | RunReason::AgentFiles
             | RunReason::NoModel
             | RunReason::ModelSignIn
             | RunReason::ModelError

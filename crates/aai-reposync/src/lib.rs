@@ -62,4 +62,5 @@ pub use outcome::{
 pub use probe::{BaseProbe, FetchProbe, ProbeError};
 pub use scheduler::{CheckResult, TickReport};
 pub use service::{RepoSync, RepoSyncConfig};
+pub use settings::SettingsReader;
 pub use task_sink::TaskServiceRebaseTasks;

@@ -676,6 +676,57 @@ impl Repo {
         Ok(())
     }
 
+    /// Take paths out of version control, keeping the files on disk
+    /// (`git rm --cached`). Paths git does not know are ignored.
+    pub async fn forget<P: AsRef<Path>>(&self, paths: &[P]) -> GitResult<()> {
+        if paths.is_empty() {
+            return Ok(());
+        }
+        let mut cmd = self.cmd(["rm", "--cached", "--force", "--quiet", "--ignore-unmatch"]);
+        cmd = cmd.arg("--");
+        for p in paths {
+            // Literal: a file name may hold `*` or `[`.
+            let mut spec = std::ffi::OsString::from(":(literal)");
+            spec.push(p.as_ref());
+            cmd = cmd.arg(spec);
+        }
+        self.cli.run(cmd).await?;
+        Ok(())
+    }
+
+    /// Point the current branch and the index at `commit` and leave every
+    /// file on disk as it is (`git reset --mixed`).
+    pub async fn reset_to(&self, commit: &str) -> GitResult<()> {
+        check_ref(commit, "revision")?;
+        self.git(["reset", "--mixed", "--quiet", commit, "--"])
+            .await?;
+        Ok(())
+    }
+
+    /// The bytes of a file as git stored them ([`TreeEntry::id`]), without
+    /// filters or line-ending changes. More than `max` bytes is an error.
+    pub async fn blob(&self, id: &str, max: usize) -> GitResult<Vec<u8>> {
+        check_ref(id, "object")?;
+        let out = self
+            .cli
+            .run(self.cmd(["cat-file", "blob", id]).max_stdout(max))
+            .await?;
+        if out.truncated {
+            return Err(GitError::invalid(format!(
+                "a file is larger than {max} bytes"
+            )));
+        }
+        Ok(out.stdout)
+    }
+
+    /// Move the current branch to `commit`, leaving the index and the files
+    /// as they are (`git reset --soft`).
+    pub async fn soft_reset(&self, commit: &str) -> GitResult<()> {
+        check_ref(commit, "revision")?;
+        self.git(["reset", "--quiet", "--soft", commit]).await?;
+        Ok(())
+    }
+
     /// Commit what is staged, authored and committed by `identity`. Returns the commit id.
     pub async fn commit(&self, message: &str, identity: &Identity) -> GitResult<String> {
         identity.validate()?;
@@ -716,6 +767,15 @@ impl Repo {
         refuse_ssh_remote(url)?;
         self.git(["remote", "add", name, url]).await?;
         Ok(())
+    }
+
+    /// Every address a push to `name` goes to, as git resolves them.
+    pub async fn push_urls(&self, name: &str) -> GitResult<Vec<String>> {
+        check_ref(name, "remote")?;
+        let out = self
+            .git(["remote", "get-url", "--push", "--all", name])
+            .await?;
+        Ok(out.trim().lines().map(str::to_string).collect())
     }
 
     pub async fn remote_url(&self, name: &str) -> GitResult<Option<String>> {

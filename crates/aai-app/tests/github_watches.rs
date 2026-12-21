@@ -115,6 +115,7 @@ fn repository(account: GitAccountId, name: &str, project: Option<ProjectId>) -> 
     ConnectedRepo {
         id: RepositoryId::new(),
         account_id: Some(account),
+        company_id: None,
         project_id: project,
         owner: "acme".into(),
         name: name.into(),
