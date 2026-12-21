@@ -36,7 +36,7 @@ use crate::fsutil::{
     sync_dir, write_atomic,
 };
 use crate::layout::{absolute, is_within};
-use crate::marker_key::{MarkerKey, SignedMarker};
+use crate::marker_key::{MarkerKey, Signed, SignedMarker};
 use crate::paths::INTERNAL_DIR_NAMES;
 use crate::secrets::SecretReference;
 
@@ -174,7 +174,7 @@ pub fn read_pending(db_path: &Path, key: &MarkerKey) -> BackupResult<Option<Pend
         |what: String| BackupError::StagedRestoreUnusable(format!("{} {what}", path.display()));
     let sealed: SignedMarker = serde_json::from_slice(&bytes)
         .map_err(|e| unusable(format!("is not a signed restore marker: {e}")))?;
-    let payload = sealed.open(key).ok_or_else(|| {
+    let payload = sealed.open(key, Signed::RestoreMarker).ok_or_else(|| {
         unusable(
             "has an invalid signature: it was not written by this installation or was changed"
                 .into(),
@@ -196,7 +196,7 @@ pub(crate) fn write_pending(
     key: &MarkerKey,
     marker: &PendingRestore,
 ) -> BackupResult<()> {
-    let sealed = SignedMarker::seal(key, serde_json::to_string(marker)?);
+    let sealed = SignedMarker::seal(key, Signed::RestoreMarker, serde_json::to_string(marker)?);
     write_atomic(
         &pending_marker_path(db_path),
         &serde_json::to_vec_pretty(&sealed)?,
@@ -341,7 +341,7 @@ pub fn undo_unexpected_swap(
         finished: true,
         at: aai_core::now(),
     };
-    let sealed = SignedMarker::seal(key, serde_json::to_string(&record)?);
+    let sealed = SignedMarker::seal(key, Signed::UndoFinished, serde_json::to_string(&record)?);
     write_atomic(
         &db_path.with_file_name(format!(
             "{UNDO_RECORD_PREFIX}{}.json",
@@ -357,8 +357,9 @@ pub fn undo_unexpected_swap(
     })
 }
 
-/// What the record of a finished undo says, signed like a marker but never
-/// readable as one (and a marker never as this).
+/// What the record of a finished undo says, signed with the marker key in
+/// its own domain ([`Signed::UndoFinished`]), so it never verifies as a
+/// marker (and a marker never as this), whatever the JSON shapes.
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct UndoFinished {
@@ -387,7 +388,7 @@ pub fn undone_swap_recorded(db_path: &Path, key: &MarkerKey, restore_id: &str) -
                 .ok()
                 .and_then(|b| serde_json::from_slice::<SignedMarker>(&b).ok())
                 .and_then(|s| {
-                    s.open(key)
+                    s.open(key, Signed::UndoFinished)
                         .and_then(|p| serde_json::from_str::<UndoFinished>(p).ok())
                 })
                 .is_some_and(|r| {

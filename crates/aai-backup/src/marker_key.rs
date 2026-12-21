@@ -20,6 +20,9 @@ use crate::fsutil::hex;
 
 /// Domain separation: a MAC made for anything else never verifies as a marker MAC.
 const MARKER_DOMAIN: &[u8] = b"aai-restore-marker-v1\0";
+/// The record of a finished undo has its own domain, so it never verifies as
+/// a marker, nor a marker as it, whatever their JSON shapes.
+const UNDO_FINISHED_DOMAIN: &[u8] = b"aai-restore-undo-finished-v1\0";
 const KEY_DOMAIN: &[u8] = b"aai-restore-marker-key-v1\0";
 const BLOCK: usize = 64;
 /// Shortest secret accepted for deriving a [`MarkerKey`].
@@ -51,13 +54,13 @@ impl MarkerKey {
         Ok(Self(key))
     }
 
-    pub(crate) fn mac_hex(&self, payload: &[u8]) -> String {
-        hex(&hmac_sha256(&self.0, &[MARKER_DOMAIN, payload]))
+    fn mac_hex(&self, kind: Signed, payload: &[u8]) -> String {
+        hex(&hmac_sha256(&self.0, &[kind.domain(), payload]))
     }
 
-    /// Constant-time comparison of `mac` with the MAC of `payload`.
-    pub(crate) fn verify(&self, payload: &[u8], mac: &str) -> bool {
-        let expected = self.mac_hex(payload);
+    /// Constant-time comparison of `mac` with the MAC of `payload` as `kind`.
+    fn verify(&self, kind: Signed, payload: &[u8], mac: &str) -> bool {
+        let expected = self.mac_hex(kind, payload);
         let (a, b) = (expected.as_bytes(), mac.as_bytes());
         a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
     }
@@ -66,6 +69,25 @@ impl MarkerKey {
 impl fmt::Debug for MarkerKey {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("MarkerKey(..)")
+    }
+}
+
+/// What a signed file is. Each kind is signed in its own domain, and a file
+/// opens only as the kind it was sealed as.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Signed {
+    /// `restore-pending.json`.
+    RestoreMarker,
+    /// The record that an undo of an unexpected swap finished.
+    UndoFinished,
+}
+
+impl Signed {
+    fn domain(self) -> &'static [u8] {
+        match self {
+            Self::RestoreMarker => MARKER_DOMAIN,
+            Self::UndoFinished => UNDO_FINISHED_DOMAIN,
+        }
     }
 }
 
@@ -78,14 +100,14 @@ pub(crate) struct SignedMarker {
 }
 
 impl SignedMarker {
-    pub(crate) fn seal(key: &MarkerKey, payload: String) -> Self {
-        let mac = key.mac_hex(payload.as_bytes());
+    pub(crate) fn seal(key: &MarkerKey, kind: Signed, payload: String) -> Self {
+        let mac = key.mac_hex(kind, payload.as_bytes());
         Self { payload, mac }
     }
 
-    /// The payload, if the MAC verifies.
-    pub(crate) fn open(&self, key: &MarkerKey) -> Option<&str> {
-        key.verify(self.payload.as_bytes(), &self.mac)
+    /// The payload, if the MAC verifies for `kind`.
+    pub(crate) fn open(&self, key: &MarkerKey, kind: Signed) -> Option<&str> {
+        key.verify(kind, self.payload.as_bytes(), &self.mac)
             .then_some(self.payload.as_str())
     }
 }
@@ -144,19 +166,39 @@ mod tests {
     fn sealed_marker_opens_only_with_its_key_and_bytes() {
         let key = MarkerKey::derive(b"0123456789abcdef-secret").unwrap();
         let other = MarkerKey::derive(b"another secret of enough length").unwrap();
-        let sealed = SignedMarker::seal(&key, "{\"a\":1}".into());
-        assert_eq!(sealed.open(&key), Some("{\"a\":1}"));
-        assert_eq!(sealed.open(&other), None);
+        let sealed = SignedMarker::seal(&key, Signed::RestoreMarker, "{\"a\":1}".into());
+        assert_eq!(sealed.open(&key, Signed::RestoreMarker), Some("{\"a\":1}"));
+        assert_eq!(sealed.open(&other, Signed::RestoreMarker), None);
         let tampered = SignedMarker {
             payload: "{\"a\":2}".into(),
             mac: sealed.mac.clone(),
         };
-        assert_eq!(tampered.open(&key), None);
+        assert_eq!(tampered.open(&key, Signed::RestoreMarker), None);
         let truncated = SignedMarker {
             payload: sealed.payload.clone(),
             mac: sealed.mac[..10].into(),
         };
-        assert_eq!(truncated.open(&key), None);
+        assert_eq!(truncated.open(&key, Signed::RestoreMarker), None);
+    }
+
+    /// S112: each kind has its own MAC domain, so the same bytes sealed as
+    /// one kind never open as the other.
+    #[test]
+    fn a_kind_opens_only_as_itself() {
+        let key = MarkerKey::derive(b"0123456789abcdef-secret").unwrap();
+        let payload = "{\"restore_id\":\"r1\"}";
+        for (sealed_as, other) in [
+            (Signed::RestoreMarker, Signed::UndoFinished),
+            (Signed::UndoFinished, Signed::RestoreMarker),
+        ] {
+            let sealed = SignedMarker::seal(&key, sealed_as, payload.into());
+            assert_eq!(sealed.open(&key, sealed_as), Some(payload));
+            assert_eq!(
+                sealed.open(&key, other),
+                None,
+                "{sealed_as:?} opened as {other:?}"
+            );
+        }
     }
 
     #[test]
