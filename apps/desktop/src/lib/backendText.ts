@@ -69,6 +69,16 @@ const RULES: Rule[] = [
   [/^Work resumed after emergency stop$/, () => ({ key: "stop.resumed", detail: false })],
   // aai-app emergency_stop.rs: the resume event's own line
   [/^Emergency stop released$/, () => ({ key: "stop.released", detail: false })],
+  // aai-app dev_workspaces.rs, aai-git worktree.rs: a task's work folder
+  [/^an employee is working on this task; stop the work first$/, () => ({ key: "folder.working", detail: false })],
+  [/^something is running in this folder; stop it first$/, () => ({ key: "folder.running", detail: false })],
+  [/^the emergency stop is on; nothing is deleted until you release it$/, () => ({ key: "folder.stopped", detail: false })],
+  [/^the folder changed since you looked at it, so nothing was deleted\b/, () => ({ key: "folder.changed", detail: false })],
+  [/^this folder holds commits that are on no branch \(([^)]+)\)/, (m) => ({ key: "folder.looseCommits", params: { commit: m[1] ?? "" }, detail: false })],
+  [/^the workspace's folder is no longer on this computer$/, () => ({ key: "folder.gone", detail: false })],
+  [/ was replaced by a link to another place, so the app does not touch it$/, () => ({ key: "folder.link", detail: true })],
+  [/^a program still uses this folder, so nothing was deleted\b/, () => ({ key: "folder.inUse", detail: true })],
+  [/^some files of the folder could not be deleted\b/, () => ({ key: "folder.leftOver", detail: true })],
   // aai-comms notification/mapping.rs: titles, "<title>" or "<title>: <name>"
   ...(
     [

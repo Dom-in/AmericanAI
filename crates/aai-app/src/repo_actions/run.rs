@@ -17,7 +17,7 @@ use aai_tools::{CancellationToken, ToolError};
 use serde_json::json;
 use std::collections::BTreeSet;
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 use uuid::Uuid;
 
@@ -60,6 +60,18 @@ impl LiveRuns {
     /// Emergency stop: every action run ends, servers too.
     pub fn stop_all(&self) {
         self.lock().values().for_each(|l| l.cancel.cancel());
+    }
+
+    /// The runs in progress in `folder`.
+    pub(crate) fn in_folder(&self, folder: &Path) -> Vec<Uuid> {
+        let runs = self.lock();
+        let mut ids: Vec<Uuid> = runs
+            .iter()
+            .filter(|(_, l)| l.folder == folder)
+            .map(|(id, _)| *id)
+            .collect();
+        ids.sort();
+        ids
     }
 
     pub(crate) fn any(&self) -> bool {

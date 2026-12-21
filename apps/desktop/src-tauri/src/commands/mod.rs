@@ -58,6 +58,7 @@ pub mod budget;
 pub mod bundle;
 pub mod checkup;
 pub mod ci_watch;
+pub mod dev_workspaces;
 pub mod digest;
 pub mod ext_agents;
 pub mod git;

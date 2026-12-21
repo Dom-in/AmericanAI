@@ -193,8 +193,8 @@ export const NAV_AREAS: readonly NavArea[] = [
 
   { id: "repositories", path: "/repositories", label: "Repositories", icon: GitBranch, hub: "work", status: "live", phase: 4, needs: "code",
     description: "Connect source repositories so employees can read code, work on branches and propose changes for review.", keywords: "git source code" },
-  { id: "development", path: "/development", label: "Development", icon: Code2, hub: "later", status: "planned", phase: 4,
-    description: "Sandboxed development workspaces where employees edit, build and run code under your approval policy." },
+  { id: "development", path: "/development", label: "Development", icon: Code2, hub: "work", status: "live", phase: 4, needs: "code",
+    description: "Every task's own copy of a project: what changed in it, what is running, and the build and run actions you approved.", keywords: "workspaces worktree code changes diff build run branch folder" },
   { id: "testing", path: "/testing", label: "Testing", icon: FlaskConical, hub: "later", status: "planned", phase: 4,
     description: "Test runs started by employees, with results attached to the task as completion evidence.", keywords: "qa" },
 

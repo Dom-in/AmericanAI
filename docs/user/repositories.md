@@ -65,6 +65,26 @@ for example `ai/ada/fix-login-timeout`. You can change it, for example to
 
 Turn it off and employees only work on branches you assign to a task.
 
+## See the work of each task
+
+Every task that changes code gets its own copy of the repository: a **work
+folder** with its own branch. **Development** lists these folders, with the
+employee, the branch, what is running and how many files changed. Open one to:
+
+- see every changed file and what changed in it;
+- run the build, test and server actions you approved, watch their output and
+  stop them;
+- open the folder on your computer;
+- go to the task, the approvals and the pull request;
+- **Clean up**: delete the folder when you no longer need it. The branch and
+  its commits stay. Anything that is in no commit is listed first, and nothing
+  is deleted if the folder changes after you looked. If the task goes on, the
+  folder comes back.
+
+A work folder is not a sandbox. It keeps tasks from overwriting each other,
+but a program that runs there has the same rights as you and can reach your
+other files and the internet.
+
 ## Keep up to date
 
 **Coming soon.** Off by default.
