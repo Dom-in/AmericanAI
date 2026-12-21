@@ -14,6 +14,7 @@ import { NO_FILTER, groupPeople, presenceText, previewText, rowTime, unreadChats
 import { PersonAvatar } from "./PersonAvatar";
 import { Popover } from "./Popover";
 import { closedGroups, useStored } from "./stored";
+import { backendLine } from "@/lib/backendText";
 
 interface Props {
   list: ChatList | undefined;
@@ -252,7 +253,7 @@ function PersonRow({ person: p, active, pinned }: { person: Person; active: bool
             )}
           </span>
           <span className={cx("person-preview truncate", waiting && "tone-warn")}>
-            {waiting ? (p.activity.reason ?? presenceText(p.activity)) : !last && p.activity.presence === "working" ? t("chat.presence.working") : previewText(last)}
+            {waiting ? (p.activity.reason ? backendLine(p.activity.reason) : presenceText(p.activity)) : !last && p.activity.presence === "working" ? t("chat.presence.working") : previewText(last)}
           </span>
         </span>
       </Link>

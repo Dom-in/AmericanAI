@@ -14,6 +14,8 @@ export default {
   "reply.paused": "Wstrzymane.",
   "reply.blocked": "Zablokowane; potrzebna Twoja pomoc.",
   "reply.interrupted": "Przerwane.",
+  "reply.cancelled": "Zadanie tej odpowiedzi zostało anulowane.",
+  "reply.notPosted": "Odpowiedź nie została opublikowana: za dużo wiadomości w krótkim czasie. Jest zapisana w pracy pracownika.",
   "stop.fromApp": "Włączone w aplikacji",
   "stop.fromTray": "Włączone z menu w zasobniku",
   "stop.title": "Zatrzymanie awaryjne jest włączone",

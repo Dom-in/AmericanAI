@@ -14,6 +14,8 @@ export default {
   "reply.paused": "En pause.",
   "reply.blocked": "Bloqué ; il a besoin de votre aide.",
   "reply.interrupted": "Interrompu.",
+  "reply.cancelled": "La tâche de cette réponse a été annulée.",
+  "reply.notPosted": "La réponse n’a pas été publiée : trop de messages en peu de temps. Elle se trouve dans l’exécution.",
   "stop.fromApp": "Activé dans l’application",
   "stop.fromTray": "Activé depuis le menu de la zone de notification",
   "stop.title": "L’arrêt d’urgence est activé",
