@@ -104,8 +104,28 @@ const RULES: Rule[] = [
       ["Agent failed", "notify.agentFailed"],
       ["Agent blocked", "notify.agentBlocked"],
       ["Agent resumed", "notify.agentResumed"],
+      ["Agent switched model", "notify.switched"],
+      ["Account unavailable", "notify.accountDown"],
+      ["Usage limit reached", "notify.accountLimit"],
+      ["Account rate limited", "notify.accountSlow"],
+      ["An agent escalated to you", "notify.asksYou"],
+      ["An agent asked for help", "notify.asksHelp"],
+      ["Automation needs your answer", "notify.automationAsks"],
+      ["Automation still waiting for your answer", "notify.automationWaits"],
+      ["Project completed", "notify.projectDone"],
     ] as const
   ).map(([title, key]): Rule => [new RegExp(`^${title}(?:: ([^\\n]+))?$`), (m) => (m[1] ? { key: "notify.named", params: { title: t(`backend.${key}`), name: taskTitle(m[1]) }, detail: false } : { key, detail: false })]),
+  [/^([^\n]{1,80}) switching model: /, (m) => ({ key: "notify.switching", params: { name: m[1] ?? "" }, detail: true })],
+  [/^([^\n]{1,80}) paused; progress saved$/, (m) => ({ key: "notify.pausedSaved", params: { name: m[1] ?? "" }, detail: false })],
+  [/^([^\n]{1,80}) was interrupted; progress saved$/, (m) => ({ key: "notify.interruptedSaved", params: { name: m[1] ?? "" }, detail: false })],
+  // aai-gateway requests.rs publish_health: the line is written in lower case
+  [/^account "(.+)" is now unavailable$/i, (m) => ({ key: "notify.accountIsDown", params: { name: m[1] ?? "" }, detail: false })],
+  [/^account "(.+)" is now degraded$/i, (m) => ({ key: "notify.accountIsSlow", params: { name: m[1] ?? "" }, detail: false })],
+  // aai-gateway error.rs: why a request to an AI service failed
+  [/^authentication failed: /, () => ({ key: "ai.keyRejected", detail: true })],
+  [/^rate limited(?: \(retry after \d+s\))?$/, () => ({ key: "ai.rateLimited", detail: true })],
+  [/^quota or credit exhausted: /, () => ({ key: "ai.noCredit", detail: true })],
+  [/^network error: /, () => ({ key: "ai.notReached", detail: true })],
   // aai-backup error.rs, seen when a backup is checked or restored
   [/^not an AmericanAI backup archive: | is not a backup file$/, () => ({ key: "backup.notArchive", detail: true })],
   [/^(?:the archive is (?:truncated|corrupt|missing)\b|checksum mismatch for |the archive contains an entry|invalid manifest: |unsafe archive entry |database check failed: |the encrypted archive failed authentication)/, () => ({ key: "backup.damaged", detail: true })],
@@ -122,6 +142,8 @@ const RULES: Rule[] = [
   // aai-comms notification/mapping.rs: a text an employee read tries to give it orders
   [/^A text tried to give orders$/, () => ({ key: "orders.title", detail: false })],
   [/^([^\n]{1,80}?) read something that tries to give AI employees orders \(/, (m) => ({ key: "orders.body", params: { name: m[1] ?? "" }, detail: true })],
+  // aai-runtime run_loop.rs: an agent_resumed summary
+  [/^([^\n:]{1,80}) resumed work: ([^\n]+)/, (m) => ({ key: "notify.resumedTask", params: { name: m[1] ?? "", task: taskTitle(m[2] ?? "") }, detail: true })],
   // aai-workforce: an agent_completed summary, "<name> completed: <task>" (the bell's body)
   [/^([^\n:]{1,80}) completed: ([^\n]+)/, (m) => ({ key: "notify.finished", params: { name: m[1] ?? "", task: taskTitle(m[2] ?? "") }, detail: true })],
 ];
