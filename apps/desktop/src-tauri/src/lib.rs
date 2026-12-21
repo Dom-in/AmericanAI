@@ -14,6 +14,7 @@ mod gate;
 mod lifecycle;
 mod logging;
 mod recovery;
+mod save_dialog;
 mod startup;
 mod state;
 #[cfg(any(feature = "test-profile", test))]
@@ -259,6 +260,7 @@ pub fn run() {
             commands::search::global_search,
             commands::settings::settings_get,
             commands::settings::settings_set,
+            commands::away::home_mark_looked,
             commands::settings::company_safety_settings_get,
             commands::system::emergency_stop_get,
             commands::system::emergency_stop_set,
@@ -622,6 +624,16 @@ pub fn run() {
             commands::project_setup::project_build_settings_set,
             commands::project_setup::project_prereqs_check,
             commands::project_setup::project_preview_rules,
+            commands::repo_actions::repo_actions,
+            commands::repo_actions::repo_action_check,
+            commands::repo_actions::repo_action_approve,
+            commands::repo_actions::repo_action_remove,
+            commands::repo_actions::repo_action_folder_changes,
+            commands::repo_actions::repo_action_start_point_refresh,
+            commands::repo_actions::repo_action_run,
+            commands::repo_actions::repo_action_run_get,
+            commands::repo_actions::repo_action_run_stop,
+            commands::repo_actions::repo_action_use_as_proof,
             commands::prereqs::prereqs_list_missing,
             commands::prereqs::prereqs_request_install,
             commands::prereqs::prereqs_install_status,
@@ -637,6 +649,8 @@ pub fn run() {
             commands::helper_apps::helper_app_open_page,
             commands::budget::budget_caps,
             commands::budget::budget_status,
+            commands::budget::budget_spend_warnings,
+            commands::budget::budget_dismiss_spend_warning,
             commands::budget::budget_set_cap,
             commands::budget::budget_remove_cap,
             commands::budget::budget_set_allow_unpriced,
@@ -648,6 +662,8 @@ pub fn run() {
             commands::spend_check_in::spend_check_in_answer,
             commands::task_cost::task_cost_preview,
             commands::task_cost::task_spend_meter,
+            commands::save_as::save_as_conversation,
+            commands::save_as::save_as_task,
             commands::grants::grants_list,
             commands::grants::grant_allow_for_run,
             commands::grants::grant_create_standing,
@@ -751,6 +767,7 @@ pub fn run() {
             commands::team_chat::team_chat_set_wakes,
             commands::chat_tools::team_chat_pins,
             commands::chat_tools::team_chat_set_pinned,
+            commands::chat_tools::team_chat_set_archived,
             commands::chat_tools::team_chat_mark_unread,
             commands::chat_tools::team_chat_reply,
             commands::bundle::bundle_export,
@@ -792,6 +809,7 @@ pub fn run() {
             commands::discord_bot::discord_bot_add_channel,
             commands::discord_bot::discord_bot_set_details,
             commands::discord_bot::discord_bot_remove_channel,
+            commands::discord_bot::discord_bot_set_approver,
             commands::discord_bot::discord_bot_pause,
             commands::discord_bot::discord_bot_resume,
             commands::discord_bot::discord_bot_disable,
@@ -802,6 +820,8 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         // OS toasts, raised from Rust only (desk_notify.rs).
         .plugin(tauri_plugin_notification::init())
+        // The system save dialog, opened from Rust only (save_dialog.rs); the webview has no dialog permission.
+        .plugin(tauri_plugin_dialog::init())
         .on_window_event(|window, event| match event {
             tauri::WindowEvent::Focused(focused) => {
                 desk_notify::window_focused(window.app_handle(), *focused);

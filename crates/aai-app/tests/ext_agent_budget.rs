@@ -262,3 +262,47 @@ async fn under_a_token_limit_a_cli_without_a_run_limit_does_not_start() {
     }
     assert!(!s.wt.join("hello.txt").exists(), "the CLI never ran");
 }
+
+/// A task that waits for the owner's answer to its spend check-in makes no
+/// unattended model call until the owner says "keep going". A CLI run of that
+/// task is no different, whether or not the company has a spending limit.
+#[tokio::test]
+async fn a_task_waiting_on_its_spend_check_in_starts_no_cli_run() {
+    let s = setup().await;
+    let task = s
+        .core
+        .owner_tasks()
+        .create_task(aai_tasks::NewTask::new(s.company, "Add hello"))
+        .await
+        .unwrap()
+        .id;
+    s.core
+        .budget
+        .set_check_in_amount(s.company, Some(Money::usd_cents(100).unwrap()), &s.owner)
+        .await
+        .unwrap();
+    // The task passed the amount and asked; nobody has answered yet.
+    sqlx::query(
+        "INSERT INTO spend_check_ins
+            (task_id, company_id, amount_micros, spent_micros, unpriced_requests, asked_at)
+         VALUES (?, ?, 1000000, 2000000, 0, ?)",
+    )
+    .bind(task.to_string())
+    .bind(s.company.to_string())
+    .bind(aai_storage::ts(chrono::Utc::now()))
+    .execute(s.core.db.pool())
+    .await
+    .unwrap();
+    let mut input = s.input(s.ada);
+    input.launch_ref = task.to_string();
+    match s.core.ext_agent_run(input).await.unwrap() {
+        RunOutcome::OverBudget {
+            reason, unchecked, ..
+        } => {
+            assert!(!unchecked);
+            assert!(!reason.is_empty());
+        }
+        other => panic!("expected the check-in to hold the run, got {other:?}"),
+    }
+    s.nothing_started().await;
+}

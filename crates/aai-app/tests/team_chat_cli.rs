@@ -316,6 +316,48 @@ async fn an_answer_cut_off_by_closing_the_app_is_held_at_the_next_start() {
     w.core.set_emergency_stop(true).await.unwrap();
 }
 
+/// What each chat answer counts as in the limits: the program it ran on, or
+/// `None` where it never started.
+async fn counted_as(w: &World) -> Vec<Option<String>> {
+    aai_storage::sqlx::query_scalar("SELECT agent_id FROM chat_replies ORDER BY started_at")
+        .fetch_all(w.core.db.pool())
+        .await
+        .unwrap()
+}
+
+/// S140: an answer counts as one use from the moment the program starts, so
+/// one cut off before its report (here: the app closed) is not lost from
+/// the limits. One refused before it started counts as nothing.
+#[tokio::test]
+async fn an_answer_counts_from_its_start_and_one_never_started_does_not() {
+    let w = World::allowed().await;
+    w.hanging().await;
+    assert_eq!(counted_as(&w).await, vec![Some("claude-code".to_string())]);
+    w.core.recover_interrupted_work().await.unwrap();
+    let page = w.page().await;
+    assert_eq!(page.replies[0].state, ReplyState::Stopped);
+    assert!(
+        page.replies[0].usage.is_none(),
+        "no report, nothing to show"
+    );
+    assert_eq!(
+        counted_as(&w).await,
+        vec![Some("claude-code".to_string())],
+        "still one use of unknown size"
+    );
+    w.core.set_emergency_stop(true).await.unwrap();
+
+    // Not allowed yet: held before the program starts.
+    let w = world().await;
+    w.say("hi").await;
+    w.until(held).await;
+    assert!(
+        counted_as(&w).await.iter().all(Option::is_none),
+        "{:?}",
+        counted_as(&w).await
+    );
+}
+
 #[tokio::test]
 async fn a_message_held_while_the_others_are_told_to_wait_stays_held() {
     let w = World::allowed().await;

@@ -264,6 +264,11 @@
   flex: none;
   margin-top: var(--s1);
 }
+/* Quick search, above the areas. */
+.rail-search {
+  flex: none;
+  margin-bottom: var(--s1);
+}
 .rail-foot {
   flex: none;
   margin-top: auto;
@@ -612,7 +617,9 @@
 }
 .palette-foot {
   display: flex;
-  gap: var(--s4);
+  /* Longer languages wrap whole hints onto a second row, never a hint's own words. */
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s4);
   padding: var(--s2) var(--s4);
   border-top: 1px solid var(--border);
   background: var(--bg-raised);
@@ -623,6 +630,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--s1);
+  white-space: nowrap;
 }
 
 /* ---- Planned and no-backend states ---------------------------------------- */

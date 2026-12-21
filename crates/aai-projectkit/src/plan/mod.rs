@@ -8,6 +8,7 @@ mod build;
 mod invoke;
 
 pub use build::{PlanInputs, build_plan};
+pub(crate) use invoke::safe_relative;
 pub use invoke::{BuildEnv, InvocationShape, ShellRunCall};
 
 use crate::error::{KitResult, ProjectKitError};

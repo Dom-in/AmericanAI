@@ -92,3 +92,24 @@ export function cycleIndex(current: number, delta: number, length: number): numb
   if (length <= 0) return 0;
   return (((current + delta) % length) + length) % length;
 }
+
+/** What a key press in the palette's search box does. */
+export type PaletteKeyAction = { kind: "move"; delta: 1 | -1 } | { kind: "run"; index: number | null } | { kind: "scope" } | { kind: "close" } | null;
+
+/**
+ * The palette's keys: arrows move, Enter opens the chosen row, Ctrl+1..9 opens the nth row,
+ * Tab switches the search scope, Esc and Ctrl+K close. Anything else is typing (`null`).
+ * `index` null means the chosen row.
+ */
+export function paletteKey(e: Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "shiftKey" | "altKey">): PaletteKeyAction {
+  const ctrl = e.ctrlKey || e.metaKey;
+  if (e.altKey) return null;
+  if (!ctrl && !e.shiftKey && e.key === "ArrowDown") return { kind: "move", delta: 1 };
+  if (!ctrl && !e.shiftKey && e.key === "ArrowUp") return { kind: "move", delta: -1 };
+  if (!ctrl && !e.shiftKey && e.key === "Enter") return { kind: "run", index: null };
+  if (!ctrl && !e.shiftKey && e.key === "Tab") return { kind: "scope" };
+  if (!ctrl && e.key === "Escape") return { kind: "close" };
+  if (ctrl && !e.shiftKey && e.key.toLowerCase() === "k") return { kind: "close" };
+  if (ctrl && !e.shiftKey && /^[1-9]$/.test(e.key)) return { kind: "run", index: Number(e.key) - 1 };
+  return null;
+}

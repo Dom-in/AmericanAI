@@ -25,6 +25,8 @@ uuid.workspace = true
 reqwest.workspace = true
 # fs.search pattern matching; linear-time engine, so model-supplied patterns cannot cause catastrophic backtracking.
 regex = "1"
+# Compatibility decomposition, so fence tags spelled in fullwidth, mathematical or accented letters are read as plain ones (already in the tree via stringprep).
+unicode-normalization = "0.1"
 # SHA-256 digest of call arguments for the audit log and approval binding (already in the tree via sqlx).
 sha2 = "0.11"
 # CancellationToken carried in ToolContext (already in the tree via reqwest/hyper).
@@ -32,7 +34,7 @@ tokio-util = "0.7"
 
 [target.'cfg(windows)'.dependencies]
 # Job Objects (kill the whole process tree on timeout) and suspended-start process control.
-windows-sys = { version = "0.61", features = [
+windows-sys = { version = "0.101", features = [
     "Win32_Foundation",
     "Win32_Security",
     "Win32_System_JobObjects",

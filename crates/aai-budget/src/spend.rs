@@ -8,8 +8,9 @@
 //!
 //! Launches of an external agent CLI count too (`ext_run_usage`, one row per
 //! launch, belonging to its run's employee and task), and so do chat answers
-//! written by one (`chat_replies` on the `cli` path that ran, belonging to
-//! the employee). Their tokens are what the CLI itself reported, unknown when
+//! written by one (`chat_replies` on the `cli` path from the moment the
+//! program is started, belonging to the employee and to the company the row
+//! names, so it stays in the company's total if the employee is deleted). Their tokens are what the CLI itself reported, unknown when
 //! it reported none. Their cost is
 //! always unknown: the CLI's own dollar figure is a client-side estimate, not
 //! billing data, and is never counted.
@@ -25,16 +26,19 @@ use sqlx::sqlite::SqliteRow;
 use sqlx::{Row, SqliteConnection};
 
 /// Every recorded use of a model: the gateway's requests and external CLI
-/// launches, with the columns the sums read.
+/// launches, with the columns the sums read. `company_id` is set where the
+/// row itself says which company it is for (a chat answer); elsewhere the
+/// company comes from the employee or the task.
 macro_rules! all_usage {
     () => {
-        "(SELECT at, employee_id, task_id, cost_usd, input_tokens, output_tokens, success
+        "(SELECT at, employee_id, task_id, NULL AS company_id, cost_usd, input_tokens,
+                 output_tokens, success
             FROM model_usage
           UNION ALL
-          SELECT x.at, ar.employee_id, ar.task_id, NULL, x.input_tokens, x.output_tokens, 1
+          SELECT x.at, ar.employee_id, ar.task_id, NULL, NULL, x.input_tokens, x.output_tokens, 1
             FROM ext_run_usage x JOIN agent_runs ar ON ar.id = x.run_id
           UNION ALL
-          SELECT COALESCE(c.ended_at, c.started_at), c.employee_id, NULL, NULL,
+          SELECT COALESCE(c.ended_at, c.started_at), c.employee_id, NULL, c.company_id, NULL,
                  c.input_tokens, c.output_tokens, 1
             FROM chat_replies c WHERE c.path = 'cli' AND c.agent_id IS NOT NULL)"
     };
@@ -56,7 +60,8 @@ const COMPANY_USAGE: &str = concat!(
     " u
       LEFT JOIN employees e ON e.id = u.employee_id
       LEFT JOIN tasks t ON t.id = u.task_id
-      WHERE u.at >= ?1 AND u.at < ?2 AND COALESCE(e.company_id, t.company_id) = ?3"
+      WHERE u.at >= ?1 AND u.at < ?2
+        AND COALESCE(u.company_id, e.company_id, t.company_id) = ?3"
 );
 
 const EMPLOYEE_USAGE: &str = concat!(

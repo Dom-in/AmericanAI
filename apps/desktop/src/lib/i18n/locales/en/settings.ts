@@ -78,4 +78,5 @@ export default {
   "accentName.amber": "Amber",
   "accentName.violet": "Violet",
   "accentName.rose": "Rose",
+  allShortcuts: "All shortcuts",
 };

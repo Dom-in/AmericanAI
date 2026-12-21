@@ -58,6 +58,11 @@ pub struct CliChatRequest {
     /// Cancel it to stop the answer; the process tree is killed. The
     /// emergency stop does the same by itself.
     pub cancel: CancellationToken,
+    /// The chat answer (`chat_replies` row) this is for, if any. It is
+    /// marked as one use of the program just before the program is started,
+    /// so an answer that never reports (stopped, crashed, the app closed)
+    /// still counts as one use of unknown size in the limits.
+    pub reply: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -258,6 +263,9 @@ impl AppCore {
             });
         }
 
+        if let Some(reply) = &req.reply {
+            self.chat_reply_launched(reply, &agent).await?;
+        }
         let outcome = self
             .ext_agents
             .chat(

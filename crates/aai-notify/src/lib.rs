@@ -20,7 +20,8 @@
 //!   a reminder toast ([`NotifyPolicy::remind`]). Nothing ever times out
 //!   into an approval or an answer.
 //! - **Critical items** (emergency stop, every account failing to sign in)
-//!   bypass quiet hours only if the owner enabled that.
+//!   bypass quiet hours only if the owner enabled that; so do approvals
+//!   ([`NotifyKind::is_approval`]), under their own switch.
 //! - **Text:** fixed titles; the only untrusted text is the item's title,
 //!   sanitised ([`sanitize_title`]).
 

@@ -2,7 +2,7 @@
 import { listen } from "@tauri-apps/api/event";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { hasBackend, type ModelEntry } from "@/lib/api";
+import { hasBackend } from "@/lib/api";
 import { CHAT_DELTA_EVENT, chatApi, type ChatDelta, type ChatPage, type ChatReply } from "@/lib/api-chat";
 import { chatToolsApi, type ChatQuote } from "@/lib/api-chat-tools";
 import { quotes } from "@/features/chat-tools";
@@ -10,6 +10,7 @@ import { extAgentsApi } from "@/lib/api-ext-agents";
 import { fallbackChainApi } from "@/lib/api-staffing";
 import { queryKeys } from "@/lib/events";
 import { t } from "@/lib/i18n";
+import { modelName } from "@/lib/modelName";
 import { useModels } from "@/lib/queries";
 import { toast } from "@/lib/toast";
 import { joinDraft } from "./replies";
@@ -106,26 +107,20 @@ export function useSendMessage(employeeId: string) {
 /**
  * The model this employee tries first, from their saved fallback chain. `null` while it is not
  * known; "automatic" when no chain is saved and the app picks a model for each request.
+ * `practice`: it is the built-in practice mode, which answers nothing real.
  */
-export function useFirstModel(employeeId: string): { name: string } | "automatic" | null {
+export function useFirstModel(employeeId: string): { name: string; practice: boolean } | "automatic" | null {
   const chain = useQuery({ queryKey: [...queryKeys.staffing, "chain", employeeId], queryFn: () => fallbackChainApi.getChain(employeeId), enabled: hasBackend() });
   const models = useModels();
   if (!chain.data) return null;
   const first = chain.data.chain?.steps.find((s) => s.type === "try");
   if (!first) return "automatic";
   const t = first.target;
-  return { name: modelName(models.data, t.model_id, t.kind === "provider" ? null : t.account_id, t.kind === "provider" ? t.provider : null) };
+  const provider = t.kind === "provider" ? t.provider : models.data?.find((m) => m.account_id === t.account_id)?.provider;
+  return { name: modelName(models.data, t.model_id, t.kind === "provider" ? null : t.account_id, t.kind === "provider" ? t.provider : null), practice: provider === "mock" };
 }
 
-/**
- * What the owner reads for a model: its listed name, and the built-in practice
- * mode by that name, never by its model ids ("mock-fast").
- */
-export function modelName(models: readonly ModelEntry[] | undefined, modelId: string, accountId: string | null = null, provider: string | null = null): string {
-  const m = models?.find((x) => x.info.model_id === modelId && (accountId === null || x.account_id === accountId)) ?? models?.find((x) => x.info.model_id === modelId);
-  if ((m?.provider ?? provider) === "mock") return t("chat.practiceMode");
-  return m?.info.display_name ?? modelId;
-}
+export { modelName } from "@/lib/modelName";
 
 /**
  * The agent app this employee answers through ("Claude Code"), as chosen under AI apps on this PC.

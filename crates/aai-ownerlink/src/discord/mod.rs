@@ -13,7 +13,11 @@
 //! **What a message can do.** [`parse`](command::parse) turns it into one of
 //! a closed set of commands, which the app runs through [`ChatCommands`] as
 //! the owner with a session limited to those. No text is run as a program.
-//! Nothing here decides an approval: there are no buttons.
+//!
+//! **Approvals** ([`approvals`]) are off by default. The owner may let ONE
+//! confirmed account decide held actions in its direct messages, with a
+//! one-time code per message, under the owner link's rules for a paired
+//! phone. No other account and no server channel ever decides one.
 //!
 //! **Each message acts at most once.** Discord ids only grow, so the newest
 //! id acted on is kept per conversation, and anything at or below it is a
@@ -22,6 +26,7 @@
 //! The pairing code, credential store, limits for strangers, events, pause
 //! and emergency stop are the ones of [`crate::OwnerLink`].
 
+mod approvals;
 mod command;
 mod gateway;
 mod inbound;
@@ -33,7 +38,7 @@ mod store;
 mod wire;
 mod ws;
 
-pub use command::{ChatCommand, HELP};
+pub use command::{ChatCommand, HELP, HELP_APPROVALS};
 pub use gateway::intents;
 pub use link::{DiscordLink, DiscordStatus};
 pub use outbound::{CHANNEL_NOTE, MAX_PART};

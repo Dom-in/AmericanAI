@@ -1,6 +1,9 @@
 //! What a message asks for. A closed list: text that is not a command is
 //! something to tell an employee, never something to run.
 
+use crate::crypto;
+use crate::model::PhoneVerdict;
+
 /// The reply to "help".
 pub const HELP: &str = "What you can write:\n\
 **status** - what is running and what waits for you\n\
@@ -11,6 +14,12 @@ pub const HELP: &str = "What you can write:\n\
 **pause Ada**, or a company's name - no new work until you resume it in the app\n\
 **stop** - the emergency stop, for everything\n\
 Approvals, resuming and releasing the stop are done in the app.";
+
+/// Added to [`HELP`] for the account chosen for approvals.
+pub const HELP_APPROVALS: &str = "\n\nYou may also decide approvals here, in this direct message only:\n\
+**approve** CODE - allow one waiting action once, with the code from its message\n\
+**deny** CODE - refuse it\n\
+Actions marked for the desk can only be denied here.";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ChatCommand {
@@ -30,6 +39,13 @@ pub enum ChatCommand {
     Stop,
     /// Plain text, for the employee asked last.
     Say(String),
+    /// "approve CODE" or "deny CODE": a decision on one held action, with
+    /// the one-time code from the message about it. Only the link handles
+    /// it; it never reaches the app as a command.
+    Decide {
+        verdict: PhoneVerdict,
+        code: String,
+    },
 }
 
 impl ChatCommand {
@@ -44,6 +60,7 @@ impl ChatCommand {
             Self::Pause(_) => "pause",
             Self::Stop => "stop",
             Self::Say(_) => "say",
+            Self::Decide { verdict, .. } => verdict.as_str(),
         }
     }
 }
@@ -61,6 +78,22 @@ fn some(s: &str) -> Option<String> {
     (!s.is_empty()).then(|| s.to_string())
 }
 
+/// "approve CODE", "allow CODE", "deny CODE" or "reject CODE", and nothing
+/// else: without a whole code it is only something said.
+fn decision(text: &str) -> Option<ChatCommand> {
+    let words = [
+        ("approve", PhoneVerdict::AllowOnce),
+        ("allow", PhoneVerdict::AllowOnce),
+        ("deny", PhoneVerdict::Deny),
+        ("reject", PhoneVerdict::Deny),
+    ];
+    words.into_iter().find_map(|(word, verdict)| {
+        let rest = after(text, word)?;
+        let code = crypto::normalise_code(rest.trim_start_matches(':'))?;
+        Some(ChatCommand::Decide { verdict, code })
+    })
+}
+
 pub fn parse(raw: &str) -> ChatCommand {
     let text = raw.trim();
     let text = text.strip_prefix(['/', '!']).unwrap_or(text).trim_start();
@@ -72,6 +105,9 @@ pub fn parse(raw: &str) -> ChatCommand {
         "stop" | "stop everything" | "stop all" | "emergency stop" => return ChatCommand::Stop,
         "pause" => return ChatCommand::Pause(None),
         _ => {}
+    }
+    if let Some(decide) = decision(text) {
+        return decide;
     }
     if let Some(rest) = after(text, "new task") {
         let rest = rest.trim_start();
@@ -131,6 +167,37 @@ mod tests {
             ("new task", task(None, "")),
         ] {
             assert_eq!(parse(text), want, "{text:?}");
+        }
+    }
+
+    #[test]
+    fn a_decision_needs_a_whole_code() {
+        let decide = |verdict, code: &str| ChatCommand::Decide {
+            verdict,
+            code: code.into(),
+        };
+        for (text, want) in [
+            (
+                "approve K7QX-2MPA",
+                decide(PhoneVerdict::AllowOnce, "K7QX2MPA"),
+            ),
+            (
+                "Allow k7qx2mpa",
+                decide(PhoneVerdict::AllowOnce, "K7QX2MPA"),
+            ),
+            ("/deny K7QX2MPA", decide(PhoneVerdict::Deny, "K7QX2MPA")),
+            ("reject: K7QX 2MPA", decide(PhoneVerdict::Deny, "K7QX2MPA")),
+        ] {
+            assert_eq!(parse(text), want, "{text:?}");
+        }
+        for text in [
+            "approve K7QX2MP",
+            "approve K7QX2MPA please",
+            "approve it K7QX2MPA",
+            "approved K7QX2MPA",
+            "please approve K7QX2MPA",
+        ] {
+            assert_eq!(parse(text), ChatCommand::Say(text.into()), "{text:?}");
         }
     }
 

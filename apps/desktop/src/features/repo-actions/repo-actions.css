@@ -1,0 +1,151 @@
+/* Repository actions. Tokens only (pnpm lint:tokens). */
+
+.ra-stack,
+.ra-form,
+.ra-review {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  min-width: 0;
+}
+.ra-intro,
+.ra-note,
+.ra-warn,
+.ra-review p {
+  margin: 0;
+}
+.ra-note {
+  color: var(--text-muted);
+  font-size: var(--t-12);
+}
+.ra-warn {
+  color: var(--warn);
+  font-size: var(--t-12);
+  font-weight: var(--w-medium);
+}
+.ra-toolbar,
+.ra-folder,
+.ra-proof,
+.ra-buttons,
+.ra-name,
+.ra-facts {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+.ra-toolbar {
+  justify-content: space-between;
+}
+.ra-folder .select,
+.ra-proof .select {
+  width: auto;
+  max-width: 320px;
+}
+.ra-list,
+.ra-runs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ra-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  padding: var(--s3) 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.ra-item:last-child {
+  border-bottom: 0;
+}
+.ra-what {
+  min-width: 0;
+}
+.ra-buttons {
+  flex: none;
+  flex-wrap: nowrap;
+}
+.ra-command {
+  display: block;
+  margin-top: var(--s1);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--t-12);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ra-run {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  width: 100%;
+  min-height: var(--h-md);
+  padding: 0 var(--s2);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--text);
+  text-align: left;
+}
+.ra-run:hover,
+.ra-run.is-open {
+  background: var(--bg-selected);
+}
+.ra-run:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+.ra-run-name {
+  font-weight: var(--w-medium);
+}
+.ra-run-where {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ra-run-body {
+  padding: var(--s3) var(--s2);
+}
+.ra-facts {
+  margin: 0 0 var(--s2);
+  gap: var(--s3);
+}
+.ra-output {
+  margin: 0;
+  padding: var(--s3);
+  max-height: 360px;
+  overflow: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-md);
+  background: var(--bg-sunken);
+  font-family: var(--font-mono);
+  font-size: var(--t-12);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ra-proof {
+  margin-top: var(--s3);
+}
+.ra-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--s2);
+}
+.ra-files {
+  margin: var(--s2) 0 0;
+  padding: var(--s2) var(--s3);
+  list-style: none;
+  border-radius: var(--r-sm);
+  background: var(--bg-sunken);
+  font-size: var(--t-12);
+}
+.ra-files {
+  max-height: 160px;
+  overflow-y: auto;
+}
+.ra-files-title {
+  margin: var(--s3) 0 0;
+  font-weight: var(--w-medium);
+}

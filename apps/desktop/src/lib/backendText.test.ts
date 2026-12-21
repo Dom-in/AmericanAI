@@ -40,6 +40,19 @@ describe("backend text", () => {
     expect(backendLine("Emergency stop engaged: all agent activity halted")).toBe("Cała praca pracowników została zatrzymana.");
   });
 
+  it("translates why a task waits after its work is finished, and a pause with no reason", async () => {
+    await setLocale("pl");
+    expect(backendText("Paused: ")).toEqual({ text: "Wstrzymane.", detail: null, key: "wait.paused" });
+    expect(backendText("Paused: the owner paused the company").detail).toBe("Paused: the owner paused the company");
+    expect(backendText("Work finished; awaiting verification of acceptance criteria")).toEqual({
+      text: "Praca jest skończona i czeka na sprawdzenie według kryteriów akceptacji.",
+      detail: null,
+      key: "wait.verify",
+    });
+    const pr = "Work finished, but pull request #12 was closed without merging";
+    expect(backendText(pr)).toEqual({ text: "Praca jest skończona, ale potrzebuje twojej decyzji.", detail: pr, key: "wait.finishedBut" });
+  });
+
   it("leaves text it does not know as it is", async () => {
     await setLocale("pl");
     expect(backendText("Rate limit hit on the vendor side")).toEqual({ text: "Rate limit hit on the vendor side", detail: null, key: null });
@@ -54,6 +67,23 @@ describe("backend text", () => {
   });
 });
 
+describe("notifications in the bell", () => {
+  it("says the backend's titles and lines in the owner's language", async () => {
+    await setLocale("pl");
+    expect(backendLine("Task completed")).toBe("Zadanie ukończone");
+    expect(backendLine("Task completed: Answer a message in the chat")).toBe("Zadanie ukończone: Odpowiedz na wiadomość na czacie");
+    expect(backendLine("Approval needed: Alex")).toBe("Potrzebna zgoda: Alex");
+    expect(backendLine("Emergency stop released")).toBe("Wyłączono zatrzymanie awaryjne");
+    expect(backendText("Alex completed: Napisz odpowiedź\n\nThe owner is talking with you")).toMatchObject({ text: "Alex ma gotowe: Napisz odpowiedź", key: "notify.finished" });
+  });
+
+  it("leaves other text as it is", async () => {
+    await setLocale("pl");
+    expect(backendLine("Task completed early, see notes")).toBe("Task completed early, see notes");
+    expect(backendLine("Agent failedover")).toBe("Agent failedover");
+  });
+});
+
 describe("activity lines", () => {
   it("builds the line from kind and payload", async () => {
     await setLocale("pl");
@@ -65,6 +95,43 @@ describe("activity lines", () => {
     ).toBe("Zadanie „Odpowiedz na wiadomość na czacie”: W toku → Oczekuje");
     expect(eventText({ kind: "agent_status_changed", summary: "Alex is now waiting for resources", payload: { name: "Alex", status: "waiting_for_resources" } })).toBe("Alex: Czeka na model");
     expect(eventText({ kind: "emergency_stop", summary: "Emergency stop engaged: all agent activity halted", payload: null })).toMatch(/^Włączono zatrzymanie awaryjne/);
+  });
+
+  it("says what a newcomer's first minutes did in their language, without our internal words", async () => {
+    await setLocale("pl");
+    const line = (kind: string, payload: unknown) => eventText({ kind, summary: "English summary", payload });
+    const lines = [
+      line("settings_changed", { key: "preferences" }),
+      line("settings_changed", { action: "package_fetched", package_id: "americanai.starter-skills" }),
+      line("settings_changed", { action: "package_pending_review", findings: 0 }),
+      line("settings_changed", { action: "package_approved", approved_by: "americanai (built-in, first-party)" }),
+      line("messages_read", { employee_id: "e", unread: 0 }),
+      line("messages_read", { employee_id: "e", unread: 2 }),
+      line("message_updated", { employee_id: "e", change: "delivery" }),
+      line("message_posted", { employee_id: "e" }),
+      line("employee_hired", { employee_id: "e", title: "Obsługa klienta" }),
+      line("company_created", { company_id: "c" }),
+      line("catalog_models_added", { models: ["mock-fast", "mock-smart"] }),
+      line("models_discovered", { account_id: "a", count: 2 }),
+      line("account_health_changed", { account_id: "a", status: "healthy" }),
+      line("account_health_changed", { account_id: "a", status: "cooling_down" }),
+      line("account_connected", { account_id: "a", provider: "mock" }),
+      line("account_connected", { account_id: "a", provider: "open_ai" }),
+      line("task_assigned", { title: "Answer a message in the chat" }),
+      line("agent_started", { run_id: "r" }),
+      line("agent_completed", { employee_id: "e" }),
+      line("model_request_completed", { success: true }),
+      line("model_request_completed", { success: false }),
+      line("task_updated", { change: "work_ended" }),
+      line("task_updated", { change: "task_result_recorded" }),
+    ];
+    expect(lines).not.toContain("English summary");
+    expect(lines[5]).toBe("Nieprzeczytane wiadomości: 2");
+    expect(lines[8]).toBe("Zatrudniono jako: Obsługa klienta");
+    expect(lines[14]).toBe("Połączono tryb próbny");
+    expect(lines[16]).toBe("Przydzielono zadanie „Odpowiedz na wiadomość na czacie”");
+    for (const l of lines) expect(l).not.toMatch(/mock|provider|dostawc/i);
+    expect(line("task_updated", { change: "something_else" }), "a change it has no words for").toBe("English summary");
   });
 
   it("keeps the stored summary of older rows that lack the details", async () => {

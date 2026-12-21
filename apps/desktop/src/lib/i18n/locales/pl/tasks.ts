@@ -119,6 +119,7 @@ export default {
   failed: "niezaliczone",
   resultFailed: "Wynik: niepowodzenie",
   result: "Wynik",
+  workReport: "Raport z pracy",
   runs: "Dotychczasowa praca",
   nobodyWorked: "Nikt jeszcze nad tym nie pracował",
   chooseStart: "Wybierz Rozpocznij pracę, aby przypisana osoba zaczęła.",

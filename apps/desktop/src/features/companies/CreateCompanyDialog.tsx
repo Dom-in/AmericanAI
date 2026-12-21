@@ -8,6 +8,7 @@ import { useCompanyTemplate, useCompanyTemplates } from "@/lib/queries";
 import { useRoving } from "@/lib/roving";
 import { toast } from "@/lib/toast";
 import { t as tt } from "@/lib/i18n";
+import { TemplateIcon } from "./TemplateIcon";
 import { TemplateRoster } from "./TemplateRoster";
 
 export function CreateCompanyDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (company: Company) => void }) {
@@ -83,7 +84,10 @@ export function CreateCompanyDialog({ onClose, onCreated }: { onClose: () => voi
               {templates.error && <ErrorState compact error={templates.error} onRetry={() => void templates.refetch()} />}
               {templateList.map((t, i) => (
                 <button key={t.id} {...templateItem(i)} type="button" role="radio" aria-checked={t.id === chosenId} className={cx("template-option", t.id === chosenId && "is-selected")} onClick={() => setTemplateId(t.id)}>
-                  <strong>{t.name}</strong>
+                  <span className="template-option-name">
+                    <TemplateIcon icon={t.icon} />
+                    <strong>{t.name}</strong>
+                  </span>
                   <small>
                     {tt("org.nEmployees", { count: t.headcount })} · {tt("companies.nDepartments", { count: t.departments.length })}
                   </small>

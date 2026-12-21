@@ -147,7 +147,10 @@ impl AppCore {
     /// Approve the latest revision and create its project, milestones and
     /// tasks. Approval is the owner's alone. If creating stops part-way, a
     /// second call continues where it stopped without creating anything twice.
+    /// Approve and apply a plan. Refused while the emergency stop is engaged,
+    /// like every other approval: the plan stays waiting for the owner.
     pub async fn plan_approve(&self, actor: &Actor, id: PlanSessionId) -> CoreResult<PlanApproval> {
+        self.ensure_running()?;
         let session = self.planner.session(id).await?;
         let revision = session.latest().map(|r| r.number);
         let by = self

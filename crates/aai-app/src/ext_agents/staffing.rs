@@ -31,18 +31,31 @@ fn owner_confirmed_key(employee: EmployeeId) -> String {
 /// Mark `employee` as the owner's own decision when `actor` is the owner and
 /// the employee was given agent apps (`external_agent.run`) by that same
 /// decision; nothing for anyone else.
+///
+/// Called after the hire or grant is done, so it never turns that into an
+/// error (S144): if the mark cannot be written, the hire or grant stands and
+/// is reported as done, and the owner's default agent app just does not
+/// reach this employee (it fails closed) until it is set for them by hand.
+/// The failure is logged.
 pub(crate) async fn confirm_if_owner(
     db: &Db,
     actor: &Actor,
     employee: EmployeeId,
     tools: &[String],
-) -> CoreResult<()> {
-    if super::require_owner(actor).is_ok() && tools.iter().any(|t| t == PERM_EXTERNAL_AGENT) {
-        db.settings()
+) {
+    if super::require_owner(actor).is_ok()
+        && tools.iter().any(|t| t == PERM_EXTERNAL_AGENT)
+        && let Err(error) = db
+            .settings()
             .set(&owner_confirmed_key(employee), &true)
-            .await?;
+            .await
+    {
+        tracing::error!(
+            employee = %employee,
+            %error,
+            "the owner's own hire could not be marked; the default agent app does not reach this employee until it is set for them"
+        );
     }
-    Ok(())
 }
 
 /// The agent the owner chose for new employees, and since when.

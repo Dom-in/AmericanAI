@@ -88,6 +88,17 @@ fn risk_label(r: RiskLevel) -> &'static str {
 
 /// The text of an approval message.
 pub fn approval_text(n: &ApprovalNotice) -> String {
+    let mut s = approval_facts(n);
+    if phone_may_approve(n.risk, n.destructive) {
+        s.push_str("\n\nAllow once approves only this action.");
+    } else {
+        s.push_str("\n\nThis cannot be approved from the phone: approve at your desk. You can still deny it here.");
+    }
+    cap_message(s)
+}
+
+/// What is to be decided, in plain words: what, who, the action and its risk.
+fn approval_facts(n: &ApprovalNotice) -> String {
     let mut s = format!(
         "Approval needed: {}\nEmployee: {}\nAction: {}\nRisk: {}",
         clean(&n.title, MAX_FIELD_CHARS),
@@ -98,12 +109,32 @@ pub fn approval_text(n: &ApprovalNotice) -> String {
     if n.destructive {
         s.push_str(" (destructive)");
     }
-    if phone_may_approve(n.risk, n.destructive) {
-        s.push_str("\n\nAllow once approves only this action.");
-    } else {
-        s.push_str("\n\nThis cannot be approved from the phone: approve at your desk. You can still deny it here.");
+    s
+}
+
+/// The text of an approval message on a service without buttons (Discord).
+/// The words to write, with the one-time code, are added when it is sent.
+pub fn typed_approval_text(n: &ApprovalNotice) -> String {
+    let mut s = approval_facts(n);
+    if !phone_may_approve(n.risk, n.destructive) {
+        s.push_str("\n\nThis can only be approved in the app on your PC. You can deny it here.");
     }
     cap_message(s)
+}
+
+/// [`notice_text`] for a service without buttons.
+pub fn typed_notice_text(n: &Notice) -> String {
+    match n {
+        Notice::Approval(a) => typed_approval_text(a),
+        Notice::Reminder {
+            approval,
+            waited_hours,
+        } => cap_message(format!(
+            "Still waiting for you ({waited_hours} h)\n{}",
+            typed_approval_text(approval)
+        )),
+        other => notice_text(other),
+    }
 }
 
 /// The text of any notice.

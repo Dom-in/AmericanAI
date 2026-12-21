@@ -47,6 +47,8 @@ export interface DiscordStatus {
   pairing_expires_at: string | null;
   pairing_burnt_at: string | null;
   queued_messages: number;
+  /** The one confirmed account that may approve or deny waiting actions in its direct messages. Null (the default): only in the app. */
+  approver: string | null;
 }
 
 export const discordApi = {
@@ -59,6 +61,8 @@ export const discordApi = {
   addChannel: (channelId: string) => call<DiscordStatus>("discord_bot_add_channel", { channelId }),
   setDetails: (channelId: string, details: boolean) => call<DiscordStatus>("discord_bot_set_details", { channelId, details }),
   removeChannel: (channelId: string) => call<DiscordStatus>("discord_bot_remove_channel", { channelId }),
+  /** Choose the account that may decide approvals, or null to turn it off. */
+  setApprover: (userId: string | null) => call<DiscordStatus>("discord_bot_set_approver", { userId }),
   pause: () => call<DiscordStatus>("discord_bot_pause"),
   resume: () => call<DiscordStatus>("discord_bot_resume"),
   disable: (confirmed: boolean) => call<DiscordStatus>("discord_bot_disable", { confirmed }),

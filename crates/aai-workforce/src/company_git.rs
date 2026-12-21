@@ -77,7 +77,9 @@ impl CompanyGit {
             self.db.pool().clone(),
             self.cli.clone(),
             self.worktree_root(company)?,
-        ))
+        )
+        // A repository's first start point is read from its host.
+        .with_hosts(std::sync::Arc::new(self.service.clone())))
     }
 
     /// The toolkit's git services for one company.

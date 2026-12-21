@@ -45,6 +45,9 @@ pub struct DiscordStatus {
     pub pairing_expires_at: Option<DateTime<Utc>>,
     pub pairing_burnt_at: Option<DateTime<Utc>>,
     pub queued_messages: i64,
+    /// The account that may decide approvals in its direct messages. `None`
+    /// (the default): approvals are decided only in the app.
+    pub approver: Option<String>,
 }
 
 pub struct DiscordLink {
@@ -101,7 +104,7 @@ impl DiscordLink {
         self.changed.subscribe()
     }
 
-    fn bump(&self) {
+    pub(super) fn bump(&self) {
         self.changed.send_modify(|n| *n = n.wrapping_add(1));
         self.outbox.notify_one();
     }
@@ -203,6 +206,7 @@ impl DiscordLink {
             pairing_expires_at: s.pairing_expires_at,
             pairing_burnt_at: s.pairing_burnt_at,
             queued_messages: self.store.count_unsent().await?,
+            approver: self.approver().await?.map(|p| p.user_id),
         })
     }
 
@@ -278,6 +282,7 @@ impl DiscordLink {
     pub async fn remove_person(&self, actor: &Actor, user_id: &str) -> LinkResult<()> {
         require_owner(actor)?;
         let hash = self.store.person(user_id).await?.map(|p| p.sender_hash);
+        self.forget_approver(user_id).await?;
         if self.store.remove_person(user_id).await? {
             self.log(
                 "ownerlink.person_removed",

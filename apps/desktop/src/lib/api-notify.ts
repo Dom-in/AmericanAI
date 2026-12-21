@@ -15,6 +15,8 @@ export const NOTIFY_KIND_GROUPS = {
 } as const;
 export type NotifyGroup = keyof typeof NOTIFY_KIND_GROUPS;
 export type NotifyKind = (typeof NOTIFY_KIND_GROUPS)[NotifyGroup][number];
+/** `NotifyKind::is_approval`: what "still tell me about approvals" lets through quiet hours. */
+export const APPROVAL_KINDS = ["tool_approval", "automation_approval", "plan_decision"] as const satisfies readonly NotifyKind[];
 
 export interface KindPrefs {
   toast: boolean;
@@ -40,6 +42,8 @@ export interface NotifyPrefs {
   kinds: Partial<Record<NotifyKind, KindPrefs>>;
   quiet_hours: QuietHours | null;
   critical_bypasses_quiet_hours: boolean;
+  /** Approvals (`NotifyKind::is_approval`) still notify during quiet hours. Off by default. */
+  approvals_bypass_quiet_hours: boolean;
   suppress_when_focused: boolean;
   focus: FocusMode;
   digest_every_mins: number;

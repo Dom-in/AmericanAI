@@ -1,0 +1,26 @@
+/* "What's new" after an update. Tokens only (pnpm lint:tokens); builds on the shared .dialog classes. */
+
+.whatsnew-list {
+  display: grid;
+  gap: var(--s3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--t-14);
+}
+
+.whatsnew-list li {
+  position: relative;
+  padding-left: var(--s5);
+}
+
+.whatsnew-list li::before {
+  content: "";
+  position: absolute;
+  top: 0.55em;
+  left: var(--s1);
+  width: var(--s1h);
+  height: var(--s1h);
+  border-radius: 50%;
+  background: var(--accent);
+}

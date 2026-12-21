@@ -52,7 +52,7 @@ const backend: StartBackend = {
 };
 
 
-export function FirstRunScreen({ onFinish, firstLaunch = false, connectFor }: { onFinish: (path: string) => void; firstLaunch?: boolean; connectFor?: { employeeId: string; name: string } }) {
+export function FirstRunScreen({ onFinish, firstLaunch = false, connectFor }: { onFinish: (path: string) => void; firstLaunch?: boolean; connectFor?: { employeeId: string; name: string; practice?: boolean } }) {
   const client = useQueryClient();
   const catalog = useCatalog();
   const probes = useLocalProbes();

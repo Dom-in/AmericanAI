@@ -502,6 +502,59 @@ async fn an_ai_connected_later_answers_and_is_not_replaced_after() {
 }
 
 #[tokio::test]
+async fn a_real_ai_connected_after_practice_mode_replaces_it_and_answers() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = AppCore::open_in_memory_at(dir.path()).await.unwrap();
+    let owner = owner(&core).await;
+    let (practice, _) = account(&core, ProviderKind::Mock, vec![listed("mock-fast", 1)]).await;
+    let made = core
+        .simple_start_begin(&owner, &request(practice, "mock-fast"))
+        .await
+        .unwrap();
+    let before = core
+        .staffing
+        .chain(made.employee_id)
+        .await
+        .unwrap()
+        .unwrap();
+    let (acc, mock) = account(&core, ProviderKind::OpenAi, vec![listed("gpt", 1)]).await;
+    let gpt = StartAi::Model {
+        account_id: acc,
+        model_id: "gpt".into(),
+    };
+
+    core.simple_start_connect(&owner, made.employee_id, &gpt)
+        .await
+        .unwrap();
+    let after = core
+        .staffing
+        .chain(made.employee_id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        after.version,
+        before.version + 1,
+        "a new version, so it can be undone"
+    );
+    let first = after.chain.steps.iter().find_map(|s| s.as_try()).unwrap();
+    assert_eq!(first.target.account_id(), Some(acc));
+    assert!(mock.requests().is_empty(), "connecting calls no model");
+
+    let real = core
+        .simple_start_connect(&owner, made.employee_id, &gpt)
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(real, CoreError::Invalid(_)),
+        "a real AI is never replaced: {real:?}"
+    );
+
+    mock.push(MockStep::Text("Good morning.".into()));
+    answered(&core, &owner, made.employee_id).await;
+}
+
+#[tokio::test]
 async fn the_owners_claude_account_connected_later_answers_in_the_chat() {
     let dir = tempfile::tempdir().unwrap();
     let core = AppCore::open_in_memory_at(&dir.path().join("ws"))

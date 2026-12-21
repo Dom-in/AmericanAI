@@ -144,6 +144,7 @@ export default {
   departmentHead: "Голова відділу",
   model: "Модель",
   modelSummary: "{name} ({source}), {tier}",
+  modelSummaryPractice: "{name}, {tier}",
   notChosen: "Не вибрано",
   approvalTitle: "Схвалення",
   tools: "Інструменти",

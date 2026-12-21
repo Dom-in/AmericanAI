@@ -279,7 +279,10 @@ impl AutomationService {
             run.failed_step = run.current_step.clone();
         }
         run.status = status;
-        run.error = error;
+        // Also for errors that did not come from an action outcome (a stop
+        // step's message, a verification failure): the run's error is saved,
+        // announced and shown, so it never carries a secret.
+        run.error = error.map(|e| aai_security::redact(&e));
         run.current_step = None;
         run.wake_at = None;
         run.finished_at = Some(now);
@@ -367,6 +370,7 @@ impl AutomationService {
         mut step: StepRun,
         message: String,
     ) -> AutomationResult<Flow> {
+        let message = aai_security::redact(&message);
         step.status = StepStatus::Failed;
         step.error = Some(message.clone());
         step.wake_at = None;

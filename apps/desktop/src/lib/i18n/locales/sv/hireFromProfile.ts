@@ -144,6 +144,7 @@ export default {
   departmentHead: "Avdelningens chef",
   model: "Modell",
   modelSummary: "{name} ({source}), {tier}",
+  modelSummaryPractice: "{name}, {tier}",
   notChosen: "Inte vald",
   approvalTitle: "Godkännande",
   tools: "Verktyg",

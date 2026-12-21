@@ -2,13 +2,14 @@
  * The messenger: people on the left, the open conversation on the right.
  * `/chat/<employee id>` opens the conversation with that employee, ready to type.
  */
-import { UserPlus } from "lucide-react";
+import { Plug, UserPlus } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { Skeleton, cx } from "@/components/ui";
 import { SplitView } from "@/components/SplitView";
 import { useCurrentCompany } from "@/lib/company";
 import { useT } from "@/lib/i18n";
+import { SaveAsButton } from "@/features/save-as/SaveAs";
 import { useModels, useOrgView, useRun } from "@/lib/queries";
 import { AppInUse, ChatTabs, ModelInUse } from "./ChatTabs";
 import { Conversation, NoConversation } from "./Conversation";
@@ -17,6 +18,9 @@ import { peopleOf, type Person } from "./people";
 import { PeopleColumn } from "./PeopleColumn";
 import { keepOldFollowUps, openTabs, peopleHidden, useStored, withTab, withoutTab } from "./stored";
 import "./chat.css";
+
+// The recap after an absence; loaded on first use so the chat start-up bundle stays small.
+const AwayRecap = lazy(() => import("@/features/home/AwayRecap").then((m) => ({ default: m.AwayRecap })));
 
 const HireDialog = lazy(() => import("@/features/organisation/OrgPage").then((m) => ({ default: m.HireDialog })));
 
@@ -82,7 +86,13 @@ export function ChatPage() {
     <>
       <ChatTabs tabs={open} activeId={person.employee_id} onClose={close} onNew={findSomeone} peopleHidden={hidden} onShowPeople={() => setHidden(false)}>
         <HeaderModel key={person.employee_id} person={person} />
+        <SaveAsButton key={`save-${person.employee_id}`} target={{ kind: "conversation", employeeId: person.employee_id }} name={person.name} compact />
       </ChatTabs>
+      <Suspense fallback={null}>
+        <div className="chat-away-recap">
+          <AwayRecap />
+        </div>
+      </Suspense>
       <Conversation key={person.employee_id} person={person} people={people} />
     </>
   ) : list.isPending ? (
@@ -143,7 +153,20 @@ function HeaderModel({ person }: { person: Person }) {
   if (app) return <AppInUse person={person} app={app} />;
   // While they work, the model that really answers (it can differ after a fallback).
   if (now) return <ModelInUse person={person} model={modelName(models.data, now.model_id, now.account_id, now.provider)} now />;
-  return <ModelInUse person={person} model={first === null ? null : first === "automatic" ? t("chat.modelAutomatic") : first.name} now={false} />;
+  const shown = <ModelInUse person={person} model={first === null ? null : first === "automatic" ? t("chat.modelAutomatic") : first.name} now={false} />;
+  // Practice mode answers nothing real: the way out is one click away. "Automatic" is practice
+  // mode too while it is the only AI connected.
+  const onlyPractice = (models.data?.length ?? 0) > 0 && (models.data ?? []).every((m) => m.provider === "mock");
+  if (first === null || (first === "automatic" ? !onlyPractice : !first.practice)) return shown;
+  return (
+    <>
+      {shown}
+      <Link to={`/connect-ai/${person.employee_id}`} className="btn btn-primary btn-sm">
+        <Plug size={14} aria-hidden />
+        <span>{t("chat.connectReal")}</span>
+      </Link>
+    </>
+  );
 }
 
 /** The usual hire dialog, opened in place. */
@@ -153,7 +176,7 @@ function AddPerson({ onClose }: { onClose: () => void }) {
   if (!company || !org.data) return null;
   return (
     <Suspense fallback={null}>
-      <HireDialog companyId={company.id} org={org.data} onClose={onClose} />
+      <HireDialog companyId={company.id} org={org.data} onClose={onClose} then="chat" />
     </Suspense>
   );
 }

@@ -56,6 +56,7 @@ export default {
   missionHint: "Wofür das Unternehmen da ist. Mitarbeiter sehen es als Kontext.",
   createFailed: "Das Unternehmen konnte nicht angelegt werden",
   leadership: "Leitung",
+  firstTasks: "Erste Aufgaben zum Ausprobieren",
   updated: "Unternehmen aktualisiert",
   name: "Name",
   budgetLabel: "Monatsbudget (USD)",

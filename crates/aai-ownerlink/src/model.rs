@@ -6,7 +6,8 @@ use serde::{Deserialize, Serialize};
 
 /// Which owner channel. Telegram for approvals; the AmericanAI phone app
 /// later plugs in as another kind with the same security rules. Discord is a
-/// chat with the employees ([`crate::discord`]) and decides no approval.
+/// chat with the employees ([`crate::discord`]) and decides approvals only
+/// for the one account the owner chose for them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ChannelKind {

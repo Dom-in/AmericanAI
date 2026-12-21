@@ -231,6 +231,26 @@ async fn the_ceo_drafts_the_owner_revises_and_approving_creates_the_work() {
         "the owner's input reaches the CEO"
     );
 
+    // Under the emergency stop approving is refused and nothing is applied.
+    w.core.set_emergency_stop(true).await.unwrap();
+    let stopped = w.core.plan_approve(&w.owner, session.id).await;
+    assert!(
+        matches!(stopped, Err(CoreError::PermissionDenied(_))),
+        "{stopped:?}"
+    );
+    w.core.set_emergency_stop(false).await.unwrap();
+    assert!(
+        w.core
+            .projects_overview(w.company)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(
+        w.core.planning_session(session.id).await.unwrap().status,
+        SessionStatus::AwaitingApproval
+    );
+
     let approved = w.core.plan_approve(&w.owner, session.id).await.unwrap();
     assert_eq!(approved.session.status, SessionStatus::Applied);
     assert_eq!(approved.report.tasks.len(), 2);

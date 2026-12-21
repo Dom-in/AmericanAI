@@ -56,6 +56,7 @@ export default {
   missionHint: "Vad företaget är till för. Medarbetarna ser det som sammanhang.",
   createFailed: "Företaget kunde inte skapas",
   leadership: "Ledning",
+  firstTasks: "Första uppgifter att prova",
   updated: "Företaget uppdaterades",
   name: "Namn",
   budgetLabel: "Månadsbudget (USD)",

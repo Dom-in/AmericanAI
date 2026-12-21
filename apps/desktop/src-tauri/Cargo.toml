@@ -71,6 +71,8 @@ tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-updater = "2"
 # OS toasts, raised from Rust only (no webview permission; see crates/aai-notify/WIRING.md).
 tauri-plugin-notification = "2"
+# The system "Save as" dialog, opened from Rust only (src/save_dialog.rs); no webview permission.
+tauri-plugin-dialog = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 chrono = { version = "0.4", default-features = false, features = ["clock", "serde", "std"] }
@@ -83,7 +85,7 @@ tracing-appender = "0.2"
 [target.'cfg(windows)'.dependencies]
 # Already in the tree. The keep-awake power request and the named event behind
 # "one running app" (src/lifecycle/power.rs, instance.rs).
-windows-sys = { version = "0.61", features = [
+windows-sys = { version = "0.101", features = [
     "Win32_Foundation",
     "Win32_Security",
     "Win32_System_Power",

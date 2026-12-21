@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 
 const KEY: &str = "preferences";
 const MAX_PINNED: usize = 32;
+const MAX_VERSION_LEN: usize = 64;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -50,6 +51,10 @@ pub struct Preferences {
     /// (first-run setup not finished, or a document saved before 0.1.1).
     /// Checking never downloads or installs anything by itself.
     pub auto_check_updates: Option<bool>,
+    /// The app version whose "What's new" the owner last closed, or the
+    /// version a new install started on. `None`: never stored (a new install
+    /// before its first start finished, or a build before 0.1.2).
+    pub last_seen_version: Option<String>,
 }
 
 impl Preferences {
@@ -63,6 +68,10 @@ impl Preferences {
             .filter(|p| !p.is_empty() && p.len() <= 64 && seen.insert(p.clone()))
             .take(MAX_PINNED)
             .collect();
+        self.last_seen_version = self
+            .last_seen_version
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty() && v.len() <= MAX_VERSION_LEN);
         self
     }
 }
@@ -117,10 +126,12 @@ mod tests {
                 nav_collapsed: true,
                 show_all_features: true,
                 auto_check_updates: Some(false),
+                last_seen_version: Some(" 0.1.2 ".into()),
             })
             .await
             .unwrap();
         assert_eq!(saved.auto_check_updates, Some(false));
+        assert_eq!(saved.last_seen_version.as_deref(), Some("0.1.2"));
         assert_eq!(saved.pinned, vec!["models", "accounts"]);
         assert_eq!(core.preferences().await.unwrap(), saved);
     }
@@ -148,6 +159,18 @@ mod tests {
         ] {
             let p: Preferences = serde_json::from_str(json).unwrap();
             assert_eq!(p.accent, accent);
+        }
+    }
+
+    #[test]
+    fn a_blank_or_oversized_last_seen_version_is_dropped() {
+        for v in ["", "   ", &"9".repeat(MAX_VERSION_LEN + 1)] {
+            let p = Preferences {
+                last_seen_version: Some(v.to_string()),
+                ..Default::default()
+            }
+            .normalised();
+            assert_eq!(p.last_seen_version, None);
         }
     }
 

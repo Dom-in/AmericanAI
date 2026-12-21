@@ -14,7 +14,7 @@
 //! Critical and nothing else) and goes through the same `decide_approval`
 //! check and audit as a decision at the desk.
 
-mod feed;
+pub(crate) mod feed;
 
 use crate::AppCore;
 use aai_core::EventKind;

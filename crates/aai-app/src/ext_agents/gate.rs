@@ -112,7 +112,8 @@ impl LaunchGate for AppLaunchGate {
     /// The caps that apply are the company's own and this employee's. The
     /// cost of a run is never known in advance, so the money limits' own
     /// rule for unknown cost decides; a token limit needs the run's
-    /// documented ceiling. A check that fails stops the run (fails closed).
+    /// documented ceiling. The task's spend check-in holds it as it holds a
+    /// model call. A check that fails stops the run (fails closed).
     async fn spending(
         &self,
         company: CompanyId,
@@ -138,9 +139,6 @@ impl LaunchGate for AppLaunchGate {
             .iter()
             .filter(|c| c.scope.employee.is_none() || c.scope.employee == Some(employee))
             .collect();
-        if applies.is_empty() {
-            return Ok(SpendCheck::Allowed);
-        }
         if run_tokens.is_none() && applies.iter().any(|c| c.limit.metric() == Metric::Tokens) {
             return Ok(SpendCheck::NoRunLimit {
                 reason: NO_RUN_LIMIT.into(),
@@ -150,6 +148,8 @@ impl LaunchGate for AppLaunchGate {
             cost_micros: None,
             tokens: run_tokens.unwrap_or(0),
         };
+        // Asked even when no limit applies: a task that waits for the
+        // owner's answer to its spend check-in starts nothing until then.
         let task = TaskId::from_str(launch_ref).ok();
         match self
             .budget

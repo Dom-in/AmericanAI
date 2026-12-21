@@ -44,6 +44,7 @@ import {
 } from "@/lib/assistant";
 import { setCurrentCompanyId } from "@/lib/company";
 import { formatRelative } from "@/lib/format";
+import { SentAt } from "@/components/SentAt";
 import { useBriefing } from "@/lib/queries";
 import { toast } from "@/lib/toast";
 import { RichReply } from "@/features/chat/rich/RichReply";
@@ -406,7 +407,7 @@ function MessageItem({ message, delegation, delegationsReady, proposals }: { mes
       <article className="msg msg-user" aria-label={t("assistant.you")}>
         <header className="msg-head">
           <span className="msg-author">{t("assistant.you")}</span>
-          <span className="faint">{formatRelative(message.created_at)}</span>
+          <SentAt at={message.created_at} className="faint" />
         </header>
         <div className="msg-body msg-plain selectable">{message.body}</div>
       </article>
@@ -423,7 +424,7 @@ function MessageItem({ message, delegation, delegationsReady, proposals }: { mes
       <header className="msg-head">
         <span className="msg-author">{t("assistant.mainAssistant")}</span>
         {kind.label && <Badge tone={kind.tone}>{kind.label}</Badge>}
-        <span className="faint">{formatRelative(message.created_at)}</span>
+        <SentAt at={message.created_at} className="faint" />
       </header>
       {message.body && (
         <div className="msg-body selectable">

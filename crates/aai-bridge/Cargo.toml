@@ -37,7 +37,7 @@ getrandom = "0.4"
 # Constant-size base32 / base64 / hex encodings (tickets, chunk payloads, keys).
 data-encoding = "2.11"
 # Short critical sections around in-memory session state.
-parking_lot = "0.12"
+parking_lot = "0.13"
 # Wipes private-key and pairing-secret buffers on drop.
 zeroize = "1"
 # CPU / RAM / disk figures for the real ResourceProbe.

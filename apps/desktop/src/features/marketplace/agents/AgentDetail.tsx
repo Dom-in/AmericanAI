@@ -17,6 +17,7 @@ import { APPROVAL_LABEL, TIER_LABEL, toolLabel } from "@/features/hire-from-prof
 import type { JobSpec } from "@/features/hire-from-profile/types";
 import { permissionItems } from "@/lib/extensions";
 import { useT } from "@/lib/i18n";
+import { offeredModel } from "@/lib/modelName";
 import { useCompanies } from "@/lib/queries";
 import { DetailHeader, DetailLayout, DetailSection, InfoBlock, type InfoRow } from "../components";
 import { marketplacePath, type MarketplaceDetailProps } from "../registry";
@@ -357,7 +358,7 @@ export function ModelFitList({ models }: { models: Parameters<typeof modelFitSum
         <ul className="skill-list">
           {s.models.map((m) => (
             <li key={`${m.account_id}:${m.model_id}`}>
-              {m.display_name} <span className="muted">{m.source_label}</span> <Badge tone="neutral">{TIER_LABEL[m.tier]}</Badge>
+              {offeredModel(m).name} {offeredModel(m).source && <span className="muted">{offeredModel(m).source}</span>} <Badge tone="neutral">{TIER_LABEL[m.tier]}</Badge>
               {m.can_check_tools && <span className="muted"> {t("marketplaceAgents.modelFitCheck")}</span>}
             </li>
           ))}
@@ -371,7 +372,7 @@ export function ModelFitList({ models }: { models: Parameters<typeof modelFitSum
       <ul className="skill-list">
         {s.eligible.map((m) => (
           <li key={`${m.account_id}:${m.model_id}`}>
-            {m.display_name} <span className="muted">{m.source_label}</span> <Badge tone="neutral">{TIER_LABEL[m.tier]}</Badge>
+            {offeredModel(m).name} {offeredModel(m).source && <span className="muted">{offeredModel(m).source}</span>} <Badge tone="neutral">{TIER_LABEL[m.tier]}</Badge>
           </li>
         ))}
       </ul>

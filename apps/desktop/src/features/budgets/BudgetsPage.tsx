@@ -13,6 +13,7 @@ import { CapsPanel } from "./CapsPanel";
 import { IncidentHistory, OpenIncidents } from "./IncidentsPanel";
 import { SpendCheckInSetting } from "@/features/spend-check-in/SpendCheckInSetting";
 import { SpendCheckIns } from "@/features/spend-check-in/SpendCheckIns";
+import { SpendWarnings } from "@/features/spend-warnings/SpendWarnings";
 import "../records/records.css";
 import "./budgets.css";
 
@@ -22,6 +23,7 @@ export function BudgetsPage() {
       <CompanyGate>
         {(companyId) => (
           <>
+            <SpendWarnings companyId={companyId} />
             <OpenIncidents companyId={companyId} />
             <SpendCheckIns companyId={companyId} />
             <CapsPanel companyId={companyId} />

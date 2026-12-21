@@ -247,3 +247,43 @@ async fn the_default_reaches_only_new_employees_who_may_run_agent_apps() {
     core.vendor_set_default(owner, None).await.unwrap();
     assert!(!w.view().await.default_for_new);
 }
+
+/// S144: the hire is done before the owner's own decision is marked, so a
+/// mark that cannot be written leaves the hire standing and reported as
+/// done. The default then does not reach that employee (it fails closed).
+#[tokio::test]
+async fn a_hire_whose_owner_mark_fails_is_still_a_hire_without_the_default() {
+    let w = World::new("ok").await;
+    let (core, owner) = (&w.core, &w.owner);
+    let company = core
+        .org
+        .create_company(NewCompany::named("Studio"))
+        .await
+        .unwrap();
+    let mut policy = company.policy.clone();
+    policy.allowed_tools.push(PERM_EXTERNAL_AGENT.into());
+    let patch = CompanyPatch {
+        policy: Some(policy),
+        ..Default::default()
+    };
+    core.org.update_company(company.id, patch).await.unwrap();
+    core.ext_agent_set_enabled(owner, ID, true).await.unwrap();
+    core.vendor_set_default(owner, Some(ID)).await.unwrap();
+    aai_storage::sqlx::query(
+        "CREATE TRIGGER mark_fails BEFORE INSERT ON settings
+           WHEN NEW.key LIKE 'ext_agent.owner_confirmed.%' BEGIN
+           SELECT RAISE(ABORT, 'database or disk is full');
+         END",
+    )
+    .execute(core.db.pool())
+    .await
+    .unwrap();
+    let mut new = NewEmployee::new(company.id, "Late", "Developer", RoleKind::Specialist);
+    new.profile.tool_permissions = vec![PERM_EXTERNAL_AGENT.to_string()];
+    let hired = core
+        .admin_hire_employee(owner, new)
+        .await
+        .expect("the hire is reported as done");
+    assert_eq!(core.org.get_employee(hired.id).await.unwrap().name, "Late");
+    assert_eq!(core.ext_agent_staffing(hired.id).await.unwrap(), None);
+}

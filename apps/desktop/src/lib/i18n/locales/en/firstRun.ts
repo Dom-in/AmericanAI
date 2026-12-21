@@ -101,7 +101,7 @@ export default {
   "hire.companiesFailed": "Your companies could not be loaded. Start waits for this, because it can change a company's rules.",
   "connect.later": "Go on without an AI",
   "connect.laterNote": "Set up your company and first employee now. Their work waits until you connect an AI.",
-  "hire.answersTrial": "Answers in practice mode (not a real AI)",
+  "hire.answersTrial": "Uses practice mode until you connect a real AI",
   "hire.noAi": "No AI yet. Work waits until you connect one.",
   "hire.later": "No AI yet: connect one later",
   "hire.nextLater": "Opens a chat. Your employee can answer once you connect an AI.",

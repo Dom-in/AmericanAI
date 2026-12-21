@@ -33,15 +33,15 @@ sha2 = "0.11"
 # CancellationToken for tool calls and background tasks. Already in the tree via reqwest/hyper.
 tokio-util = "0.7"
 # Synchronous locks for request tables and log buffers that are never held across an await. Already in the tree.
-parking_lot = "0.12"
+parking_lot = "0.13"
 # `=?base64?...?=` encoding of Mcp-Name / Mcp-Param-* headers required by revision 2026-07-28. Already in the tree via reqwest.
-base64 = "0.22"
+base64 = "0.23"
 # Form bodies for sign-in services. Already in the tree through reqwest.
 url = "2"
 
 [target.'cfg(windows)'.dependencies]
 # Job Objects (servers and everything they spawn die with the client) and suspended start.
-windows-sys = { version = "0.61", features = [
+windows-sys = { version = "0.101", features = [
     "Win32_Foundation",
     "Win32_Security",
     "Win32_System_JobObjects",

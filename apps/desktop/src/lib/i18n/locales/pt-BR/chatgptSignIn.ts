@@ -23,7 +23,7 @@ export default {
   problem: "O último pedido falhou",
   problemHint: "Tente de novo. Se continuar falhando, saia e entre outra vez.",
   background: "Deixar seus funcionários usarem",
-  backgroundHint: "O trabalho deles conta no seu plano, mesmo quando você não está. Desligado: eles não podem usar seu plano, nem para responder a você.",
+  backgroundHint: "O trabalho deles conta no seu plano, mesmo quando você não está. Desligado: eles não podem usar seu plano, nem para responder a você. Enquanto estiver ligado, qualquer pessoa que possa mudar a IA de um funcionário (administradores, e gerentes nas empresas deles) pode colocar qualquer funcionário no seu plano.",
   signOut: "Sair",
   signOutTitle: "Sair do ChatGPT?",
   signOutBody: "O AmericanAI esquece esta entrada e para de usar seu plano. O ChatGPT continua aberto no seu navegador.",

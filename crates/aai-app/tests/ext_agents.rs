@@ -283,6 +283,14 @@ async fn a_run_goes_through_the_gate_the_owner_and_the_fake_cli() {
             .await,
         Err(CoreError::PermissionDenied(_))
     ));
+    // Under the emergency stop approving is refused; it stays waiting.
+    core.set_emergency_stop(true).await.unwrap();
+    assert!(matches!(
+        core.ext_agent_decide(&owner, &request.id, true).await,
+        Err(CoreError::PermissionDenied(_))
+    ));
+    core.set_emergency_stop(false).await.unwrap();
+    assert_eq!(core.ext_agent_approvals().await.unwrap().len(), 1);
     core.ext_agent_decide(&owner, &request.id, true)
         .await
         .unwrap();

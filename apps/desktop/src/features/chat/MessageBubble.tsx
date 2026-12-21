@@ -8,13 +8,14 @@ import type { ChatMessage, ChatMessageKind, ChatReply } from "@/lib/api-chat";
 import { MessageTools, QuotedText } from "@/features/chat-tools";
 import type { ChatQuote } from "@/lib/api-chat-tools";
 import { copyText } from "@/lib/clipboard";
-import { formatClock, formatDateTime } from "@/lib/format";
+import { formatClock } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import type { Outgoing } from "./data";
 import { shownBody } from "./people";
 import { RichReply } from "./rich/RichReply";
 import { taskOf, type QuestionState } from "./work";
 import { BackendReason } from "@/components/BackendReason";
+import { SentAt } from "@/components/SentAt";
 
 /** Kinds worth naming above the text; plain chat and the owner's own words are not. */
 const NAMED: ReadonlySet<ChatMessageKind> = new Set<ChatMessageKind>([
@@ -110,12 +111,13 @@ export const MessageBubble = memo(function MessageBubble({ message: m, name, fir
             {question?.blocking && !question.answered && <span className="muted">{t("chat.cannotGoOn", { name })}</span>}
           </div>
         )}
+        {/* The day is on the separator above, so only the clock; the full date on hover. */}
+        <p className="bubble-meta">
+          {m.edited_at && <span>{t("chat.edited")}</span>}
+          <SentAt at={m.created_at} clock />
+        </p>
       </div>
       <div className="bubble-side">
-        <time className="num" dateTime={m.created_at} title={formatDateTime(m.created_at)}>
-          {time}
-        </time>
-        {m.edited_at && <span>{t("chat.edited")}</span>}
         <IconButton icon={Copy} size={13} label={t("chat.copyMessage")} onClick={() => void copyText(shownBody(m.body, mine), t("chat.messageCopied"))} />
         {onQuote && <MessageTools message={m} employeeId={employeeId} onQuote={onQuote} />}
         {reply?.usage && <IconButton icon={Info} size={13} label={t("chat.answerDetails")} aria-expanded={facts} aria-controls={facts ? factsId : undefined} onClick={() => setFacts((f) => !f)} />}

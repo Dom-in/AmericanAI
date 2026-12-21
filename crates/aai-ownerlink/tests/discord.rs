@@ -22,11 +22,14 @@ struct App {
     commands: Mutex<Vec<(ChatCaller, ChatCommand)>>,
     stops: Mutex<Vec<StopRequest>>,
     audit: Mutex<Vec<LinkEvent>>,
+    /// Held by a test to keep commands from finishing.
+    gate: tokio::sync::RwLock<()>,
 }
 
 #[async_trait]
 impl ChatCommands for App {
     async fn run(&self, caller: &ChatCaller, command: ChatCommand) -> ChatReply {
+        let _open = self.gate.read().await;
         self.commands
             .lock()
             .unwrap()
@@ -398,6 +401,35 @@ async fn late_future_and_too_many_messages_do_nothing() {
     assert!(helped.count() <= 20);
 }
 
+/// When so many commands wait that one more cannot, it is not dropped
+/// silently: whoever wrote it is told to send it again.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_command_that_finds_too_many_waiting_is_answered() {
+    let w = World::paired().await;
+    w.link.add_person(&w.owner, FRIEND, "Friend").await.unwrap();
+    w.pair(FRIEND, FRIEND_DM).await;
+    let held = w.app.gate.write().await;
+    // 17 each stays under the limit per person and minute; 34 are more
+    // than the one carried out (and held) and the 32 that may wait.
+    for _ in 0..17 {
+        w.dm("tasks");
+    }
+    for _ in 0..17 {
+        w.fake.say(w.millis(), FRIEND, FRIEND_DM, None, "tasks");
+    }
+    w.fake.until_posted(FRIEND_DM, "still waiting").await;
+    assert!(
+        w.logged(
+            "ownerlink.command_refused",
+            "too many commands were waiting"
+        )
+        .await
+    );
+    // Released, what waited is carried out, and later commands too.
+    drop(held);
+    w.settled().await;
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn pairing_needs_the_list_the_code_and_a_direct_message() {
     let mut w = world().await;
@@ -663,7 +695,8 @@ async fn waits_are_honoured_and_what_is_refused_is_dropped() {
     };
     let before = posts(&w);
     w.dm("status");
-    w.fake.until("a try", |_| true).await;
+    let tried = |s: &Inner| s.requests.iter().filter(|r| r.starts_with("post")).count() > before;
+    w.fake.until("a try", tried).await;
     tokio::time::sleep(Duration::from_millis(700)).await;
     assert_eq!(posts(&w), before + 1, "it waits");
     w.clock.advance_secs(3);
@@ -678,8 +711,12 @@ async fn waits_are_honoured_and_what_is_refused_is_dropped() {
 
     // The day's connections are nearly used up: none is spent.
     w.fake.lock().starts_left = 5;
+    let asked = |s: &Inner| s.requests.iter().filter(|r| *r == "gateway").count();
+    let before = asked(&w.fake.lock());
     w.fake.push(Push::Raw(json!({ "op": 9, "d": false })));
-    tokio::time::sleep(Duration::from_millis(1500)).await;
+    // It asks how many starts are left before deciding.
+    w.fake.until("it asks", |s| asked(s) > before).await;
+    tokio::time::sleep(Duration::from_millis(500)).await;
     assert_eq!(w.fake.lock().identifies.len(), 1);
 }
 
@@ -780,4 +817,29 @@ async fn only_the_owner_changes_who_is_heard_or_where_answers_go() {
     w.link.remove_person(owner, FRIEND).await.unwrap();
     w.link.remove_channel(owner, ROOM).await.unwrap();
     assert!(w.link.status().await.unwrap().channels.is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn few_connections_left_do_not_hold_up_answers() {
+    let w = World::paired().await;
+    w.dm("ask Ada when do we ship?");
+    w.fake.until_posted(OWNER_DM, "Sent to Ada").await;
+    let ask = w.link.asks().await.unwrap().remove(0);
+
+    // The day's connections are nearly used up: the bot stays off the
+    // Gateway until they reset...
+    w.fake.lock().starts_left = 5;
+    let asked = |s: &Inner| s.requests.iter().filter(|r| *r == "gateway").count();
+    let before = asked(&w.fake.lock());
+    w.fake.push(Push::Raw(json!({ "op": 9, "d": false })));
+    w.fake.until("it asks", |s| asked(s) > before).await;
+    // Time to read Discord's answer, so the answer below comes after it.
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    // ...but sending is another limit: an answer still goes out at once.
+    w.link
+        .answer(&ask, "**Ada:** on Friday", false, false)
+        .await
+        .unwrap();
+    w.fake.until_posted(OWNER_DM, "on Friday").await;
+    assert_eq!(w.fake.lock().identifies.len(), 1);
 }

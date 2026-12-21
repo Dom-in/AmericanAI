@@ -1,5 +1,5 @@
 /** Filtering and grouping of the people list. Pure, so it is unit tested. */
-import type { Department, EmployeeRow, EmploymentStatus, RoleKind } from "@/lib/api";
+import type { Department, EmployeeProfileView, EmployeeRow, EmploymentStatus, RoleKind } from "@/lib/api";
 
 export interface PeopleFilter {
   text: string;
@@ -50,4 +50,14 @@ export function groupPeople(rows: readonly EmployeeRow[], departments: readonly 
   const groups: PeopleGroup[] = [{ department: null, people: inOrder(loose) }];
   for (const d of departments) groups.push({ department: d, people: inOrder(rows.filter((r) => r.employee.department_id === d.id)) });
   return groups.filter((g) => g.people.length > 0);
+}
+
+/**
+ * When the employee last did something: the later of the status change the
+ * backend records and their newest run, so a finished chat reply counts too.
+ */
+export function lastActiveAt(view: Pick<EmployeeProfileView, "employee" | "current_run" | "recent_runs">): string | null {
+  const times = [view.employee.last_active_at, view.current_run?.updated_at, ...view.recent_runs.map((r) => r.updated_at)].filter((x): x is string => !!x);
+  if (times.length === 0) return null;
+  return times.reduce((a, b) => (Date.parse(b) > Date.parse(a) ? b : a));
 }

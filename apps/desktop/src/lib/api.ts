@@ -827,8 +827,12 @@ export interface DepartmentTemplate {
 export interface CompanyTemplate {
   id: string;
   name: string;
+  /** One plain word for the picker's picture (see features/companies/TemplateIcon); empty when unknown. */
+  icon?: string;
   description: string;
   mission: string;
+  /** First tasks the owner could give the new company. */
+  starter_tasks?: string[];
   ceo: RoleTemplate;
   departments: DepartmentTemplate[];
 }
@@ -836,7 +840,9 @@ export interface CompanyTemplate {
 export interface TemplateSummary {
   id: string;
   name: string;
+  icon?: string;
   description: string;
+  starter_tasks?: string[];
   headcount: number;
   departments: string[];
 }
@@ -1604,6 +1610,8 @@ export interface Preferences {
   show_all_features: boolean;
   /** Check for a signed release once at startup. null: never chosen (first-run setup). */
   auto_check_updates: boolean | null;
+  /** The version whose "What's new" was last closed, or the one a new install started on. null: never stored. */
+  last_seen_version: string | null;
 }
 
 export interface EmergencyStopState {

@@ -56,6 +56,7 @@ export default {
   missionHint: "Para que a empresa existe. Os funcionários veem isso como contexto.",
   createFailed: "Não foi possível criar a empresa",
   leadership: "Liderança",
+  firstTasks: "Primeiras tarefas para experimentar",
   updated: "Empresa atualizada",
   name: "Nome",
   budgetLabel: "Orçamento mensal (USD)",

@@ -21,6 +21,8 @@ import { splitWork } from "@/lib/work";
 import { toast } from "@/lib/toast";
 import { GuideLink, HomeGuideCard } from "@/features/onboarding/GuideEntry";
 import { SpendCheckIns, useSpendCheckIns } from "@/features/spend-check-in/SpendCheckIns";
+import { AwayRecap } from "./AwayRecap";
+import { SpendWarnings } from "@/features/spend-warnings/SpendWarnings";
 import { formatDate, t } from "@/lib/i18n";
 import { taskTitle } from "@/lib/backendText";
 
@@ -123,6 +125,10 @@ export function HomePage() {
         </Panel>
       ) : (
         <>
+          <AwayRecap />
+          {b.companies.map((c) => (
+            <SpendWarnings key={c.id} companyId={c.id} showLink />
+          ))}
           <Section title={t("home.needsYou")} count={needs.length + checkIns.length}>
             {checkIns.length > 0 && b.companies.map((c) => <SpendCheckIns key={c.id} companyId={c.id} />)}
             {needs.length === 0 ? checkIns.length > 0 ? null : (

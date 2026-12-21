@@ -185,14 +185,14 @@ async fn capture_keeps_head_and_tail_of_oversized_output() {
     let data: Vec<u8> = (0..1000u32)
         .flat_map(|i| format!("line{i:04}\n").into_bytes())
         .collect();
-    let got = capture(&data[..], 200).await.unwrap();
+    let got = capture(&data[..], 200, None).await.unwrap();
     assert!(got.truncated);
     assert!(got.text.starts_with("line0000\n"));
     assert!(got.text.ends_with("line0999\n"));
     assert!(got.text.contains("bytes of output omitted"));
     assert!(got.text.len() < 300);
 
-    let small = capture(&b"hello"[..], 200).await.unwrap();
+    let small = capture(&b"hello"[..], 200, None).await.unwrap();
     assert!(!small.truncated);
     assert_eq!(small.text, "hello");
 }

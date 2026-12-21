@@ -285,7 +285,7 @@ impl AppCore {
             hired.id,
             &hired.profile.tool_permissions,
         )
-        .await?;
+        .await;
         Ok(hired)
     }
 

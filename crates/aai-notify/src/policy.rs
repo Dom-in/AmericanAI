@@ -204,17 +204,12 @@ impl NotifyPolicy {
                 .unwrap_or(now.utc);
             return Decision::Held(HoldReason::Digest { until });
         }
-        let quiet = self.prefs.is_quiet(now.local);
-        if kind.is_critical() {
-            if quiet && !self.prefs.critical_bypasses_quiet_hours {
-                self.hold(c, now.utc);
-                return Decision::Held(HoldReason::QuietHours);
-            }
-            return Decision::Show(self.show_one(c, now.utc));
-        }
-        if quiet {
+        if self.prefs.holds_for_quiet(kind, now.local) {
             self.hold(c, now.utc);
             return Decision::Held(HoldReason::QuietHours);
+        }
+        if kind.is_critical() {
+            return Decision::Show(self.show_one(c, now.utc));
         }
         if let Some(b) = self.held.get(&kind) {
             let until = b.not_before.max(now.utc);
@@ -244,7 +239,6 @@ impl NotifyPolicy {
             return Vec::new();
         }
         let quiet = self.prefs.is_quiet(now.local);
-        let bypass = self.prefs.critical_bypasses_quiet_hours;
         let mut critical = Vec::new();
         let mut ready: Vec<(NotifyKind, Bucket)> = Vec::new();
         let kinds: Vec<NotifyKind> = self.held.keys().copied().collect();
@@ -260,7 +254,7 @@ impl NotifyPolicy {
                 self.held.remove(&kind);
                 continue;
             }
-            if b.not_before > now.utc || (quiet && !(kind.is_critical() && bypass)) {
+            if b.not_before > now.utc || (quiet && !self.prefs.bypasses_quiet_hours(kind)) {
                 continue;
             }
             if !kind.is_critical()

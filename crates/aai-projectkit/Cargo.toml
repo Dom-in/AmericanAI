@@ -20,7 +20,7 @@ aai-tools.workspace = true
 # The verified human `Actor` behind install requests (a session the UI cannot forge).
 aai-security.workspace = true
 sqlx.workspace = true
-tokio = { workspace = true, features = ["sync", "time"] }
+tokio = { workspace = true, features = ["rt", "sync", "time"] }
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
@@ -41,6 +41,8 @@ globset = { version = "0.4", default-features = false }
 sysinfo = { version = "0.40", default-features = false, features = ["disk"] }
 # Binding an install pre-approval to the exact command (already in the tree via sqlx).
 sha2 = "0.11"
+hmac = "0.13"
+sha1 = "0.11"
 
 [dev-dependencies]
 tempfile.workspace = true

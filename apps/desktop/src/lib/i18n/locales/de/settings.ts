@@ -78,4 +78,5 @@ export default {
   "accentName.amber": "Bernstein",
   "accentName.violet": "Violett",
   "accentName.rose": "Rosé",
+  allShortcuts: "Alle Tastenkürzel",
 };

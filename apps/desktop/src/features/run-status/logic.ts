@@ -61,6 +61,7 @@ export function nextLink(line: RunStatusLine): NextLink | null {
       return task ? { to: task, label: t("runStatus.link.result") } : null;
     case "budget_cap":
     case "budget_unchecked":
+    case "no_token_limit_sent":
       return { to: "/budgets", label: t("runStatus.link.budget") };
     case "model_sign_in":
     case "model_limit":

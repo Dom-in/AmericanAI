@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-team-chat-set-archived"
+description = "Enables the team_chat_set_archived command without any pre-configured scope."
+commands.allow = ["team_chat_set_archived"]
+
+[[permission]]
+identifier = "deny-team-chat-set-archived"
+description = "Denies the team_chat_set_archived command without any pre-configured scope."
+commands.deny = ["team_chat_set_archived"]

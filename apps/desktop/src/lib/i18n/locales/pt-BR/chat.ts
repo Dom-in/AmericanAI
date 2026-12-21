@@ -30,6 +30,7 @@ export default {
   youSaid: "Você: {text}",
   trialReply: "Modo de teste: isto não é uma IA de verdade, então ninguém leu sua mensagem e isto não é uma resposta. Conecte uma IA para receber respostas reais.",
   practiceMode: "Modo de teste (não é uma IA de verdade)",
+  connectReal: "Conectar uma IA de verdade",
   "presence.idle": "Livre",
   "presence.on_hold": "Em espera",
   "presence.working": "Trabalhando",

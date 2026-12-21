@@ -37,8 +37,12 @@ pub(super) struct Dept {
 pub(super) struct Org {
     pub id: &'static str,
     pub name: &'static str,
+    /// One plain word the picker turns into a picture, e.g. `"store"`.
+    pub icon: &'static str,
     pub about: &'static str,
     pub mission: &'static str,
+    /// First tasks the owner could give the new company, in plain words.
+    pub starter_tasks: &'static [&'static str],
     pub ceo: Role,
     pub depts: &'static [Dept],
 }
@@ -205,6 +209,32 @@ pub(super) const FOUNDER: &[&str] = &[
     MESSAGE_SEND,
 ];
 
+// Small teams for newcomers: only grants that carry a real tool, and the
+// fewest each role needs. Writing grants (`docs.write`) stay inside the
+// company's workspace; nothing here can post, send mail or pay. Messages
+// (`message.send`) go to colleagues and the owner, never outside the app.
+
+/// Runs a small team: plans, looks things up, writes and hands out tasks.
+pub(super) const SMALL_LEAD: &[&str] =
+    &[FS_READ, WEB_SEARCH, DOCS_WRITE, TASK_MANAGE, MESSAGE_SEND];
+/// Writes drafts from what the owner gives it.
+pub(super) const WRITER: &[&str] = &[FS_READ, DOCS_WRITE, MESSAGE_SEND];
+/// Writes drafts and may look things up on the web.
+pub(super) const WRITER_WEB: &[&str] = &[FS_READ, WEB_SEARCH, DOCS_WRITE, MESSAGE_SEND];
+/// Reads and checks; reports findings in its task, changes no file.
+pub(super) const CHECKER_WEB: &[&str] = &[FS_READ, WEB_SEARCH, MESSAGE_SEND];
+/// Reads code and runs the tests; changes no file.
+pub(super) const CODE_REVIEW: &[&str] = &[FS_READ, CODE_SEARCH, SHELL_RUN, TESTS_RUN, MESSAGE_SEND];
+/// Writes tests and runs them; no git, so nothing it does leaves the workspace.
+pub(super) const TEST_WRITER: &[&str] = &[
+    FS_READ,
+    FS_WRITE,
+    CODE_SEARCH,
+    SHELL_RUN,
+    TESTS_RUN,
+    MESSAGE_SEND,
+];
+
 impl Role {
     fn build(&self, kind: RoleKind) -> RoleTemplate {
         let decision_authority = match kind {
@@ -263,8 +293,14 @@ impl Org {
         CompanyTemplate {
             id: self.id.to_string(),
             name: self.name.to_string(),
+            icon: self.icon.to_string(),
             description: self.about.to_string(),
             mission: self.mission.to_string(),
+            starter_tasks: self
+                .starter_tasks
+                .iter()
+                .map(|t| (*t).to_string())
+                .collect(),
             ceo: self.ceo.build(RoleKind::Ceo),
             departments: self
                 .depts

@@ -14,7 +14,7 @@ export function LicenceDialog({ onClose }: { onClose: () => void }) {
       ) : !licence.data ? (
         <Skeleton lines={6} />
       ) : (
-        <pre className="about-text selectable" lang="en" tabIndex={0}>
+        <pre className="about-text selectable" lang="en" tabIndex={0} role="region" aria-label={t("about.licenceTitle")}>
           {licence.data}
         </pre>
       )}

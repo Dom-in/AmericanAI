@@ -36,7 +36,7 @@ export function EmployeePage() {
   return (
     <Page
       title={p ? p.employee.name : tt("org.employee")}
-      description={p ? `${p.employee.title} · ${ROLE_LABEL[p.employee.role_kind]} at ${p.company_name}` : undefined}
+      description={p ? tt("org.roleAtCompany", { title: p.employee.title, role: ROLE_LABEL[p.employee.role_kind], company: p.company_name }) : undefined}
       actions={
         <>
           {p && (

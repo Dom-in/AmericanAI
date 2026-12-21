@@ -31,9 +31,10 @@ export function AppLockPanel() {
         <p className="muted">{t("settings.signInUnavailable")}</p>
       ) : s.mode === "locked" ? (
         <div className="stack">
-          <p>
-            <Status tone="ok">{t("settings.on")}</Status> {t("settings.lockOnBody", { idle: describeIdle(s.idle_timeout_secs) })}
-          </p>
+          <div>
+            <Status tone="ok">{t("settings.on")}</Status>
+            <p className="muted">{t("settings.lockOnBody", { idle: describeIdle(s.idle_timeout_secs) })}</p>
+          </div>
           <div className="toolbar">
             <Button icon={Lock} onClick={() => lock.mutate()} busy={lock.isPending}>
               {t("settings.lockNow")}
@@ -45,9 +46,10 @@ export function AppLockPanel() {
         </div>
       ) : (
         <div className="stack">
-          <p>
-            <Status tone="neutral">{t("settings.off")}</Status> {t("settings.lockOffBody")}
-          </p>
+          <div>
+            <Status tone="neutral">{t("settings.off")}</Status>
+            <p className="muted">{t("settings.lockOffBody")}</p>
+          </div>
           <div className="toolbar">
             <Button variant="primary" icon={Lock} onClick={() => setEnabling(true)}>
               {t("settings.setPassphrase")}

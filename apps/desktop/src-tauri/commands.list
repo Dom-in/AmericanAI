@@ -40,6 +40,7 @@ routing_preview
 global_search
 settings_get
 settings_set
+home_mark_looked
 company_safety_settings_get
 emergency_stop_get
 emergency_stop_set
@@ -404,6 +405,16 @@ project_plan_reset
 project_build_settings_set
 project_prereqs_check
 project_preview_rules
+repo_actions
+repo_action_check
+repo_action_approve
+repo_action_remove
+repo_action_folder_changes
+repo_action_start_point_refresh
+repo_action_run
+repo_action_run_get
+repo_action_run_stop
+repo_action_use_as_proof
 # prereqs
 prereqs_list_missing
 prereqs_request_install
@@ -421,6 +432,8 @@ helper_app_open_page
 # budget
 budget_caps
 budget_status
+budget_spend_warnings
+budget_dismiss_spend_warning
 budget_set_cap
 budget_remove_cap
 budget_set_allow_unpriced
@@ -433,6 +446,9 @@ spend_check_in_answer
 # task cost
 task_cost_preview
 task_spend_meter
+# save as
+save_as_conversation
+save_as_task
 # grants
 grants_list
 grant_allow_for_run
@@ -550,6 +566,7 @@ team_chat_wakes
 team_chat_set_wakes
 team_chat_pins
 team_chat_set_pinned
+team_chat_set_archived
 team_chat_mark_unread
 team_chat_reply
 # bundle
@@ -597,6 +614,7 @@ discord_bot_cancel_pairing
 discord_bot_add_channel
 discord_bot_set_details
 discord_bot_remove_channel
+discord_bot_set_approver
 discord_bot_pause
 discord_bot_resume
 discord_bot_disable

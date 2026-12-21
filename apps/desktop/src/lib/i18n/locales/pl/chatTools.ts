@@ -16,4 +16,12 @@ export default {
   rowMenu: "Więcej: {name}",
   you: "siebie",
   quotedNotLoaded: "Ta wiadomość jest wyżej. Wczytaj starsze wiadomości, aby ją zobaczyć.",
+  archive: "Archiwizuj",
+  unarchive: "Przywróć na listę",
+  archiveFailed: "Nie udało się przenieść rozmowy",
+  archived: "Zarchiwizowane",
+  showArchived: "Pokaż zarchiwizowane rozmowy",
+  hideArchived: "Ukryj zarchiwizowane rozmowy",
+  archivedHint: "Wracają same, gdy przyjdzie nowa wiadomość albo ktoś na ciebie czeka.",
+  archivedDone: "Zarchiwizowano: {name}. Nowa wiadomość przywróci rozmowę.",
 };

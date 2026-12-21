@@ -2,18 +2,19 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { CalendarClock, GitBranch, History, LayoutTemplate, MessageCircleQuestion, MoreHorizontal, Play, Plus, RefreshCw, Trash2, Zap } from "lucide-react";
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/Dialog";
-import { Button, EmptyState, ErrorState, IconButton, Page, Segmented, Skeleton, Switch } from "@/components/ui";
+import { Badge, Button, EmptyState, ErrorState, IconButton, Page, Segmented, Skeleton, Switch } from "@/components/ui";
 import { GitHubTriggerDialog } from "@/features/github-triggers/GitHubTriggerDialog";
 import { GitHubTriggerStatus } from "@/features/github-triggers/GitHubTriggerStatus";
-import { automationsApi, type AutomationView } from "@/lib/api-automations";
+import { automationsApi, type AutomationHealth, type AutomationView } from "@/lib/api-automations";
 import { runCountsText } from "@/lib/automations";
 import { queryKeys } from "@/lib/events";
 import { formatDateTime, formatRelative } from "@/lib/format";
-import { useAutomations, useEmergencyStop } from "@/lib/queries";
+import { useAutomationHealth, useAutomations, useEmergencyStop } from "@/lib/queries";
 import { t } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import { askableSteps, questionBefore, stepLabel } from "./ask";
 import { AskStepDialog } from "./AskStepDialog";
+import { healthLine } from "./health";
 import { HeldRuns } from "./HeldRuns";
 import { RunHistory } from "./RunHistory";
 import { ScheduleCalendar } from "./ScheduleCalendar";
@@ -26,6 +27,8 @@ import "../records/records.css";
 
 export function AutomationsPage() {
   const list = useAutomations();
+  const health = useAutomationHealth();
+  const healthOf = new Map((health.data?.automations ?? []).map((h) => [h.workflow_id, h]));
   const stop = useEmergencyStop();
   const client = useQueryClient();
   const [choosing, setChoosing] = useState(false);
@@ -84,10 +87,11 @@ export function AutomationsPage() {
             <p>{t("records.auto.emptyBody")}</p>
           </EmptyState>
         )}
+        {list.data && list.data.length > 0 && health.error && <ErrorState compact error={health.error} title={t("automations.healthLoadFailed")} onRetry={() => void health.refetch()} />}
         {list.data && list.data.length > 0 && (
           <ul className="rec-card">
             {list.data.map((a) => (
-              <AutomationRow key={a.workflow.id} view={a} onHistory={() => setHistory(a)} />
+              <AutomationRow key={a.workflow.id} view={a} health={healthOf.get(a.workflow.id)} onHistory={() => setHistory(a)} />
             ))}
           </ul>
         )}
@@ -103,7 +107,7 @@ export function AutomationsPage() {
   );
 }
 
-export function AutomationRow({ view, onHistory }: { view: AutomationView; onHistory: () => void }) {
+export function AutomationRow({ view, health, onHistory }: { view: AutomationView; health?: AutomationHealth; onHistory: () => void }) {
   const client = useQueryClient();
   const wf = view.workflow;
   const [more, setMore] = useState(false);
@@ -147,11 +151,17 @@ export function AutomationRow({ view, onHistory }: { view: AutomationView; onHis
   });
 
   const counts = runCountsText(view.stats);
+  const line = healthLine(health);
   return (
     <li className="rec-row rec-row-plain">
       <div className="rec-text">
         <span className="rec-title">
           <strong>{wf.name}</strong>
+          {line?.failingRepeatedly && (
+            <Badge tone="danger" title={t("automations.failingRepeatedlyHint", { count: line.streak })}>
+              {t("automations.failingRepeatedly")}
+            </Badge>
+          )}
         </span>
         <span className="rec-meta">
           {after?.state !== "deleted" && <span>{after ? t("automationTiming.runsAfter", { name: after.name ?? "" }) : view.trigger}</span>}
@@ -166,6 +176,16 @@ export function AutomationRow({ view, onHistory }: { view: AutomationView; onHis
           {!after && view.availability.trigger_note && <span>{view.availability.trigger_note}</span>}
           {asksBefore.length > 0 && <span>{t("automationAsk.asksBefore", { steps: asksBefore.join(", ") })}</span>}
         </span>
+        {line && (
+          <span className="rec-meta">
+            {line.lastSuccessAt && <span>{t("automations.lastWorked", { time: formatRelative(line.lastSuccessAt) })}</span>}
+            {line.lastFailureAt && (
+              <span className={line.streak > 0 ? "tone-warn" : undefined}>
+                {line.reason ? t("automations.lastFailed", { time: formatRelative(line.lastFailureAt), reason: line.reason }) : t("automations.lastFailedNoReason", { time: formatRelative(line.lastFailureAt) })}
+              </span>
+            )}
+          </span>
+        )}
         {view.availability.unavailable.map((u) => (
           <span key={u.step} className="tone-warn">
             {u.step}: {u.reason}

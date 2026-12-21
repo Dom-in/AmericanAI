@@ -16,4 +16,12 @@ export default {
   rowMenu: "Mer om {name}",
   you: "dig",
   quotedNotLoaded: "Meddelandet finns längre upp. Läs in äldre meddelanden för att se det.",
+  archive: "Arkivera",
+  unarchive: "Tillbaka till listan",
+  archiveFailed: "Konversationen flyttades inte",
+  archived: "Arkiverade",
+  showArchived: "Visa arkiverade konversationer",
+  hideArchived: "Dölj arkiverade konversationer",
+  archivedHint: "De kommer tillbaka av sig själva när ett nytt meddelande kommer eller någon väntar på dig.",
+  archivedDone: "{name} arkiverad. Ett nytt meddelande tar tillbaka konversationen.",
 };
