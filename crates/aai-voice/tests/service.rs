@@ -381,7 +381,7 @@ async fn an_answer_is_heard_while_it_is_still_being_written() {
     let desk = desk(false).ready();
     let mut events = desk.voice.subscribe();
     let id = desk.voice.speak(with("natural:F2")).unwrap();
-    assert!(desk.voice.speak_more(id, "Gotowe, to kosztuje 5 zł."));
+    assert!(desk.voice.speak_more(id, "Gotowe, to kosztuje 1250 zł."));
     until(&mut events, id, SpeakState::Speaking).await;
     assert!(desk.hall.play() > 700);
     // An English sentence in the same answer gets an English reading.
@@ -405,7 +405,10 @@ async fn an_answer_is_heard_while_it_is_still_being_written() {
     assert_eq!(desk.voice.status().speaking, None);
     let said = desk.reader.said.lock().unwrap().clone();
     assert_eq!(said.len(), 2);
-    assert_eq!(said[0].1.text, "Gotowe, to kosztuje pięć złotych.");
+    assert_eq!(
+        said[0].1.text,
+        "Gotowe, to kosztuje tysiąc dwieście pięćdziesiąt złotych."
+    );
     assert_eq!((said[0].1.language.as_str(), said[0].1.speed), ("pl", 1.25));
     assert_eq!(
         (said[1].1.language.as_str(), said[1].1.voice.as_str()),
@@ -635,6 +638,15 @@ static BIGGER: Pack = Pack {
     sources: &[&DOWNLOADED],
 };
 
+/// Never downloaded.
+static OTHER: Pack = Pack {
+    id: PackId::Speaking,
+    sources: &[&Source {
+        files: &[file!("speaking/b", None)],
+        ..EMPTY_PARTS
+    }],
+};
+
 /// Answers `/plain` and `/packed`; `spoil` changes a byte of the first.
 async fn server(spoil: bool, ranges: Arc<Mutex<Vec<String>>>) -> std::net::SocketAddr {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -689,7 +701,10 @@ async fn downloading(spoil: bool, ranges: Arc<Mutex<Vec<String>>>) -> Desk {
         ears: Arc::new(Counting { stuck: false }),
         mouths: Arc::new(desk.reader.clone()),
         loudspeaker: desk.hall.clone(),
-        packs: |_| &BIGGER,
+        packs: |id| match id {
+            PackId::Hearing => &BIGGER,
+            PackId::Speaking => &OTHER,
+        },
         http: reqwest::Client::builder()
             .resolve("voice.test", address)
             .no_proxy()
