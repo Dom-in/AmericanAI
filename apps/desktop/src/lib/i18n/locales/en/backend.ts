@@ -35,6 +35,8 @@ export default {
   "wait.finishedBut": "The work is finished, but it needs your decision.",
   "start.retired": "{name} is retired, so this work does not start. Give it to someone else or bring them back.",
   "start.suspended": "{name} is suspended, so this work does not start. Give it to someone else or bring them back.",
+  "deny.retired": "{name} is retired, so this action cannot run anymore. You can only deny it.",
+  "deny.suspended": "{name} is suspended, so this action cannot run. You can only deny it.",
   "run.failed": "The work stopped with an error.",
   "run.emptyAnswer": "The AI answered with nothing, also when asked again. Start the work again or choose another AI model for this employee.",
   "run.blocker": "The employee hit something that blocks the work.",

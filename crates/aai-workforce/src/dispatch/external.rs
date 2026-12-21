@@ -146,6 +146,10 @@ impl Dispatcher {
             AgentStatus::WaitingForApproval | AgentStatus::WaitingForResources => {
                 self.hold(task_id, TaskStatus::Waiting, reason).await
             }
+            AgentStatus::Paused => {
+                self.hold(task_id, TaskStatus::Waiting, format!("Paused: {reason}"))
+                    .await
+            }
             other => Err(CoreError::Internal(format!(
                 "external run ended in unexpected status {other:?}"
             ))),
@@ -212,6 +216,10 @@ fn apply(run: &mut Run, outcome: ExternalOutcome) {
             run.status = AgentStatus::Blocked;
             run.state.status_reason = Some(reason);
             run.state.stop_cause = Some(StopCause::NoRunLimit);
+        }
+        ExternalOutcome::Stopped { reason } => {
+            run.status = AgentStatus::Paused;
+            run.state.status_reason = Some(reason);
         }
         ExternalOutcome::NoWorkPlace { reason, cause }
         | ExternalOutcome::Held { reason, cause } => {

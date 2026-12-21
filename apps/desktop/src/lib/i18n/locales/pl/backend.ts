@@ -35,6 +35,8 @@ export default {
   "wait.finishedBut": "Praca jest skończona, ale potrzebuje twojej decyzji.",
   "start.retired": "{name} nie pracuje już w firmie, więc ta praca się nie zacznie. Daj ją komuś innemu albo przywróć tę osobę.",
   "start.suspended": "{name}: ta osoba jest zawieszona, więc ta praca się nie zacznie. Daj ją komuś innemu albo przywróć tę osobę.",
+  "deny.retired": "{name} nie pracuje już w firmie, więc tego działania nie da się już wykonać. Możesz tylko odmówić.",
+  "deny.suspended": "{name}: ta osoba jest zawieszona, więc tego działania nie da się wykonać. Możesz tylko odmówić.",
   "run.failed": "Praca zatrzymała się z błędem.",
   "run.emptyAnswer": "AI odpowiedziała pustą wiadomością, także po ponownym pytaniu. Zacznij pracę od nowa albo wybierz temu pracownikowi inny model AI.",
   "run.blocker": "Pracownik natrafił na coś, co blokuje pracę.",

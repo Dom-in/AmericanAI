@@ -193,7 +193,7 @@ async fn first_use(
 ) -> ExtResult<Option<LaunchDecision>> {
     let spec = &stored.spec;
     let found = store
-        .find_approval(company, &spec.id, digest, ApprovalScope::Spec, "")
+        .find_approval(company, &spec.id, digest, ApprovalScope::Spec, "", employee)
         .await?;
     Ok(match found.as_ref().map(|a| a.state) {
         Some(ApprovalState::Approved) => None,
@@ -302,6 +302,7 @@ pub async fn check_launch(
                     &digest,
                     ApprovalScope::Launch,
                     &ctx.launch_ref,
+                    ctx.employee,
                 )
                 .await?;
             match latest {

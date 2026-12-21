@@ -214,6 +214,20 @@ async fn launch_policy_denies_holds_and_consumes() {
     };
     assert_eq!(request.scope, ApprovalScope::Launch);
     store.decide(&request.id, true).await.unwrap();
+    // S215: it was asked for this employee. Someone else who gets the task
+    // needs their own yes, and does not use this one up.
+    let other = LaunchContext {
+        employee: aai_core::id::EmployeeId::new(),
+        ..c.clone()
+    };
+    let LaunchDecision::NeedsApproval { request: theirs } =
+        check_launch(&gate, &store, &stored, &other).await.unwrap()
+    else {
+        panic!("another employee's approval must not be used");
+    };
+    assert_eq!(theirs.scope, ApprovalScope::Launch);
+    assert_ne!(theirs.id, request.id);
+    store.decide(&theirs.id, false).await.unwrap();
     let LaunchDecision::Allowed { consume: Some(id) } =
         check_launch(&gate, &store, &stored, &c).await.unwrap()
     else {

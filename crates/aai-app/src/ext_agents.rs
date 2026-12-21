@@ -525,6 +525,12 @@ impl AppCore {
     /// cancelled by the emergency stop. `NeedsApproval` parks the task until
     /// the owner decides; retry with the same `launch_ref`.
     pub async fn ext_agent_run(&self, input: ExtRunInput) -> CoreResult<RunOutcome> {
-        self.ext_agents.run(input, self.is_stopped()).await
+        self.ext_agents
+            .run(
+                input,
+                self.is_stopped(),
+                &aai_extagent::CancellationToken::new(),
+            )
+            .await
     }
 }

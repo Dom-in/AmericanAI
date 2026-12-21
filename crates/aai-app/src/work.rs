@@ -49,7 +49,8 @@ pub struct ActiveWork {
     pub company_id: CompanyId,
     pub employee_id: Option<EmployeeId>,
     pub started_at: DateTime<Utc>,
-    /// The owner asked for this work to stop; it pauses after the step in flight.
+    /// The owner asked for this work to stop; it pauses at its next step, also
+    /// when it was asked before its run existed.
     pub stop_requested: bool,
 }
 
@@ -108,13 +109,13 @@ pub struct ApprovalOutcome {
 
 #[derive(Default)]
 struct Inner {
+    /// The one worker of each task. Whether it was asked to stop is on it
+    /// (`stop_requested`), so the mark ends with the worker.
     running: HashMap<TaskId, ActiveWork>,
-    /// Runs the owner asked to stop; cleared when the activation ends.
-    stops: HashSet<RunId>,
-    /// Those of them whose model request is not waited for either.
-    cut: HashSet<RunId>,
-    /// Ends the model request each run has in flight.
-    requests: HashMap<RunId, CancellationToken>,
+    /// Workers asked to stop whose request in flight is not waited for either.
+    cut: HashSet<TaskId>,
+    /// Ends the model request, or the outside agent, each worker waits for.
+    requests: HashMap<TaskId, CancellationToken>,
     errors: HashMap<TaskId, WorkError>,
     recovery: Option<RecoveryReport>,
     /// What the accounts looked like when each waiting run last had to wait.
@@ -154,14 +155,31 @@ impl Inner {
         (in_company >= company_limit).then(|| company_full(task.company, company_limit, in_company))
     }
 
-    fn stop(&mut self, run: RunId, cut_request: bool) {
-        self.stops.insert(run);
+    /// Ask the worker of a task to stop. False when it has none.
+    fn stop(&mut self, task: TaskId, cut_request: bool) -> bool {
+        let Some(work) = self.running.get_mut(&task) else {
+            return false;
+        };
+        work.stop_requested = true;
         if cut_request {
-            self.cut.insert(run);
-            if let Some(request) = self.requests.get(&run) {
+            self.cut.insert(task);
+            if let Some(request) = self.requests.get(&task) {
                 request.cancel();
             }
         }
+        true
+    }
+
+    fn stop_asked(&self, task: TaskId) -> bool {
+        self.running.get(&task).is_some_and(|w| w.stop_requested)
+    }
+
+    /// Take the worker off the list with every mark a Stop left on it, so
+    /// that none reaches the next one.
+    fn end(&mut self, task: TaskId) -> Option<ActiveWork> {
+        self.cut.remove(&task);
+        self.requests.remove(&task);
+        self.running.remove(&task)
     }
 }
 
@@ -188,12 +206,21 @@ impl WorkState {
         self.inner.lock().unwrap_or_else(|p| p.into_inner())
     }
 
-    /// The run's activation ended. Whether it was asked to stop.
-    fn forget_stop(&self, run: RunId) -> bool {
+    /// Whether the owner asked the work on this task to stop.
+    pub(crate) fn stop_asked(&self, task: TaskId) -> bool {
+        self.lock().stop_asked(task)
+    }
+
+    /// Hand the worker of a task what ends its request in flight: cancelled
+    /// by a Stop that does not wait, also one that came before.
+    pub(crate) fn track_request(&self, task: TaskId, token: CancellationToken) {
         let mut inner = self.lock();
-        inner.cut.remove(&run);
-        inner.requests.remove(&run);
-        inner.stops.remove(&run)
+        if inner.cut.contains(&task) {
+            token.cancel();
+        }
+        if inner.running.contains_key(&task) {
+            inner.requests.insert(task, token);
+        }
     }
 
     /// Record held work. True the first time it is held for this reason.
@@ -276,10 +303,9 @@ impl RunControl for StopSwitch {
         if self.emergency_stop.load(Ordering::SeqCst) {
             return Some(EMERGENCY_STOPPED.to_string());
         }
-        self.state
-            .lock()
-            .stops
-            .contains(&run.id)
+        // By task: the Stop may be older than this run.
+        run.task_id
+            .is_some_and(|task| self.state.stop_asked(task))
             .then(|| STOPPED_BY_OWNER.to_string())
     }
 
@@ -287,11 +313,9 @@ impl RunControl for StopSwitch {
     /// waits for the answer of the model.
     fn cut_off(&self, run: &Run) -> Option<CancellationToken> {
         let token = self.cancellation.app_token();
-        let mut inner = self.state.lock();
-        if inner.cut.contains(&run.id) {
-            token.cancel();
+        if let Some(task) = run.task_id {
+            self.state.track_request(task, token.clone());
         }
-        inner.requests.insert(run.id, token.clone());
         Some(token)
     }
 }
@@ -300,14 +324,34 @@ impl RunControl for StopSwitch {
 struct WorkerGuard {
     state: WorkState,
     task: TaskId,
+    ended: bool,
+}
+
+impl WorkerGuard {
+    /// The worker ends now. Whether it was asked to stop, up to this moment.
+    fn finish(mut self) -> bool {
+        self.end()
+    }
+
+    fn end(&mut self) -> bool {
+        // Once only: the task may have its next worker already.
+        if std::mem::replace(&mut self.ended, true) {
+            return false;
+        }
+        let mut inner = self.state.lock();
+        let Some(work) = inner.end(self.task) else {
+            return false;
+        };
+        if let Some(e) = work.employee_id {
+            inner.last_ended.insert(e, aai_core::now());
+        }
+        work.stop_requested
+    }
 }
 
 impl Drop for WorkerGuard {
     fn drop(&mut self) {
-        let mut inner = self.state.lock();
-        if let Some(e) = inner.running.remove(&self.task).and_then(|w| w.employee_id) {
-            inner.last_ended.insert(e, aai_core::now());
-        }
+        self.end();
     }
 }
 
@@ -480,6 +524,13 @@ impl AppCore {
             inner.errors.remove(&task_id);
             inner.running.insert(task_id, work.clone());
         }
+        // Stopping the company asks the work on the list to stop. If it was
+        // stopped just before this work was listed, the check above was too
+        // early to see it.
+        if let Err(stopped) = self.ensure_company_running(task.company).await {
+            self.work.lock().end(task_id);
+            return Err(stopped);
+        }
         self.work.review.remove(task_id);
         self.lease_started(&task, &footprint).await;
         let core = self.clone();
@@ -515,6 +566,7 @@ impl AppCore {
         let guard = WorkerGuard {
             state: self.work.clone(),
             task: task_id,
+            ended: false,
         };
         let ended = match self.make_way(task_id).await {
             Ok(()) => self.dispatcher.work_on(task_id).await,
@@ -527,10 +579,6 @@ impl AppCore {
             Err(_) => true,
         };
         let mut assignee = ended.as_ref().ok().map(|o| o.run.employee_id);
-        let stop_requested = match &ended {
-            Ok(outcome) => self.work.forget_stop(outcome.run.id),
-            Err(_) => false,
-        };
         // The chat does not call a reply ended while its messages are not settled.
         let settling = self.chat_settling(task_id);
         match ended {
@@ -550,7 +598,7 @@ impl AppCore {
                 // Before the worker is deregistered: work that starts next, and an
                 // orderly shutdown, find what was learned from this one.
                 self.record_model_outcome(&outcome.task, &outcome.run).await;
-                drop(guard);
+                let stop_requested = guard.finish();
                 self.bus.publish(Event::new(
                     EventKind::TaskUpdated,
                     format!("Work on \"{}\" ended: task is {}", outcome.task.title, outcome.task.status),
@@ -578,20 +626,7 @@ impl AppCore {
                     code: e.code().to_string(),
                     message: e.to_string(),
                 };
-                let open = self
-                    .dispatcher
-                    .open_run(task_id)
-                    .await
-                    .ok()
-                    .flatten()
-                    .map(|r| r.id);
-                {
-                    if let Some(run) = open {
-                        self.work.forget_stop(run);
-                    }
-                    let mut inner = self.work.lock();
-                    inner.errors.insert(task_id, error);
-                }
+                self.work.lock().errors.insert(task_id, error);
                 // The worker stays registered until its error is recorded, so
                 // nobody sees the task idle without the failure that ended it.
                 drop(guard);
@@ -713,19 +748,15 @@ impl AppCore {
                 "this run is not attached to a task and is not executing".into(),
             ));
         };
-        let mut inner = self.work.lock();
-        match inner.running.get_mut(&task) {
-            Some(work) => {
-                work.stop_requested = true;
-                inner.stop(run_id, cut_request);
-                self.cancellation.cancel_run(run_id);
-                Ok(())
-            }
-            None => Err(CoreError::Conflict(format!(
+        // A run that is over is not what works on the task now.
+        if run.status.is_terminal() || !self.work.lock().stop(task, cut_request) {
+            return Err(CoreError::Conflict(format!(
                 "{} is not working right now",
                 run.state.identity.name
-            ))),
+            )));
         }
+        self.cancellation.cancel_run(run_id);
+        Ok(())
     }
 
     /// Stop the work on a task (if any is executing) and wait until its worker has ended.
@@ -733,20 +764,13 @@ impl AppCore {
         if !self.is_task_running(task_id) {
             return Ok(());
         }
-        // The run exists once the worker has started it; until then keep asking.
+        // A tool call can be cancelled once the run exists; until then keep asking.
         let deadline = tokio::time::Instant::now() + wait;
         loop {
             if !self.is_task_running(task_id) {
                 return Ok(());
             }
-            if let Some(run) = self.dispatcher.open_run(task_id).await? {
-                let mut inner = self.work.lock();
-                if let Some(work) = inner.running.get_mut(&task_id) {
-                    work.stop_requested = true;
-                    inner.stop(run.id, true);
-                    self.cancellation.cancel_run(run.id);
-                }
-            }
+            self.ask_work_to_stop(task_id, true).await;
             if tokio::time::Instant::now() >= deadline {
                 return Err(CoreError::Conflict("the employee has not reached a point where the work can stop yet; try again in a moment".into()));
             }
@@ -758,12 +782,23 @@ impl AppCore {
         self.work.lock().running.contains_key(&task_id)
     }
 
-    /// Mark a task's work as asked to stop before its run exists; the worker
-    /// stops at its first step.
-    pub(crate) fn request_stop_before_run(&self, task_id: TaskId) {
-        if let Some(w) = self.work.lock().running.get_mut(&task_id) {
-            w.stop_requested = true;
+    /// Ask a task's work to stop, whether its run exists yet or not: one made
+    /// after this stops before its first step. False when nothing works on it.
+    pub(crate) async fn ask_work_to_stop(&self, task_id: TaskId, cut_request: bool) -> bool {
+        if !self.work.lock().stop(task_id, cut_request) {
+            return false;
         }
+        match self.dispatcher.open_run(task_id).await {
+            Ok(Some(run)) => {
+                self.cancellation.cancel_run(run.id);
+            }
+            Ok(None) => {}
+            // The mark stands: the run stops at its next step.
+            Err(e) => {
+                tracing::warn!(task = %task_id, error = %e, "could not look for the run of work that was asked to stop");
+            }
+        }
+        true
     }
 
     /// Tasks with a background worker right now.
@@ -1089,6 +1124,9 @@ impl AppCore {
     ) -> CoreResult<ApprovalOutcome> {
         // An approval given while stopped could not run; keep it pending instead.
         self.ensure_running()?;
+        if let Some(held) = self.tools.approvals().get(id).await? {
+            self.refuse_left_requester(&held).await?;
+        }
         let (approved, decided_by) = self
             .decide(actor, id, Verdict::Approve, note.as_deref())
             .await?;
@@ -1372,3 +1410,6 @@ impl AppCore {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

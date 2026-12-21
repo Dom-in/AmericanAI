@@ -104,7 +104,9 @@ impl AppCore {
                             tracing::debug!(task = %w.task_id, error = %e, "work ended before it was asked to stop")
                         }
                     },
-                    None => self.request_stop_before_run(w.task_id),
+                    None => {
+                        self.ask_work_to_stop(w.task_id, false).await;
+                    }
                 }
             }
             if tokio::time::Instant::now() >= deadline {

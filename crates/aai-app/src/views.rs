@@ -83,6 +83,8 @@ pub struct ApprovalView {
     pub company_name: Option<String>,
     /// The company's approval policy at the time of reading: the rule that held the call.
     pub policy: Option<ApprovalPolicy>,
+    /// Set when the employee is retired or suspended: it can only be denied.
+    pub left: Option<LeftAssignee>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -331,6 +333,7 @@ impl Lookup {
         ApprovalView {
             employee_name: employee.map(|e| e.name.clone()),
             employee_title: employee.map(|e| e.title.clone()),
+            left: employee.and_then(LeftAssignee::of),
             task_title: request.task_id.and_then(|t| self.titles.get(&t).cloned()),
             company_name: company.map(|c| c.name.clone()),
             policy: company.map(|c| {

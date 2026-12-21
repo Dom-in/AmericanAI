@@ -272,13 +272,10 @@ impl AppCore {
         let Some(task) = reply.as_ref().and_then(|r| r.task_id) else {
             return Err(CoreError::Conflict("no reply is in progress".into()));
         };
-        let running = self.is_task_running(task);
+        if self.ask_work_to_stop(task, true).await {
+            return Ok(());
+        }
         match reply.and_then(|r| r.run) {
-            Some(run) if running => self.stop_run(run.id).await,
-            None if running => {
-                self.request_stop_before_run(task);
-                Ok(())
-            }
             // Nothing runs, so there is nothing to stop: say what it waits for.
             Some(run) => Err(CoreError::Conflict(match run.status {
                 AgentStatus::WaitingForApproval => "nothing is running: the answer waits for your \

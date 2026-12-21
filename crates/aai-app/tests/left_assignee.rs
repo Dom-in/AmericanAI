@@ -3,6 +3,7 @@
 //! on once someone else has it or the employee is back.
 
 use aai_app::AppCore;
+use aai_app::draft_cards::DraftApproval;
 use aai_app::left_assignee::LeftAssignee;
 use aai_automation::{RunStatus, Step, Trigger, WorkflowSpec};
 use aai_core::id::{CompanyId, EmployeeId, TaskId};
@@ -11,6 +12,7 @@ use aai_gateway::*;
 use aai_org::{EmploymentStatus, NewCompany, NewEmployee, RoleKind};
 use aai_runtime::AgentStatus;
 use aai_tasks::{NewTask, Task, TaskStatus};
+use aai_tools::{ApprovalId, ApprovalStatus};
 use serde_json::json;
 use std::sync::Arc;
 use std::time::Duration;
@@ -74,6 +76,38 @@ impl World {
         let mut e = NewEmployee::new(self.company, name, "Developer", RoleKind::Specialist);
         e.profile.tool_permissions = vec!["fs.read".into(), "fs.write".into()];
         self.core.org.hire_employee(e).await.unwrap().id
+    }
+
+    /// Ada's task with a file she may write only after the owner's yes.
+    async fn held_for_ada(&self) -> (EmployeeId, TaskId, ApprovalId) {
+        let mut e = NewEmployee::new(self.company, "Ada", "Developer", RoleKind::Specialist);
+        e.profile.tool_permissions = vec!["fs.read".into(), "fs.write".into()];
+        e.profile.approval_policy = Some(ApprovalPolicy::AlwaysAsk);
+        let ada = self.core.org.hire_employee(e).await.unwrap().id;
+        let task = self.task_of(ada).await;
+        let steps = r#"[{"tool": "fs_write", "arguments": {"path": "n.txt", "content": "hers"}}]"#;
+        for step in aai_app::mock_script_from_json(steps).unwrap() {
+            self.mock.push(step);
+        }
+        self.core.start_task_work(task).await.unwrap();
+        self.idle().await;
+        let mut held = self.core.approvals_pending(None).await.unwrap();
+        assert_eq!(held.len(), 1);
+        assert_eq!(held[0].left, None, "she is here: both answers are offered");
+        (ada, task, held.remove(0).request.id)
+    }
+
+    /// Ben gets the task and does it.
+    async fn ben_can_do(&self, task: TaskId) {
+        let ben = self.hire("Ben").await;
+        self.mock.push(MockStep::Text("Done.".into()));
+        self.core.assign_and_start(task, ben).await.unwrap();
+        self.idle().await;
+        let view = self.core.task_view(task).await.unwrap();
+        assert_eq!(view.last_error, None);
+        assert_eq!(view.detail.task.status, TaskStatus::Completed);
+        let file = self._dir.path().join(self.company.to_string());
+        assert!(!file.join("n.txt").exists(), "her action never ran");
     }
 
     async fn new_task(&self) -> TaskId {
@@ -314,4 +348,74 @@ async fn an_automation_does_not_start_it_either() {
     assert_eq!(w.task(task).await, before);
     assert!(w.mock.requests().is_empty());
     handle.shutdown().await.unwrap();
+}
+
+/// S214: an approved action of someone who left could never run, so the only
+/// answer left is no. Nothing is decided by trying; after the no, the task is
+/// free for someone else.
+#[tokio::test]
+async fn a_waiting_action_of_someone_who_left_can_only_be_denied() {
+    let w = world(true).await;
+    let (ada, task, id) = w.held_for_ada().await;
+    for (left, word) in [
+        (LeftAssignee::Suspended, "suspended"),
+        (LeftAssignee::Retired, "retired"),
+    ] {
+        match left {
+            LeftAssignee::Suspended => w.suspend(ada).await,
+            LeftAssignee::Retired => w.retire(ada).await,
+        }
+        let held = w.core.approvals_pending(None).await.unwrap();
+        assert_eq!(held[0].left, Some(left));
+        let edited = DraftApproval {
+            digest: held[0].request.args_digest.clone(),
+            texts: Default::default(),
+            fingerprint: None,
+            note: None,
+        };
+        for tried in [
+            w.core.approve_tool_call(&w.owner, id, None).await,
+            w.core.approve_with_edits(&w.owner, id, edited).await,
+        ] {
+            match tried {
+                Err(CoreError::Conflict(m)) => assert_eq!(
+                    m,
+                    format!("Ada is {word}, so this action cannot run; deny it")
+                ),
+                other => panic!("expected the refusal, got {other:?}"),
+            }
+        }
+        let request = w.core.tools.approvals().get(id).await.unwrap().unwrap();
+        assert_eq!(request.status, ApprovalStatus::Pending);
+    }
+
+    let denied = w.core.reject_tool_call(&w.owner, id, None).await.unwrap();
+    assert_eq!(denied.request.status, ApprovalStatus::Rejected);
+    w.ben_can_do(task).await;
+}
+
+/// S214: approved, but she left before it ran. The next employee can start,
+/// and the action does not run later either, also when she is back.
+#[tokio::test]
+async fn an_approved_action_that_never_ran_does_not_hold_the_next_employee_up() {
+    let w = world(true).await;
+    let (ada, task, id) = w.held_for_ada().await;
+    let approvals = w.core.tools.approvals();
+    approvals.approve(id, "user:owner", None).await.unwrap();
+    w.suspend(ada).await;
+    w.ben_can_do(task).await;
+
+    let request = approvals.get(id).await.unwrap().unwrap();
+    assert_eq!(request.status, ApprovalStatus::Rejected);
+    assert_eq!(request.executed_at, None);
+    assert_eq!(
+        request.decision_note.as_deref(),
+        Some("never run: Ada is suspended")
+    );
+    w.core
+        .admin_reinstate_employee(&w.owner, ada)
+        .await
+        .unwrap();
+    assert!(!approvals.withdraw_unrun(id, "again").await.unwrap());
+    assert!(w.core.approve_tool_call(&w.owner, id, None).await.is_err());
 }

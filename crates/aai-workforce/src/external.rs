@@ -54,6 +54,8 @@ pub enum ExternalOutcome {
     /// A token limit applies and the CLI documents no way to hold a run to
     /// a number of tokens. Needs a person: not retried on its own.
     NoRunLimit { reason: String },
+    /// The owner stopped it: it waits until they start it again.
+    Stopped { reason: String },
     /// There is no place to work in until the owner settles `cause`.
     NoWorkPlace { reason: String, cause: StopCause },
     /// Not started, or it ended without doing what it wanted to do, because
