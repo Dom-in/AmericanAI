@@ -347,7 +347,9 @@ impl VoiceService {
 
     async fn hears_the_trial(&self, cancel: &CancellationToken) -> bool {
         let trial = TRIAL
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .map(|b| f32::from(i16::from_le_bytes([b[0], b[1]])) / 32768.0)
             .collect();
         self.transcribe(trial, cancel).await.is_ok_and(|text| {

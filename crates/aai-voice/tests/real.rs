@@ -21,7 +21,9 @@ fn folder(name: &str) -> PathBuf {
 fn samples(wav: &[u8]) -> Vec<f32> {
     let data = wav.windows(4).position(|w| w == b"data").unwrap() + 8;
     wav[data..]
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .map(|b| f32::from(i16::from_le_bytes([b[0], b[1]])) / 32768.0)
         .collect()
 }
