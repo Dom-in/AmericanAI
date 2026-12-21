@@ -205,8 +205,9 @@ extra HTTP headers out of their git
 [env.rs](../../crates/aai-tools/src/process/env.rs)).
 These are checks on names and on the environment. The owner's command deny
 list (`format`, `diskpart`, `reg`, ...) is a name check too: it looks at the
-program and, for launchers, interpreters given inline code, `find -exec` and
-git aliases, at the words of the arguments. The command still runs as the
+program and, for launchers, interpreters given inline code, `find -exec`,
+`awk` with `system()` and git given configuration (`-c`, `--config-env`,
+aliases), at the words of the arguments. A list of names is never complete. The command still runs as the
 owner's user, with everything that user can read and full network access.
 Not blocked:
 
@@ -224,7 +225,12 @@ Not blocked:
 - the ssh-agent pipe `\\.\pipe\openssh-ssh-agent` and Pageant, open to every
   process of the user (a Job Object does not restrict named pipes);
 - the Windows Credential Manager reached directly (including the Git
-  Credential Manager's entries), and browser cookies.
+  Credential Manager's entries), and browser cookies;
+- what allowed build and test commands run: `npm run`, `npm test`,
+  `cargo build`, `cargo test`, `cargo fmt`, `make`, `pytest` and
+  `dotnet build` run project files the employee can edit (package scripts,
+  `build.rs`, Makefiles, test files, MSBuild targets), so the guard never sees
+  the commands inside them;
 - the network: commands can reach any address, upload what they read and
   download and run tools (`network_scope` limits AmericanAI's own network
   tools, not processes a command starts);

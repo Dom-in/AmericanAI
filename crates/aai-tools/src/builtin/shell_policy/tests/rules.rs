@@ -272,3 +272,67 @@ fn the_deny_list_reaches_commands_run_from_arguments() {
         assert!(!denied(&class), "{program} {args:?}: {class:?}");
     }
 }
+
+#[test]
+fn config_versioned_interpreters_and_more_launchers_reach_the_deny_list() {
+    let policy = ShellPolicy::default();
+    let facts = ProjectFacts::default();
+    let call = |program: &str, args: &[&str]| {
+        let args: Vec<String> = args.iter().map(|a| (*a).to_string()).collect();
+        policy.classify_direct(program, &args, &facts)
+    };
+    let denied = |c: &CommandClass| matches!(c, CommandClass::Denied { .. });
+    for (program, args) in [
+        // git configuration that runs programs, not only aliases.
+        ("git", &["-c", "core.pager=format c:", "log"][..]),
+        ("git", &["-ccore.pager=diskpart", "log"][..]),
+        (
+            "git",
+            &["-C", "repo", "-c", "gpg.program=reboot", "log"][..],
+        ),
+        ("git", &["--config-env=core.pager=X", "log", "shutdown"][..]),
+        (
+            "git",
+            &["--config-env", "filter.x.clean=X", "add", "dd"][..],
+        ),
+        // Joined and bundled interpreter flags.
+        ("python", &["-c\"import os; os.system('format c:')\""][..]),
+        ("python", &["-Bc", "import os; os.system('diskpart')"][..]),
+        ("node", &["--eval=x('bcdedit')"][..]),
+        ("node", &["-pe", "x('shutdown')"][..]),
+        ("perl", &["-ne", "system('shutdown')"][..]),
+        ("perl", &["-le", "system('reboot')"][..]),
+        ("perl", &["-pe", "system('reboot')"][..]),
+        // Versioned names.
+        ("python3.12", &["-c", "x('format c:')"][..]),
+        ("pythonw", &["-c", "x('diskpart')"][..]),
+        ("python3", &["-c", "x('reboot')"][..]),
+        ("node22", &["-e", "x('cipher /w:c')"][..]),
+        // More launchers.
+        ("su", &["-c", "shutdown -h now"][..]),
+        ("su", &["root", "--command=reboot"][..]),
+        ("pkexec", &["dd", "if=/dev/zero"][..]),
+        ("systemd-run", &["reboot"][..]),
+        ("script", &["-c", "reboot", "/dev/null"][..]),
+        ("wmic", &["process", "call", "create", "format c:"][..]),
+        ("pcalua", &["-a", "diskpart"][..]),
+        ("awk", &["BEGIN{system(\"reboot\")}"][..]),
+        ("gawk", &["BEGIN { system(\"shutdown\") }"][..]),
+    ] {
+        let class = call(program, args);
+        assert!(denied(&class), "{program} {args:?}: {class:?}");
+    }
+    for (program, args) in [
+        ("git", &["log", "--grep", "format"][..]),
+        ("git", &["commit", "-m", "format docs"][..]),
+        ("python3.12", &["format.py"][..]),
+        ("perl", &["format.pl"][..]),
+        ("awk", &["{print $1}", "format.txt"][..]),
+        ("script", &["reboot.log"][..]),
+        ("wmic", &["os", "get", "caption"][..]),
+        ("su", &["shutdown"][..]),
+    ] {
+        let class = call(program, args);
+        assert!(!denied(&class), "{program} {args:?}: {class:?}");
+    }
+}
