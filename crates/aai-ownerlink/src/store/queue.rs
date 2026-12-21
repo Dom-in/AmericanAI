@@ -285,6 +285,26 @@ impl Store {
         })
     }
 
+    /// Whether a token is unused, unexpired and bound to a sent message.
+    /// Reads only: nothing is used up.
+    pub async fn live_token(
+        &self,
+        ch: ChannelKind,
+        token_hash: &str,
+        now: DateTime<Utc>,
+    ) -> LinkResult<bool> {
+        let row = sqlx::query(GET_TOKEN)
+            .bind(token_hash)
+            .bind(ch.as_str())
+            .fetch_optional(self.pool())
+            .await?;
+        let Some(r) = row else { return Ok(false) };
+        let used = r.try_get::<Option<String>, _>("used_at")?.is_some();
+        let bound = r.try_get::<Option<String>, _>("message_ref")?.is_some();
+        let expires = parse_ts(&r.try_get::<String, _>("expires_at")?)?;
+        Ok(!used && bound && expires > now)
+    }
+
     /// The approval was decided elsewhere (or withdrawn): its buttons die and
     /// an unsent message about it is dropped.
     pub async fn void_approval(&self, approval_id: &str, now: DateTime<Utc>) -> LinkResult<()> {

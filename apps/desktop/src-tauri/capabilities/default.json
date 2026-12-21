@@ -578,6 +578,7 @@
     "allow-discord-bot-add-channel",
     "allow-discord-bot-set-details",
     "allow-discord-bot-remove-channel",
+    "allow-discord-bot-set-approver",
     "allow-discord-bot-pause",
     "allow-discord-bot-resume",
     "allow-discord-bot-disable",

@@ -15,6 +15,7 @@ mod resend;
 
 pub use config::{LinkConfig, integration_info};
 pub use inbound::LOCKED_REPLY;
+pub(crate) use inbound::decision_words;
 pub use remind::Reminder;
 pub use resend::Resend;
 
@@ -362,7 +363,11 @@ impl OwnerLink {
         if !row.enabled || row.paused || !row.is_paired() {
             return Ok(false);
         }
-        let body = text::notice_text(notice);
+        // Discord has no buttons: its message says what to write instead.
+        let body = match self.kind {
+            ChannelKind::Discord => text::typed_notice_text(notice),
+            _ => text::notice_text(notice),
+        };
         let now = self.clock.now();
         match notice {
             Notice::Approval(a) | Notice::Reminder { approval: a, .. } => {

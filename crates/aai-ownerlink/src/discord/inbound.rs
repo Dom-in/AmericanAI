@@ -14,7 +14,7 @@
 //! that waits. Whether the app is locked or stopped is the app's check
 //! ([`super::ChatCommands`]).
 
-use super::command::{ChatCommand, HELP, parse};
+use super::command::{ChatCommand, HELP, HELP_APPROVALS, parse};
 use super::link::DiscordLink;
 use super::outbound::Place;
 use super::store::{Ask, Conversation, Person};
@@ -251,6 +251,13 @@ impl DiscordLink {
             at: self.now(),
         };
         self.base.hooks().stop.engage(&request).await;
+        // Every approval code dies with the stop, as Telegram's buttons do.
+        let voided = self.base.store();
+        let voided = voided.void_all_tokens(ChannelKind::Discord, self.now());
+        if let Err(e) = voided.await {
+            // The stop holds; the app refuses approvals while it does.
+            tracing::error!(error = %e, "the Discord approval codes could not be voided");
+        }
         self.base
             .log(
                 "ownerlink.stop",
@@ -290,7 +297,15 @@ impl DiscordLink {
             )
             .await;
         if a.command == ChatCommand::Help {
+            if self.is_approver(&place.person.user_id).await? && place.channel_id.is_none() {
+                return self
+                    .say(&place, &format!("{HELP}{HELP_APPROVALS}"), false)
+                    .await;
+            }
             return self.say(&place, HELP, false).await;
+        }
+        if let ChatCommand::Decide { verdict, code } = &a.command {
+            return self.decide(&place, *verdict, code).await;
         }
         let caller = ChatCaller {
             user_id: place.person.user_id.clone(),

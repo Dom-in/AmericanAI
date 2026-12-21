@@ -355,28 +355,7 @@ impl OwnerLink {
             decided_at: now,
         };
         let outcome = self.hooks.decisions.decide(&decision).await;
-        let (detail, reply) = match (&outcome, verdict) {
-            (DecisionOutcome::Applied, PhoneVerdict::AllowOnce) => {
-                ("allowed once from the phone".to_string(), "Allowed once.")
-            }
-            (DecisionOutcome::Applied, PhoneVerdict::Deny) => {
-                ("denied from the phone".to_string(), "Denied.")
-            }
-            (DecisionOutcome::AlreadyDecided, _) => {
-                ("already decided elsewhere".to_string(), "Already decided.")
-            }
-            (DecisionOutcome::Refused(r), _) => (
-                format!("refused by the app: {}", text::clean(r, 200)),
-                "Not applied. Check your desk.",
-            ),
-            (DecisionOutcome::Locked, _) => {
-                ("refused: the app is locked".to_string(), LOCKED_REPLY)
-            }
-        };
-        let kind = match outcome {
-            DecisionOutcome::Locked => "ownerlink.decision_refused",
-            _ => "ownerlink.decision",
-        };
+        let (kind, detail, reply) = decision_words(&outcome, verdict, "the phone");
         self.log(kind, Some(sender), Some(&approval_id), detail)
             .await;
         self.answer(channel, event_id, reply).await;
@@ -393,6 +372,36 @@ impl OwnerLink {
             let _ = self.channel_failed(e).await;
         }
     }
+}
+
+/// The event kind, its detail and the reply for what the app did with a
+/// decision taken `from` an owner channel.
+pub(crate) fn decision_words(
+    outcome: &DecisionOutcome,
+    verdict: PhoneVerdict,
+    from: &str,
+) -> (&'static str, String, &'static str) {
+    let (detail, reply) = match (outcome, verdict) {
+        (DecisionOutcome::Applied, PhoneVerdict::AllowOnce) => {
+            (format!("allowed once from {from}"), "Allowed once.")
+        }
+        (DecisionOutcome::Applied, PhoneVerdict::Deny) => {
+            (format!("denied from {from}"), "Denied.")
+        }
+        (DecisionOutcome::AlreadyDecided, _) => {
+            ("already decided elsewhere".to_string(), "Already decided.")
+        }
+        (DecisionOutcome::Refused(r), _) => (
+            format!("refused by the app: {}", text::clean(r, 200)),
+            "Not applied. Check your desk.",
+        ),
+        (DecisionOutcome::Locked, _) => ("refused: the app is locked".to_string(), LOCKED_REPLY),
+    };
+    let kind = match outcome {
+        DecisionOutcome::Locked => "ownerlink.decision_refused",
+        _ => "ownerlink.decision",
+    };
+    (kind, detail, reply)
 }
 
 #[cfg(test)]
