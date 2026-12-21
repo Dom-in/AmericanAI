@@ -143,7 +143,7 @@ impl Bridge {
             if halt {
                 engine.hub.stop_now();
             } else {
-                engine.hub.close();
+                engine.hub.switch_off();
             }
             engine.node.stop_now();
         }

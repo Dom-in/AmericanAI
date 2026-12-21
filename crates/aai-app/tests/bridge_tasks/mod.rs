@@ -590,11 +590,15 @@ async fn off_stays_off_when_a_task_cannot_come_back() {
     assert_eq!(w.status(stuck).await, TaskStatus::InProgress);
     assert_eq!(w.status(other).await, TaskStatus::Assigned);
     assert_eq!(w.stage(other).await, HandOverStage::TakenBack);
-    until("it ended there", || async {
+    // The other computer hears it with the goodbye. Without that it would go
+    // on until the lease runs out, a minute later.
+    let ended = until("it ended there", || async {
         let all = w.other.status().await.requests;
         all.iter().all(|r| r.state == RequestState::Stopped)
-    })
-    .await;
+    });
+    let before_the_lease_ends = Duration::from_secs(30);
+    let ended = tokio::time::timeout(before_the_lease_ends, ended).await;
+    ended.expect("the other computer was told");
 
     let restarted = AppCore::assemble(
         core.db.clone(),

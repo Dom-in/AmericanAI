@@ -1368,8 +1368,13 @@ impl LinkHandler for NodeInner {
             CommonOutcome::Handled | CommonOutcome::InferenceCompleted { .. } => return Ok(()),
             CommonOutcome::Goodbye(reason) => {
                 tracing::info!(hub = %link.peer, ?reason, "hub closed the bridge session");
-                if reason == CloseReason::Revoked {
-                    self.drop_all(link.peer, "revoked by the hub").await?;
+                let why = match reason {
+                    CloseReason::Revoked => Some("revoked by the hub"),
+                    CloseReason::SwitchedOff => Some("the hub was switched off"),
+                    _ => None,
+                };
+                if let Some(why) = why {
+                    self.drop_all(link.peer, why).await?;
                 }
                 return Ok(());
             }

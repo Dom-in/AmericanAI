@@ -163,7 +163,7 @@ owner sets it up again.
 
 Work stops when either owner stops it, either emergency stop is on, the
 allowance ends, the permission is switched off, the PCs are unlinked or the
-connection is lost. A closed application ends its requests; nothing resumes by
+connection is lost for about a minute. A closed application ends its requests; nothing resumes by
 itself. The result comes back to the main PC as "awaiting review" and is never
 counted as checked. Both PCs write it to their security log.
 
