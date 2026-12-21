@@ -157,6 +157,7 @@ export default {
   "act.account.connect": "połączenie konta",
   "act.account.disconnect": "odłączenie konta",
   "act.repository.connect": "połączenie repozytorium",
+  "act.repository.forget": "usunięcie repozytorium z aplikacji",
   "act.answer": "odpowiedź",
   "event.account_connected": "Połączono konto AI",
   "event.account_updated": "Zmieniono konto AI",

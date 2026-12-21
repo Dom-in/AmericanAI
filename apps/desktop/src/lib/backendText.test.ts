@@ -12,6 +12,7 @@ describe("a task's work folder", () => {
   // The sentences of aai-app dev_workspaces and aai-git worktree.rs, as they arrive.
   it.each([
     ["an employee is working on this task; stop the work first", "folder.working"],
+    ['conflict: "Preview" is still running in this repository; stop it first', "folder.actionRuns"],
     ["something is running in this folder; stop it first", "folder.running"],
     ["conflict: the emergency stop is on; nothing is deleted until you release it", "folder.stopped"],
     ["conflict: the folder changed since you looked at it, so nothing was deleted; look at it again", "folder.changed"],
@@ -34,6 +35,8 @@ describe("backend text", () => {
   it.each([
     ["waiting for a person to approve `fs_write` (approval 01a299c5-2389-758c-85bd-fcf63a152d63)", "wait.approve"],
     ["no standing or run permission covers this exact action", "perm.none"],
+    ["the owner has not allowed this employee to change files", "perm.files"],
+    ["claude-code on this computer is too old to keep its changes inside the work folder (version: 1.2.3)", "start.appTooOld"],
     ["this work was delegated by employee 01a299c5, who has no permission for this action; delegated work never gets more autonomy than whoever asked", "perm.asker"],
     ["delete actions at critical risk need a person's approval every time; they can never be allowed permanently", "perm.always"],
     ["the approval rule of the job this employee was hired for counts again", "jobRules.again"],

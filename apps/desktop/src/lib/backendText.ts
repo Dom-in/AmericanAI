@@ -146,6 +146,9 @@ const RULES: Rule[] = [
   [/^Waiting for a person to approve an action$/, () => ({ key: "wait.approveAction", detail: false })],
   // aai-app ext_agents/work.rs: the start of an AI app waits for the owner
   [/^Waiting for a person to approve running [\w.-]+: /, () => ({ key: "wait.approveApp", detail: true })],
+  // The same file: work an AI app could not start
+  [/^the owner has not allowed this employee to change files$/, () => ({ key: "perm.files", detail: false })],
+  [/^([\w.-]+) on this computer is too old to keep its changes inside the work folder \(/, (m) => ({ key: "start.appTooOld", params: { app: m[1] ?? "" }, detail: true })],
   // aai-app work.rs GOES_ROUND
   [/^it was started again several times and each time came back to wait for an approval without doing anything\b/, () => ({ key: "start.goesRound", detail: false })],
   [/^waiting for your answer$/, () => ({ key: "wait.answer", detail: false })],
@@ -192,6 +195,8 @@ const RULES: Rule[] = [
   [/^(?:Work on ".*" is held: |Held by an owner pause: )?(employee|department|company) paused by the owner: (.+)$/is, (m) => ({ key: `pause.${(m[1] ?? "").toLowerCase()}`, params: { reason: m[2] ?? "" }, detail: false })],
   // aai-app dev_workspaces.rs, aai-git worktree.rs: a task's work folder
   [/^an employee is working on this task; stop the work first$/, () => ({ key: "folder.working", detail: false })],
+  // aai-app repos/company.rs: a repository is removed from the app
+  [/^"(.+)" is still running in this repository; stop it first$/, (m) => ({ key: "folder.actionRuns", params: { name: m[1] ?? "" }, detail: false })],
   [/^something is running in this folder; stop it first$/, () => ({ key: "folder.running", detail: false })],
   [/^the emergency stop is on; nothing is deleted until you release it$/, () => ({ key: "folder.stopped", detail: false })],
   [/^the folder changed since you looked at it, so nothing was deleted\b/, () => ({ key: "folder.changed", detail: false })],
