@@ -9,6 +9,7 @@
 //! (never deciding them), and updates the taskbar badge suggestion.
 
 use crate::AppCore;
+use aai_budget::SpendWarning;
 use aai_comms::Delivery;
 use aai_core::{Event, EventKind};
 use aai_digest::{AttentionItem, AttentionOptions, BadgeOptions};
@@ -214,6 +215,7 @@ impl DesktopNotifier {
                 tracing::warn!(error = %e, "could not read the needs-attention list for notifications")
             }
         }
+        self.offer_spend_warnings(core).await;
         self.flush();
         match core
             .digest
@@ -235,6 +237,19 @@ impl DesktopNotifier {
                 }
             }
             Err(e) => tracing::warn!(error = %e, "could not count waiting items for the badge"),
+        }
+    }
+
+    /// Spend warnings (70% and 85% of a money cap) not told yet. Each is
+    /// marked as told when read, so it is offered once per threshold and period.
+    async fn offer_spend_warnings(&self, core: &AppCore) {
+        match core.budget.spend_warnings_to_notify().await {
+            Ok(warnings) => {
+                for w in &warnings {
+                    self.offer(spend_warning_candidate(w));
+                }
+            }
+            Err(e) => tracing::warn!(error = %e, "could not read spend warnings for notifications"),
         }
     }
 
@@ -298,6 +313,20 @@ pub fn reminder_candidate(e: &Event) -> Option<Candidate> {
         text("workflow_run_id")?,
         text("workflow_name").unwrap_or_default(),
     ))
+}
+
+/// A spend warning as a toast candidate, one subject per cap, period and threshold.
+pub fn spend_warning_candidate(w: &SpendWarning) -> Candidate {
+    Candidate::new(
+        NotifyKind::BudgetIncident,
+        format!(
+            "spend-warning:{}:{}:{}",
+            w.cap.id,
+            w.span.start.timestamp(),
+            w.threshold
+        ),
+        w.message(),
+    )
 }
 
 /// A digest "needs attention" item as a toast candidate.

@@ -2,7 +2,7 @@
 //! an in-memory database.
 
 use aai_app::AppCore;
-use aai_app::desktop_notify::{DesktopNotifier, focus_link};
+use aai_app::desktop_notify::{DesktopNotifier, focus_link, spend_warning_candidate};
 use aai_core::id::{CompanyId, EmployeeId};
 use aai_gateway::*;
 use aai_notify::{Candidate, Decision, FocusMode, MemorySink, NotifyKind, Screen, ToastPurpose};
@@ -237,5 +237,97 @@ fn only_a_reminder_of_a_held_automation_comes_from_the_event() {
     assert_eq!(
         (c.kind, c.subject_id.as_str(), c.title.as_str()),
         (NotifyKind::AutomationApproval, "g1", "Weekly post")
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn spend_warnings_toast_once_per_threshold() {
+    use aai_budget::{Limit, Money, Period, Scope};
+    let w = world().await;
+    let sink = Arc::new(MemorySink::new());
+    let notifier = DesktopNotifier::open(w.core.db.clone(), sink.clone()).await;
+    let authority = w.core.security.take_session_authority().unwrap();
+    if authority.needs_bootstrap().await.unwrap() {
+        authority.bootstrap_owner("Owner", None).await.unwrap();
+    }
+    let owner = authority.start_unlocked_session().await.unwrap().0.actor();
+    let limit = Limit::Money {
+        amount: Money::usd_cents(10_000).unwrap(),
+    };
+    w.core
+        .budget
+        .set_cap(Scope::company(w.company), Period::Monthly, limit, &owner)
+        .await
+        .unwrap();
+    let ada: EmployeeId = w
+        .core
+        .org
+        .hire_employee(NewEmployee::new(
+            w.company,
+            "Ada",
+            "Developer",
+            RoleKind::Specialist,
+        ))
+        .await
+        .unwrap()
+        .id;
+    let spend = |id: &'static str, cost: f64| {
+        sqlx::query(
+            "INSERT INTO model_usage (id, at, account_id, model_id, employee_id, purpose,
+                input_tokens, output_tokens, cost_usd, latency_ms, success)
+             VALUES (?, ?, 'acct', 'm', ?, 'test', 10, 10, ?, 1, 1)",
+        )
+        .bind(id)
+        .bind(aai_storage::ts(aai_core::now()))
+        .bind(ada.to_string())
+        .bind(cost)
+        .execute(w.core.db.pool())
+    };
+
+    // The toast for a warning: a budget alert that opens the budget page.
+    spend("u1", 72.0).await.unwrap();
+    let shown = w.core.budget.spend_warnings(w.company).await.unwrap();
+    assert_eq!(shown.len(), 1);
+    let c = spend_warning_candidate(&shown[0]);
+    assert_eq!(c.kind, NotifyKind::BudgetIncident);
+    assert!(c.title.contains("72% used"), "{}", c.title);
+    assert_eq!(c.link().screen, Screen::Budget);
+
+    // The notifier's poll takes each warning once (whether it toasts at
+    // once or is held for quiet hours is the policy's business).
+    notifier.refresh(&w.core).await;
+    assert!(
+        w.core
+            .budget
+            .spend_warnings_to_notify()
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    // The notice in the app stays until somebody closes it.
+    assert_eq!(
+        w.core.budget.spend_warnings(w.company).await.unwrap().len(),
+        1
+    );
+
+    // 85% is a new warning: taken by the next poll, then quiet again.
+    spend("u2", 14.0).await.unwrap();
+    notifier.refresh(&w.core).await;
+    assert!(
+        w.core
+            .budget
+            .spend_warnings_to_notify()
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    let shown = w.core.budget.spend_warnings(w.company).await.unwrap();
+    assert_eq!((shown[0].threshold, shown[0].known_pct), (85, 86));
+    assert!(
+        sink.snapshot()
+            .unwrap()
+            .toasts
+            .iter()
+            .all(|t| t.title != "Budget limit hit")
     );
 }
