@@ -8,7 +8,9 @@
 //!    hooks, MCP servers or permission rules from the repository
 //!    ([`ExternalAgentSpec::runs_repo_config`]) runs only in a repository the
 //!    owner marked trusted. (The runner also refuses when the branch or the
-//!    working tree changed that configuration.)
+//!    working tree changed that configuration.) In a folder AmericanAI made
+//!    itself ([`LaunchContext::own_folder`]) no such mark exists: the runner
+//!    refuses while there is any agent configuration in it, whoever wrote it.
 //! 4. The first use of each exact spec (by digest) in a company needs the
 //!    owner's approval; changing the spec needs a new one.
 //! 5. A launch is [`RiskLevel::Medium`] (changes stay in the worktree and go
@@ -22,6 +24,7 @@ use aai_core::id::{CompanyId, EmployeeId};
 use aai_core::{ApprovalDecision, ApprovalPolicy, RiskLevel};
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
 
 /// Permission an employee needs to launch any external agent.
 pub const PERM_EXTERNAL_AGENT: &str = "external_agent.run";
@@ -95,6 +98,21 @@ pub struct LaunchContext {
     pub launch_ref: String,
     /// The connected repository the worktree belongs to (its id in aai-git).
     pub repository: String,
+    /// The worktree is in a folder AmericanAI made itself, without a
+    /// connected repository. There is nothing for the owner to trust, and
+    /// nothing in it is trusted: instead of asking for the owner's mark, the
+    /// runner refuses while the folder holds any agent configuration.
+    #[serde(default)]
+    pub own_folder: Option<OwnFolder>,
+}
+
+/// See [`LaunchContext::own_folder`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OwnFolder {
+    /// Other folders a CLI may read configuration from when it starts in the
+    /// worktree: the ones above it, up to the company's folder, and the
+    /// folder it was branched from.
+    pub around: Vec<PathBuf>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -243,7 +261,10 @@ pub async fn check_launch(
     if let Some(reason) = standing_refusal(gate, stored, ctx.company, ctx.employee).await? {
         return denied(reason);
     }
-    if spec.runs_repo_config() && !gate.repo_trusted(ctx.company, &ctx.repository).await? {
+    if spec.runs_repo_config()
+        && ctx.own_folder.is_none()
+        && !gate.repo_trusted(ctx.company, &ctx.repository).await?
+    {
         return denied(format!(
             "{} loads hooks, MCP servers and permission rules from the repository; mark this \
              repository trusted first",

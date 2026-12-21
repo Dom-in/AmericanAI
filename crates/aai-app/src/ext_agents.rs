@@ -9,15 +9,19 @@
 //! verified human and is audited.
 
 mod gate;
+mod own_folder;
 mod permission;
+mod place;
 mod service;
 mod sign_in;
 mod staffing;
 mod usage;
 mod work;
 
+pub use own_folder::{FolderState, TaskFolder};
 pub(crate) use permission::{HidePermissionTool, PermissionTool, Waiting};
 pub use permission::{RunPermissions, TOOL_ID as PERMISSION_TOOL};
+pub use place::{PlaceChoice, PlaceRepo, TaskWorkPlace};
 pub use service::ExtAgents;
 pub use sign_in::{SignInResult, SignInRunning, VendorPage, VendorSignInView};
 pub use staffing::ExtAgentRepo;
@@ -31,7 +35,7 @@ use aai_core::id::{CompanyId, EmployeeId};
 use aai_core::{CoreError, CoreResult};
 use aai_extagent::{
     API_KEY_EXPOSURE_WARNING, ApprovalRecord, AuthMode, CUSTOM_CLI_WARNING, ConnectionStatus,
-    Detection, ExternalAgentSpec, PERM_EXTERNAL_AGENT, RunOutcome, StoredSpec, Worktree,
+    Detection, ExternalAgentSpec, OwnFolder, PERM_EXTERNAL_AGENT, RunOutcome, StoredSpec, Worktree,
     connection_status, detect, open_login_window, presets,
 };
 use aai_security::{Action, Actor, Resource, Role};
@@ -187,6 +191,8 @@ pub struct ExtRunInput {
     pub launch_ref: String,
     /// The connected repository (its id in aai-git).
     pub repository: String,
+    /// The worktree is in a folder AmericanAI made, without a repository.
+    pub own_folder: Option<OwnFolder>,
     pub spec_id: String,
     /// Already validated against the company's worktree folder.
     pub worktree: Worktree,

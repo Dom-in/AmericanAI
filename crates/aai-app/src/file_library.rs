@@ -12,8 +12,9 @@
 //! disk is touched, so a link that leads out of it is refused, and files on
 //! the sensitive list (keys, `.env`, credentials) are never opened.
 //!
-//! Not in the list: files made by commands an employee ran and files written
-//! by vendor apps (external agents). Neither goes through the file tools.
+//! Files an outside agent app left in a folder of the app's own are listed too
+//! (recorded when its run ends). Not in the list: files made by commands an
+//! employee ran, and what an outside agent changed in a connected repository.
 
 use crate::AppCore;
 use aai_core::id::{CompanyId, EmployeeId, RunId, TaskId};
