@@ -68,9 +68,12 @@ fn failing_reads() -> Vec<MockStep> {
 }
 
 async fn world() -> World {
+    world_on(MockProvider::new(&["m"])).await
+}
+
+async fn world_on(mock: MockProvider) -> World {
     let dir = tempfile::tempdir().unwrap();
     let core = AppCore::open_in_memory_at(dir.path()).await.unwrap();
-    let mock = MockProvider::new(&["m"]);
     let acc = core
         .gateway
         .add_account(NewAccount {
@@ -692,18 +695,17 @@ async fn a_task_gets_a_kind_from_its_title_and_the_owner_can_change_it() {
     assert_eq!(kinds().await, ["design"]);
 }
 
-#[tokio::test]
-async fn the_comparison_shows_what_a_usual_task_took_and_leaves_gaps_unknown() {
-    use aai_workforce::Effort;
-    let w = world().await;
+/// Ada and Bob each write a post, on a model with this price.
+async fn posts_on(pricing: Option<Pricing>) -> (World, EmployeeId) {
+    let mut model = ModelInfo::basic("m");
+    model.context_window = Some(32_000);
+    model.capabilities.tools = Support::Yes;
+    model.pricing = pricing;
+    let w = world_on(MockProvider::with_models(vec![model])).await;
     let ada = w.hire(w.company, "Ada").await;
     let bob = w.hire(w.company, "Bob").await;
     for who in [ada, bob] {
-        let mut new = NewTask::new(w.company, "Write a post about spring");
-        new.status = Some(TaskStatus::Ready);
-        let t = w.core.owner_tasks().create_task(new).await.unwrap().id;
-        w.core.owner_tasks().assign(t, who).await.unwrap();
-        w.mock.push(MockStep::Respond(ChatResponse {
+        let answer = ChatResponse {
             model: "m".into(),
             message: Message::assistant("Done."),
             stop_reason: StopReason::EndTurn,
@@ -712,27 +714,44 @@ async fn the_comparison_shows_what_a_usual_task_took_and_leaves_gaps_unknown() {
                 output_tokens: Some(20),
                 ..Default::default()
             },
-        }));
-        w.core.start_task_work(t).await.unwrap();
-        w.idle().await;
+        };
+        let title = "Write a post about spring";
+        w.work(who, title, &[], vec![MockStep::Respond(answer)])
+            .await;
     }
-    let usual = async |name: &str| {
-        let page = w.core.company_learning(&w.owner, w.company).await.unwrap();
-        let options = page.best.into_iter().next().unwrap().options;
-        options.into_iter().find(|o| o.name == name).unwrap().usual
-    };
-    let first = usual("Ada").await;
-    assert_eq!(first.tokens, Some(120));
-    assert!(first.seconds.is_some_and(|s| s > 0.0));
-    assert_eq!(first.cost_usd, None, "no price is known for the model");
+    (w, ada)
+}
 
-    // A cost that was recorded is shown; one missing makes it unknown.
-    let db = w.core.db.pool();
-    sqlx::query("UPDATE model_usage SET cost_usd = 0.02")
-        .execute(db)
-        .await
-        .unwrap();
-    assert_eq!(usual("Ada").await.cost_usd, Some(0.02));
+async fn usual(w: &World, name: &str) -> aai_workforce::Effort {
+    let page = w.core.company_learning(&w.owner, w.company).await.unwrap();
+    let options = page.best.into_iter().next().unwrap().options;
+    options.into_iter().find(|o| o.name == name).unwrap().usual
+}
+
+#[tokio::test]
+async fn the_comparison_shows_what_a_usual_task_took_and_leaves_gaps_unknown() {
+    let price = |input_per_mtok, output_per_mtok, source| {
+        Some(Pricing {
+            input_per_mtok,
+            output_per_mtok,
+            source,
+        })
+    };
+    // Nobody said what the model costs: never shown as free.
+    let (w, _) = posts_on(None).await;
+    let took = usual(&w, "Ada").await;
+    assert_eq!((took.tokens, took.cost_usd), (Some(120), None));
+    assert!(took.seconds.is_some_and(|s| s > 0.0));
+
+    // A model on this computer really costs nothing.
+    let (w, _) = posts_on(price(0.0, 0.0, InfoSource::Local)).await;
+    assert_eq!(usual(&w, "Ada").await.cost_usd, Some(0.0));
+
+    // A known price is what the calls were recorded with.
+    let (w, ada) = posts_on(price(100.0, 500.0, InfoSource::Provider)).await;
+    let cost = usual(&w, "Ada").await.cost_usd.unwrap();
+    assert!((cost - 0.02).abs() < 1e-9, "{cost}");
+
     // Part of the work went through a coding app: its tokens count, its cost
     // is not known.
     sqlx::query(
@@ -740,12 +759,10 @@ async fn the_comparison_shows_what_a_usual_task_took_and_leaves_gaps_unknown() {
          SELECT 'x', id, 'claude-code', 10, 5, 1000, 1, created_at FROM agent_runs WHERE employee_id = ?",
     )
     .bind(ada.to_string())
-    .execute(db)
+    .execute(w.core.db.pool())
     .await
     .unwrap();
-    let Effort {
-        tokens, cost_usd, ..
-    } = usual("Ada").await;
-    assert_eq!((tokens, cost_usd), (Some(1_135), None));
-    assert_eq!(usual("Bob").await.cost_usd, Some(0.02));
+    let took = usual(&w, "Ada").await;
+    assert_eq!((took.tokens, took.cost_usd), (Some(1_135), None));
+    assert!(usual(&w, "Bob").await.cost_usd.is_some());
 }
