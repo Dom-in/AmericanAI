@@ -628,21 +628,36 @@ impl ChatStore {
         Ok(back)
     }
 
-    pub async fn in_run(
+    /// The run of `task` waits (for a decision, for a model): its messages
+    /// that no run has read say so. One statement, so a message whose note
+    /// was taken back meanwhile is left where it went.
+    pub async fn still_in_run(
         &self,
-        message: MessageId,
         task: TaskId,
-        note: &str,
         reply: Option<&str>,
         why: Option<&Why>,
     ) -> Res<()> {
-        let mut conn = self.pool.acquire().await.map_err(db)?;
-        in_run_in(&mut conn, message, task, note, reply, why).await
+        sqlx::query(
+            "UPDATE chat_deliveries SET reason = ?, cause = ?, needs = NULL, reply_id = ?, updated_at = ?
+             WHERE task_id = ? AND state = 'in_run'
+               AND note_id IN (SELECT id FROM owner_notes WHERE status = 'queued')",
+        )
+        .bind(why.map(|w| w.detail.as_str()))
+        .bind(why.map(|w| w.cause.as_str()))
+        .bind(reply)
+        .bind(ts(aai_core::now()))
+        .bind(task.to_string())
+        .execute(&self.pool)
+        .await
+        .map_err(db)?;
+        Ok(())
     }
 
     /// Hand messages to `task` as owner notes, all or none: each note is
     /// written in the same transaction that marks its message as with the
-    /// run, so a message is never both waiting and with a run.
+    /// run, so a message is never both waiting and with a run. A message
+    /// that no longer waits (a stop held it, it was removed) undoes the whole
+    /// hand-over.
     pub async fn hand_over(
         &self,
         notes: &[(MessageId, NewNote)],
@@ -653,6 +668,7 @@ impl ChatStore {
         let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await.map_err(db)?;
         for (message, new) in notes {
             let note = aai_runtime::add_note_in(&mut tx, new).await?;
+            // Dropping `tx` on an error rolls back the notes already written.
             in_run_in(&mut tx, *message, task, &note.id, reply, why).await?;
         }
         tx.commit().await.map_err(db)
@@ -944,7 +960,15 @@ async fn take_back_in(
     Ok(true)
 }
 
-/// Mark a message as handed to `task` as `note`, inside the caller's transaction.
+const MOVED: &str = "a message changed while it was being sent on; it stays as it is";
+
+/// A hand-over found a message no longer waiting, and nothing was handed.
+pub(super) fn moved(e: &CoreError) -> bool {
+    matches!(e, CoreError::Conflict(m) if m == MOVED)
+}
+
+/// Mark a waiting message as handed to `task` as `note`, inside the caller's
+/// transaction. A conflict when it was not waiting any more.
 async fn in_run_in(
     conn: &mut sqlx::SqliteConnection,
     message: MessageId,
@@ -953,9 +977,9 @@ async fn in_run_in(
     reply: Option<&str>,
     why: Option<&Why>,
 ) -> Res<()> {
-    sqlx::query(
+    let changed = sqlx::query(
         "UPDATE chat_deliveries SET state = 'in_run', reason = ?, cause = ?, needs = NULL, note_id = ?,
-                task_id = ?, reply_id = ?, updated_at = ? WHERE message_id = ?",
+                task_id = ?, reply_id = ?, updated_at = ? WHERE message_id = ? AND state = 'waiting'",
     )
     .bind(why.map(|w| w.detail.as_str()))
     .bind(why.map(|w| w.cause.as_str()))
@@ -966,6 +990,10 @@ async fn in_run_in(
     .bind(message.to_string())
     .execute(&mut *conn)
     .await
-    .map_err(db)?;
+    .map_err(db)?
+    .rows_affected();
+    if changed != 1 {
+        return Err(CoreError::Conflict(MOVED.into()));
+    }
     Ok(())
 }

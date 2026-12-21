@@ -3,7 +3,7 @@
 
 mod chat_world;
 
-use aai_app::team_chat::{ChatPage, MessageDelivery};
+use aai_app::team_chat::{ChatPage, HoldCause, MessageDelivery};
 use aai_comms::Page;
 use aai_core::CoreError;
 use aai_core::id::EmployeeId;
@@ -622,4 +622,86 @@ async fn only_the_writer_changes_a_message() {
         .await
         .unwrap();
     assert_eq!(again.messages, page.messages);
+}
+
+async fn run_sql(w: &World, sql: &str) {
+    aai_storage::sqlx::query(aai_storage::sqlx::AssertSqlSafe(sql.to_string()))
+        .execute(w.core.db.pool())
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn a_message_held_just_before_the_hand_over_stays_held() {
+    let w = world().await;
+    let ada = w.hire("Ada").await;
+    // The stop lands after the messages were read as waiting and before they
+    // are handed over: just as the reply is set up for them.
+    run_sql(
+        &w,
+        "CREATE TRIGGER stop_lands AFTER INSERT ON chat_replies BEGIN
+           UPDATE chat_deliveries SET state = 'held', reason = 'stopped', cause = 'emergency_stop'
+            WHERE state = 'waiting';
+         END",
+    )
+    .await;
+    let hello = w.say(ada, "Hello there").await;
+    let page = w
+        .until(ada, |p| delivery(p, &hello).0 == MessageDelivery::Held)
+        .await;
+    assert_eq!(delivery(&page, &hello).1.as_deref(), Some("stopped"));
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    let page = w.page(ada).await;
+    assert_eq!(
+        delivery(&page, &hello).0,
+        MessageDelivery::Held,
+        "it stays held"
+    );
+    assert_eq!(
+        notes_with(&w, "Hello there").await,
+        (0, 0),
+        "no note was left"
+    );
+    notes_match_deliveries(&w).await;
+    assert!(w.mock.requests().is_empty(), "nothing was started");
+    assert!(page.replies.is_empty(), "{:?}", page.replies);
+}
+
+#[tokio::test]
+async fn a_message_taken_back_as_the_run_starts_waiting_is_left_where_it_went() {
+    let w = world_with(aai_core::ApprovalPolicy::AlwaysAsk).await;
+    let ada = w.hire("Ada").await;
+    w.mock
+        .push(call("fs_write", json!({"path": "n.txt", "content": "hi"})))
+        .push(MockStep::Text("Written.".into()));
+    w.shut.store(true, Ordering::SeqCst);
+    w.say(ada, "Write n.txt").await;
+    w.model_called(0).await;
+    let one = w.say(ada, "First follow-up").await;
+    let two = w.say(ada, "Second follow-up").await;
+    w.until(ada, |p| p.queue.len() == 2 && in_run(p)).await;
+    // The first one is taken back just as the run stops to wait for the
+    // decision, before its messages are marked as waiting with it.
+    run_sql(
+        &w,
+        "CREATE TRIGGER take_back_lands AFTER UPDATE OF state ON chat_replies
+           WHEN NEW.state = 'waiting' BEGIN
+           DELETE FROM owner_notes WHERE id = (SELECT d.note_id FROM chat_deliveries d
+             JOIN comms_messages m ON m.id = d.message_id WHERE m.body = 'First follow-up');
+           UPDATE chat_deliveries SET state = 'held', reason = 'taken back', cause = 'stopped_by_you',
+                  note_id = NULL, task_id = NULL, reply_id = NULL
+            WHERE message_id = (SELECT id FROM comms_messages WHERE body = 'First follow-up');
+         END",
+    )
+    .await;
+    w.open();
+    let page = w
+        .until(ada, |p| cause(p, &two) == Some(HoldCause::Approval))
+        .await;
+    assert_eq!(delivery(&page, &one).0, MessageDelivery::Held);
+    assert_eq!(delivery(&page, &one).1.as_deref(), Some("taken back"));
+    assert_eq!(delivery(&page, &two).0, MessageDelivery::NextStep);
+    assert_eq!(notes_with(&w, "First follow-up").await, (0, 0));
+    assert_eq!(notes_with(&w, "Second follow-up").await, (1, 1));
+    notes_match_deliveries(&w).await;
 }
