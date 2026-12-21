@@ -449,8 +449,18 @@ impl AppCore {
             details["base_url"] = json!({ "before": current.base_url, "after": url });
         }
         let checks = [(Action::AccountManage, Resource::Account(Some(id)), details)];
+        let reconnected = patch.api_key.as_ref().is_some_and(|k| !k.trim().is_empty())
+            || patch
+                .base_url
+                .as_ref()
+                .is_some_and(|url| *url != current.base_url);
         self.audited(actor, &checks, async {
-            Ok(self.gateway.update_account(id, patch).await?)
+            let account = self.gateway.update_account(id, patch).await?;
+            if reconnected {
+                // The router's block was about the old key or address.
+                self.router.retry_account(id).await?;
+            }
+            Ok(account)
         })
         .await
     }

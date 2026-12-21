@@ -145,3 +145,93 @@ async fn an_exhausted_account_hands_the_same_conversation_to_the_next_option() {
     );
     assert!(breakers.iter().all(|x| x.account_id != Some(b.id)));
 }
+
+/// Look for held work as the 30-second tick does, until nothing starts.
+async fn ticks(w: &World) {
+    for _ in 0..8 {
+        w.core.resume_waiting_if_resources_changed().await.unwrap();
+        assert!(w.core.wait_for_idle(WAIT).await, "work did not settle");
+    }
+}
+
+/// Three tasks of one employee, all waiting because the key was rejected.
+async fn rejected(w: &World, mock: &MockProvider) -> Vec<TaskId> {
+    let ada = w.employee(&[]).await;
+    mock.push(MockStep::Fail(ProviderError::Auth("bad key".into())));
+    let mut tasks = Vec::new();
+    for title in ["One", "Two", "Three"] {
+        tasks.push(w.run_task(title, ada).await);
+    }
+    ticks(w).await;
+    assert_eq!(
+        mock.requests().len(),
+        1,
+        "a rejected key is asked only once"
+    );
+    for t in &tasks {
+        let task = w.core.tasks.get_task(*t).await.unwrap();
+        assert_eq!(task.status, TaskStatus::Waiting);
+        let why = task.status_reason.unwrap().message;
+        assert!(why.contains("rejected credentials"), "{why}");
+    }
+    tasks
+}
+
+async fn all_done(w: &World, tasks: &[TaskId]) {
+    for t in tasks {
+        let task = w.core.tasks.get_task(*t).await.unwrap();
+        assert_eq!(task.status, TaskStatus::Completed, "{}", task.title);
+    }
+}
+
+#[tokio::test]
+async fn a_successful_test_lets_every_held_task_continue() {
+    let w = world().await;
+    let (acc, mock) = add_mock(&w.core, "Work", 1).await;
+    let tasks = rejected(&w, &mock).await;
+
+    w.core
+        .gateway
+        .test_connection(acc.id, ConnectionTestOptions::default())
+        .await
+        .unwrap();
+    assert!(w.core.router.breakers().await.unwrap().is_empty());
+    ticks(&w).await;
+    all_done(&w, &tasks).await;
+}
+
+#[tokio::test]
+async fn a_replaced_key_is_tried_by_one_request_and_not_trusted() {
+    let w = world().await;
+    let (acc, mock) = add_mock(&w.core, "Work", 1).await;
+    let tasks = rejected(&w, &mock).await;
+    let replace = async |key: &str| {
+        let patch = AccountPatch {
+            api_key: Some(key.into()),
+            ..Default::default()
+        };
+        w.core
+            .admin_update_account(&w._owner, acc.id, patch)
+            .await
+            .unwrap();
+        w.core
+            .gateway
+            .install_provider(acc.id, Arc::new(mock.clone()));
+    };
+
+    // Wrong again: one request, and the work waits as before.
+    mock.push(MockStep::Fail(ProviderError::Auth("bad key".into())));
+    replace("still-wrong").await;
+    ticks(&w).await;
+    assert_eq!(mock.requests().len(), 2, "one request decides");
+    for t in &tasks {
+        assert_eq!(
+            w.core.tasks.get_task(*t).await.unwrap().status,
+            TaskStatus::Waiting
+        );
+    }
+
+    replace("right").await;
+    ticks(&w).await;
+    all_done(&w, &tasks).await;
+}
