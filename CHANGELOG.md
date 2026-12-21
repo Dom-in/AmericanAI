@@ -42,7 +42,8 @@ your own Claude or ChatGPT plan.
   | Audit Log | Security log |
 
 - **More is hidden in logs.** In a line such as "login failed: password=...", the
-  password could stay readable. It is now hidden. Log lines and memories
+  password could stay readable. It is now hidden: passwords and keys are hidden
+  when they match known patterns. Log lines and memories
   written before the update stay as they were. An ordinary word after "password:"
   is hidden too (#154).
 - **Fewer notifications.** If you never saved notification settings, decisions
@@ -363,7 +364,7 @@ your own Claude or ChatGPT plan.
 ### Security
 
 - Secrets are kept out of employee memory, tags and lessons, and passwords are
-  hidden in log lines (#154).
+  hidden in log lines, when they match known patterns (#154).
 - **Employees' git uses none of your logins.** No credential helper on any git
   command, no extra HTTP headers, and ssh without your keys or ssh-agent (#259,
   #264, #278).

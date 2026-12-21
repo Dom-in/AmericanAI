@@ -247,8 +247,10 @@ service's own pages. Most apps were not tried with real accounts, so use
   you turn them on. Telegram and Discord are used only if you set them up. With
   an AI on your own computer, the conversation stays there.
 - **Keys are kept in Windows' own password store.** The app cannot show them
-  again, and the AI never gets them. Passwords and keys in log lines and
-  employee memories are hidden.
+  again, and the app never gives them to the AI (see
+  [what the command guard does not stop](#what-the-command-guard-does-not-stop)).
+  Passwords and keys in log lines and employee memories are hidden when they
+  match known patterns.
 - **Your logins stay yours.** Employees' git runs without your logins: no
   credential helper, no extra web headers, and ssh without your keys or
   ssh-agent. Only you can set up or pair the Telegram phone link and the
