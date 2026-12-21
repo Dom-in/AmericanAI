@@ -65,7 +65,7 @@ enum Decided {
     /// Refused by the [`CallLimit`].
     Limited(String),
     /// Checked by the budget gate.
-    Checked(Checked),
+    Checked(Box<Checked>),
 }
 
 /// A call the budget gate checked.
@@ -237,11 +237,11 @@ impl BudgetedModels {
             .check_task(company, employee, ctx.task_id, Origin::Unattended, estimate)
             .await
             .map_err(|e| e.to_string())?;
-        Ok(Decided::Checked(Checked {
+        Ok(Decided::Checked(Box::new(Checked {
             company,
             decision,
             capped,
-        }))
+        })))
     }
 
     fn publish(
@@ -326,7 +326,7 @@ impl ModelClient for BudgetedModels {
                     reason,
                 ));
             }
-            Decided::Checked(c) => c,
+            Decided::Checked(c) => *c,
         };
         self.act_on(company, decision, ctx)?;
         self.inner
