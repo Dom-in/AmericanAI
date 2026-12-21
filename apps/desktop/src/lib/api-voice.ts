@@ -81,12 +81,16 @@ export interface Voices {
   windows: { id: string; name: string; language: string; female: boolean }[];
 }
 
-export type EndReason = "too_long" | "microphone_lost" | "stopped";
+/** The last two: hands-free only. */
+export type EndReason = "too_long" | "microphone_lost" | "stopped" | "quiet" | "failed";
+/** Hands-free: for the owner to speak, speaking, or their words are being written down. */
+export type TurnState = "waiting" | "speaking" | "writing";
 
 /** src-tauri events.rs VOICE. Serde `tag = "kind"`. */
 export type VoiceEvent =
   | { kind: "level"; id: ListenId; level: number }
   | { kind: "ended"; id: ListenId; reason: EndReason }
+  | { kind: "turn"; id: ListenId; state: TurnState }
   | { kind: "pack"; status: VoicePack }
   | ({ kind: "speaking"; id: SpeakId } & ({ state: "preparing" | "speaking" } | { state: "ended"; problem: VoiceProblem | null }));
 export const VOICE_EVENT = "aai://voice";
@@ -105,6 +109,9 @@ export const voiceApi = {
   attachMessage: (messageId: string, recordingId: string) => call<void>("voice_message_attach", { messageId, recordingId }),
   messages: (employeeId: EmployeeId) => call<MessageAttachment[]>("voice_messages", { employeeId }),
   playMessage: (id: string, fromMs: number) => call<VoiceAnswer<SpeakId>>("voice_message_play", { id, fromMs }),
+  handsFreeStart: () => call<VoiceAnswer<ListenId>>("voice_hands_free_start"),
+  /** Answers at the end of the owner's next turn; refused with "not_listening" once it has ended. */
+  handsFreeNext: (id: ListenId) => call<VoiceAnswer<string>>("voice_hands_free_next", { id }),
   /** Without an id: whatever is open. */
   cancel: (id: ListenId | null) => call<void>("voice_listen_cancel", { id }),
   voices: () => call<Voices>("voice_voices"),

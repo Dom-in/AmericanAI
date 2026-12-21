@@ -1,6 +1,7 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { voiceApi } from "@/lib/api-voice";
 import { getLocale } from "@/lib/i18n";
+import { useConversing } from "./conversing";
 import { onVoiceEvent, useVoiceSettings } from "./data";
 import { Speech, type SpeechState } from "./speech";
 
@@ -28,6 +29,12 @@ export function useIsRead(key: string): boolean {
   return useSyncExternalStore(subscribe, get, get);
 }
 
+/** New answers are read aloud: always by the owner's choice, or while the conversation is held by voice. */
+function useIsHeard(conversation: string): boolean {
+  const byVoice = useConversing(conversation);
+  return (useVoiceSettings().data?.speak_answers ?? false) || byVoice;
+}
+
 export interface Answer {
   id: string;
   at: string;
@@ -41,7 +48,7 @@ export interface Answer {
  * not those that are loaded late.
  */
 export function useSpeakNew(conversation: string, answers: readonly Answer[]): void {
-  const on = useVoiceSettings().data?.speak_answers ?? false;
+  const on = useIsHeard(conversation);
   const opened = useRef(Date.now());
   const seen = useRef(new Set<string>());
   useEffect(() => {
@@ -57,7 +64,7 @@ export function useSpeakNew(conversation: string, answers: readonly Answer[]): v
 
 /** The same for an answer while it is written; null when none is. */
 export function useSpeakLive(conversation: string, text: string | null): void {
-  const on = useVoiceSettings().data?.speak_answers ?? false;
+  const on = useIsHeard(conversation);
   const writing = text !== null;
   useEffect(() => {
     if (on && text !== null) speech.grow(conversation, text);

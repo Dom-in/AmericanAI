@@ -17,6 +17,9 @@
 //! that, [`spoken`] turns signs and numbers into words.
 //! - [`mouth`]: the voices: natural ones (downloaded) and those of Windows.
 //! - [`language`]: which language a text is in.
+//!
+//! Hands-free, both work at once: `turns` decides when the owner has finished
+//! speaking and tells their voice from the app's own.
 
 pub mod audio;
 pub mod language;
@@ -26,9 +29,10 @@ pub mod service;
 pub mod speaker;
 pub mod spoken;
 pub mod store;
+mod turns;
 pub mod worker;
 
-pub use service::{Heard, ListenId, Listened, VoiceEvent, VoiceService, VoiceStatus};
+pub use service::{Heard, ListenId, Listened, TurnState, VoiceEvent, VoiceService, VoiceStatus};
 pub use speaker::{SpeakId, SpeakState, SpeakWith};
 
 /// Why something about voice did not work. The screens have words for each.

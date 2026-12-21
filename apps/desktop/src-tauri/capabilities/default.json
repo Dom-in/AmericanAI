@@ -446,6 +446,8 @@
     "allow-voice-message-attach",
     "allow-voice-messages",
     "allow-voice-message-play",
+    "allow-voice-hands-free-start",
+    "allow-voice-hands-free-next",
     "allow-helper-apps-list",
     "allow-helper-apps-check",
     "allow-helper-app-job",

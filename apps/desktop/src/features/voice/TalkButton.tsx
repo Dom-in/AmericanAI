@@ -13,7 +13,9 @@ import { TalkSetup } from "./TalkSetup";
 import type { TalkHandle } from "./useTalk";
 import "./voice.css";
 
-interface Props extends TalkHandle {
+type Holding = Pick<TalkHandle, "talk" | "state">;
+
+interface Props extends Holding {
   disabled?: boolean;
 }
 
@@ -91,7 +93,7 @@ export function RecordButton({ talk, state, disabled = false }: Props) {
 }
 
 /** Shown while the microphone is on, while the words are written down, and when something went wrong. */
-export function TalkLine({ talk, state }: TalkHandle) {
+export function TalkLine({ talk, state }: Holding) {
   const t = useT();
   const check = useVoiceSettings().data?.check_before_sending ?? false;
   if (state.problem)

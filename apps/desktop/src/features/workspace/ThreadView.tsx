@@ -19,6 +19,7 @@ import { ChatGptPlanNote } from "@/features/chatgpt-sign-in";
 import { useAttachments, useConversationFiles } from "@/features/attachments/useAttachments";
 import { attachmentsApi } from "@/lib/api-attachments";
 import type { DraftFile } from "@/lib/attachments";
+import { ConverseButton } from "@/features/voice/ConverseButton";
 import { useVoiceSettings } from "@/features/voice/data";
 import { dropKeptWords, joinWords, keepWords, keptWords } from "@/features/voice/talk";
 import { recordings } from "@/features/voice/recordings";
@@ -141,6 +142,7 @@ export function ThreadView({ conversationId }: { conversationId: string }) {
       if (recording) recordings.set(conversationId, recording);
       keepWords(conversationId, words);
     },
+    busy: generating,
   });
 
   if (thread.isPending) return <Skeleton lines={5} />;
@@ -163,6 +165,7 @@ export function ThreadView({ conversationId }: { conversationId: string }) {
         <h1 className="truncate" title={conversation.title}>
           {conversation.title}
         </h1>
+        <ConverseButton conversationId={conversationId} disabled={stopped || !selected} />
         <ModelPicker models={allModels} selected={selected} staleLabel={staleLabel} onSelect={(m) => pick.mutate(m)} disabled={models.isPending} />
       </header>
 

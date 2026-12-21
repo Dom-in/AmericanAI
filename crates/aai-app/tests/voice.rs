@@ -72,6 +72,9 @@ impl Ears for Hears {
     fn transcribe(&mut self, _: Vec<f32>) -> BoxFuture<'_, Result<Option<String>, String>> {
         Box::pin(async { Ok(Some("Dzień dobry.".into())) })
     }
+    fn watch(&mut self, sound: Vec<f32>) -> BoxFuture<'_, Result<Vec<f32>, String>> {
+        Box::pin(async move { Ok(vec![0.9; sound.len().div_ceil(512)]) })
+    }
 }
 
 /// Keeps what it was given to say, and says it to nobody.
@@ -221,6 +224,23 @@ async fn only_the_owner_speaks_and_the_emergency_stop_wins() {
     assert!(!core.voice.speak_more(id, "więcej"));
     assert_eq!(
         core.voice_speak(&owner, "pl").await.unwrap(),
+        Err(VoiceProblem::Stopped)
+    );
+    core.set_emergency_stop(false).await.unwrap();
+
+    // Hands-free is for the owner too, and the stop ends it.
+    assert!(matches!(
+        core.voice_hands_free(&Actor::System).await,
+        Err(CoreError::PermissionDenied(_))
+    ));
+    let id = core.voice_hands_free(&owner).await.unwrap().unwrap();
+    core.set_emergency_stop(true).await.unwrap();
+    assert_eq!(
+        core.voice.next_turn(id).await,
+        Err(VoiceProblem::NotListening)
+    );
+    assert_eq!(
+        core.voice_hands_free(&owner).await.unwrap(),
         Err(VoiceProblem::Stopped)
     );
     core.set_emergency_stop(false).await.unwrap();

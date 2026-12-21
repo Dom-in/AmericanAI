@@ -183,7 +183,9 @@ fn samples(wav: &[u8], from_ms: u64) -> Option<Vec<f32>> {
     let skip = usize::try_from(from_ms.saturating_mul(u64::from(RATE)) / 1000).ok()?;
     Some(
         sound
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .skip(skip)
             .map(|b| f32::from(i16::from_le_bytes([b[0], b[1]])) / 32767.0)
             .collect(),

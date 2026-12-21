@@ -8,6 +8,7 @@ import { announce } from "@/lib/announce";
 import { voiceApi } from "@/lib/api-voice";
 import { useT } from "@/lib/i18n";
 import { VOICE_SETTINGS_KEY, useVoiceSettings } from "./data";
+import { useAnyConversing } from "./conversing";
 import { SpeakSetup } from "./SpeakSetup";
 import { SpeedSelect } from "./SpeedSelect";
 import { speech, useSpeech } from "./useSpeech";
@@ -18,6 +19,7 @@ export function SpeakingBar() {
   const client = useQueryClient();
   const { phase, problem, asking } = useSpeech();
   const settings = useVoiceSettings();
+  const conversing = useAnyConversing();
   const save = useMutation({ mutationFn: voiceApi.setSettings, onSuccess: (s) => client.setQueryData(VOICE_SETTINGS_KEY, s) });
   useEffect(() => {
     if (problem) announce(t(`voice.speakProblem.${problem}`), "assertive");
@@ -36,7 +38,8 @@ export function SpeakingBar() {
         <IconButton icon={X} label={t("common.close")} onClick={() => speech.dismiss()} />
       </div>
     );
-  if (phase === "idle") return null;
+  // A conversation held by voice has its own bar.
+  if (phase === "idle" || conversing) return null;
   return (
     <section className="speaking-bar" aria-label={t("voice.reading")}>
       {phase === "preparing" ? <Spinner label="" /> : <Volume2 size={16} aria-hidden />}

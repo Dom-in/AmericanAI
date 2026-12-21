@@ -20,7 +20,7 @@ pub use aai_voice::packs::PackId;
 pub use aai_voice::service::{EndReason, PackStatus};
 pub use aai_voice::worker::run_if_asked;
 pub use aai_voice::{
-    Heard, ListenId, Listened, SpeakId, SpeakState, SpeakWith, VoiceEvent, VoiceProblem,
+    Heard, ListenId, Listened, SpeakId, SpeakState, SpeakWith, TurnState, VoiceEvent, VoiceProblem,
     VoiceService, VoiceStatus,
 };
 
@@ -205,6 +205,25 @@ impl AppCore {
             likely: likely.chars().take(16).collect(),
         });
         // The stop may have come in between.
+        if self.is_stopped() {
+            self.voice.stop_all();
+            return Ok(Err(VoiceProblem::Stopped));
+        }
+        Ok(id)
+    }
+
+    /// Keep the microphone open and talk back and forth. Only for a press by
+    /// the person at this computer. Each turn is fetched with `voice.next_turn`.
+    pub async fn voice_hands_free(
+        &self,
+        actor: &Actor,
+    ) -> CoreResult<Result<ListenId, VoiceProblem>> {
+        person(actor)?;
+        if self.is_stopped() {
+            return Ok(Err(VoiceProblem::Stopped));
+        }
+        let id = self.voice.hands_free().await;
+        // The stop may have come while the microphone was opening.
         if self.is_stopped() {
             self.voice.stop_all();
             return Ok(Err(VoiceProblem::Stopped));

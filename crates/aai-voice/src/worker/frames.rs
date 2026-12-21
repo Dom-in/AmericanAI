@@ -13,6 +13,8 @@ const MAX_DATA: usize = 64 << 20;
 pub enum Request {
     /// Data: 16 kHz mono samples.
     Transcribe,
+    /// Data: the next 16 kHz mono samples of a microphone that stays open.
+    Watch,
     /// No data. `text` is ready to be read out: no signs, no long numbers.
     Say {
         text: String,
@@ -33,6 +35,10 @@ pub enum Answer {
     /// Data: mono samples at this rate.
     Sound {
         rate: u32,
+    },
+    /// For every 32 ms, how likely it holds speech.
+    Speech {
+        likely: Vec<f32>,
     },
     Failed {
         message: String,
@@ -91,7 +97,9 @@ pub fn bytes(samples: &[f32]) -> Vec<u8> {
 
 pub fn samples(bytes: &[u8]) -> Vec<f32> {
     bytes
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
         .collect()
 }

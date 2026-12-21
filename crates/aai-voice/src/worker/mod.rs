@@ -81,6 +81,10 @@ impl Models {
                 let text = ears.transcribe(&frames::samples(data))?;
                 Ok((Answer::Text { text }, Vec::new()))
             }
+            (Self::Hearing(ears), Request::Watch) => {
+                let likely = ears.watch(&frames::samples(data))?;
+                Ok((Answer::Speech { likely }, Vec::new()))
+            }
             (
                 Self::Speaking(mouth),
                 Request::Say {
