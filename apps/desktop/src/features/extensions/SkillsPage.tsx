@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { GraduationCap, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/Dialog";
@@ -15,9 +15,12 @@ import { SkillAssignments } from "./SkillAssignments";
 import { SkillInstallDialog } from "./SkillInstallDialog";
 import { SkillProposalsPanel } from "./SkillProposalsPanel";
 import { isOfficialPackage } from "@/features/marketplace/skills/logic";
+import { marketKeys, skillMarketApi } from "@/features/marketplace/skills/api";
+import { detailsAreForeign, ownSkillSummaries } from "@/features/marketplace/localized";
+import { hasBackend } from "@/lib/api";
 import { SkillReviewDialog } from "./SkillReviewDialog";
 import "./extensions.css";
-import { useT } from "@/lib/i18n";
+import { useLocale, useT } from "@/lib/i18n";
 
 export function SkillsPage() {
   const t = useT();
@@ -26,6 +29,10 @@ export function SkillsPage() {
   const [installing, setInstalling] = useState(false);
   const [review, setReview] = useState<SkillReview | null>(null);
   const names = new Map((companies.data ?? []).map((c) => [c.id, c.name] as const));
+  // AmericanAI's own skills have their one-line summary in every language; the Marketplace list has them.
+  const locale = useLocale();
+  const market = useQuery({ queryKey: marketKeys.marketplace, queryFn: skillMarketApi.marketplace, enabled: detailsAreForeign(locale) && hasBackend() });
+  const translated = ownSkillSummaries(market.data?.items ?? [], locale);
   const installButton = (
     <Button variant="primary" icon={Plus} onClick={() => setInstalling(true)}>
       {t("extensions.installFromComputer")}
@@ -47,7 +54,7 @@ export function SkillsPage() {
         </EmptyState>
       )}
       {packages.data?.map((p) => (
-        <PackagePanel key={p.package.id} view={p} names={names} onReview={setReview} />
+        <PackagePanel key={p.package.id} view={p} names={names} translated={translated} onReview={setReview} />
       ))}
       {packages.data && packages.data.length > 0 && (
         <MoreOptions label={t("extensions.skillsRulesTitle")}>
@@ -71,7 +78,7 @@ export function SkillsPage() {
 /** The name employees' permissions use for a skill. */
 const toolId = (packageId: string, skill: string) => `skill.${packageId}/${skill}`;
 
-function PackagePanel({ view, names, onReview }: { view: SkillPackageView; names: ReadonlyMap<string, string>; onReview: (r: SkillReview) => void }) {
+function PackagePanel({ view, names, translated, onReview }: { view: SkillPackageView; names: ReadonlyMap<string, string>; translated: ReadonlyMap<string, string>; onReview: (r: SkillReview) => void }) {
   const t = useT();
   const client = useQueryClient();
   const p = view.package;
@@ -162,7 +169,7 @@ function PackagePanel({ view, names, onReview }: { view: SkillPackageView; names
               <span>
                 <strong title={toolId(p.id, s.skill.name)}>{s.skill.name}</strong>
                 <br />
-                <span className="muted selectable">{s.description}</span>
+                <span className="muted selectable">{translated.get(`${p.id}/${s.skill.name}`) ?? s.description}</span>
                 {s.allowed_tools.length > 0 && (
                   <>
                     <br />

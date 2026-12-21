@@ -1,9 +1,10 @@
-//! Spending caps and budget incidents (aai-budget). Reading is open; every
-//! change is authorised by the gate from the signed-in session's actor and
+//! Spending caps and budget incidents (aai-budget). A read covers the
+//! companies the signed-in person may view; every change is authorised by the gate from the signed-in session's actor and
 //! the audit data it returns is written to the audit trail.
 
 use crate::error::ApiResult;
 use crate::state::AppState;
+use aai_app::Readable;
 use aai_budget::{
     Cap, CapChange, CapReading, Incident, IncidentId, Limit, Metric, Period, Resolution, Scope,
 };
@@ -12,17 +13,24 @@ use aai_core::{Event, EventKind};
 use serde_json::json;
 use tauri::State;
 
+/// The company asked for, when the signed-in person may view it (else
+/// refused and audited), or every company they may view.
 async fn companies(state: &AppState, company_id: Option<CompanyId>) -> ApiResult<Vec<CompanyId>> {
     Ok(match company_id {
-        Some(c) => vec![c],
-        None => state
-            .core
-            .org
-            .list_companies()
-            .await?
-            .into_iter()
-            .map(|c| c.id)
-            .collect(),
+        Some(c) => {
+            state.reading(Readable::Company(c)).await?;
+            vec![c]
+        }
+        None => {
+            let actor = state.owner.current().await?.actor();
+            state
+                .core
+                .companies_for(&actor)
+                .await?
+                .into_iter()
+                .map(|c| c.id)
+                .collect()
+        }
     })
 }
 
@@ -46,7 +54,20 @@ pub async fn budget_status(
     company_id: CompanyId,
     employee_id: Option<EmployeeId>,
 ) -> ApiResult<Vec<CapReading>> {
-    Ok(state.core.budget.status(company_id, employee_id).await?)
+    let core = match employee_id {
+        // The employee's company decides; `status` keeps to the employee's caps.
+        Some(e) if state.core.org.get_employee(e).await?.company_id == company_id => {
+            state.reading(Readable::Employee(e)).await?
+        }
+        Some(_) => {
+            return Err(aai_core::CoreError::Invalid(
+                "the employee does not work for this company".into(),
+            )
+            .into());
+        }
+        None => state.reading(Readable::Company(company_id)).await?,
+    };
+    Ok(core.budget.status(company_id, employee_id).await?)
 }
 
 #[tauri::command]

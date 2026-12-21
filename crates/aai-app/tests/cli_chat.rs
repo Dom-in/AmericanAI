@@ -264,3 +264,59 @@ async fn the_emergency_stop_kills_an_answer_in_progress() {
         CliChatEnd::NotAllowed { .. }
     ));
 }
+
+/// Under a spending limit the answer is held to the output it is counted
+/// for, with Claude Code's documented option and one turn. Without one the
+/// program is started as before.
+#[tokio::test]
+async fn under_a_spending_limit_the_answer_is_held_to_what_is_counted() {
+    let w = world().await;
+    w.core.cli_chat_allow(&w.owner, w.ada).await.unwrap();
+    let limited = |facts: &str| {
+        (
+            facts.contains("arg:--max-turns\narg:1\n"),
+            facts.contains("env:CLAUDE_CODE_MAX_OUTPUT_TOKENS=8192\n"),
+            facts.contains("CLAUDE_CODE_MAX_OUTPUT_TOKENS"),
+        )
+    };
+    let free = w.ask("scenario:facts").await;
+    assert_eq!(free.end, CliChatEnd::Done);
+    assert_eq!(limited(&free.text), (false, false, false));
+
+    w.core
+        .budget
+        .set_cap(
+            Scope::company(w.company),
+            Period::Monthly,
+            Limit::Tokens { tokens: 1_000_000 },
+            &w.owner,
+        )
+        .await
+        .unwrap();
+    let capped = w.ask("scenario:facts").await;
+    assert_eq!(capped.end, CliChatEnd::Done);
+    assert_eq!(limited(&capped.text), (true, true, true));
+}
+
+/// The check counts the 8,192 output tokens the answer may use: a limit the
+/// old fixed 2,000 would have fit under stops it before it starts.
+#[tokio::test]
+async fn the_spending_check_counts_the_output_limit_that_is_sent() {
+    let w = world().await;
+    w.core.cli_chat_allow(&w.owner, w.ada).await.unwrap();
+    w.core
+        .budget
+        .set_cap(
+            Scope::company(w.company),
+            Period::Monthly,
+            Limit::Tokens { tokens: 5_000 },
+            &w.owner,
+        )
+        .await
+        .unwrap();
+    let mut req = w.request("hi");
+    req.origin = Origin::Unattended;
+    let a = w.send(req).await;
+    assert!(matches!(a.end, CliChatEnd::OverBudget { .. }), "{a:?}");
+    assert_eq!(a.latency_ms, 0, "nothing was started");
+}

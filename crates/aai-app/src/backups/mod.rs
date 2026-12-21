@@ -222,6 +222,16 @@ impl AppCore {
         })
     }
 
+    /// Whether an undo of `restore_id` from the recovery window finished.
+    pub(crate) fn undone_swap_recorded(&self, restore_id: &str) -> CoreResult<bool> {
+        let config = self.backup_state()?.service.config();
+        Ok(aai_backup::undone_swap_recorded(
+            &config.layout.db_path,
+            &config.marker_key,
+            restore_id,
+        ))
+    }
+
     /// The newest lines of the backup activity log.
     pub(crate) async fn backup_log(
         &self,

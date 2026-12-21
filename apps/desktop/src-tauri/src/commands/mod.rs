@@ -74,6 +74,8 @@ pub mod rewind;
 pub mod router;
 pub mod run_status;
 pub mod runs;
+#[cfg(test)]
+mod sign_in_check;
 pub mod simple_start;
 pub mod skill_market;
 pub mod skill_proposals;

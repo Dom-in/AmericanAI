@@ -1,17 +1,25 @@
-//! Updates posted to Discord channels. Reading is open to the webview; every
+//! Updates posted to Discord channels. Reading needs a user who covers every
+//! company; every
 //! change is made as the signed-in session and authorised and audited by
 //! `AppCore` (see `aai_app::update_posts`). The webhook address passes
 //! through here once, on its way to the credential store; nothing returns it.
 
 use crate::error::ApiResult;
 use crate::state::AppState;
+use aai_app::Readable;
 use aai_app::update_posts::{UpdatePostId, UpdatePostInput, UpdatePostView};
 use aai_git::RepositoryId;
 use tauri::State;
 
 #[tauri::command]
 pub async fn update_posts_list(state: State<'_, AppState>) -> ApiResult<Vec<UpdatePostView>> {
-    Ok(state.core.update_posts()?.list().await?)
+    // The channels cover every company's repositories.
+    Ok(state
+        .reading(Readable::EveryCompany)
+        .await?
+        .update_posts()?
+        .list()
+        .await?)
 }
 
 /// Connect a channel, switched off. Asks Discord and GitHub; posts nothing.

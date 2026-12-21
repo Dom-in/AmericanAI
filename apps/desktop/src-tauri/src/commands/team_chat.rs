@@ -128,7 +128,7 @@ pub async fn team_chat_run(state: State<'_, AppState>, run_id: RunId) -> ApiResu
 /// Whether a message starts a run of an employee who is not working.
 #[tauri::command]
 pub async fn team_chat_wakes(state: State<'_, AppState>) -> ApiResult<bool> {
-    state.owner.current().await?;
+    state.signed_in().await?;
     Ok(state.core.team_chat_wakes().await?)
 }
 

@@ -7,6 +7,7 @@ use aai_app::{LocalProbe, ModelEntry};
 use aai_core::id::AccountId;
 use aai_gateway::{DiscoveryReport, ModelOverrides, ProviderKind};
 use aai_models::{ProbeConfig, ProbeReport};
+use aai_security::Action;
 use serde_json::json;
 use tauri::State;
 
@@ -19,7 +20,12 @@ pub async fn models_discover(
     state: State<'_, AppState>,
     account_id: AccountId,
 ) -> ApiResult<DiscoveryReport> {
-    Ok(state.core.discover_and_catalog(account_id).await?.0)
+    Ok(state
+        .app_action(Action::AccountManage)
+        .await?
+        .discover_and_catalog(account_id)
+        .await?
+        .0)
 }
 
 #[tauri::command]
@@ -27,7 +33,7 @@ pub async fn models_list(
     state: State<'_, AppState>,
     account_id: Option<AccountId>,
 ) -> ApiResult<Vec<ModelEntry>> {
-    Ok(state.core.model_catalog(account_id).await?)
+    Ok(state.signed_in().await?.model_catalog(account_id).await?)
 }
 
 /// Register a model id the provider does not list.
@@ -37,7 +43,11 @@ pub async fn model_add_manual(
     account_id: AccountId,
     model_id: String,
 ) -> ApiResult<()> {
-    Ok(state.core.add_manual_model(account_id, &model_id).await?)
+    Ok(state
+        .app_action(Action::AccountManage)
+        .await?
+        .add_manual_model(account_id, &model_id)
+        .await?)
 }
 
 #[tauri::command]
@@ -48,7 +58,8 @@ pub async fn model_set_overrides(
     overrides: ModelOverrides,
 ) -> ApiResult<()> {
     Ok(state
-        .core
+        .app_action(Action::AccountManage)
+        .await?
         .gateway
         .set_model_overrides(account_id, &model_id, &overrides)
         .await?)
@@ -61,20 +72,24 @@ pub async fn local_probe(
     provider: ProviderKind,
     base_url: Option<String>,
 ) -> ApiResult<LocalProbe> {
-    Ok(state.core.probe_local(provider, base_url).await?)
+    Ok(state
+        .signed_in()
+        .await?
+        .probe_local(provider, base_url)
+        .await?)
 }
 
 /// Probe every local provider at its default address.
 #[tauri::command]
 pub async fn local_probe_all(state: State<'_, AppState>) -> ApiResult<Vec<LocalProbe>> {
-    Ok(state.core.probe_all_local().await?)
+    Ok(state.signed_in().await?.probe_all_local().await?)
 }
 
 /// Detect local model servers on this computer's fixed port list. Only on
 /// the owner's request; creates nothing.
 #[tauri::command]
 pub async fn local_detect(state: State<'_, AppState>) -> ApiResult<Vec<LocalFinding>> {
-    Ok(state.core.detect_local().await?)
+    Ok(state.signed_in().await?.detect_local().await?)
 }
 
 /// Run the capability probe (tools, JSON, context, speed) for one local
@@ -117,5 +132,5 @@ pub async fn model_probe_run(
 /// The latest probe of every probed model.
 #[tauri::command]
 pub async fn model_probe_results(state: State<'_, AppState>) -> ApiResult<Vec<ProbeReport>> {
-    Ok(state.core.probe_results().await?)
+    Ok(state.signed_in().await?.probe_results().await?)
 }

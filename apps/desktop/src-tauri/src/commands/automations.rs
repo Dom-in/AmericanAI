@@ -4,6 +4,7 @@
 
 use crate::error::ApiResult;
 use crate::state::AppState;
+use aai_app::Readable;
 use aai_app::automations::calendar::ScheduleCalendar;
 use aai_app::automations::github::{GitHubWatchSpec, GitHubWatchView};
 use aai_app::automations::plain::{PhraseReading, ScheduledTaskDraft, ScheduledTaskPreview};
@@ -20,7 +21,7 @@ use tauri::State;
 pub async fn automation_templates(
     state: State<'_, AppState>,
 ) -> ApiResult<Vec<AutomationTemplateView>> {
-    Ok(state.core.automation_templates())
+    Ok(state.signed_in().await?.automation_templates())
 }
 
 #[tauri::command]
@@ -28,7 +29,8 @@ pub async fn automations_list(
     state: State<'_, AppState>,
     company_id: Option<CompanyId>,
 ) -> ApiResult<Vec<AutomationView>> {
-    Ok(state.core.automations_list(company_id).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.automations_list_for(&actor, company_id).await?)
 }
 
 /// Create from a starter; it starts switched off. `timezone` is the owner's IANA zone.
@@ -64,7 +66,7 @@ pub async fn schedule_phrase_read(
     state: State<'_, AppState>,
     text: String,
 ) -> ApiResult<PhraseReading> {
-    Ok(state.core.schedule_phrase_read(&text))
+    Ok(state.signed_in().await?.schedule_phrase_read(&text))
 }
 
 /// The next runs, the estimated cost and what the employee may use, for a
@@ -126,7 +128,11 @@ pub async fn automation_runs(
     workflow_id: Option<WorkflowId>,
     limit: u32,
 ) -> ApiResult<Vec<AutomationRunView>> {
-    Ok(state.core.automation_runs(workflow_id, limit).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .automation_runs_for(&actor, workflow_id, limit)
+        .await?)
 }
 
 #[tauri::command]
@@ -134,14 +140,19 @@ pub async fn automation_run_get(
     state: State<'_, AppState>,
     id: WorkflowRunId,
 ) -> ApiResult<AutomationRunDetail> {
-    Ok(state.core.automation_run(id).await?)
+    Ok(state
+        .reading(Readable::AutomationRun(id))
+        .await?
+        .automation_run(id)
+        .await?)
 }
 
 #[tauri::command]
 pub async fn automation_approvals(
     state: State<'_, AppState>,
 ) -> ApiResult<Vec<AutomationApproval>> {
-    Ok(state.core.automation_approvals().await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.automation_approvals_for(&actor).await?)
 }
 
 /// Ask the owner before `step` runs, or (`null`) stop asking. Applies to runs
@@ -202,7 +213,12 @@ pub async fn automation_health_summary(
     state: State<'_, AppState>,
     company_id: Option<CompanyId>,
 ) -> ApiResult<aai_automation::HealthSummary> {
-    Ok(state.core.automation.health_summary(company_id).await?)
+    Ok(state
+        .reading(Readable::work_of(company_id))
+        .await?
+        .automation
+        .health_summary(company_id)
+        .await?)
 }
 
 #[tauri::command]
@@ -210,7 +226,12 @@ pub async fn automation_health(
     state: State<'_, AppState>,
     id: WorkflowId,
 ) -> ApiResult<aai_automation::AutomationHealth> {
-    Ok(state.core.automation.health(id).await?)
+    Ok(state
+        .reading(Readable::Automation(id))
+        .await?
+        .automation
+        .health(id)
+        .await?)
 }
 
 #[tauri::command]
@@ -220,11 +241,22 @@ pub async fn automation_incidents(
     open_only: bool,
     limit: u32,
 ) -> ApiResult<Vec<aai_automation::Incident>> {
-    Ok(state
-        .core
-        .automation
-        .incidents(id, open_only, limit.clamp(1, 500))
-        .await?)
+    let limit = limit.clamp(1, 500);
+    match id {
+        Some(id) => Ok(state
+            .reading(Readable::Automation(id))
+            .await?
+            .automation
+            .incidents(Some(id), open_only, limit)
+            .await?),
+        None => {
+            let actor = state.owner.current().await?.actor();
+            Ok(state
+                .core
+                .automation_incidents_for(&actor, open_only, limit)
+                .await?)
+        }
+    }
 }
 
 /// Acknowledge an automation incident as the signed-in person; audited.
@@ -261,7 +293,12 @@ pub async fn automation_company_model_cap(
     state: State<'_, AppState>,
     company_id: CompanyId,
 ) -> ApiResult<aai_automation::ModelRunUsage> {
-    Ok(state.core.automation.company_model_runs(company_id).await?)
+    Ok(state
+        .reading(Readable::Company(company_id))
+        .await?
+        .automation
+        .company_model_runs(company_id)
+        .await?)
 }
 
 /// Set (or clear, with `null`) how many model-using automation runs a
@@ -308,7 +345,8 @@ pub async fn schedule_calendar(
     from: DateTime<Utc>,
     to: DateTime<Utc>,
 ) -> ApiResult<ScheduleCalendar> {
-    Ok(state.core.schedule_calendar(from, to).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.schedule_calendar_for(&actor, from, to).await?)
 }
 
 /// Set or remove (`null`) "ask me when one run would exceed $X". A run
@@ -331,7 +369,8 @@ pub async fn automation_cost_limit_set(
 /// Every automation GitHub starts, with its last check and newest events.
 #[tauri::command]
 pub async fn github_watches_list(state: State<'_, AppState>) -> ApiResult<Vec<GitHubWatchView>> {
-    Ok(state.core.github_watches().await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.github_watches_for(&actor).await?)
 }
 
 /// Create an automation that a new issue, a label or a review comment by a

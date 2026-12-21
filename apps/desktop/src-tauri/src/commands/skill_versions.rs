@@ -14,7 +14,7 @@ pub async fn skill_versions(
     state: State<'_, AppState>,
     package_id: String,
 ) -> ApiResult<Vec<ApprovedVersion>> {
-    Ok(state.core.skill_versions(&package_id).await?)
+    Ok(state.signed_in().await?.skill_versions(&package_id).await?)
 }
 
 /// Make an earlier approved version the installed one again, with the

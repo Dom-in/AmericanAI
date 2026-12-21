@@ -21,6 +21,10 @@ pub struct AuditIntegrity {
     /// Plain statements of everything that needs the owner's attention, most
     /// serious first. Empty when the trail is intact and complete.
     pub problems: Vec<String>,
+    /// When the finding is explained by a restore at this start: when the
+    /// restored backup was made (the last of `problems` says so in English).
+    /// Lets the UI say it in the owner's language.
+    pub restored_backup_made_at: Option<DateTime<Utc>>,
 }
 
 impl AuditIntegrity {
@@ -30,6 +34,7 @@ impl AuditIntegrity {
             report: None,
             error: Some(why.to_string()),
             problems: vec![format!("The audit trail could not be verified: {why}")],
+            restored_backup_made_at: None,
         }
     }
 
@@ -100,30 +105,47 @@ async fn outcome<E: std::fmt::Display + Send + 'static>(
     }
 }
 
+/// Said first in a test-profile build, so the banner shows it.
+pub const TEST_PROFILE_EXPLANATION: &str = "This is expected in the test build: it keeps no keys between starts, so after a restart the audit trail from earlier starts cannot be checked and reads as damaged. It does not mean tampering.";
+
+/// A test-profile build keeps secrets in memory only (see
+/// [`crate::credential_store`]): every start makes a new audit key and anchor,
+/// so a trail written by an earlier start cannot be authenticated. Keys are
+/// never written to disk to avoid this; the finding is explained instead.
+fn explain_test_profile(problems: &mut Vec<String>, test_profile: bool) {
+    if test_profile && !problems.is_empty() {
+        problems.insert(0, TEST_PROFILE_EXPLANATION.to_string());
+    }
+}
+
 impl AppCore {
     /// Verify the whole chain now and keep the result for [`AppCore::audit_integrity`].
     /// Never fails: a verification that cannot run is itself reported as a problem.
     pub async fn verify_audit_trail(&self) -> AuditIntegrity {
         let checked_at = aai_core::now();
         let audit = self.security.audit().clone();
-        let integrity = match outcome(async move { audit.verify_chain().await }).await {
+        let mut integrity = match outcome(async move { audit.verify_chain().await }).await {
             Ok(report) => {
                 let mut problems = integrity_problems(&report);
-                if let Some(note) = self
-                    .restore_applied_at_this_start()
-                    .and_then(|a| restore_explanation(&report, a.backup_created_at))
-                {
+                let mut restored_backup_made_at = None;
+                if let Some((note, made_at)) = self.restore_applied_at_this_start().and_then(|a| {
+                    restore_explanation(&report, a.backup_created_at)
+                        .map(|note| (note, a.backup_created_at))
+                }) {
                     problems.push(note);
+                    restored_backup_made_at = Some(made_at);
                 }
                 AuditIntegrity {
                     checked_at,
                     problems,
                     report: Some(report),
                     error: None,
+                    restored_backup_made_at,
                 }
             }
             Err(why) => AuditIntegrity::not_verified(checked_at, &why),
         };
+        explain_test_profile(&mut integrity.problems, cfg!(feature = "test-profile"));
         self.keep_integrity(integrity.clone());
         integrity
     }
@@ -299,6 +321,20 @@ mod tests {
             "edits are never explained away"
         );
         assert!(restore_explanation(&clean(), at).is_none());
+    }
+
+    #[test]
+    fn a_test_profile_says_first_that_a_damaged_trail_is_expected() {
+        let mut problems = vec!["The audit trail is damaged at entry 1: x".to_string()];
+        explain_test_profile(&mut problems, false);
+        assert_eq!(problems.len(), 1, "the installed app explains nothing away");
+        explain_test_profile(&mut problems, true);
+        assert_eq!(problems[0], TEST_PROFILE_EXPLANATION);
+        assert_eq!(problems.len(), 2, "the finding itself is still shown");
+
+        let mut none = Vec::new();
+        explain_test_profile(&mut none, true);
+        assert!(none.is_empty(), "an intact trail shows no banner");
     }
 
     #[tokio::test]

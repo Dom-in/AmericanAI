@@ -1,16 +1,23 @@
 use crate::error::ApiResult;
 use crate::state::AppState;
+use aai_app::Readable;
 use aai_app::{
     Conversation, ConversationId, ConversationMessage, ConversationThread, NewConversation,
     TurnEvent, TurnRequest,
 };
 use aai_core::id::AccountId;
+use aai_security::Action;
 use tauri::State;
 use tauri::ipc::Channel;
 
 #[tauri::command]
 pub async fn conversations_list(state: State<'_, AppState>) -> ApiResult<Vec<Conversation>> {
-    Ok(state.core.conversations().list().await?)
+    Ok(state
+        .reading(Readable::OwnerData)
+        .await?
+        .conversations()
+        .list()
+        .await?)
 }
 
 #[tauri::command]
@@ -18,7 +25,12 @@ pub async fn conversation_create(
     state: State<'_, AppState>,
     conversation: NewConversation,
 ) -> ApiResult<Conversation> {
-    Ok(state.core.conversations().create(conversation).await?)
+    Ok(state
+        .app_action(Action::SettingsChange)
+        .await?
+        .conversations()
+        .create(conversation)
+        .await?)
 }
 
 #[tauri::command]
@@ -26,7 +38,11 @@ pub async fn conversation_get(
     state: State<'_, AppState>,
     id: ConversationId,
 ) -> ApiResult<ConversationThread> {
-    Ok(state.core.conversation_thread(id).await?)
+    Ok(state
+        .reading(Readable::OwnerData)
+        .await?
+        .conversation_thread(id)
+        .await?)
 }
 
 #[tauri::command]
@@ -35,7 +51,11 @@ pub async fn conversation_rename(
     id: ConversationId,
     title: String,
 ) -> ApiResult<Conversation> {
-    Ok(state.core.rename_conversation(id, &title).await?)
+    Ok(state
+        .app_action(Action::SettingsChange)
+        .await?
+        .rename_conversation(id, &title)
+        .await?)
 }
 
 /// Choose the account and model used from the next turn on. Valid at any point in a thread.
@@ -47,14 +67,19 @@ pub async fn conversation_set_model(
     model_id: String,
 ) -> ApiResult<Conversation> {
     Ok(state
-        .core
+        .app_action(Action::SettingsChange)
+        .await?
         .set_conversation_model(id, account_id, &model_id)
         .await?)
 }
 
 #[tauri::command]
 pub async fn conversation_delete(state: State<'_, AppState>, id: ConversationId) -> ApiResult<()> {
-    Ok(state.core.delete_conversation(id).await?)
+    Ok(state
+        .app_action(Action::SettingsChange)
+        .await?
+        .delete_conversation(id)
+        .await?)
 }
 
 /// Run one streamed chat turn. Progress arrives on `on_event`; the command

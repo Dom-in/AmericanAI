@@ -31,12 +31,12 @@ pub use handover::{HandoverReason, HandoverReport};
 pub use model::{FailureKind, ModelClient, ModelFailure, ModelNeeds, ModelRef};
 pub use shaper::{CompactionOffer, NoShaping, RequestShaper};
 pub use state::{
-    AgentIdentity, AwaitedApproval, CompactionMark, ProgressNotes, Run, RunState, StopCause,
+    AgentIdentity, AwaitedApproval, CompactionMark, CutOff, ProgressNotes, Run, RunState, StopCause,
 };
 pub use status::AgentStatus;
 pub use store::{
     ArchivedMessage, ExecutionStatus, MAX_NOTE_CHARS, NewNote, NoteChannel, NoteStatus, OwnerNote,
-    Rewind, RewindArchive, RewindPlan, RunStore, ToolExecution,
+    Rewind, RewindArchive, RewindPlan, RunStore, ToolExecution, add_note_in,
 };
 pub use tools::{
     ApprovalResolution, NoTools, QUESTION_HOLD_PREFIX, ToolEffect, ToolExecutor, ToolOutput,

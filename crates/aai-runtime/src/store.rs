@@ -14,7 +14,7 @@ mod executions;
 mod notes;
 mod rewinds;
 
-pub use notes::{MAX_NOTE_CHARS, NewNote, NoteChannel, NoteStatus, OwnerNote};
+pub use notes::{MAX_NOTE_CHARS, NewNote, NoteChannel, NoteStatus, OwnerNote, add_note_in};
 pub use rewinds::{ArchivedMessage, Rewind, RewindArchive, RewindPlan};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

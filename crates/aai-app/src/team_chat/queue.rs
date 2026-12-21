@@ -8,7 +8,7 @@
 use super::replies::note_body;
 use super::speaker;
 use super::store::{Delivery, HoldCause, QueueRow};
-use super::{MAX_CHAT_CHARS, MessageDelivery, chat_resource, retried, text_facts};
+use super::{MAX_CHAT_CHARS, MessageDelivery, chat_resource, text_facts};
 use crate::AppCore;
 use aai_comms::{Message, NewNotification, NotificationKind, Participant, Severity};
 use aai_core::id::{EmployeeId, MessageId};
@@ -123,21 +123,21 @@ impl AppCore {
             match body {
                 Some(body) => requeued = self.chat_rewrite(&q, me, body).await?,
                 None => {
+                    // The note goes and the message waits again, in one step; only
+                    // then is the message removed. A failure between leaves it
+                    // waiting, never lost and never with the run twice.
                     if let Some(note) = &q.message.note_id
-                        && !self.engine.store().withdraw_note(note).await?
+                        && !store.take_back_note(message, note).await?
                     {
                         return Err(already_read());
                     }
                     if let Err(e) = self.comms.delete_message(message, me).await {
-                        // Still there, but no longer with the run.
                         if q.message.note_id.is_some() {
-                            store
-                                .put_back(&[q.message], Delivery::Waiting, None)
-                                .await?;
                             self.chat_pump_later(employee);
                         }
                         return Err(e.into());
                     }
+                    // A removed message is never sent, even if this row stays.
                     store.forget(message).await?;
                 }
             }
@@ -193,17 +193,11 @@ impl AppCore {
             if let Some(wait) = wait {
                 tokio::time::sleep(*wait).await;
             }
-            match notes.withdraw_note(note).await {
-                Ok(true) => {
-                    let store = self.chat_store();
-                    retried(&TAKE_BACK, || {
-                        store.put_back(std::slice::from_ref(&q.message), Delivery::Waiting, None)
-                    })
-                    .await?;
-                    return Ok(true);
-                }
+            // One step: the note goes and the message waits again, or neither.
+            match self.chat_store().take_back_note(id, note).await {
+                Ok(true) => return Ok(true),
                 Ok(false) => return self.chat_unedit(q, me).await,
-                Err(e) => last = e.into(),
+                Err(e) => last = e,
             }
         }
         tracing::error!(error = %last, "a queued note could neither be changed nor taken back");

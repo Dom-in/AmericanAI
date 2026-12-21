@@ -22,6 +22,7 @@ import { pendingPlan } from "@/features/plan-first/logic";
 import { PlanFirstSetting } from "@/features/plan-first/PlanFirstSetting";
 import { TaskPlanPanel } from "@/features/plan-first/TaskPlanPanel";
 import { t as tt, tr } from "@/lib/i18n";
+import { taskTitle } from "@/lib/backendText";
 
 export function TaskPage() {
   const { taskId } = useParams();
@@ -29,7 +30,7 @@ export function TaskPage() {
   const v = task.data;
   return (
     <Page
-      title={v ? v.detail.task.title : tt("ui.task")}
+      title={v ? taskTitle(v.detail.task.title) : tt("ui.task")}
       description={v ? `${v.company_name} · ${tt("tasks.createdWhen", { when: formatRelative(v.detail.task.created_at) })}` : undefined}
       actions={
         <>

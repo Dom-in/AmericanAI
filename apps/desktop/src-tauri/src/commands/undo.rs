@@ -6,6 +6,7 @@
 
 use crate::error::ApiResult;
 use crate::state::AppState;
+use aai_app::Change;
 use aai_core::id::RunId;
 use aai_undo::{RestoreOptions, RestoreRecord, RunChanges, RunInfo};
 use std::path::PathBuf;
@@ -56,6 +57,6 @@ pub async fn undo_restore_file(
 /// Keep a run's snapshots past retention (or let them go again).
 #[tauri::command]
 pub async fn undo_set_kept(state: State<'_, AppState>, run_id: RunId, kept: bool) -> ApiResult<()> {
-    state.owner.current().await?;
+    state.changing(Change::Run(run_id)).await?;
     Ok(state.core.undo.set_kept(run_id, kept).await?)
 }

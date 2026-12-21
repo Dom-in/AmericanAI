@@ -260,14 +260,20 @@ impl OutcomeStore {
         .transpose()
     }
 
-    /// Whether the owner marked the connected app with this tool namespace
-    /// "this PC only"; `None` when no app has it.
-    pub async fn app_this_pc_only(&self, slug: &str) -> CoreResult<Option<bool>> {
-        sqlx::query_scalar("SELECT this_pc_only FROM mcp_servers WHERE slug = ?")
-            .bind(slug)
-            .fetch_optional(&self.pool)
-            .await
-            .map_err(db)
+    /// The "this PC only" marks of the connected apps whose tools have ids
+    /// `mcp.<app>.<tool>`: empty when no app is set up under `app`. The id is
+    /// not the server's short name: a hyphen in it becomes `_` there.
+    pub async fn app_this_pc_only(&self, app: &str) -> CoreResult<Vec<bool>> {
+        let servers: Vec<(String, bool)> =
+            sqlx::query_as("SELECT slug, this_pc_only FROM mcp_servers")
+                .fetch_all(&self.pool)
+                .await
+                .map_err(db)?;
+        Ok(servers
+            .into_iter()
+            .filter(|(slug, _)| tool_id_app(slug).as_deref() == Some(app))
+            .map(|(_, this_pc_only)| this_pc_only)
+            .collect())
     }
 
     /// The job a run works for, through the run's task.
@@ -500,4 +506,11 @@ impl OutcomeStore {
 /// caught up one by one.
 fn next_check_in(hours: Option<u32>, now: DateTime<Utc>) -> Option<DateTime<Utc>> {
     hours.map(|h| now + chrono::Duration::hours(i64::from(h)))
+}
+
+/// The app part of the ids of a server's tools, made by the same rule the
+/// tools are registered with.
+fn tool_id_app(slug: &str) -> Option<String> {
+    let id = aai_workforce::mcp_tool_id(&format!("mcp.{slug}.t"))?;
+    Some(id.strip_prefix("mcp.")?.strip_suffix(".t")?.to_string())
 }

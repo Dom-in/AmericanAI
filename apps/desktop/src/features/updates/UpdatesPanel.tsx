@@ -6,6 +6,7 @@ import { Button, ErrorState, Panel, Skeleton, Status, Switch } from "@/component
 import { hasBackend } from "@/lib/api";
 import { formatBytes } from "@/lib/format";
 import { t } from "@/lib/i18n";
+import { errorText } from "@/lib/i18n/errors";
 import { usePreferenceState } from "@/lib/queries";
 import { UPDATE_STATUS_KEY, updatesApi, type DownloadProgress, type UpdateInfo } from "./api";
 import { updateOf } from "./machine";
@@ -46,7 +47,7 @@ export function UpdatesPanel() {
           <dt>{t("updates.title")}</dt>
           <dd>
             <Status tone="neutral">{t("updates.notConfigured")}</Status>
-            <p className="field-hint">{s.not_configured_reason}</p>
+            {s.not_configured_reason && <p className="field-hint">{errorText(s.not_configured_reason, t)}</p>}
           </dd>
         </dl>
       ) : (

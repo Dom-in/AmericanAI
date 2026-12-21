@@ -14,6 +14,7 @@ use aai_core::CoreError;
 use aai_ownerlink::PairingCode;
 use aai_ownerlink::discord::{DiscordLink, DiscordStatus};
 use aai_ownerlink::store::StoredEvent;
+use aai_security::Action;
 use std::sync::Arc;
 use tauri::State;
 
@@ -31,7 +32,11 @@ fn link<'a>(state: &'a Phone<'_>) -> ApiResult<&'a Arc<DiscordLink>> {
 }
 
 #[tauri::command]
-pub async fn discord_bot_status(phone: Phone<'_>) -> ApiResult<DiscordStatus> {
+pub async fn discord_bot_status(
+    state: State<'_, AppState>,
+    phone: Phone<'_>,
+) -> ApiResult<DiscordStatus> {
+    state.app_action(Action::DeviceView).await?;
     link(&phone)?.status().await.map_err(api)
 }
 
@@ -166,7 +171,12 @@ pub async fn discord_bot_disable(
 
 /// Recent events, newest first. Never what was written.
 #[tauri::command]
-pub async fn discord_bot_events(phone: Phone<'_>, limit: i64) -> ApiResult<Vec<StoredEvent>> {
+pub async fn discord_bot_events(
+    state: State<'_, AppState>,
+    phone: Phone<'_>,
+    limit: i64,
+) -> ApiResult<Vec<StoredEvent>> {
+    state.app_action(Action::DeviceView).await?;
     link(&phone)?
         .events(limit.clamp(1, MAX_EVENTS))
         .await

@@ -734,3 +734,31 @@ fn aai_git_base64(input: &[u8]) -> String {
     }
     out
 }
+
+/// ssh addresses are refused before git runs, with words the app can show.
+#[tokio::test]
+async fn ssh_remotes_are_refused_when_added_or_cloned() {
+    let tmp = tempfile::tempdir().unwrap();
+    let git = cli(tmp.path());
+    let repo = init_repo(&git, &tmp.path().join("repo")).await;
+    for url in [
+        "git@github.com:acme/widgets.git",
+        "ssh://git@github.com/acme/widgets.git",
+    ] {
+        let added = repo.add_remote("upstream", url).await.unwrap_err();
+        assert!(added.to_string().contains(SSH_REMOTE_REFUSED), "{added}");
+        let cloned = git
+            .clone_repo(url, &tmp.path().join("c"), &CloneOptions::default())
+            .await
+            .unwrap_err();
+        assert!(cloned.to_string().contains(SSH_REMOTE_REFUSED), "{cloned}");
+        assert!(!tmp.path().join("c").exists());
+    }
+    assert_eq!(repo.remote_url("upstream").await.unwrap(), None);
+    // A local folder is still a fine remote, also on a Windows drive.
+    let origin = tmp.path().join("origin.git");
+    std::fs::create_dir_all(&origin).unwrap();
+    repo.add_remote("origin", &origin.to_string_lossy())
+        .await
+        .unwrap();
+}

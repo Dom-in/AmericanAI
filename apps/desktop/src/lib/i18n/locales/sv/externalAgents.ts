@@ -58,4 +58,5 @@ export default {
   usageResets: "återställs {when}",
   usageSeen: "rapporterat {when}",
   companyStays: "Företagets regler hade redan ändrats och kunde inte återställas: {reason}",
+  quotaNotReported: "Inte tillgängligt: appen har ännu inte rapporterat sin användning under en körning. AmericanAI visar bara det appen själv rapporterar och uppskattar aldrig.",
 };

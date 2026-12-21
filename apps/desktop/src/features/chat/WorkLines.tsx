@@ -19,6 +19,8 @@ import { ApprovalCard } from "@/features/reviews/ApprovalCard";
 import type { Person } from "./people";
 import { PersonAvatar, WorkingDots } from "./PersonAvatar";
 import { callText, currentCall, endedAt, helpersOf, planOf } from "./work";
+import { BackendReason } from "@/components/BackendReason";
+import { backendLine, taskTitle } from "@/lib/backendText";
 
 /** Builds what a line opens to at the first opening, so closed lines load nothing. */
 function WhenOpened({ children }: { children: () => ReactNode }) {
@@ -93,8 +95,8 @@ export function FinishedRun({ run: r, answer }: { run: RunSummary; /** It was st
             </>
           )}</WhenOpened>}
     >
-      {t(ok ? "chat.runDone" : "chat.runFailed", { title: answer ? t("chat.answerWork") : (r.task_title ?? t("chat.someWork")) })}
-      {!ok && r.status_reason && <span className="muted">: {r.status_reason}</span>}
+      {t(ok ? "chat.runDone" : "chat.runFailed", { title: answer ? t("chat.answerWork") : (taskTitle(r.task_title) ?? t("chat.someWork")) })}
+      {!ok && r.status_reason && <span className="muted">: <BackendReason text={r.status_reason} /></span>}
     </WorkLine>
   );
 }
@@ -126,7 +128,7 @@ export function LiveWork({ person: p, detail, explained = false }: { person: Per
         <details className={cx("plan-card", activity.presence === "on_hold" && "is-on-hold")}>
           <summary>
             {activity.presence === "on_hold" ? <Pause size={18} aria-hidden className="faint" /> : <PlanRing done={plan.done} total={plan.steps.length} />}
-            <span className="plan-title truncate">{detail.run.task_title ?? t("chat.plan")}</span>
+            <span className="plan-title truncate">{taskTitle(detail.run.task_title) ?? t("chat.plan")}</span>
             <span className="num plan-count">
               <span aria-hidden>{`${plan.done}/${plan.steps.length}`}</span>
               <span className="sr-only">{t("chat.planCount", { done: plan.done, total: plan.steps.length })}</span>
@@ -179,7 +181,7 @@ function NowLine({ id, name, activity, call, asked }: { id: string; name: string
       <Pause size={15} aria-hidden className={activity.presence === "waiting_for_you" ? "tone-warn" : undefined} />
       <span>
         {text}
-        {activity.reason && !asked && <span className="faint selectable"> {activity.reason}</span>}
+        {activity.reason && !asked && <span className="faint selectable"> {backendLine(activity.reason)}</span>}
       </span>
     </p>
   );

@@ -2,6 +2,7 @@
 import type { BranchClass, CiState, OpenAgentBranch, Outcome, PrCiStatus, RepoSyncView, StaleBranch, SyncRun } from "./types";
 import { t } from "@/lib/i18n";
 import { type Tone } from "./repoLimits";
+import { isSshFailure } from "./repoSettings";
 
 // ---- CI badges ---------------------------------------------------------------------
 
@@ -180,6 +181,7 @@ export function syncHealth(view: Pick<RepoSyncView, "settings" | "state" | "has_
   const s = view.state;
   if (!view.settings.selected_for_agents) return { label: t("repositories.health.notUsed"), tone: "neutral" };
   if (!view.has_local_clone) return { label: t("repositories.health.noClone"), tone: "warn" };
+  if ((s.stopped_at || s.consecutive_failures > 0) && (isSshFailure(s.last_error) || isSshFailure(s.stopped_reason))) return { label: t("repositories.health.ssh"), tone: s.stopped_at ? "danger" : "warn" };
   if (s.stopped_at) return { label: s.stopped_reason ? t("repositories.health.stoppedBecause", { reason: s.stopped_reason }) : t("repositories.health.stopped"), tone: "danger" };
   if (s.consecutive_failures > 0) return { label: s.last_error ? t("repositories.health.failedBecause", { error: s.last_error }) : t("repositories.health.failed"), tone: "warn" };
   if (!view.settings.keep_up_to_date) return { label: t("repositories.health.notKept"), tone: "neutral" };

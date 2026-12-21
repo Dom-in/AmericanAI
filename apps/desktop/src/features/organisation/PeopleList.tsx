@@ -9,6 +9,7 @@ import { t } from "@/lib/i18n";
 import { EMPLOYMENT, ROLE_LABEL } from "@/lib/work";
 import { NO_FILTER, activeFilters, filterPeople, groupPeople, type PeopleFilter, type PeopleGroup } from "./people";
 import "./people.css";
+import { taskTitle } from "@/lib/backendText";
 
 /** Everyone in the company as a contact list: one card per department, one row per person. */
 export function PeopleList({ org, includeRetired, onIncludeRetired }: { org: OrgView; includeRetired: boolean; onIncludeRetired: (v: boolean) => void }) {
@@ -127,7 +128,7 @@ function Person({ row }: { row: EmployeeRow }) {
           <span className="team-person-job truncate">{e.title}</span>
         </span>
       }
-      meta={row.run?.task_title ?? (row.manager_name ? t("companyScreens.reportsTo", { name: row.manager_name }) : ROLE_LABEL[e.role_kind])}
+      meta={taskTitle(row.run?.task_title) ?? (row.manager_name ? t("companyScreens.reportsTo", { name: row.manager_name }) : ROLE_LABEL[e.role_kind])}
       trailing={
         <>
           {row.open_tasks > 0 && <span>{t("org.nOpenTasks", { count: row.open_tasks })}</span>}

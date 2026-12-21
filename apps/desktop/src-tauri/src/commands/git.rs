@@ -5,12 +5,18 @@ use crate::state::AppState;
 use aai_app::repos::{ConnectRepositoryInput, ConnectedRepository, GithubConnection, GithubPage};
 use aai_git::service::AccountAccess;
 use aai_git::{GitAccount, GitAccountId};
+use aai_security::Action;
 use tauri::State;
 
 /// The git accounts the owner connected. Tokens are never returned.
 #[tauri::command]
 pub async fn git_accounts_list(state: State<'_, AppState>) -> ApiResult<Vec<GitAccount>> {
-    Ok(state.core.git.list_accounts().await?)
+    Ok(state
+        .app_action(Action::AccountView)
+        .await?
+        .git
+        .list_accounts()
+        .await?)
 }
 
 /// `token` goes straight to the OS credential store once GitHub accepted it,

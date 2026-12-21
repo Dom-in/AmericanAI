@@ -49,6 +49,8 @@ struct Record {
     reset_layout: bool,
     /// A restore prepared in the recovery window that has no audit entry yet.
     unaudited_restore: Option<String>,
+    /// An unfinished restore undone in the recovery window that has no audit entry yet.
+    unaudited_undo: Option<String>,
 }
 
 pub struct Starts {
@@ -169,6 +171,16 @@ impl Starts {
 
     pub fn set_unaudited_restore(&self, restore_id: Option<&str>) -> std::io::Result<()> {
         self.update(|r| r.unaudited_restore = restore_id.map(str::to_string))
+    }
+
+    /// The unfinished restore undone in the recovery window whose audit entry
+    /// is still to be written.
+    pub fn unaudited_undo(&self) -> Option<String> {
+        self.lock().unaudited_undo.clone()
+    }
+
+    pub fn set_unaudited_undo(&self, restore_id: Option<&str>) -> std::io::Result<()> {
+        self.update(|r| r.unaudited_undo = restore_id.map(str::to_string))
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, Record> {
@@ -323,6 +335,17 @@ mod tests {
         assert_eq!(next.unaudited_restore().as_deref(), Some("r1"));
         next.set_unaudited_restore(None).unwrap();
         assert_eq!(start(dir.path()).unaudited_restore(), None);
+    }
+
+    #[test]
+    fn an_undo_waits_for_its_audit_entry_over_failed_starts() {
+        let dir = tempfile::tempdir().unwrap();
+        start(dir.path()).set_unaudited_undo(Some("r2")).unwrap();
+        start(dir.path()).note_failure("crashed");
+        let next = start(dir.path());
+        assert_eq!(next.unaudited_undo().as_deref(), Some("r2"));
+        next.set_unaudited_undo(None).unwrap();
+        assert_eq!(start(dir.path()).unaudited_undo(), None);
     }
 
     #[test]

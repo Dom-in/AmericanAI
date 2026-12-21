@@ -20,7 +20,7 @@ use aai_gateway::{
     ProviderError, Role, StreamEvent,
 };
 use aai_router::{ModelPreferences, RouterError, RoutingRequest};
-use aai_security::Actor;
+use aai_security::{Action, Actor, Resource};
 use futures::StreamExt;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -241,21 +241,44 @@ fn text_parts(text: &str) -> Vec<ContentPart> {
     }
 }
 
+/// Who clicked, for [`CallContext::by_owner`]: whether a person asking is the
+/// owner; `None` when no person asked.
+pub(crate) fn clicked_by_owner(actor: &Actor) -> Option<bool> {
+    match actor {
+        Actor::Human(h) => Some(h.role() == aai_security::Role::Owner),
+        Actor::Device(_) => Some(false),
+        Actor::Employee(_) | Actor::System => None,
+    }
+}
+
 impl AppCore {
-    /// Run one chat turn to its end, emitting progress through `sink`.
+    /// Run one chat turn to its end, emitting progress through `sink`, as the
+    /// application itself. Only the tests use it; people go through
+    /// [`Self::run_turn_as`].
     ///
     /// Returns the assistant message that was persisted, whatever the outcome:
     /// a completed reply, a classified provider failure (`error` set) or a
     /// stopped partial reply (`reply.cancelled`). `Err` is reserved for turns
     /// that could not start or could not be recorded.
-    pub async fn run_turn<F>(&self, req: TurnRequest, sink: F) -> CoreResult<ConversationMessage>
+    #[cfg(test)]
+    pub(crate) async fn run_turn<F>(
+        &self,
+        req: TurnRequest,
+        sink: F,
+    ) -> CoreResult<ConversationMessage>
     where
         F: FnMut(TurnEvent) + Send,
     {
         self.run_turn_as(&Actor::System, req, sink).await
     }
 
-    /// [`Self::run_turn`] for a signed-in person, who may also send files.
+    /// Run one chat turn for `actor`, who may also send files.
+    ///
+    /// Model chats are the owner's own and spend the owner's accounts, so a
+    /// person needs both `owner_data.view` and `settings.change` (owner and
+    /// admin); a refusal is audited before anything about the conversation
+    /// is looked up. Only the application itself (`Actor::System`, never
+    /// reachable from the webview) runs a turn without that check.
     pub async fn run_turn_as<F>(
         &self,
         actor: &Actor,
@@ -265,6 +288,11 @@ impl AppCore {
     where
         F: FnMut(TurnEvent) + Send,
     {
+        if !matches!(actor, Actor::System) {
+            for action in [Action::OwnerDataView, Action::SettingsChange] {
+                self.security.require(actor, action, &Resource::App).await?;
+            }
+        }
         self.ensure_running()?;
         let store = self.conversations();
         let conv_id = req.conversation_id;
@@ -278,6 +306,12 @@ impl AppCore {
                 "account \"{}\" is disabled",
                 account.display_name
             )));
+        }
+        let by_owner = clicked_by_owner(actor);
+        if account.provider.is_personal_plan() && by_owner == Some(false) {
+            return Err(CoreError::PermissionDenied(
+                aai_gateway::PLAN_IS_THE_OWNERS.into(),
+            ));
         }
         let model_id = req.model_id.trim().to_string();
         if model_id.is_empty() {
@@ -374,6 +408,7 @@ impl AppCore {
         // preferred model, health and monthly limit.
         let ctx = CallContext {
             purpose: Some("chat".into()),
+            by_owner,
             ..Default::default()
         };
         let routing = RoutingRequest::new(chat_req, "chat")
@@ -548,7 +583,12 @@ impl AppCore {
                     retry_after_secs,
                 }
             }
-            RouterError::NoRoute(_) => TurnError {
+            // The employee's walk found nothing usable: the same failure as no
+            // route, so the chat shows it in the owner's language (the list of
+            // options and reasons stays in `message`).
+            RouterError::NoRoute(_)
+            | RouterError::OptionsExhausted(_)
+            | RouterError::NoEligibleOption(_) => TurnError {
                 kind: "no_route".into(),
                 class: "account_unavailable".into(),
                 message: e.to_string(),

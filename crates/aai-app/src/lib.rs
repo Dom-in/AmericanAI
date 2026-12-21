@@ -56,6 +56,7 @@ pub mod review_inbox;
 pub mod reviews;
 pub mod rewind;
 mod run_access;
+mod scoped_reads;
 pub mod search;
 pub mod spend_check_in;
 pub mod steer;

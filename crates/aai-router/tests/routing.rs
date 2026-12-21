@@ -575,11 +575,11 @@ async fn the_cost_ceiling_counts_the_output_a_level_or_anthropic_allows() {
             .install_provider(account.id, Arc::new(priced(id)));
         env.gateway.discover_models(account.id).await.unwrap();
     }
-    let ask = |effort: Option<Effort>| {
+    let ask = |effort: Option<Effort>, ceiling: f64| {
         let mut chat = simple("hello");
         chat.effort = effort;
         let mut r = request(chat);
-        r.preferences.max_cost_per_request_usd = Some(0.05);
+        r.preferences.max_cost_per_request_usd = Some(ceiling);
         r
     };
     let models = |r: RoutingRequest| {
@@ -595,9 +595,77 @@ async fn the_cost_ceiling_counts_the_output_a_level_or_anthropic_allows() {
                 .collect::<Vec<_>>()
         }
     };
-    // No level: Anthropic is sent 8,192 and is over the ceiling.
-    assert_eq!(models(ask(None)).await, ["gpt"]);
+    // No level: under a ceiling every model is sent 8,192 and that is
+    // counted, so a $0.05 ceiling leaves none and a $0.10 one both.
+    assert!(models(ask(None, 0.05)).await.is_empty());
+    assert_eq!(models(ask(None, 0.10)).await, ["gpt", "claude"]);
     // At max every model may write 64,000 tokens: nothing fits.
-    assert!(models(ask(Some(Effort::Max))).await.is_empty());
-    assert!(env.router.chat(&ask(Some(Effort::Max))).await.is_err());
+    assert!(models(ask(Some(Effort::Max), 0.10)).await.is_empty());
+    assert!(
+        env.router
+            .chat(&ask(Some(Effort::Max), 0.10))
+            .await
+            .is_err()
+    );
+}
+
+/// Under a cost ceiling the model is sent the output limit that was counted:
+/// the level's, else 8,192, never above the model's own. Without a ceiling,
+/// or with the request's own limit, the request is sent as it was.
+#[tokio::test]
+async fn a_cost_ceiling_sends_the_output_limit_it_counted() {
+    let env = env().await;
+    let mut small = model_info("small", Some(1_000_000), Some((0.0, 1.0)), Support::Yes);
+    small.max_output_tokens = Some(4_000);
+    let big = model_info("big", Some(1_000_000), Some((0.0, 1.0)), Support::Yes);
+    let mock = MockProvider::with_models(vec![small, big]);
+    let account = env
+        .gateway
+        .add_account(aai_gateway::NewAccount {
+            provider: ProviderKind::OpenAi,
+            display_name: "priced".into(),
+            // Never contacted: the provider is replaced by a mock.
+            base_url: Some("http://127.0.0.1:9/v1".into()),
+            api_key: Some("test-key".into()),
+            account_group: None,
+            priority: None,
+            monthly_limit_usd: None,
+        })
+        .await
+        .unwrap();
+    env.gateway
+        .install_provider(account.id, Arc::new(mock.clone()));
+    env.gateway.discover_models(account.id).await.unwrap();
+
+    let send = |model: &str, effort: Option<Effort>, own: Option<u32>, ceiling: Option<f64>| {
+        let mut chat = simple("hello");
+        chat.effort = effort;
+        chat.max_tokens = own;
+        let mut r = request(chat);
+        r.preferences.pinned_model = Some(model.into());
+        r.preferences.max_cost_per_request_usd = ceiling;
+        let (router, mock) = (env.router.clone(), mock.clone());
+        async move {
+            router.chat(&r).await.unwrap();
+            mock.requests().last().unwrap().max_tokens
+        }
+    };
+    assert_eq!(send("big", None, None, Some(1.0)).await, Some(8192));
+    assert_eq!(
+        send("big", Some(Effort::High), None, Some(1.0)).await,
+        Some(32_000)
+    );
+    // Never above what the model gives in one answer.
+    assert_eq!(
+        send("small", Some(Effort::High), None, Some(1.0)).await,
+        Some(4_000)
+    );
+    // The request's own limit is left as it is.
+    assert_eq!(
+        send("big", Some(Effort::High), Some(700), Some(1.0)).await,
+        Some(700)
+    );
+    // No ceiling: nothing is added.
+    assert_eq!(send("big", None, None, None).await, None);
+    assert_eq!(send("big", Some(Effort::High), None, None).await, None);
 }

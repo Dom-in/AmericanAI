@@ -15,7 +15,7 @@ export default {
   releaseStop: "Stopp aufheben",
   releaseStopTitle: "Notstopp aufheben?",
   releaseStopBody: "Modellanfragen und Tools werden wieder erlaubt. Angehaltene Antworten werden nicht neu gestartet; Sie können sie im Gespräch neu erzeugen. Pausierte Arbeit bleibt pausiert: Setzen Sie sie mit „Arbeit fortsetzen“ auf der Aufgabenseite oder mit „Starten“ auf der Teamkarte fort.",
-  auditAttention: "Die Sicherheits-Auditspur erfordert Aufmerksamkeit.",
+  auditAttention: "Das Sicherheitsprotokoll erfordert Aufmerksamkeit.",
   andMore: "(und {count} weitere)",
   openAuditLog: "Audit-Protokoll öffnen",
   sectionActions: "Aktionen",

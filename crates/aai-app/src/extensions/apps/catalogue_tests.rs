@@ -57,6 +57,43 @@ fn the_shipped_catalogue_parses_and_every_entry_names_its_source() {
 }
 
 #[test]
+fn every_shipped_summary_is_in_every_language() {
+    for app in &builtin_catalogue().unwrap().apps {
+        for locale in SUMMARY_LOCALES {
+            assert!(
+                app.summaries.contains_key(locale),
+                "{} has no {locale} summary",
+                app.id
+            );
+        }
+    }
+}
+
+#[test]
+fn summaries_are_optional_and_checked() {
+    // An entry without translations still parses (catalogues written before them).
+    let parsed = parse(vec![entry()]).unwrap();
+    assert!(parsed.apps[0].summaries.is_empty());
+    let ok = with(entry(), |o| {
+        o.insert("summaries".into(), json!({ "pl": "Jedna linia." }));
+    });
+    assert_eq!(
+        parse(vec![ok]).unwrap().apps[0].summaries["pl"],
+        "Jedna linia."
+    );
+    for bad in [
+        json!({ "xx": "Text." }),
+        json!({ "pl": " " }),
+        json!({ "pl": "a".repeat(301) }),
+    ] {
+        let app = with(entry(), |o| {
+            o.insert("summaries".into(), bad.clone());
+        });
+        assert!(parse(vec![app]).is_err(), "{bad}");
+    }
+}
+
+#[test]
 fn a_valid_entry_parses() {
     let c = parse(vec![entry()]).unwrap();
     assert_eq!(c.apps[0].support(), Support::Supported);

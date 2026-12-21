@@ -278,6 +278,8 @@ pub fn run() {
             recovery::commands::recovery_reset_layout,
             recovery::commands::recovery_restore_plan,
             recovery::commands::recovery_restore_stage,
+            recovery::commands::recovery_unfinished_restore,
+            recovery::commands::recovery_undo_unfinished_restore,
             commands::companies::company_templates,
             commands::companies::company_template,
             commands::companies::companies_list,
@@ -845,6 +847,10 @@ pub fn run() {
     app.run(|handle, event| {
         if !matches!(event, tauri::RunEvent::Exit) {
             return;
+        }
+        // From here a second start waits for this one to end and takes over.
+        if let Some(instance) = handle.try_state::<lifecycle::instance::InstanceGuard>() {
+            instance.closing();
         }
         lifecycle::before_exit(handle);
         if let Some(starts) = handle.try_state::<Starts>() {

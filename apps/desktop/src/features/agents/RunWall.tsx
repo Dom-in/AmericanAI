@@ -12,6 +12,7 @@ import { useWindowedList } from "@/lib/useWindowedList";
 import { SpendChip } from "@/features/tasks/TaskCost";
 import { RunTranscript } from "./RunTranscript";
 import "./run-wall.css";
+import { taskTitle } from "@/lib/backendText";
 
 /** Files listed on a tile before "and N more". */
 const FILES_SHOWN = 3;
@@ -112,7 +113,7 @@ function Tile({ tile, selected, onCompare }: { tile: WallTile; selected: boolean
           </span>
           {r.task_id ? (
             <Link to={`/tasks/${r.task_id}`} className="link-btn truncate">
-              {r.task_title ?? t("runWall.task")}
+              {taskTitle(r.task_title) ?? t("runWall.task")}
             </Link>
           ) : (
             <span className="muted">{t("runWall.noTask")}</span>
@@ -178,10 +179,10 @@ function ComparePane({ runId, onClose }: { runId: string; onClose: () => void })
   const run = useRun(runId);
   const d = run.data;
   return (
-    <section className="run-compare-pane" aria-label={d ? t("runWall.paneTitle", { employee: d.run.employee_name, task: d.run.task_title ?? t("runWall.noTask") }) : t("runWall.loading")}>
+    <section className="run-compare-pane" aria-label={d ? t("runWall.paneTitle", { employee: d.run.employee_name, task: taskTitle(d.run.task_title) ?? t("runWall.noTask") }) : t("runWall.loading")}>
       <div className="run-compare-head">
         <h2 className="run-compare-title truncate">
-          {d ? t("runWall.paneTitle", { employee: d.run.employee_name, task: d.run.task_title ?? t("runWall.noTask") }) : t("runWall.loading")}
+          {d ? t("runWall.paneTitle", { employee: d.run.employee_name, task: taskTitle(d.run.task_title) ?? t("runWall.noTask") }) : t("runWall.loading")}
         </h2>
         <Button size="sm" variant="ghost" icon={X} onClick={onClose} aria-label={t("runWall.closePane")}>
           {t("runWall.close")}

@@ -21,6 +21,7 @@ import { ContextMeter } from "@/features/context-meter/ContextMeter";
 import { RunStatus } from "@/features/run-status/RunStatus";
 import { ProjectNotesPanel } from "@/features/project-notes/ProjectNotesPanel";
 import "./runs.css";
+import { taskTitle } from "@/lib/backendText";
 
 export function AgentsPage() {
   const client = useQueryClient();
@@ -157,7 +158,7 @@ export function RunPage() {
   const d = run.data;
   return (
     <Page
-      title={d ? t("runs.runTitle", { employee: d.run.employee_name, task: d.run.task_title ?? t("runs.runFallback") }) : t("runs.run")}
+      title={d ? t("runs.runTitle", { employee: d.run.employee_name, task: taskTitle(d.run.task_title) ?? t("runs.runFallback") }) : t("runs.run")}
       description={d ? t("runs.started", { time: formatDateTime(d.run.created_at) }) : undefined}
       wide
       actions={

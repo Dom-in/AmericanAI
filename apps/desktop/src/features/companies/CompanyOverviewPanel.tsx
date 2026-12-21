@@ -14,6 +14,7 @@ import { api, type Company } from "@/lib/api";
 import { queryKeys } from "@/lib/events";
 import { formatInt, formatUsd } from "@/lib/format";
 import { useCompanyOverview } from "@/lib/queries";
+import { splitWork } from "@/lib/work";
 import { toast } from "@/lib/toast";
 import { t as tt } from "@/lib/i18n";
 import { BossProposalsPanel } from "./BossProposalsPanel";
@@ -34,8 +35,11 @@ export function CompanyOverviewPanel({ company, onEdit }: { company: Company; on
   });
   const o = overview.data;
   const counts = o?.task_stats.counts;
+  // The same "working" and "waiting" as on Start.
+  const { working, waiting } = o ? splitWork(o) : { working: [], waiting: [] };
+  const forYou = o ? o.pending_approvals + o.reviewing_tasks.length + waiting.length : 0;
   // Work that outlived its last employee still needs the owner, so it keeps the figures in view.
-  const nobodyYet = o !== undefined && o.stats.headcount === 0 && o.pending_approvals + o.reviewing_tasks.length + o.blocked_tasks.length + o.working.length + o.waiting_runs.length === 0;
+  const nobodyYet = o !== undefined && o.stats.headcount === 0 && o.pending_approvals + o.reviewing_tasks.length + o.blocked_tasks.length + working.length + waiting.length === 0;
 
   return (
     <div className="company-overview">
@@ -92,16 +96,15 @@ export function CompanyOverviewPanel({ company, onEdit }: { company: Company; on
             <StatTile
               to="/reviews"
               label={tt("companies.waitingForYou")}
-              value={formatInt(o.pending_approvals + o.reviewing_tasks.length)}
-              note={`${tt("companies.nApprovals", { count: o.pending_approvals })} · ${tt("companies.nReviews", { count: o.reviewing_tasks.length })}`}
-              tone={o.pending_approvals + o.reviewing_tasks.length > 0 ? "warn" : undefined}
+              value={formatInt(forYou)}
+              note={[tt("companies.nApprovals", { count: o.pending_approvals }), tt("companies.nReviews", { count: o.reviewing_tasks.length }), waiting.length > 0 && tt("companies.nHeldUp", { count: waiting.length })].filter(Boolean).join(" · ")}
+              tone={forYou > 0 ? "warn" : undefined}
             />
             <StatTile
               to="/agents"
               label={tt("companies.workingNow")}
-              value={formatInt(o.working.length)}
-              note={o.waiting_runs.length > 0 ? tt("companies.nHeldUp", { count: o.waiting_runs.length }) : undefined}
-              tone={o.working.length > 0 ? "accent" : undefined}
+              value={formatInt(working.length)}
+              tone={working.length > 0 ? "accent" : undefined}
             />
             <StatTile
               to="/tasks"
@@ -127,14 +130,24 @@ export function CompanyOverviewPanel({ company, onEdit }: { company: Company; on
             </Panel>
           )}
 
+          {waiting.length > 0 && (
+            <Panel title={tt("companies.waitingForYou")} flush>
+              <ul className="run-list">
+                {waiting.map((r) => (
+                  <RunRow key={r.id} run={r} onStop={(run) => stop.mutate(run.id)} stopping={stop.isPending && stop.variables === r.id} />
+                ))}
+              </ul>
+            </Panel>
+          )}
+
           <Panel title={tt("companies.workingNow")} flush>
-            {o.working.length + o.waiting_runs.length === 0 ? (
+            {working.length === 0 ? (
               <EmptyState compact title={tt("companies.nobodyWorking")}>
                 <p>{tt("companies.nobodyWorkingBody")}</p>
               </EmptyState>
             ) : (
               <ul className="run-list">
-                {[...o.working, ...o.waiting_runs].map((r) => (
+                {working.map((r) => (
                   <RunRow key={r.id} run={r} onStop={(run) => stop.mutate(run.id)} stopping={stop.isPending && stop.variables === r.id} />
                 ))}
               </ul>

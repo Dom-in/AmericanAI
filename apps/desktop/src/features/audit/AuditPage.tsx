@@ -10,6 +10,7 @@ import { t as tt } from "@/lib/i18n";
 import { useAuditLog, useCompanies, useSessionState } from "@/lib/queries";
 import { IntegrityCard } from "./IntegrityCard";
 import "../records/records.css";
+import { backendLine } from "@/lib/backendText";
 
 // Employee names only label entries, so they are kept under their own key: "org" is refreshed by
 // every org, task and run event, which would refetch every company's org view while this page is open.
@@ -176,7 +177,7 @@ function AuditRow({ entry, who, company, open, onToggle }: { entry: AuditEntry; 
         <td>
           <Status tone={outcome.tone}>{outcome.label}</Status>
         </td>
-        <td className="selectable">{entry.reason ?? <span className="faint">{tt("records.audit.noReason")}</span>}</td>
+        <td className="selectable">{entry.reason ? backendLine(entry.reason) : <span className="faint">{tt("records.audit.noReason")}</span>}</td>
         <td>
           <div className="row-actions">
             <IconButton icon={open ? ChevronDown : ChevronRight} label={open ? tt("audit.hideDetails") : tt("audit.showDetails")} aria-expanded={open} onClick={onToggle} />

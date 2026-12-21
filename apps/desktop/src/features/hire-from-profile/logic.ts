@@ -4,7 +4,7 @@
  * profile editor's validation (a mirror of `aai_jobs::validate_spec`).
  * No React, no adapter calls.
  */
-import { formatDate } from "@/lib/format";
+import { formatDate, formatUsd } from "@/lib/format";
 import { localizeFields, plural, t, tr } from "@/lib/i18n";
 import {
   KNOWN_TOOLS,
@@ -12,6 +12,7 @@ import {
   RE_TOOLS,
   type AnalysisPurpose,
   type ApprovalPolicy,
+  type CheckCost,
   type EligibleModel,
   type HireOrg,
   type HireOutcome,
@@ -219,6 +220,20 @@ export function modelChoices(models: readonly EligibleModel[], spec: Pick<JobSpe
 /** A model on its connection, without the rest of the option. */
 export function refOf(m: ModelRef): ModelRef {
   return { provider: m.provider, model_id: m.model_id, account_id: m.account_id };
+}
+
+/** What one tool check costs, said before the click: the backend's estimate, or one request of a plan. */
+export function checkCostText(cost: CheckCost | null | undefined): string {
+  switch (cost?.kind) {
+    case "usd":
+      return t("hireFromProfile.toolsCostUsd", { amount: formatUsd(cost.at_most) });
+    case "plan":
+      return t("hireFromProfile.toolsCostPlan");
+    case "free":
+      return t("hireFromProfile.toolsCostFree");
+    default:
+      return t("hireFromProfile.toolsCostUnknown");
+  }
 }
 
 /** Why a check told us nothing, and whether it may have cost something. */

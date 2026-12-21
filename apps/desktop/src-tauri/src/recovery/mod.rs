@@ -140,6 +140,18 @@ pub async fn apply_layout_reset(starts: &Starts, core: &aai_app::AppCore) {
 /// Write the audit entry of a restore made in the recovery window. It stays
 /// due until it has been written.
 pub async fn audit_restore(starts: &Starts, core: &aai_app::AppCore) {
+    if let Some(id) = starts.unaudited_undo() {
+        match core.audit_offline_undo(&id).await {
+            Ok(()) => {
+                if let Err(e) = starts.set_unaudited_undo(None) {
+                    tracing::warn!(error = %e, "the audit entry of the undo could not be marked as written; it is written again at the next start");
+                }
+            }
+            Err(e) => {
+                tracing::error!(error = %e, restore = %id, "the undone restore could not be recorded in the audit trail; it is tried again at the next start");
+            }
+        }
+    }
     let Some(id) = starts.unaudited_restore() else {
         return;
     };

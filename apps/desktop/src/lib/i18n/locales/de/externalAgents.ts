@@ -58,4 +58,5 @@ export default {
   usageResets: "wird {when} zurückgesetzt",
   usageSeen: "gemeldet {when}",
   companyStays: "Die Regeln deiner Firma wurden schon geändert und ließen sich nicht zurücksetzen: {reason}",
+  quotaNotReported: "Nicht verfügbar: Diese App hat ihre Nutzung während eines Laufs noch nicht gemeldet. AmericanAI zeigt nur, was die App selbst meldet, und schätzt nie.",
 };

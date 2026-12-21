@@ -6,6 +6,7 @@ import { formatClock, formatRelative, formatUntil, humanize } from "@/lib/format
 import { CAPABILITIES, SUPPORT_LABEL } from "@/lib/models";
 import { Badge, Status, cx, type Tone } from "./ui";
 import { t, localizeFields } from "@/lib/i18n";
+import { eventText } from "@/lib/backendText";
 
 // ---- account health ---------------------------------------------------------
 
@@ -129,7 +130,7 @@ export function ActivityLine({ event }: { event: AppEvent }) {
     <li className="activity-line">
       <Icon size={14} aria-hidden className={cx("activity-icon", tone !== "neutral" && `tone-${tone}`)} />
       <span className="activity-summary selectable" title={humanize(event.kind)}>
-        {event.summary}
+        {eventText(event)}
       </span>
       <time className="activity-time num" dateTime={event.at} title={formatRelative(event.at)}>
         {formatClock(event.at)}
