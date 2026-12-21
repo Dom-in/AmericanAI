@@ -101,7 +101,7 @@ export default {
   "hire.companiesFailed": "No se pudieron cargar tus empresas. Hace falta para empezar, porque puede cambiar las reglas de una empresa.",
   "connect.later": "Seguir sin IA",
   "connect.laterNote": "Crea ahora tu empresa y tu primer empleado. Su trabajo espera hasta que conectes una IA.",
-  "hire.answersTrial": "Responde en modo de práctica (no es una IA real)",
+  "hire.answersTrial": "Usa el modo de práctica hasta que conectes una IA real",
   "hire.noAi": "Todavía sin IA. El trabajo espera hasta que conectes una.",
   "hire.later": "Todavía sin IA: conectar una más tarde",
   "hire.nextLater": "Abre un chat. Tu empleado podrá responder cuando conectes una IA.",

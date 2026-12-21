@@ -129,7 +129,7 @@ describe("practice mode", () => {
   it("has its plain name on the card, never the model's", () => {
     const html = render({ models: [model("mock-fast", "t", "test_only")], initialProgress: at("hire", { pick: { accountId: "t", modelId: "mock-fast" } }) });
     const text = textOf(html);
-    expect(text).toContain("Answers in practice mode (not a real AI)");
+    expect(text).toContain("Uses practice mode until you connect a real AI");
     expect(text).not.toContain("mock");
   });
 });

@@ -101,7 +101,7 @@ export default {
   "hire.companiesFailed": "Nie udało się wczytać Twoich firm. Start na to czeka, bo może zmienić zasady firmy.",
   "connect.later": "Kontynuuj bez AI",
   "connect.laterNote": "Utwórz teraz firmę i pierwszego pracownika. Jego praca poczeka, aż podłączysz AI.",
-  "hire.answersTrial": "Odpowiada w trybie próbnym (nie prawdziwa AI)",
+  "hire.answersTrial": "Używa trybu próbnego, dopóki nie połączysz prawdziwej AI",
   "hire.noAi": "Jeszcze bez AI. Praca poczeka, aż ją podłączysz.",
   "hire.later": "Jeszcze bez AI: podłączę później",
   "hire.nextLater": "Otworzy się czat. Pracownik odpowie, gdy podłączysz AI.",
