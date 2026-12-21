@@ -87,6 +87,31 @@ const CHAT_ENV: &[(&str, &str)] = &[
     ("ENABLE_CLAUDEAI_MCP_SERVERS", "false"),
 ];
 
+/// How a chat answer's output is limited, from Claude Code's own docs
+/// (code.claude.com/docs, checked 2026-12-21):
+///
+/// * env-vars: `CLAUDE_CODE_MAX_OUTPUT_TOKENS` "Set the maximum number of
+///   output tokens for most requests. [...] Claude Code lowers a value above
+///   a model's cap to the cap."
+/// * cli-reference: `--max-turns` "Limit the number of agentic turns (print
+///   mode only). No limit by default."
+///
+/// With no tools an answer is one turn; `--max-turns 1` makes sure of it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OutputLimitOption {
+    pub env_var: &'static str,
+    pub max_turns_flag: &'static str,
+}
+
+/// The documented output limit of a program that can answer in chat, or
+/// `None` when it documents none. Every program [`can_chat`] accepts has one.
+pub fn output_limit_option(spec: &ExternalAgentSpec) -> Option<OutputLimitOption> {
+    is_claude(&spec.executable).then_some(OutputLimitOption {
+        env_var: "CLAUDE_CODE_MAX_OUTPUT_TOKENS",
+        max_turns_flag: "--max-turns",
+    })
+}
+
 /// An answer that takes longer than this is stopped.
 pub const CHAT_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 /// Longest conversation handed over, in bytes.
@@ -108,6 +133,10 @@ pub struct ChatRequest {
     /// The conversation. Untrusted; it goes to stdin only.
     pub prompt: String,
     pub model: Option<String>,
+    /// The most output tokens the answer may use, passed with the program's
+    /// documented option (and one turn). `None`: the program's own default.
+    /// A program without such an option is refused when this is set.
+    pub max_output_tokens: Option<u32>,
     /// Cancelled by the owner's Stop button and by the emergency stop.
     pub cancel: CancellationToken,
 }
@@ -289,7 +318,22 @@ impl ExternalAgentRunner {
             &req.instructions,
             CHAT_SETTINGS,
         )?;
-        let plan = self.chat_plan(spec, &folder, req.model.as_deref())?;
+        let plan = match self.chat_plan(
+            spec,
+            &folder,
+            req.model.as_deref(),
+            req.max_output_tokens,
+        )? {
+            Some(plan) => plan,
+            None => {
+                return Ok(ChatOutcome::Denied {
+                    reason: format!(
+                        "{} has no documented way to limit how long an answer is, so it cannot answer under a token limit",
+                        spec.display_name
+                    ),
+                });
+            }
+        };
         let reader = Arc::new(Mutex::new(Reader::default()));
         let seen = reader.clone();
         let watch: LineWatch = Arc::new(move |line| lock(&seen).line(line, on_text.as_ref()));
@@ -337,7 +381,8 @@ impl ExternalAgentRunner {
         spec: &ExternalAgentSpec,
         folder: &ChatFolder,
         model: Option<&str>,
-    ) -> ExtResult<LaunchPlan> {
+        max_output_tokens: Option<u32>,
+    ) -> ExtResult<Option<LaunchPlan>> {
         let path_var = (self.env)("PATH");
         let program = resolve_executable(&spec.executable, path_var.as_deref())?;
         let mut args: Vec<OsString> = CHAT_ARGS.iter().map(OsString::from).collect();
@@ -354,7 +399,17 @@ impl ExternalAgentRunner {
         let mut env = build_env(spec, &move |n| source(n), None);
         env.retain(|(k, _)| !CHAT_ENV.iter().any(|(n, _)| k.eq_ignore_ascii_case(n)));
         env.extend(CHAT_ENV.iter().map(|(k, v)| ((*k).into(), (*v).into())));
-        Ok(LaunchPlan {
+        if let Some(limit) = max_output_tokens {
+            let Some(option) = output_limit_option(spec) else {
+                return Ok(None);
+            };
+            args.push(option.max_turns_flag.into());
+            args.push("1".into());
+            // Ours replaces any value from the spec's own environment.
+            env.retain(|(k, _)| !k.eq_ignore_ascii_case(option.env_var));
+            env.push((option.env_var.into(), limit.to_string().into()));
+        }
+        Ok(Some(LaunchPlan {
             program,
             args,
             cwd: folder.empty(),
@@ -363,7 +418,7 @@ impl ExternalAgentRunner {
             timeout: CHAT_TIMEOUT,
             max_stdout_bytes: MAX_STDOUT,
             max_stderr_bytes: MAX_STDERR,
-        })
+        }))
     }
 }
 
@@ -382,6 +437,24 @@ mod tests {
             "@\u{2060}C:/secret.txt, (@\u{2060}a) \"@\u{2060}b\""
         );
         assert_eq!(without_file_references("@@x"), "@\u{2060}@\u{2060}x");
+    }
+
+    /// A program that can answer in chat can be held to an output limit.
+    #[test]
+    fn every_program_that_can_chat_has_an_output_limit() {
+        let mut claude = crate::presets::claude_code_subscription();
+        assert!(can_chat(&claude));
+        assert_eq!(
+            output_limit_option(&claude).map(|o| (o.env_var, o.max_turns_flag)),
+            Some(("CLAUDE_CODE_MAX_OUTPUT_TOKENS", "--max-turns"))
+        );
+        for p in crate::presets::all() {
+            if can_chat(&p) {
+                assert!(output_limit_option(&p).is_some(), "{}", p.id);
+            }
+        }
+        claude.executable = "codex".into();
+        assert!(output_limit_option(&claude).is_none());
     }
 
     #[test]
