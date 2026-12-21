@@ -51,7 +51,7 @@ guide was not sure whether something works, it says **Coming soon**.
 |---|---|
 | Connect an AI account with an API key | Available now |
 | Connect a model on your own computer (Ollama, LM Studio and others) | Available now |
-| "Sign in with your account" (Claude Code, Antigravity) | Coming soon |
+| "Sign in with your account" (Claude, ChatGPT, Antigravity) | Available now |
 | The new Agents tab (all connections, health, tests, caps in one place) | Coming soon |
 | Create a company from a template or blank | Available now |
 | Choose the boss and the boss's fallbacks when creating a company | Coming soon |

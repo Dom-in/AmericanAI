@@ -42,6 +42,8 @@ export default {
   "session.no_passphrase_user": "Ingen kan logga in med lösenfras ännu.",
   "session.choose_user": "Välj vem som loggar in.",
   "policy.emergency_stop": "Nödstoppet är aktiverat. Inget körs förrän det släpps.",
+  "helper.work_running": "{app} uppdaterades inte eftersom arbete pågår. Uppdatera när dina medarbetare och chattar är klara.",
+  "helper.updating": "{app} uppdateras. Försök igen när det är klart.",
   "policy.human_only": "Bara en inloggad person kan göra detta.",
   "policy.outside_scope": "Det här företaget ligger utanför din åtkomst.",
   "policy.role_cannot": "Rollen {role} kan inte göra detta.",

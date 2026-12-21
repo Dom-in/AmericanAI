@@ -42,6 +42,8 @@ export default {
   "session.no_passphrase_user": "Noch kann sich niemand mit einer Passphrase anmelden.",
   "session.choose_user": "Wählen Sie aus, wer sich anmeldet.",
   "policy.emergency_stop": "Der Notstopp ist aktiv. Nichts läuft, bis er gelöst wird.",
+  "helper.work_running": "{app} wurde nicht aktualisiert, weil gerade gearbeitet wird. Aktualisieren Sie es, wenn Ihre Mitarbeiter und Chats fertig sind.",
+  "helper.updating": "{app} wird gerade aktualisiert. Versuchen Sie es erneut, wenn das fertig ist.",
   "policy.human_only": "Das kann nur eine angemeldete Person tun.",
   "policy.outside_scope": "Dieses Unternehmen liegt außerhalb Ihres Zugriffs.",
   "policy.role_cannot": "Die Rolle {role} kann das nicht tun.",

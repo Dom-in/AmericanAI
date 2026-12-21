@@ -126,6 +126,9 @@ pub(crate) struct WorkState {
     /// Read while work or a chat reply starts, written while the database is
     /// compacted: a start waits for the compaction instead of failing in it.
     pub(crate) starts: Arc<tokio::sync::RwLock<()>>,
+    /// Read while work starts, written while a program that work may use (Git)
+    /// is updated: a start waits for the update (see `helper_apps`).
+    pub(crate) program_updates: Arc<tokio::sync::RwLock<()>>,
     mock: Arc<Mutex<Option<MockProvider>>>,
     /// Overlaps between parallel tasks (see `overlap`).
     pub(crate) overlap: crate::overlap::OverlapState,
@@ -271,6 +274,7 @@ impl AppCore {
     /// one after the other and this one shares files with work under way
     /// (it is started again when that work ends; see [`crate::overlap`]).
     pub async fn start_task_work(&self, task_id: TaskId) -> CoreResult<ActiveWork> {
+        let _not_updating = self.work.program_updates.read().await;
         let _not_compacting = self.work.starts.read().await;
         self.ensure_running()?;
         let task = self.tasks.get_task(task_id).await?;

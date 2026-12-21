@@ -42,6 +42,8 @@ export default {
   "session.no_passphrase_user": "Todavía nadie puede iniciar sesión con frase de contraseña.",
   "session.choose_user": "Elige quién inicia sesión.",
   "policy.emergency_stop": "La parada de emergencia está activada. Nada se ejecuta hasta que se libere.",
+  "helper.work_running": "{app} no se actualizó porque hay trabajo en marcha. Actualízalo cuando terminen tus empleados y chats.",
+  "helper.updating": "{app} se está actualizando. Inténtalo de nuevo cuando termine.",
   "policy.human_only": "Solo una persona con sesión iniciada puede hacer esto.",
   "policy.outside_scope": "Esta empresa está fuera de tu acceso.",
   "policy.role_cannot": "El rol {role} no puede hacer esto.",

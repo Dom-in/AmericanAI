@@ -321,7 +321,7 @@ export function KeyHint({ keys, label, className }: { keys: string; label: strin
 /** A failed load or action, explained. Classified provider failures get their specific wording. */
 export function ErrorState({ error, title, onRetry, compact }: { error: unknown; title?: string; onRetry?: () => void; compact?: boolean }) {
   const app = error instanceof AppError ? error : null;
-  const copy = app?.providerKind ? failureCopy(app.providerKind) : null;
+  const copy = app?.providerKind ? failureCopy(app.providerKind, app.message) : null;
   const message = error instanceof Error ? error.message : String(error);
   const known = backendText(message).key !== null;
   const plain = errorText(error, t);
