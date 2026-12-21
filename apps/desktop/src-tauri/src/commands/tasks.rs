@@ -63,7 +63,7 @@ pub async fn task_kind_suggest(
     title: String,
     job: Option<String>,
 ) -> ApiResult<Option<KindSuggestion>> {
-    state.owner.current().await?;
+    state.signed_in().await?;
     Ok(aai_tasks::suggest_kind(&title, job.as_deref()))
 }
 
