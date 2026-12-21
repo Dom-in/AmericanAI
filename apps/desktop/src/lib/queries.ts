@@ -22,7 +22,7 @@ import { invalidateAllPrefixes, invalidationsFor, queryKeys } from "./events";
 import { createInvalidator } from "./invalidation";
 import { resourcesApi, type FallbackEntry, type SampleTask } from "./api-resources";
 import { searchApi } from "./api-search";
-import { toast } from "./toast";
+import { dismissToast, toast } from "./toast";
 import { t } from "@/lib/i18n";
 import { backendLine } from "./backendText";
 
@@ -53,7 +53,14 @@ export function useBackendEvents(): void {
     const track = (p: Promise<() => void>) =>
       void p.then((off) => (disposed ? off() : unlisten.push(off))).catch((e: unknown) => toast("error", t("lib.liveUpdatesUnavailable"), String(e)));
 
-    track(listen<AppEvent>(BACKEND_EVENT, ({ payload }) => stale.add(invalidationsFor(payload))));
+    // The emergency stop's notice never times out (it is critical); it goes when the stop is turned off.
+    const stopNotices: number[] = [];
+    track(
+      listen<AppEvent>(BACKEND_EVENT, ({ payload }) => {
+        stale.add(invalidationsFor(payload));
+        if (payload.kind === "emergency_resume") stopNotices.splice(0).forEach(dismissToast);
+      }),
+    );
     track(listen(SESSION_LOCKED_EVENT, () => void client.invalidateQueries({ queryKey: queryKeys.session })));
     track(listen<number>(BACKEND_EVENTS_LAGGED, () => stale.add(invalidateAllPrefixes())));
     track(
@@ -61,7 +68,10 @@ export function useBackendEvents(): void {
         void client.invalidateQueries({ queryKey: queryKeys.notifications });
         // Only what needs the owner interrupts; everything else waits in the bell.
         if (payload.kind === "approval_needed") toast("info", backendLine(payload.title), t("lib.approvalNeeded"));
-        else if (payload.severity === "critical") toast("error", backendLine(payload.title), backendLine(payload.body));
+        else if (payload.severity === "critical") {
+          const id = toast("error", backendLine(payload.title), backendLine(payload.body));
+          if (isStopNotice(payload)) stopNotices.push(id);
+        }
       }),
     );
     return () => {
@@ -70,6 +80,11 @@ export function useBackendEvents(): void {
       unlisten.forEach((off) => off());
     };
   }, [client]);
+}
+
+/** The notice the emergency stop sends when it is turned on (aai-comms notification/mapping.rs). */
+export function isStopNotice(n: Pick<AppNotification, "title">): boolean {
+  return n.title === "Emergency stop activated";
 }
 
 export const useCatalog = () => useQuery({ queryKey: queryKeys.catalog, queryFn: api.providerCatalog });
