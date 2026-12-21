@@ -900,6 +900,10 @@
   display: grid;
   gap: var(--s2);
 }
+/* An error stays until it is closed, so it must not lie on the Send button. */
+body:has(.chat-composer, .composer) .toasts {
+  bottom: calc(var(--statusbar-h) + 88px);
+}
 /* Both regions stay rendered (live regions must exist before content arrives); only spacing depends on content. */
 .toasts-region:not(:empty) + .toasts-region:not(:empty) {
   margin-top: var(--s2);
