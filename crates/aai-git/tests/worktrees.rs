@@ -501,3 +501,18 @@ async fn branch_collisions_and_bad_bases_are_refused() {
     odd.branch = Some("--weird name/..".into());
     assert_eq!(f.manager.create(odd).await.unwrap().branch, "weird-name");
 }
+
+#[tokio::test]
+async fn work_for_a_connected_repository_starts_only_from_a_branch_or_a_commit() {
+    let f = fixture().await;
+    // A remote-tracking or other ref has no recorded start point and can be
+    // moved from a work folder: refused in plain words, nothing is made.
+    for base in ["origin/main", "refs/remotes/origin/main", "refs/tags/v1"] {
+        let mut new = request(&f.root, "Ada Lovelace", "Add parser");
+        new.repository_id = Some(aai_git::RepositoryId::new());
+        new.base_ref = base.into();
+        let err = f.manager.create(new).await.unwrap_err();
+        assert!(matches!(err, GitError::Invalid(_)), "{base}: {err:?}");
+    }
+    assert!(f.manager.list(&f.root).await.unwrap().is_empty());
+}
