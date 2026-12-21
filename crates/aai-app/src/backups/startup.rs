@@ -13,7 +13,7 @@
 
 use aai_backup::{
     ApplyOutcome, BackupError, BackupReport, Control, MarkerKey, apply_staged_at_startup,
-    cancel_staged_restore, pending_marker_path, pre_migration_backup, read_pending,
+    cancel_staged_restore, pending_marker_path, pre_migration_backup,
 };
 use aai_core::CoreError;
 use serde::Serialize;
@@ -52,16 +52,26 @@ pub async fn prepare_data_folder(
     if pending_marker_path(db_path).exists() {
         wait_until_released(db_path, RELEASE_WAIT).await;
     }
-    if let Ok(Some(marker)) = read_pending(db_path, marker_key)
-        && expected_restore != Some(marker.restore_id.as_str())
-    {
-        set_aside_unexpected(db_path, &marker.restore_id)?;
-        report.notices.push(
-            "A restore marker was found that is not the restore staged last; it may be an old one that was put back. It was set aside and not applied, and your data was not changed.".to_string(),
-        );
-    }
-    match apply_staged_at_startup(db_path, marker_key).await {
+    match apply_staged_at_startup(db_path, marker_key, expected_restore).await {
         Ok(ApplyOutcome::NothingPending) => {}
+        Ok(ApplyOutcome::SetAside(aside)) => {
+            report.notices.push(format!(
+                "A restore marker was found that is not the restore staged last; it may be an old one that was put back. It was not applied and your data was not changed. The marker was kept as {}; {}",
+                aside.kept_as.display(),
+                if aside.staged_data_removed {
+                    "the copy of the data it would have put in place was deleted."
+                } else {
+                    "the copy of the data it would have put in place could not be deleted and is still in the .aai-restore folder."
+                }
+            ));
+        }
+        Err(BackupError::RestoreNotExpected(reason)) => {
+            return Err(CoreError::Storage(format!(
+                "a restore marker says data is being swapped in, but it is not the restore staged last ({reason}). \
+                 It may be an old one that was put back. Nothing was done with it and the database was not opened. \
+                 Look at restore-pending.json and the .aai-restore folder in the data folder before starting again."
+            )));
+        }
         Ok(ApplyOutcome::Applied(applied)) => {
             tracing::warn!(restore = %applied.restore_id, backup = %applied.backup_id, replaced = ?applied.replaced, "a staged restore was applied");
             report.restore_applied = true;
@@ -122,22 +132,6 @@ pub async fn prepare_data_folder(
         }
     }
     Ok(report)
-}
-
-/// Keep a marker that must not be applied where it is never acted on.
-fn set_aside_unexpected(db_path: &Path, restore_id: &str) -> Result<(), CoreError> {
-    let marker = pending_marker_path(db_path);
-    let aside = db_path.with_file_name(format!(
-        "restore-unexpected-{}.json",
-        uuid::Uuid::now_v7().simple()
-    ));
-    tracing::error!(restore = %restore_id, kept_as = %aside.display(), "a restore marker that was not staged last was set aside");
-    std::fs::rename(&marker, &aside).map_err(|e| {
-        CoreError::Storage(format!(
-            "a restore marker that was not staged last ({}) could not be set aside: {e}. The database was not opened, so nothing was rolled back.",
-            marker.display()
-        ))
-    })
 }
 
 /// Wait (bounded) until no other process holds the database file open. After

@@ -130,6 +130,12 @@ pub enum BackupError {
     #[error("the staged restore is unusable: {0}")]
     StagedRestoreUnusable(String),
 
+    /// A marker whose swap has begun is not for the restore staged last (an
+    /// old one put back, or the credential store lost its record). Nothing is
+    /// done with it; the database must not be opened until someone looks.
+    #[error("the restore marker is not for the restore staged last: {0}")]
+    RestoreNotExpected(String),
+
     /// Applying the staged restore failed. `rolled_back` says whether the
     /// previous state was put back completely.
     #[error(
@@ -199,6 +205,7 @@ impl BackupError {
             Self::RestoreAlreadyPending { .. } => "restore_already_pending",
             Self::NoPendingRestore => "no_pending_restore",
             Self::StagedRestoreUnusable(_) => "staged_restore_unusable",
+            Self::RestoreNotExpected(_) => "restore_not_expected",
             Self::ApplyFailed { .. } => "apply_failed",
             Self::ImportInvalid(_) => "import_invalid",
             Self::NotFound { .. } => "not_found",
