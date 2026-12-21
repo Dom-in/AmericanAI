@@ -5,12 +5,14 @@ import { describe, expect, it } from "vitest";
 import catalogue from "../../../../../../crates/aai-app/data/apps.json";
 import record from "../../../../../../docs/integrations/LOGOS.md?raw";
 import artCss from "../art.css?raw";
+import type { AppCategory } from "@/lib/api-apps";
 import { AppLogo } from "./AppLogo";
+import { appGlyph, LISTED_APPS } from "./glyphs";
 import { logoOf, logosFrom, tileHue } from "./logos";
 
 const files = import.meta.glob<string>("./logos/*", { query: "?raw", import: "default", eager: true });
 const entries = Object.entries(files).map(([path, source]) => ({ name: path.split("/").pop() as string, source }));
-const html = (id: string, name: string) => renderToStaticMarkup(createElement(AppLogo, { id, name }));
+const html = (id: string, name: string, category: AppCategory = "other") => renderToStaticMarkup(createElement(AppLogo, { id, name, category }));
 
 async function sha256(text: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
@@ -76,11 +78,21 @@ describe("bundled logo files", () => {
 
 describe("an app's picture", () => {
   it("every app in the catalogue has one", () => {
-    for (const a of catalogue.apps) expect(html(a.id, a.name)).toMatch(logoOf(a.id) ? /<img class="market-art/ : /market-tile/);
+    for (const a of catalogue.apps) expect(html(a.id, a.name, a.category as AppCategory), a.id).toMatch(logoOf(a.id) ? /<img class="market-art/ : /market-tile[^>]*><svg/);
   });
 
-  it("an unknown app gets a letter tile that always has the same colour", () => {
-    expect(html("brand-new-app", " newcomer")).toContain(">N<");
+  it("icons are listed only for apps that exist and have no logo", () => {
+    const ids = new Set(catalogue.apps.map((a) => a.id));
+    for (const id of LISTED_APPS) {
+      expect(ids.has(id), id).toBe(true);
+      expect(logoOf(id), id).toBeNull();
+    }
+  });
+
+  it("an unknown app gets its category's icon, always in the same colour", () => {
+    expect(appGlyph("brand-new-app", "finance")).toBe(appGlyph("another-new-app", "finance"));
+    expect(appGlyph("brand-new-app", "finance")).not.toBe(appGlyph("brand-new-app", "coding"));
+    expect(appGlyph("constructor", "not-a-category" as AppCategory)).toBe(appGlyph("x", "other"));
     expect(html("brand-new-app", "Newcomer")).toBe(html("brand-new-app", "Newcomer"));
     for (const id of ["a", "slack", "notion", "żółw"]) expect(tileHue(id)).toBeLessThan(6);
   });

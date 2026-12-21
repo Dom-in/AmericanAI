@@ -41,6 +41,14 @@ export function Dialog({ open, onClose, title, description, children, footer, si
     };
   }, [open]);
 
+  // A dialog with steps swaps its content: the button that was pressed is gone and focus with it.
+  // Bring it back inside, so the keyboard and a screen reader go on from the new step.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!open || !el?.open || el.contains(document.activeElement)) return;
+    (el.querySelector<HTMLElement>(DIALOG_INITIAL_FOCUS) ?? el.querySelector<HTMLElement>(".dialog-foot button:not([disabled])"))?.focus();
+  }, [open, title]);
+
   if (!open) return null;
   return (
     <dialog
@@ -51,6 +59,13 @@ export function Dialog({ open, onClose, title, description, children, footer, si
       onCancel={(e) => {
         e.preventDefault();
         onClose();
+      }}
+      onClose={(e) => {
+        // A second Escape in a row closes a native dialog even when `cancel` was refused (while it
+        // is busy, for example). It is still open for its owner, so put it back; otherwise it is
+        // lost, and the button that opens it does nothing.
+        const el = e.currentTarget;
+        if (e.target === el && el.isConnected && !el.open) el.showModal();
       }}
       onMouseDown={(e) => {
         // A press on the backdrop (the dialog element itself) dismisses.

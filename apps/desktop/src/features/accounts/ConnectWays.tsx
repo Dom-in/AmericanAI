@@ -1,25 +1,31 @@
-import { Gift, KeyRound, Monitor, type LucideIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { Gift, KeyRound, Monitor } from "lucide-react";
 import { useNavigate } from "react-router";
 import { Button, Section } from "@/components/ui";
 import { t } from "@/lib/i18n";
+import { AnotherChatGpt } from "./AnotherAccount";
 import { SignInCards } from "./SignInCards";
+import { Way } from "./Way";
 
 interface WaysProps {
   /** The owner already has at least one account, so these are further ways, not the first step. */
   connected: boolean;
+  /** The Claude account is listed above, so its sign-in is left out. */
+  claude?: boolean;
+  /** A ChatGPT account is listed above: offer another one instead of the first. */
+  chatgpt?: boolean;
   onEnterKey: () => void;
   onFreeKey: () => void;
   onPractice: () => void;
 }
 
 /** The ways to connect an AI, easiest first, each with what it costs and one button. */
-export function ConnectWays({ connected, onEnterKey, onFreeKey, onPractice }: WaysProps) {
+export function ConnectWays({ connected, claude = false, chatgpt = false, onEnterKey, onFreeKey, onPractice }: WaysProps) {
   const navigate = useNavigate();
   return (
     <Section title={connected ? t("connectAi.waysMore") : t("connectAi.ways")}>
       <ul className="connect-ways">
-        <SignInCards />
+        <SignInCards claude={claude} chatgpt={chatgpt} />
+        {chatgpt && <AnotherChatGpt />}
         <Way icon={Monitor} title={t("connectAi.localTitle")} action={<Button onClick={() => navigate("/local")}>{t("connectAi.localAction")}</Button>}>
           {t("connectAi.localBody")}
         </Way>
@@ -48,20 +54,5 @@ export function ConnectWays({ connected, onEnterKey, onFreeKey, onPractice }: Wa
         </p>
       )}
     </Section>
-  );
-}
-
-function Way({ icon: Icon, title, children, action }: { icon: LucideIcon; title: string; children: ReactNode; action: ReactNode }) {
-  return (
-    <li className="connect-way">
-      <span className="connect-way-icon" aria-hidden>
-        <Icon size={18} />
-      </span>
-      <div className="connect-way-text">
-        <h3>{title}</h3>
-        <p>{children}</p>
-      </div>
-      {action}
-    </li>
   );
 }
