@@ -545,6 +545,7 @@ fn github(company_id: CompanyId) -> ConnectAppInput {
     ConnectAppInput {
         app_id: "github".into(),
         scope: AppScope::Company { company_id },
+        git_account: None,
         values: BTreeMap::from([("token".to_string(), "not-a-real-token".to_string())]),
     }
 }
