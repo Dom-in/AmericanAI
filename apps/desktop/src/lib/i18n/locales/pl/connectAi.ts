@@ -36,4 +36,7 @@ export default {
   enterKey: "Wpisz klucz",
   moreOptions: "Więcej opcji",
   notListed: "{model} (brak na obecnej liście)",
+  chatgptAgainTitle: "Kolejne konto ChatGPT",
+  chatgptAgainBody: "AmericanAI używa jednego naraz. Możesz przełączać się między nimi w każdej chwili.",
+  anotherAction: "Dodaj konto",
 };
