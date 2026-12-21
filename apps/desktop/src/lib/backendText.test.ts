@@ -29,6 +29,23 @@ describe("backend text", () => {
     expect(backendText("all options exhausted: no models are registered (connect an account and discover its models)").key).toBe("router.noModels");
   });
 
+  it("translates what the bell says about models, accounts and automations", async () => {
+    await setLocale("pl");
+    const lines: [string, string][] = [
+      ["Ola switching model: provider unavailable", "Ola przechodzi na inny model AI"],
+      ["Ola resumed work: Raport", "Ola wraca do pracy: Raport"],
+      ["Account unavailable", "Konto AI nie działa"],
+      ['account "atrapa" is now unavailable', "Konta „atrapa” nie można teraz używać."],
+      ["Usage limit reached: Praca", "Konto AI osiągnęło limit: Praca"],
+      ["Automation needs your answer: Faktury", "Automatyzacja czeka na twoją odpowiedź: Faktury"],
+      ["Ola was interrupted; progress saved", "Ola: praca przerwana, postęp zapisany"],
+      ['authentication failed: {"error":{"message":"Incorrect API key"}}', "Usługa AI odrzuciła klucz."],
+      ["rate limited (retry after 120s)", "Usługa AI prosi, aby poczekać: za dużo żądań."],
+      ["network error: local server is not running", "Nie udało się połączyć z usługą AI."],
+    ];
+    for (const [raw, shown] of lines) expect(backendLine(raw)).toBe(shown);
+  });
+
   it("translates fixed reasons and stop sources, with parameters", async () => {
     await setLocale("pl");
     expect(backendLine("Waiting for a person to approve `write_file`")).toBe("Czeka, aż zatwierdzisz write_file.");
