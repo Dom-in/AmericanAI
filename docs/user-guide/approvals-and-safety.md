@@ -57,7 +57,7 @@ This check helps against mistakes and simple theft. It does not see:
 - what an outside agent such as Claude Code or Codex sends with its own tools. The
   app sees only what the agent asks permission for, and its files when they are
   committed or published;
-- the text that goes to the AI provider the employee runs on;
+- the text that goes to the AI provider the employee runs on, or to a paired PC that runs it;
 - a secret that is encrypted, packed, in a picture, or split in a clever way.
   Simple splitting and simple encoding are found;
 - the record of the run beyond the held call. The secret is taken out of the call

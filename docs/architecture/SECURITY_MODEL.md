@@ -210,7 +210,7 @@ Not covered:
 - What an outside agent (Claude Code, Codex) does with its own tools and
   network without asking. Its files are checked when they are committed or
   published through the app.
-- Text sent to the AI provider that runs the employee.
+- Text sent to the AI provider that runs the employee, also when that is a paired PC.
 - Encryption, compression, one letter at a time, pictures, and a secret of an
   unknown format cut over several calls.
 - The rest of the transcript of a run: a file or an answer that held the secret,
