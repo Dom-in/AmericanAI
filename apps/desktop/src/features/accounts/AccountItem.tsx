@@ -48,7 +48,7 @@ export function AccountItem({ account: a, descriptor, modelCount, testing, onTes
     <li className={cx("account-item", !a.enabled && "is-off")}>
       <div className="account-row">
         <span className="account-mark" aria-hidden>
-          {Array.from(descriptor.name)[0]}
+          {Array.from(place === "practice" ? a.display_name : descriptor.name)[0]}
         </span>
         <div className="account-text">
           <span className="account-title">
@@ -56,7 +56,7 @@ export function AccountItem({ account: a, descriptor, modelCount, testing, onTes
             <Badge tone={place === "practice" ? "warn" : "neutral"}>{t(`connectAi.place.${place}`)}</Badge>
           </span>
           <span className="account-meta">
-            {a.display_name !== descriptor.name && <span className="truncate">{descriptor.name}</span>}
+            {a.display_name !== descriptor.name && place !== "practice" && <span className="truncate">{descriptor.name}</span>}
             <span className="num">{t("connectAi.nModels", { count: modelCount })}</span>
           </span>
         </div>
