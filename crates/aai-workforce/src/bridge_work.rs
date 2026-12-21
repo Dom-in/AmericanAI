@@ -17,6 +17,11 @@
 //!   or a result the device cancelled, **returns** the task to `Assigned`, so
 //!   the local worker can do it.
 //!
+//! The task moves first and the hand-over is closed after it. Whoever reads
+//! that a hand-over ended finds the task where it belongs, and when the app
+//! ends in between, the hand-over is still open and [`RemoteWork::reconcile`]
+//! closes it at the next start.
+//!
 //! The device is given only the task's own context ([`RemoteTaskPayload`]):
 //! title, description, acceptance criteria, kind, and the assigned
 //! employee's name, title and role instructions. No ids of the organisation,
@@ -228,5 +233,8 @@ pub struct RemoteWork {
     directory: Arc<dyn EmployeeDirectory>,
     pool: SqlitePool,
     emergency_stop: Arc<AtomicBool>,
+    /// Held while a hand-over begins or ends. Both write the task and the
+    /// hand-over, and nobody else here may act between the two.
+    moving: Arc<tokio::sync::Mutex<()>>,
     cfg: RemoteWorkConfig,
 }

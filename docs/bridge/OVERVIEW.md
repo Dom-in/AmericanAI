@@ -148,7 +148,7 @@ owner sets it up for the main PC:
 The main PC sends the task's title, text and acceptance criteria and the name
 and title of the employee who has it there; not the employee's instructions. On
 the PC that works, people who may not see the company that does the task see
-neither its text nor the folder.
+neither its title, its text nor the folder.
 
 The task then runs as an ordinary local task of an employee in a company made
 for this, with the local permission rules, approvals and spending limits. The
@@ -163,7 +163,7 @@ owner sets it up again.
 
 Work stops when either owner stops it, either emergency stop is on, the
 allowance ends, the permission is switched off, the PCs are unlinked or the
-connection is lost. A closed application ends its requests; nothing resumes by
+connection is lost for about a minute. A closed application ends its requests; nothing resumes by
 itself. The result comes back to the main PC as "awaiting review" and is never
 counted as checked. Both PCs write it to their security log.
 

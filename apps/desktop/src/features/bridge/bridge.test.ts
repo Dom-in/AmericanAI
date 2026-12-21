@@ -118,6 +118,15 @@ describe("tasks between two PCs", () => {
     expect(page({ ...here, work: { ...work, without_asking_until: at } })).toContain("Ask me again");
   });
 
+  it("says only that there is a task, its state and time, to people who may not see it", () => {
+    const hidden = { ...request, title: "", body: "" };
+    const html = page({ ...here, may_see_work: false, work: { ...work, folder: "" }, requests: [hidden] });
+    expect(html.match(/A task from DESKTOP/g)).toHaveLength(2);
+    expect(html).toMatch(/<strong>A task from DESKTOP<\/strong><small>[^<]+<\/small>/);
+    expect(html).toContain("Waits for you");
+    expect(html).not.toContain("It cannot start programs");
+  });
+
   it("shows the other PC's text as plain text and leaves the answer to the owner", () => {
     const html = page({ ...here, requests: [request] });
     expect(html).toContain("DESKTOP asks this PC to do a task");

@@ -24,7 +24,7 @@ export function WorkRequests({ status: s, action }: { status: BridgeStatus; acti
           <ul className="bridge-safe">
             {over.map((r) => (
               <li key={r.id}>
-                {r.task_id ? <Link to={`/tasks/${r.task_id}`}>{r.title}</Link> : r.title} <Status tone={TONE[r.state]}>{t(`bridge.work.state.${r.state}`)}</Status> {formatRelative(r.created_at)}
+                {r.task_id ? <Link to={`/tasks/${r.task_id}`}>{r.title}</Link> : r.title || t("bridge.work.hidden", { name: r.device_name })} <Status tone={TONE[r.state]}>{t(`bridge.work.state.${r.state}`)}</Status> {formatRelative(r.created_at)}
                 {r.detail && <small> {backendLine(r.detail)}</small>}
               </li>
             ))}
@@ -39,14 +39,17 @@ function OpenRequest({ r, status, action }: { r: WorkRequest; status: BridgeStat
   const t = useT();
   const asking = r.state === "asking";
   const w = status.work;
+  // Left out for people who may not see the company that does it.
+  const title = r.title || t("bridge.work.hidden", { name: r.device_name });
   return (
-    <section className="bridge-pc" aria-label={r.title}>
+    <section className="bridge-pc" aria-label={title}>
       <header className="bridge-pc-head">
         <h2>{t(asking ? "bridge.work.asking" : "bridge.work.doing", { name: r.device_name })}</h2>
         <Status tone={TONE[r.state]}>{t(`bridge.work.state.${r.state}`)}</Status>
       </header>
       <div className="bridge-task">
-        <strong>{r.title}</strong>
+        <strong>{title}</strong>
+        {!r.title && <small>{formatRelative(r.created_at)}</small>}
         {r.body && <p>{r.body}</p>}
       </div>
       {asking && w?.folder && <p className="bridge-pc-note">{t(w.change_files ? "bridge.work.mayChange" : "bridge.work.mayRead", { folder: w.folder })}</p>}

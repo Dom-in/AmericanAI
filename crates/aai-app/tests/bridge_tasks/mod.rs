@@ -148,11 +148,15 @@ impl World {
         self.main.core.tasks.get_task(task).await.unwrap().status
     }
 
-    /// The newest request on the computer that works.
-    async fn request(&self) -> WorkRequest {
+    /// The newest request on the computer that works, if one arrived.
+    async fn newest(&self) -> Option<WorkRequest> {
         let mut all = self.other.status().await.requests;
         all.sort_by_key(|r| r.created_at);
-        all.pop().unwrap()
+        all.pop()
+    }
+
+    async fn request(&self) -> WorkRequest {
+        self.newest().await.expect("a request")
     }
 
     async fn answer(&self, yes: bool) {
@@ -173,14 +177,19 @@ impl World {
         let before = self.asked();
         let task = self.task(title).await;
         self.hand_over(task).await;
+        // In the time without asking it starts by itself, a moment after it
+        // arrived; an answer in between would be another way to allow it.
+        let work = self.other.status().await.work.unwrap();
+        let first = match work.without_asking_until {
+            Some(_) => RequestState::Running,
+            None => RequestState::Asking,
+        };
         until("asked or started", || async {
-            matches!(
-                self.request().await.state,
-                RequestState::Asking | RequestState::Running
-            ) && self.request().await.title == title
+            let newest = self.newest().await;
+            newest.is_some_and(|r| r.title == title && r.state == first)
         })
         .await;
-        if self.request().await.state == RequestState::Asking {
+        if first == RequestState::Asking {
             self.answer(true).await;
         }
         until("the model is asked", || async { self.asked() > before }).await;
@@ -581,11 +590,15 @@ async fn off_stays_off_when_a_task_cannot_come_back() {
     assert_eq!(w.status(stuck).await, TaskStatus::InProgress);
     assert_eq!(w.status(other).await, TaskStatus::Assigned);
     assert_eq!(w.stage(other).await, HandOverStage::TakenBack);
-    until("it ended there", || async {
+    // The other computer hears it with the goodbye. Without that it would go
+    // on until the lease runs out, a minute later.
+    let ended = until("it ended there", || async {
         let all = w.other.status().await.requests;
         all.iter().all(|r| r.state == RequestState::Stopped)
-    })
-    .await;
+    });
+    let before_the_lease_ends = Duration::from_secs(30);
+    let ended = tokio::time::timeout(before_the_lease_ends, ended).await;
+    ended.expect("the other computer was told");
 
     let restarted = AppCore::assemble(
         core.db.clone(),
@@ -707,13 +720,16 @@ async fn others_do_not_see_the_text_or_the_folder() {
     assert!(!hidden.may_see_work);
     assert_eq!(hidden.work.as_ref().unwrap().folder, "");
     assert_eq!(hidden.requests.len(), 1);
+    assert_eq!(hidden.requests[0].title, "");
     assert_eq!(hidden.requests[0].body, "");
+    assert_eq!(hidden.requests[0].state, RequestState::Asking);
     let whole = serde_json::to_string(hidden).unwrap();
-    assert!(!whole.contains("Use the folder."));
+    assert!(!whole.contains("Use the folder.") && !whole.contains("Private"));
     for s in &seen[1..] {
         assert!(s.may_see_work);
         let folder = &s.work.as_ref().unwrap().folder;
         assert_eq!(Path::new(folder).file_name().unwrap(), "mine");
+        assert_eq!(s.requests[0].title, "Private");
         assert_eq!(s.requests[0].body, "Use the folder.");
     }
 }

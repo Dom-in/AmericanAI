@@ -103,6 +103,7 @@ export default {
   "work.forHours": "No preguntar durante {count} h",
   "work.change": "Cambiar",
   "work.last": "Últimas tareas del otro PC",
+  "work.hidden": "Una tarea de {name}",
   "work.asking": "{name} pide a este PC que haga una tarea",
   "work.doing": "Este PC hace una tarea para {name}",
   "work.yes": "Sí, hazla",

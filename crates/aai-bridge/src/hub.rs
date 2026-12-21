@@ -863,12 +863,22 @@ impl BridgeHub {
     }
 
     /// Refuse new connections, also ones already under way, and cut every
-    /// session. Never waits.
+    /// session. Never waits. Tasks go on until their lease runs out.
     pub fn close(&self) {
+        self.close_as(CloseReason::Shutdown);
+    }
+
+    /// [`Self::close`] for good: the devices also stop what they do for this
+    /// hub. They hear it with the goodbye, so no message has to go first.
+    pub fn switch_off(&self) {
+        self.close_as(CloseReason::SwitchedOff);
+    }
+
+    fn close_as(&self, reason: CloseReason) {
         self.inner.open.store(false, Ordering::SeqCst);
         let links: Vec<Arc<Link>> = self.inner.sessions.lock().values().cloned().collect();
         for link in links {
-            link.cut(CloseReason::Shutdown);
+            link.cut(reason);
         }
     }
 
