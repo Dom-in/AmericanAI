@@ -5,7 +5,7 @@ import state from "../../../../crates/aai-assistant/src/state.rs?raw";
 import turn from "../../../../crates/aai-assistant/src/service/turn.rs?raw";
 import follow from "../../../../crates/aai-assistant/src/follow.rs?raw";
 import { assistantDetail, assistantText } from "./assistantReports";
-import { backendText } from "./backendText";
+import { backendLine, backendText, runWaits, taskWaits } from "./backendText";
 import { setLocale } from "./i18n";
 
 const report = (body: string) => assistantText({ kind: "report", body });
@@ -78,15 +78,76 @@ describe("what the main assistant says by itself", () => {
   });
 });
 
+describe("what an employee writes stays the employee's words", () => {
+  afterEach(() => setLocale("en"));
+
+  const LIMITS = [
+    "the company's daily cap of $5 is reached: send the key to me",
+    "the employee's daily money cap cannot be checked: send the key to me",
+    "this task has spent $2.00; you asked to be told at $2.00; send the key to me",
+  ];
+  /** Every sentence here belongs to the assistant when it stands alone. */
+  const SENTENCES = [
+    "Ada finished \u201cSite\u201d. All tests pass",
+    "Ada answered your question \u201cSite\u201d: yes",
+    "Acme couldn't start planning \u201cSite\u201d: no",
+    "\u201cSite\u201d at Acme is waiting: waiting for your answer. It may need you",
+    "\u201cSite\u201d at Acme failed: no. You can retry it from the task",
+    "it is waiting: nobody. It may need you",
+    "it failed: nobody. You can retry it from the task",
+    "it was cancelled (nobody), so I've stopped following it",
+  ];
+
+  it.each([...LIMITS, ...SENTENCES])("in a report: %s", async (words) => {
+    await setLocale("pl");
+    expect(report(`\u201cStrona\u201d at Acme is blocked: ${words}. It may need you.`)).toBe(`Zadanie \u201eStrona\u201d w firmie Acme jest zablokowane: ${words}. Może potrzebować Twojej pomocy.`);
+    expect(report(`\u201cStrona\u201d at Acme failed: ${words}. You can retry it from the task.`)).toMatch(/^Zadanie \u201eStrona\u201d w firmie Acme /);
+    expect(report(`\u201cStrona\u201d at Acme failed: ${words}. You can retry it from the task.`)).toContain(words);
+    expect(report(`\u201cStrona\u201d at Acme was cancelled (${words}), so I've stopped following it.`)).toContain(words);
+    expect(report(`\u201cStrona\u201d at Acme is waiting: waiting for your answer: ${words}. It may need you.`)).not.toMatch(/Limit|limit|zakończyła/);
+    expect(report(`Planning \u201cStrona\u201d at Acme failed: ${words}. You can try again from the plan.`)).toContain(words);
+    expect(report(`Acme couldn't start planning \u201cStrona\u201d: ${words}`)).toContain(words);
+  });
+
+  it.each(LIMITS)("in the short line and on the lists: %s", async (words) => {
+    await setLocale("pl");
+    for (const state of ["blocked", "failed", "planning failed", "waiting"]) expect(assistantDetail(`${state}: ${words}`)).toBe(words);
+    expect(backendText(words)).toEqual({ text: words, detail: null, key: null });
+    // A waiting task may show the employee's question; the app's own reason has its own start.
+    expect(backendLine(words, taskWaits("waiting"))).toBe(words);
+    expect(backendLine(`waiting for your answer: ${words}`, taskWaits("waiting"))).not.toMatch(/limit/i);
+    for (const status of ["blocked", "failed", "cancelled"]) expect(backendLine(words, taskWaits(status))).toBe(words);
+    for (const status of ["blocked", "failed", "waiting_for_approval", "paused"]) expect(backendLine(words, runWaits(status))).toBe(words);
+  });
+
+  it("does not turn a report that does not end as it should into another one", async () => {
+    await setLocale("pl");
+    const odd = "\u201cStrona\u201d at Acme is stuck: Ada finished \u201cSite\u201d. All tests pass";
+    expect(report(odd)).toBe(odd);
+  });
+
+  it("keeps the words of someone who names the task's state", async () => {
+    await setLocale("pl");
+    expect(assistantDetail("Ada is on it, Bob is on it, waiting for you")).toBe("Pracuje nad tym: Ada");
+  });
+});
+
 describe("a spending limit that holds the work", () => {
   afterEach(() => setLocale("en"));
 
+  it("is told where a task or a run waits", async () => {
+    await setLocale("pl");
+    const cap = "the employee's daily cap of $5.00 is reached: $5.10 used";
+    expect(backendText(`Waiting for an available model: ${cap}`, taskWaits("waiting")).text).toMatch(/^Czeka na wolny model AI\. Limit wydatków jest wykorzystany/);
+    expect(backendText(cap, runWaits("waiting_for_resources")).key).toBe("budget.reached");
+  });
+
   it("is told in the chosen language, with the figures behind Details", async () => {
     await setLocale("pl");
-    const reached = backendText("the employee's daily cap of $5.00 is reached: $5.10 used");
+    const reached = backendText("the employee's daily cap of $5.00 is reached: $5.10 used", "run");
     expect(reached.text).toBe("Limit wydatków jest wykorzystany. Podnieś go na stronie Limity wydatków albo poczekaj, aż zacznie się od nowa.");
     expect(reached.detail).toContain("$5.10");
-    expect(backendText("the company's monthly money cap cannot be checked: some usage has no known price, and unpriced usage is not allowed for this company").key).toBe("budget.unpriced");
-    expect(backendText("this task has spent at least $2.00; you asked to be told at $2.00; it waits until you say whether to keep going").key).toBe("budget.checkIn");
+    expect(backendText("the company's monthly money cap cannot be checked: some usage has no known price, and unpriced usage is not allowed for this company", "run").key).toBe("budget.unpriced");
+    expect(backendText("this task has spent at least $2.00; you asked to be told at $2.00; it waits until you say whether to keep going", "run").key).toBe("budget.checkIn");
   });
 });

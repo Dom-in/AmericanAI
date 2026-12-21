@@ -479,6 +479,7 @@ function MessageLinks({ links }: { links: AssistantLink[] }) {
 }
 
 function DelegationCard({ delegation: d }: { delegation: DelegationView }) {
+  const reason = assistantReason(d.status_detail);
   const look = delegationLook(d);
   const target = delegationTarget({ ...d, state: look.state });
   return (
@@ -492,7 +493,7 @@ function DelegationCard({ delegation: d }: { delegation: DelegationView }) {
         <Status tone={look.tone}>{look.label}</Status>
       </div>
       <div className="assistant-card-title">{taskTitle(d.title)}</div>
-      {d.status_detail && <div className="assistant-card-detail faint">{assistantReason(d.status_detail) ? <BackendReason text={assistantReason(d.status_detail)} /> : assistantDetail(d.status_detail)}</div>}
+      {d.status_detail && <div className="assistant-card-detail faint">{reason ? <BackendReason text={reason.text} waits={reason.waits} /> : assistantDetail(d.status_detail)}</div>}
       <div className="assistant-card-foot">
         <span className="faint">{d.closed_at ? t("assistant.closed", { time: formatRelative(d.closed_at) }) : t("assistant.updated", { time: formatRelative(d.updated_at) })}</span>
         <Link to={target.to} className="assistant-link">
