@@ -2,7 +2,7 @@
 import type { ReactNode } from "react";
 import { useT } from "@/lib/i18n";
 import { outsideResult } from "@/lib/outsideResult";
-import { RawDetail } from "./BackendReason";
+import { Disclosure } from "./Disclosure";
 
 /** `around` wraps the words themselves, given their lines (to comment on them). */
 export function ResultText({ text, around = (words) => words }: { text: string; around?: (words: ReactNode, lines: string[]) => ReactNode }) {
@@ -14,7 +14,9 @@ export function ResultText({ text, around = (words) => words }: { text: string; 
     <div className="stack">
       <p className="muted">{t(words ? "reviews.outsideSays" : "reviews.outsideSaidNothing")}</p>
       {words && around(<div className="md"><blockquote className="prose selectable">{words}</blockquote></div>, words.split("\n"))}
-      <RawDetail detail={record} />
+      <Disclosure inline title={t("records.details")}>
+        <p className="prose muted selectable">{record}</p>
+      </Disclosure>
     </div>
   );
 }

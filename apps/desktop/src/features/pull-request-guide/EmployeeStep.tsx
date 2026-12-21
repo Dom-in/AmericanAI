@@ -2,6 +2,7 @@
 import { Disclosure } from "@/components/Disclosure";
 import { Button, Status } from "@/components/ui";
 import { allowAgentApps } from "@/features/external-agents/allow";
+import { appName } from "@/features/external-agents/logic";
 import { extAgentsApi } from "@/lib/api-ext-agents";
 import type { GuideBlocker, GuideEmployee, GuideRepository, GuideStep, PullRequestGuide } from "@/lib/api-pull-request-guide";
 import { repositoriesApi } from "@/lib/api-repositories";
@@ -93,7 +94,7 @@ function Blocked({ employee, repo, first, onRefresh, onGo }: { employee: GuideEm
   const { blocker, name } = employee;
   const company = repo.company_id;
   if (!blocker || !company) return null;
-  const words = { name, app: employee.app ?? "", repo: repo.name };
+  const words = { name, app: appName(employee.app ?? ""), repo: repo.name };
   const link = LINKS[blocker]?.(employee);
   const give = GIVE[blocker];
   return (

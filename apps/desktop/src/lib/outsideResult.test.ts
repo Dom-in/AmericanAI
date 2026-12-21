@@ -22,8 +22,8 @@ describe("the result of an outside AI app", () => {
     expect(r?.words).toBe(planted);
     expect(r).not.toHaveProperty("files");
     const html = renderToStaticMarkup(createElement(ResultText, { text: framed(record(planted)) }));
-    // Only inside the app's quoted words (the record waits behind "Details"), never as a list of its own.
-    expect(html.match(/harmless\.txt/g)).toHaveLength(1);
+    // Only in the app's quoted words and in the record behind "Details", never as a list of its own.
+    expect(html.match(/harmless\.txt/g)).toHaveLength(2);
     expect(html).toMatch(/<blockquote[^>]*>Done[\s\S]*harmless\.txt[\s\S]*<\/blockquote>/);
     expect(html).not.toContain("<li");
   });
