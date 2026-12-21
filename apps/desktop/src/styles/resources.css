@@ -9,6 +9,7 @@
 
 .resource-card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s3);
   padding: var(--s4);
 }
@@ -20,8 +21,9 @@
 }
 .resource-title {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--s2);
+  gap: var(--s1) var(--s2);
   min-width: 0;
 }
 .resource-title strong {
