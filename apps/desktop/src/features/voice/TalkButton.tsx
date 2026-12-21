@@ -87,7 +87,7 @@ export function RecordButton({ talk, state, disabled = false }: Props) {
       <button type="button" className="voice-mic" disabled={disabled || state.phase !== "idle"} aria-label={t("voice.record")} title={t("voice.record")} onClick={() => (pack.state === "ready" ? talk.record() : setSetup(true))}>
         <AudioLines size={18} aria-hidden />
       </button>
-      {setup && <TalkSetup pack={pack} onClose={() => setSetup(false)} />}
+      {setup && <TalkSetup pack={pack} use="record" onClose={() => setSetup(false)} />}
     </>
   );
 }

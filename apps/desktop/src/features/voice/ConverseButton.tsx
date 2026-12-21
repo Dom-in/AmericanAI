@@ -41,6 +41,7 @@ export function ConverseButton({ conversationId, disabled = false }: { conversat
       {asking === "hearing" && (
         <TalkSetup
           pack={hearing}
+          use="converse"
           onClose={() => {
             setAsking(null);
             if (hears) next();

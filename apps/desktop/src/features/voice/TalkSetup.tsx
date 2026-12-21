@@ -11,7 +11,16 @@ import { errorText } from "@/lib/i18n/errors";
 import { PackProgress } from "./PackProgress";
 import { TALK_KEYS } from "./talk";
 
-export function TalkSetup({ pack, onClose }: { pack: VoicePack; onClose: () => void }) {
+/** Which button asked: each says what it does itself. */
+export type TalkUse = "talk" | "record" | "converse";
+
+const SETUP_TEXT: Record<TalkUse, { title: string; what: string }> = {
+  talk: { title: "voice.setupTitle", what: "voice.setupWhat" },
+  record: { title: "voice.setupTitleRecord", what: "voice.setupWhatRecord" },
+  converse: { title: "voice.setupTitleConverse", what: "voice.setupWhatConverse" },
+};
+
+export function TalkSetup({ pack, use = "talk", onClose }: { pack: VoicePack; use?: TalkUse; onClose: () => void }) {
   const t = useT();
   const install = useMutation({ mutationFn: () => voiceApi.install(pack.id) });
   const works = pack.state === "ready" && pack.problem === null;
@@ -21,7 +30,7 @@ export function TalkSetup({ pack, onClose }: { pack: VoicePack; onClose: () => v
     <Dialog
       open
       onClose={onClose}
-      title={t("voice.setupTitle")}
+      title={t(SETUP_TEXT[use].title)}
       footer={
         works ? (
           <Button variant="primary" onClick={onClose} data-autofocus>
@@ -48,7 +57,7 @@ export function TalkSetup({ pack, onClose }: { pack: VoicePack; onClose: () => v
           </p>
         ) : (
           <>
-            <p>{t("voice.setupWhat")}</p>
+            <p>{t(SETUP_TEXT[use].what)}</p>
             <p>{t("voice.staysHere")}</p>
             <p>{t("voice.whatIsKept")}</p>
             {pack.state === "missing" && <p>{t("voice.setupDownload", { size })}</p>}
