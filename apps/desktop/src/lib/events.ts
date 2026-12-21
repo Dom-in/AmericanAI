@@ -99,6 +99,7 @@ export const queryKeys = {
   automationRuns: (workflowId: string | null) => ["automations", "runs", workflowId] as const,
   automationRun: (runId: string) => ["automations", "run", runId] as const,
   automationApprovals: ["automations", "approvals"] as const,
+  automationHealth: ["automations", "health"] as const,
   scheduleCalendar: (from: string, to: string) => ["automations", "calendar", from, to] as const,
   report: (request: unknown) => ["reports", JSON.stringify(request)] as const,
   // AI Resources joins accounts, usage, runs and the fallback order: see RESOURCE_KINDS.

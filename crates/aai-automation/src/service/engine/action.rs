@@ -205,6 +205,17 @@ impl AutomationService {
             }
         };
 
+        // An action's error is untrusted text that can echo a credential
+        // (a provider quoting the key it refused). Redact it once, here,
+        // before it reaches the step record, the run, its event and summary.
+        let outcome = match outcome {
+            ActionOutcome::Failed { message, retryable } => ActionOutcome::Failed {
+                message: aai_security::redact(&message),
+                retryable,
+            },
+            other => other,
+        };
+
         // AFTER: record the result and the run's next position together.
         let now = self.now();
         match outcome {
