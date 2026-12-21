@@ -865,8 +865,13 @@ export const TASK_STATUSES = ["backlog", "planned", "ready", "assigned", "in_pro
 export type TaskStatus = (typeof TASK_STATUSES)[number];
 export const PRIORITIES = ["low", "normal", "high", "critical"] as const;
 export type Priority = (typeof PRIORITIES)[number];
-export const TASK_CATEGORIES = ["feature", "bug", "improvement", "research", "tech_debt", "infrastructure", "documentation", "testing", "release", "other"] as const;
+export const TASK_CATEGORIES = ["feature", "bug", "improvement", "research", "tech_debt", "infrastructure", "documentation", "testing", "release", "writing", "design", "communication", "analysis", "other"] as const;
 export type TaskCategory = (typeof TASK_CATEGORIES)[number];
+/** aai-tasks `KindSuggestion`: fixed rules over the words of the title, or else of the job title. */
+export interface KindSuggestion {
+  category: TaskCategory;
+  from: "title" | "job";
+}
 
 /** `Actor` (tagged `kind`, content `id`). */
 export type Actor = { kind: "owner" } | { kind: "system" } | { kind: "employee"; id: EmployeeId };
@@ -1731,6 +1736,7 @@ export const api = {
   taskBoard: (companyId: CompanyId) => call<Board>("task_board", { companyId, projectId: null }),
   taskGet: (id: TaskId) => call<TaskView>("task_get", { id }),
   taskCreate: (task: NewTask) => call<Task>("task_create", { task }),
+  taskKindSuggest: (title: string, job: string | null) => call<KindSuggestion | null>("task_kind_suggest", { title, job }),
   taskUpdate: (id: TaskId, patch: TaskPatch) => call<Task>("task_update", { id, patch }),
   taskTransition: (id: TaskId, transition: Transition) => call<TransitionOutcome>("task_transition", { id, transition }),
   taskAssign: (id: TaskId, employeeId: EmployeeId | null) => call<Task>("task_assign", { id, employeeId }),

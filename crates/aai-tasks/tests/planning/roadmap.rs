@@ -36,7 +36,7 @@ async fn the_roadmap_groups_milestones_into_phases_with_counts() {
     let task = |title: &str, m: Option<aai_tasks::MilestoneId>, category: TaskCategory| NewTask {
         project: Some(project.id),
         milestone: m,
-        category,
+        category: Some(category),
         ..fx.new_task(title)
     };
     let t1 = fx

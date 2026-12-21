@@ -75,6 +75,7 @@ tasks_list
 task_board
 task_get
 task_create
+task_kind_suggest
 task_update
 task_transition
 task_assign
