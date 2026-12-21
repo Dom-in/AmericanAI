@@ -10,7 +10,9 @@
 //! recorded too.
 
 mod chatgpt;
+mod comeback;
 pub use chatgpt::ChatGptSignInDone;
+pub use comeback::EmployeeComeback;
 
 use crate::AppCore;
 use aai_core::id::{AccountId, CompanyId, DepartmentId, EmployeeId};

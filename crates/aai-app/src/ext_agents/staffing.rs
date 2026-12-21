@@ -58,6 +58,18 @@ pub(crate) async fn confirm_if_owner(
     }
 }
 
+/// Forget which agent app `employee` works through and that the owner gave
+/// them one: both must be decided again.
+pub(crate) async fn forget_agent_app(db: &Db, employee: EmployeeId) -> CoreResult<()> {
+    db.settings()
+        .set(&owner_confirmed_key(employee), &false)
+        .await?;
+    db.settings()
+        .set(&staffing_key(employee), &None::<String>)
+        .await?;
+    Ok(())
+}
+
 /// The agent the owner chose for new employees, and since when.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub(super) struct DefaultAgent {

@@ -296,6 +296,8 @@ pub fn run() {
             commands::companies::employee_update,
             commands::companies::employee_set_status,
             commands::companies::employee_reinstate,
+            commands::companies::employee_comeback,
+            commands::companies::employee_bring_back,
             commands::companies::employee_retire,
             commands::companies::employee_change_manager,
             commands::companies::employee_move_department,

@@ -21,7 +21,7 @@ pub use permission::{RunPermissions, TOOL_ID as PERMISSION_TOOL};
 pub use service::ExtAgents;
 pub use sign_in::{SignInResult, SignInRunning, VendorPage, VendorSignInView};
 pub use staffing::ExtAgentRepo;
-pub(crate) use staffing::{confirm_if_owner, staffed_on};
+pub(crate) use staffing::{confirm_if_owner, forget_agent_app, staffed_on};
 pub use usage::ObservedUsage;
 pub(crate) use usage::{observed, reported_reset, waiting_for_reset};
 pub(crate) use work::ExtWork;
