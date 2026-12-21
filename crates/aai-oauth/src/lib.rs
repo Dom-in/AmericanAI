@@ -14,12 +14,14 @@
 //! The crate knows no provider, makes no request and stores nothing. Tokens
 //! belong in the operating system's credential store, kept by the caller.
 
+mod answer_page;
 mod browser;
 mod loopback;
 mod pkce;
 
+pub use answer_page::AnswerPage;
 pub use browser::open_in_browser;
-pub use loopback::{AnswerPage, Callback, LoopbackReturn};
+pub use loopback::{Callback, LoopbackReturn};
 pub use pkce::{Pkce, State};
 
 use thiserror::Error;
