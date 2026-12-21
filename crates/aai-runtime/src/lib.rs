@@ -36,7 +36,7 @@ pub use state::{
 pub use status::AgentStatus;
 pub use store::{
     ArchivedMessage, ExecutionStatus, MAX_NOTE_CHARS, NewNote, NoteChannel, NoteStatus, OwnerNote,
-    Rewind, RewindArchive, RewindPlan, RunStore, ToolExecution,
+    Rewind, RewindArchive, RewindPlan, RunStore, ToolExecution, add_note_in,
 };
 pub use tools::{
     ApprovalResolution, NoTools, QUESTION_HOLD_PREFIX, ToolEffect, ToolExecutor, ToolOutput,

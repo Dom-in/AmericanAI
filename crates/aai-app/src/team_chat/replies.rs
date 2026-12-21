@@ -417,41 +417,32 @@ impl AppCore {
         reply: Option<&str>,
         why: Option<&Why>,
     ) -> CoreResult<()> {
-        let store = self.chat_store();
-        for m in messages {
-            let body = note_body(&m.body, reply.is_some());
-            let note = self
-                .engine
-                .store()
-                .add_note(&NewNote {
+        // No run is named: a note of a task outlives any one run of it.
+        let notes: Vec<_> = messages
+            .iter()
+            .map(|m| {
+                let new = NewNote {
                     task_id: Some(task),
                     run_id: None,
-                    body,
+                    body: note_body(&m.body, reply.is_some()),
                     sent_by: m.sent_by.clone(),
                     sender: m.sender.clone(),
                     channel: NoteChannel::Desk,
-                })
-                .await?;
-            store
-                .in_run(m.message_id, task, &note.id, reply, why)
-                .await?;
-        }
-        Ok(())
+                };
+                (m.message_id, new)
+            })
+            .collect();
+        self.chat_store().hand_over(&notes, task, reply, why).await
     }
 
     /// Take back the messages of `task` that no run has read. A note read in
     /// the meantime stays read.
     async fn chat_reclaim(&self, task: TaskId, to: Delivery, why: Option<&Why>) -> CoreResult<()> {
         let store = self.chat_store();
-        let mut back = Vec::new();
-        for m in store.unread_in(task).await? {
-            if let Some(note) = &m.note_id
-                && self.engine.store().withdraw_note(note).await?
-            {
-                back.push(m);
-            }
-        }
-        store.put_back(&back, to, why).await
+        // All in one step: a note is never gone while its message still counts as with the run.
+        let unread = store.unread_in(task).await?;
+        store.take_back_notes(&unread, to, why).await?;
+        Ok(())
     }
 
     async fn continue_reply(&self, reply: &ReplyRow, waiting: Vec<Pending>) -> CoreResult<()> {
@@ -714,13 +705,6 @@ impl AppCore {
                 "the app was closed while it was being answered",
             ))
             .await?;
-        let lost = store.requeue_lost_notes().await?;
-        if lost > 0 {
-            tracing::warn!(
-                count = lost,
-                "messages whose note was taken back wait again"
-            );
-        }
         for task in store.tasks_with_unread().await? {
             let open = self.dispatcher.open_run(task).await?;
             let parked = open.is_some_and(|r| {

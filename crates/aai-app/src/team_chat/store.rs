@@ -5,7 +5,7 @@ use crate::cli_chat::CliChatAnswer;
 use aai_comms::{CommsError, Participant};
 use aai_core::id::{CompanyId, EmployeeId, MessageId, RunId, TaskId};
 use aai_core::{CoreError, CoreResult};
-use aai_runtime::{AgentStatus, ModelRef};
+use aai_runtime::{AgentStatus, ModelRef, NewNote};
 use aai_storage::sqlx::{self, Row, SqlitePool, sqlite::SqliteRow};
 use aai_storage::{StorageError, parse_ts, ts};
 use chrono::{DateTime, Utc};
@@ -596,21 +596,36 @@ impl ChatStore {
         tx.commit().await.map_err(db)
     }
 
-    /// Messages handed to a run whose note was taken back but which could not
-    /// be marked as waiting again (see `chat_rewrite`): they wait again, to be
-    /// sent with the text the conversation shows. Returns how many.
-    pub async fn requeue_lost_notes(&self) -> Res<u64> {
-        let done = sqlx::query(
-            "UPDATE chat_deliveries SET state = 'waiting', reason = NULL, cause = NULL, needs = NULL,
-                    note_id = NULL, task_id = NULL, reply_id = NULL, updated_at = ?
-             WHERE state = 'in_run' AND note_id IS NOT NULL
-               AND NOT EXISTS (SELECT 1 FROM owner_notes n WHERE n.id = chat_deliveries.note_id)",
-        )
-        .bind(ts(aai_core::now()))
-        .execute(&self.pool)
-        .await
-        .map_err(db)?;
-        Ok(done.rows_affected())
+    /// Take a message back from the run it was handed to: its note, if no run
+    /// has read it, goes and the message waits again, in one transaction, so a
+    /// failure leaves both as they were. `false` when a run read the note.
+    pub async fn take_back_note(&self, message: MessageId, note: &str) -> Res<bool> {
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await.map_err(db)?;
+        let back = take_back_in(&mut tx, message, note, Delivery::Waiting, None).await?;
+        tx.commit().await.map_err(db)?;
+        Ok(back)
+    }
+
+    /// [`Self::take_back_note`] for several messages at once, all or none:
+    /// each whose note no run has read goes back to `to`. A note read in the
+    /// meantime stays read. Returns the messages taken back.
+    pub async fn take_back_notes(
+        &self,
+        messages: &[Pending],
+        to: Delivery,
+        why: Option<&Why>,
+    ) -> Res<Vec<MessageId>> {
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await.map_err(db)?;
+        let mut back = Vec::new();
+        for m in messages {
+            if let Some(note) = &m.note_id
+                && take_back_in(&mut tx, m.message_id, note, to, why).await?
+            {
+                back.push(m.message_id);
+            }
+        }
+        tx.commit().await.map_err(db)?;
+        Ok(back)
     }
 
     pub async fn in_run(
@@ -621,21 +636,26 @@ impl ChatStore {
         reply: Option<&str>,
         why: Option<&Why>,
     ) -> Res<()> {
-        sqlx::query(
-            "UPDATE chat_deliveries SET state = 'in_run', reason = ?, cause = ?, needs = NULL, note_id = ?,
-                    task_id = ?, reply_id = ?, updated_at = ? WHERE message_id = ?",
-        )
-        .bind(why.map(|w| w.detail.as_str()))
-        .bind(why.map(|w| w.cause.as_str()))
-        .bind(note)
-        .bind(task.to_string())
-        .bind(reply)
-        .bind(ts(aai_core::now()))
-        .bind(message.to_string())
-        .execute(&self.pool)
-        .await
-        .map_err(db)?;
-        Ok(())
+        let mut conn = self.pool.acquire().await.map_err(db)?;
+        in_run_in(&mut conn, message, task, note, reply, why).await
+    }
+
+    /// Hand messages to `task` as owner notes, all or none: each note is
+    /// written in the same transaction that marks its message as with the
+    /// run, so a message is never both waiting and with a run.
+    pub async fn hand_over(
+        &self,
+        notes: &[(MessageId, NewNote)],
+        task: TaskId,
+        reply: Option<&str>,
+        why: Option<&Why>,
+    ) -> Res<()> {
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await.map_err(db)?;
+        for (message, new) in notes {
+            let note = aai_runtime::add_note_in(&mut tx, new).await?;
+            in_run_in(&mut tx, *message, task, &note.id, reply, why).await?;
+        }
+        tx.commit().await.map_err(db)
     }
 
     /// Every message that would go out by itself now waits for a person.
@@ -887,4 +907,65 @@ fn pending_from(r: &SqliteRow) -> Res<Pending> {
         sender: r.get("sender"),
         note_id: r.get("note_id"),
     })
+}
+
+/// One take-back inside a transaction: the note goes only if no run has read
+/// it, and then its message is set to `to`.
+async fn take_back_in(
+    tx: &mut sqlx::SqliteConnection,
+    message: MessageId,
+    note: &str,
+    to: Delivery,
+    why: Option<&Why>,
+) -> Res<bool> {
+    let gone = sqlx::query("DELETE FROM owner_notes WHERE id = ? AND status = 'queued'")
+        .bind(note)
+        .execute(&mut *tx)
+        .await
+        .map_err(db)?
+        .rows_affected();
+    if gone == 0 {
+        return Ok(false);
+    }
+    sqlx::query(
+        "UPDATE chat_deliveries SET state = ?, reason = ?, cause = ?, needs = ?, note_id = NULL,
+                task_id = NULL, reply_id = NULL, updated_at = ? WHERE message_id = ? AND note_id = ?",
+    )
+    .bind(to.as_str())
+    .bind(why.map(|w| w.detail.as_str()))
+    .bind(why.map(|w| w.cause.as_str()))
+    .bind(why.and_then(|w| w.cause.needs()).map(ChatNeed::as_str))
+    .bind(ts(aai_core::now()))
+    .bind(message.to_string())
+    .bind(note)
+    .execute(&mut *tx)
+    .await
+    .map_err(db)?;
+    Ok(true)
+}
+
+/// Mark a message as handed to `task` as `note`, inside the caller's transaction.
+async fn in_run_in(
+    conn: &mut sqlx::SqliteConnection,
+    message: MessageId,
+    task: TaskId,
+    note: &str,
+    reply: Option<&str>,
+    why: Option<&Why>,
+) -> Res<()> {
+    sqlx::query(
+        "UPDATE chat_deliveries SET state = 'in_run', reason = ?, cause = ?, needs = NULL, note_id = ?,
+                task_id = ?, reply_id = ?, updated_at = ? WHERE message_id = ?",
+    )
+    .bind(why.map(|w| w.detail.as_str()))
+    .bind(why.map(|w| w.cause.as_str()))
+    .bind(note)
+    .bind(task.to_string())
+    .bind(reply)
+    .bind(ts(aai_core::now()))
+    .bind(message.to_string())
+    .execute(&mut *conn)
+    .await
+    .map_err(db)?;
+    Ok(())
 }
