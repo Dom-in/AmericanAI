@@ -145,7 +145,7 @@ pub(crate) async fn build_report(
     }
     let (denials, no_change_allowed) = denials(&events, &changes, worktree);
     let handover = first_limit(&events).map(|notice| Handover {
-        message: notice.describe(&spec.display_name),
+        message: notice.describe(spec.app_name()),
         notice,
     });
     let (exit_code, timed_out) = match &out.exit {
@@ -158,7 +158,7 @@ pub(crate) async fn build_report(
         &changes,
         timed_out,
         handover.as_ref(),
-        &spec.display_name,
+        spec.app_name(),
         &denials,
     );
     Ok(ExternalRunReport {
@@ -247,7 +247,7 @@ fn one_line(s: &str) -> String {
 /// CLI does not keep retrying against the limit.
 pub(crate) fn limit_watch(spec: &ExternalAgentSpec) -> Option<LineWatch> {
     let format = spec.output_format;
-    let name = spec.display_name.clone();
+    let name = spec.app_name().to_string();
     Some(Arc::new(move |line: &str| {
         limit_in_line(format, line).map(|n| n.describe(&name))
     }))

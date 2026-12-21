@@ -2,8 +2,8 @@
 
 use crate::error::{OrgError, OrgResult};
 use crate::tools;
-use aai_core::RiskLevel;
 use aai_core::id::DepartmentId;
+use aai_core::{ApprovalPolicy, RiskLevel};
 use serde::{Deserialize, Serialize};
 
 /// How an employee comes across.
@@ -127,6 +127,11 @@ pub struct EmployeeProfile {
     pub model_policy: ModelPolicy,
     /// The highest risk level this employee may approve on behalf of the company.
     pub decision_authority: RiskLevel,
+    /// When this employee asks a person, set by the job they were hired for.
+    /// It can only make the company's own policy stricter, never looser; see
+    /// [`crate::OrgService::approval_policy_of`]. `None` means no
+    /// rule was ever set; an owner who leaves it to the company sets the loosest.
+    pub approval_policy: Option<ApprovalPolicy>,
     /// Matrix reporting: departments this employee assists without changing manager.
     pub dotted_line_departments: Vec<DepartmentId>,
     /// Avatar seed, e.g. initials plus a colour hue ("AL:217").
@@ -142,6 +147,7 @@ impl Default for EmployeeProfile {
             tool_permissions: Vec::new(),
             model_policy: ModelPolicy::default(),
             decision_authority: RiskLevel::Low,
+            approval_policy: None,
             dotted_line_departments: Vec::new(),
             avatar: String::new(),
         }

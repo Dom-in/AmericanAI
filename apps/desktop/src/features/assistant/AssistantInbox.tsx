@@ -20,7 +20,8 @@ import { staffDetail, staffOutcome, todayIsEmpty, todayTarget } from "@/lib/assi
 import { formatRelative } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
-import { backendLine, taskTitle } from "@/lib/backendText";
+import { assistantDetail } from "@/lib/assistantReports";
+import { taskTitle } from "@/lib/backendText";
 
 export const inboxKeys = {
   today: ["assistant", "today"] as const,
@@ -84,11 +85,11 @@ export function TodayPanel({ today }: { today: Today }) {
             <ul>
               {items.map((item) => (
                 <li key={`${item.kind}:${item.id}`} className="conv-row">
-                  <Link to={todayTarget(item)} className="conv-item" title={`${taskTitle(item.title)}: ${backendLine(item.detail)}`}>
+                  <Link to={todayTarget(item)} className="conv-item" title={`${taskTitle(item.title)}: ${assistantDetail(item.detail)}`}>
                     <span className="truncate conv-title">{taskTitle(item.title)}</span>
                     <span className="conv-meta truncate">
                       {item.company_name}
-                      {item.detail ? ` · ${backendLine(item.detail)}` : ""}
+                      {item.detail ? ` · ${assistantDetail(item.detail)}` : ""}
                     </span>
                   </Link>
                 </li>

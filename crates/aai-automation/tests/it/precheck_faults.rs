@@ -125,6 +125,7 @@ async fn events_are_held_while_the_check_backs_off_and_resume_after() {
     probe.answer(Ok(ProbeFindings {
         items: vec![json!(1)],
         cursor: None,
+        first_look: false,
     }));
     let started = poke(&f).await.started[0].1;
     f.tick().await;

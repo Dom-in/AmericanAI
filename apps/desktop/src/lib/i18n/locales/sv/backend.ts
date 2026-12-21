@@ -1,4 +1,8 @@
 export default {
+  "jobRules.restoredTitle": "Medarbetare frågar dig först, som deras jobb säger",
+  "jobRules.restoredBody": "En tidigare version höll inte det. Nu frågar de: {names}",
+  "jobRules.unclearTitle": "Bestäm när de här medarbetarna frågar dig",
+  "jobRules.unclearBody": "Jobbet de anställdes för finns inte längre, så dess regel är inte känd. Tills du bestämmer frågar de före varje ändring: {names}",
   "router.noModels": "Inga AI-modeller är konfigurerade än. Anslut en AI-tjänst och leta upp dess modeller.",
   "router.exhausted": "Ingen AI-modell kan ta sig an detta just nu: alla är avstängda, över sin gräns eller misslyckades.",
   "router.notAllowed": "Ingen av de AI-modeller som fungerar just nu är tillåten för den här medarbetaren. Den väntar på att du väljer en.",
@@ -45,6 +49,7 @@ export default {
   "stop.body": "Allt arbete av medarbetare har stoppats.",
   "stop.resumed": "Arbetet återupptogs efter nödstoppet",
   "stop.released": "Nödstoppet stängdes av",
+  "stop.requestEnded": "Nödstoppet slogs på, så AI:ns svar avbröts. Du kan försöka igen när du har stängt av det.",
   "notify.taskDone": "Uppgiften klar",
   "notify.taskFailed": "Uppgiften misslyckades",
   "notify.taskBlocked": "Uppgiften blockerad",
@@ -149,4 +154,21 @@ export default {
   // The check for planted orders (aai-tools registry/orders.rs)
   "orders.title": "En text försökte ge order",
   "orders.body": "{name} läste en text som försöker ge AI-medarbetare order. {name} har fått veta att inte följa dem och arbetar vidare. Du behöver inte göra något.",
+  // aai-budget model.rs BlockReason: a money or token limit holds the work
+  "budget.reached": "En utgiftsgräns är nådd. Höj den på sidan {page} eller vänta tills den börjar om.",
+  "budget.unpriced": "En utgiftsgräns kan inte kontrolleras eftersom priset på en del av användningen är okänt. Ange priset på sidan {models} eller tillåt användning utan känt pris på sidan {page}.",
+  "budget.checkIn": "Uppgiften har kostat det belopp då du ville bli tillfrågad. Bestäm om den ska fortsätta.",
+  "autoCheck.no_employee": "Ingen är tilldelad arbetet, så appen har ingen behörighet att titta.",
+  "autoCheck.not_allowed": "Medarbetaren får inte läsa detta. Ändra vad medarbetaren får göra, eller bevaka något annat.",
+  "autoCheck.ask_first": "Medarbetaren måste fråga dig innan detta läses, och en kontroll kan inte fråga. Ändra den regeln, eller bevaka något annat.",
+  "autoCheck.refused": "Appens säkerhetsregler tillåter inte den här adressen eller filen.",
+  "autoCheck.unreachable": "Det gick inte att nå.",
+  "autoCheck.missing": "Det finns inte där.",
+  "autoCheck.too_large": "Mappen har för många filer att jämföra. Välj en mindre.",
+  "autoCheck.repository_gone": "Kodförrådet är inte längre anslutet till företaget.",
+  "autoCheck.repository_failed": "GitHub skickade inte listan med commits.",
+  "autoCheck.stopped": "Nödstoppet är på.",
+  "autoCheck.timed_out": "Det tog för lång tid.",
+  "autoCheck.other": "Något gick fel under kontrollen.",
+  "autoCheck.modelWaits": "AI-modellen som valts för automationen går inte att använda, och ingen annan som inte kostar mer är ledig. Få den att fungera igen, eller välj en annan modell för automationen.",
 };

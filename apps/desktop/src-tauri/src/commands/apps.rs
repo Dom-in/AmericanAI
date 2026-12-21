@@ -6,7 +6,8 @@
 
 use crate::error::ApiResult;
 use crate::state::AppState;
-use aai_app::extensions::apps::{AppConnectionView, AppsOverview, ConnectAppInput};
+use aai_app::extensions::apps::{AppConnectionView, AppsOverview, ConnectAppInput, GithubUse};
+use aai_git::GitAccountId;
 use tauri::State;
 
 #[tauri::command]
@@ -44,4 +45,27 @@ pub async fn app_accept_tools(
 pub async fn app_disconnect(state: State<'_, AppState>, app_id: String) -> ApiResult<()> {
     let actor = state.owner.current().await?.actor();
     Ok(state.core.app_disconnect(&actor, &app_id).await?)
+}
+
+/// What stops working when this GitHub account is disconnected.
+#[tauri::command]
+pub async fn github_account_use(
+    state: State<'_, AppState>,
+    account_id: GitAccountId,
+) -> ApiResult<GithubUse> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.github_account_use(&actor, account_id).await?)
+}
+
+/// The employees' GitHub tools use this account's token from now on.
+#[tauri::command]
+pub async fn github_tools_use_account(
+    state: State<'_, AppState>,
+    account_id: GitAccountId,
+) -> ApiResult<AppConnectionView> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .github_tools_use_account(&actor, account_id)
+        .await?)
 }

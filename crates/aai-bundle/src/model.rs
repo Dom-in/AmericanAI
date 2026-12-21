@@ -137,6 +137,10 @@ pub struct EmployeeDef {
     #[serde(default)]
     pub tool_permissions: Vec<String>,
     pub decision_authority: RiskLevel,
+    /// When the employee asks a person, if set by their job. It never loosens
+    /// the company's policy. Absent in files written before this field existed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub approval_policy: Option<ApprovalPolicy>,
     #[serde(default)]
     pub dotted_line_departments: Vec<String>,
     pub model_hints: ModelHintsDef,

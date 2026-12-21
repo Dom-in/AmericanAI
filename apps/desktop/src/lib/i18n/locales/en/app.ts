@@ -186,6 +186,7 @@ export default {
   "placeShortcut.newTask.description": "New task",
   "placeShortcut.peopleMove.description": "Move through the people list",
   "placeShortcut.closeTab.description": "Close the selected chat tab",
+  "placeShortcut.talk.description": "Hold and speak; let go to send (also in Conversations)",
   "placeShortcut.stopReply.description": "Stop the reply being written",
   "placeShortcut.zoom.description": "Zoom in or out (arrow keys move the map)",
   "placeShortcut.stepMove.description": "Move the selected model up or down",

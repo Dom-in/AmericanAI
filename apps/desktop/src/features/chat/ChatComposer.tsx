@@ -3,6 +3,10 @@ import { ArrowUp, Square } from "lucide-react";
 import { useEffect, useLayoutEffect, type KeyboardEvent, type RefObject } from "react";
 import { getSendKey, isSendKeyEvent } from "@/app/appearance";
 import { Spinner, cx } from "@/components/ui";
+import { TalkButton, TalkLine } from "@/features/voice/TalkButton";
+import { joinWords } from "@/features/voice/talk";
+import { useTalk } from "@/features/voice/useTalk";
+import { useVoiceSettings } from "@/features/voice/data";
 import { t, useT } from "@/lib/i18n";
 
 const MAX_HEIGHT = 220;
@@ -45,6 +49,19 @@ export function ChatComposer({ boxRef: ref, name, placeholder = t("chat.messageT
     el.setSelectionRange(el.value.length, el.value.length);
   }, [ref]);
 
+  const checkFirst = useVoiceSettings().data?.check_before_sending ?? false;
+  const speech = useTalk({
+    // Words added to a message that was already begun are never sent by themselves.
+    onWords: (words, { send: wanted }) => {
+      if (wanted && !checkFirst && text === "" && !closed) onSend(words);
+      else {
+        onDraft(joinWords(draft, words));
+        ref.current?.focus();
+      }
+    },
+    onLeft: (words) => onDraft(joinWords(draft, words)),
+  });
+
   if (closed) return <p className="chat-closed">{closed}</p>;
 
   const send = () => {
@@ -69,8 +86,10 @@ export function ChatComposer({ boxRef: ref, name, placeholder = t("chat.messageT
           {note}
         </p>
       )}
+      <TalkLine {...speech} />
       <div className="chat-box">
         <textarea ref={ref} rows={1} value={draft} placeholder={placeholder} aria-label={placeholder} onChange={(e) => onDraft(e.target.value)} onKeyDown={onKeyDown} />
+        <TalkButton {...speech} />
         {stops ? (
           <button type="button" className="chat-go is-stop" onClick={onStop} disabled={stopping} aria-label={t("chat.stopPerson", { name })} title={t("chat.stopPerson", { name })}>
             {stopping ? <Spinner label="" /> : <Square size={13} fill="currentColor" aria-hidden />}
