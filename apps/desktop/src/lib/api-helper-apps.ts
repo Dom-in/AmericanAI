@@ -1,6 +1,6 @@
 /**
- * Helper apps: Claude Code, Codex CLI, Git (aai-projectkit helper; src-tauri
- * commands/helper_apps.rs). Nothing is installed or updated without a click:
+ * Helper apps: Claude Code, Codex CLI, Git
+ * (aai-projectkit helper; src-tauri commands/helper_apps.rs). Nothing is installed or updated without a click:
  * `start` sends back the `consent` of the offer that was on screen, and the
  * backend refuses anything else. Same mirroring rules as `api.ts`.
  */
@@ -8,8 +8,10 @@ import { call, type IsoDateTime } from "./api";
 
 export type HelperAppId = "claude-code" | "codex" | "git";
 export type HelperAction = "install" | "update";
-/** Who can install an update: a button here, the app itself, an administrator, or the way it was installed. */
-export type UpdateRoute = "here" | "itself" | "needs_admin" | "elsewhere";
+/** Whom a copy is for. "everyone": Windows asks for administrator permission after the click. */
+export type HelperScope = "user" | "everyone";
+/** Who can install an update: a button here, a button here and then Windows' question, the app itself, an administrator, or the way it was installed. */
+export type UpdateRoute = "here" | "here_asking_windows" | "itself" | "needs_admin" | "elsewhere";
 
 export interface InstalledApp {
   /** Null when the version could not be read; `problem` says why. */
@@ -28,6 +30,7 @@ export type UpdateState =
 
 export interface HelperOffer {
   action: HelperAction;
+  scope: HelperScope;
   command: string;
   consent: string;
 }
@@ -36,6 +39,7 @@ export type HelperFailure =
   | "checksum_mismatch"
   | "no_network"
   | "in_use"
+  | "another_install"
   | "declined_in_installer"
   | "blocked_by_policy"
   | "restart_needed"
@@ -51,8 +55,10 @@ export interface HelperJob {
   id: string;
   app_id: HelperAppId;
   action: HelperAction;
+  scope: HelperScope;
   state: HelperJobState;
   version: string | null;
+  /** Also set on a cancelled job when the owner said no to Windows' question. */
   failure: HelperFailure | null;
   details: string | null;
   started_at: IsoDateTime;
@@ -70,6 +76,8 @@ export interface HelperApp {
   /** Extra packages that are not installed, because they need administrator rights. */
   left_out: string[];
   may_ask_admin: boolean;
+  /** Whom Windows names when it asks for permission, when that is known. */
+  signer: string | null;
   winget_available: boolean;
   installed: InstalledApp | null;
   update: UpdateState;

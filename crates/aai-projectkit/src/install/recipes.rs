@@ -28,6 +28,19 @@ pub struct InstallRecipe {
     pub fallback_url: &'static str,
 }
 
+pub(crate) const GIT: InstallRecipe = InstallRecipe {
+    id: "winget-git",
+    prereq_id: "git",
+    name: "Git",
+    package: "Git.Git",
+    publisher: "The Git Development Community",
+    what: "Git for Windows (git and Git Bash)",
+    licence: "GPL-2.0",
+    verify: ("git", &["--version"]),
+    source_url: "https://github.com/microsoft/winget-pkgs/tree/master/manifests/g/Git/Git",
+    fallback_url: "https://git-scm.com/download/win",
+};
+
 pub const RECIPES: &[InstallRecipe] = &[
     InstallRecipe {
         id: "winget-rustup",
@@ -77,18 +90,7 @@ pub const RECIPES: &[InstallRecipe] = &[
         source_url: "https://github.com/microsoft/winget-pkgs/tree/master/manifests/m/Microsoft/PowerShell",
         fallback_url: "https://learn.microsoft.com/powershell/scripting/install/installing-powershell-on-windows",
     },
-    InstallRecipe {
-        id: "winget-git",
-        prereq_id: "git",
-        name: "Git",
-        package: "Git.Git",
-        publisher: "The Git Development Community",
-        what: "Git for Windows (git and Git Bash)",
-        licence: "GPL-2.0",
-        verify: ("git", &["--version"]),
-        source_url: "https://github.com/microsoft/winget-pkgs/tree/master/manifests/g/Git/Git",
-        fallback_url: "https://git-scm.com/download/win",
-    },
+    GIT,
 ];
 
 pub fn recipe_for(prereq_id: &str) -> Option<&'static InstallRecipe> {

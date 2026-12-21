@@ -17,6 +17,8 @@ use std::time::Duration;
 enum Winget {
     /// Claude Code is there afterwards.
     PutsClaude,
+    /// The program reports this version afterwards.
+    Updates(&'static str, &'static str),
     /// It reports success and changes nothing.
     Nothing,
     Exits(u32),
@@ -30,11 +32,22 @@ struct Pc {
     winget: Winget,
     /// `winget show --versions` prints this.
     published: &'static str,
+    /// The `--scope` in which `winget list` finds the packages.
+    known_as: Option<&'static str>,
     calls: Mutex<Vec<String>>,
 }
 
 impl Pc {
     fn new(programs: &[(&str, &str, &str)], winget: Winget, published: &'static str) -> Arc<Self> {
+        Self::known(programs, winget, published, None)
+    }
+
+    fn known(
+        programs: &[(&str, &str, &str)],
+        winget: Winget,
+        published: &'static str,
+        known_as: Option<&'static str>,
+    ) -> Arc<Self> {
         let programs = programs
             .iter()
             .map(|(name, path, says)| (name.to_string(), (path.into(), says.to_string())))
@@ -43,6 +56,7 @@ impl Pc {
             programs: Mutex::new(programs),
             winget,
             published,
+            known_as,
             calls: Mutex::default(),
         })
     }
@@ -88,7 +102,23 @@ impl HelperHost for Pc {
         if args[0] == "show" {
             return ok(self.published);
         }
+        if args[0] == "list" {
+            let scope = args.iter().skip_while(|a| *a != "--scope").nth(1);
+            return HostRun::Exited {
+                code: Some(if scope.map(String::as_str) == self.known_as {
+                    0
+                } else {
+                    0x8A15_0014_u32.cast_signed()
+                }),
+                text: String::new(),
+            };
+        }
         match self.winget {
+            Winget::Updates(program, says) => {
+                let mut programs = self.programs.lock().unwrap();
+                programs.get_mut(program).unwrap().1 = says.into();
+                ok("")
+            }
             Winget::PutsClaude => {
                 self.programs.lock().unwrap().insert(
                     "claude".into(),
@@ -130,20 +160,41 @@ fn the_list_is_fixed_and_official() {
             assert!(url.starts_with("https://"), "{url}");
         }
         for action in [HelperAction::Install, HelperAction::Update] {
-            let args = app.args(action);
-            assert!(args.windows(2).any(|w| w == ["--id", app.package]));
-            assert!(args.windows(2).any(|w| w == ["--source", "winget"]));
-            // Nothing that weakens winget's own checks or needs admin rights.
-            for bad in ["--ignore-security-hash", "--force", "--manifest", "machine"] {
-                assert!(!args.iter().any(|a| a == bad), "{} {bad}", app.id);
+            for scope in [Scope::User, Scope::Everyone] {
+                let args = app.args(action, scope);
+                assert!(args.windows(2).any(|w| w == ["--id", app.package]));
+                assert!(args.windows(2).any(|w| w == ["--source", "winget"]));
+                // Nothing that weakens winget's own checks, passes something
+                // on to the installer or updates more than this package.
+                for bad in [
+                    "--ignore-security-hash",
+                    "--force",
+                    "--manifest",
+                    "--override",
+                    "--custom",
+                    "--all",
+                    "--allow-reboot",
+                ] {
+                    assert!(!args.iter().any(|a| a == bad), "{} {bad}", app.id);
+                }
+                // `--silent` would keep Windows from asking the owner.
+                let everyone = scope == Scope::Everyone;
+                assert_eq!(args.iter().any(|a| a == "machine"), everyone);
+                assert_eq!(args.iter().any(|a| a == "--silent"), !everyone);
             }
         }
-        assert_ne!(
-            app.consent(HelperAction::Install),
-            app.consent(HelperAction::Update)
-        );
+        let consents: std::collections::HashSet<_> = [
+            (HelperAction::Install, Scope::User),
+            (HelperAction::Update, Scope::User),
+            (HelperAction::Update, Scope::Everyone),
+        ]
+        .map(|(a, s)| app.consent(a, s))
+        .into();
+        assert_eq!(consents.len(), 3, "each agreement is its own");
     }
-    let codex = helper_app("codex").unwrap().args(HelperAction::Install);
+    let codex = helper_app("codex")
+        .unwrap()
+        .args(HelperAction::Install, Scope::User);
     assert!(
         codex.iter().any(|a| a == "--skip-dependencies"),
         "its dependencies need administrator rights"
@@ -190,7 +241,7 @@ async fn an_unreadable_answer_stays_unknown() {
 }
 
 #[tokio::test]
-async fn only_updates_we_can_do_without_admin_rights_get_a_button() {
+async fn copies_winget_cannot_update_get_no_button() {
     for (program, id, path, says, route) in [
         (
             "claude",
@@ -222,12 +273,86 @@ async fn only_updates_we_can_do_without_admin_rights_get_a_button() {
         assert_eq!(view.installed.unwrap().update_route, route, "{id}");
         assert_eq!(view.offer, None, "{id}");
         // Asking for it anyway is refused in Rust.
-        let consent = helper_app(id).unwrap().consent(HelperAction::Update);
-        let refused = svc
-            .begin(&human_owner().await, id, HelperAction::Update, &consent)
-            .await;
-        assert!(matches!(refused, Err(ProjectKitError::Conflict(_))), "{id}");
+        for scope in [Scope::User, Scope::Everyone] {
+            let consent = helper_app(id).unwrap().consent(HelperAction::Update, scope);
+            let refused = svc
+                .begin(&human_owner().await, id, HelperAction::Update, &consent)
+                .await;
+            assert!(matches!(refused, Err(ProjectKitError::Conflict(_))), "{id}");
+        }
         assert!(pc.installs().is_empty());
+    }
+}
+
+const GIT_FOR_ALL: (&str, &str, &str) = (
+    "git",
+    "C:/Program Files/Git/cmd/git.exe",
+    "git version 2.55.0.windows.1",
+);
+const GIT_PUBLISHED: &str = "Found Git\nVersion\n-------\n2.56.1.2\n";
+
+#[tokio::test]
+async fn a_program_installed_for_everyone_is_updated_and_windows_asks() {
+    let pc = Pc::known(
+        &[WINGET, GIT_FOR_ALL],
+        Winget::Updates("git", "git version 2.56.1.windows.2"),
+        GIT_PUBLISHED,
+        Some("machine"),
+    );
+    let svc = HelperService::new(pc.clone());
+    svc.check_updates().await;
+    let view = svc.view("git").await.unwrap();
+    assert_eq!(
+        view.installed.unwrap().update_route,
+        UpdateRoute::HereAskingWindows
+    );
+    let o = view.offer.unwrap();
+    assert_eq!((o.action, o.scope), (HelperAction::Update, Scope::Everyone));
+
+    // Agreeing to the update of a user's own copy is not agreeing to this.
+    let other = helper_app("git")
+        .unwrap()
+        .consent(HelperAction::Update, Scope::User);
+    let refused = svc
+        .begin(&human_owner().await, "git", HelperAction::Update, &other)
+        .await;
+    assert!(matches!(refused, Err(ProjectKitError::Conflict(_))));
+
+    assert_eq!(svc.updating(), None);
+    let pending = click(&svc, "git").await;
+    assert_eq!(svc.updating(), Some("Git"));
+    let done = svc.run(pending).await;
+    assert_eq!(svc.updating(), None);
+    assert_eq!(done.state, HelperJobState::Done, "{done:?}");
+    assert_eq!(done.version.as_deref(), Some("2.56.1.2"));
+    assert_eq!(done.scope, Scope::Everyone);
+    assert_eq!(
+        pc.installs(),
+        [
+            "upgrade --id Git.Git -e --source winget --scope machine --disable-interactivity \
+          --accept-package-agreements --accept-source-agreements"
+        ]
+    );
+}
+
+#[tokio::test]
+async fn no_to_windows_is_a_cancelled_update_and_can_be_tried_again() {
+    // winget's own code for it, and Windows' 1223 as winget passes it on.
+    for code in [0x8A15_010C, 0x8007_04C7] {
+        let svc = HelperService::new(Pc::known(
+            &[WINGET, GIT_FOR_ALL],
+            Winget::Exits(code),
+            GIT_PUBLISHED,
+            Some("machine"),
+        ));
+        svc.check_updates().await;
+        let done = svc.run(click(&svc, "git").await).await;
+        assert_eq!(done.state, HelperJobState::Cancelled);
+        assert_eq!(done.failure, Some(HelperFailure::DeclinedInInstaller));
+        assert_eq!(done.version, None);
+        let view = svc.view("git").await.unwrap();
+        assert_eq!(view.installed.unwrap().version.as_deref(), Some("2.55.0"));
+        assert!(view.offer.is_some(), "the button is back");
     }
 }
 
@@ -284,6 +409,7 @@ async fn winget_failures_are_named() {
     for (code, why) in [
         (0x8A15_0011, HelperFailure::ChecksumMismatch),
         (0x8A15_0101, HelperFailure::InUse),
+        (0x8A15_0102, HelperFailure::AnotherInstall),
         (0x8A15_010C, HelperFailure::DeclinedInInstaller),
         (1, HelperFailure::Other),
     ] {
