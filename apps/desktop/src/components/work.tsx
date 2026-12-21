@@ -25,6 +25,8 @@ import { Link } from "react-router";
 import type { AgentStatus, EmploymentStatus, Priority, RiskLevel, RunSummary, TaskStatus } from "@/lib/api";
 import { useCurrentCompany } from "@/lib/company";
 import { formatRelative, formatTokens } from "@/lib/format";
+import { modelName } from "@/lib/modelName";
+import { useModels } from "@/lib/queries";
 import { AGENT_STATUS, EMPLOYMENT, PRIORITY, RISK, TASK_STATUS } from "@/lib/work";
 import { CompanyAvatar, EmployeeAvatar, UnknownAvatar } from "./avatar";
 import { Badge, Button, EmptyState, ErrorState, Skeleton, Status, cx } from "./ui";
@@ -153,6 +155,7 @@ export function CompanyGate({ children }: { children: (companyId: string, compan
 
 /** One run as a row: who, on what, in which state, with which model. */
 export function RunRow({ run, onStop, stopping }: { run: RunSummary; onStop?: (run: RunSummary) => void; stopping?: boolean }) {
+  const models = useModels();
   return (
     <li className="run-row">
       <Avatar id={run.employee_id} name={run.employee_name} />
@@ -177,7 +180,7 @@ export function RunRow({ run, onStop, stopping }: { run: RunSummary; onStop?: (r
       <div className="run-row-facts">
         <AgentStatusMark status={run.status} />
         <span className="faint num">
-          {run.current_model ? <span className="mono">{run.current_model.model_id}</span> : t("ui.modelNotChosen")} · {t("ui.step", { n: run.steps })}
+          {run.current_model ? modelName(models.data, run.current_model.model_id, run.current_model.account_id) : t("ui.modelNotChosen")} · {t("ui.step", { n: run.steps })}
           {run.model_switches > 0 ? ` · ${t("ui.modelSwitches", { count: run.model_switches })}` : ""} · {t("ui.tokens", { n: formatTokens(run.input_tokens + run.output_tokens) })} ·{" "}
           {formatRelative(run.updated_at)}
         </span>

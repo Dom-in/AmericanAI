@@ -144,6 +144,7 @@ export default {
   departmentHead: "Le chef du service",
   model: "Modèle",
   modelSummary: "{name} ({source}), {tier}",
+  modelSummaryPractice: "{name}, {tier}",
   notChosen: "Non choisi",
   approvalTitle: "Approbation",
   tools: "Outils",

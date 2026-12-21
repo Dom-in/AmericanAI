@@ -61,6 +61,7 @@ export default {
   create: "Skapa",
   departmentCreateFailed: "Avdelningen kunde inte skapas",
   allEmployees: "Alla medarbetare",
+  roleAtCompany: "{title} · {role} på {company}",
   employeeLoadFailed: "Medarbetaren kunde inte läsas in",
   stopFailed: "Körningen kunde inte stoppas",
   reinstated: "{name} återinsatt",
