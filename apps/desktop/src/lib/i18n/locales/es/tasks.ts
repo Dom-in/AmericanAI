@@ -119,6 +119,7 @@ export default {
   failed: "fallida",
   resultFailed: "Resultado: fallido",
   result: "Resultado",
+  workReport: "Informe del trabajo",
   runs: "Trabajo hasta ahora",
   nobodyWorked: "Nadie ha trabajado en esto todavía",
   chooseStart: "Elige Empezar el trabajo para que la persona asignada comience.",
