@@ -124,7 +124,8 @@ pub struct HardRefusalView {
 
 /// Actions refused at every autonomy level; no grant can allow them.
 #[tauri::command]
-pub async fn grants_hard_refused(_state: State<'_, AppState>) -> ApiResult<Vec<HardRefusalView>> {
+pub async fn grants_hard_refused(state: State<'_, AppState>) -> ApiResult<Vec<HardRefusalView>> {
+    state.signed_in().await?;
     Ok(HARD_REFUSED
         .iter()
         .map(|r| HardRefusalView {

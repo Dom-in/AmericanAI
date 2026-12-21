@@ -1,5 +1,5 @@
 /** The open conversations, left to right, with the model in use at the far end. */
-import { ArrowLeft, Cpu, PanelLeftOpen, Plus, X } from "lucide-react";
+import { ArrowLeft, AppWindow, Cpu, PanelLeftOpen, Plus, X } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Link } from "react-router";
 import { IconButton, cx } from "@/components/ui";
@@ -66,6 +66,19 @@ export function ChatTabs({ tabs, activeId, onClose, onNew, peopleHidden, onShowP
       </nav>
       <div className="chat-head-end">{children}</div>
     </header>
+  );
+}
+
+/** The agent app an employee answers through. Links to where that is chosen. */
+export function AppInUse({ person, app }: { person: Person; app: string }) {
+  const t = useT();
+  const title = t("chat.answersThrough", { name: person.name });
+  return (
+    <Link to="/external-agents" className="chat-model" title={title}>
+      <AppWindow size={15} aria-hidden />
+      <span className="sr-only">{title}: </span>
+      <span className="truncate">{app}</span>
+    </Link>
   );
 }
 

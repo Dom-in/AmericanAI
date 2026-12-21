@@ -18,6 +18,8 @@
 
 mod checks;
 
+pub use checks::ToolQuestion;
+
 use aai_gateway::{ModelProvider, ProviderError};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};

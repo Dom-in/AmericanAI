@@ -7,10 +7,13 @@ import { Disclosure } from "@/components/Disclosure";
 import { Avatar, CompanyGate, CompanyPicker } from "@/components/work";
 import { Button, EmptyState, ErrorState, Field, Page, Panel, Segmented, Skeleton, StatusDot } from "@/components/ui";
 import { api, type Department, type OrgView, type RoleKind } from "@/lib/api";
+import { hireApi } from "@/lib/api-jobs";
 import { queryKeys } from "@/lib/events";
 import { useOrgView } from "@/lib/queries";
 import { toast } from "@/lib/toast";
+import { hireOrg } from "@/features/hire-by-describing/logic";
 import { HireByDescribing } from "@/features/hire-by-describing/HireByDescribing";
+import { SuggestedHiresPanel } from "@/features/hire-from-profile/SuggestedHires";
 import { PeopleList } from "./PeopleList";
 import { TeamMap } from "./TeamMap";
 import { AGENT_STATUS, EMPLOYMENT, ORG_NODE_H, ORG_NODE_W, ROLE_LABEL, layoutOrgChart, orgEdgePath } from "@/lib/work";
@@ -90,10 +93,28 @@ function OrgBody({ companyId, view, hiring, onHiringChange, describing, onDescri
           </EmptyState>
         </div>
       )}
+      {org.data && <SuggestedHires companyId={companyId} org={org.data} />}
       {org.data && org.data.employees.length > 0 && (view === "chart" ? <OrgChartView org={org.data} /> : view === "map" ? <TeamMap org={org.data} /> : <PeopleList org={org.data} includeRetired={includeRetired} onIncludeRetired={setIncludeRetired} />)}
       {hiring && org.data && <HireDialog companyId={companyId} org={org.data} onClose={() => onHiringChange(false)} />}
       {describing && org.data && <HireByDescribing companyId={companyId} org={org.data} onClose={() => onDescribingChange(false)} />}
     </>
+  );
+}
+
+/** Colleagues the employees propose to hire, while there are any. */
+function SuggestedHires({ companyId, org }: { companyId: string; org: OrgView }) {
+  const client = useQueryClient();
+  const team = useMemo(() => hireOrg(companyId, org), [companyId, org]);
+  return (
+    <SuggestedHiresPanel
+      key={companyId}
+      hideEmpty
+      api={hireApi}
+      org={team}
+      onDecided={() => {
+        for (const queryKey of [queryKeys.org, queryKeys.companies]) void client.invalidateQueries({ queryKey });
+      }}
+    />
   );
 }
 

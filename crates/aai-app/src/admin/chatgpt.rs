@@ -96,6 +96,11 @@ impl AppCore {
         id: AccountId,
         allowed: bool,
     ) -> CoreResult<()> {
+        // Employees would then use the owner's own plan while they are away:
+        // the owner's decision. Anyone with the right may switch it off.
+        if allowed {
+            crate::ext_agents::require_owner_of_plan(actor)?;
+        }
         let checks = [(
             Action::AccountManage,
             Resource::Account(Some(id)),

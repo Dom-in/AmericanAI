@@ -200,7 +200,7 @@
 .start-key {
   padding: var(--s4);
 }
-.start-goal {
+.textarea.start-goal {
   min-height: calc(var(--s12) * 2);
   padding: var(--s3) var(--s4);
   border-radius: var(--r-xl);
@@ -333,13 +333,14 @@
 /* The owner's own account: one card with its cost. A key has its own way below, so the card's is left out. */
 .start-account {
   display: grid;
-  gap: var(--s3);
-  padding: var(--s5);
+  gap: var(--s2);
+  padding: var(--s4);
   border: 1px solid var(--border);
   border-radius: var(--r-xl);
   background: var(--bg-surface);
 }
 .start-account .vendor-signin {
+  gap: var(--s2);
   padding: 0;
   border: 0;
 }

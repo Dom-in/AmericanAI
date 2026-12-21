@@ -13,8 +13,13 @@
 //! | Company allowed tools | the standard set; each extra tool is its own change |
 //! | Employee tool permissions | none; each tool is its own change |
 //! | Employee decision authority | `low` |
+//! | Employee whose origin the bundle does not state | no website at all |
+//!
+//! An employee who came from a package stays limited to the websites this
+//! installation's owner granted that package. That is not a setting and cannot
+//! be accepted away.
 
-use crate::model::{COMPANY_KEY, Payload};
+use crate::model::{COMPANY_KEY, EmployeeDef, OriginDef, Payload};
 use aai_core::{ApprovalPolicy, RiskLevel};
 use serde::Serialize;
 use std::collections::BTreeSet;
@@ -67,6 +72,25 @@ pub(crate) const RECRUITMENT_ID: &str = "company.recruitment_requires_approval";
 
 pub(crate) fn authority_id(employee: &str) -> String {
     format!("{employee}.decision_authority")
+}
+
+/// The id of lifting the network block of an employee of unknown origin.
+pub(crate) fn network_id(employee: &str) -> String {
+    format!("{employee}.network")
+}
+
+/// The origin to record for a new employee: `None` when nothing limits them,
+/// `Some(None)` when they are kept off the network.
+pub(crate) fn origin_to_record(
+    e: &EmployeeDef,
+    accepted: impl Fn(&str) -> bool,
+) -> Option<Option<&OriginDef>> {
+    match &e.origin {
+        Some(OriginDef::NoPackage) => None,
+        Some(package) => Some(Some(package)),
+        None if accepted(&network_id(&e.key)) => None,
+        None => Some(None),
+    }
 }
 
 /// Every setting in `p` that is looser than the defaults.
@@ -139,6 +163,16 @@ pub(crate) fn collect(p: &Payload) -> Vec<PermissionChange> {
                 "decides without approval up to risk",
                 format!("{:?}", e.decision_authority).to_lowercase(),
                 "low",
+            );
+        }
+        if e.origin.is_none() {
+            push(
+                network_id(&e.key),
+                &e.key,
+                &e.name,
+                "may use websites although the file does not say if a package limits them",
+                "any website".into(),
+                "no website",
             );
         }
     }

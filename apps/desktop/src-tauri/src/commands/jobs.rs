@@ -9,10 +9,11 @@
 
 use crate::error::ApiResult;
 use crate::state::AppState;
+use aai_app::Readable;
 use aai_app::change_audit::ChangeRecord;
 use aai_app::jobs::{
     DraftRequest, DraftedJob, HireDecision, HireModelOption, HireOutcome, HirePreview, ProfileHire,
-    SuggestedHire,
+    SuggestedHire, ToolCheckRequest, ToolCheckRun,
 };
 use aai_core::id::{CompanyId, DepartmentId, TaskId};
 use aai_jobs::{AnalysisAuthorisation, AnalysisPurpose, JobProfile, JobSpec, PolicyFlag};
@@ -22,12 +23,12 @@ use tauri::State;
 
 #[tauri::command]
 pub async fn job_profiles_list(state: State<'_, AppState>) -> ApiResult<Vec<JobProfile>> {
-    Ok(state.core.jobs.list().await?)
+    Ok(state.signed_in().await?.jobs.list().await?)
 }
 
 #[tauri::command]
 pub async fn job_profile_get(state: State<'_, AppState>, id: String) -> ApiResult<JobProfile> {
-    Ok(state.core.jobs.get(&id).await?)
+    Ok(state.signed_in().await?.jobs.get(&id).await?)
 }
 
 /// What an editor shows while typing: validation problems and what the
@@ -44,7 +45,12 @@ pub async fn job_profile_check(
     spec: JobSpec,
     company_id: CompanyId,
 ) -> ApiResult<ProfileCheck> {
-    let company = state.core.org.get_company(company_id).await?;
+    let company = state
+        .reading(Readable::Company(company_id))
+        .await?
+        .org
+        .get_company(company_id)
+        .await?;
     let facts = aai_jobs::CompanyFacts {
         id: company.id,
         name: company.name,
@@ -171,7 +177,8 @@ pub struct KnownTools {
 }
 
 #[tauri::command]
-pub async fn job_known_tools(_state: State<'_, AppState>) -> ApiResult<KnownTools> {
+pub async fn job_known_tools(state: State<'_, AppState>) -> ApiResult<KnownTools> {
+    state.signed_in().await?;
     Ok(KnownTools {
         grants: aai_jobs::tools::known_tools()
             .into_iter()
@@ -192,6 +199,18 @@ pub async fn job_draft(state: State<'_, AppState>, request: DraftRequest) -> Api
     Ok(state.core.job_draft(&actor, &request).await?)
 }
 
+/// "Check it now": one small real request, only on the owner's click, to see
+/// whether a model can use tools (aai-app checks access and limits, and
+/// audits it).
+#[tauri::command]
+pub async fn job_check_tools(
+    state: State<'_, AppState>,
+    request: ToolCheckRequest,
+) -> ApiResult<ToolCheckRun> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.check_model_tools(&actor, &request).await?)
+}
+
 /// Every connected model, with whether a hire from the profile may run on it.
 #[tauri::command]
 pub async fn job_hire_models(
@@ -200,7 +219,11 @@ pub async fn job_hire_models(
     company_id: CompanyId,
     _department_id: Option<DepartmentId>,
 ) -> ApiResult<Vec<HireModelOption>> {
-    Ok(state.core.job_hire_models(&profile_id, company_id).await?)
+    Ok(state
+        .reading(Readable::Company(company_id))
+        .await?
+        .job_hire_models(&profile_id, company_id)
+        .await?)
 }
 
 /// The hire proposal and aai-org's decision, without hiring.
@@ -212,7 +235,8 @@ pub async fn job_hire_preview(
     department_id: Option<DepartmentId>,
 ) -> ApiResult<HirePreview> {
     Ok(state
-        .core
+        .reading(Readable::Company(company_id))
+        .await?
         .job_hire_preview(&profile_id, company_id, department_id)
         .await?)
 }
@@ -335,5 +359,9 @@ pub async fn analysis_authorisation_get(
     state: State<'_, AppState>,
     task_id: TaskId,
 ) -> ApiResult<Option<AnalysisAuthorisation>> {
-    Ok(state.core.analysis_authorisation(task_id).await?)
+    Ok(state
+        .reading(Readable::Task(task_id))
+        .await?
+        .analysis_authorisation(task_id)
+        .await?)
 }

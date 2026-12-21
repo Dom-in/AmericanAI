@@ -16,6 +16,8 @@ import {
   managersFor,
   modelChoice,
   modelChoices,
+  checkCostText,
+  notCheckedText,
   orderProfiles,
   outcomeText,
   parseSkills,
@@ -99,6 +101,31 @@ describe("models", () => {
     expect(modelChoice({ ...tiny, vision: false }, { min_tier: "light", needs_vision: true }).selectable).toBe(false);
     expect(modelChoice({ ...tiny, tier: "light" }, REVERSE_ENGINEER.spec).selectable).toBe(false);
     expect(modelChoice({ ...tiny, unrated_choice: false }, QA.spec).selectable).toBe(false);
+  });
+
+  it("offers the tool check only where the backend allows it, and never makes such a model choosable", () => {
+    const tiny = { ...MODELS[2]!, eligible: false, can_check_tools: true, reason: "backend wording" };
+    const unknown = modelChoice(tiny, QA.spec);
+    expect(unknown).toMatchObject({ selectable: false, check: "unknown", reason: "The AI service doesn't say whether it can use tools, and an employee needs that." });
+    const failed = modelChoice({ ...tiny, tools_tested: { passed: false, at: "2026-12-20T12:00:00Z" } }, QA.spec);
+    expect(failed).toMatchObject({ selectable: false, check: "failed" });
+    expect(failed.reason).toContain("This AI can't do this work: tested on ");
+    expect(modelChoice({ ...tiny, can_check_tools: false }, QA.spec)).toMatchObject({ selectable: false, check: null, reason: "backend wording" });
+    // Passed, and still unrated: both are said.
+    const passed = { ...tiny, can_check_tools: false, unrated_choice: true, tools_tested: { passed: true, at: "2026-12-20T12:00:00Z" } };
+    expect(modelChoice(passed, QA.spec)).toMatchObject({ selectable: true, unrated: true, check: null });
+  });
+
+  it("says why a check told nothing, and whether a request was sent", () => {
+    expect(notCheckedText({ status: "not_checked", why: "emergency_stop", detail: null, request_sent: false })).toBe("The emergency stop is on, so the AI was not asked. We still don't know whether it can use tools.");
+    expect(notCheckedText({ status: "not_checked", why: "failed", detail: "timed out", request_sent: true })).toContain("One request was sent and may have cost money.");
+  });
+
+  it("says what a check costs before the click", () => {
+    expect(checkCostText({ kind: "usd", at_most: 0.0021 })).toBe("This asks the AI once and costs at most $0.0021.");
+    expect(checkCostText({ kind: "plan" })).toBe("This uses one request of your plan. No money is charged.");
+    expect(checkCostText({ kind: "free" })).toBe("This asks the AI once. It costs nothing.");
+    for (const unknown of [{ kind: "unknown" } as const, null, undefined]) expect(checkCostText(unknown)).toContain("the cost isn't known");
   });
 
   it("pre-chooses the only connected model, but never a refused one or one of several", () => {

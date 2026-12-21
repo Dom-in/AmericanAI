@@ -43,7 +43,7 @@ impl RecoveryState {
         if let Some(open) = self.restore.get() {
             return Ok(open);
         }
-        let opened = OfflineRestore::open(&self.data_dir, &aai_app::credential_store())?;
+        let opened = OfflineRestore::open(&self.data_dir, aai_app::credential_store())?;
         Ok(self.restore.get_or_init(|| opened))
     }
 }
@@ -70,12 +70,14 @@ pub fn open(
     let config = app.config().clone();
     let window =
         WebviewWindowBuilder::new(app, WINDOW_LABEL, WebviewUrl::App("recovery.html".into()));
-    crate::external_links::guard(window, &config)
+    let window = crate::external_links::guard(window, &config)
         .title("AmericanAI")
         .inner_size(760.0, 780.0)
         .min_inner_size(480.0, 480.0)
-        .center()
-        .build()?;
+        .center();
+    #[cfg(feature = "test-profile")]
+    let window = crate::test_profile::mark(window);
+    window.build()?;
     tracing::warn!("opened the recovery window instead of the app");
     Ok(())
 }
@@ -103,7 +105,10 @@ pub fn open_main_window(app: &tauri::App) -> Result<(), Box<dyn std::error::Erro
         .find(|w| w.label == MAIN_LABEL)
         .ok_or("tauri.conf.json does not describe the main window")?;
     let window = WebviewWindowBuilder::from_config(app.handle(), config)?;
-    crate::external_links::guard(window, app.config()).build()?;
+    let window = crate::external_links::guard(window, app.config());
+    #[cfg(feature = "test-profile")]
+    let window = crate::test_profile::mark(window);
+    window.build()?;
     Ok(())
 }
 
@@ -135,6 +140,18 @@ pub async fn apply_layout_reset(starts: &Starts, core: &aai_app::AppCore) {
 /// Write the audit entry of a restore made in the recovery window. It stays
 /// due until it has been written.
 pub async fn audit_restore(starts: &Starts, core: &aai_app::AppCore) {
+    if let Some(id) = starts.unaudited_undo() {
+        match core.audit_offline_undo(&id).await {
+            Ok(()) => {
+                if let Err(e) = starts.set_unaudited_undo(None) {
+                    tracing::warn!(error = %e, "the audit entry of the undo could not be marked as written; it is written again at the next start");
+                }
+            }
+            Err(e) => {
+                tracing::error!(error = %e, restore = %id, "the undone restore could not be recorded in the audit trail; it is tried again at the next start");
+            }
+        }
+    }
     let Some(id) = starts.unaudited_restore() else {
         return;
     };

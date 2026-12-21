@@ -3,8 +3,8 @@
 mod common;
 
 use aai_gateway::{
-    ChatRequest, ChatResponse, EventStream, FailureClass, HealthStatus, MockProvider, MockStep,
-    ModelInfo, ModelProvider, ProviderError, ProviderKind, ProviderResult, Support,
+    ChatRequest, ChatResponse, Effort, EventStream, FailureClass, HealthStatus, MockProvider,
+    MockStep, ModelInfo, ModelProvider, ProviderError, ProviderKind, ProviderResult, Support,
 };
 use aai_router::context::is_omission_marker;
 use aai_router::{
@@ -681,4 +681,39 @@ async fn failures_without_a_retry_after_report_none() {
     old.as_object_mut().unwrap().remove("retry_after_ms");
     let back: aai_router::Attempt = serde_json::from_value(old).unwrap();
     assert_eq!(back.retry_after_ms, None);
+}
+
+/// A fallback model gets the nearest thinking level it has, or none.
+#[tokio::test]
+async fn a_fallback_model_gets_the_thinking_level_it_has() {
+    let env = env().await;
+    let model = |id: &str, levels: &[&str]| {
+        let mut info = model_info(id, Some(32_000), Some((0.0, 0.0)), Support::Yes);
+        info.details = serde_json::json!({"effort": {"supported_levels": levels}});
+        MockProvider::with_models(vec![info])
+    };
+    let (a, b, c) = (
+        model("a", &["low", "high", "max"]),
+        model("b", &["low", "medium"]),
+        model("c", &[]),
+    );
+    for (n, p) in [&a, &b, &c].into_iter().enumerate() {
+        env.connect(
+            ProviderKind::Mock,
+            &format!("Account {n}"),
+            n as i64 + 1,
+            Arc::new(p.clone()),
+        )
+        .await;
+    }
+    let mut chat = simple("hello");
+    chat.effort = Some(Effort::Max);
+    let quota = || MockStep::Fail(ProviderError::QuotaExhausted("empty".into()));
+    a.push(quota());
+    b.push(quota());
+    let routed = env.router.chat(&request(chat)).await.unwrap();
+    assert_eq!(routed.model_id, "c");
+    assert_eq!(a.requests()[0].effort, Some(Effort::Max));
+    assert_eq!(b.requests()[0].effort, Some(Effort::Medium));
+    assert_eq!(c.requests()[0].effort, None);
 }

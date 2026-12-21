@@ -294,6 +294,7 @@ async fn a_person_may_choose_an_unrated_model_and_only_knowingly() {
     let w = world().await;
     let mut model = mock_model(&w).await;
     model.model_id = "mock-fast".into();
+    model.provider = "made up".into();
     let models = w.core.job_hire_models(RESEARCHER, w.company).await.unwrap();
     let fast = models.iter().find(|m| m.model_id == "mock-fast").unwrap();
     assert_eq!(fast.tier, aai_staffing::Tier::Unrated);
@@ -348,6 +349,8 @@ async fn a_person_may_choose_an_unrated_model_and_only_knowingly() {
         Some(employee_id.to_string().as_str())
     );
     assert_eq!(audit[0].details["model"]["model_id"], "mock-fast");
+    // The provider that is connected, not the name the request gave it.
+    assert_eq!(audit[0].details["model"]["provider"], "mock");
 }
 
 /// Accepting "not rated" opens nothing else: a model rated too low, or one
@@ -382,4 +385,73 @@ async fn accepting_an_unrated_model_does_not_open_a_weak_one() {
         Err(CoreError::Invalid(_))
     ));
     assert!(unrated_choices(&w).await.is_empty());
+}
+
+/// Saying "I know it is not rated" does not help against anything else.
+async fn stays_refused(w: &World, model: HireModelRef, profile_id: &str) {
+    let models = w.core.job_hire_models(profile_id, w.company).await.unwrap();
+    let m = models
+        .iter()
+        .find(|m| m.model_id == model.model_id)
+        .unwrap();
+    assert_eq!(m.tier, aai_staffing::Tier::Unrated);
+    assert!(!m.eligible && !m.unrated_choice && !m.can_check_tools);
+    let hire = ProfileHire {
+        profile_id: profile_id.into(),
+        profile_version: w.core.jobs.get(profile_id).await.unwrap().version,
+        company_id: w.company,
+        department_id: None,
+        manager_id: None,
+        name: None,
+        model,
+        stated_purpose: None,
+        accept_unrated: true,
+    };
+    assert!(matches!(
+        w.core.job_hire_confirm(&w.owner, &hire).await,
+        Err(CoreError::Invalid(_))
+    ));
+    assert!(unrated_choices(w).await.is_empty());
+}
+
+#[tokio::test]
+async fn an_unrated_model_that_is_not_ready_stays_refused() {
+    let w = world().await;
+    let mut model = mock_model(&w).await;
+    model.model_id = "mock-fast".into();
+    let off = aai_gateway::ModelOverrides {
+        disabled: true,
+        ..Default::default()
+    };
+    w.core
+        .gateway
+        .set_model_overrides(model.account_id, "mock-fast", &off)
+        .await
+        .unwrap();
+    stays_refused(&w, model, RESEARCHER).await;
+}
+
+#[tokio::test]
+async fn an_unrated_model_without_needed_image_support_stays_refused() {
+    let w = world().await;
+    let mut model = mock_model(&w).await;
+    model.model_id = "mock-fast".into();
+    let blind = aai_gateway::ModelOverrides {
+        capabilities: Some(aai_gateway::Capabilities {
+            tools: aai_gateway::Support::Yes,
+            vision: aai_gateway::Support::No,
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    w.core
+        .gateway
+        .set_model_overrides(model.account_id, "mock-fast", &blind)
+        .await
+        .unwrap();
+    let mut spec = w.core.jobs.get(RESEARCHER).await.unwrap().spec;
+    spec.title = "Photo researcher".into();
+    spec.needs_vision = true;
+    let job = w.core.jobs.create(&w.owner, spec).await.unwrap();
+    stays_refused(&w, model, &job.id).await;
 }

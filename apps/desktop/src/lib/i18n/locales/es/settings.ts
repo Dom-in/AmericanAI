@@ -70,4 +70,12 @@ export default {
   turnOff: "Desactivar",
   currentPassphrase: "Frase de contraseña actual",
   sectionsLabel: "Secciones de ajustes",
+  "accentName.orange": "Naranja",
+  "accentName.clay": "Arcilla",
+  "accentName.cobalt": "Cobalto",
+  "accentName.teal": "Verde azulado",
+  "accentName.green": "Verde",
+  "accentName.amber": "Ámbar",
+  "accentName.violet": "Violeta",
+  "accentName.rose": "Rosa",
 };

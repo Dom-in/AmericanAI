@@ -15,7 +15,7 @@ export default {
   releaseStop: "Liberar parada",
   releaseStopTitle: "Liberar a parada de emergência?",
   releaseStopBody: "Solicitações a modelos e ferramentas serão permitidas novamente. Respostas interrompidas não são reiniciadas; você pode gerá-las de novo na conversa. Trabalho pausado continua pausado: retome-o com Continuar trabalho na página da tarefa ou com Iniciar no mapa da equipe.",
-  auditAttention: "A trilha de auditoria de segurança precisa de atenção.",
+  auditAttention: "O registro de segurança precisa de atenção.",
   andMore: "(e mais {count})",
   openAuditLog: "Abrir o log de auditoria",
   sectionActions: "Ações",

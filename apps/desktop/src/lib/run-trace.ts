@@ -136,8 +136,12 @@ export interface CliTotals {
   ownEstimate: number | null;
 }
 
-/** A sum that is only known while every part is. */
-const addAll = (sum: number | null, part: number | null) => (sum === null || part === null ? null : sum + part);
+/** A sum that is only known while every part is, and never Infinity. */
+const addAll = (sum: number | null, part: number | null) => {
+  if (sum === null || part === null) return null;
+  const total = sum + part;
+  return Number.isFinite(total) ? total : null;
+};
 
 /** What external CLI launches reported, summed. Only reported values add. */
 export function cliTotals(launches: readonly CliLaunchUsage[]): CliTotals {

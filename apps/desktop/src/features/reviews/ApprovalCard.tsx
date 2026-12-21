@@ -3,8 +3,10 @@ import { useRef, useState, type KeyboardEvent } from "react";
 import { Link } from "react-router";
 import { Avatar, RiskMark } from "@/components/work";
 import { Button, ErrorState } from "@/components/ui";
+import { rich } from "@/components/RichText";
 import { api, type ApprovalOutcome, type ApprovalView } from "@/lib/api";
 import { reviewInboxApi } from "@/lib/api-review-inbox";
+import { askText } from "@/lib/ask";
 import { queryKeys } from "@/lib/events";
 import { focusProgrammatically } from "@/lib/focusReturn";
 import { toast } from "@/lib/toast";
@@ -16,6 +18,7 @@ import { withTexts } from "@/features/draft-cards/logic";
 import { useDraftCard } from "@/features/draft-cards/useDraftCard";
 import { draftCardsApi } from "@/lib/api-draft-cards";
 import { WaitingSince } from "@/features/stale-approvals/WaitingSince";
+import { taskTitle } from "@/lib/backendText";
 
 function reportOutcome(outcome: ApprovalOutcome, approved: boolean) {
   const continued = outcome.resumed ? tt("reviews.continuing") : tt("reviews.notContinued", { reason: outcome.not_resumed_reason ?? tt("reviews.noReason") });
@@ -24,8 +27,8 @@ function reportOutcome(outcome: ApprovalOutcome, approved: boolean) {
     return;
   }
   const result = outcome.result;
-  if (result && result.status !== "success") toast("error", tt("reviews.allowedFailed", { tool: outcome.request.tool }), `${result.error?.message ?? result.content} ${continued}`);
-  else toast("success", tt("reviews.allowedRan", { tool: outcome.request.tool }), continued);
+  if (result && result.status !== "success") toast("error", tt("reviews.allowedFailed"), `${result.error?.message ?? result.content} ${continued}`);
+  else toast("success", tt("reviews.allowedRan"), continued);
 }
 
 /**
@@ -98,14 +101,15 @@ export function ApprovalCard({ view, fingerprint, onStep }: { view: ApprovalView
         <Avatar id={r.employee_id ?? undefined} name={view.employee_name ?? "?"} />
         <div className="approval-who-text">
           <strong>
-            {view.employee_name ? (
-              <Link to={`/employees/${r.employee_id}`} className="strong-link">
-                {view.employee_name}
-              </Link>
-            ) : (
-              tt("reviews.unknownEmployee")
-            )}{" "}
-            <span className="muted">{tt("reviews.wantsToUse")}</span> <span className="mono">{r.tool}</span>
+            {rich(askText(r.tool), {
+              name: view.employee_name ? (
+                <Link to={`/employees/${r.employee_id}`} className="strong-link">
+                  {view.employee_name}
+                </Link>
+              ) : (
+                tt("reviews.unknownEmployee")
+              ),
+            })}
           </strong>
           <small className="muted">
             {[view.employee_title, view.company_name].filter(Boolean).join(" · ")}
@@ -113,7 +117,7 @@ export function ApprovalCard({ view, fingerprint, onStep }: { view: ApprovalView
               <>
                 {` · ${tt("reviews.for")} `}
                 <Link to={`/tasks/${r.task_id}`} className="link-btn">
-                  {view.task_title ?? tt("reviews.aTask")}
+                  {taskTitle(view.task_title) ?? tt("reviews.aTask")}
                 </Link>
               </>
             )}
@@ -132,6 +136,9 @@ export function ApprovalCard({ view, fingerprint, onStep }: { view: ApprovalView
           <span className="faint">{r.effect === "read" ? tt("reviews.effectRead") : r.effect === "write" ? tt("reviews.effectWrite") : tt("reviews.effectNetwork")}</span>
         </div>
         <pre className="code-plain selectable">{prettyArguments(withTexts(r.arguments, draft.changed))}</pre>
+        <div className="approval-cwd">
+          <span className="faint">{tt("reviews.technicalName")}</span> <span className="mono selectable">{r.tool}</span>
+        </div>
         <div className="approval-cwd">
           <span className="faint">{tt("reviews.workingFolder")}</span> <span className="mono selectable">{r.workspace_root || tt("reviews.noneLower")}</span>
         </div>

@@ -78,6 +78,7 @@ impl World {
             instructions: "You are Ada.".into(),
             prompt: prompt.into(),
             model: None,
+            max_output_tokens: None,
             cancel: CancellationToken::new(),
         }
     }

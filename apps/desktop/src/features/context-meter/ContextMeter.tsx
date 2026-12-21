@@ -4,8 +4,6 @@
  * Self-contained: give it a run, or an employee (then it follows the work
  * under way and shows nothing when there is none).
  *
- *   <ContextMeter target={{ employee: id }} />
- *
  * `bare` leaves out the panel around it, for a place that has its own frame.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";

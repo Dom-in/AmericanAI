@@ -11,7 +11,7 @@ use crate::env::{build_env, process_env};
 use crate::error::{ExtAgentError, ExtResult};
 use crate::launch::{LaunchPlan, StdinSource, launch_watched};
 use crate::paths::{PromptFile, Worktree, ensure_outside_worktree, locate_cli};
-use crate::policy::{LaunchContext, LaunchDecision, LaunchGate, check_launch};
+use crate::policy::{LaunchContext, LaunchDecision, LaunchGate, SpendCheck, check_launch};
 pub use crate::report::{ExternalRunReport, Handover};
 use crate::report::{STDERR_KEEP, build_report, limit_watch};
 use crate::spec::{ExternalAgentSpec, OutputFormat, PromptDelivery, RunStyle};
@@ -35,6 +35,9 @@ pub struct RunRequest {
     /// The whole task: objective, acceptance checks, constraints.
     pub prompt: String,
     pub model: Option<String>,
+    /// How hard the CLI's model should think; passed on only where the
+    /// vendor documents a flag (see [`crate::effort`]).
+    pub effort: Option<aai_core::effort::Effort>,
     /// Branch point (e.g. `origin/dev`). Required for CLIs that load
     /// repository config: a launch is refused when the branch or the
     /// working tree changed `.claude/`, `.mcp.json`, `.gemini/`, ...
@@ -58,6 +61,18 @@ pub enum RunOutcome {
     },
     /// The login or key is at its concurrent-run cap. Not queued here.
     Busy {
+        reason: String,
+    },
+    /// A spending limit stops it; nothing was started. Waits for
+    /// `resumes_at` when the limit said when.
+    OverBudget {
+        reason: String,
+        resumes_at: Option<chrono::DateTime<chrono::Utc>>,
+        unchecked: bool,
+    },
+    /// A token limit applies and the CLI has no documented way to keep a
+    /// run under one; nothing was started.
+    NoRunLimit {
         reason: String,
     },
 }
@@ -128,6 +143,34 @@ impl ExternalAgentRunner {
                 ),
             });
         }
+        // The spending limits first: nothing is asked of the owner for a
+        // run that could not start anyway.
+        match self
+            .gate
+            .spending(
+                req.context.company,
+                req.context.employee,
+                &req.context.launch_ref,
+                crate::policy::run_token_ceiling(spec),
+            )
+            .await?
+        {
+            SpendCheck::Allowed => {}
+            SpendCheck::OverBudget {
+                reason,
+                resumes_at,
+                unchecked,
+            } => {
+                return Ok(RunOutcome::OverBudget {
+                    reason,
+                    resumes_at,
+                    unchecked,
+                });
+            }
+            SpendCheck::NoRunLimit { reason } => {
+                return Ok(RunOutcome::NoRunLimit { reason });
+            }
+        }
         let consume =
             match check_launch(self.gate.as_ref(), &self.store, &stored, &req.context).await? {
                 LaunchDecision::Allowed { consume } => consume,
@@ -149,12 +192,14 @@ impl ExternalAgentRunner {
         {
             return Ok(RunOutcome::Denied { reason });
         }
-        let (plan, _prompt_guard, key) = self.prepare(spec, &req)?;
+        let (effort_args, effort_note) = crate::effort::args(spec, req.effort);
+        let (mut plan, _prompt_guard, key) = self.prepare(spec, &req)?;
+        plan.args.extend(effort_args);
         let cli_version = detect(spec).await.version;
         if let Some(id) = consume {
             self.store.consume(&id).await?;
         }
-        let (out, warnings) = if spec.output_format == OutputFormat::AgentClientProtocol {
+        let (out, mut warnings) = if spec.output_format == OutputFormat::AgentClientProtocol {
             acp::run(acp::AcpRun {
                 plan: &plan,
                 prompt: &req.prompt,
@@ -167,6 +212,7 @@ impl ExternalAgentRunner {
             let out = launch_watched(&plan, &req.cancel, limit_watch(spec)).await?;
             (out, Vec::new())
         };
+        warnings.extend(effort_note);
         let report = build_report(
             spec,
             &req.worktree,

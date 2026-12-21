@@ -3,6 +3,7 @@
 
 use crate::error::ApiResult;
 use crate::state::AppState;
+use aai_app::Readable;
 use aai_app::resources::FallbackEntry;
 use aai_app::resources::{ResourcesOverview, RoutingPreview, SampleTask};
 use tauri::State;
@@ -13,7 +14,11 @@ pub async fn resources_overview(
     state: State<'_, AppState>,
     utc_offset_minutes: i32,
 ) -> ApiResult<ResourcesOverview> {
-    Ok(state.core.resources_overview(utc_offset_minutes).await?)
+    Ok(state
+        .reading(Readable::EveryCompany)
+        .await?
+        .resources_overview(utc_offset_minutes)
+        .await?)
 }
 
 /// Save the default fallback order (most preferred first; empty clears it).
@@ -33,5 +38,9 @@ pub async fn routing_preview(
     order: Vec<FallbackEntry>,
     sample: SampleTask,
 ) -> ApiResult<RoutingPreview> {
-    Ok(state.core.routing_preview(order, sample).await?)
+    Ok(state
+        .signed_in()
+        .await?
+        .routing_preview(order, sample)
+        .await?)
 }

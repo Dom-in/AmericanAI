@@ -25,18 +25,18 @@ pub use context::{ContextBudget, build_request, trailing_progress};
 pub use engine::{
     CALL_CANCELLED, CompactionReach, DeliveredNote, Engine, EngineConfig, LoopGuardConfig,
     LoopGuardState, REWOUND_STATUS, RewindTo, RunContext, RunControl, RunReport, StartRun,
-    owner_note_text, rewind_notice,
+    note_message_text, owner_note_text, rewind_notice,
 };
 pub use handover::{HandoverReason, HandoverReport};
 pub use model::{FailureKind, ModelClient, ModelFailure, ModelNeeds, ModelRef};
 pub use shaper::{CompactionOffer, NoShaping, RequestShaper};
 pub use state::{
-    AgentIdentity, AwaitedApproval, CompactionMark, ProgressNotes, Run, RunState, StopCause,
+    AgentIdentity, AwaitedApproval, CompactionMark, CutOff, ProgressNotes, Run, RunState, StopCause,
 };
 pub use status::AgentStatus;
 pub use store::{
     ArchivedMessage, ExecutionStatus, MAX_NOTE_CHARS, NewNote, NoteChannel, NoteStatus, OwnerNote,
-    Rewind, RewindArchive, RewindPlan, RunStore, ToolExecution,
+    Rewind, RewindArchive, RewindPlan, RunStore, ToolExecution, add_note_in,
 };
 pub use tools::{
     ApprovalResolution, NoTools, QUESTION_HOLD_PREFIX, ToolEffect, ToolExecutor, ToolOutput,

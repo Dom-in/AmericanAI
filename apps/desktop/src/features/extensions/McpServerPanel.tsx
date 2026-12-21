@@ -73,6 +73,11 @@ export function McpServerPanel({ view, onApprove }: { view: McpServerView; onApp
             </select>{" "}
             <span className="muted">{TRUST[s.trust].help}</span>
           </dd>
+          <dt>{t("extensions.online")}</dt>
+          <dd>
+            <Switch label={t("extensions.thisPcOnly")} checked={s.this_pc_only} disabled={act.isPending} onChange={(on) => act.mutate({ run: () => extensionsApi.mcpUpdate(s.id, null, null, on), done: t(on ? "extensions.thisPcOnlySet" : "extensions.thisPcOnlyCleared", { name: s.name }), failed: t("extensions.serverNotChanged") })} />{" "}
+            <span className="muted">{t("extensions.thisPcOnlyHelp")}</span>
+          </dd>
           {view.launch.required && (
             <>
               <dt>{t("extensions.launch")}</dt>

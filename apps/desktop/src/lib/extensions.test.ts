@@ -5,7 +5,7 @@ import { SEVERITY, TOOL_APPROVAL, TRUST, formatBytes, grantFrom, nextStep, permi
 
 function view(over: Partial<McpServerView> = {}): McpServerView {
   return {
-    server: { id: "s", name: "Issues", slug: "issues", transport: { type: "http" }, enabled: true, trust: "untrusted", created_at: "", last_connected_at: null, last_error: null, last_error_at: null },
+    server: { id: "s", name: "Issues", slug: "issues", transport: { type: "http" }, enabled: true, trust: "untrusted", this_pc_only: false, created_at: "", last_connected_at: null, last_error: null, last_error_at: null },
     target: "https://example.test/mcp",
     launch: { required: false, approved: true, spec_hash: null, command: null, working_dir: null, env_names: [], approved_by: null, approved_at: null },
     workforce: { tool_list_hash: "h", approval: null, state: "not_approved", blockers: [], tools: [], launch_approved: true, remote: true },

@@ -1,0 +1,179 @@
+/**
+ * Text the backend writes in English, shown in the chosen language.
+ *
+ * Most reasons, titles and error lines the app stores (why a task waits, why a run stopped, the
+ * name of a task the app made itself) are English sentences kept in the database. The sentences
+ * below are fixed: their wording is the code. Each one is matched here and replaced by a
+ * translated `backend.*` message; the English stays available as the detail behind "Details".
+ * Text that matches nothing (written by a person or an AI model, or new) is shown as it is.
+ *
+ * When the backend sends a code for one of these, read the code instead and drop the pattern.
+ */
+import type { AppEvent } from "./api";
+import { t } from "@/lib/i18n";
+
+export interface BackendText {
+  /** What to show: translated when the text was recognised, otherwise the text itself. */
+  text: string;
+  /** The original English when `text` is a translation of it and says less; otherwise null. */
+  detail: string | null;
+  /** The `backend.*` key used, or null when the text was not recognised. */
+  key: string | null;
+}
+
+type Rule = [RegExp, (m: RegExpExecArray) => { key: string; params?: Record<string, string>; detail: boolean }];
+
+/** Prefixes the backend's error types put before the message. */
+const PREFIX = /^(?:invalid input|conflict|permission denied|provider error|internal error|routing failed): /i;
+
+const RULES: Rule[] = [
+  // aai-router fallback/plan.rs OptionsExhausted / NoEligibleOption
+  [/^all options exhausted: no models are registered/, () => ({ key: "router.noModels", detail: false })],
+  [/^all options exhausted\b/, () => ({ key: "router.exhausted", detail: true })],
+  [/^no eligible option, waiting for the owner\b/, () => ({ key: "router.notAllowed", detail: true })],
+  // aai-workforce dispatch.rs: why a task waits or stopped
+  [/^Waiting for a person to approve `([^`]+)`$/, (m) => ({ key: "wait.approve", params: { what: m[1] ?? "" }, detail: false })],
+  [/^Waiting for a person to approve an action$/, () => ({ key: "wait.approveAction", detail: false })],
+  [/^waiting for your answer$/, () => ({ key: "wait.answer", detail: false })],
+  [/^the agent run failed$/, () => ({ key: "run.failed", detail: false })],
+  [/^the agent reported a blocker$/, () => ({ key: "run.blocker", detail: false })],
+  [/^Paused: \S/, () => ({ key: "wait.paused", detail: true })],
+  // aai-app team_chat/replies.rs: why an answer stopped or waits, and a reply that never began
+  [/^The reply did not start$/, () => ({ key: "reply.notStarted", detail: false })],
+  [/^the run failed$/, () => ({ key: "run.failed", detail: false })],
+  [/^paused$/, () => ({ key: "reply.paused", detail: false })],
+  [/^an action waits for your decision$/, () => ({ key: "wait.approveAction", detail: false })],
+  [/^blocked; it needs your help$/, () => ({ key: "reply.blocked", detail: false })],
+  [/^no model is available$/, () => ({ key: "wait.model", detail: false })],
+  [/^interrupted$/, () => ({ key: "reply.interrupted", detail: false })],
+  // src-tauri commands/system.rs, lifecycle/mod.rs: how the emergency stop was turned on
+  // (aai-app emergency_stop.rs adds "; recorded late, engaged at <time>" when it was written later)
+  [/^engaged from the desktop app(;.*)?$/s, (m) => ({ key: "stop.fromApp", detail: m[1] !== undefined })],
+  [/^engaged from the tray menu(;.*)?$/s, (m) => ({ key: "stop.fromTray", detail: m[1] !== undefined })],
+  // aai-comms notification/mapping.rs and aai-app emergency_stop.rs
+  [/^Emergency stop activated$/, () => ({ key: "stop.title", detail: false })],
+  [/^Emergency stop engaged: all agent activity halted$/, () => ({ key: "stop.body", detail: false })],
+  [/^Work resumed after emergency stop$/, () => ({ key: "stop.resumed", detail: false })],
+];
+
+/** "Waiting for an available model: <why>" (aai-workforce dispatch.rs). */
+const WAITING_FOR_MODEL = /^Waiting for an available model(?::\s*(.*))?$/s;
+
+function translate(text: string): { key: string; params: Record<string, string>; detail: boolean } | null {
+  const body = text.replace(PREFIX, "");
+  for (const [re, pick] of RULES) {
+    const m = re.exec(body);
+    if (m) {
+      const r = pick(m);
+      return { key: r.key, params: r.params ?? {}, detail: r.detail };
+    }
+  }
+  return null;
+}
+
+/** The text to show for a reason, error line or status the backend wrote. Never throws. */
+export function backendText(raw: string | null | undefined): BackendText {
+  const text = (raw ?? "").trim();
+  if (!text) return { text: "", detail: null, key: null };
+  const waiting = WAITING_FOR_MODEL.exec(text);
+  if (waiting) {
+    const why = (waiting[1] ?? "").trim();
+    const inner = why ? translate(why) : null;
+    if (inner) {
+      return { text: t("backend.wait.modelBecause", { reason: t(`backend.${inner.key}`, inner.params) }), detail: text, key: "wait.modelBecause" };
+    }
+    return { text: t("backend.wait.model"), detail: why ? text : null, key: "wait.model" };
+  }
+  const hit = translate(text);
+  if (!hit) return { text, detail: null, key: null };
+  return { text: t(`backend.${hit.key}`, hit.params), detail: hit.detail ? text : null, key: hit.key };
+}
+
+/** Shorthand: only the text to show. */
+export function backendLine(raw: string | null | undefined): string {
+  return backendText(raw).text;
+}
+
+/** Titles of tasks the app creates itself (aai-app team_chat/replies.rs), by their stored English. */
+const TASK_TITLES: Record<string, string> = {
+  "Answer a message in the chat": "task.chatReply",
+};
+
+/** A task's title in the chosen language when the app wrote it; a person's title as written. */
+export function taskTitle(title: string): string;
+export function taskTitle(title: string | null | undefined): string | null | undefined;
+export function taskTitle(title: string | null | undefined): string | null | undefined {
+  if (!title) return title;
+  const key = TASK_TITLES[title];
+  return key ? t(`backend.${key}`) : title;
+}
+
+// ---- activity events ----------------------------------------------------------------------------
+
+function field(payload: unknown, key: string): string | null {
+  if (typeof payload !== "object" || payload === null) return null;
+  const v = (payload as Record<string, unknown>)[key];
+  return typeof v === "string" && v !== "" ? v : null;
+}
+
+/** A status label from `lib.*Status.<status>.label`, or null when there is none. */
+function statusLabel(ns: "taskStatus" | "agentStatus", status: string | null): string | null {
+  if (!status) return null;
+  const key = `lib.${ns}.${status}.label`;
+  const label = t(key);
+  return label === key ? null : label;
+}
+
+const NOTIFICATION_KINDS = new Set([
+  "task_completed",
+  "milestone_reached",
+  "agent_blocked",
+  "agent_failed",
+  "approval_needed",
+  "usage_limit_reached",
+  "agent_switched_provider",
+  "agent_resumed",
+  "department_behind",
+  "critical_issue",
+  "system_notice",
+]);
+
+/**
+ * An activity event's one-line summary in the chosen language, built from its kind and payload.
+ * Events whose payload lacks what the sentence needs (older rows) keep their stored summary.
+ */
+export function eventText(event: Pick<AppEvent, "kind" | "summary" | "payload">): string {
+  const p = event.payload;
+  switch (event.kind) {
+    case "notification_created": {
+      const kind = field(p, "kind");
+      if (kind && NOTIFICATION_KINDS.has(kind)) {
+        return t(field(p, "severity") === "critical" ? "backend.event.notificationUrgent" : "backend.event.notification", { kind: t(`backend.notificationKind.${kind}`) });
+      }
+      break;
+    }
+    case "task_status_changed": {
+      const title = field(p, "title");
+      const from = statusLabel("taskStatus", field(p, "from"));
+      const to = statusLabel("taskStatus", field(p, "to"));
+      if (title && from && to) return t("backend.event.taskMoved", { title: taskTitle(title), from, to });
+      break;
+    }
+    case "task_created": {
+      const title = field(p, "title");
+      if (title) return t("backend.event.taskCreated", { title: taskTitle(title) });
+      break;
+    }
+    case "agent_status_changed": {
+      const name = field(p, "name");
+      const status = statusLabel("agentStatus", field(p, "status"));
+      if (name && status) return t("backend.event.agentStatus", { name, status });
+      break;
+    }
+    case "emergency_stop":
+      return t("backend.event.stop");
+    case "emergency_resume":
+      return t("backend.stop.resumed");
+  }
+  return event.summary;
+}

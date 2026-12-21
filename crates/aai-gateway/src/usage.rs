@@ -1,6 +1,7 @@
 //! Usage records. Every model request the gateway makes is recorded here; all
 //! usage and cost analytics derive from these rows (never from estimates).
 
+use crate::effort::{Effort, EffortUse};
 use aai_core::id::{AccountId, EmployeeId, RunId, TaskId};
 use aai_storage::{StorageError, ts};
 use chrono::{DateTime, Utc};
@@ -19,6 +20,12 @@ pub struct CallContext {
     /// The step number (1-based) the request was made for.
     #[serde(default)]
     pub run_step: Option<u32>,
+    /// Who clicked, when a person did: `Some(true)` the owner, `Some(false)`
+    /// another signed-in person (an admin, a member, a paired device).
+    /// `None`: nobody clicked; the app or an employee asked. A personal plan
+    /// (a ChatGPT plan) answers a person only when it is the owner.
+    #[serde(default)]
+    pub by_owner: Option<bool>,
 }
 
 #[derive(Debug, Clone)]
@@ -98,6 +105,32 @@ impl UsageRepo {
         .bind(r.cache_write_tokens.map(i64::from))
         .bind(r.ctx.run_id.map(|id| id.to_string()))
         .bind(r.ctx.run_step.map(i64::from))
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
+    /// Keep which thinking level a call asked for and which one `model` was
+    /// sent (aai-storage migration 0106).
+    pub async fn record_effort(
+        &self,
+        account: AccountId,
+        model: &str,
+        ctx: &CallContext,
+        effort: EffortUse,
+    ) -> Result<(), StorageError> {
+        sqlx::query(
+            "INSERT INTO model_call_effort (id, at, account_id, model_id, employee_id, task_id, asked, used)
+             VALUES (?,?,?,?,?,?,?,?)",
+        )
+        .bind(uuid_v7())
+        .bind(ts(aai_core::now()))
+        .bind(account.to_string())
+        .bind(model)
+        .bind(ctx.employee_id.map(|e| e.to_string()))
+        .bind(ctx.task_id.map(|t| t.to_string()))
+        .bind(effort.asked.as_str())
+        .bind(effort.used.map(Effort::as_str))
         .execute(&self.pool)
         .await?;
         Ok(())

@@ -23,7 +23,7 @@ export function ExtensionGrantsPanel({ companyId, employeeId, name }: { companyI
     onSuccess: (_r, { g, on }) => {
       void client.invalidateQueries({ queryKey: queryKeys.extensions });
       void client.invalidateQueries({ queryKey: queryKeys.org });
-      toast("success", on ? t("extensions.grantedToast", { label: labelOf(g), name }) : t("extensions.withdrawnToast", { label: labelOf(g), name }));
+      toast("success", on ? t("extensions.grantedToast", { label: labelOf(g), name }) : t("extensions.withdrawnToast", { label: labelOf(g), name }), !on && g.kind === "agent_apps" ? t("extensions.withdrawnApps") : undefined);
     },
     onError: (err) => toast("error", t("extensions.grantFailed"), err.message),
   });

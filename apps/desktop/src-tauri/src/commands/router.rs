@@ -3,6 +3,7 @@
 
 use crate::error::ApiResult;
 use crate::state::AppState;
+use aai_app::Readable;
 use aai_app::change_audit::ChangeRecord;
 use aai_core::id::EmployeeId;
 use aai_router::fallback::{Breaker, FallbackChain, FallbackState};
@@ -13,17 +14,27 @@ pub async fn router_fallback_status(
     state: State<'_, AppState>,
     employee_id: EmployeeId,
 ) -> ApiResult<Option<FallbackState>> {
-    Ok(state.core.router.fallback_status(employee_id).await?)
+    Ok(state
+        .reading(Readable::Employee(employee_id))
+        .await?
+        .router
+        .fallback_status(employee_id)
+        .await?)
 }
 
 #[tauri::command]
 pub async fn router_breakers(state: State<'_, AppState>) -> ApiResult<Vec<Breaker>> {
-    Ok(state.core.router.breakers().await?)
+    Ok(state.signed_in().await?.router.breakers().await?)
 }
 
 #[tauri::command]
 pub async fn router_default_chain_get(state: State<'_, AppState>) -> ApiResult<FallbackChain> {
-    Ok(state.core.router.default_fallback_chain().await?)
+    Ok(state
+        .signed_in()
+        .await?
+        .router
+        .default_fallback_chain()
+        .await?)
 }
 
 /// Replace the default fallback chain, as the signed-in session; audited.

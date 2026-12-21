@@ -27,6 +27,8 @@ pub enum BreakKind {
     MissingStart,
     /// A sealed-segment checkpoint is inconsistent or fails its MAC.
     SegmentInvalid,
+    /// A row holds a value the app never writes there, so it was edited.
+    Unreadable,
 }
 
 /// The first broken link.
@@ -94,6 +96,11 @@ impl AuditLog {
     pub async fn verify_chain(&self) -> SecurityResult<ChainReport> {
         let key = self.key().await?;
         let _guard = self.append.lock().await;
+        self.verify_locked(&key).await
+    }
+
+    /// [`Self::verify_chain`] for a caller that holds the append lock.
+    pub(super) async fn verify_locked(&self, key: &AuditKey) -> SecurityResult<ChainReport> {
         let mut report = ChainReport {
             ok: true,
             entries_checked: 0,
@@ -200,7 +207,17 @@ impl AuditLog {
                     break;
                 }
                 for r in &rows {
-                    let raw = raw_from_row(r);
+                    let raw = match raw_from_row(r) {
+                        Ok(raw) => raw,
+                        Err(e) => {
+                            return fail(
+                                report,
+                                expected_seq,
+                                BreakKind::Unreadable,
+                                format!("the row could not be read: {e}"),
+                            );
+                        }
+                    };
                     if raw.seq != expected_seq {
                         return fail(
                             report,

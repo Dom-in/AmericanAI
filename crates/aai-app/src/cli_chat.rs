@@ -11,7 +11,7 @@
 
 use crate::AppCore;
 use crate::ext_agents::{observed, reported_reset, staffed_on, waiting_for_reset};
-use aai_budget::{Decision, Estimate, Origin};
+use aai_budget::{Decision, Estimate, Metric, Origin};
 use aai_core::id::EmployeeId;
 use aai_core::{CoreError, CoreResult};
 use aai_extagent::chat::{ChatEnd, ChatOutcome, ChatRequest, ChatUsage};
@@ -25,8 +25,13 @@ pub use aai_extagent::chat::TextSink;
 
 /// Newest part of the conversation handed over, in bytes of text.
 const MAX_HISTORY: usize = 200 * 1024;
-/// Output tokens assumed by the budget check; the real figure is in the answer.
-const OUTPUT_ESTIMATE: u64 = 2_000;
+/// The most output tokens an answer may use when a spending limit applies,
+/// passed to the program with its documented option.
+pub const CAPPED_OUTPUT_TOKENS: u32 = 8_192;
+/// Why an answer does not start under a token limit, in the application's
+/// words (the screen has its own: `chat.cause.no_token_count`).
+pub const NO_TOKEN_COUNT: &str = "a token limit applies, and the tokens this answer would read \
+     cannot be counted before it starts, so it does not start under that limit";
 
 /// One earlier message.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -74,6 +79,10 @@ pub enum CliChatEnd {
     },
     /// The same login is doing other work; try again later.
     Busy {
+        reason: String,
+    },
+    /// A token limit applies, and the answer's input cannot be counted.
+    NoTokenCount {
         reason: String,
     },
     /// The company's or the employee's own spending limit.
@@ -207,11 +216,33 @@ impl AppCore {
             req.instructions.as_deref(),
         );
         let prompt = prompt(&req.conversation, &req.message);
-        // No price: a plan is not charged per message, and it is not free
-        // either, so the limit's own rule for unpriced use decides.
+        // The limits that apply: the company's own and this employee's.
+        let caps: Vec<_> = self
+            .budget
+            .caps(company.id)
+            .await
+            .map_err(|e| CoreError::Internal(format!("the budget could not be checked: {e}")))?
+            .into_iter()
+            .filter(|c| c.scope.employee.is_none() || c.scope.employee == Some(employee.id))
+            .collect();
+        // A token limit needs the answer's tokens counted before it starts.
+        // The output can be held to 8,192 with the program's own option, but
+        // the input cannot be counted: the program adds its own text to what
+        // it is given, and how much is not documented. So it does not start.
+        if caps.iter().any(|c| c.limit.metric() == Metric::Tokens) {
+            return stop(CliChatEnd::NoTokenCount {
+                reason: NO_TOKEN_COUNT.into(),
+            });
+        }
+        // Under a money limit the answer is still held to a number of output
+        // tokens with the program's own option (one turn, no tools).
+        let max_output_tokens = (!caps.is_empty()).then_some(CAPPED_OUTPUT_TOKENS);
+        // No price and no token limit: a plan is not charged per message, and
+        // it is not free either, so the money limit's own rule for unpriced
+        // use decides. No token figure is checked against anything.
         let estimate = Estimate {
             cost_micros: None,
-            tokens: (instructions.len() + prompt.len()) as u64 / 4 + OUTPUT_ESTIMATE,
+            tokens: 0,
         };
         if let Decision::Block {
             reason, resumes_at, ..
@@ -238,6 +269,7 @@ impl AppCore {
                     instructions,
                     prompt,
                     model: req.model,
+                    max_output_tokens,
                     cancel: req.cancel,
                 },
                 on_text,
@@ -273,12 +305,9 @@ impl AppCore {
     /// the approvals list. Does nothing when it is already allowed, and does
     /// not reverse an earlier "no".
     pub async fn cli_chat_allow(&self, actor: &Actor, employee: EmployeeId) -> CoreResult<()> {
-        // Before anything is asked for: only a person can allow this.
-        if actor.human().is_none() {
-            return Err(CoreError::PermissionDenied(
-                "only the signed-in owner can allow chat".into(),
-            ));
-        }
+        // Before anything is asked for: the program answers on the owner's
+        // own account and plan, so only the owner can allow it.
+        crate::ext_agents::require_owner(actor)?;
         let e = self.org.get_employee(employee).await?;
         let agent = self.chat_agent(employee).await?;
         match self

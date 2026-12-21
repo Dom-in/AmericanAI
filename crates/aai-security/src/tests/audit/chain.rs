@@ -392,3 +392,101 @@ async fn a_lost_key_or_anchor_is_reported_not_hidden() {
         Err(SecurityError::KeyStore(_))
     ));
 }
+
+#[tokio::test]
+async fn a_value_of_the_wrong_type_is_a_finding_not_a_panic() {
+    let e = env().await;
+    fill(&e, 5).await;
+    e.tamper("UPDATE security_audit SET reason = X'00FF' WHERE seq = 3")
+        .await;
+    let b = e
+        .svc
+        .audit()
+        .verify_chain()
+        .await
+        .unwrap()
+        .first_break
+        .unwrap();
+    assert_eq!((b.seq, b.kind), (3, BreakKind::Unreadable));
+    let read = e.svc.audit().query(&AuditQuery::default()).await;
+    assert!(read.is_err(), "reading the page says so too");
+}
+
+/// The same data opened by a new process.
+fn reopened(e: &Env) -> SecurityService {
+    SecurityService::for_tests(
+        e.db.clone(),
+        e.bus.clone(),
+        e.keys.clone(),
+        Arc::new(e.clock.clone()),
+    )
+}
+
+#[tokio::test]
+async fn a_restored_trail_goes_on_without_an_alert() {
+    for kept in [7, 0] {
+        let e = env().await;
+        fill(&e, 10).await;
+        // What a restore does to the trail: only older rows are there.
+        e.tamper(match kept {
+            0 => "DELETE FROM security_audit",
+            _ => "DELETE FROM security_audit WHERE seq > 7",
+        })
+        .await;
+        let svc = reopened(&e);
+        let rec = svc.audit().record_after_restore(entry(50)).await;
+        let rec = rec.unwrap().expect("accepted");
+        assert_eq!(rec.seq, kept + 1);
+        assert_eq!(rec.details["expected_head_seq"], 10);
+        assert_eq!(rec.details["found_head_seq"], kept);
+        svc.audit().record(entry(51)).await.unwrap();
+        let report = svc.audit().verify_chain().await.unwrap();
+        assert!(report.ok && report.tamper_alerts == 0, "{report:?}");
+        assert_eq!(report.anchor, AnchorStatus::Current);
+
+        // Rows removed after that are noticed as before.
+        e.tamper("DELETE FROM security_audit WHERE seq = (SELECT MAX(seq) FROM security_audit)")
+            .await;
+        let again = svc.audit().record_after_restore(entry(52)).await.unwrap();
+        assert!(again.is_none(), "only as the first entry of a process");
+        svc.audit().record(entry(53)).await.unwrap();
+        let report = svc.audit().verify_chain().await.unwrap();
+        assert_eq!(report.tamper_alerts, 1);
+    }
+}
+
+#[tokio::test]
+async fn a_restore_does_not_excuse_other_damage() {
+    for damage in [
+        "UPDATE security_audit SET reason = 'x' WHERE seq = 3",
+        "UPDATE security_audit SET reason = X'00FF' WHERE seq = 3",
+        "DELETE FROM security_audit WHERE seq = 3",
+    ] {
+        let e = env().await;
+        fill(&e, 10).await;
+        e.tamper("DELETE FROM security_audit WHERE seq > 7").await;
+        e.tamper(damage).await;
+        let svc = reopened(&e);
+        let refused = svc.audit().record_after_restore(entry(50)).await.unwrap();
+        assert!(refused.is_none(), "{damage}");
+        assert_eq!(svc.audit().record(entry(51)).await.unwrap().seq, 9);
+        let alerts = raw_rows_after(&e, 7).await;
+        assert_eq!(alerts[0], TAMPER_ACTION, "{damage}");
+    }
+
+    // An intact trail has nothing to excuse, and nothing is written.
+    let e = env().await;
+    fill(&e, 3).await;
+    let svc = reopened(&e);
+    let nothing = svc.audit().record_after_restore(entry(50)).await.unwrap();
+    assert!(nothing.is_none());
+    assert_eq!(svc.audit().len().await.unwrap(), 3);
+}
+
+async fn raw_rows_after(e: &Env, seq: i64) -> Vec<String> {
+    sqlx::query_scalar("SELECT action FROM security_audit WHERE seq > ? ORDER BY seq")
+        .bind(seq)
+        .fetch_all(e.db.pool())
+        .await
+        .unwrap()
+}

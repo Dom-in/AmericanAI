@@ -4,8 +4,7 @@ mod common;
 
 use aai_backup::{
     ApplyOutcome, BackupError, BackupEventKind, BackupKind, BackupOptions, BackupStatus, Control,
-    Phase, SchemaCompatibility, StageOptions, apply_staged_at_startup, pending_marker_path,
-    remove_previous_state,
+    Phase, SchemaCompatibility, StageOptions, pending_marker_path, remove_previous_state,
 };
 use common::*;
 use std::sync::Arc;
@@ -167,11 +166,7 @@ async fn backup_verify_restore_roundtrip_restores_database_and_files_exactly() {
     drop(events);
     drop(service);
     db.close().await;
-    let ApplyOutcome::Applied(applied) =
-        apply_staged_at_startup(env.db_path(), &common::marker_key())
-            .await
-            .unwrap()
-    else {
+    let ApplyOutcome::Applied(applied) = common::apply_pending(env.db_path()).await.unwrap() else {
         panic!("restore was pending")
     };
     assert_eq!(applied.backup_id, report.backup_id);

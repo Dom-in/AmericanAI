@@ -181,7 +181,15 @@ async fn a_quoted_reply_keeps_the_passage_in_the_quote_and_is_audited() {
     };
     let audit = core.security.audit().query(&found).await.unwrap().entries;
     assert_eq!(audit.len(), 1);
-    assert_eq!(audit[0].details["body"], json!(sent.body));
+    assert_eq!(audit[0].details["message_id"], json!(sent.id));
+    assert_eq!(
+        audit[0].details["text"],
+        json!({ "chars": sent.body.chars().count() })
+    );
+    assert!(
+        audit[0].details.get("body").is_none(),
+        "the audit keeps no chat text"
+    );
     assert_eq!(audit[0].details["quoted_message_id"], json!(asked.id));
 }
 

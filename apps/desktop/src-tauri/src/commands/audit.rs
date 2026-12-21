@@ -4,6 +4,7 @@
 use crate::error::ApiResult;
 use crate::state::AppState;
 use aai_app::AuditIntegrity;
+use aai_security::Action;
 use aai_security::{AuditPage, AuditQuery};
 use tauri::State;
 
@@ -13,14 +14,21 @@ pub async fn audit_list(state: State<'_, AppState>, query: AuditQuery) -> ApiRes
     Ok(state.core.audit_page(&actor, &query).await?)
 }
 
-/// The verification done at startup (or the latest re-check).
+/// The verification done at startup (or the latest re-check). Waits for the
+/// startup one, so the window never takes "still checking" for "no problem".
 #[tauri::command]
 pub async fn audit_integrity(state: State<'_, AppState>) -> ApiResult<Option<AuditIntegrity>> {
-    Ok(state.core.audit_integrity())
+    let core = state.app_action(Action::AuditView).await?;
+    state.startup_audit.finished().await;
+    Ok(core.audit_integrity())
 }
 
 /// Verify the whole chain again now.
 #[tauri::command]
 pub async fn audit_verify(state: State<'_, AppState>) -> ApiResult<AuditIntegrity> {
-    Ok(state.core.verify_audit_trail().await)
+    Ok(state
+        .app_action(Action::AuditView)
+        .await?
+        .verify_audit_trail()
+        .await)
 }

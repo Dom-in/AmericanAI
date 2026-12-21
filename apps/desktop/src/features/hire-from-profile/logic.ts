@@ -4,6 +4,7 @@
  * profile editor's validation (a mirror of `aai_jobs::validate_spec`).
  * No React, no adapter calls.
  */
+import { formatDate, formatUsd } from "@/lib/format";
 import { localizeFields, plural, t, tr } from "@/lib/i18n";
 import {
   KNOWN_TOOLS,
@@ -11,6 +12,7 @@ import {
   RE_TOOLS,
   type AnalysisPurpose,
   type ApprovalPolicy,
+  type CheckCost,
   type EligibleModel,
   type HireOrg,
   type HireOutcome,
@@ -25,6 +27,7 @@ import {
   type StatedPurpose,
   type SuggestedHire,
   type SuggestionSource,
+  type ToolCheckRun,
 } from "./types";
 
 // ---- Labels ---------------------------------------------------------------------
@@ -172,6 +175,8 @@ export interface ModelChoice {
   selectable: boolean;
   /** Selectable although nobody has rated it; `reason` says so. */
   unrated: boolean;
+  /** The person can have its tool use checked: never checked, or checked and failed. */
+  check: "unknown" | "failed" | null;
   reason: string | null;
 }
 
@@ -185,9 +190,14 @@ export interface ModelChoice {
  */
 export function modelChoice(model: EligibleModel, spec: Pick<JobSpec, "min_tier" | "needs_vision">): ModelChoice {
   const visionMissing = spec.needs_vision && !model.vision;
-  if (!model.eligible && model.unrated_choice && model.tier === "unrated" && !visionMissing) return { model, selectable: true, unrated: true, reason: t("hireFromProfile.notRatedYet") };
+  if (!model.eligible && model.unrated_choice && model.tier === "unrated" && !visionMissing) return { model, selectable: true, unrated: true, check: null, reason: t("hireFromProfile.notRatedYet") };
+  if (!model.eligible && model.can_check_tools) {
+    return model.tools_tested
+      ? { model, selectable: false, unrated: false, check: "failed", reason: t("hireFromProfile.toolsFailed", { date: formatDate(model.tools_tested.at) }) }
+      : { model, selectable: false, unrated: false, check: "unknown", reason: t("hireFromProfile.toolsUnknown") };
+  }
   // The backend's refusal is the explanation; the local checks only catch what it let through.
-  if (!model.eligible) return { model, selectable: false, unrated: false, reason: model.reason ?? t("hireFromProfile.notEligible") };
+  if (!model.eligible) return { model, selectable: false, unrated: false, check: null, reason: model.reason ?? t("hireFromProfile.notEligible") };
   const reasons: string[] = [];
   if (!tierAtLeast(model.tier, spec.min_tier)) {
     reasons.push(
@@ -197,7 +207,7 @@ export function modelChoice(model: EligibleModel, spec: Pick<JobSpec, "min_tier"
     );
   }
   if (visionMissing) reasons.push(t("hireFromProfile.needsVision"));
-  return { model, selectable: reasons.length === 0, unrated: false, reason: reasons.length ? reasons.join(" ") : null };
+  return { model, selectable: reasons.length === 0, unrated: false, check: null, reason: reasons.length ? reasons.join(" ") : null };
 }
 
 /** Selectable models first, then by tier (strongest first), then by name. */
@@ -207,8 +217,29 @@ export function modelChoices(models: readonly EligibleModel[], spec: Pick<JobSpe
     .sort((a, b) => Number(b.selectable) - Number(a.selectable) || RANK[b.model.tier] - RANK[a.model.tier] || a.model.display_name.localeCompare(b.model.display_name));
 }
 
-function refOf(m: ModelRef): ModelRef {
+/** A model on its connection, without the rest of the option. */
+export function refOf(m: ModelRef): ModelRef {
   return { provider: m.provider, model_id: m.model_id, account_id: m.account_id };
+}
+
+/** What one tool check costs, said before the click: the backend's estimate, or one request of a plan. */
+export function checkCostText(cost: CheckCost | null | undefined): string {
+  switch (cost?.kind) {
+    case "usd":
+      return t("hireFromProfile.toolsCostUsd", { amount: formatUsd(cost.at_most) });
+    case "plan":
+      return t("hireFromProfile.toolsCostPlan");
+    case "free":
+      return t("hireFromProfile.toolsCostFree");
+    default:
+      return t("hireFromProfile.toolsCostUnknown");
+  }
+}
+
+/** Why a check told us nothing, and whether it may have cost something. */
+export function notCheckedText(run: Extract<ToolCheckRun, { status: "not_checked" }>): string {
+  const why = t(`hireByDescribing.skip.${run.why}`);
+  return [why, ...(run.request_sent ? [t("hireByDescribing.requestSent")] : []), t("hireFromProfile.toolsStillUnknown")].join(" ");
 }
 
 /** One key per model per account, e.g. "anthropic/big@acc-1". */

@@ -2,7 +2,7 @@ export default {
   title: "Planifier avant de travailler",
   when: "Quand un plan doit d’abord être approuvé",
   whenHint: "L’employé peut seulement lire et étudier jusqu’à ce qu’une personne approuve son plan.",
-  "choice.inherit": "Utiliser le réglage général",
+  "choice.inherit": "Comme d'habitude",
   "choice.off": "Jamais",
   "choice.always": "Chaque tâche",
   "choice.large": "Tâches importantes ou critiques",

@@ -1006,6 +1006,9 @@
   cursor: pointer;
   list-style: none;
 }
+.plan-card.is-on-hold > summary {
+  color: var(--text-muted);
+}
 .plan-card > summary::-webkit-details-marker {
   display: none;
 }
@@ -1138,39 +1141,61 @@
   }
 }
 
-/* ---- Messages waiting to be sent ----------------------------------------------------------- */
+/* ---- The owner's messages nobody has read yet ------------------------------------------------ */
 
-.follow-ups {
-  margin-bottom: var(--s2);
-  padding: var(--s2);
-  border: 1px dashed var(--border-strong);
-  border-radius: var(--r-xl);
-}
-.follow-ups-head {
+.queued-line {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--s1h);
-  padding: 0 var(--s2) var(--s1);
-  color: var(--text-faint);
+  justify-content: flex-end;
+  gap: var(--s1) var(--s2);
+  margin: var(--s1) 0 var(--s2);
+  color: var(--text-muted);
   font-size: var(--t-12);
+  text-align: right;
 }
-.follow-ups ul {
-  max-height: 148px;
-  overflow-y: auto;
+.queued-line > svg {
+  flex: none;
 }
-.follow-ups li {
-  display: flex;
-  align-items: center;
-  min-height: var(--h-row);
-  padding-left: var(--s2);
-}
-.follow-up-text {
-  flex: 1;
-  display: grid;
+.queued-status {
   min-width: 0;
 }
-.follow-up-text > .tone-danger {
-  font-size: var(--t-12);
+.queued-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px var(--s1);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--accent-text);
+  font-weight: var(--w-strong);
+}
+@media (hover: hover) and (pointer: fine) {
+  .queued-link:hover {
+    background: var(--bg-hover);
+  }
+}
+.queued-edit {
+  display: grid;
+  gap: var(--s2);
+  width: min(100%, 520px);
+  margin: var(--s1) 0 var(--s2) auto;
+}
+.queued-edit textarea {
+  width: 100%;
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-lg);
+  background: var(--bg-input);
+  color: var(--text);
+  font: inherit;
+  resize: vertical;
+}
+.queued-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--s2);
 }
 
 /* ---- Answers and held messages --------------------------------------------------------------- */
@@ -1191,11 +1216,23 @@
   display: flex;
   gap: var(--s2);
 }
-.delivery-note {
-  margin-top: var(--s1);
-  color: var(--text-faint);
+.reply-line {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin-top: var(--s2);
+  color: var(--text-muted);
   font-size: var(--t-12);
-  text-align: right;
+}
+.reply-line > .chat-dots {
+  padding: 9px 10px;
+  border-radius: var(--r-xl);
+  background: var(--bg-raised);
+}
+.bubble-note {
+  margin-top: var(--s1h);
+  color: var(--text-muted);
+  font-size: var(--t-12);
 }
 .bubble-incomplete {
   margin-top: var(--s2);
@@ -1218,10 +1255,6 @@
 .answer-facts svg {
   flex: none;
   margin-top: 2px;
-}
-.follow-up-quote {
-  color: var(--text-muted);
-  font-size: var(--t-12);
 }
 .conversation-foot .quote-draft {
   margin-bottom: var(--s2);

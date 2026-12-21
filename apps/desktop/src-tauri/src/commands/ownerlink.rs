@@ -2,7 +2,9 @@
 //!
 //! Desk only: none of these can be reached from the phone. Setting up,
 //! pairing, unpairing, resuming and turning off take the signed-in person's
-//! actor; pausing takes none, because stopping must always be possible.
+//! actor; the status and event log need `device.view`, a test message
+//! `device.pair`. Pausing takes none, because stopping must always be
+//! possible.
 
 use crate::desk_phone::PhoneLinkState;
 use crate::error::{ApiError, ApiResult};
@@ -10,6 +12,7 @@ use crate::state::AppState;
 use aai_core::CoreError;
 use aai_ownerlink::store::StoredEvent;
 use aai_ownerlink::{LinkError, OwnerLink, PairingCode, StatusView};
+use aai_security::Action;
 use tauri::State;
 
 /// Most events a details drawer asks for.
@@ -39,7 +42,11 @@ fn link<'a>(state: &'a State<'_, PhoneLinkState>) -> ApiResult<&'a OwnerLink> {
 }
 
 #[tauri::command]
-pub async fn ownerlink_status(phone: State<'_, PhoneLinkState>) -> ApiResult<StatusView> {
+pub async fn ownerlink_status(
+    state: State<'_, AppState>,
+    phone: State<'_, PhoneLinkState>,
+) -> ApiResult<StatusView> {
+    state.app_action(Action::DeviceView).await?;
     link(&phone)?.status().await.map_err(api)
 }
 
@@ -105,7 +112,11 @@ pub async fn ownerlink_resume(
 
 /// Queue a test message to the paired phone.
 #[tauri::command]
-pub async fn ownerlink_test(phone: State<'_, PhoneLinkState>) -> ApiResult<StatusView> {
+pub async fn ownerlink_test(
+    state: State<'_, AppState>,
+    phone: State<'_, PhoneLinkState>,
+) -> ApiResult<StatusView> {
+    state.app_action(Action::DevicePair).await?;
     let l = link(&phone)?;
     l.send_test().await.map_err(api)?;
     l.status().await.map_err(api)
@@ -127,9 +138,11 @@ pub async fn ownerlink_disable(
 /// Recent link events, newest first.
 #[tauri::command]
 pub async fn ownerlink_events(
+    state: State<'_, AppState>,
     phone: State<'_, PhoneLinkState>,
     limit: i64,
 ) -> ApiResult<Vec<StoredEvent>> {
+    state.app_action(Action::DeviceView).await?;
     link(&phone)?
         .events(limit.clamp(1, MAX_EVENTS))
         .await

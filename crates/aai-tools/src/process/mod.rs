@@ -229,13 +229,15 @@ async fn capture<R: AsyncRead + Unpin>(
 }
 
 mod env;
+mod home;
 mod tap;
 
+pub use home::{employee_home, with_employee_home};
 pub use tap::OutputTap;
 
 pub use env::{find_program, is_secret_env_name, scrubbed_env, tool_env};
 #[cfg(test)]
-use env::{find_program_in, scrub_env, with_forced_git_config};
+use env::{find_program_in, scrub_env, with_anonymous_ssh, with_forced_git_config};
 
 #[cfg(windows)]
 #[path = "tree_windows.rs"]

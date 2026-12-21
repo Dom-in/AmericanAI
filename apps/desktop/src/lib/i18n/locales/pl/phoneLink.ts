@@ -9,6 +9,7 @@ export default {
   fingerprint: "Odcisk telefonu",
   pairedAt: "Sparowano",
   queued: "Wiadomości czekające na wysłanie",
+  ownerOnly: "Tylko właściciel może to skonfigurować, sparować telefon lub to wyłączyć: sparowany telefon zatwierdza jako właściciel. Możesz to wstrzymać.",
   setUp: "Skonfiguruj",
   pair: "Sparuj telefon",
   repair: "Sparuj inny telefon",

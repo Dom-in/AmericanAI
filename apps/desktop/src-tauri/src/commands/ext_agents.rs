@@ -6,6 +6,7 @@
 
 use crate::error::ApiResult;
 use crate::state::AppState;
+use aai_app::Readable;
 use aai_app::ext_agents::{
     ExtAgentRepo, ExtAgentSpec, ExtAgentView, ExtApproval, LoginWindow, StoredExtAgent,
 };
@@ -16,7 +17,11 @@ use tauri::State;
 /// sign-in state and whether access is account-based or by API key.
 #[tauri::command]
 pub async fn ext_agents_list(state: State<'_, AppState>) -> ApiResult<Vec<ExtAgentView>> {
-    Ok(state.core.ext_agents_list().await?)
+    Ok(state
+        .reading(Readable::EveryCompany)
+        .await?
+        .ext_agents_list()
+        .await?)
 }
 
 #[tauri::command]
@@ -49,7 +54,11 @@ pub async fn ext_agent_remove(state: State<'_, AppState>, id: String) -> ApiResu
 
 #[tauri::command]
 pub async fn ext_agent_status(state: State<'_, AppState>, id: String) -> ApiResult<ExtAgentView> {
-    Ok(state.core.ext_agent_status(&id).await?)
+    Ok(state
+        .reading(Readable::EveryCompany)
+        .await?
+        .ext_agent_status(&id)
+        .await?)
 }
 
 /// Opens the vendor CLI's own sign-in in a visible window. Resolves as soon
@@ -65,7 +74,11 @@ pub async fn ext_agent_open_login(
 
 #[tauri::command]
 pub async fn ext_agent_approvals(state: State<'_, AppState>) -> ApiResult<Vec<ExtApproval>> {
-    Ok(state.core.ext_agent_approvals().await?)
+    Ok(state
+        .reading(Readable::EveryCompany)
+        .await?
+        .ext_agent_approvals()
+        .await?)
 }
 
 #[tauri::command]
@@ -85,7 +98,11 @@ pub async fn ext_agent_repos(
     state: State<'_, AppState>,
     company_id: CompanyId,
 ) -> ApiResult<Vec<ExtAgentRepo>> {
-    Ok(state.core.ext_agent_repos(company_id).await?)
+    Ok(state
+        .reading(Readable::Company(company_id))
+        .await?
+        .ext_agent_repos(company_id)
+        .await?)
 }
 
 /// Trust (or stop trusting) a repository's configuration for external agents.
@@ -109,7 +126,11 @@ pub async fn ext_agent_staffing(
     state: State<'_, AppState>,
     employee_id: EmployeeId,
 ) -> ApiResult<Option<String>> {
-    Ok(state.core.ext_agent_staffing(employee_id).await?)
+    Ok(state
+        .reading(Readable::Employee(employee_id))
+        .await?
+        .ext_agent_staffing(employee_id)
+        .await?)
 }
 
 /// Staff an employee on an external agent (`agent_id`), or back on

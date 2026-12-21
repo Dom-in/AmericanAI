@@ -6,7 +6,7 @@ import type { VendorSignInView } from "@/lib/api-vendor-sign-in";
 import type { Chosen, Progress, Step } from "./types";
 
 export const STEPS: readonly Step[] = ["connect", "goal", "hire"];
-export const EMPTY_PROGRESS: Progress = { step: "connect", pick: null, goal: "", name: null, title: null, company: null };
+export const EMPTY_PROGRESS: Progress = { step: "connect", pick: null, later: false, goal: "", name: null, title: null, company: null };
 
 /** Ways to connect shown before "More ways to connect". */
 export const SHOWN_CHOICES = 3;
@@ -33,8 +33,9 @@ export function loadProgress(): Progress {
     const v = JSON.parse(store()?.getItem(PROGRESS_KEY) ?? "null") as Partial<Progress> | null;
     if (!v || !STEPS.includes(v.step as Step)) return EMPTY_PROGRESS;
     const pick = v.pick && typeof v.pick.accountId === "string" && typeof v.pick.modelId === "string" ? { accountId: v.pick.accountId, modelId: v.pick.modelId } : null;
-    // Without a chosen AI only the first step makes sense.
-    return { step: pick ? (v.step as Step) : "connect", pick, goal: textOrNull(v.goal) ?? "", name: textOrNull(v.name), title: textOrNull(v.title), company: textOrNull(v.company) };
+    const later = !pick && v.later === true;
+    // Without a chosen AI, or the choice to go on without one, only the first step makes sense.
+    return { step: pick || later ? (v.step as Step) : "connect", pick, later, goal: textOrNull(v.goal) ?? "", name: textOrNull(v.name), title: textOrNull(v.title), company: textOrNull(v.company) };
   } catch {
     return EMPTY_PROGRESS;
   }
@@ -62,8 +63,7 @@ export function clearProgress(): void {
 }
 
 /** An AI an employee can answer with: a connected model, or the owner's own account in a vendor's app. */
-export interface StartOption extends Omit<StartModel, "cost"> {
-  cost: StartModel["cost"] | "plan";
+export interface StartOption extends StartModel {
   ai: StartAi;
   /** The owner's ChatGPT account, whose plan employees may not use yet: "Start" asks for that. */
   asks_plan?: boolean;
@@ -81,15 +81,12 @@ export function accountOption(v: VendorSignInView | undefined, accountLabel: str
   return { account_id: `agent:${v.agent_id}`, account_name: accountLabel, provider: v.agent_id, provider_name: v.app, model_id: v.agent_id, display_name: v.account_name, cost: "plan", ai: { kind: "agent", agent_id: v.agent_id } };
 }
 
-/**
- * The connected models, with those of the owner's ChatGPT accounts named for
- * what they are: paid by a plan, not by use. Only the account in use stays.
- */
+/** The connected models. Of the owner's ChatGPT accounts only the one in use stays. */
 export function withPlans(models: readonly StartModel[], plans: readonly ChatGptPlanAccount[]): StartOption[] {
   return models.flatMap((m) => {
     const plan = plans.find((p) => p.account_id === m.account_id);
     if (!plan) return [modelOption(m)];
-    return plan.active ? [{ ...modelOption(m), cost: "plan" as const, asks_plan: !plan.background_use }] : [];
+    return plan.active ? [{ ...modelOption(m), asks_plan: !plan.background_use }] : [];
   });
 }
 

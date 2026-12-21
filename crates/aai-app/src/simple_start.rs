@@ -12,6 +12,10 @@
 //! is the owner's "yes" to answers in the chat only: a task through the app
 //! still asks first.
 //!
+//! Or there is no AI yet ([`StartAi::Later`]): the company and the employee
+//! are made all the same, and their work waits until the owner connects one
+//! with [`AppCore::simple_start_connect`]. Nothing answers in the meantime.
+//!
 //! [`AppCore::simple_start_models`] lists the models that employee could use,
 //! best first; [`AppCore::simple_start_begin`] creates the company and the
 //! employee. Neither calls a model: the first request leaves only when the
@@ -24,6 +28,7 @@ use aai_core::id::{AccountId, CompanyId, EmployeeId};
 use aai_core::{CoreError, CoreResult};
 use aai_extagent::PERM_EXTERNAL_AGENT;
 use aai_extagent::signin::{AccountState, Billing};
+use aai_gateway::ProviderKind;
 use aai_models::{Capability, infer};
 use aai_org::{Company, CompanyPatch, Employee, NewCompany, NewEmployee, RoleKind};
 use aai_security::{Action, Actor, Resource};
@@ -50,6 +55,8 @@ pub enum StartCost {
     Local,
     /// The provider lists this model at no charge. Its limits still apply.
     ListedFree,
+    /// Paid by the owner's own plan with the provider, whose limits apply.
+    Plan,
     /// The provider charges for use, or does not say what it charges.
     Metered,
     /// The built-in test provider: not a real AI.
@@ -79,12 +86,15 @@ pub enum StartAi {
     },
     /// A vendor app signed in with the owner's own account.
     Agent { agent_id: String },
+    /// None yet: the employee's work waits until the owner connects one.
+    Later,
 }
 
 /// [`StartAi`] once it was found ready.
 enum ReadyAi {
     Model(Box<AvailableModel>),
     Agent(String),
+    Later,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -148,6 +158,7 @@ fn cost_of(m: &AvailableModel) -> StartCost {
         _ if m.facts.key.provider == MOCK => StartCost::TestOnly,
         Price::Local => StartCost::Local,
         Price::FreeTier => StartCost::ListedFree,
+        Price::Subscription => StartCost::Plan,
         _ => StartCost::Metered,
     }
 }
@@ -174,6 +185,26 @@ fn listed_created(details: &serde_json::Value) -> Option<i64> {
 }
 
 impl AppCore {
+    /// An agent app or a ChatGPT plan answers on the owner's own account and
+    /// plan: only the owner may start an employee on it.
+    async fn owner_for_own_sign_in(&self, actor: &Actor, ai: &StartAi) -> CoreResult<()> {
+        match ai {
+            StartAi::Agent { .. } => crate::ext_agents::require_owner(actor),
+            StartAi::Model { account_id, .. } => {
+                let plan = self
+                    .gateway
+                    .account(*account_id)
+                    .await
+                    .is_ok_and(|a| a.provider == ProviderKind::ChatGptPlan);
+                if plan {
+                    crate::ext_agents::require_owner_of_plan(actor)?;
+                }
+                Ok(())
+            }
+            StartAi::Later => Ok(()),
+        }
+    }
+
     /// Connected models a first employee could use, best first: the staffing
     /// rules decide which are allowed and in what order, a tier nobody set is
     /// filled in from the rules' own suggestion (nothing is saved), and the
@@ -266,20 +297,14 @@ impl AppCore {
         if req.company_id.is_none() && company_name.is_empty() {
             return Err(CoreError::Invalid("the company needs a name".into()));
         }
+        self.owner_for_own_sign_in(actor, &req.ai).await?;
         let ai = self.ready_ai(&req.ai).await?;
 
         let company = self.start_company(actor, req, &ai, name, title).await?;
         let employee = self
             .start_employee(actor, &company, name, title, &ai)
             .await?;
-        match &ai {
-            ReadyAi::Model(model) => self.start_on_model(actor, employee.id, model).await?,
-            ReadyAi::Agent(agent) => {
-                self.ext_agent_set_staffing(actor, employee.id, Some(agent))
-                    .await?;
-                self.cli_chat_allow(actor, employee.id).await?;
-            }
-        }
+        self.start_on(actor, employee.id, &ai).await?;
         self.record_change(
             actor,
             ChangeRecord::new("simple_start.begin", "company")
@@ -294,9 +319,84 @@ impl AppCore {
         })
     }
 
+    /// Give an employee the guided start made without an AI the one the
+    /// owner has connected since. Refused for one that has an AI already, so
+    /// nothing chosen before is replaced. Asks no model anything: work that
+    /// waits goes on when the owner says so.
+    pub async fn simple_start_connect(
+        &self,
+        actor: &Actor,
+        employee: EmployeeId,
+        ai: &StartAi,
+    ) -> CoreResult<()> {
+        // First, so the reason given is the one that holds for every role.
+        self.owner_for_own_sign_in(actor, ai).await?;
+        let e = self.org.get_employee(employee).await?;
+        self.may_hire_into(actor, e.company_id).await?;
+        if matches!(ai, StartAi::Later) {
+            return Err(CoreError::Invalid("choose an AI to connect".into()));
+        }
+        let has_chain = self
+            .staffing
+            .chain(employee)
+            .await
+            .map_err(staffing_err)?
+            .is_some();
+        if has_chain || self.ext_agent_staffing(employee).await?.is_some() {
+            return Err(CoreError::Invalid(format!(
+                "{} has an AI already; change it on their page",
+                e.name
+            )));
+        }
+        let ready = self.ready_ai(ai).await?;
+        if let ReadyAi::Agent(_) = &ready {
+            let company = self.org.get_company(e.company_id).await?;
+            self.start_policy(actor, company, &ready).await?;
+            if !e
+                .profile
+                .tool_permissions
+                .iter()
+                .any(|t| t == PERM_EXTERNAL_AGENT)
+            {
+                self.extension_grant_set(
+                    actor,
+                    e.company_id,
+                    Some(employee),
+                    PERM_EXTERNAL_AGENT,
+                    true,
+                )
+                .await?;
+            }
+        }
+        self.start_on(actor, employee, &ready).await?;
+        self.record_change(
+            actor,
+            ChangeRecord::new("simple_start.connect", "employee")
+                .id(employee)
+                .company(e.company_id)
+                .details(json!({ "ai": ai })),
+        )
+        .await;
+        Ok(())
+    }
+
+    /// Set the employee up to answer with `ai`. Nothing for [`ReadyAi::Later`].
+    async fn start_on(&self, actor: &Actor, employee: EmployeeId, ai: &ReadyAi) -> CoreResult<()> {
+        match ai {
+            ReadyAi::Model(model) => self.start_on_model(actor, employee, model).await,
+            ReadyAi::Agent(agent) => {
+                self.ext_agent_set_staffing(actor, employee, Some(agent))
+                    .await?;
+                self.cli_chat_allow(actor, employee).await
+            }
+            ReadyAi::Later => Ok(()),
+        }
+    }
+
     /// The chosen AI, if it can answer now. Asks no model anything.
     async fn ready_ai(&self, ai: &StartAi) -> CoreResult<ReadyAi> {
         match ai {
+            StartAi::Later => Ok(ReadyAi::Later),
             StartAi::Model {
                 account_id,
                 model_id,
@@ -411,7 +511,7 @@ impl AppCore {
         company: Company,
         ai: &ReadyAi,
     ) -> CoreResult<Company> {
-        if matches!(ai, ReadyAi::Model(_)) || company.policy.allows_tool(PERM_EXTERNAL_AGENT) {
+        if !matches!(ai, ReadyAi::Agent(_)) || company.policy.allows_tool(PERM_EXTERNAL_AGENT) {
             return Ok(company);
         }
         let mut policy = company.policy;
@@ -443,7 +543,7 @@ impl AppCore {
         ai: &ReadyAi,
     ) -> CoreResult<Employee> {
         let tools: Vec<String> = match ai {
-            ReadyAi::Model(_) => Vec::new(),
+            ReadyAi::Model(_) | ReadyAi::Later => Vec::new(),
             ReadyAi::Agent(_) => vec![PERM_EXTERNAL_AGENT.into()],
         };
         let existing = self
@@ -535,5 +635,23 @@ mod tests {
         );
         assert_eq!(listed_created(&json!({ "created_at": "soon" })), None);
         assert_eq!(listed_created(&json!({})), None);
+    }
+
+    #[test]
+    fn a_plan_is_paid_by_the_plan_and_an_unknown_price_counts_as_metered() {
+        let priced = |price| AvailableModel {
+            account_id: AccountId::new(),
+            account_name: "a".into(),
+            provider_name: "a".into(),
+            facts: aai_staffing::ModelFacts {
+                price,
+                ..aai_staffing::ModelFacts::bare(aai_staffing::ModelKey {
+                    provider: "chat_gpt_plan".into(),
+                    model_id: "gpt-a".into(),
+                })
+            },
+        };
+        assert_eq!(cost_of(&priced(Price::Subscription)), StartCost::Plan);
+        assert_eq!(cost_of(&priced(Price::Unknown)), StartCost::Metered);
     }
 }

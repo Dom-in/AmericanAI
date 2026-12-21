@@ -115,6 +115,13 @@ employee_review_stats
 lesson_delete
 company_handbook
 company_handbook_save
+outcome_jobs
+outcome_job_create
+outcome_job_start
+outcome_job_pause
+outcome_job_resume
+outcome_job_stop
+outcome_job_limits
 employee_memory
 employee_memory_update
 employee_memory_delete
@@ -125,6 +132,7 @@ company_goal_link
 # guided start
 simple_start_models
 simple_start_begin
+simple_start_connect
 # done waits for the merge
 task_merge_status
 task_merge_check
@@ -338,6 +346,7 @@ job_profile_update
 job_profile_delete
 job_known_tools
 job_draft
+job_check_tools
 job_hire_models
 job_hire_preview
 job_hire_confirm
@@ -348,6 +357,8 @@ agent_add_to_company
 agent_remove_from_company
 company_hiring_options
 agent_model_fit
+employee_template_preview
+employee_template_save
 analysis_authorisation_record
 analysis_authorisation_revoke
 analysis_authorisation_get
@@ -447,6 +458,8 @@ plan_first_get
 plan_first_set
 task_plan_first
 task_plan_edit
+thinking_get
+thinking_set
 # pauses
 org_pause
 org_resume
@@ -584,3 +597,17 @@ ownerlink_resume
 ownerlink_test
 ownerlink_disable
 ownerlink_events
+# discord_bot
+discord_bot_status
+discord_bot_setup
+discord_bot_add_person
+discord_bot_remove_person
+discord_bot_pair
+discord_bot_cancel_pairing
+discord_bot_add_channel
+discord_bot_set_details
+discord_bot_remove_channel
+discord_bot_pause
+discord_bot_resume
+discord_bot_disable
+discord_bot_events

@@ -414,3 +414,267 @@ async fn an_app_that_is_signed_out_on_an_api_key_or_unable_to_chat_creates_nothi
     refused(&other).await;
     assert!(core.org.list_companies().await.unwrap().is_empty());
 }
+
+fn later() -> SimpleStartRequest {
+    SimpleStartRequest {
+        ai: StartAi::Later,
+        ..request(AccountId::new(), "")
+    }
+}
+
+#[tokio::test]
+async fn without_an_ai_the_company_and_employee_are_made_and_their_work_waits() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = AppCore::open_in_memory_at(dir.path()).await.unwrap();
+    let owner = owner(&core).await;
+
+    let made = core.simple_start_begin(&owner, &later()).await.unwrap();
+    let again = core.simple_start_begin(&owner, &later()).await.unwrap();
+    assert_eq!(made, again, "a second try makes no second employee");
+    let company = core.org.get_company(made.company_id).await.unwrap();
+    assert_eq!(company.mission, "Odpisywanie na maile klientów");
+    let e = core.org.get_employee(made.employee_id).await.unwrap();
+    assert!(e.profile.tool_permissions.is_empty());
+    assert!(core.staffing.chain(e.id).await.unwrap().is_none());
+
+    core.team_chat_post(&owner, made.employee_id, "Hello")
+        .await
+        .unwrap();
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(60);
+    loop {
+        let p = core
+            .team_chat_page(&owner, made.employee_id, Page::default())
+            .await
+            .unwrap();
+        assert_eq!(p.messages.len(), 1, "nothing answers: {p:#?}");
+        if p.replies.iter().any(|r| r.waits_for.is_some()) {
+            break;
+        }
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "not waiting: {p:#?}"
+        );
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+}
+
+#[tokio::test]
+async fn an_ai_connected_later_answers_and_is_not_replaced_after() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = AppCore::open_in_memory_at(dir.path()).await.unwrap();
+    let owner = owner(&core).await;
+    let made = core.simple_start_begin(&owner, &later()).await.unwrap();
+    let (acc, mock) = account(&core, ProviderKind::OpenAi, vec![listed("gpt", 1)]).await;
+    let gpt = StartAi::Model {
+        account_id: acc,
+        model_id: "gpt".into(),
+    };
+
+    assert!(
+        core.simple_start_connect(&Actor::System, made.employee_id, &gpt)
+            .await
+            .is_err()
+    );
+    assert!(
+        core.simple_start_connect(&owner, made.employee_id, &StartAi::Later)
+            .await
+            .is_err()
+    );
+    core.simple_start_connect(&owner, made.employee_id, &gpt)
+        .await
+        .unwrap();
+    assert!(
+        core.staffing
+            .chain(made.employee_id)
+            .await
+            .unwrap()
+            .is_some()
+    );
+    let twice = core
+        .simple_start_connect(&owner, made.employee_id, &gpt)
+        .await
+        .unwrap_err();
+    assert!(matches!(twice, CoreError::Invalid(_)), "{twice:?}");
+    assert!(mock.requests().is_empty(), "connecting calls no model");
+
+    mock.push(MockStep::Text("Good morning.".into()));
+    answered(&core, &owner, made.employee_id).await;
+}
+
+#[tokio::test]
+async fn the_owners_claude_account_connected_later_answers_in_the_chat() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = AppCore::open_in_memory_at(&dir.path().join("ws"))
+        .await
+        .unwrap();
+    let owner = owner(&core).await;
+    let made = core.simple_start_begin(&owner, &later()).await.unwrap();
+    let req = claude(&core, &owner, dir.path()).await;
+
+    core.simple_start_connect(&owner, made.employee_id, &req.ai)
+        .await
+        .unwrap();
+    let e = core.org.get_employee(made.employee_id).await.unwrap();
+    assert_eq!(e.profile.tool_permissions, [PERM_EXTERNAL_AGENT]);
+    let company = core.org.get_company(made.company_id).await.unwrap();
+    assert!(company.policy.allows_tool(PERM_EXTERNAL_AGENT));
+
+    answered(&core, &owner, made.employee_id).await;
+}
+
+/// The vendor app answers on the owner's own account and plan: nobody else
+/// may start or connect an employee on it, from any path (S123).
+#[tokio::test]
+async fn only_the_owner_starts_an_employee_on_their_own_claude_account() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = AppCore::open_in_memory_at(&dir.path().join("ws"))
+        .await
+        .unwrap();
+    let authority = core.security.take_session_authority().unwrap();
+    let boot = authority
+        .bootstrap_owner("Owner", Some(NewCredential::password(password("Owner"))))
+        .await
+        .unwrap();
+    let owner = authority
+        .login(boot.owner.id, &Secret::new(password("Owner")))
+        .await
+        .unwrap()
+        .0
+        .actor();
+    let made = core.simple_start_begin(&owner, &later()).await.unwrap();
+    let req = claude(&core, &owner, dir.path()).await;
+    let by_id = SimpleStartRequest {
+        company_id: Some(made.company_id),
+        ..req.clone()
+    };
+    for role in [UserRole::Admin, UserRole::Manager, UserRole::Member] {
+        let name = format!("{role:?}");
+        let new = NewUser {
+            display_name: name.clone(),
+            role,
+            // An admin is for every company.
+            scope: if role == UserRole::Admin {
+                CompanyScope::All
+            } else {
+                CompanyScope::only([made.company_id])
+            },
+            credential: NewCredential::password(password(&name)),
+        };
+        let user = core.security.create_user(&owner, new).await.unwrap();
+        let secret = Secret::new(password(&name));
+        let p = authority.login(user.id, &secret).await.unwrap().0.actor();
+        for r in [
+            core.simple_start_connect(&p, made.employee_id, &req.ai)
+                .await
+                .map(|_| ()),
+            core.simple_start_begin(&p, &by_id).await.map(|_| ()),
+        ] {
+            match r {
+                Err(CoreError::PermissionDenied(why)) => {
+                    assert_eq!(why, aai_app::ext_agents::OWNERS_OWN_ACCOUNT, "{role:?}")
+                }
+                other => panic!("{role:?} was not refused: {other:?}"),
+            }
+        }
+    }
+    // Nothing was half set up for them.
+    let e = core.org.get_employee(made.employee_id).await.unwrap();
+    assert!(e.profile.tool_permissions.is_empty());
+    assert_eq!(
+        core.ext_agent_staffing(made.employee_id).await.unwrap(),
+        None
+    );
+    assert_eq!(
+        core.org
+            .list_employees(made.company_id, true)
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
+
+    core.simple_start_connect(&owner, made.employee_id, &req.ai)
+        .await
+        .unwrap();
+    assert_eq!(
+        core.ext_agent_staffing(made.employee_id)
+            .await
+            .unwrap()
+            .as_deref(),
+        Some("claude-code")
+    );
+}
+
+/// A ChatGPT plan is the owner's own sign-in too: nobody else may start an
+/// employee on it or let employees use it while the owner is away (S137).
+#[tokio::test]
+async fn only_the_owner_starts_an_employee_on_their_own_chatgpt_plan() {
+    let core = AppCore::open_in_memory().await.unwrap();
+    let authority = core.security.take_session_authority().unwrap();
+    let boot = authority
+        .bootstrap_owner("Owner", Some(NewCredential::password(password("Owner"))))
+        .await
+        .unwrap();
+    let owner = authority
+        .login(boot.owner.id, &Secret::new(password("Owner")))
+        .await
+        .unwrap()
+        .0
+        .actor();
+    let made = core.simple_start_begin(&owner, &later()).await.unwrap();
+    let (acc, _) = account(&core, ProviderKind::OpenAi, vec![listed("gpt", 1)]).await;
+    // As a sign-in would leave it.
+    let kind = serde_json::to_value(ProviderKind::ChatGptPlan).unwrap();
+    aai_storage::sqlx::query("UPDATE provider_accounts SET provider = ?1 WHERE id = ?2")
+        .bind(kind.as_str().unwrap())
+        .bind(acc.to_string())
+        .execute(core.db.pool())
+        .await
+        .unwrap();
+    let plan = StartAi::Model {
+        account_id: acc,
+        model_id: "gpt".into(),
+    };
+    let by_id = SimpleStartRequest {
+        company_id: Some(made.company_id),
+        ..request(acc, "gpt")
+    };
+    let owners = |r: Result<(), CoreError>, who: &str| match r {
+        Err(CoreError::PermissionDenied(why)) => {
+            assert_eq!(why, aai_app::ext_agents::OWNERS_OWN_PLAN, "{who}")
+        }
+        other => panic!("{who} was not refused: {other:?}"),
+    };
+    for role in [UserRole::Admin, UserRole::Manager, UserRole::Member] {
+        let name = format!("{role:?}");
+        let new = NewUser {
+            display_name: name.clone(),
+            role,
+            scope: if role == UserRole::Admin {
+                CompanyScope::All
+            } else {
+                CompanyScope::only([made.company_id])
+            },
+            credential: NewCredential::password(password(&name)),
+        };
+        let user = core.security.create_user(&owner, new).await.unwrap();
+        let secret = Secret::new(password(&name));
+        let p = authority.login(user.id, &secret).await.unwrap().0.actor();
+        owners(
+            core.simple_start_connect(&p, made.employee_id, &plan).await,
+            &name,
+        );
+        owners(core.simple_start_begin(&p, &by_id).await.map(|_| ()), &name);
+        owners(
+            core.admin_chatgpt_background_use(&p, acc, true).await,
+            &name,
+        );
+    }
+    assert!(
+        core.staffing
+            .chain(made.employee_id)
+            .await
+            .unwrap()
+            .is_none()
+    );
+}

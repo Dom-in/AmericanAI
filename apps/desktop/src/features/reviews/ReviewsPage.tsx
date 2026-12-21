@@ -203,7 +203,7 @@ function Decided({ decided }: { decided: ReturnType<typeof useApprovalsDecided> 
         {list.map((a) => (
           <li key={a.request.id}>
             <span className="truncate">
-              <span className="mono">{a.request.tool}</span> <span className="muted selectable">{a.request.summary}</span>
+              <span className="selectable" title={a.request.tool}>{a.request.summary}</span>
             </span>
             <span className="row-actions">
               <span className="faint">

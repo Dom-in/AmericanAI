@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MAX_TABS, stored, withDraft, withTab, withoutTab } from "./stored";
+import { MAX_TABS, drafts, keepOldFollowUps, stored, withDraft, withTab, withoutTab } from "./stored";
 
 const memory = new Map<string, string>();
 beforeEach(() => {
   memory.clear();
-  vi.stubGlobal("window", { localStorage: { getItem: (k: string) => memory.get(k) ?? null, setItem: (k: string, v: string) => void memory.set(k, v) } });
+  vi.stubGlobal("window", { localStorage: { getItem: (k: string) => memory.get(k) ?? null, setItem: (k: string, v: string) => void memory.set(k, v), removeItem: (k: string) => void memory.delete(k) } });
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -52,5 +52,17 @@ describe("drafts and tabs", () => {
     expect(withoutTab(["a", "b", "c"], "b")).toEqual({ tabs: ["a", "c"], next: "c" });
     expect(withoutTab(["a", "b", "c"], "c")).toEqual({ tabs: ["a", "b"], next: "b" });
     expect(withoutTab(["a"], "a")).toEqual({ tabs: [], next: null });
+  });
+});
+
+describe("keepOldFollowUps", () => {
+  it("puts messages an earlier version kept back into the message box, once and unsent", () => {
+    drafts.set({ a: "half written" });
+    memory.set("aai.chat.follow-ups", JSON.stringify([{ id: "1", employeeId: "a", text: "first" }, { id: "2", employeeId: "b", text: "second" }, { id: "3", employeeId: "c" }]));
+    keepOldFollowUps();
+    expect(drafts.get()).toEqual({ a: "half written\n\nfirst", b: "second" });
+    expect(memory.has("aai.chat.follow-ups")).toBe(false);
+    keepOldFollowUps();
+    expect(drafts.get()).toEqual({ a: "half written\n\nfirst", b: "second" });
   });
 });

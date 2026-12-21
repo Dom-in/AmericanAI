@@ -6,7 +6,7 @@ import { ErrorState, IconButton, Kbd, Page, Panel, Segmented, Skeleton, Status, 
 import { ACCENTS, hasBackend, type Accent, type Theme } from "@/lib/api";
 import { copyText } from "@/lib/clipboard";
 import { toast } from "@/lib/toast";
-import { formatBytes, humanize } from "@/lib/format";
+import { formatBytes } from "@/lib/format";
 import { useEmergencyStop, usePreferenceState, useSystemInfo } from "@/lib/queries";
 import { useRoving } from "@/lib/roving";
 import { UI_SIZES, setDisplay, useDisplay, type UiSize } from "@/app/display";
@@ -102,9 +102,9 @@ export function SettingsPage() {
                   <dd>
                     <div className="swatches" role="radiogroup" aria-label={t("settings.accent")}>
                       {ACCENTS.map((accent: Accent, i) => (
-                        <button key={accent} {...swatch(i)} type="button" role="radio" aria-checked={preferences.accent === accent} className={cx("swatch", preferences.accent === accent && "is-selected")} data-accent={accent} onClick={() => update({ accent })} title={humanize(accent)}>
+                        <button key={accent} {...swatch(i)} type="button" role="radio" aria-checked={preferences.accent === accent} className={cx("swatch", preferences.accent === accent && "is-selected")} data-accent={accent} onClick={() => update({ accent })} title={t(`settings.accentName.${accent}`)}>
                           <span className="swatch-dot" aria-hidden />
-                          {humanize(accent)}
+                          {t(`settings.accentName.${accent}`)}
                         </button>
                       ))}
                     </div>

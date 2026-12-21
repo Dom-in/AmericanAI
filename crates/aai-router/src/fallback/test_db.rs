@@ -84,6 +84,7 @@ pub(crate) fn candidate(account: AccountId, provider: ProviderKind, model: &str)
         provider,
         local: false,
         context_window: None,
+        max_output_tokens: None,
         pricing: None,
         estimated_cost_usd: None,
         tier: None,

@@ -5,7 +5,7 @@ use crate::cli_chat::CliChatAnswer;
 use aai_comms::{CommsError, Participant};
 use aai_core::id::{CompanyId, EmployeeId, MessageId, RunId, TaskId};
 use aai_core::{CoreError, CoreResult};
-use aai_runtime::{AgentStatus, ModelRef};
+use aai_runtime::{AgentStatus, ModelRef, NewNote};
 use aai_storage::sqlx::{self, Row, SqlitePool, sqlite::SqliteRow};
 use aai_storage::{StorageError, parse_ts, ts};
 use chrono::{DateTime, Utc};
@@ -70,7 +70,7 @@ pub enum ReplyPath {
 }
 
 /// What an external agent program reported for one answer, kept like
-/// `ext_run_usage`: apart from billed spend.
+/// `ext_run_usage`: apart from billed spend, but counted in the limits.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ReplyUsage {
     pub agent_id: String,
@@ -83,8 +83,9 @@ pub struct ReplyUsage {
     /// was billed.
     pub api_list_price_usd: Option<f64>,
     pub duration_ms: u64,
-    /// Always `false`: like all work through the owner's own sign-in, it is
-    /// not added to the app's token and money limits. The plan has its own.
+    /// Always `true`: an answer's reported tokens count in the app's token
+    /// limits (unknown when not reported), and its cost counts as unknown
+    /// in the money limits (`aai-budget` reads `chat_replies`).
     pub counted_in_limits: bool,
 }
 
@@ -99,7 +100,7 @@ impl ReplyUsage {
             cache_write_tokens: u.cache_write_tokens,
             api_list_price_usd: u.reported_cost_usd,
             duration_ms: answer.latency_ms,
-            counted_in_limits: false,
+            counted_in_limits: true,
         }
     }
 }
@@ -122,6 +123,104 @@ impl ChatNeed {
             Self::Allow => "allow",
             Self::SignIn => "sign_in",
             Self::Install => "install",
+        }
+    }
+}
+
+/// Why a message waits or is held, as a code the screens put into words.
+/// The `reason` beside it is the app's own text, in English, for detail.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HoldCause {
+    EmergencyStop,
+    /// The employee or the company is paused.
+    Paused,
+    /// The company's work is stopped.
+    CompanyStopped,
+    /// The employee no longer works here.
+    Left,
+    /// Starting employees from the chat is switched off.
+    WakesOff,
+    /// Waits until other work or another answer ends.
+    Busy,
+    /// The company's limit of employees working at once.
+    CompanyLimit,
+    /// A spending limit is reached, or could not be checked.
+    Budget,
+    /// The AI plan's usage limit is reached.
+    UsageLimit,
+    /// A token limit applies and the answer's tokens cannot be counted first.
+    NoTokenCount,
+    /// No connected model can take it now.
+    NoModel,
+    /// An action waits for a decision on its card.
+    Approval,
+    /// A question to the owner waits for an answer on its card.
+    Question,
+    /// The owner has to allow the employee's program to answer in the chat.
+    Allow,
+    /// The employee's program is not signed in.
+    SignIn,
+    /// The employee's program is not installed.
+    Install,
+    /// The program may not answer now (a setting or a missing permission).
+    NotAllowed,
+    /// A person pressed Stop.
+    StoppedByYou,
+    /// The app closed while it was being answered.
+    AppClosed,
+    Failed,
+}
+
+impl HoldCause {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::EmergencyStop => "emergency_stop",
+            Self::Paused => "paused",
+            Self::CompanyStopped => "company_stopped",
+            Self::Left => "left",
+            Self::WakesOff => "wakes_off",
+            Self::Busy => "busy",
+            Self::CompanyLimit => "company_limit",
+            Self::Budget => "budget",
+            Self::UsageLimit => "usage_limit",
+            Self::NoTokenCount => "no_token_count",
+            Self::NoModel => "no_model",
+            Self::Approval => "approval",
+            Self::Question => "question",
+            Self::Allow => "allow",
+            Self::SignIn => "sign_in",
+            Self::Install => "install",
+            Self::NotAllowed => "not_allowed",
+            Self::StoppedByYou => "stopped_by_you",
+            Self::AppClosed => "app_closed",
+            Self::Failed => "failed",
+        }
+    }
+
+    /// What the owner has to do before a message held for this can go out.
+    pub fn needs(self) -> Option<ChatNeed> {
+        match self {
+            Self::Allow => Some(ChatNeed::Allow),
+            Self::SignIn => Some(ChatNeed::SignIn),
+            Self::Install => Some(ChatNeed::Install),
+            _ => None,
+        }
+    }
+}
+
+/// Why, with the app's own words for it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Why {
+    pub cause: HoldCause,
+    pub detail: String,
+}
+
+impl Why {
+    pub fn new(cause: HoldCause, detail: impl Into<String>) -> Self {
+        Self {
+            cause,
+            detail: detail.into(),
         }
     }
 }
@@ -172,6 +271,7 @@ pub(super) struct DeliveryRow {
     pub message_id: MessageId,
     pub state: Delivery,
     pub reason: Option<String>,
+    pub cause: Option<HoldCause>,
     pub needs: Option<ChatNeed>,
     pub task_id: Option<TaskId>,
     pub reply_id: Option<String>,
@@ -190,6 +290,7 @@ pub(super) struct QueueRow {
     pub message: Pending,
     pub state: Delivery,
     pub reason: Option<String>,
+    pub cause: Option<HoldCause>,
     pub reply_id: Option<String>,
 }
 
@@ -280,7 +381,7 @@ fn usage_from(r: &SqliteRow) -> Option<ReplyUsage> {
         cache_write_tokens: n("cache_write_tokens"),
         api_list_price_usd: r.get("reported_cost_usd"),
         duration_ms: n("duration_ms").unwrap_or(0),
-        counted_in_limits: false,
+        counted_in_limits: true,
     })
 }
 
@@ -341,7 +442,7 @@ impl ChatStore {
     pub async fn queue(&self, employee: EmployeeId, author: Participant) -> Res<Vec<QueueRow>> {
         let rows = sqlx::query(
             "SELECT d.message_id, d.author, d.sent_by, d.sender, d.note_id, d.state, d.reason,
-                    d.reply_id, m.body
+                    d.cause, d.reply_id, m.body
              FROM chat_deliveries d
              JOIN comms_messages m ON m.id = d.message_id AND m.deleted_at IS NULL
              LEFT JOIN owner_notes n ON n.id = d.note_id
@@ -360,6 +461,7 @@ impl ChatStore {
                     message: pending_from(r)?,
                     state: tag(r.get("state"))?,
                     reason: r.get("reason"),
+                    cause: cause_from(r)?,
                     reply_id: r.get("reply_id"),
                 })
             })
@@ -418,23 +520,29 @@ impl ChatStore {
         rows.iter().map(|(e,)| id("employee id", e)).collect()
     }
 
-    /// Move messages to a state without a run (`waiting`, `held`), or keep
-    /// them there with a new reason.
+    /// Move messages that are still `from` to a state without a run
+    /// (`waiting`, `held`), or keep them there with a new reason. A message
+    /// that left `from` since it was read (a stop held it, it was removed)
+    /// is left where it went.
     pub async fn put_back(
         &self,
         messages: &[Pending],
-        state: Delivery,
-        reason: Option<&str>,
+        from: Delivery,
+        to: Delivery,
+        why: Option<&Why>,
     ) -> Res<()> {
         for m in messages {
             sqlx::query(
-                "UPDATE chat_deliveries SET state = ?, reason = ?, needs = NULL, note_id = NULL, task_id = NULL,
-                        reply_id = NULL, updated_at = ? WHERE message_id = ?",
+                "UPDATE chat_deliveries SET state = ?, reason = ?, cause = ?, needs = ?, note_id = NULL,
+                        task_id = NULL, reply_id = NULL, updated_at = ? WHERE message_id = ? AND state = ?",
             )
-            .bind(state.as_str())
-            .bind(reason)
+            .bind(to.as_str())
+            .bind(why.map(|w| w.detail.as_str()))
+            .bind(why.map(|w| w.cause.as_str()))
+            .bind(why.and_then(|w| w.cause.needs()).map(ChatNeed::as_str))
             .bind(ts(aai_core::now()))
             .bind(m.message_id.to_string())
+            .bind(from.as_str())
             .execute(&self.pool)
             .await
             .map_err(db)?;
@@ -442,41 +550,36 @@ impl ChatStore {
         Ok(())
     }
 
-    /// Hold messages until the owner sends them, saying what is needed first.
-    pub async fn hold(
-        &self,
-        messages: &[Pending],
-        reason: &str,
-        needs: Option<ChatNeed>,
-    ) -> Res<()> {
-        self.put_back(messages, Delivery::Held, Some(reason))
-            .await?;
-        let Some(needs) = needs else {
-            return Ok(());
-        };
-        for m in messages {
-            sqlx::query("UPDATE chat_deliveries SET needs = ? WHERE message_id = ?")
-                .bind(needs.as_str())
-                .bind(m.message_id.to_string())
-                .execute(&self.pool)
-                .await
-                .map_err(db)?;
-        }
-        Ok(())
+    /// Hold messages that are still `from` until the owner sends them,
+    /// saying why.
+    pub async fn hold(&self, messages: &[Pending], from: Delivery, why: &Why) -> Res<()> {
+        self.put_back(messages, from, Delivery::Held, Some(why))
+            .await
     }
 
-    /// Given to an agent program, which is writing `reply`.
+    /// Given to an agent program, which is writing `reply`: all or none. A
+    /// message no longer waiting undoes it, as for a hand-over.
     pub async fn answering(&self, messages: &[Pending], reply: &str) -> Res<()> {
-        self.put_back(messages, Delivery::Answering, None).await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await.map_err(db)?;
         for m in messages {
-            sqlx::query("UPDATE chat_deliveries SET reply_id = ? WHERE message_id = ?")
-                .bind(reply)
-                .bind(m.message_id.to_string())
-                .execute(&self.pool)
-                .await
-                .map_err(db)?;
+            let changed = sqlx::query(
+                "UPDATE chat_deliveries SET state = 'answering', reason = NULL, cause = NULL, needs = NULL,
+                        note_id = NULL, task_id = NULL, reply_id = ?, updated_at = ?
+                 WHERE message_id = ? AND state = 'waiting'",
+            )
+            .bind(reply)
+            .bind(ts(aai_core::now()))
+            .bind(m.message_id.to_string())
+            .execute(&mut *tx)
+            .await
+            .map_err(db)?
+            .rows_affected();
+            if changed != 1 {
+                // Dropping `tx` undoes the messages already marked.
+                return Err(CoreError::Conflict(MOVED.into()));
+            }
         }
-        Ok(())
+        tx.commit().await.map_err(db)
     }
 
     /// The program has answered what it was given for `reply`.
@@ -495,17 +598,17 @@ impl ChatStore {
 
     /// The app closed while agent programs were writing: their answers have
     /// stopped, and what they were given is held.
-    pub async fn close_interrupted(&self, reason: &str) -> Res<()> {
+    pub async fn close_interrupted(&self, why: &Why) -> Res<()> {
         let now = ts(aai_core::now());
         let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await.map_err(db)?;
         for sql in [
             "UPDATE chat_replies SET state = 'stopped', reason = ?, ended_at = ?
              WHERE path = 'cli' AND state IN ('working', 'waiting')",
-            "UPDATE chat_deliveries SET state = 'held', reason = ?, updated_at = ?
-             WHERE state = 'answering'",
+            "UPDATE chat_deliveries SET state = 'held', reason = ?, updated_at = ?,
+                    cause = 'app_closed', needs = NULL WHERE state = 'answering'",
         ] {
             sqlx::query(sql)
-                .bind(reason)
+                .bind(&why.detail)
                 .bind(&now)
                 .execute(&mut *tx)
                 .await
@@ -514,37 +617,94 @@ impl ChatStore {
         tx.commit().await.map_err(db)
     }
 
-    pub async fn in_run(
+    /// Take a message back from the run it was handed to: its note, if no run
+    /// has read it, goes and the message waits again, in one transaction, so a
+    /// failure leaves both as they were. `false` when a run read the note.
+    pub async fn take_back_note(&self, message: MessageId, note: &str) -> Res<bool> {
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await.map_err(db)?;
+        let back = take_back_in(&mut tx, message, note, Delivery::Waiting, None).await?;
+        tx.commit().await.map_err(db)?;
+        Ok(back)
+    }
+
+    /// [`Self::take_back_note`] for several messages at once, all or none:
+    /// each whose note no run has read goes back to `to`. A note read in the
+    /// meantime stays read. Returns the messages taken back.
+    pub async fn take_back_notes(
         &self,
-        message: MessageId,
+        messages: &[Pending],
+        to: Delivery,
+        why: Option<&Why>,
+    ) -> Res<Vec<MessageId>> {
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await.map_err(db)?;
+        let mut back = Vec::new();
+        for m in messages {
+            if let Some(note) = &m.note_id
+                && take_back_in(&mut tx, m.message_id, note, to, why).await?
+            {
+                back.push(m.message_id);
+            }
+        }
+        tx.commit().await.map_err(db)?;
+        Ok(back)
+    }
+
+    /// The run of `task` waits (for a decision, for a model): its messages
+    /// that no run has read say so. One statement, so a message whose note
+    /// was taken back meanwhile is left where it went.
+    pub async fn still_in_run(
+        &self,
         task: TaskId,
-        note: &str,
         reply: Option<&str>,
-        reason: Option<&str>,
+        why: Option<&Why>,
     ) -> Res<()> {
         sqlx::query(
-            "UPDATE chat_deliveries SET state = 'in_run', reason = ?, note_id = ?, task_id = ?,
-                    reply_id = ?, updated_at = ? WHERE message_id = ?",
+            "UPDATE chat_deliveries SET reason = ?, cause = ?, needs = NULL, reply_id = ?, updated_at = ?
+             WHERE task_id = ? AND state = 'in_run'
+               AND note_id IN (SELECT id FROM owner_notes WHERE status = 'queued')",
         )
-        .bind(reason)
-        .bind(note)
-        .bind(task.to_string())
+        .bind(why.map(|w| w.detail.as_str()))
+        .bind(why.map(|w| w.cause.as_str()))
         .bind(reply)
         .bind(ts(aai_core::now()))
-        .bind(message.to_string())
+        .bind(task.to_string())
         .execute(&self.pool)
         .await
         .map_err(db)?;
         Ok(())
     }
 
+    /// Hand messages to `task` as owner notes, all or none: each note is
+    /// written in the same transaction that marks its message as with the
+    /// run, so a message is never both waiting and with a run. A message
+    /// that no longer waits (a stop held it, it was removed) undoes the whole
+    /// hand-over.
+    pub async fn hand_over(
+        &self,
+        notes: &[(MessageId, NewNote)],
+        task: TaskId,
+        reply: Option<&str>,
+        why: Option<&Why>,
+    ) -> Res<()> {
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await.map_err(db)?;
+        for (message, new) in notes {
+            let note = aai_runtime::add_note_in(&mut tx, new).await?;
+            // Dropping `tx` on an error rolls back the notes already written.
+            in_run_in(&mut tx, *message, task, &note.id, reply, why).await?;
+        }
+        tx.commit().await.map_err(db)
+    }
+
     /// Every message that would go out by itself now waits for a person.
-    pub async fn hold_all(&self, reason: &str) -> Res<Vec<EmployeeId>> {
+    pub async fn hold_all(&self, why: &Why) -> Res<Vec<EmployeeId>> {
         let employees = self.employees_waiting().await?;
         sqlx::query(
-            "UPDATE chat_deliveries SET state = 'held', reason = ?, updated_at = ? WHERE state = 'waiting'",
+            "UPDATE chat_deliveries SET state = 'held', reason = ?, cause = ?, needs = ?, updated_at = ?
+             WHERE state = 'waiting'",
         )
-        .bind(reason)
+        .bind(&why.detail)
+        .bind(why.cause.as_str())
+        .bind(why.cause.needs().map(ChatNeed::as_str))
         .bind(ts(aai_core::now()))
         .execute(&self.pool)
         .await
@@ -576,6 +736,7 @@ impl ChatStore {
                     message_id: id("message id", r.get("message_id"))?,
                     state: tag(r.get("state"))?,
                     reason: r.get("reason"),
+                    cause: cause_from(r)?,
                     needs: r
                         .get::<Option<String>, _>("needs")
                         .map(|n| tag(&n))
@@ -768,6 +929,12 @@ impl ChatStore {
     }
 }
 
+fn cause_from(r: &SqliteRow) -> Res<Option<HoldCause>> {
+    r.get::<Option<String>, _>("cause")
+        .map(|c| tag(&c))
+        .transpose()
+}
+
 fn pending_from(r: &SqliteRow) -> Res<Pending> {
     Ok(Pending {
         message_id: id("message id", r.get("message_id"))?,
@@ -777,4 +944,77 @@ fn pending_from(r: &SqliteRow) -> Res<Pending> {
         sender: r.get("sender"),
         note_id: r.get("note_id"),
     })
+}
+
+/// One take-back inside a transaction: the note goes only if no run has read
+/// it, and then its message is set to `to`.
+async fn take_back_in(
+    tx: &mut sqlx::SqliteConnection,
+    message: MessageId,
+    note: &str,
+    to: Delivery,
+    why: Option<&Why>,
+) -> Res<bool> {
+    let gone = sqlx::query("DELETE FROM owner_notes WHERE id = ? AND status = 'queued'")
+        .bind(note)
+        .execute(&mut *tx)
+        .await
+        .map_err(db)?
+        .rows_affected();
+    if gone == 0 {
+        return Ok(false);
+    }
+    sqlx::query(
+        "UPDATE chat_deliveries SET state = ?, reason = ?, cause = ?, needs = ?, note_id = NULL,
+                task_id = NULL, reply_id = NULL, updated_at = ? WHERE message_id = ? AND note_id = ?",
+    )
+    .bind(to.as_str())
+    .bind(why.map(|w| w.detail.as_str()))
+    .bind(why.map(|w| w.cause.as_str()))
+    .bind(why.and_then(|w| w.cause.needs()).map(ChatNeed::as_str))
+    .bind(ts(aai_core::now()))
+    .bind(message.to_string())
+    .bind(note)
+    .execute(&mut *tx)
+    .await
+    .map_err(db)?;
+    Ok(true)
+}
+
+const MOVED: &str = "a message changed while it was being sent on; it stays as it is";
+
+/// A hand-over found a message no longer waiting, and nothing was handed.
+pub(super) fn moved(e: &CoreError) -> bool {
+    matches!(e, CoreError::Conflict(m) if m == MOVED)
+}
+
+/// Mark a waiting message as handed to `task` as `note`, inside the caller's
+/// transaction. A conflict when it was not waiting any more.
+async fn in_run_in(
+    conn: &mut sqlx::SqliteConnection,
+    message: MessageId,
+    task: TaskId,
+    note: &str,
+    reply: Option<&str>,
+    why: Option<&Why>,
+) -> Res<()> {
+    let changed = sqlx::query(
+        "UPDATE chat_deliveries SET state = 'in_run', reason = ?, cause = ?, needs = NULL, note_id = ?,
+                task_id = ?, reply_id = ?, updated_at = ? WHERE message_id = ? AND state = 'waiting'",
+    )
+    .bind(why.map(|w| w.detail.as_str()))
+    .bind(why.map(|w| w.cause.as_str()))
+    .bind(note)
+    .bind(task.to_string())
+    .bind(reply)
+    .bind(ts(aai_core::now()))
+    .bind(message.to_string())
+    .execute(&mut *conn)
+    .await
+    .map_err(db)?
+    .rows_affected();
+    if changed != 1 {
+        return Err(CoreError::Conflict(MOVED.into()));
+    }
+    Ok(())
 }

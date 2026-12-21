@@ -177,6 +177,8 @@ impl Engine {
                 // the run's per-step trace reads the gateway's own rows.
                 run_id: Some(run.id),
                 run_step: Some(run.state.steps.saturating_add(1)),
+                // An employee's own work: nobody clicked.
+                by_owner: None,
             };
 
             match self.models.call(&model, &req, &ctx).await {
@@ -186,6 +188,13 @@ impl Engine {
                     run.state.pending_handover = false;
                     run.state.input_tokens += u64::from(resp.usage.input_tokens.unwrap_or(0));
                     run.state.output_tokens += u64::from(resp.usage.output_tokens.unwrap_or(0));
+                    if resp.stop_reason == StopReason::MaxTokens {
+                        // Shown in the run's details: this answer is not whole.
+                        run.state.cut_offs.push(crate::state::CutOff {
+                            step: run.state.steps,
+                            output_tokens: resp.usage.output_tokens,
+                        });
+                    }
                     if resp.stop_reason == StopReason::MaxTokens
                         && resp.tool_calls().next().is_some()
                     {

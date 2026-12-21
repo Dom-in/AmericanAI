@@ -58,7 +58,7 @@ async fn a_server_is_untrusted_until_the_owner_says_otherwise_and_every_step_is_
             .await
             .is_err()
     );
-    core.mcp_update_server(&owner, id, Some(TrustLevel::Standard), None)
+    core.mcp_update_server(&owner, id, Some(TrustLevel::Standard), None, None)
         .await
         .unwrap();
     let approved = core

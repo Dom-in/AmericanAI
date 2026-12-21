@@ -17,10 +17,12 @@ import { formatRelative } from "@/lib/format";
 import { isSelectable } from "@/lib/models";
 import { useAccounts, useActivity, useBriefing, useModels, useTasksDoneSince } from "@/lib/queries";
 import { NEED_LABEL, needsYou, startOfToday, type NeedKind } from "@/lib/today";
+import { splitWork } from "@/lib/work";
 import { toast } from "@/lib/toast";
 import { GuideLink, HomeGuideCard } from "@/features/onboarding/GuideEntry";
 import { SpendCheckIns, useSpendCheckIns } from "@/features/spend-check-in/SpendCheckIns";
 import { formatDate, t } from "@/lib/i18n";
+import { taskTitle } from "@/lib/backendText";
 
 const NEED_TONE: Record<NeedKind, Exclude<Tone, "neutral">> = {
   approval: "warn",
@@ -63,6 +65,7 @@ export function HomePage() {
   const noAccounts = accounts.data !== undefined && list.length === 0;
   const b = briefing.data;
   const needs = b ? needsYou(b) : [];
+  const working = b ? splitWork(b).working : [];
   const checkIns = useSpendCheckIns(b?.companies.map((c) => c.id) ?? []);
 
   return (
@@ -148,21 +151,21 @@ export function HomePage() {
             )}
           </Section>
 
-          <Section title={t("home.workingNow")} count={b.working.length}>
-            {b.working.length === 0 ? (
+          <Section title={t("home.workingNow")} count={working.length}>
+            {working.length === 0 ? (
               <p className="home-clear home-quiet">
                 {t("home.nobodyWorking")} <Link to="/tasks">{t("home.startFromTasks")}</Link>
               </p>
             ) : (
               <ul className="home-working">
-                {b.working.map((r) => (
+                {working.map((r) => (
                   <li key={r.id}>
                     <Link to={`/agents/${r.id}`} className="home-run card-link">
                       <span className="home-run-who">
                         <span className="truncate">{r.employee_name}</span>
                         <AgentStatusMark status={r.status} />
                       </span>
-                      <span className="home-run-task truncate">{r.task_title ?? t("ui.noTask")}</span>
+                      <span className="home-run-task truncate">{taskTitle(r.task_title) ?? t("ui.noTask")}</span>
                       <span className="home-run-meta truncate">
                         {t("home.nSteps", { count: r.steps })} · {formatRelative(r.updated_at)}
                       </span>
@@ -273,7 +276,7 @@ function DoneToday() {
       ) : (
         <List label={t("home.doneToday")}>
           {done.data.slice(0, 6).map((task) => (
-            <ListRow key={task.id} to={`/tasks/${task.id}`} title={task.title} meta={[task.assignee_name, task.company_name, formatRelative(task.updated_at)].filter(Boolean).join(" · ")} />
+            <ListRow key={task.id} to={`/tasks/${task.id}`} title={taskTitle(task.title)} meta={[task.assignee_name, task.company_name, formatRelative(task.updated_at)].filter(Boolean).join(" · ")} />
           ))}
         </List>
       )}

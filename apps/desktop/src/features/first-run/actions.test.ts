@@ -1,7 +1,8 @@
 /** What each button of the guided start does, and every way it can go wrong. */
 import { describe, expect, it, vi } from "vitest";
 import { AppError } from "@/lib/api";
-import { begin, connectDemo, connectKey, connectLocal, type Outcome, type StartBackend } from "./actions";
+import type { RunStatusLine } from "@/lib/api-run-status";
+import { attach, begin, carryOn, connectDemo, connectKey, connectLocal, type Outcome, type StartBackend } from "./actions";
 import { account, model, probe, service } from "./fixtures.test-data";
 import { modelOption } from "./flow";
 
@@ -15,6 +16,7 @@ function backend(patch: Partial<StartBackend> = {}): StartBackend {
     models: vi.fn(async () => [model("other", "old"), model("best", "new"), model("next", "new")]),
     begin: vi.fn(async () => ({ company_id: "co", employee_id: "e" })),
     allowPlan: vi.fn(async () => null),
+    connect: vi.fn(async () => null),
     ...patch,
   };
 }
@@ -81,14 +83,78 @@ describe("starting", () => {
     await begin(b, request);
     expect(b.allowPlan).not.toHaveBeenCalled();
     await begin(b, request, "plan");
-    expect(b.allowPlan).toHaveBeenCalledWith("plan");
-    const refused = backend({ allowPlan: async () => Promise.reject(failure("internal")) });
+    expect(b.allowPlan).toHaveBeenCalledExactlyOnceWith("plan", true);
+    const refused = backend({ allowPlan: vi.fn(async () => Promise.reject(failure("internal"))) });
     expect(problem(await begin(refused, request, "plan")).fix).toBe("retry");
     expect(refused.begin, "an employee who may not answer is not made").not.toHaveBeenCalled();
+    expect(refused.allowPlan, "nothing was allowed, so nothing is taken back").toHaveBeenCalledTimes(1);
+  });
+
+  it("takes the plan back when nobody was started, and says so when it cannot", async () => {
+    const failed = async () => Promise.reject(failure("internal"));
+    const b = backend({ begin: failed });
+    expect(problem(await begin(b, request, "plan")).detail).not.toContain("ChatGPT");
+    expect(vi.mocked(b.allowPlan).mock.calls).toEqual([["plan", true], ["plan", false]]);
+    const stuck = backend({ begin: failed, allowPlan: async (_id, on) => (on ? null : failed()) });
+    expect(problem(await begin(stuck, request, "plan")).detail).toContain("could not be taken back");
   });
 
   it("offers another AI when this one went away, and another try otherwise", async () => {
     expect(problem(await begin(backend({ begin: async () => Promise.reject(failure("invalid")) }), request)).fix).toBe("other_ai");
     expect(problem(await begin(backend({ begin: async () => Promise.reject(failure("internal")) }), request)).fix).toBe("retry");
+  });
+});
+
+describe("connecting an AI for an employee made without one", () => {
+  const ai = { kind: "model" as const, account_id: "new", model_id: "best" };
+
+  it("gives it to that employee, and calls nothing else", async () => {
+    const b = backend();
+    expect(await attach(b, "e", ai)).toEqual({ ok: true, value: null });
+    expect(b.connect).toHaveBeenCalledWith("e", ai);
+    expect(b.begin).not.toHaveBeenCalled();
+    expect(b.allowPlan).not.toHaveBeenCalled();
+  });
+
+  it("lets employees use the ChatGPT plan first when asked, and stops when that fails", async () => {
+    const b = backend();
+    await attach(b, "e", ai, "plan");
+    expect(b.allowPlan).toHaveBeenCalledWith("plan", true);
+    const refused = backend({ allowPlan: async () => Promise.reject(failure("internal")) });
+    expect(problem(await attach(refused, "e", ai, "plan")).fix).toBe("retry");
+    expect(refused.connect).not.toHaveBeenCalled();
+  });
+
+  it("offers another AI when this one is refused, and takes the plan back", async () => {
+    const b = backend({ connect: async () => Promise.reject(failure("invalid")) });
+    expect(problem(await attach(b, "e", ai, "plan")).fix).toBe("other_ai");
+    expect(b.allowPlan).toHaveBeenLastCalledWith("plan", false);
+  });
+});
+
+describe("after an AI is connected for an employee", () => {
+  const line = (patch: Partial<RunStatusLine>): RunStatusLine => ({ run_id: "r", task_id: "t", employee_id: "e", employee_name: "Ola", phase: "waiting", reason: "no_model", since: "", steps: 0, approval_id: null, tool: null, retry_at: null, detail: null, keep_going: "continue", blocked_by: null, ...patch });
+  const status = (l: RunStatusLine | null, keepGoing: () => Promise<unknown> = async () => null) => ({ employee: vi.fn(async () => l), keepGoing: vi.fn(keepGoing) });
+
+  it("carries on the work that waited for one", async () => {
+    const b = status(line({}));
+    expect(await carryOn(b, "e")).toBe("continued");
+    expect(b.keepGoing).toHaveBeenCalledWith("r");
+    expect(await carryOn(status(line({ phase: "stopped", reason: "model_error", keep_going: "start_again" })), "e")).toBe("continued");
+  });
+
+  it("says when it cannot go on yet, and calls nothing then", async () => {
+    const blocked = status(line({ keep_going: null, blocked_by: "approval" }));
+    expect(await carryOn(blocked, "e")).toBe("not_yet");
+    expect(blocked.keepGoing).not.toHaveBeenCalled();
+    expect(await carryOn(status(line({}), async () => Promise.reject(new Error("busy"))), "e")).toBe("not_yet");
+  });
+
+  it("says when nothing waited", async () => {
+    for (const l of [null, line({ phase: "done", reason: "finished" }), line({ phase: "working", reason: "working" })]) {
+      const b = status(l);
+      expect(await carryOn(b, "e")).toBe("nothing");
+      expect(b.keepGoing).not.toHaveBeenCalled();
+    }
   });
 });

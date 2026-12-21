@@ -1,0 +1,136 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { backendLine, backendText, eventText, taskTitle } from "./backendText";
+import { integrityProblems } from "./audit";
+import type { AuditIntegrity } from "./api-audit";
+import { LOCALES, loadLocale, messagesOf, setLocale } from "@/lib/i18n";
+
+afterEach(() => setLocale("en"));
+
+const EXHAUSTED = 'all options exhausted: mock-fast on "Practice": account disabled; mock-smart on "Practice": account disabled';
+
+describe("backend text", () => {
+  it("translates the router's 'all options exhausted' and keeps the English as detail", async () => {
+    await setLocale("pl");
+    const shown = backendText(EXHAUSTED);
+    expect(shown.key).toBe("router.exhausted");
+    expect(shown.text).toMatch(/^Żaden model AI/);
+    expect(shown.text).not.toMatch(/exhausted|mock-fast/);
+    expect(shown.detail).toBe(EXHAUSTED);
+  });
+
+  it("reads the error prefix and the waiting-for-a-model wrapper", async () => {
+    await setLocale("pl");
+    expect(backendText(`provider error: ${EXHAUSTED}`).key).toBe("router.exhausted");
+    const waiting = backendText(`Waiting for an available model: ${EXHAUSTED}`);
+    expect(waiting.text).toMatch(/^Czeka na wolny model AI\. Żaden model AI/);
+    expect(waiting.detail).toContain("mock-fast");
+    expect(backendLine("Waiting for an available model: ")).toBe("Czeka na wolny model AI.");
+    expect(backendText("no eligible option, waiting for the owner: x on \"y\": too slow").key).toBe("router.notAllowed");
+    expect(backendText("all options exhausted: no models are registered (connect an account and discover its models)").key).toBe("router.noModels");
+  });
+
+  it("translates fixed reasons and stop sources, with parameters", async () => {
+    await setLocale("pl");
+    expect(backendLine("Waiting for a person to approve `write_file`")).toBe("Czeka, aż zatwierdzisz write_file.");
+    expect(backendLine("engaged from the desktop app")).toBe("Włączone w aplikacji");
+    const late = backendText("engaged from the tray menu; recorded late, engaged at 2026-12-20T10:00:00Z");
+    expect(late.text).toBe("Włączone z menu w zasobniku");
+    expect(late.detail).toContain("recorded late");
+    expect(backendLine("Emergency stop activated")).toBe("Zatrzymanie awaryjne jest włączone");
+    expect(backendLine("Emergency stop engaged: all agent activity halted")).toBe("Cała praca pracowników została zatrzymana.");
+  });
+
+  it("leaves text it does not know as it is", async () => {
+    await setLocale("pl");
+    expect(backendText("Rate limit hit on the vendor side")).toEqual({ text: "Rate limit hit on the vendor side", detail: null, key: null });
+    expect(backendText(null).text).toBe("");
+  });
+
+  it("translates titles of tasks the app made, not a person's titles", async () => {
+    await setLocale("pl");
+    expect(taskTitle("Answer a message in the chat")).toBe("Odpowiedz na wiadomość na czacie");
+    expect(taskTitle("Fix the login page")).toBe("Fix the login page");
+    expect(taskTitle(null)).toBeNull();
+  });
+});
+
+describe("activity lines", () => {
+  it("builds the line from kind and payload", async () => {
+    await setLocale("pl");
+    expect(eventText({ kind: "notification_created", summary: "Notification recorded (critical_issue, critical)", payload: { kind: "critical_issue", severity: "critical" } })).toBe(
+      "Pilne powiadomienie: poważny problem",
+    );
+    expect(
+      eventText({ kind: "task_status_changed", summary: "Task \"x\" moved from in_progress to waiting", payload: { title: "Answer a message in the chat", from: "in_progress", to: "waiting" } }),
+    ).toBe("Zadanie „Odpowiedz na wiadomość na czacie”: W toku → Oczekuje");
+    expect(eventText({ kind: "agent_status_changed", summary: "Alex is now waiting for resources", payload: { name: "Alex", status: "waiting_for_resources" } })).toBe("Alex: Czeka na model");
+    expect(eventText({ kind: "emergency_stop", summary: "Emergency stop engaged: all agent activity halted", payload: null })).toMatch(/^Włączono zatrzymanie awaryjne/);
+  });
+
+  it("keeps the stored summary of older rows that lack the details", async () => {
+    await setLocale("pl");
+    const old = { kind: "task_status_changed", summary: "Task \"x\" moved from in_progress to waiting", payload: { from: "in_progress", to: "waiting" } };
+    expect(eventText(old)).toBe(old.summary);
+    expect(eventText({ kind: "account_connected", summary: "Account connected", payload: {} })).toBe("Account connected");
+  });
+});
+
+describe("audit trail problems", () => {
+  const base: AuditIntegrity = {
+    checked_at: "2026-12-20T10:00:00Z",
+    report: { ok: false, entries_checked: 3, segments_checked: 0, head_seq: 3, first_break: { seq: 1, kind: "hash_mismatch", detail: "row hash does not match its content" }, anchor: "current", tamper_alerts: 2, recording_gaps: 0, lost_entries: 0 },
+    error: null,
+    problems: ["The audit trail is damaged at entry 1: row hash does not match its content", "The trail records 2 earlier tampering alert(s)."],
+  };
+
+  it("says each problem in the chosen language, the English detail apart", async () => {
+    await setLocale("pl");
+    const problems = integrityProblems(base);
+    expect(problems.map((p) => p.text)).toEqual(["Wpis 1 jest uszkodzony.", "Dziennik zawiera 2 wcześniejsze ślady ingerencji."]);
+    expect(problems[0]?.detail).toBe("row hash does not match its content");
+  });
+
+  it("keeps the explanation that a restore removed the newest entries, translated", async () => {
+    await setLocale("pl");
+    const restored: AuditIntegrity = {
+      ...base,
+      report: { ...base.report!, first_break: { seq: 40, kind: "truncated", detail: "the anchor points past the end" }, tamper_alerts: 0 },
+      problems: ["The audit trail is damaged at entry 40: the anchor points past the end", "A backup made 2026-12-19 08:00 UTC was restored at this start. Audit entries recorded after that backup are not in the restored data, which is what this finding reports."],
+      restored_backup_made_at: "2026-12-19T08:00:00Z",
+    };
+    const texts = integrityProblems(restored).map((p) => p.text);
+    expect(texts).toHaveLength(2);
+    expect(texts[0]).toBe("Wpis 40 jest uszkodzony.");
+    expect(texts[1]).toMatch(/^Przy starcie aplikacji przywrócono kopię zapasową z .*2026/);
+    expect(texts.join(" ")).not.toMatch(/backup|restored/);
+    // Without a restore, no such sentence.
+    expect(integrityProblems({ ...restored, restored_backup_made_at: null }).map((p) => p.text)).toEqual(["Wpis 40 jest uszkodzony."]);
+  });
+
+  it("says entries are missing without a count when none are counted as lost", async () => {
+    await setLocale("pl");
+    const gaps: AuditIntegrity = { ...base, report: { ...base.report!, ok: true, first_break: null, tamper_alerts: 0, recording_gaps: 1, lost_entries: 0 }, problems: ["0 entries could not be written to the trail (1 recorded gap); it is incomplete there."] };
+    const texts = integrityProblems(gaps).map((p) => p.text);
+    expect(texts).toEqual(["Niektórych wpisów nie udało się zapisać w dzienniku, więc jest w tym miejscu niepełny."]);
+    expect(texts[0]).not.toMatch(/\b0\b/);
+    const counted = integrityProblems({ ...gaps, report: { ...gaps.report!, lost_entries: 3 } }).map((p) => p.text);
+    expect(counted).toEqual(["3 wpisów nie udało się zapisać w dzienniku, więc jest w tym miejscu niepełny."]);
+  });
+
+  it("is empty when the trail is intact, and keeps stored words without a report", () => {
+    expect(integrityProblems({ ...base, problems: [] })).toEqual([]);
+    expect(integrityProblems({ ...base, report: null, problems: ["x"] })).toEqual([{ text: "x", detail: null }]);
+  });
+});
+
+describe("backend messages", () => {
+  it("has every key in every language", async () => {
+    await Promise.all(LOCALES.map((l) => loadLocale(l.code)));
+    const english = [...messagesOf("en").keys()].filter((k) => k.startsWith("backend."));
+    expect(english.length).toBeGreaterThan(30);
+    for (const { code } of LOCALES) {
+      const keys = new Set([...messagesOf(code).keys()].filter((k) => k.startsWith("backend.")));
+      expect(english.filter((k) => !keys.has(k)), code).toEqual([]);
+    }
+  });
+});

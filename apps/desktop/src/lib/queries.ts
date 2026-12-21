@@ -24,6 +24,7 @@ import { resourcesApi, type FallbackEntry, type SampleTask } from "./api-resourc
 import { searchApi } from "./api-search";
 import { toast } from "./toast";
 import { t } from "@/lib/i18n";
+import { backendLine } from "./backendText";
 
 export const DEFAULT_PREFERENCES: Preferences = { theme: "dark", accent: "orange", pinned: [], nav_collapsed: false, show_all_features: false, auto_check_updates: null };
 
@@ -59,8 +60,8 @@ export function useBackendEvents(): void {
       listen<AppNotification>(BACKEND_NOTIFICATION, ({ payload }) => {
         void client.invalidateQueries({ queryKey: queryKeys.notifications });
         // Only what needs the owner interrupts; everything else waits in the bell.
-        if (payload.kind === "approval_needed") toast("info", payload.title, t("lib.approvalNeeded"));
-        else if (payload.severity === "critical") toast("error", payload.title, payload.body);
+        if (payload.kind === "approval_needed") toast("info", backendLine(payload.title), t("lib.approvalNeeded"));
+        else if (payload.severity === "critical") toast("error", backendLine(payload.title), backendLine(payload.body));
       }),
     );
     return () => {

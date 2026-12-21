@@ -34,29 +34,49 @@ impl SegmentRow {
     }
 }
 
-pub(crate) fn raw_from_row(r: &sqlx::sqlite::SqliteRow) -> RawRow {
-    RawRow {
-        seq: r.get("seq"),
-        id: r.get("id"),
-        at: r.get("at"),
-        actor_kind: r.get("actor_kind"),
-        actor_id: r.get("actor_id"),
-        session_id: r.get("session_id"),
-        action: r.get("action"),
-        resource_kind: r.get("resource_kind"),
-        resource_id: r.get("resource_id"),
-        outcome: r.get("outcome"),
-        risk: r.get("risk"),
-        reason: r.get("reason"),
-        company_id: r.get("company_id"),
-        task_id: r.get("task_id"),
-        run_id: r.get("run_id"),
-        details: r.get("details"),
-        prev_hash: r.get("prev_hash"),
-        hash: r.get("hash"),
-        key_id: r.get("key_id"),
-        mac: r.get("mac"),
-    }
+/// Somebody who edits the file can put a value of another type into a column
+/// (the table is not STRICT); that is an error, never a panic.
+pub(crate) fn raw_from_row(r: &sqlx::sqlite::SqliteRow) -> SecurityResult<RawRow> {
+    Ok(RawRow {
+        seq: r.try_get("seq")?,
+        id: r.try_get("id")?,
+        at: r.try_get("at")?,
+        actor_kind: r.try_get("actor_kind")?,
+        actor_id: r.try_get("actor_id")?,
+        session_id: r.try_get("session_id")?,
+        action: r.try_get("action")?,
+        resource_kind: r.try_get("resource_kind")?,
+        resource_id: r.try_get("resource_id")?,
+        outcome: r.try_get("outcome")?,
+        risk: r.try_get("risk")?,
+        reason: r.try_get("reason")?,
+        company_id: r.try_get("company_id")?,
+        task_id: r.try_get("task_id")?,
+        run_id: r.try_get("run_id")?,
+        details: r.try_get("details")?,
+        prev_hash: r.try_get("prev_hash")?,
+        hash: r.try_get("hash")?,
+        key_id: r.try_get("key_id")?,
+        mac: r.try_get("mac")?,
+    })
+}
+
+/// Like [`raw_from_row`], for a sealed segment.
+pub(crate) fn segment_from_row(r: &sqlx::sqlite::SqliteRow) -> SecurityResult<SegmentRow> {
+    Ok(SegmentRow {
+        id: r.try_get("id")?,
+        first_seq: r.try_get("first_seq")?,
+        last_seq: r.try_get("last_seq")?,
+        entry_count: r.try_get("entry_count")?,
+        first_prev_hash: r.try_get("first_prev_hash")?,
+        last_hash: r.try_get("last_hash")?,
+        export_sha256: r.try_get("export_sha256")?,
+        sealed_at: r.try_get("sealed_at")?,
+        sealed_by_kind: r.try_get("sealed_by_kind")?,
+        sealed_by_id: r.try_get("sealed_by_id")?,
+        key_id: r.try_get("key_id")?,
+        mac: r.try_get("mac")?,
+    })
 }
 
 pub(crate) fn record_from_raw(raw: RawRow) -> SecurityResult<AuditRecord> {

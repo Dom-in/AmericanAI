@@ -86,8 +86,13 @@ impl AppCore {
     {
         let company = self.org.get_employee(id).await?.company_id;
         let resource = Self::employee_resource(company, Some(id));
-        self.audited(actor, &[(action, resource, details)], apply)
-            .await
+        let changed = self
+            .audited(actor, &[(action, resource, details)], apply)
+            .await?;
+        // A suspended or retired employee may no longer use the agent apps;
+        // the gate reads that only when an app starts.
+        self.stop_ext_work_no_longer_allowed(company).await;
+        Ok(changed)
     }
 
     // ---- companies --------------------------------------------------------
@@ -208,10 +213,17 @@ impl AppCore {
         }
         // The policy change first: a failure is recorded against it.
         checks.reverse();
-        self.audited(actor, &checks, async {
-            Ok(self.org.update_company(id, patch).await?)
-        })
-        .await
+        let narrows = patch.policy.is_some();
+        let company = self
+            .audited(actor, &checks, async {
+                Ok(self.org.update_company(id, patch).await?)
+            })
+            .await?;
+        if narrows {
+            // The gate reads the company's allowed tools only when an app starts.
+            self.stop_ext_work_no_longer_allowed(id).await;
+        }
+        Ok(company)
     }
 
     pub async fn admin_create_department(
@@ -262,10 +274,19 @@ impl AppCore {
                 }),
             ));
         }
-        self.audited(actor, &checks, async {
-            Ok(self.org.hire_employee(employee).await?)
-        })
-        .await
+        let hired = self
+            .audited(actor, &checks, async {
+                Ok(self.org.hire_employee(employee).await?)
+            })
+            .await?;
+        crate::ext_agents::confirm_if_owner(
+            &self.db,
+            actor,
+            hired.id,
+            &hired.profile.tool_permissions,
+        )
+        .await?;
+        Ok(hired)
     }
 
     pub async fn admin_update_employee(

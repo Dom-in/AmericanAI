@@ -1,11 +1,11 @@
 /**
- * Plan-first on the task screen: whether the task needs an approved plan, the
+ * Plan-first on the task screen, when there is something to say: whether the task needs an approved plan, the
  * plan waiting for a decision (Approve, Request changes, Edit), and the plan
  * that was approved. Deciding uses the normal approval commands.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Pencil, Undo2 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { Button, ErrorState, Field, Panel } from "@/components/ui";
 import { api, type ApprovalRequest, type TaskId } from "@/lib/api";
 import { planFirstApi, type TaskPlanFirst } from "@/lib/api-plan-first";
@@ -16,7 +16,6 @@ import { isOpenTask } from "@/lib/work";
 import { OwnerNoteComments } from "@/features/passage-comments/OwnerNoteComments";
 import { PassageComments } from "@/features/passage-comments/PassageComments";
 import { describeMode, planParts, planText } from "./logic";
-import { PlanFirstSetting } from "./PlanFirstSetting";
 import "./plan-first.css";
 
 type Mode = "view" | "changes" | "edit";
@@ -31,11 +30,9 @@ export interface TaskPlanBodyProps {
   onSendComments: (note: string) => Promise<unknown>;
   /** The task whose employee can still read a note about the approved plan, or null. */
   noteTask: TaskId | null;
-  /** The task-level option control (left out in tests). */
-  setting?: ReactNode;
 }
 
-export function TaskPlanBody({ info, pending, busy, onApprove, onRequestChanges, onSendComments, noteTask, setting }: TaskPlanBodyProps) {
+export function TaskPlanBody({ info, pending, busy, onApprove, onRequestChanges, onSendComments, noteTask }: TaskPlanBodyProps) {
   const [mode, setMode] = useState<Mode>("view");
   const [note, setNote] = useState("");
   const [draft, setDraft] = useState(() => (pending ? planText(pending.arguments) : ""));
@@ -47,7 +44,6 @@ export function TaskPlanBody({ info, pending, busy, onApprove, onRequestChanges,
       <p className={info.required && !info.approved ? "tone-warn" : "muted"}>
         {info.required ? (info.approved ? t("planFirst.statusApproved") : t("planFirst.statusRequired")) : t("planFirst.statusNotRequired")} · {t(effective.key, effective.params)}
       </p>
-      {setting}
       {parts && pending && (
         <section className="plan-first-pending" aria-label={t("planFirst.pendingTitle")}>
           <h3 className="plan-first-subtitle">{t("planFirst.pendingTitle")}</h3>
@@ -152,14 +148,8 @@ export function TaskPlanPanel({ taskId, pending }: { taskId: TaskId; pending: Ap
     onSuccess: refresh,
   });
   if (!info.data) return info.error ? <ErrorState error={info.error} title={t("planFirst.loadFailed")} onRetry={() => void info.refetch()} /> : null;
-  if (!info.data.required && !pending && info.data.plans.length === 0 && info.data.task_mode === null && info.data.effective.mode === "off") {
-    // Nothing to show beyond the option itself.
-    return (
-      <Panel title={t("planFirst.title")}>
-        <PlanFirstSetting scope={{ scope: "task", id: taskId }} />
-      </Panel>
-    );
-  }
+  // The option itself is under "History and more" on the task page.
+  if (!info.data.required && !pending && info.data.plans.length === 0) return null;
   return (
     <Panel title={t("planFirst.title")}>
       {decide.error && <ErrorState error={decide.error} title={t("planFirst.decideFailed")} />}
@@ -174,7 +164,6 @@ export function TaskPlanPanel({ taskId, pending }: { taskId: TaskId; pending: Ap
         onSendComments={(note) => decide.mutateAsync({ approve: false, note })}
         // The same rule as the task's notes panel: open, with someone to read it.
         noteTask={task && isOpenTask(task.status) && task.assignee !== null ? taskId : null}
-        setting={<PlanFirstSetting scope={{ scope: "task", id: taskId }} />}
       />
     </Panel>
   );

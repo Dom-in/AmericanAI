@@ -37,6 +37,7 @@ fn answers_in_chat(p: &Payload<'_>) -> bool {
 /// | `AccountHealthChanged` to unavailable, or degraded by a rate limit | `UsageLimitReached` or `CriticalIssue` |
 /// | `ProjectUpdated` to completed | `MilestoneReached` |
 /// | `EmergencyStop` / `EmergencyResume` | `CriticalIssue` / `SystemNotice` |
+/// | `DeviceStopIncomplete` | `CriticalIssue` |
 /// | `ManagerReassigned` | `SystemNotice` |
 /// | `WorkflowNeedsApproval` | `ApprovalNeeded` |
 ///
@@ -335,6 +336,12 @@ pub fn notification_for_event(event: &Event) -> Option<NewNotification> {
             Severity::Critical,
             "Emergency stop activated".into(),
             detail(),
+        ),
+        EventKind::DeviceStopIncomplete => make(
+            NotificationKind::CriticalIssue,
+            Severity::Critical,
+            "Check your paired devices after the emergency stop".into(),
+            summary.to_string(),
         ),
         EventKind::EmergencyResume => make(
             NotificationKind::SystemNotice,

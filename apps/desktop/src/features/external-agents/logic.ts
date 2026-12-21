@@ -43,3 +43,13 @@ export function staffingOptions(agents: ExtAgentView[], current: string): { id: 
   }
   return out;
 }
+
+/**
+ * What to say where an employee is shown, when they work through an agent app
+ * on the owner's own account and plan; null otherwise.
+ */
+export function ownersAppText(agents: readonly ExtAgentView[] | undefined, staffedOn: string | null | undefined, name: string): string | null {
+  const agent = staffedOn ? agents?.find((a) => a.spec.id === staffedOn) : undefined;
+  if (!agent?.owners_sign_in) return null;
+  return t("externalAgents.onOwnersAccount", { name, app: agent.spec.display_name });
+}

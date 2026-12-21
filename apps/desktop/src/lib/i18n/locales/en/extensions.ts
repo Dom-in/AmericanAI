@@ -66,6 +66,11 @@ export default {
   trustLevel: "Trust level",
   trustSet: "Trust set to {level}",
   trustNotChanged: "The trust level was not changed",
+  online: "Internet",
+  thisPcOnly: "This PC only",
+  thisPcOnlySet: "{name} works on this PC only",
+  thisPcOnlyCleared: "{name} can go online",
+  thisPcOnlyHelp: "Turn on only if this server never goes online. A program started with npx usually does. While this is off, “Ask me first before it goes online” covers each of its tools.",
   launch: "Launch",
   approved: "Approved",
   approvedAt: "Approved {when}",
@@ -288,4 +293,5 @@ export default {
   skillsRules: "A skill reaches an employee only when its package is approved and on, the skill is assigned to them, and both the company and the employee are allowed to use it.",
   noPackagesBody: "Add written instructions from this computer, read them, and choose who gets them.",
   changeWho: "Choose who gets it",
+  withdrawnApps: "Work still running there is stopped.",
 };

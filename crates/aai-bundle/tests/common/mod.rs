@@ -13,14 +13,16 @@ pub use seed::{Seeded, seed};
 use aai_automation::{
     ActionCall, ActionCatalog, ActionExecutor, ActionOutcome, AutomationService, RunContext,
 };
-use aai_bundle::BundleServices;
-use aai_core::EventBus;
+use aai_bundle::{BundleServices, EmployeeOrigins, OriginDef};
+use aai_core::id::EmployeeId;
+use aai_core::{CoreResult, EventBus};
 use aai_mcp::{McpConfig, McpManager, MemorySecrets};
 use aai_org::OrgService;
 use aai_security::{Actor, HumanActor, MemoryKeyProvider, SecurityService};
 use aai_skills::{Approval, Permissions, SkillService};
 use aai_storage::Db;
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
 use tempfile::TempDir;
 
 pub const GITHUB_TOKEN: &str = "ghp_abcdefghijklmnopqrstuvwxyz0123456789";
@@ -57,6 +59,32 @@ impl ActionExecutor for NoopExecutor {
     }
 }
 
+/// The application's record of hires: no entry means "no package", an entry
+/// without an origin means "not known".
+#[derive(Default)]
+pub struct Origins(pub Mutex<HashMap<EmployeeId, Option<OriginDef>>>);
+
+#[async_trait::async_trait]
+impl EmployeeOrigins for Origins {
+    async fn origin_of(&self, employee: EmployeeId) -> CoreResult<Option<OriginDef>> {
+        let all = self.0.lock().unwrap();
+        Ok(all
+            .get(&employee)
+            .cloned()
+            .unwrap_or(Some(OriginDef::NoPackage)))
+    }
+
+    async fn record_origin(
+        &self,
+        employee: EmployeeId,
+        origin: Option<&OriginDef>,
+    ) -> CoreResult<()> {
+        assert_ne!(origin, Some(&OriginDef::NoPackage));
+        self.0.lock().unwrap().insert(employee, origin.cloned());
+        Ok(())
+    }
+}
+
 pub struct Install {
     pub db: Db,
     pub org: OrgService,
@@ -65,6 +93,7 @@ pub struct Install {
     pub mcp: McpManager,
     pub bundle: BundleServices,
     pub security: SecurityService,
+    pub origins: Arc<Origins>,
     _dir: TempDir,
 }
 
@@ -93,10 +122,12 @@ impl Install {
             McpConfig::default(),
         );
         let security = SecurityService::new(db.clone(), bus, Arc::new(MemoryKeyProvider::new()));
+        let origins = Arc::new(Origins::default());
         let bundle = BundleServices::new(org.clone())
             .with_skills(skills.clone())
             .with_automation(automation.clone())
-            .with_mcp(mcp.clone());
+            .with_mcp(mcp.clone())
+            .with_origins(origins.clone());
         Self {
             db,
             org,
@@ -105,6 +136,7 @@ impl Install {
             mcp,
             bundle,
             security,
+            origins,
             _dir: dir,
         }
     }

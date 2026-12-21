@@ -12,6 +12,10 @@ use crate::profiles::chatgpt_plan::{LIMIT_REACHED, NOT_ELIGIBLE};
 /// Shown to the user as is.
 pub const BACKGROUND_USE_NOT_ALLOWED: &str = "Employees may not use your ChatGPT plan when they work on their own. You can allow it on the ChatGPT account, or choose another AI for this employee.";
 
+/// Refusal when someone other than the owner clicked: a personal plan is the
+/// owner's own subscription. Shown to the user as is.
+pub const PLAN_IS_THE_OWNERS: &str = "Only the owner can use their own ChatGPT plan. You are signed in as someone else, so it can't be used for you. Ask the owner, or choose an AI connected with an API key or running on this computer.";
+
 const ONLY_BY_SIGN_IN: &str = "a ChatGPT plan has no API key or server address; use Continue with ChatGPT to sign in or sign out";
 
 impl From<SignInError> for GatewayError {
@@ -20,10 +24,16 @@ impl From<SignInError> for GatewayError {
     }
 }
 
-/// The owner is there: their own chat, or their conversation with the main
-/// assistant. Anything done by an employee counts as background work.
+/// The owner is there and clicked: their own chat, their conversation with
+/// the main assistant, or a check they asked for. Anything done by an
+/// employee counts as background work.
 fn owner_is_present(ctx: &CallContext) -> bool {
-    ctx.employee_id.is_none() && matches!(ctx.purpose.as_deref(), Some("chat" | "assistant"))
+    ctx.employee_id.is_none()
+        && ctx.by_owner == Some(true)
+        && matches!(
+            ctx.purpose.as_deref(),
+            Some("chat" | "assistant" | "tool_check")
+        )
 }
 
 impl Gateway {
@@ -172,7 +182,7 @@ impl Gateway {
         a: &ProviderAccount,
         patch: &AccountPatch,
     ) -> Result<(), GatewayError> {
-        if a.provider != ProviderKind::ChatGptPlan {
+        if !a.provider.is_personal_plan() {
             return Ok(());
         }
         if patch.base_url.is_some() || patch.api_key.is_some() {
@@ -281,6 +291,10 @@ impl Gateway {
                 "a ChatGPT plan is only for its owner on this computer; a paired computer cannot use it"
                     .into(),
             ));
+        }
+        // Someone else at the keyboard: not even allowed background use helps.
+        if ctx.by_owner == Some(false) {
+            return Err(GatewayError::Invalid(PLAN_IS_THE_OWNERS.into()));
         }
         let r = self.plan_record(a.id).await?;
         if !a.enabled || !r.plan_allowed() {

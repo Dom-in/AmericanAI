@@ -16,12 +16,13 @@ mod logging;
 mod recovery;
 mod startup;
 mod state;
+#[cfg(any(feature = "test-profile", test))]
+mod test_profile;
 mod updater;
 
 use aai_app::AppCore;
 use aai_app::recovery::starts::{StartMode, Starts};
 use state::AppState;
-use std::path::PathBuf;
 use tauri::Manager;
 
 /// Overrides the data directory (development and automated checks).
@@ -33,8 +34,14 @@ const MOCK_SCRIPT_ENV: &str = "AMERICANAI_MOCK_SCRIPT";
 const RESOURCE_WATCH: std::time::Duration = std::time::Duration::from_secs(30);
 
 fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
-    let data_dir = match std::env::var_os(DATA_DIR_ENV).filter(|v| !v.is_empty()) {
-        Some(dir) => PathBuf::from(dir),
+    #[cfg(feature = "test-profile")]
+    let chosen = Some(test_profile::current().data.clone());
+    #[cfg(not(feature = "test-profile"))]
+    let chosen = std::env::var_os(DATA_DIR_ENV)
+        .filter(|v| !v.is_empty())
+        .map(std::path::PathBuf::from);
+    let data_dir = match chosen {
+        Some(dir) => dir,
         None => app.path().app_data_dir()?,
     };
     if let Err(e) = std::fs::create_dir_all(&data_dir) {
@@ -71,6 +78,9 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             );
         }
     };
+    // After a restore, before anything can write an audit entry.
+    let restore_checked =
+        tauri::async_runtime::block_on(state::StartupAudit::after_restore(&starts, &core));
     tauri::async_runtime::block_on(recovery::apply_layout_reset(&starts, &core));
     if core.is_stopped() {
         tracing::warn!(
@@ -154,14 +164,11 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             })
         });
     }
-    let owner = tauri::async_runtime::block_on(async {
-        let owner = state::OwnerSession::start(&core).await;
-        // Kept for the webview: a failed or incomplete trail is shown as a banner.
-        core.verify_audit_trail().await;
-        // After the check: its first entry would change what the check finds.
-        recovery::audit_restore(&starts, &core).await;
-        owner
-    });
+    let owner = tauri::async_runtime::block_on(state::OwnerSession::start(&core));
+    // The result is kept for the webview: a failed or incomplete trail is shown
+    // as a banner. The check reads every entry, so the window does not wait for
+    // it, except after a restore (above).
+    let startup_audit = restore_checked.unwrap_or_else(|| state::StartupAudit::spawn(core.clone()));
 
     owner.attach(app.handle().clone());
     let presence = commands::presence::start(&core, owner.is_locked());
@@ -178,6 +185,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         automation: tokio::sync::Mutex::new(automation),
         bundle_plans: tokio::sync::Mutex::default(),
         presence,
+        startup_audit,
     });
     commands::presence::spawn_presence_feed(app.handle().clone());
     commands::updates::spawn_startup_check(app.handle().clone());
@@ -193,6 +201,9 @@ pub fn run() {
     let context = tauri::generate_context!();
     // Before any window or database is opened: with a copy of the app already
     // running (perhaps behind its tray icon), show that one and end.
+    #[cfg(feature = "test-profile")]
+    let data = test_profile::start(&context.config().identifier);
+    #[cfg(not(feature = "test-profile"))]
     let data = std::env::var(DATA_DIR_ENV)
         .ok()
         .filter(|v| !v.is_empty())
@@ -267,6 +278,8 @@ pub fn run() {
             recovery::commands::recovery_reset_layout,
             recovery::commands::recovery_restore_plan,
             recovery::commands::recovery_restore_stage,
+            recovery::commands::recovery_unfinished_restore,
+            recovery::commands::recovery_undo_unfinished_restore,
             commands::companies::company_templates,
             commands::companies::company_template,
             commands::companies::companies_list,
@@ -331,8 +344,16 @@ pub fn run() {
             commands::goals::company_goal_link,
             commands::handbook::company_handbook,
             commands::handbook::company_handbook_save,
+            commands::outcomes::outcome_jobs,
+            commands::outcomes::outcome_job_create,
+            commands::outcomes::outcome_job_start,
+            commands::outcomes::outcome_job_pause,
+            commands::outcomes::outcome_job_resume,
+            commands::outcomes::outcome_job_stop,
+            commands::outcomes::outcome_job_limits,
             commands::simple_start::simple_start_models,
             commands::simple_start::simple_start_begin,
+            commands::simple_start::simple_start_connect,
             commands::merged_done::task_merge_status,
             commands::merged_done::task_merge_check,
             commands::merged_done::merge_waits,
@@ -547,6 +568,7 @@ pub fn run() {
             commands::jobs::job_profile_delete,
             commands::jobs::job_known_tools,
             commands::jobs::job_draft,
+            commands::jobs::job_check_tools,
             commands::jobs::job_hire_models,
             commands::jobs::job_hire_preview,
             commands::jobs::job_hire_confirm,
@@ -557,6 +579,8 @@ pub fn run() {
             commands::agent_market::agent_remove_from_company,
             commands::agent_market::company_hiring_options,
             commands::agent_market::agent_model_fit,
+            commands::agent_market::employee_template_preview,
+            commands::agent_market::employee_template_save,
             commands::jobs::analysis_authorisation_record,
             commands::jobs::analysis_authorisation_revoke,
             commands::jobs::analysis_authorisation_get,
@@ -647,6 +671,8 @@ pub fn run() {
             commands::plan_first::plan_first_set,
             commands::plan_first::task_plan_first,
             commands::plan_first::task_plan_edit,
+            commands::thinking::thinking_get,
+            commands::thinking::thinking_set,
             commands::pauses::org_pause,
             commands::pauses::org_resume,
             commands::pauses::org_active_pauses,
@@ -767,6 +793,19 @@ pub fn run() {
             commands::ownerlink::ownerlink_test,
             commands::ownerlink::ownerlink_disable,
             commands::ownerlink::ownerlink_events,
+            commands::discord_bot::discord_bot_status,
+            commands::discord_bot::discord_bot_setup,
+            commands::discord_bot::discord_bot_add_person,
+            commands::discord_bot::discord_bot_remove_person,
+            commands::discord_bot::discord_bot_pair,
+            commands::discord_bot::discord_bot_cancel_pairing,
+            commands::discord_bot::discord_bot_add_channel,
+            commands::discord_bot::discord_bot_set_details,
+            commands::discord_bot::discord_bot_remove_channel,
+            commands::discord_bot::discord_bot_pause,
+            commands::discord_bot::discord_bot_resume,
+            commands::discord_bot::discord_bot_disable,
+            commands::discord_bot::discord_bot_events,
         ]);
     let result = tauri::Builder::default()
         // Signed self-update; off until tauri.conf.json carries a key and endpoint (updater.rs).
@@ -819,6 +858,10 @@ pub fn run() {
     app.run(|handle, event| {
         if !matches!(event, tauri::RunEvent::Exit) {
             return;
+        }
+        // From here a second start waits for this one to end and takes over.
+        if let Some(instance) = handle.try_state::<lifecycle::instance::InstanceGuard>() {
+            instance.closing();
         }
         lifecycle::before_exit(handle);
         if let Some(starts) = handle.try_state::<Starts>() {

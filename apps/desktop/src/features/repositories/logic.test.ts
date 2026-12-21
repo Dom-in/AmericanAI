@@ -1,3 +1,4 @@
+import sshAddresses from "../../../../../crates/aai-git/src/local/ssh_addresses.json?raw";
 import { describe, expect, it } from "vitest";
 import { EMP_ADA, RUN, SETUP, branch, ci, settings, stale, step, view } from "./fixtures.test-data";
 import {
@@ -45,6 +46,7 @@ import {
   validateFixAttempts,
   validateInterval,
   validateMode,
+  isSshRemote,
   validatePattern,
   validatePlan,
   validateUpstreamRemote,
@@ -137,6 +139,13 @@ describe("settings", () => {
     expect(validateMode({ mode: "direct" })).toBeNull();
     expect(validateMode({ mode: "fork", upstream_remote: "upstream", upstream_url: "https://github.com/a/b.git" })).toBeNull();
     expect(validateMode({ mode: "fork", upstream_remote: "upstream", upstream_url: "ftp://x" })).toMatch(/https/);
+    expect(validateMode({ mode: "fork", upstream_remote: "upstream", upstream_url: " https://github.com/a/b.git" })).toMatch(/https/);
+    expect(validateMode({ mode: "fork", upstream_remote: "upstream", upstream_url: "https://github.com/a/b.git\n" })).toMatch(/https/);
+    for (const url of ["git@github.com:a/b.git", "ssh://git@github.com/a/b.git", "git+ssh://host/a/b"]) {
+      expect(validateMode({ mode: "fork", upstream_remote: "upstream", upstream_url: url })).toBe(
+        "AmericanAI cannot use ssh addresses. Use the https address (like https://github.com/owner/name.git) and connect a git account with a token.",
+      );
+    }
   });
 
   it("explains why Keep up to date is unavailable", () => {
@@ -255,6 +264,26 @@ describe("sync plans and runs", () => {
     expect(syncHealth(view()).tone).toBe("ok");
     expect(syncHealth(view({ state: { ...view().state, stopped_at: "2026-12-18T00:00:00Z", stopped_reason: "sign-in failed 3 times" } })).label).toBe("Checks stopped: sign-in failed 3 times");
     expect(syncHealth(view({ settings: settings({ selected_for_agents: false }) })).label).toBe("Employees do not work here");
+  });
+
+  it("explains failures of an ssh remote in plain words", () => {
+    const plain = "Last check failed: this copy uses an ssh address, which AmericanAI cannot use. Use the https address and a git account with a token.";
+    for (const error of ["git@github.com: Permission denied (publickey).\r\nfatal: Could not read from remote repository.", "Host key verification failed.", "ssh: connect to host github.com port 22: Connection refused"]) {
+      const failing = syncHealth(view({ state: { ...view().state, consecutive_failures: 2, last_error: error } }));
+      expect(failing).toEqual({ label: plain, tone: "warn" });
+    }
+    const stopped = syncHealth(view({ state: { ...view().state, stopped_at: "2026-12-18T00:00:00Z", stopped_reason: "Permission denied (publickey)" } }));
+    expect(stopped).toEqual({ label: plain, tone: "danger" });
+    // Other failures keep their own words.
+    expect(syncHealth(view({ state: { ...view().state, consecutive_failures: 1, last_error: "HTTP 503" } })).label).toBe("Last check failed: HTTP 503");
+  });
+
+  it("recognises ssh addresses as aai-git does", () => {
+    // The same file aai-git's test reads.
+    const cases = JSON.parse(sshAddresses) as { ssh: string[]; not_ssh: string[] };
+    expect(cases.ssh.length).toBeGreaterThan(10);
+    for (const url of cases.ssh) expect([url, isSshRemote(url)]).toEqual([url, true]);
+    for (const url of cases.not_ssh) expect([url, isSshRemote(url)]).toEqual([url, false]);
   });
 });
 
