@@ -45,6 +45,10 @@ const ALLOWED: &[(&str, &str)] = &[
         "ownerlink_pause",
         "pauses phone approvals; stopping must always work",
     ),
+    (
+        "discord_bot_pause",
+        "pauses the Discord bot; stopping must always work",
+    ),
     // Start-up and the window, before anyone can sign in.
     ("startup_ready", "the window reports it has drawn"),
     ("safe_mode_active", "the start screen asks before sign-in"),
