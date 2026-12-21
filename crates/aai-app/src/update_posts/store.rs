@@ -6,7 +6,7 @@ use aai_core::id::CompanyId;
 use aai_core::{CoreError, CoreResult};
 use aai_git::RepositoryId;
 use aai_storage::sqlx::{self, Row, SqliteConnection, SqlitePool, sqlite::SqliteRow};
-use aai_storage::{parse_ts, ts};
+use aai_storage::{begin_write, parse_ts, ts};
 use chrono::{DateTime, Duration, Utc};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -277,7 +277,7 @@ impl Store {
         repos: &[RepoRow],
         now: DateTime<Utc>,
     ) -> CoreResult<()> {
-        let mut tx = self.pool.begin().await.map_err(db)?;
+        let mut tx = begin_write(&self.pool).await.map_err(db)?;
         sqlx::query(
             "INSERT INTO update_posts (id, name, webhook_id, enabled, events, company_id, work_since, created_at)
              VALUES (?,?,?,?,?,?,?,?)",
@@ -307,7 +307,7 @@ impl Store {
         repos: &[RepoRow],
         now: DateTime<Utc>,
     ) -> CoreResult<()> {
-        let mut tx = self.pool.begin().await.map_err(db)?;
+        let mut tx = begin_write(&self.pool).await.map_err(db)?;
         sqlx::query(
             "UPDATE update_posts SET name=?, webhook_id=?, enabled=?, events=?, company_id=?, work_since=?,
                revision=revision+1, blocked_until=?, failures=0, refused=0, last_error=NULL WHERE id=?",
@@ -372,7 +372,7 @@ impl Store {
         found: &[Update],
         now: DateTime<Utc>,
     ) -> CoreResult<()> {
-        let mut tx = self.pool.begin().await.map_err(db)?;
+        let mut tx = begin_write(&self.pool).await.map_err(db)?;
         let saved = sqlx::query(
             "UPDATE update_post_repos SET is_private=?, position=?, next_check_at=?, rate_limited_until=?,
                consecutive_errors=?, last_error=?, last_checked_at=?
@@ -409,7 +409,7 @@ impl Store {
         found: &[Update],
         now: DateTime<Utc>,
     ) -> CoreResult<()> {
-        let mut tx = self.pool.begin().await.map_err(db)?;
+        let mut tx = begin_write(&self.pool).await.map_err(db)?;
         let current: Option<i64> =
             sqlx::query_scalar("SELECT revision FROM update_posts WHERE id=?")
                 .bind(post.id.to_string())
@@ -459,7 +459,7 @@ impl Store {
         keys: &[&str],
         now: DateTime<Utc>,
     ) -> CoreResult<bool> {
-        let mut tx = self.pool.begin().await.map_err(db)?;
+        let mut tx = begin_write(&self.pool).await.map_err(db)?;
         let current: Option<i64> =
             sqlx::query_scalar("SELECT revision FROM update_posts WHERE id=? AND enabled=1")
                 .bind(post.id.to_string())
@@ -491,7 +491,7 @@ impl Store {
 
     /// Discord did not take them: they wait again.
     pub(super) async fn requeue(&self, id: Uuid, keys: &[&str]) -> CoreResult<()> {
-        let mut tx = self.pool.begin().await.map_err(db)?;
+        let mut tx = begin_write(&self.pool).await.map_err(db)?;
         for key in keys {
             sqlx::query("UPDATE update_post_items SET state='queued' WHERE post_id=? AND item_key=? AND state='sending'")
                 .bind(id.to_string())
@@ -511,7 +511,7 @@ impl Store {
         reason: Option<SkipReason>,
         now: DateTime<Utc>,
     ) -> CoreResult<()> {
-        let mut tx = self.pool.begin().await.map_err(db)?;
+        let mut tx = begin_write(&self.pool).await.map_err(db)?;
         for key in keys {
             settle(&mut tx, id, key, state, reason, now).await?;
         }

@@ -59,7 +59,7 @@ export function StatusBar({ showAll }: { showAll: boolean }) {
           <Link to="/accounts" className="statusbar-link">
             <Status tone="neutral">{t("app.noAccounts")}</Status>
           </Link>
-        ) : !showAll && trouble === 0 ? null : (
+        ) : enabled.length === 0 || (!showAll && trouble === 0) ? null : (
           <Link to="/accounts" className="statusbar-link">
             <Status tone={trouble > 0 ? "warn" : "ok"}>
               {t("app.accountCount", { count: enabled.length })}

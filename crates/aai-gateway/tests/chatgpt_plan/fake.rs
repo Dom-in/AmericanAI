@@ -74,6 +74,9 @@ struct Inner {
     tamper: Option<String>,
     refuse_refresh: Option<(u16, String)>,
     fail_next: Option<(u16, Value)>,
+    /// Every request about models or answers is refused with this.
+    refuse_all: Option<(u16, Value)>,
+    asked: usize,
     authorize: Vec<String>,
     token: Vec<Value>,
     revoked: Vec<Value>,
@@ -206,15 +209,29 @@ async fn revoke(State(s): S, body: String) -> StatusCode {
     StatusCode::OK
 }
 
-async fn models() -> Json<Value> {
+/// The refusal set with [`Fake::refuse_all`]; counts the request.
+fn refusal(s: &mut Inner) -> Option<Response> {
+    s.asked += 1;
+    let (status, body) = s.refuse_all.clone()?;
+    Some((StatusCode::from_u16(status).unwrap(), Json(body)).into_response())
+}
+
+async fn models(State(s): S) -> Response {
+    if let Some(r) = refusal(&mut s.lock().unwrap()) {
+        return r;
+    }
     Json(json!({"models": [
         {"slug": "gpt-a", "display_name": "GPT A", "visibility": "list"},
         {"slug": "gpt-x", "display_name": "Internal", "visibility": "hide"},
     ]}))
+    .into_response()
 }
 
 async fn responses(State(s): S, Json(body): Json<Value>) -> Response {
     let mut s = s.lock().unwrap();
+    if let Some(r) = refusal(&mut s) {
+        return r;
+    }
     if let Some((status, b)) = s.fail_next.take() {
         return (StatusCode::from_u16(status).unwrap(), Json(b)).into_response();
     }
@@ -249,6 +266,8 @@ impl Fake {
             tamper: None,
             refuse_refresh: None,
             fail_next: None,
+            refuse_all: None,
+            asked: 0,
             authorize: vec![],
             token: vec![],
             revoked: vec![],
@@ -302,6 +321,16 @@ impl Fake {
 
     pub fn fail_next(&self, status: u16, body: Value) {
         self.set(|s| s.fail_next = Some((status, body)));
+    }
+
+    /// What an account OpenAI does not accept gets, at every request.
+    pub fn refuse_all(&self, status: u16, body: Value) {
+        self.set(|s| s.refuse_all = Some((status, body)));
+    }
+
+    /// How many requests for models or answers arrived.
+    pub fn asked(&self) -> usize {
+        self.inner.lock().unwrap().asked
     }
 
     pub fn authorize_requests(&self) -> Vec<String> {

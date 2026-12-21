@@ -28,6 +28,8 @@ export function AccountItem({ account: a, descriptor, modelCount, testing, onTes
   const id = useId();
   const state = accountState(a, descriptor);
   const step = nextStep(state, a.health.last_error_kind);
+  // A ChatGPT plan has no key to enter: its sign-in card says what to do.
+  const signInOnly = a.provider === "chat_gpt_plan" && step === "edit";
   const place = placeOf(descriptor);
   const endpoint = a.base_url ?? descriptor.default_base_url;
   const hasTrouble = a.health.status === "degraded" || a.health.status === "unavailable";
@@ -71,14 +73,14 @@ export function AccountItem({ account: a, descriptor, modelCount, testing, onTes
         </button>
       </div>
 
-      {step && !open && (
+      {step && !open && (hasTrouble || !signInOnly) && (
         <div className="account-next">
           {hasTrouble && (
             <span className="account-problem selectable" title={a.health.last_error ?? undefined}>
               <HealthDetail health={a.health} />
             </span>
           )}
-          {step === "test" ? (
+          {signInOnly ? null : step === "test" ? (
             <>
               {test}
               {billingNote}

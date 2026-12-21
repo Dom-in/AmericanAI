@@ -2,8 +2,8 @@
  * Official logos of the services in the Apps tab, bundled with the app.
  *
  * A file in ./logos is found by the app's id: `<id>.svg` for both themes, or `<id>.light.svg`
- * and `<id>.dark.svg` (named after the theme they are shown on). An app without a file gets a
- * letter tile, so a new entry in apps.json never needs anything here.
+ * and `<id>.dark.svg` (named after the theme they are shown on). An app without a file gets an
+ * icon of what it does (glyphs.ts), so a new entry in apps.json never needs anything here.
  *
  * Only add a file after reading the owner's rules and recording them in
  * docs/integrations/LOGOS.md. Files stay exactly as downloaded; logos.test.ts checks both.
@@ -36,7 +36,7 @@ export function logoOf(appId: string): AppLogoUrls | null {
 
 const TILE_HUES = 6;
 
-/** A letter tile's colour (--tile-0 to --tile-5): always the same for the same app. */
+/** The colour of an app's tile (--tile-0 to --tile-5): always the same for the same app. */
 export function tileHue(appId: string): number {
   let sum = 0;
   for (const ch of appId) sum = (sum * 31 + (ch.codePointAt(0) ?? 0)) % 9973;

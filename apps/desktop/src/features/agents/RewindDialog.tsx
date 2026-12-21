@@ -8,7 +8,7 @@ import { queryKeys } from "@/lib/events";
 import { plural, t } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import { ACTION_TONE, REWIND_KEY, actionLabel, sideEffectLabel } from "@/lib/rewind";
-import { UNDO_KEY, restoreSummaryText, summarizeRestore } from "@/lib/undo";
+import { UNDO_KEY, restoreSummaryText, shownPath, summarizeRestore } from "@/lib/undo";
 import { humanize } from "@/lib/format";
 
 /**
@@ -73,9 +73,9 @@ export function RewindDialog({ runId, step, onClose }: { runId: string; step: nu
               {p.files
                 .filter((f) => f.action !== "keep")
                 .map((f) => (
-                  <li key={f.file.path} className="row-actions">
+                  <li key={f.file.path} className="file-line">
                     <Badge tone={ACTION_TONE[f.action]}>{actionLabel(f.action)}</Badge>
-                    <span className="mono selectable">{f.file.rel_path}</span>
+                    <span className="mono selectable">{shownPath(f.file.rel_path)}</span>
                     {f.conflict && <Status tone="warn">{t("rewind.conflict")}</Status>}
                     {f.target.state === "unknown" && <span className="faint selectable">{f.target.reason}</span>}
                   </li>
@@ -92,7 +92,7 @@ export function RewindDialog({ runId, step, onClose }: { runId: string; step: nu
                 <p>{t("rewind.notUndoneBody")}</p>
                 <ul className="plain-list">
                   {p.not_undone.map((x) => (
-                    <li key={x.call_id} className="row-actions">
+                    <li key={x.call_id} className="file-line">
                       <Badge tone="warn">{sideEffectLabel(x.kind)}</Badge>
                       <span className="mono">{x.tool}</span>
                       <span className="faint">{humanize(x.status)}</span>
