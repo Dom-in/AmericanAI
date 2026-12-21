@@ -8,6 +8,7 @@ mod repository_world;
 
 use aai_app::Readable;
 use aai_app::company_delete::CompanyDeletion;
+use aai_app::ext_agents::PlaceChoice;
 use aai_app::repos::ConnectRepositoryInput;
 use aai_core::CoreError;
 use aai_gateway::MockStep;
@@ -374,4 +375,53 @@ async fn a_deleted_companys_repositories_wait_for_the_owner_with_everything_auto
         assert_eq!(read(repo).await.company_id, None);
         assert_eq!(automatic(&w, repo).await, [false; 5]);
     }
+}
+
+#[tokio::test]
+async fn nobody_works_in_a_repository_the_owner_has_not_opened_to_employees() {
+    let Some(w) = world().await else { return };
+    let acme = w.company("Acme").await;
+    let repo = w.connect_closed("site", None, None).await;
+    w.trust(acme, repo).await;
+    let ada = w.outside_agent(acme, "Ada").await;
+    let task = w.task(acme, None, ada).await;
+
+    let folders = async || {
+        sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM git_worktrees WHERE repository_id=?")
+            .bind(repo.to_string())
+            .fetch_one(w.core.db.pool())
+            .await
+            .unwrap()
+    };
+    assert_eq!(w.work(task).await, TaskStatus::Blocked);
+    assert_eq!(w.reason(task).await, "repository_closed");
+    let place = w.core.task_work_place(&w.owner, task).await.unwrap();
+    assert!(place.choose && place.repositories[0].closed);
+    // It stands still: a pass starts nothing, and no copy of the code was made.
+    let passed = w.core.start_waiting_for_repository().await.unwrap();
+    assert!(passed.is_empty());
+    assert_eq!(folders().await, 0);
+
+    // The app's own employees are held to the same rule.
+    let bob = w.hire(acme, "Bob", &["git"]).await;
+    w.mock.push(call("git_branch", json!({"action": "start"})));
+    w.mock.push(MockStep::Text("I could not.".into()));
+    let own = w.task(acme, None, bob).await;
+    w.work(own).await;
+    assert_eq!(folders().await, 0);
+
+    // A repository is never needed: the owner may choose to work without it.
+    let without = w.task(acme, None, ada).await;
+    assert_eq!(w.work(without).await, TaskStatus::Blocked);
+    w.core
+        .task_work_place_choose(&w.owner, without, PlaceChoice::OwnFolder)
+        .await
+        .unwrap();
+    assert_eq!(w.settled(without).await, TaskStatus::Waiting);
+    assert_eq!(folders().await, 0);
+
+    // The owner lets employees work here: the held task goes on by itself.
+    w.let_employees_work(repo).await;
+    assert_eq!(w.settled(task).await, TaskStatus::Waiting);
+    assert_eq!(folders().await, 1);
 }

@@ -139,7 +139,7 @@ impl GitShared {
             .into_iter()
             .filter(|r| r.local_path.is_some())
             .collect();
-        match opt_str(args, "repository") {
+        let repo = match opt_str(args, "repository") {
             Some(name) => repos
                 .into_iter()
                 .find(|r| {
@@ -152,7 +152,12 @@ impl GitShared {
                     id: name.to_string(),
                 }),
             None => {
-                let mut repos = repos;
+                let mut repos = self
+                    .git
+                    .service
+                    .prefer_open(repos)
+                    .await
+                    .map_err(git_error)?;
                 match repos.len() {
                     0 => Err(ToolError::Execution(
                         "no repository with a local clone belongs to this task's project or company; \
@@ -170,7 +175,21 @@ impl GitShared {
                     ))),
                 }
             }
+        }?;
+        if !self
+            .git
+            .service
+            .open_to_employees(&repo)
+            .await
+            .map_err(git_error)?
+        {
+            return Err(ToolError::PolicyDenied(format!(
+                "the owner has not let employees work in {} yet; a person can allow it in the app \
+                 under Repositories (\"Let employees work here\")",
+                repo.full_name()
+            )));
         }
+        Ok(repo)
     }
 
     /// The employee's active worktree for the run's task in `repo`.

@@ -5,6 +5,7 @@
 use aai_app::AppCore;
 use aai_app::repo_actions::{RepoActionDraft, RepoActionKind};
 use aai_app::repos::ConnectRepositoryInput;
+use aai_app::repos::sync::SettingsPatch;
 use aai_app::test_runs::{
     ResultFilter, TestRunDetail, TestRunQuery, TestRunSource, TestStatus, TestedCode,
 };
@@ -616,6 +617,15 @@ async fn work_given_to_an_employee_leaves_its_test_runs_on_the_task() {
         .await
         .unwrap();
     assert_eq!(given.repository.project_id, Some(project));
+    // "Let employees work here".
+    let open = SettingsPatch {
+        selected_for_agents: Some(true),
+        ..Default::default()
+    };
+    w.core
+        .repo_sync_settings_set(&w.owner, &w.repo.to_string(), open)
+        .await
+        .unwrap();
     let mut grace = NewEmployee::new(w.company, "Grace", "Developer", RoleKind::Specialist);
     // What a new company allows without changing any setting.
     grace.profile.tool_permissions = vec!["git".into(), "shell.run".into()];

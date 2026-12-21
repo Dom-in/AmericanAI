@@ -9,6 +9,7 @@ import { GuideLink } from "@/features/pull-request-guide/GuideLink";
 import { CloneFolder } from "@/features/repositories/CloneFolder";
 import { validateClonePath } from "@/features/repositories/logic";
 import { api, type TaskCategory } from "@/lib/api";
+import { repositoriesApi } from "@/lib/api-repositories";
 import { workPlaceApi, type PlaceChoice, type PlaceRepo, type TaskFolder, type TaskWorkPlace } from "@/lib/api-work-place";
 import { queryKeys } from "@/lib/events";
 import { useT } from "@/lib/i18n";
@@ -24,8 +25,15 @@ export function WorkPlaceCard({ taskId, category, place }: { taskId: string; cat
   const t = useT();
   const client = useQueryClient();
   const act = useMutation({
-    mutationFn: async (a: { start: true } | { start?: never; choice: PlaceChoice; downloadTo?: string }) => {
-      if (a.start) return void (await api.workStart(taskId));
+    mutationFn: async (a: { start: true } | { open: string } | { choice: PlaceChoice; downloadTo?: string }) => {
+      if ("start" in a) return void (await api.workStart(taskId));
+      if ("open" in a) {
+        await repositoriesApi.setSettings(a.open, { selected_for_agents: true });
+        // The app starts the task by itself when this was all it waited for.
+        const now = await workPlaceApi.get(taskId);
+        if (now.choose && now.repositories.some((r) => r.repository_id === a.open && r.downloaded)) await workPlaceApi.choose(taskId, { kind: "repository", repository_id: a.open });
+        return;
+      }
       if (a.downloadTo && a.choice.kind === "repository") await workPlaceApi.download(a.choice.repository_id, a.downloadTo);
       // A finished download starts the task by itself when it was the only one missing.
       if (!a.downloadTo || (await workPlaceApi.get(taskId)).choose) await workPlaceApi.choose(taskId, a.choice);
@@ -42,7 +50,7 @@ export function WorkPlaceCard({ taskId, category, place }: { taskId: string; cat
       </Panel>
     );
   }
-  if (place.choose) return <PlaceQuestion repositories={place.repositories} busy={act.isPending} onChoose={(choice, downloadTo) => act.mutate(downloadTo ? { choice, downloadTo } : { choice })} />;
+  if (place.choose) return <PlaceQuestion repositories={place.repositories} busy={act.isPending} onChoose={(choice, downloadTo) => act.mutate(downloadTo ? { choice, downloadTo } : { choice })} onOpen={(open) => act.mutate({ open })} />;
   if (!place.folder) return null;
   return (
     <>
@@ -52,12 +60,13 @@ export function WorkPlaceCard({ taskId, category, place }: { taskId: string; cat
   );
 }
 
-export function PlaceQuestion({ repositories, busy, onChoose }: { repositories: readonly PlaceRepo[]; busy: boolean; onChoose: (choice: PlaceChoice, downloadTo?: string) => void }) {
+export function PlaceQuestion({ repositories, busy, onChoose, onOpen }: { repositories: readonly PlaceRepo[]; busy: boolean; onChoose: (choice: PlaceChoice, downloadTo?: string) => void; onOpen: (repositoryId: string) => void }) {
   const t = useT();
   const [downloading, setDownloading] = useState<PlaceRepo | null>(null);
   const [path, setPath] = useState("");
   const pathError = path ? validateClonePath(path) : null;
   const unsettled = repositories.length === 0;
+  const closed = repositories.filter((r) => r.closed);
   const pick = (r: PlaceRepo) => {
     if (r.downloaded) return onChoose({ kind: "repository", repository_id: r.repository_id });
     setDownloading(r);
@@ -66,7 +75,18 @@ export function PlaceQuestion({ repositories, busy, onChoose }: { repositories: 
   return (
     <Panel title={t(unsettled ? "repositories.company.question" : "tasks.place.question")}>
       <div className="stack">
-        <p>{t(unsettled ? "tasks.place.unsettled" : "tasks.place.body")}</p>
+        {(unsettled || closed.length < repositories.length) && <p>{t(unsettled ? "tasks.place.unsettled" : "tasks.place.body")}</p>}
+        {!downloading &&
+          closed.map((r) => (
+            <div key={r.repository_id} className="stack">
+              <p>{t("prGuide.why.closed_to_employees", { name: r.name })}</p>
+              <div className="task-head-actions">
+                <Button variant="primary" disabled={busy} onClick={() => onOpen(r.repository_id)}>
+                  {t("prGuide.do.letWork")}
+                </Button>
+              </div>
+            </div>
+          ))}
         {downloading ? (
           <>
             <CloneFolder value={path} name={downloading.name.split("/").pop() ?? downloading.name} onChange={setPath} />
@@ -86,7 +106,7 @@ export function PlaceQuestion({ repositories, busy, onChoose }: { repositories: 
                 <span>{t("runStatus.link.repositoryCompany")}</span>
               </Link>
             )}
-            {repositories.map((r) => (
+            {repositories.filter((r) => !r.closed).map((r) => (
               <Button key={r.repository_id} disabled={busy} onClick={() => pick(r)}>
                 {r.downloaded ? r.name : t("tasks.place.download", { name: r.name })}
               </Button>

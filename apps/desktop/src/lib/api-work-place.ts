@@ -5,6 +5,8 @@ export interface PlaceRepo {
   repository_id: string;
   name: string;
   downloaded: boolean;
+  /** The owner has not let employees work in it: that comes first. */
+  closed: boolean;
 }
 
 export type PlaceChoice = { kind: "own_folder" } | { kind: "repository"; repository_id: string };

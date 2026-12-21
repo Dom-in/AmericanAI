@@ -36,6 +36,7 @@ export const RUN_REASONS = [
   "repository_company",
   "choose_repository",
   "download_repository",
+  "repository_closed",
   "agent_files",
   "files_not_allowed",
   "files_not_allowed_company",

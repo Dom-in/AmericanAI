@@ -47,6 +47,8 @@ pub struct PlaceRepo {
     pub repository_id: RepositoryId,
     pub name: String,
     pub downloaded: bool,
+    /// The owner has not let employees work in it: that comes first.
+    pub closed: bool,
 }
 
 /// What the task's page shows about where it works.
@@ -135,6 +137,7 @@ fn waited_for_place(run: &Run) -> bool {
             StopCause::RepositoryCompany
             | StopCause::ChooseRepository
             | StopCause::DownloadRepository
+            | StopCause::RepositoryClosed
             | StopCause::GitMissing,
         ) => true,
         Some(StopCause::LaunchRefused) => run.state.status_reason.as_deref().is_some_and(|r| {
@@ -168,7 +171,8 @@ impl AppCore {
             .git
             .repositories_for_work(task.company, task.project)
             .await?;
-        match self.place_record(task.id).await?.choice {
+        let record = self.place_record(task.id).await?;
+        match record.choice {
             Some(PlaceChoice::OwnFolder) => return Ok(Decision::Own),
             Some(PlaceChoice::Repository { repository_id })
                 if repos.iter().any(|r| r.id == repository_id) =>
@@ -186,9 +190,18 @@ impl AppCore {
                 Decision::Own
             });
         }
+        let mut repos = self.git.prefer_open(repos).await?;
         repos.retain(|r| r.local_path.is_some());
         Ok(match repos.len() {
             0 => Decision::Ask(StopCause::DownloadRepository),
+            1 if !self.git.open_to_employees(&repos[0]).await? => {
+                // Its files are in the app's own folder already.
+                if record.choice.is_none() && record.folder.is_some() {
+                    Decision::Own
+                } else {
+                    Decision::Ask(StopCause::RepositoryClosed)
+                }
+            }
             1 => Decision::Repository(Box::new(repos.remove(0))),
             _ => Decision::Ask(StopCause::ChooseRepository),
         })
@@ -251,6 +264,9 @@ impl AppCore {
                     StopCause::DownloadRepository => {
                         "the repository was not downloaded to this computer"
                     }
+                    StopCause::RepositoryClosed => {
+                        "the owner has not let employees work in this repository yet"
+                    }
                     _ => "several repositories could hold this work",
                 },
                 cause,
@@ -271,20 +287,21 @@ impl AppCore {
         let choose = waits.is_some()
             && !git_missing
             && matches!(self.decide_place(&task).await?, Decision::Ask(_));
-        let repositories = if choose {
-            self.git
+        let mut repositories = Vec::new();
+        if choose {
+            let repos = self
+                .git
                 .repositories_for_work(task.company, task.project)
-                .await?
-                .into_iter()
-                .map(|r| PlaceRepo {
+                .await?;
+            for r in repos {
+                repositories.push(PlaceRepo {
                     repository_id: r.id,
                     name: r.full_name(),
                     downloaded: r.local_path.is_some(),
-                })
-                .collect()
-        } else {
-            Vec::new()
-        };
+                    closed: !self.git.open_to_employees(&r).await?,
+                });
+            }
+        }
         Ok(TaskWorkPlace {
             choose,
             repositories,
@@ -425,29 +442,25 @@ async fn worktree_for(
         .settings(repo.id)
         .await
         .map_err(crate::repos::sync_err)?;
-    let branch = match (settings.selected_for_agents, settings.allow_new_branches) {
-        (true, false) => {
-            return Ok(Err(format!(
-                "employees may not make new branches in {}; allow it in the repository's settings",
-                repo.full_name()
-            )));
-        }
-        (true, true) => Some(
-            core.repos
-                .sync
-                .new_branch_name(
-                    repo.id,
-                    &BranchVars {
-                        employee: run.state.identity.name.clone(),
-                        task_id: task.id,
-                        task_title: aai_security::redact(&task.title),
-                    },
-                )
-                .await
-                .map_err(crate::repos::sync_err)?,
-        ),
-        (false, _) => None,
-    };
+    if !settings.allow_new_branches {
+        return Ok(Err(format!(
+            "employees may not make new branches in {}; allow it in the repository's settings",
+            repo.full_name()
+        )));
+    }
+    let branch = core
+        .repos
+        .sync
+        .new_branch_name(
+            repo.id,
+            &BranchVars {
+                employee: run.state.identity.name.clone(),
+                task_id: task.id,
+                task_title: aai_security::redact(&task.title),
+            },
+        )
+        .await
+        .map_err(crate::repos::sync_err)?;
     let base = settings.effective_work_branch(repo);
     start_from_host(core, &manager, repo, root, &base).await?;
     Ok(Ok(manager
@@ -463,7 +476,7 @@ async fn worktree_for(
                 issue_number: None,
                 summary: String::new(),
             },
-            branch,
+            branch: Some(branch),
         })
         .await?))
 }

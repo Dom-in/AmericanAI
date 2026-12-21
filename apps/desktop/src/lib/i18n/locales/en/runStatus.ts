@@ -24,6 +24,7 @@ export default {
   "line.repository_company": "Stopped: a repository is connected, but no company was chosen for it yet.",
   "line.choose_repository": "Stopped: there are several repositories, and it is not clear which one this task is about.",
   "line.download_repository": "Stopped: the repository was not downloaded to this computer.",
+  "line.repository_closed": "Stopped: you have not let employees work in this repository yet.",
   "line.agent_files": "Stopped: earlier work left settings for the AI app in the folder. Check these files, and delete them if you do not need them.",
   "line.files_not_allowed": "Stopped: {name} may not change files yet. If you allow it, {name} can read and change files in the folders of their tasks.",
   "line.files_not_allowed_company": "Stopped: {name} may not change files yet. If you allow it, {name} can read and change files in the folders of their tasks. This also changes your company's rules: other employees who already have this permission can then change files too.",
