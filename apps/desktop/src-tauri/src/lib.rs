@@ -259,6 +259,7 @@ pub fn run() {
             commands::search::global_search,
             commands::settings::settings_get,
             commands::settings::settings_set,
+            commands::away::home_mark_looked,
             commands::settings::company_safety_settings_get,
             commands::system::emergency_stop_get,
             commands::system::emergency_stop_set,

@@ -36,6 +36,7 @@ pub mod goals;
 mod grant_check;
 pub mod grant_choices;
 pub mod handbook;
+pub mod last_looked;
 pub mod learning;
 pub mod local;
 pub mod local_detect;
