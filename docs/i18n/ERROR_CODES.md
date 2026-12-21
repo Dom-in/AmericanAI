@@ -129,6 +129,7 @@ show their scrubbed English text until each gets its own key.
 | `backup.no_restore_staged` | No restore is staged, so there is nothing to apply. | – | `commands/backups.rs:105` |
 | `bundle.preview_not_found` | That import preview has expired. Open the file again. | – | `commands/bundle.rs:53` |
 | `bundle.human_only` | An import must be applied by a signed-in person. | – | `commands/bundle.rs:113` |
+| `undo.files_changed` | The files of this work changed after you opened it, so nothing was restored. Look at the list again. | – | `commands/undo.rs` |
 | `digest.bad_date` | "{date}" is not a date (YYYY-MM-DD). | `date` | `commands/digest.rs:43` |
 | `planning.human_only` | Planning decisions are made by a signed-in person. | – | `crates/aai-app/src/planning.rs:237` |
 | `ext_agent.owners_own` | Only the owner can do this. The agent app works on the owner's own account and plan, so ask the owner. | – | `crates/aai-app/src/ext_agents.rs` `OWNERS_OWN_ACCOUNT` |

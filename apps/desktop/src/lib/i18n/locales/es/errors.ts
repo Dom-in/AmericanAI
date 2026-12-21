@@ -83,4 +83,5 @@ export default {
   "feature.company_wizard": "Crear una empresa con el asistente",
   "feature.staffing_pool": "Elegir los modelos de los empleados entre tus cuentas conectadas",
   "feature.skill_from_run": "Guardar una ejecución como habilidad",
+  "undo.files_changed": "Los archivos de este trabajo cambiaron después de que lo abrieras, así que no se restauró nada. Vuelve a mirar la lista.",
 };

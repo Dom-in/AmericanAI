@@ -128,7 +128,7 @@ export function taskTitle(title: string): string;
 export function taskTitle(title: string | null | undefined): string | null | undefined;
 export function taskTitle(title: string | null | undefined): string | null | undefined {
   if (!title) return title;
-  const key = TASK_TITLES[title];
+  const key = Object.hasOwn(TASK_TITLES, title) ? TASK_TITLES[title] : undefined;
   return key ? t(`backend.${key}`) : title;
 }
 

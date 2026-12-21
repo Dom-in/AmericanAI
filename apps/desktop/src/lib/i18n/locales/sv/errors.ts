@@ -83,4 +83,5 @@ export default {
   "feature.company_wizard": "Skapa ett företag med guiden",
   "feature.staffing_pool": "Att välja medarbetarnas modeller från dina anslutna konton",
   "feature.skill_from_run": "Spara en körning som färdighet",
+  "undo.files_changed": "Filerna i det här arbetet ändrades efter att du öppnade det, så inget återställdes. Titta på listan igen.",
 };
