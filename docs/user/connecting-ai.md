@@ -2,21 +2,20 @@
 
 [Back to Getting started](GETTING_STARTED.md)
 
-AmericanAI has no AI of its own. Your employees think with the AI you
-connect. You connect it in the **Agents** tab, under **AI Resources**.
+AmericanAI has no AI of its own. Your employees think with the AI you connect. The
+first start asks for one. Later, open **More > AI accounts**, or type "connect an
+account" in the search (Ctrl+K).
 
-There are three ways to connect. One provider can have more than one. For
-example, you can have a Claude API key and a Claude Code sign-in side by side.
+There are three ways, and you can use several side by side. For example, you can
+have a Claude key and a Claude sign-in.
 
-| Way | What you need | Who bills you | Status |
-|---|---|---|---|
-| API key | A key from the provider's developer website | The provider, for every request | Available now |
-| Sign in with your account | The provider's own app, signed in by you | Your subscription with the provider | Available now (Claude, ChatGPT and a few more) |
-| Local model | A model server running on your computer | Nobody: it runs on your machine | Available now |
+| Way | What you need | Who bills you |
+|---|---|---|
+| Sign in with your account | The provider's own website or app, signed in by you | Your plan with the provider. AmericanAI adds no charge |
+| API key | A key from the provider's developer website | The provider, usually for every request |
+| Local model | A model server running on your computer | Nobody: it runs on your machine |
 
 ## 1. API key
-
-**Available now.**
 
 An API key is a password a provider gives you for programs to use. It is not
 the same as a chat subscription. Paying for Claude.ai or ChatGPT does not give
@@ -24,7 +23,7 @@ you an API key. Most providers sell API use separately, by the amount you use.
 
 Steps:
 
-1. Open **AI Resources > Agents** and choose **Add account**.
+1. Open **More > AI accounts** and choose **Add account**, then the card for a key.
 2. Pick the provider. Read the note shown for it. It says where to get a key.
 3. Type a name for the account and paste the key.
 4. Leave the address field empty unless you know you need it.
@@ -39,7 +38,7 @@ Good to know:
   "Unknown". It never shows an unknown price as zero or as free.
 - **Priority**: lower numbers are tried first. Default is 100.
 - **Monthly limit**: once this month's recorded cost reaches it, the app stops
-  using that account. See [budgets](safety-and-budgets.md#budgets).
+  using that account. See [spending limits](safety-and-budgets.md#spending-limits).
 
 Which providers cost money? Almost all of them. A few examples from the
 provider research:
@@ -56,7 +55,7 @@ Always check the provider's own pricing page. Prices and free tiers change.
 
 ## 2. Sign in with your account
 
-**Available now.** Open **Connect an AI** and choose **Continue with Claude** or
+Open **Connect an AI** and choose **Continue with Claude** or
 **Continue with ChatGPT**. You sign in on the provider's website. What is
 connected is listed at the top of the page; **Add account** shows every way to
 add one more.
@@ -95,7 +94,7 @@ be used here:
 | **ChatGPT** (OpenAI) | You sign in on OpenAI's website and allow AmericanAI to use your plan. No other app is needed. AmericanAI then sends requests to OpenAI on your plan. | Your ChatGPT plan. OpenAI lists Go, Plus, Pro and Business; a free account usually does not work here. |
 | **Antigravity** (Google) | You install Antigravity's command-line app from Google. You sign in once with your Google account. AmericanAI then hands whole tasks to it. | Google offers a personal plan with a weekly allowance that Google can change. Higher plans are paid. Google may use what you send to improve its products unless you turn that off in Antigravity's settings. |
 
-Rules AmericanAI follows, and will keep following:
+Rules AmericanAI follows:
 
 - **AmericanAI never sees your password.** You sign in on the provider's own
   site or app. Claude Code and Antigravity keep their sign-ins themselves. The
@@ -104,10 +103,19 @@ Rules AmericanAI follows, and will keep following:
 - **It only offers sign-in where the provider allows it.** Where the
   provider's terms do not allow it, the option is shown but switched off, with
   the reason.
+- **Not tried with a real account yet.** If a sign-in fails, please report it, without
+  passwords or keys.
 - **It uses the subscription the way the provider allows.** For Claude Code,
   that means one task at a time by default, because Anthropic's plan limits
   assume ordinary personal use. For Antigravity, it hands over whole tasks, not
   single questions.
+
+**The first use asks you.** When an employee wants to start Claude Code or another AI
+app for the first time in a company, the work waits. You find the question under
+**Approvals**, on the task's page and on **AI apps on this PC**. Your yes counts for
+everyone in that company who works through this app. After a no, choose **Ask me
+again** on **AI apps on this PC** if you change your mind. Answers in the chat are asked
+about separately.
 
 **Changing files.** An employee may change files only after you allow it. The
 first time, their task stops and shows the button **Allow … to change files**.
@@ -118,6 +126,8 @@ needed that, the result should say what was not run. This needs Claude Code
 When Claude Code wanted to change a file and was not allowed, the task says which
 one. The page **AI apps on this PC** shows for every app what is known about it
 changing files.
+
+This was tested against a stand-in program only, not the real Claude Code.
 
 Providers where sign-in is **not** possible:
 
@@ -130,8 +140,6 @@ Providers where sign-in is **not** possible:
 
 ## 3. Local model
 
-**Available now.**
-
 A local model runs on your own computer. It needs no key. Requests stay on
 your machine, unless you point the account at another computer.
 
@@ -142,7 +150,7 @@ Steps:
 
 1. Install a model server yourself and load a model in it. AmericanAI does not
    install model servers or download models.
-2. Open **AI Resources > Local AI** and choose **Detect on default ports**.
+2. Open **More > Local AI** and choose **Detect on default ports**.
 3. Next to a server that was found, choose **Add**.
 
 Good to know:
@@ -153,20 +161,15 @@ Good to know:
 - Some servers can also reach paid cloud models. Those are not free just
   because they appear in a local list.
 
-## The new Agents tab
+## See how your AI is doing
 
-**Coming soon.** Today the Agents tab is a simple list of accounts with
-priority and a monthly limit. A fuller screen is built and waiting to be
-connected. It will show, per connection:
-
-- its health (working, rate limited until a time, out of credit, sign-in
-  problem, provider down);
-- a test button that says whether the test costs money;
-- the provider's published free and paid facts, each with its source and date;
-- remaining credit, only where the provider reports it;
-- per-model on and off switches and limits.
+- **AI accounts** shows for each account whether it works, and has a **Test** button.
+  Some tests cost a little; the app asks before those.
+- **AI health and limits** shows recent errors, recorded use and known limits.
+- **AI Models** lists every model. You can switch one off and give it your own rating.
+- When a key was refused, the tasks that waited go on after a new key or a successful
+  test.
 
 ## More
 
-- The existing guide page [Accounts and models](../user-guide/accounts-and-models.md)
-  has more detail on today's screens.
+- [Accounts and models](../user-guide/accounts-and-models.md) has more detail.

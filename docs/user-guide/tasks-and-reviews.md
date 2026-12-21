@@ -5,7 +5,7 @@ an employee, start work, and check the result.
 
 ## Create a task
 
-1. Open **Work > Tasks** (pick the company with the company picker) and choose
+1. Open **More > Tasks** (pick the company with the company picker) and choose
    **New task**.
 2. Fill in:
 
@@ -73,7 +73,7 @@ last attempt to work failed, a box says why; choose **Dismiss** once handled.
 ## Review finished work
 
 When an employee hands in a task that has acceptance criteria, it stops on
-**Work > Reviews** under **Work to review** until you have checked each one.
+**More > Approvals** under **Work to review** until you have checked each one.
 
 1. Read the employee's summary. **Read the full run** opens the transcript.
 2. For each criterion, the card says either "Already has passing evidence",
@@ -87,7 +87,7 @@ When an employee hands in a task that has acceptance criteria, it stops on
 
 ## See the tests
 
-**Work > Testing** lists every test run of a company, newest first: the command,
+**More > Testing** lists every test run of a company, newest first: the command,
 who ran it, the project and task, how it ended and when. Filter by project or
 result, and open a run to read what it printed (secrets removed).
 
@@ -100,7 +100,7 @@ result, and open a run to read what it printed (secrets removed).
   build output, are not compared.
 - **Run tests** runs a test command you approved for a repository, in its own
   folder or a task's. **Run again** on a run opens the same choice.
-- **As proof.** A task's page and its card in Reviews show its recorded runs. Open
+- **As proof.** A task's page and its card on Approvals show its recorded runs. Open
   one that passed and choose **Use as proof** for a criterion. A run never proves
   anything by itself, because the employee may have changed the tests too.
 - **Not listed:** tests an employee runs inside another app, such as Claude Code.
@@ -108,7 +108,7 @@ result, and open a run to read what it printed (secrets removed).
 
 ## Own this result
 
-**Work > Results** gives one employee a result to reach instead of a list of
+**More > Results** gives one employee a result to reach instead of a list of
 tasks. You write the result, how you will know it is done, the deadline and the
 spending limit. Saving starts nothing: work and spending begin when you choose
 **Start**.
@@ -127,7 +127,7 @@ spending limit. Saving starts nothing: work and spending begin when you choose
   not hold them), failed calls a provider still charges for, and paid web
   search.
 - **Ask me first** holds the kinds of action you tick until you answer on
-  **Reviews**, even when the company's policy would allow them. A job never gives
+  **Approvals**, even when the company's policy would allow them. A job never gives
   an employee a new permission. What each kind covers:
   - "goes online" covers web search, reading web pages, every connected app
     (MCP server), also one that runs on this PC, and everything under "sends or
@@ -163,10 +163,10 @@ employee's later tasks, when:
   errors, answers cut off, a refused request) and picks the likely reason by
   fixed rules. No AI model is asked, so this costs nothing.
 
-Employees who work through a coding app (Claude Code, Codex and others) get their
+Employees who work through a coding app (such as Claude Code) get their
 lessons too, together with their job title and what they are responsible for.
 
-**Company > What your team has learned** shows every lesson, the task it came
+**More > What your team has learned** shows every lesson, the task it came
 from and whether it helped. AmericanAI compares similar tasks of that employee
 before and after the lesson. With too few of them it says "Not enough data
 yet". A lesson that clearly helped stays. One that did not help is no longer
@@ -217,6 +217,6 @@ On an employee's profile, the **Lessons** panel shows:
 
 ## Projects
 
-**Work > Projects** groups tasks under objectives, with milestones. Progress is
+**More > Projects** groups tasks under objectives, with milestones. Progress is
 counted from the tasks themselves. You can also have the CEO draft a project:
 see [Planning](planning.md).

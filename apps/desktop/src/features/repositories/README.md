@@ -94,5 +94,5 @@ command.
    />
    ```
    `onInstallPrereq` receives this screen's `PrereqStatus`; open the popup for that `id` (the popup reads its own install recipe from the backend).
-5. **Navigation.** In `app/nav.ts` change the `repositories` entry's `status` from `"planned"` to live.
+5. **Navigation.** The `repositories` entry is in `app/nav.ts`.
 6. **Events.** When the backend emits sync, CI or settings events, call the screen's reload (wrap the adapter in React Query later if other screens need the same data). Until then the list is read on open, after a sync and after connecting.

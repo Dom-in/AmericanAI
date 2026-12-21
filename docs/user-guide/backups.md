@@ -1,8 +1,7 @@
 # Backups
 
 A backup is a copy of your companies, employees, tasks, conversations and
-workspace files that you can restore later. Open **Settings > Backups** (the
-Backups entry at the foot of the rail).
+workspace files that you can restore later. Open **More > Backups**.
 
 ## What is in a backup
 
@@ -70,9 +69,10 @@ After the restart, **Restored at this start** confirms what was replaced.
 - The data it replaced is kept on disk. Once you have checked the restored data,
   choose **Delete the replaced data**.
 - If the restored data uses API keys this computer does not have, the panel names
-  them. Enter them on **AI Accounts**.
+  them. Enter them on **AI accounts**.
 
-## Coming soon
+## No schedule
 
-Scheduled backups: the backup list already has a **Scheduled** kind, but there is
-no screen to set a schedule in this build.
+The app does not make backups on a schedule. The list knows a kind called **Scheduled**,
+but no screen sets one up. Make a backup yourself from time to time, and before every
+update.
