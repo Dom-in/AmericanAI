@@ -425,3 +425,36 @@ async fn nobody_works_in_a_repository_the_owner_has_not_opened_to_employees() {
     assert_eq!(w.settled(task).await, TaskStatus::Waiting);
     assert_eq!(folders().await, 1);
 }
+
+#[tokio::test]
+async fn a_repository_nobody_trusted_yet_is_asked_about_on_the_task() {
+    let Some(w) = world().await else { return };
+    let acme = w.company("Acme").await;
+    let repo = w.connect("site", None, None).await;
+    let ada = w.outside_agent(acme, "Ada").await;
+    let task = w.task(acme, None, ada).await;
+
+    assert_eq!(w.work(task).await, TaskStatus::Blocked);
+    assert_eq!(w.reason(task).await, "repository_not_trusted");
+    let place = w.core.task_work_place(&w.owner, task).await.unwrap();
+    let asked = place.trust.expect("the task asks for the trust");
+    assert_eq!((asked.repository_id, asked.company_id), (repo, acme));
+    assert_eq!(asked.repository, "acme/site");
+    assert!(!place.choose);
+    // It stands still until a person answers.
+    let passed = w.core.start_waiting_for_repository().await.unwrap();
+    assert!(passed.is_empty());
+    assert!(matches!(
+        w.core
+            .ext_agent_set_repo_trusted(&Actor::Employee(ada), acme, &repo.to_string(), true)
+            .await,
+        Err(CoreError::PermissionDenied(_))
+    ));
+
+    // "I trust acme/site": the task goes on by itself, to the first-use question.
+    w.trust(acme, repo).await;
+    assert_eq!(w.settled(task).await, TaskStatus::Waiting);
+    let place = w.core.task_work_place(&w.owner, task).await.unwrap();
+    assert!(place.trust.is_none());
+    assert_eq!(w.approve_launch(task).await, TaskStatus::Reviewing);
+}

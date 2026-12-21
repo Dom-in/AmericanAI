@@ -77,8 +77,8 @@ pub use parse::{
 };
 pub use paths::{PRIVATE_DIR, PromptFile, Worktree, locate_cli, resolve_executable};
 pub use policy::{
-    LAUNCH_RISK, LaunchContext, LaunchDecision, LaunchGate, OwnFolder, PERM_EXTERNAL_AGENT,
-    SpendCheck, check_launch, run_token_ceiling,
+    LAUNCH_RISK, LaunchContext, LaunchDecision, LaunchGate, NOT_TRUSTED, OwnFolder,
+    PERM_EXTERNAL_AGENT, SpendCheck, check_launch, run_token_ceiling,
 };
 pub use runner::{
     Denial, EnvSource, ExternalAgentRunner, ExternalRunReport, Handover, RunOutcome, RunRequest,

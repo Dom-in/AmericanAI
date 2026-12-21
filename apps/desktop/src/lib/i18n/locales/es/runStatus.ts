@@ -25,6 +25,7 @@ export default {
   "line.choose_repository": "Detenido: hay varios repositorios y no está claro de cuál trata esta tarea.",
   "line.download_repository": "Detenido: el repositorio no se descargó en este equipo.",
   "line.repository_closed": "Detenido: los empleados aún no pueden trabajar en este repositorio.",
+  "line.repository_not_trusted": "Detenido: la aplicación de IA carga ajustes de este repositorio y aún no has confirmado que confías en él.",
   "line.agent_files": "Detenido: un trabajo anterior dejó ajustes para la aplicación de IA en la carpeta. Revisa estos archivos y bórralos si no los necesitas.",
   "line.files_not_allowed": "Detenido: {name} aún no puede cambiar archivos. Si lo permites, {name} podrá leer y cambiar archivos en las carpetas de sus tareas.",
   "line.files_not_allowed_company": "Detenido: {name} aún no puede cambiar archivos. Si lo permites, {name} podrá leer y cambiar archivos en las carpetas de sus tareas. Esto también cambia las reglas de tu empresa: otros empleados que ya tienen este permiso también podrán cambiar archivos.",

@@ -46,7 +46,7 @@ describe("RunStatusView", () => {
   });
 
   it("sends the owner to the task, where the place to work is chosen", () => {
-    for (const reason of ["choose_repository", "download_repository", "repository_closed", "agent_files", "git_missing"] as const) expect(html({ reason, keep_going: null }), reason).toContain('href="/tasks/task-1"');
+    for (const reason of ["choose_repository", "download_repository", "repository_closed", "repository_not_trusted", "agent_files", "git_missing"] as const) expect(html({ reason, keep_going: null }), reason).toContain('href="/tasks/task-1"');
   });
 
   it("offers Keep going when the run can continue", () => {

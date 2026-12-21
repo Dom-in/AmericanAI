@@ -95,6 +95,9 @@ pub enum RunReason {
     /// It did not start: the owner has not let employees work in the
     /// repository.
     RepositoryClosed,
+    /// It did not start: the AI app loads settings from the repository, and
+    /// the owner has not trusted it.
+    RepositoryNotTrusted,
     /// It did not start: its folder holds agent settings nobody checked.
     AgentFiles,
     /// It did not start: the owner has not allowed the employee to change
@@ -232,6 +235,7 @@ pub(crate) fn reason_of(run: &Run) -> (RunPhase, RunReason) {
                 Some(StopCause::ChooseRepository) => RunReason::ChooseRepository,
                 Some(StopCause::DownloadRepository) => RunReason::DownloadRepository,
                 Some(StopCause::RepositoryClosed) => RunReason::RepositoryClosed,
+                Some(StopCause::RepositoryNotTrusted) => RunReason::RepositoryNotTrusted,
                 Some(StopCause::AgentFiles) => RunReason::AgentFiles,
                 Some(StopCause::GitMissing) => RunReason::GitMissing,
                 Some(StopCause::FilesNotAllowed) => RunReason::FilesNotAllowed,

@@ -62,6 +62,18 @@ pub struct TaskWorkPlace {
     pub git_missing: bool,
     /// The app's own folder with the task's files, once it worked in one.
     pub folder: Option<TaskFolder>,
+    /// The task waits for the owner to trust its repository.
+    pub trust: Option<TrustAsk>,
+}
+
+/// The repository a task's AI app waits to be trusted for.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct TrustAsk {
+    pub company_id: aai_core::id::CompanyId,
+    pub repository_id: RepositoryId,
+    pub repository: String,
+    /// The AI app's name, as the owner knows it.
+    pub app: String,
 }
 
 enum Decision {
@@ -138,6 +150,7 @@ fn waited_for_place(run: &Run) -> bool {
             | StopCause::ChooseRepository
             | StopCause::DownloadRepository
             | StopCause::RepositoryClosed
+            | StopCause::RepositoryNotTrusted
             | StopCause::GitMissing,
         ) => true,
         Some(StopCause::LaunchRefused) => run.state.status_reason.as_deref().is_some_and(|r| {
@@ -284,8 +297,15 @@ impl AppCore {
             .then(|| runs.last().filter(|r| waited_for_place(r)))
             .flatten();
         let git_missing = waits.is_some_and(|r| r.state.stop_cause == Some(StopCause::GitMissing));
+        let trust = match waits {
+            Some(r) if r.state.stop_cause == Some(StopCause::RepositoryNotTrusted) => {
+                self.trust_ask(&task, r).await?
+            }
+            _ => None,
+        };
         let choose = waits.is_some()
             && !git_missing
+            && trust.is_none()
             && matches!(self.decide_place(&task).await?, Decision::Ask(_));
         let mut repositories = Vec::new();
         if choose {
@@ -307,7 +327,44 @@ impl AppCore {
             repositories,
             git_missing,
             folder: self.place_record(id).await?.folder,
+            trust,
         })
+    }
+
+    /// What the owner is asked to trust, while it is still not trusted.
+    async fn trust_ask(&self, task: &Task, run: &Run) -> CoreResult<Option<TrustAsk>> {
+        let Decision::Repository(repo) = self.decide_place(task).await? else {
+            return Ok(None);
+        };
+        if self.repository_trusted(task.company, repo.id).await? {
+            return Ok(None);
+        }
+        let app = match self
+            .ext_agent_spec(
+                &super::staffing::staffed_on(&self.db, run.employee_id)
+                    .await?
+                    .unwrap_or_default(),
+            )
+            .await
+        {
+            Ok((spec, _, _)) => spec.display_name,
+            Err(_) => return Ok(None),
+        };
+        Ok(Some(TrustAsk {
+            company_id: task.company,
+            repository_id: repo.id,
+            repository: repo.full_name(),
+            app,
+        }))
+    }
+
+    async fn repository_trusted(
+        &self,
+        company: aai_core::id::CompanyId,
+        repo: RepositoryId,
+    ) -> CoreResult<bool> {
+        let key = super::gate::repo_trusted_key(company, &repo.to_string());
+        Ok(self.db.settings().get::<bool>(&key).await?.unwrap_or(false))
     }
 
     /// Choose where the task works, then let it go on. Needs a person with
@@ -400,6 +457,8 @@ impl AppCore {
                 || matches!(self.decide_place(&task).await?, Decision::Ask(_))
                 || (run.state.stop_cause == Some(StopCause::GitMissing)
                     && self.git.cli().version().await.is_err())
+                || (run.state.stop_cause == Some(StopCause::RepositoryNotTrusted)
+                    && self.trust_ask(&task, run).await?.is_some())
             {
                 continue;
             }

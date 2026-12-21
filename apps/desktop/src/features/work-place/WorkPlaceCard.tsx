@@ -10,7 +10,8 @@ import { CloneFolder } from "@/features/repositories/CloneFolder";
 import { validateClonePath } from "@/features/repositories/logic";
 import { api, type TaskCategory } from "@/lib/api";
 import { repositoriesApi } from "@/lib/api-repositories";
-import { workPlaceApi, type PlaceChoice, type PlaceRepo, type TaskFolder, type TaskWorkPlace } from "@/lib/api-work-place";
+import { extAgentsApi } from "@/lib/api-ext-agents";
+import { workPlaceApi, type PlaceChoice, type PlaceRepo, type TaskFolder, type TaskWorkPlace, type TrustAsk } from "@/lib/api-work-place";
 import { queryKeys } from "@/lib/events";
 import { useT } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
@@ -25,8 +26,10 @@ export function WorkPlaceCard({ taskId, category, place }: { taskId: string; cat
   const t = useT();
   const client = useQueryClient();
   const act = useMutation({
-    mutationFn: async (a: { start: true } | { open: string } | { choice: PlaceChoice; downloadTo?: string }) => {
+    mutationFn: async (a: { start: true } | { trust: TrustAsk } | { open: string } | { choice: PlaceChoice; downloadTo?: string }) => {
       if ("start" in a) return void (await api.workStart(taskId));
+      // The app starts the held tasks by itself once it is trusted.
+      if ("trust" in a) return void (await extAgentsApi.setRepoTrusted(a.trust.company_id, a.trust.repository_id, true));
       if ("open" in a) {
         await repositoriesApi.setSettings(a.open, { selected_for_agents: true });
         // The app starts the task by itself when this was all it waited for.
@@ -50,6 +53,7 @@ export function WorkPlaceCard({ taskId, category, place }: { taskId: string; cat
       </Panel>
     );
   }
+  if (place.trust) return <TrustQuestion ask={place.trust} busy={act.isPending} onTrust={() => act.mutate({ trust: place.trust as TrustAsk })} />;
   if (place.choose) return <PlaceQuestion repositories={place.repositories} busy={act.isPending} onChoose={(choice, downloadTo) => act.mutate(downloadTo ? { choice, downloadTo } : { choice })} onOpen={(open) => act.mutate({ open })} />;
   if (!place.folder) return null;
   return (
@@ -116,6 +120,24 @@ export function PlaceQuestion({ repositories, busy, onChoose, onOpen }: { reposi
             </Button>
           </div>
         )}
+      </div>
+    </Panel>
+  );
+}
+
+/** The AI app loads settings from the repository: the owner says whether they trust it. */
+export function TrustQuestion({ ask, busy, onTrust }: { ask: TrustAsk; busy: boolean; onTrust: () => void }) {
+  const t = useT();
+  const words = { app: ask.app, repo: ask.repository };
+  return (
+    <Panel title={t("prGuide.blocker.repository_not_trusted", words)}>
+      <div className="stack">
+        <p>{t("prGuide.gives.repository_not_trusted", words)}</p>
+        <div className="task-head-actions">
+          <Button variant="primary" busy={busy} onClick={onTrust}>
+            {t("prGuide.unblock.repository_not_trusted", words)}
+          </Button>
+        </div>
       </div>
     </Panel>
   );

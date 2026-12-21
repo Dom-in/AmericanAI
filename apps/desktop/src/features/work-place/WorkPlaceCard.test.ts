@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import type { PlaceRepo, TaskFolder } from "@/lib/api-work-place";
-import { FolderCard, PlaceQuestion } from "./WorkPlaceCard";
+import { FolderCard, PlaceQuestion, TrustQuestion } from "./WorkPlaceCard";
 
 const noop = () => {};
 const question = (repositories: PlaceRepo[]) =>
@@ -29,6 +29,13 @@ describe("where a task works", () => {
     expect(html).toContain("Let employees work here");
     expect(html).toContain("Work without a repository");
     expect(html).not.toMatch(/>acme\/site</);
+  });
+
+  it("asks the owner to trust the repository an AI app loads settings from", () => {
+    const html = renderToStaticMarkup(createElement(TrustQuestion, { ask: { company_id: "c", repository_id: "1", repository: "acme/site", app: "Claude Code" }, busy: false, onTrust: noop }));
+    expect(html).toContain("Claude Code waits until you trust acme/site");
+    expect(html).toContain("Only trust code whose authors you trust");
+    expect(html).toContain("I trust acme/site");
   });
 
   it("sends the owner to the repositories when no company was chosen, and still offers a plain folder", () => {

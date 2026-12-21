@@ -25,6 +25,7 @@ export default {
   "line.choose_repository": "Parado: há vários repositórios e não está claro de qual esta tarefa trata.",
   "line.download_repository": "Parado: o repositório não foi baixado neste computador.",
   "line.repository_closed": "Parado: os funcionários ainda não podem trabalhar neste repositório.",
+  "line.repository_not_trusted": "Parado: o aplicativo de IA carrega configurações deste repositório, e você ainda não confirmou que confia nele.",
   "line.agent_files": "Parado: um trabalho anterior deixou configurações para o aplicativo de IA na pasta. Confira estes arquivos e apague-os se não precisar deles.",
   "line.files_not_allowed": "Parado: {name} ainda não pode alterar arquivos. Se você permitir, {name} poderá ler e alterar arquivos nas pastas das próprias tarefas.",
   "line.files_not_allowed_company": "Parado: {name} ainda não pode alterar arquivos. Se você permitir, {name} poderá ler e alterar arquivos nas pastas das próprias tarefas. Isso também muda as regras da sua empresa: outros funcionários que já têm essa permissão também poderão alterar arquivos.",

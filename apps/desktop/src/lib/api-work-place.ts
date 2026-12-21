@@ -26,6 +26,16 @@ export interface TaskWorkPlace {
   /** The task waits for Git to be installed. */
   git_missing: boolean;
   folder: TaskFolder | null;
+  /** The task waits for the owner to trust its repository. */
+  trust: TrustAsk | null;
+}
+
+/** The repository a task's AI app waits to be trusted for. */
+export interface TrustAsk {
+  company_id: string;
+  repository_id: string;
+  repository: string;
+  app: string;
 }
 
 export const workPlaceApi = {

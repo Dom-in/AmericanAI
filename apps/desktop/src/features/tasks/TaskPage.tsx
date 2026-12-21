@@ -275,7 +275,7 @@ function TaskBody({ view }: { view: TaskView }) {
             {task.category !== "other" && <Badge>{tr(`tasks.category.${task.category}`, humanize(task.category))}</Badge>}
             {view.executing && <Spinner label={activeRun ? tt("tasks.isWorkingOnIt", { name: activeRun.employee_name }) : tt("tasks.starting")} />}
             {/* While a request waits, its card below says it in plain words; why it failed stands in the result above. */}
-            {task.status_reason && pendingApprovals.length === 0 && !place?.choose && !held && !stopped && !(failed && done) && <span className="muted selectable"><BackendReason text={task.status_reason.message} waits={taskWaits(task.status)} /></span>}
+            {task.status_reason && pendingApprovals.length === 0 && !place?.choose && !place?.trust && !held && !stopped && !(failed && done) && <span className="muted selectable"><BackendReason text={task.status_reason.message} waits={taskWaits(task.status)} /></span>}
           </div>
           <div className="task-head-actions">
             {toCheck && (
@@ -298,6 +298,9 @@ function TaskBody({ view }: { view: TaskView }) {
               startable &&
               launches.length === 0 &&
               !stopped &&
+              // The card under the task asks what is needed; starting again would stop there.
+              !place?.choose &&
+              !place?.trust &&
               task.assignee &&
               !handOver.away &&
               !left &&
