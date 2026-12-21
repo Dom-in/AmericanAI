@@ -1,4 +1,4 @@
-/** Settings > Voice: the download, and what happens with the words. */
+/** In Settings, Voice: the download, and what happens with the words. */
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Download, Trash2 } from "lucide-react";
 import { useState } from "react";

@@ -40,7 +40,7 @@ export default {
   "packProblem.wrong_file": "Pobrany plik nie był właściwy i został usunięty. Spróbuj ponownie.",
   "packProblem.not_saved": "Nie udało się zapisać plików. Sprawdź, czy jest dość wolnego miejsca.",
   "packProblem.does_not_work": "Pliki są na miejscu, ale zdanie próbne nie zostało zrozumiane na tym komputerze. Mówienie może tu nie działać dobrze.",
-  sources: "Co zostanie pobrane",
+  sources: "Pobierane pliki",
   sourcePage: "Skąd to pochodzi",
   licence: "Licencja: {licence}",
   checked: "Każdy plik jest sprawdzany po pobraniu. Zmieniony plik nie zostanie użyty.",
