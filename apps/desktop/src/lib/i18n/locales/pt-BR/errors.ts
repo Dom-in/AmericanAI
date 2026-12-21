@@ -42,6 +42,8 @@ export default {
   "session.no_passphrase_user": "Ninguém pode entrar com frase secreta ainda.",
   "session.choose_user": "Escolha quem está entrando.",
   "policy.emergency_stop": "A parada de emergência está ativada. Nada é executado até que ela seja liberada.",
+  "helper.work_running": "{app} não foi atualizado porque há trabalho em andamento. Atualize quando seus funcionários e conversas terminarem.",
+  "helper.updating": "{app} está sendo atualizado. Tente de novo quando terminar.",
   "policy.human_only": "Apenas uma pessoa conectada pode fazer isso.",
   "policy.outside_scope": "Esta empresa está fora do seu acesso.",
   "policy.role_cannot": "A função {role} não pode fazer isso.",

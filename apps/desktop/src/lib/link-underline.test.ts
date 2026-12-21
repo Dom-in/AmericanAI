@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import base from "@/styles/base.css?raw";
+import marketplace from "@/features/marketplace/marketplace.css?raw";
 
 // Every stylesheet in the app, as text.
 const sheets = import.meta.glob(["/src/**/*.css"], { query: "?raw", import: "default", eager: true }) as Record<string, string>;
@@ -42,5 +43,12 @@ describe("link underlines", () => {
   it("still underlines every link on hover and on keyboard focus", () => {
     expect(base).toMatch(/a:hover\s*\{\s*text-decoration:\s*underline/);
     expect(base).toMatch(/a:focus-visible,\s*\.link-btn:focus-visible\s*\{\s*text-decoration:\s*underline/);
+  });
+
+  it("does not underline the Marketplace's tabs, cards and Back link on hover", () => {
+    // One class loses against a:hover, so the selectors must keep the element name.
+    const rule = /([^{}]*)\{\s*text-decoration:\s*none;\s*\}/g;
+    const quiet = [...marketplace.matchAll(rule)].map((m) => m[1]!).join();
+    for (const sel of ["a.market-tab:hover", "a.market-card-link:hover", "a.market-back:hover"]) expect(quiet).toContain(sel);
   });
 });

@@ -154,6 +154,12 @@
   font-size: var(--t-12);
 }
 
+/* "Add account" brings this into view and moves the keyboard here. */
+.connect-ways-anchor {
+  outline: none;
+  scroll-margin-top: var(--s4);
+}
+
 /* ---- Add and edit dialog ----------------------------------------------------- */
 
 .account-options > summary {

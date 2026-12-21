@@ -64,6 +64,10 @@ impl LiveRuns {
         self.lock().values().for_each(|l| l.cancel.cancel());
     }
 
+    pub(crate) fn any(&self) -> bool {
+        !self.lock().is_empty()
+    }
+
     fn track(&self, id: Uuid, live: Live) -> CoreResult<Tracked> {
         let mut runs = self.lock();
         if runs
@@ -240,6 +244,7 @@ impl AppCore {
                 "the emergency stop is on; nothing runs until you release it".into(),
             ));
         }
+        self.require_no_program_update()?;
         store.start_run(&run, code.as_ref()).await?;
         let core = self.clone();
         let id = run.id;

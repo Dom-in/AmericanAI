@@ -28,7 +28,7 @@ export function UpdatesAppDetail({ app, backTo }: { app: AppEntry; backTo: strin
           name={app.name}
           publisher={app.publisher}
           provenance={app.provenance}
-          icon={<AppLogo id={app.id} name={app.name} />}
+          icon={<AppLogo id={app.id} name={app.name} category={app.category} />}
           summary={t("updatePosts.summary")}
           actions={
             <Button variant={posts.data?.length ? "secondary" : "primary"} disabled={!posts.data} onClick={() => setEditing(null)}>
