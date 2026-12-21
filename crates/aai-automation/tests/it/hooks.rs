@@ -40,6 +40,7 @@ fn ctx_of(wf: &Workflow, run: WorkflowRunId, payload: Value) -> RunContext {
         },
         unprompted: true,
         approval: None,
+        check: None,
     }
 }
 

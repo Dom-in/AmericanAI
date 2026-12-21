@@ -50,7 +50,7 @@ const messages = (steps: readonly ChainStep[], report = ELIGIBLE) => validateCha
 describe("accessibility text", () => {
   it("spells out the keyboard model in one sentence, from the same list as the hint line", () => {
     const text = keyboardHintText();
-    expect(text).toBe("Up or Down: select a block, Alt+Up or Alt+Down: move it, Delete: remove it, A: add a block, Ctrl+Z: undo");
+    expect(text).toBe("↑ or ↓: select a block, Alt+↑ or Alt+↓: move it, Delete: remove it, A: add a block, Ctrl+Z: undo");
     for (const h of KEYBOARD_HINTS) expect(text).toContain(h.action);
   });
 

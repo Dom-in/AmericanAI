@@ -101,6 +101,7 @@ impl AppCore {
             .complete_or_await_merge(task_id, result)
             .await?
             .into_task();
+        self.keep_after_acceptance(&done).await;
         self.learn_from_review(
             aai_tasks::Actor::Owner,
             task_id,
@@ -109,6 +110,7 @@ impl AppCore {
         .await;
         if let Some(run) = self.engine.store().list_for_task(task_id).await?.pop() {
             self.record_task_outcome(&done, &run, true).await;
+            self.offer_repeated_work(&done, &run).await;
         }
         Ok(done)
     }

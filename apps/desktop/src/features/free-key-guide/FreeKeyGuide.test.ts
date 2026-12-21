@@ -24,13 +24,13 @@ describe("FreeKeyGuide", () => {
       expect(text).toContain(p.name);
       expect(html).toContain(`value="${p.kind}"`);
     }
-    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>.*Next/);
+    expect(html).toMatch(/<button[^>]*aria-disabled="true"[^>]*>.*Next/);
   });
 
   it("preselects initialProvider and enables Next", () => {
     const html = render({ initialProvider: "open_router" });
     expect(html).toMatch(/checked="" value="open_router"/);
-    expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*><span>Next/);
+    expect(html).not.toMatch(/<button[^>]*disabled="(true)?"[^>]*><span>Next/);
   });
 
   it("ignores an unknown initialProvider", () => {
@@ -52,8 +52,8 @@ describe("FreeKeyGuide", () => {
   });
 
   it("keeps Next off until the limits are acknowledged", () => {
-    expect(render({ initialState: at("create", "gemini", false) })).toMatch(/disabled=""[^>]*><span>Next/);
-    expect(render({ initialState: at("create", "gemini", true) })).not.toMatch(/disabled=""[^>]*><span>Next/);
+    expect(render({ initialState: at("create", "gemini", false) })).toMatch(/aria-disabled="true"[^>]*><span>Next/);
+    expect(render({ initialState: at("create", "gemini", true) })).not.toMatch(/disabled="(true)?"[^>]*><span>Next/);
   });
 
   it("uses an empty uncontrolled password field for the key", () => {
@@ -62,7 +62,7 @@ describe("FreeKeyGuide", () => {
     expect(input).not.toBe("");
     expect(input).not.toContain("value=");
     expect(input).toContain('autoComplete="off"');
-    expect(html).toMatch(/disabled=""[^>]*>.*Add key/);
+    expect(html).toMatch(/aria-disabled="true"[^>]*>.*Add key/);
     expect(textOf(html)).toContain("You will not see it again");
   });
 

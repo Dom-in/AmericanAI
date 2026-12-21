@@ -67,6 +67,7 @@ impl RoleTemplate {
             tool_permissions: self.tool_permissions.clone(),
             model_policy: self.model_policy.clone(),
             decision_authority: self.decision_authority,
+            approval_policy: None,
             dotted_line_departments: Vec::new(),
             avatar: String::new(),
         }

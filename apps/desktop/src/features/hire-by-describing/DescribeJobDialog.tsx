@@ -140,7 +140,7 @@ export function DescribeJobDialog({ api, companyId, companyName, onClose, onSave
             <Button variant="ghost" onClick={onClose}>
               {t("common.cancel")}
             </Button>
-            <Button variant="primary" type="submit" form="describe-job" icon={ArrowRight} busy={busy} disabled={!canDraft(description)}>
+            <Button variant="primary" type="submit" form="describe-job" icon={ArrowRight} busy={busy} why={!canDraft(description) && t("whyOff.write")}>
               {t("hireByDescribing.draft")}
             </Button>
           </>
@@ -215,7 +215,7 @@ export function DescribeJobDialog({ api, companyId, companyName, onClose, onSave
           >
             {t("hireByDescribing.back")}
           </Button>
-          <Button variant="primary" icon={ArrowRight} busy={busy} disabled={!checked?.ok} onClick={() => void save()}>
+          <Button variant="primary" icon={ArrowRight} busy={busy} why={!checked?.ok && t("whyOff.missing")} onClick={() => void save()}>
             {t("hireByDescribing.save")}
           </Button>
         </>

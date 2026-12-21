@@ -49,6 +49,8 @@ pub enum ProposalOrigin {
     ReviewedTask,
     /// The owner chose "Save this run as a skill".
     SavedRun,
+    /// Drafted automatically after the same work was finished several times.
+    RepeatedWork,
 }
 
 impl ProposalOrigin {
@@ -56,6 +58,7 @@ impl ProposalOrigin {
         match self {
             Self::ReviewedTask => "reviewed_task",
             Self::SavedRun => "saved_run",
+            Self::RepeatedWork => "repeated_work",
         }
     }
 
@@ -63,6 +66,7 @@ impl ProposalOrigin {
         match s {
             "reviewed_task" => Some(Self::ReviewedTask),
             "saved_run" => Some(Self::SavedRun),
+            "repeated_work" => Some(Self::RepeatedWork),
             _ => None,
         }
     }

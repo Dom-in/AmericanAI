@@ -41,7 +41,18 @@ impl AutomationService {
     pub async fn update_from(
         &self,
         current: Workflow,
+        spec: WorkflowSpec,
+    ) -> AutomationResult<Workflow> {
+        self.save_edit(current, spec, None).await
+    }
+
+    /// `baseline`: with `Some`, what the pre-check starts from, saved together
+    /// with the definition.
+    pub(super) async fn save_edit(
+        &self,
+        current: Workflow,
         mut spec: WorkflowSpec,
+        baseline: Option<Option<serde_json::Value>>,
     ) -> AutomationResult<Workflow> {
         let id = current.id;
         if let Trigger::Webhook { token, .. } = &mut spec.trigger
@@ -73,7 +84,9 @@ impl AutomationService {
             updated_at: self.now(),
             spec,
         };
-        self.store().update_workflow(&current, &wf).await?;
+        self.store()
+            .update_workflow(&current, &wf, baseline.as_ref().map(Option::as_ref))
+            .await?;
         if schedule_changed || self.store().get_schedule(id).await?.is_none() {
             self.reschedule(&wf).await?;
         }

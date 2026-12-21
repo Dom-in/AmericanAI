@@ -7,6 +7,7 @@ mod common;
 mod approvals;
 mod network;
 mod orders;
+mod outgoing;
 mod registration;
 mod runtime;
 mod safety;

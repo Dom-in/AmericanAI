@@ -2,7 +2,9 @@ use crate::common::{dir_link, world};
 use aai_core::id::{EmployeeId, RunId};
 use aai_security::{Actor, ActorKind};
 use aai_storage::sqlx;
-use aai_undo::{RestoreOptions, RestoreOutcome, RestoreRecord, UndoError, sha256_hex};
+use aai_undo::{
+    RestoreOptions, RestoreOutcome, RestoreRecord, SeenFile, Undo, UndoError, sha256_hex,
+};
 
 const FORCE: RestoreOptions = RestoreOptions { force: true };
 
@@ -207,4 +209,82 @@ async fn a_folder_swapped_for_a_link_after_the_run_fails_that_file_only() {
         "outside file untouched"
     );
     assert_eq!(outcome_of(&recs, "y.txt").outcome, RestoreOutcome::Removed);
+}
+
+/// The list a page shows, as it is sent back with "Restore all files".
+async fn seen(undo: &Undo, run: RunId) -> Vec<SeenFile> {
+    undo.files(run)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|f| SeenFile {
+            path: f.path,
+            after: f.after,
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn a_run_that_writes_while_the_question_is_open_is_not_restored() {
+    let w = world().await;
+    std::fs::write(w.path("a.txt"), "before\n").unwrap();
+    let (run, emp) = (RunId::new(), EmployeeId::new());
+    w.tool_write(run, emp, "a.txt", b"one\n").await;
+
+    // A new file joins.
+    let shown = seen(&w.undo, run).await;
+    w.tool_write(run, emp, "b.txt", b"later\n").await;
+    let r = w.undo.restore_seen_run(run, &shown, &w.owner, FORCE).await;
+    assert!(matches!(r, Err(UndoError::FilesChanged)), "{r:?}");
+    assert_eq!(w.read("a.txt").unwrap(), b"one\n");
+    assert_eq!(w.read("b.txt").unwrap(), b"later\n");
+
+    // The same files, but one was written again.
+    let shown = seen(&w.undo, run).await;
+    w.tool_write(run, emp, "a.txt", b"two\n").await;
+    let r = w
+        .undo
+        .restore_seen_run(run, &shown, &w.owner, RestoreOptions::default())
+        .await;
+    assert!(matches!(r, Err(UndoError::FilesChanged)), "{r:?}");
+    assert_eq!(w.read("a.txt").unwrap(), b"two\n");
+
+    // Looked at again: the order does not matter, and both files go back.
+    let mut shown = seen(&w.undo, run).await;
+    shown.reverse();
+    let records = w
+        .undo
+        .restore_seen_run(run, &shown, &w.owner, RestoreOptions::default())
+        .await
+        .unwrap();
+    assert_eq!(records.len(), 2);
+    assert_eq!(w.read("a.txt").unwrap(), b"before\n");
+    assert_eq!(w.read("b.txt"), None);
+}
+
+#[tokio::test]
+async fn a_seen_list_with_a_file_missing_repeated_or_foreign_is_refused() {
+    let w = world().await;
+    let (run, emp) = (RunId::new(), EmployeeId::new());
+    w.tool_write(run, emp, "a.txt", b"a\n").await;
+    w.tool_write(run, emp, "b.txt", b"b\n").await;
+    let all = seen(&w.undo, run).await;
+    let foreign = SeenFile {
+        path: w.path("c.txt"),
+        after: all[0].after.clone(),
+    };
+    for list in [
+        vec![],
+        vec![all[0].clone()],
+        vec![all[0].clone(), all[0].clone()],
+        vec![all[0].clone(), foreign],
+    ] {
+        let r = w
+            .undo
+            .restore_seen_run(run, &list, &w.owner, RestoreOptions::default())
+            .await;
+        assert!(matches!(r, Err(UndoError::FilesChanged)), "{r:?}");
+    }
+    assert_eq!(w.read("a.txt").unwrap(), b"a\n");
+    assert_eq!(w.read("b.txt").unwrap(), b"b\n");
 }

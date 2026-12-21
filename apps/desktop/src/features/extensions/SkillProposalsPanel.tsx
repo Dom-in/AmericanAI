@@ -75,7 +75,7 @@ export function ProposalItem({ proposal: p, onApproved, onRejected }: { proposal
       )}
       {mustAcknowledge && <Switch checked={acknowledged} onChange={setAcknowledged} label={t("extensions.proposalAcknowledge")} />}
       <div className="row-actions">
-        <Button size="sm" variant="primary" icon={Check} busy={approve.isPending} disabled={busy || (mustAcknowledge && !acknowledged)} onClick={() => approve.mutate()}>
+        <Button size="sm" variant="primary" icon={Check} busy={approve.isPending} why={mustAcknowledge && !acknowledged && t("whyOff.readWarnings")} disabled={busy} onClick={() => approve.mutate()}>
           {t("extensions.proposalApprove")}
         </Button>
         <input className="input" aria-label={t("extensions.proposalRejectReason")} placeholder={t("extensions.proposalRejectReason")} value={reason} onChange={(e) => setReason(e.target.value)} />

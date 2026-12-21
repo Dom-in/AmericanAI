@@ -54,6 +54,10 @@ servers and permission rules from the repository (`.claude/`, `.mcp.json`,
 
 - launches only in repositories the owner marked trusted
   (`LaunchGate::repo_trusted`);
+- in a folder AmericanAI made itself (`LaunchContext::own_folder`) there is no
+  such mark: a CLI that loads configuration from its folder does not start while
+  any agent configuration or instruction file is in it or around it, whoever
+  wrote it (`RunOutcome::AgentFiles`);
 - needs the branch's base (`RunRequest::base_ref`), and is refused when the
   branch since that base, or the uncommitted working tree, changes any of
   those paths. An agent writing `permissions.allow` into `.claude/` in one run

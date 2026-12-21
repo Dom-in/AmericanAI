@@ -387,3 +387,34 @@ async fn held_calls_publish_an_event() {
         .await;
     assert!(rx.try_recv().is_err());
 }
+
+/// A caller that cannot come back to an approved call gets a refusal, and no
+/// question is left behind for the owner.
+#[tokio::test]
+async fn a_caller_that_cannot_wait_is_refused_instead_of_held() {
+    let f = Fixture::new().await;
+    f.write("old.log", "keep me");
+    let ctx = f
+        .ctx(&[perm::FS_DELETE, perm::FS_LIST])
+        .with_company(CompanyId::new())
+        .refusing_instead_of_holding();
+    let out = f
+        .registry
+        .invoke(&ctx, "fs.delete", json!({"path": "old.log"}))
+        .await;
+    assert_ne!(out.status, ToolStatus::ApprovalPending);
+    assert_eq!(out.error.unwrap().code, "needs_approval");
+    assert!(f.path("old.log").exists());
+    let asked = f.registry.approvals().list_pending(None).await.unwrap();
+    assert!(asked.is_empty());
+
+    // What needs no approval is not affected, and says when files changed.
+    let list = f
+        .registry
+        .invoke(&ctx, "fs.list", json!({"path": "."}))
+        .await;
+    assert!(list.is_success(), "{}", list.content);
+    let entry = &list.data["entries"][0];
+    assert_eq!(entry["path"], "old.log");
+    assert!(entry["modified"].is_string(), "{entry}");
+}

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-automation-model-set"
+description = "Enables the automation_model_set command without any pre-configured scope."
+commands.allow = ["automation_model_set"]
+
+[[permission]]
+identifier = "deny-automation-model-set"
+description = "Denies the automation_model_set command without any pre-configured scope."
+commands.deny = ["automation_model_set"]

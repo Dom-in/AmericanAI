@@ -3,6 +3,7 @@ import { AlertTriangle, Check, Copy, FileText, Info, Link2, RotateCcw } from "lu
 import { memo, useId, useState } from "react";
 import { Link } from "react-router";
 import { Button, IconButton, cx } from "@/components/ui";
+import { SourceList } from "@/features/knowledge/SourceList";
 import { AnswerFacts, NotCounted } from "./Answers";
 import type { ChatMessage, ChatMessageKind, ChatReply } from "@/lib/api-chat";
 import { MessageTools, QuotedText } from "@/features/chat-tools";
@@ -53,9 +54,10 @@ interface Props {
   onOpenQuoted: (messageId: string) => void;
   /** The work this message is the answer of, when known. */
   reply: ChatReply | null;
+  companyId: string;
 }
 
-export const MessageBubble = memo(function MessageBubble({ message: m, name, first, last, question, onAnswer, employeeId, onQuote, onOpenQuoted, reply }: Props) {
+export const MessageBubble = memo(function MessageBubble({ message: m, name, first, last, question, onAnswer, employeeId, onQuote, onOpenQuoted, reply, companyId }: Props) {
   const t = useT();
   const time = formatClock(m.created_at);
   const [facts, setFacts] = useState(false);
@@ -95,6 +97,7 @@ export const MessageBubble = memo(function MessageBubble({ message: m, name, fir
             {t("chat.answerIncomplete")} {reply.reason && <BackendReason className="selectable" text={reply.reason} />}
           </p>
         )}
+        {reply && <SourceList sources={reply.sources} text={m.body} name={name} companyId={companyId} />}
         {reply?.usage && !reply.usage.counted_in_limits && <NotCounted />}
         {(question || task) && (
           <div className="ask-foot">
