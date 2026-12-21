@@ -258,7 +258,7 @@ impl VoiceService {
                 done: job.done,
                 total: pack.download_bytes(),
             },
-            None if missing_bytes == 0 => PackState::Ready,
+            None if self.0.files.ready(pack) => PackState::Ready,
             None => PackState::Missing,
         };
         PackStatus {

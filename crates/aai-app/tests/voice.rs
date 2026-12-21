@@ -200,7 +200,7 @@ async fn only_the_owner_speaks_and_the_emergency_stop_wins() {
     core.set_voice_settings(settings).await.unwrap();
     let mut events = core.voice.subscribe();
     let id = core.voice_speak(&owner, "pl").await.unwrap().unwrap();
-    assert!(core.voice.speak_more(id, "Zostało 5 zadań."));
+    assert!(core.voice.speak_more(id, "Zostało 15% zadań."));
     let told = async {
         loop {
             if let VoiceEvent::Speaking { state, .. } = events.recv().await.unwrap()
@@ -214,7 +214,7 @@ async fn only_the_owner_speaks_and_the_emergency_stop_wins() {
     let said = reads.0.lock().unwrap()[0].clone();
     assert_eq!(
         (said.text.as_str(), said.voice.as_str()),
-        ("Zostało pięć zadań.", "M1")
+        ("Zostało 15 procent zadań.", "M1")
     );
     assert_eq!((said.language.as_str(), said.speed), ("pl", 1.5));
     core.set_emergency_stop(true).await.unwrap();
