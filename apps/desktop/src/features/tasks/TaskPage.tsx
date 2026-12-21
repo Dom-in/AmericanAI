@@ -108,7 +108,7 @@ function TaskBody({ view }: { view: TaskView }) {
   const left = !view.executing && view.assignee && view.left_assignee ? { code: view.left_assignee, who: view.assignee } : null;
   // Its employee is paused: starting is refused until the owner lifts the pause.
   const paused = usePausedEmployees(open && view.assignee ? task.company : null);
-  const hold = open && !view.executing && !left && view.assignee ? employeePause(paused.data, view.assignee.id) : null;
+  const pause = open && !view.executing && !left && view.assignee ? employeePause(paused.data, view.assignee.id) : null;
 
   const refresh = () => {
     void client.invalidateQueries({ queryKey: queryKeys.tasks });
@@ -279,7 +279,7 @@ function TaskBody({ view }: { view: TaskView }) {
               open &&
               task.assignee &&
               !left &&
-              !hold && (
+              !pause && (
                 <Button variant={toCheck ? "secondary" : "primary"} icon={Play} onClick={start} busy={act.isPending}>
                   {view.runs.length > 0 ? tt("tasks.continueWork") : tt("tasks.startWork")}
                 </Button>
@@ -296,11 +296,11 @@ function TaskBody({ view }: { view: TaskView }) {
             <GiveTask people={people.filter((e) => e.status !== "retired" && e.status !== "suspended")} busy={act.isPending} onGive={giveAndStart} onAssign={onlyAssign} />
           </LeftAssignee>
         )}
-        {hold && view.assignee && (
+        {pause && view.assignee && (
           <PausedAssignee
             companyId={task.company}
             employee={view.assignee}
-            hold={hold}
+            hold={pause}
             names={{ company: view.company_name, departments: new Map((org.data?.departments ?? []).map((d) => [d.id, d.name] as const)) }}
           />
         )}
