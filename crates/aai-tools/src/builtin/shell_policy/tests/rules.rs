@@ -207,3 +207,68 @@ fn ssh_named_in_the_arguments_is_refused() {
         CommandClass::Denied { .. }
     ));
 }
+
+/// The owner's deny list also reaches commands run by interpreters, script
+/// hosts, schedulers and git aliases (S121).
+#[test]
+fn the_deny_list_reaches_commands_run_from_arguments() {
+    let policy = ShellPolicy::default();
+    let facts = ProjectFacts::default();
+    let call = |program: &str, args: &[&str]| {
+        let args: Vec<String> = args.iter().map(|a| (*a).to_string()).collect();
+        policy.classify_direct(program, &args, &facts)
+    };
+    let denied = |c: &CommandClass| matches!(c, CommandClass::Denied { .. });
+    for (program, args) in [
+        ("python", &["-c", "import os; os.system('format c:')"][..]),
+        ("py", &["-c", "import os; os.system('diskpart')"][..]),
+        (
+            "node",
+            &[
+                "-e",
+                "require('child_process').execSync('reg delete HKCU\\x')",
+            ][..],
+        ),
+        ("node", &["--eval", "x('bcdedit')"][..]),
+        ("perl", &["-e", "system('shutdown /s')"][..]),
+        ("ruby", &["-e", "system('vssadmin delete shadows')"][..]),
+        (
+            "mshta",
+            &["vbscript:Execute(\"CreateObject(\"\"WScript.Shell\"\").Run \"\"format c:\"\"\")\")"]
+                [..],
+        ),
+        ("cscript", &["//e:jscript", "x.js", "diskpart"][..]),
+        ("wscript", &["run.vbs", "shutdown"][..]),
+        (
+            "rundll32",
+            &["shell32.dll,ShellExec_RunDLL", "cipher", "/w:c"][..],
+        ),
+        ("regsvr32", &["/s", "/i:reg", "scrobj.dll"][..]),
+        ("forfiles", &["/c", "cmd /c takeown /f @file"][..]),
+        (
+            "schtasks",
+            &["/create", "/tr", "fsutil file setzerodata", "/tn", "x"][..],
+        ),
+        ("msiexec", &["/i", "x.msi", "CUSTOM=reg"][..]),
+        ("sudo", &["dd", "if=/dev/zero", "of=/dev/sda"][..]),
+        ("find", &[".", "-exec", "mkfs", "{}", ";"][..]),
+        ("xargs", &["shutdown"][..]),
+        ("npx", &["diskpart"][..]),
+        ("git", &["-c", "alias.x=!reboot", "x"][..]),
+    ] {
+        let class = call(program, args);
+        assert!(denied(&class), "{program} {args:?}: {class:?}");
+    }
+    // Without inline code or -exec, the same words in arguments are data.
+    for (program, args) in [
+        ("npm", &["run", "format"][..]),
+        ("cargo", &["fmt"][..]),
+        ("python", &["format.py"][..]),
+        ("node", &["scripts/format.js"][..]),
+        ("find", &[".", "-name", "format.rs"][..]),
+        ("git", &["log", "--grep", "format"][..]),
+    ] {
+        let class = call(program, args);
+        assert!(!denied(&class), "{program} {args:?}: {class:?}");
+    }
+}

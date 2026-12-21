@@ -20,8 +20,8 @@ const SSH_PROGRAMS: &[&str] = &[
     "pageant",
 ];
 
-/// Programs that run another program named in their arguments. Their
-/// arguments get the same deny-list check as a script.
+/// Programs that run another program or code named in their arguments.
+/// Their arguments get the same deny-list check as a script.
 const LAUNCHERS: &[&str] = &[
     "cmd",
     "powershell",
@@ -39,7 +39,57 @@ const LAUNCHERS: &[&str] = &[
     "nohup",
     "timeout",
     "xargs",
+    "sudo",
+    "doas",
+    "mshta",
+    "cscript",
+    "wscript",
+    "rundll32",
+    "regsvr32",
+    "forfiles",
+    "schtasks",
+    "msiexec",
+    "npx",
+    "pnpx",
+    "bunx",
 ];
+
+/// Interpreters that run code given inline with one of these flags.
+const INLINE_INTERPRETERS: &[(&str, &[&str])] = &[
+    ("python", &["-c"]),
+    ("python3", &["-c"]),
+    ("py", &["-c"]),
+    ("node", &["-e", "--eval", "-p", "--print"]),
+    ("deno", &["eval"]),
+    ("bun", &["-e", "--eval"]),
+    ("perl", &["-e", "-E"]),
+    ("ruby", &["-e"]),
+    ("php", &["-r"]),
+];
+
+/// Whether `program` with `args` runs a command line or code taken from its
+/// arguments: a launcher, an interpreter given inline code, `find -exec`,
+/// or `git` given an alias (`-c alias.x=!cmd`).
+fn runs_its_arguments(program: &str, args: &[String]) -> bool {
+    let Some(stem) = program_stem(program) else {
+        return false;
+    };
+    let has = |flags: &[&str]| {
+        args.iter()
+            .any(|a| flags.iter().any(|f| a.eq_ignore_ascii_case(f)))
+    };
+    if LAUNCHERS.contains(&stem.as_str()) {
+        return true;
+    }
+    if let Some((_, flags)) = INLINE_INTERPRETERS.iter().find(|(p, _)| *p == stem) {
+        return has(flags);
+    }
+    match stem.as_str() {
+        "find" => has(&["-exec", "-execdir", "-ok", "-okdir"]),
+        "git" => args.iter().any(|a| a.to_lowercase().contains("alias.")),
+        _ => false,
+    }
+}
 
 /// Text that would choose the ssh command git runs: `GIT_SSH`,
 /// `GIT_SSH_COMMAND`, `GIT_SSH_VARIANT`, `core.sshCommand` (also through
@@ -90,8 +140,7 @@ impl ShellPolicy {
         {
             return ssh_denied(&format!("{word} is not allowed"));
         }
-        if let Some(stem) = program_stem(program)
-            && LAUNCHERS.contains(&stem.as_str())
+        if runs_its_arguments(program, args)
             && let Some(word) = args
                 .iter()
                 .flat_map(|a| script_words(a))
