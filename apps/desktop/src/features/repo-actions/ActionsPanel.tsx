@@ -208,8 +208,10 @@ function ActionsBody({ view, repositoryName }: { view: RepoActionsView; reposito
                 })}
               </p>
             ) : (
-              <p>{t("repoActions.startNone")}</p>
+              <p>{t(view.has_host ? "repoActions.startNoneHost" : "repoActions.startNone")}</p>
             )}
+            {view.start_point_subject && <p className="ra-note">{t("repoActions.startSubject", { subject: view.start_point_subject })}</p>}
+            {!view.has_host && view.start_point && <p className="ra-note">{t("repoActions.startNoHost")}</p>}
             {view.branch_moved && view.start_point && <p className="ra-warn">{t("repoActions.startMoved", { branch: view.start_point.branch })}</p>}
             <p className="ra-note">{t("repoActions.startHelp")}</p>
           </div>

@@ -112,6 +112,10 @@ export interface RepoActionsView {
   start_point: RepoStartPoint | null;
   /** The local branch no longer matches: new work folders are refused until it is read again. */
   branch_moved: boolean;
+  /** First line of the start point's commit message. */
+  start_point_subject: string | null;
+  /** Has a host account: start points are read from the host. Without one, the first came from this computer. */
+  has_host: boolean;
 }
 
 export const repoActionsApi = {
