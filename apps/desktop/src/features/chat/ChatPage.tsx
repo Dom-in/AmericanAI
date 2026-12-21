@@ -144,8 +144,10 @@ function HeaderModel({ person }: { person: Person }) {
   // While they work, the model that really answers (it can differ after a fallback).
   if (now) return <ModelInUse person={person} model={modelName(models.data, now.model_id, now.account_id, now.provider)} now />;
   const shown = <ModelInUse person={person} model={first === null ? null : first === "automatic" ? t("chat.modelAutomatic") : first.name} now={false} />;
-  if (first === null || first === "automatic" || !first.practice) return shown;
-  // Practice mode answers nothing real: the way out is one click away.
+  // Practice mode answers nothing real: the way out is one click away. "Automatic" is practice
+  // mode too while it is the only AI connected.
+  const onlyPractice = (models.data?.length ?? 0) > 0 && (models.data ?? []).every((m) => m.provider === "mock");
+  if (first === null || (first === "automatic" ? !onlyPractice : !first.practice)) return shown;
   return (
     <>
       {shown}
