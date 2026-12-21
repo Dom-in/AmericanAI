@@ -4,7 +4,7 @@ export default {
   clearFilters: "Rensa filter",
   wholeCompany: "Hela företaget",
   reportsTo: "Rapporterar till {name}",
-  hireLede: "Ange ett namn och ett jobb. Du kan ändra allt senare.",
+  hireLede: "Ange ett namn och ett jobb. Du kan ändra båda senare och välja på medarbetarens sida vad mer som är tillåtet.",
   moreChoices: "Fler val",
   moreChoicesHint: "Nivå, avdelning, chef och färdigheter. Du kan lämna det som det är.",
   otherWays: "Andra sätt att börja:",

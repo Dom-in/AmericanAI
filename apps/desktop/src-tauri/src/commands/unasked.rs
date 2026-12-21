@@ -22,18 +22,20 @@ pub async fn unasked_view(
     Ok(core.unasked_view(employee_id).await?)
 }
 
-/// Give an employee an ability or take it back.
+/// Give an employee an ability or take it back. `named`: what the screen said
+/// comes into effect with it.
 #[tauri::command]
 pub async fn unasked_set(
     state: State<'_, AppState>,
     employee_id: EmployeeId,
     ability: Ability,
     on: bool,
+    named: Vec<String>,
 ) -> ApiResult<()> {
     let actor = state.owner.current().await?.actor();
     state
         .core
-        .unasked_set(&actor, employee_id, ability, on)
+        .unasked_switch(&actor, employee_id, ability, on, &named)
         .await?;
     Ok(())
 }

@@ -4,7 +4,7 @@ export default {
   clearFilters: "Wyczyść filtry",
   wholeCompany: "Cała firma",
   reportsTo: "Przełożony: {name}",
-  hireLede: "Podaj imię i stanowisko. Wszystko możesz później zmienić.",
+  hireLede: "Podaj imię i stanowisko. Możesz je później zmienić, a na stronie pracownika wybierzesz, co jeszcze może robić.",
   moreChoices: "Więcej opcji",
   moreChoicesHint: "Szczebel, dział, przełożony i umiejętności. Możesz to zostawić bez zmian.",
   otherWays: "Inne sposoby na start:",

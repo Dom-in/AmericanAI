@@ -171,6 +171,7 @@ export default {
   "perm.none": "Inget tillstånd hittills täcker just den här åtgärden.",
   "perm.asker": "Den medarbetare som lämnade över arbetet har inte tillstånd för den här åtgärden.",
   "perm.always": "Sådana här åtgärder kräver ditt godkännande varje gång.",
+  "perm.listChanged": "Inget har ändrats. Det som börjar gälla tillsammans med detta har ändrats sedan listan lästes in. Titta på listan igen och försök en gång till.",
   "perm.files": "Medarbetaren får inte ändra filer än.",
   "start.appTooOld": "{app} på den här datorn är för gammal för att hålla sina ändringar i arbetsmappen. Uppdatera programmet.",
   "jobRules.again": "Godkännanderegeln från medarbetarens tjänst gäller igen.",

@@ -11,6 +11,7 @@ import { RichReply } from "@/features/chat/rich/RichReply";
 import { drafts, useDraft, withDraft } from "@/features/chat/stored";
 import { threadItems, timeLabel } from "@/features/chat/thread";
 import { useThreadScroll } from "@/features/chat/useThreadScroll";
+import { RulesLinks } from "@/features/permissions/RulesLink";
 import type { ChatMessage, ChatMessageKind } from "@/lib/api-chat";
 import type { RecordCompany, RecordConversation } from "@/lib/api-communication";
 import { copyText } from "@/lib/clipboard";
@@ -229,6 +230,7 @@ function Foot({ conversation: c, companies, people, onSent }: { conversation: Re
         {t("communication.readLater")}
         {missed.length > 0 && ` ${t("communication.notReached", { names: missed.map((p) => p.name).join(", ") })}`}
       </p>
+      <RulesLinks companyId={c.company_id} people={missed.filter((p) => p.could_read)} />
     </>
   );
 }

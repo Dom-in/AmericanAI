@@ -110,12 +110,25 @@ export function EmployeeRules({ companyId }: { companyId: string }) {
 }
 
 function Rules({ employeeId }: { employeeId: string }) {
+  const [params, setParams] = useSearchParams();
   const [changing, setChanging] = useState<RuleGroup | null>(null);
+  // A link can lead to one group (RulesLink).
+  const asked = (params.get("change") as RuleGroup | null) ?? changing;
   const view = useQuery({ queryKey: [...GRANTS_KEY, "unasked", employeeId], queryFn: () => unaskedApi.view(employeeId) });
   if (view.error) return <LoadProblem error={view.error} title={t("unasked.loadFailed")} onRetry={() => void view.refetch()} />;
   if (!view.data) return <Skeleton lines={6} />;
   const v = view.data;
-  const group = v.groups.find((g) => g.group === changing);
+  const group = v.groups.find((g) => g.group === asked && g.abilities.length > 0);
+  const close = () => {
+    setChanging(null);
+    setParams(
+      (old) => {
+        old.delete("change");
+        return old;
+      },
+      { replace: true },
+    );
+  };
   const list = <RuleList view={v} onChange={setChanging} />;
   return (
     <>
@@ -134,7 +147,7 @@ function Rules({ employeeId }: { employeeId: string }) {
         </ul>
       </Disclosure>
       <p className="faint">{t("unasked.about")}</p>
-      {group && <ChangeAbilitiesDialog view={v} group={group} onClose={() => setChanging(null)} />}
+      {group && <ChangeAbilitiesDialog view={v} group={group} onClose={close} />}
     </>
   );
 }

@@ -7,7 +7,7 @@
 //! queries of [`aai_comms::CommsService::record`]. Conversations between an
 //! employee and another person are never part of it.
 
-use super::{chat_resource, speaker};
+use super::{chat_resource, runs_with_tools, speaker};
 use crate::AppCore;
 use crate::ext_agents::staffed_on;
 use aai_comms::{
@@ -83,6 +83,9 @@ pub struct RecordPerson {
     /// False when channel messages do not reach them: they work through an
     /// AI app of another company, or may use no tools.
     pub reads_channels: bool,
+    /// Channels do not reach them only because they were given nothing: the
+    /// owner can change that (`AppCore::unasked_set`).
+    pub could_read: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -235,15 +238,23 @@ impl AppCore {
         let mut people = Vec::new();
         for e in self.org.list_employees(company, true).await? {
             let retired = !e.is_employed();
-            let reads_channels = !retired
-                && staffed_on(&self.db, e.id).await?.is_none()
-                && !self.org.effective_tools(e.id).await?.is_empty();
+            // Someone who works through another company's AI app uses none of ours.
+            let ours = !retired && staffed_on(&self.db, e.id).await?.is_none();
+            let reads_channels = ours && runs_with_tools(&self.org, &e).await?;
+            let holds = e
+                .profile
+                .tool_permissions
+                .iter()
+                .any(|t| t == aai_org::tools::MESSAGE_SEND);
+            let could_read =
+                ours && !reads_channels && !(e.profile.model_policy.requires_tools && holds);
             people.push(RecordPerson {
                 id: e.id,
                 name: e.name,
                 title: e.title,
                 retired,
                 reads_channels,
+                could_read,
             });
         }
         Ok(people)

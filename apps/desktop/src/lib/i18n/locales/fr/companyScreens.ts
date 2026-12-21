@@ -4,7 +4,7 @@ export default {
   clearFilters: "Effacer les filtres",
   wholeCompany: "Toute l'entreprise",
   reportsTo: "Sous la responsabilité de {name}",
-  hireLede: "Donnez-lui un nom et un poste. Vous pourrez tout modifier plus tard.",
+  hireLede: "Donnez-lui un nom et un poste. Vous pourrez les modifier plus tard et choisir sur sa page ce qu'il peut faire d'autre.",
   moreChoices: "Plus de choix",
   moreChoicesHint: "Niveau, service, responsable et compétences. Vous pouvez laisser tel quel.",
   otherWays: "Autres façons de commencer :",

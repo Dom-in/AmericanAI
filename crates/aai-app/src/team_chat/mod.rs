@@ -55,7 +55,7 @@ use aai_comms::{
 };
 use aai_core::id::{ChannelId, CompanyId, DepartmentId, EmployeeId, MessageId, RunId, TaskId};
 use aai_core::{CoreError, CoreResult, Event, EventKind, Refusal, RefusalCode};
-use aai_org::{Company, Employee};
+use aai_org::{Company, Employee, OrgService};
 use aai_runtime::{AgentStatus, Run};
 use aai_security::{Action, Actor, AuditEntry, AuditOutcome, Decision, Resource, Role};
 use aai_storage::sqlx;
@@ -161,6 +161,12 @@ pub struct ChatPage {
     /// Their messages the employee has not read, in the order they go out,
     /// also those outside this page.
     pub queue: Vec<QueuedMessage>,
+}
+
+/// Whether this employee's runs are offered our tools: the same condition as
+/// `aai_workforce`'s `OrgStaff::profile`.
+pub(crate) async fn runs_with_tools(org: &OrgService, e: &Employee) -> CoreResult<bool> {
+    Ok(e.profile.model_policy.requires_tools && !org.effective_tools(e.id).await?.is_empty())
 }
 
 /// Who `actor` is in a conversation: the owner only with the owner's role.

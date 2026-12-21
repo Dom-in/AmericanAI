@@ -171,6 +171,7 @@ export default {
   "perm.none": "Nenhuma permissão dada até agora cobre exatamente esta ação.",
   "perm.asker": "O funcionário que repassou este trabalho não tem permissão para esta ação.",
   "perm.always": "Ações como esta precisam da sua aprovação todas as vezes.",
+  "perm.listChanged": "Nada foi alterado. O que passa a valer junto com isto mudou desde que a lista foi carregada. Veja a lista de novo e tente outra vez.",
   "perm.files": "O funcionário ainda não pode alterar arquivos.",
   "start.appTooOld": "{app} neste computador é antigo demais para manter as alterações dentro da pasta de trabalho. Atualize o programa.",
   "jobRules.again": "A regra de aprovação do cargo deste funcionário voltou a valer.",

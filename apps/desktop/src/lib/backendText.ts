@@ -269,6 +269,8 @@ const RULES: Rule[] = [
   [/^\S+ actions at \w+ risk need a person's approval every time;/, () => ({ key: "perm.always", detail: true })],
   // aai-org service/employees.rs
   [/^Updated details of ([^\n]+) \([^\n]+\)$/, (m) => ({ key: "audit.details", params: { name: m[1] ?? "" }, detail: true })],
+  // aai-app extensions/grants.rs: the list the person saw is no longer true
+  [/^what comes into effect with this has changed; look at the list again$/, () => ({ key: "perm.listChanged", detail: false })],
   // aai-app jobs/kept_rules.rs: the approval rule of a job counts again after an update
   [/^the approval rule of the job this employee was hired for counts again$/, () => ({ key: "jobRules.again", detail: false })],
   [/^Employees ask you first, as their job says$/, () => ({ key: "jobRules.restoredTitle", detail: false })],

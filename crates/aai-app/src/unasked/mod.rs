@@ -26,12 +26,16 @@ pub use abilities::{Ability, AbilityState};
 pub use lines::{Group, Line};
 
 use crate::AppCore;
+use crate::extensions::grants::{
+    Held, also_in_effect, match_tool_use, same_as_named, without_effect,
+};
 use crate::grant_choices::automation_work;
 use crate::plan_first::PlanScope;
 use aai_core::id::{CompanyId, EmployeeId};
 use aai_core::{ApprovalPolicy, CoreError, CoreResult};
 use aai_org::EmploymentStatus;
 use aai_security::{Action, Actor};
+use aai_staffing::{ChainStep, ConnectionStatus, Support, TryTarget};
 use aai_tools::{AskReason, Preview, PreviewAnswer, ToolContext, Workspace};
 use aai_workforce::{PlanFirstMode, RunGrantContext};
 use serde::Serialize;
@@ -144,6 +148,13 @@ pub struct UnaskedView {
     pub outside_agent: Option<OutsideAgent>,
     /// When a task needs an approved plan before anything is changed.
     pub plan_first: Option<PlanFirstMode>,
+    /// False while they hold nothing: their work then needs no AI that can
+    /// use tools.
+    pub uses_tools: bool,
+    /// Held, but without effect until they are given something.
+    pub without_effect: Vec<Held>,
+    /// The AI they ask first, if it is connected.
+    pub first_ai: Option<FirstAi>,
     pub groups: Vec<GroupAnswer>,
     /// Opens, lists and searches ordinary files alone also in work an
     /// automation started. Everything else without a permission of its own is
@@ -151,6 +162,14 @@ pub struct UnaskedView {
     pub reads_in_automations: bool,
     /// Refused for every employee.
     pub for_everyone: Vec<LineAnswer>,
+}
+
+/// The AI an employee asks first.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct FirstAi {
+    pub name: String,
+    /// Whether it can use tools, as far as this app knows.
+    pub tools: Support,
 }
 
 /// All of them the same, or it depends.
@@ -256,7 +275,13 @@ impl AppCore {
     pub async fn unasked_view(&self, employee: EmployeeId) -> CoreResult<UnaskedView> {
         let e = self.org.get_employee(employee).await?;
         let company = self.org.get_company(e.company_id).await?;
-        let effective = self.org.effective_tools(employee).await?;
+        // Runs of work set up without tools are offered none, whatever is held.
+        let uses_tools = crate::team_chat::runs_with_tools(&self.org, &e).await?;
+        let effective = if uses_tools {
+            self.org.effective_tools(employee).await?
+        } else {
+            Vec::new()
+        };
         let allowed = &company.policy.allowed_tools;
         let company_policy = company.policy.approval_policy;
         let policy = self.org.approval_policy_of(employee).await?;
@@ -266,7 +291,7 @@ impl AppCore {
             Reason::OwnRule
         };
         let example = self.example_workspace()?;
-        let ctx = self
+        let mut ctx = self
             .run_rules
             .look_context(
                 employee,
@@ -275,10 +300,14 @@ impl AppCore {
                 RunGrantContext::default(),
             )
             .await?;
-        let automation = self
+        let mut automation = self
             .run_rules
             .look_context(employee, company.id, example, automation_work(Vec::new()))
             .await?;
+        if !uses_tools {
+            ctx.permissions = Default::default();
+            automation.permissions = Default::default();
+        }
         let apps = self.mcp_slugs().await?;
         let descriptors = self.tools.descriptors();
         let by_itself = self.pull_requests_by_itself(company.id).await?;
@@ -379,10 +408,67 @@ impl AppCore {
                 .load(std::sync::atomic::Ordering::SeqCst),
             outside_agent,
             plan_first: plan_first.filter(|m| *m != PlanFirstMode::Off),
+            uses_tools,
+            without_effect: self
+                .held_labels(without_effect(&e.profile, allowed))
+                .await?,
+            first_ai: self.first_ai(employee).await?,
             groups,
             reads_in_automations,
             for_everyone,
         })
+    }
+
+    async fn held_labels(&self, tools: Vec<String>) -> CoreResult<Vec<Held>> {
+        if tools.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut names = self.mcp_slugs().await?;
+        names.extend(self.skill_grants_available().await?);
+        let held = tools.into_iter().map(|tool| Held {
+            label: names
+                .iter()
+                .find(|(t, _)| *t == tool)
+                .map_or_else(|| tool.clone(), |(_, name)| name.clone()),
+            tool,
+        });
+        Ok(held.collect())
+    }
+
+    /// The first model of the employee's chain, when it is connected.
+    async fn first_ai(&self, employee: EmployeeId) -> CoreResult<Option<FirstAi>> {
+        let chain = self
+            .staffing
+            .chain(employee)
+            .await
+            .map_err(|e| CoreError::Storage(e.to_string()))?;
+        let Some(target) = chain
+            .as_ref()
+            .and_then(|c| c.chain.steps.iter().find_map(ChainStep::as_try))
+            .map(|t| &t.target)
+        else {
+            return Ok(None);
+        };
+        Ok(self
+            .connected_pool()
+            .await?
+            .entries
+            .iter()
+            .find(|e| {
+                let here = match target {
+                    TryTarget::Provider { provider, .. } => {
+                        e.status == ConnectionStatus::Ready && e.facts.key.provider == *provider
+                    }
+                    TryTarget::Account { account_id, .. } | TryTarget::Local { account_id, .. } => {
+                        e.connection_id == *account_id
+                    }
+                };
+                here && e.facts.key.model_id == target.model_id()
+            })
+            .map(|e| FirstAi {
+                name: e.facts.display_name.clone(),
+                tools: e.facts.tools(),
+            }))
     }
 
     /// Give `employee` an ability or take it back. A signed-in person only;
@@ -394,6 +480,19 @@ impl AppCore {
         ability: Ability,
         on: bool,
     ) -> CoreResult<()> {
+        self.unasked_switch(actor, employee, ability, on, &[]).await
+    }
+
+    /// [`AppCore::unasked_set`] after the screen named what else comes into
+    /// effect ([`UnaskedView::without_effect`]). Refused when it did not.
+    pub async fn unasked_switch(
+        &self,
+        actor: &Actor,
+        employee: EmployeeId,
+        ability: Ability,
+        on: bool,
+        named: &[String],
+    ) -> CoreResult<()> {
         if actor.human().is_none() {
             return Err(CoreError::PermissionDenied(
                 "only a signed-in person can change what an employee may do".into(),
@@ -404,22 +503,27 @@ impl AppCore {
         } else {
             Action::EmployeeUpdate
         };
+        let mut details = json!({ "change": "ability", "ability": ability, "granted": on });
+        let e = self.org.get_employee(employee).await?;
+        let policy = self.org.get_company(e.company_id).await?.policy;
+        let mut profile = e.profile;
+        let mut also = Vec::new();
+        if on {
+            also = also_in_effect(&profile, &policy.allowed_tools, ability.given());
+            details["also_in_effect"] = json!(also);
+        }
         let change = async {
-            let e = self.org.get_employee(employee).await?;
-            let policy = self.org.get_company(e.company_id).await?.policy;
-            let mut profile = e.profile;
+            same_as_named(&also, ability.given(), if on { named } else { &[] })?;
             ability.apply(&mut profile.tool_permissions, &policy.allowed_tools, on)?;
+            let outside = crate::ext_agents::staffed_on(&self.db, employee)
+                .await?
+                .is_some();
+            match_tool_use(&mut profile, on, outside);
             self.org.update_profile(employee, profile).await?;
             Ok(())
         };
         let changed = self
-            .employee_change(
-                actor,
-                employee,
-                action,
-                json!({ "change": "ability", "ability": ability, "granted": on }),
-                change,
-            )
+            .employee_change(actor, employee, action, details, change)
             .await;
         // Also after an error: it only ever narrows to what is stored.
         self.run_rules.take_back(employee).await?;

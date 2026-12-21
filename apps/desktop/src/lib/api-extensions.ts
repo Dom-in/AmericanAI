@@ -252,5 +252,6 @@ export const extensionsApi = {
   skillAssign: (packageId: string, name: string, scope: AssignScope, enabled: boolean) => call<SkillAssignment[]>("skill_assign", { packageId, name, scope, enabled }),
   skillUnassign: (packageId: string, name: string, scope: AssignScope) => call<SkillAssignment[]>("skill_unassign", { packageId, name, scope }),
   grants: (companyId: CompanyId, employeeId: EmployeeId | null) => call<ExtensionGrant[]>("extension_grants", { companyId, employeeId }),
-  setGrant: (companyId: CompanyId, employeeId: EmployeeId | null, tool: string, granted: boolean) => call<null>("extension_grant_set", { companyId, employeeId, tool, granted }),
+  /** `named`: the tools the screen said come into effect with it; the backend refuses if one is missing. */
+  setGrant: (companyId: CompanyId, employeeId: EmployeeId | null, tool: string, granted: boolean, named: string[] = []) => call<null>("extension_grant_set", { companyId, employeeId, tool, granted, named }),
 } as const;

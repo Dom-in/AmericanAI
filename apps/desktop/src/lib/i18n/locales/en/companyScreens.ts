@@ -4,7 +4,7 @@ export default {
   clearFilters: "Clear filters",
   wholeCompany: "Whole company",
   reportsTo: "Reports to {name}",
-  hireLede: "Give them a name and a job. You can change everything later.",
+  hireLede: "Give them a name and a job. You can change both later, and choose on their page what else they may do.",
   moreChoices: "More choices",
   moreChoicesHint: "Level, department, manager and skills. You can leave these as they are.",
   otherWays: "Other ways to start:",
