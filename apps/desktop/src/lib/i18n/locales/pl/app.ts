@@ -1,6 +1,7 @@
 export default {
   notFound: "Nie znaleziono strony",
   notFoundDetail: "Ten adres nie pasuje do żadnej części aplikacji.",
+  notFoundBack: "Otwórz czat",
   noBackendTitle: "Ten interfejs działa wewnątrz aplikacji desktopowej AmericanAI",
   noBackendStart: "Nie ma własnych danych. Uruchom aplikację poleceniem",
   noBackendFrom: "w katalogu",

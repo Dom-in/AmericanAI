@@ -1,6 +1,7 @@
 export default {
   notFound: "Сторінку не знайдено",
   notFoundDetail: "Ця адреса не відповідає жодному розділу застосунку.",
+  notFoundBack: "Відкрити чат",
   noBackendTitle: "Цей інтерфейс працює всередині десктопного застосунку AmericanAI",
   noBackendStart: "Він не має власних даних. Запустіть застосунок командою",
   noBackendFrom: "з",

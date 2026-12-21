@@ -1,6 +1,7 @@
 export default {
   notFound: "Page introuvable",
   notFoundDetail: "Cette adresse ne correspond à aucune partie de l'application.",
+  notFoundBack: "Ouvrir le chat",
   noBackendTitle: "Cette interface fonctionne dans l'application de bureau AmericanAI",
   noBackendStart: "Elle n'a pas de données propres. Lancez l'application avec",
   noBackendFrom: "depuis",

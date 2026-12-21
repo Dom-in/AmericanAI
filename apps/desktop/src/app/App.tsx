@@ -1,6 +1,7 @@
+import { MapPinOff } from "lucide-react";
 import { Suspense, lazy, useEffect, useState } from "react";
-import { Navigate, Route, Routes, useNavigate } from "react-router";
-import { ErrorState, Skeleton } from "@/components/ui";
+import { Link, Navigate, Route, Routes, useNavigate } from "react-router";
+import { EmptyState, Skeleton } from "@/components/ui";
 import { hasBackend } from "@/lib/api";
 import { useBackendEvents, useCompanies, usePreferences, useSessionState } from "@/lib/queries";
 import { firstRunDone, shouldShowFirstRun } from "@/features/first-run/gate";
@@ -100,11 +101,22 @@ function ConnectedApp() {
   );
 }
 
+/** An address that is no screen (an old link or pin): say so plainly, with one way on. */
 function NotFound() {
   return (
     <div className="page-scroll">
       <div className="page">
-        <ErrorState error={new Error(t("app.notFoundDetail"))} title={t("app.notFound")} />
+        <EmptyState
+          icon={MapPinOff}
+          title={t("app.notFound")}
+          actions={
+            <Link to={CHAT_PATH} className="btn btn-primary">
+              {t("app.notFoundBack")}
+            </Link>
+          }
+        >
+          <p>{t("app.notFoundDetail")}</p>
+        </EmptyState>
       </div>
     </div>
   );
