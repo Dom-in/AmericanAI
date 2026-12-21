@@ -16,6 +16,7 @@ pub mod audit;
 pub mod automations;
 pub mod away;
 pub mod backups;
+pub mod bridge;
 pub mod chat;
 pub mod chat_tools;
 pub mod chatgpt;

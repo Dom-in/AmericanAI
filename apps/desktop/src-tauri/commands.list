@@ -626,3 +626,14 @@ discord_bot_pause
 discord_bot_resume
 discord_bot_disable
 discord_bot_events
+bridge_status
+bridge_accept_computers
+bridge_set_on
+bridge_new_code
+bridge_cancel_code
+bridge_join
+bridge_confirm
+bridge_set_permission
+bridge_set_main_address
+bridge_remove
+bridge_start_over

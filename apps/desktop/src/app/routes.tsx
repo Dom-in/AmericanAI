@@ -70,6 +70,7 @@ export const LIVE_ROUTES: readonly { path: string; element: ReactElement }[] = [
   { path: "/providers", element: lazyPage(() => import("@/features/provider-dashboard/ProviderDashboardPage"), (m) => m.ProviderDashboardPage) },
   { path: "/local", element: lazyPage(() => import("@/features/local/LocalPage"), (m) => m.LocalPage) },
   { path: "/external-agents", element: lazyPage(() => import("@/features/external-agents/ExternalAgentsPage"), (m) => m.ExternalAgentsPage) },
+  { path: "/bridge", element: lazyPage(() => import("@/features/bridge/BridgePage"), (m) => m.BridgePage) },
   { path: "/mcp", element: lazyPage(() => import("@/features/extensions/McpPage"), (m) => m.McpPage) },
   { path: "/skills", element: lazyPage(() => import("@/features/extensions/SkillsPage"), (m) => m.SkillsPage) },
   { path: "/marketplace", element: lazyPage(marketplace, (m) => m.MarketplacePage) },

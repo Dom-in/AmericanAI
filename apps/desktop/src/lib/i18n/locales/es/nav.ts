@@ -63,7 +63,7 @@ export default {
   "area.mcp.label": "Herramientas externas (MCP)",
   "area.mcp.description": "Servidores de herramientas de terceros: añádelos, aprueba cada paso y decide si los empleados de IA pueden usarlos.",
   "area.bridge.label": "Red Bridge",
-  "area.bridge.description": "Vincula tus dispositivos para que una empresa pueda usar modelos y herramientas de otro equipo que controlas.",
+  "area.bridge.description": "Vincula otro PC tuyo para que tus empresas puedan usar los modelos de IA que funcionan en él.",
   "area.repositories.label": "Repositorios",
   "area.repositories.description": "Conecta repositorios para que los empleados lean código, trabajen en ramas y propongan cambios para revisión.",
   "area.development.label": "Desarrollo",

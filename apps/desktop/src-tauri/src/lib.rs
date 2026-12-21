@@ -156,6 +156,10 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             None
         }
     };
+    // Only when the owner left it on; it opens no port otherwise.
+    if !starts.is_safe() {
+        tauri::async_runtime::block_on(core.start_bridge());
+    }
     // Every background tick (resource watch, housekeeping, ...): see aai_app::background.
     if !starts.is_safe() {
         tauri::async_runtime::block_on(async {
@@ -653,6 +657,17 @@ pub fn run() {
             commands::helper_apps::helper_app_start,
             commands::helper_apps::helper_app_cancel,
             commands::helper_apps::helper_app_open_page,
+            commands::bridge::bridge_status,
+            commands::bridge::bridge_accept_computers,
+            commands::bridge::bridge_set_on,
+            commands::bridge::bridge_new_code,
+            commands::bridge::bridge_cancel_code,
+            commands::bridge::bridge_join,
+            commands::bridge::bridge_confirm,
+            commands::bridge::bridge_set_permission,
+            commands::bridge::bridge_set_main_address,
+            commands::bridge::bridge_remove,
+            commands::bridge::bridge_start_over,
             commands::budget::budget_caps,
             commands::budget::budget_status,
             commands::budget::budget_spend_warnings,

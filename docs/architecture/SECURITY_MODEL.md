@@ -23,7 +23,7 @@ user-reachable feature. Nothing here has had an external security review.
 | 7 | Agents cannot grant themselves permissions | Enforced in recruitment; tested |
 | 8 | Sensitive actions leave an audit trail | Partly: best-effort event log, with gaps |
 | 9 | External content is untrusted input | In progress in several crates; not end to end |
-| 10 | No unrestricted remote execution | In progress in `aai-bridge`; nothing is exposed today |
+| 10 | No unrestricted remote execution | Holds: off by default, a linked PC can only ask for or give AI answers |
 
 ### 1. Credentials are never stored in the database, config files or logs
 
@@ -166,11 +166,14 @@ its own. Package scanning exists only as the in-progress static scan in
 
 ### 10. No unrestricted remote execution
 
-Marked planned in SECURITY.md. `aai-bridge` (in progress) implements pairing
-with one-time tickets, mutual proofs, pinned device keys, Noise-encrypted
-transport and per-device grants that default to resource reports only; see
-[../bridge/OVERVIEW.md](../bridge/OVERVIEW.md). There is no listener in the
-application today, so no remote execution path exists at all.
+The Bridge Network page links the owner's own PCs so that one can use the AI
+models running on another. It is off by default and listens only on a private
+address the owner chose. `aai-bridge` provides pairing with one-time codes
+confirmed on both PCs, pinned device keys, a Noise-encrypted transport and
+per-device grants that default to resource reports only; see
+[../bridge/OVERVIEW.md](../bridge/OVERVIEW.md). The application installs no
+handler for remote tasks, commands, files or logs, so no remote execution path
+exists.
 
 ## Gaps not tied to one rule
 

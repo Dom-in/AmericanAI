@@ -63,7 +63,7 @@ export default {
   "area.mcp.label": "Narzędzia zewnętrzne (MCP)",
   "area.mcp.description": "Serwery narzędzi zewnętrznych: dodawaj, zatwierdzaj każdy krok i decyduj, czy pracownicy AI mogą z nich korzystać.",
   "area.bridge.label": "Sieć Bridge",
-  "area.bridge.description": "Połącz swoje urządzenia, aby firma mogła korzystać z modeli i narzędzi działających na innym twoim komputerze.",
+  "area.bridge.description": "Połącz inny swój komputer, aby twoje firmy mogły korzystać z działających na nim modeli AI.",
   "area.repositories.label": "Repozytoria",
   "area.repositories.description": "Połącz repozytoria kodu, aby pracownicy mogli czytać kod, pracować na gałęziach i proponować zmiany do przeglądu.",
   "area.development.label": "Programowanie",

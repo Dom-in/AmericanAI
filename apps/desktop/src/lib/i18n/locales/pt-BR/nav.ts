@@ -63,7 +63,7 @@ export default {
   "area.mcp.label": "Ferramentas externas (MCP)",
   "area.mcp.description": "Servidores de ferramentas de terceiros: adicione, aprove cada etapa e decida se os funcionários de IA podem usá-los.",
   "area.bridge.label": "Rede Bridge",
-  "area.bridge.description": "Conecte seus dispositivos para que uma empresa use modelos e ferramentas de outra máquina que você controla.",
+  "area.bridge.description": "Conecte outro PC seu para que suas empresas possam usar os modelos de IA que rodam nele.",
   "area.repositories.label": "Repositórios",
   "area.repositories.description": "Conecte repositórios para que os funcionários leiam código, trabalhem em branches e proponham mudanças para revisão.",
   "area.development.label": "Desenvolvimento",

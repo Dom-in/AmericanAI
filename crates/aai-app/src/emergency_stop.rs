@@ -130,6 +130,8 @@ impl AppCore {
         self.helper_apps.stop_all();
         // Approved repository actions that are running (see `repo_actions`).
         self.repo_action_runs.stop_all();
+        // The port and the connections of the Bridge Network.
+        self.bridge_stop_now();
         let halted = self.turns.cancel_all(CancelReason::EmergencyStop);
         if halted > 0 {
             tracing::warn!(halted, "emergency stop halted running chat turns");

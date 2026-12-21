@@ -1,8 +1,8 @@
 //! Paired Bridge devices: what they may do on this computer.
 //!
-//! Whether the Bridge listens on a non-loopback address is not checked: the
-//! listen address is not stored anywhere (the application has no listener
-//! yet). See the crate README.
+//! Where the Bridge listens is not checked: the application only ever listens
+//! on one private address the owner chose (`aai_bridge::net`), and shows it on
+//! the Bridge Network page.
 
 use super::{Ctx, age};
 use crate::error::{CheckResult, parse_json, parse_time};
