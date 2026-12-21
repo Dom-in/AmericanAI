@@ -18,7 +18,7 @@ export default {
   releaseStopBody: "Żądania do modeli i narzędzia znów będą dozwolone. Przerwane odpowiedzi nie zostaną wznowione; możesz wygenerować je ponownie w rozmowie. Wstrzymana praca pozostaje wstrzymana: wznów ją przyciskiem Kontynuuj pracę na stronie zadania lub Start na mapie zespołu firmy.",
   auditAttention: "Dziennik bezpieczeństwa wymaga uwagi.",
   andMore: "(i {count} więcej)",
-  openAuditLog: "Otwórz dziennik audytu",
+  openAuditLog: "Otwórz dziennik bezpieczeństwa",
   sectionActions: "Akcje",
   sectionGoTo: "Przejdź do",
   addAccount: "Dodaj konto AI",

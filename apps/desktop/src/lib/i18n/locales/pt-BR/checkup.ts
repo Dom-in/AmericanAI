@@ -57,7 +57,7 @@ export default {
   "storage.deleteNow": "Apagar agora",
   "storage.nothingOld": "Ainda não há nada mais antigo.",
   "storage.auditNever": "O log de auditoria nunca é encurtado. Em vez disso, você pode arquivá-lo.",
-  "storage.auditLink": "Abrir o log de auditoria",
+  "storage.auditLink": "Abrir o registro de segurança",
   "storage.deleteTitle": "Apagar registros antigos?",
   "storage.deleteBody": "{what}: {rows} registro(s) de {runs} execução(ões) concluída(s) serão apagados. Isso não pode ser desfeito, a não ser restaurando um backup feito antes.",
   "storage.retentionSaved": "Salvo. Nada foi apagado.",

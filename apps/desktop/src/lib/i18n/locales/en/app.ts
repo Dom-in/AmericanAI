@@ -18,7 +18,7 @@ export default {
   releaseStopBody: "Model requests and tools will be allowed again. Replies that were halted are not restarted; you can regenerate them from the conversation. Work that was paused stays paused: continue it with Continue work on the task page, or with Start on the company's team map.",
   auditAttention: "The security log needs attention.",
   andMore: "(and {count} more)",
-  openAuditLog: "Open the audit log",
+  openAuditLog: "Open the security log",
   sectionActions: "Actions",
   sectionGoTo: "Go to",
   addAccount: "Add AI account",

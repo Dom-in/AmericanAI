@@ -57,7 +57,7 @@ export default {
   "storage.deleteNow": "Jetzt löschen",
   "storage.nothingOld": "Noch ist nichts älter als das.",
   "storage.auditNever": "Das Prüfprotokoll wird nie gekürzt. Sie können es stattdessen archivieren.",
-  "storage.auditLink": "Prüfprotokoll öffnen",
+  "storage.auditLink": "Sicherheitsprotokoll öffnen",
   "storage.deleteTitle": "Alte Einträge löschen?",
   "storage.deleteBody": "{what}: {rows} Einträge aus {runs} beendeten Läufen werden gelöscht. Das lässt sich nicht rückgängig machen, außer mit einem vorher erstellten Backup.",
   "storage.retentionSaved": "Gespeichert. Nichts wurde gelöscht.",

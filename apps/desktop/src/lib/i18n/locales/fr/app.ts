@@ -18,7 +18,7 @@ export default {
   releaseStopBody: "Les requêtes aux modèles et les outils seront à nouveau autorisés. Les réponses interrompues ne redémarrent pas ; vous pouvez les régénérer depuis la conversation. Le travail en pause le reste : reprenez-le avec Reprendre le travail sur la page de la tâche, ou avec Démarrer sur la carte d'équipe.",
   auditAttention: "Le journal de sécurité nécessite votre attention.",
   andMore: "(et {count} de plus)",
-  openAuditLog: "Ouvrir le journal d'audit",
+  openAuditLog: "Ouvrir le journal de sécurité",
   sectionActions: "Actions",
   sectionGoTo: "Aller à",
   addAccount: "Ajouter un compte IA",
