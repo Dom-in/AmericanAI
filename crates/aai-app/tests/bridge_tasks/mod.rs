@@ -3,6 +3,7 @@
 
 use super::*;
 use aai_app::bridge::{HandOverStage, RequestState, WorkRequest, WorkRules};
+use aai_app::company_delete::CompanyDeletion;
 use aai_comms::{NotificationFilter, NotificationKind};
 use aai_core::id::{CompanyId, EmployeeId, TaskId};
 use aai_org::{NewCompany, NewEmployee, RoleKind};
@@ -701,4 +702,140 @@ async fn others_do_not_see_the_text_or_the_folder() {
         assert_eq!(Path::new(folder).file_name().unwrap(), "mine");
         assert_eq!(s.requests[0].body, "Use the folder.");
     }
+}
+
+impl World {
+    /// The company that does the work on the other computer.
+    async fn worker(&self) -> CompanyId {
+        self.other.status().await.work.unwrap().company_id
+    }
+
+    async fn delete_worker(&self, company: CompanyId) -> CompanyDeletion {
+        let name = "Work for the other PC";
+        let core = &self.other.core;
+        core.company_delete(&self.other.owner, company, name)
+            .await
+            .unwrap()
+    }
+
+    /// How many rows there still hold `text` in what was sent, or the terms.
+    async fn kept_there(&self, text: &str) -> i64 {
+        sqlx::query_scalar(
+            "SELECT (SELECT COUNT(*) FROM bridge_requests WHERE instr(title || body, ?1) > 0)
+                  + (SELECT COUNT(*) FROM notifications WHERE instr(title || body, ?1) > 0)
+                  + (SELECT COUNT(*) FROM tasks WHERE instr(title || description, ?1) > 0)
+                  + (SELECT COUNT(*) FROM settings WHERE key = 'bridge_work')",
+        )
+        .bind(text)
+        .fetch_one(self.other.core.db.pool())
+        .await
+        .unwrap()
+    }
+}
+
+#[tokio::test]
+async fn deleting_the_company_that_works_ends_what_runs_and_forgets_what_was_sent() {
+    let w = World::ready().await;
+    let company = w.worker().await;
+    let done = w.task("zanzibar done").await;
+    w.hand_over(done).await;
+    w.reaches(done, HandOverStage::Asking).await;
+    w.answer(true).await;
+    w.reaches(done, HandOverStage::Done).await;
+    let task = w.hanging("zanzibar running").await;
+    assert!(w.kept_there("zanzibar").await > 0);
+
+    let busy = w.delete_worker(company).await;
+    assert!(
+        matches!(busy, CompanyDeletion::StillRunning { .. }),
+        "{busy:?}"
+    );
+    let core = &w.other.core;
+    core.company_delete_stop(&w.other.owner, company)
+        .await
+        .unwrap();
+    until("it is deleted", || async {
+        matches!(
+            w.delete_worker(company).await,
+            CompanyDeletion::Deleted { .. }
+        )
+    })
+    .await;
+
+    // The main computer gets its task back, and nothing is kept here.
+    w.reaches(task, HandOverStage::Returned).await;
+    assert_eq!(w.status(task).await, TaskStatus::Assigned);
+    assert_eq!(w.kept_there("zanzibar").await, 0);
+    let now = w.other.status().await;
+    assert!(now.work.is_none() && now.requests.is_empty());
+    assert!(w.folder().is_dir());
+    // It can be set up again, with a new company.
+    w.allow(w.rules().await).await.unwrap();
+    assert_ne!(w.worker().await, company);
+}
+
+#[tokio::test]
+async fn deleting_it_ends_an_open_question_and_leaves_the_owners_folder() {
+    let w = World::ready().await;
+    let company = w.worker().await;
+    let (core, owner) = (&w.other.core, &w.other.owner);
+    let task = w.task("zanzibar asks").await;
+    w.hand_over(task).await;
+    w.reaches(task, HandOverStage::Asking).await;
+
+    // Files the app copied for an analysis lie in the owner's folder here.
+    let new = NewTask::new(company, "Look at a file");
+    let analysis = core.owner_tasks().create_task(new).await.unwrap().id;
+    let copy = format!("analysis/{analysis}/save.dat");
+    core.record_analysis_authorisation(
+        owner,
+        company,
+        analysis,
+        aai_jobs::AnalysisPurpose::Interoperability,
+        "Read our own old save files",
+        std::slice::from_ref(&copy),
+        true,
+    )
+    .await
+    .unwrap();
+    // Something that cannot be deleted as a file: the first try fails.
+    let copy = w.folder().join(copy);
+    std::fs::create_dir_all(&copy).unwrap();
+    std::fs::write(w.folder().join("mine.txt"), "mine").unwrap();
+    std::fs::write(copy.with_file_name("notes.txt"), "made here").unwrap();
+
+    let preview = core.company_delete_preview(owner, company).await.unwrap();
+    assert_eq!(preview.contents.analysis_copies, 1);
+    assert_eq!(
+        preview.folder.unwrap().canonicalize().unwrap(),
+        w.folder().canonicalize().unwrap()
+    );
+    let first = w.delete_worker(company).await;
+    assert!(
+        matches!(
+            first,
+            CompanyDeletion::Deleted {
+                cleanup_pending: true,
+                ..
+            }
+        ),
+        "{first:?}"
+    );
+    w.reaches(task, HandOverStage::Returned).await;
+    assert_eq!(w.status(task).await, TaskStatus::Assigned);
+    assert_eq!(w.kept_there("zanzibar").await, 0);
+
+    // The later try still knows the folder, though the terms are gone.
+    std::fs::remove_dir(&copy).unwrap();
+    std::fs::write(&copy, "copied").unwrap();
+    core.finish_company_deletions().await.unwrap();
+    assert!(!copy.exists());
+    assert!(copy.with_file_name("notes.txt").exists());
+    assert!(w.folder().join("mine.txt").exists());
+    let pending: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM deleted_companies WHERE cleanup IS NOT NULL")
+            .fetch_one(core.db.pool())
+            .await
+            .unwrap();
+    assert_eq!(pending, 0);
 }

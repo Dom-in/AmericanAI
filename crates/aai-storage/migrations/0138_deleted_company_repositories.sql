@@ -1,5 +1,6 @@
 -- What deleting a company (0126) does to the repositories that are its own
--- (0127). In a file of its own because it needs the column of 0127.
+-- (0127) and to its work for a linked computer (0136). In a file of its own
+-- because it needs what those made.
 
 -- They wait for the owner: no other company gets them unasked, neither the
 -- only one left nor the first one made afterwards.
@@ -34,6 +35,29 @@ BEGIN
     WHERE task_id IN (SELECT id FROM tasks WHERE company_id = OLD.id)
        OR employee_id IN (SELECT id FROM employees WHERE company_id = OLD.id);
     UPDATE git_repositories SET owner_chooses_company = 1 WHERE company_id = OLD.id;
+END;
+
+-- The company that works for a linked computer (aai-app bridge/work). The
+-- text of what it was sent goes, also of what still waits for a yes and has
+-- no task yet: a request whose row is gone ends as stopped by the owner. So
+-- do the terms, which name the company. The folder is the owner's; no file
+-- is touched here.
+CREATE TRIGGER companies_release_bridge_work BEFORE DELETE ON companies
+BEGIN
+    DELETE FROM notifications WHERE dedupe_key IN (
+        SELECT 'bridge_request:' || lease_id FROM bridge_requests
+        WHERE task_id IN (SELECT id FROM tasks WHERE company_id = OLD.id)
+           OR (task_id IS NULL AND EXISTS (SELECT 1 FROM settings
+                WHERE key = 'bridge_work' AND json_valid(value)
+                  AND json_extract(value, '$.company') = OLD.id)));
+    DELETE FROM bridge_requests
+    WHERE task_id IN (SELECT id FROM tasks WHERE company_id = OLD.id)
+       OR (task_id IS NULL AND EXISTS (SELECT 1 FROM settings
+            WHERE key = 'bridge_work' AND json_valid(value)
+              AND json_extract(value, '$.company') = OLD.id));
+    DELETE FROM settings
+    WHERE key = 'bridge_work' AND json_valid(value)
+      AND json_extract(value, '$.company') = OLD.id;
 END;
 
 -- "Open pull requests by itself" (0128) was allowed for one company's work.
