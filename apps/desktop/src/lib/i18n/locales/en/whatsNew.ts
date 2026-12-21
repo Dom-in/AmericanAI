@@ -10,10 +10,10 @@ export default {
   "v0_1_2.marketplace": "A bigger Marketplace: more ready-made employees, skills and apps, now with logos.",
   "v0_1_2.discord": "Write to your employees from Discord, through a bot of your own.",
   "v0_1_2.language": "Errors and messages from the app now show in your language too.",
-  "v0_1_3.voice": "Speak instead of typing, and have answers read aloud. After one download this happens on your PC.",
+  "v0_1_3.voice": "Voice: speak, hear answers, or talk hands-free. After one download it all happens on your PC.",
   "v0_1_3.knowledge": "Knowledge Base: write down what your employees should know, and choose who may read it.",
   "v0_1_3.learned": "“What your team has learned” shows each lesson and whether it helped. Channels are under Communication.",
   "v0_1_3.files": "Employees who use Claude Code can now change files, once you allow it.",
   "v0_1_3.bridge": "Bridge Network: use the AI models of your second PC at home.",
-  "v0_1_3.refusals": "When something is refused, the app says why and what you can do.",
+  "v0_1_3.mayDo": "“What AI may do” shows for each employee what they do alone and what they ask you about.",
 };

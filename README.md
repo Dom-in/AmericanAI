@@ -50,7 +50,7 @@ release page lets you check the file first.
 |---|---|---|
 | **Use your Claude account** | You sign in on Anthropic's website, through Anthropic's own Claude Code app. If that app is missing, the card offers to install it. | Your own Claude plan, within its limits. AmericanAI adds no charge. |
 | **Use your ChatGPT plan** | You sign in on OpenAI's website. OpenAI lists the Go, Plus, Pro and Business plans; a free account usually does not work here. If OpenAI refuses yours, the app says so and shows other ways. | Your own ChatGPT plan, within its limits. AmericanAI adds no charge. |
-| **An AI on this PC** | The app finds programs such as Ollama or LM Studio that are already running. | No charge per message. It uses your computer. |
+| **An AI on this PC** | The app finds programs such as Ollama or LM Studio that are already running. | No charge per message, unless the server passes requests on to a paid AI service. It uses your computer. |
 | **A key from an AI service** | You paste an API key from a service such as OpenAI, Anthropic or Google. | Most services charge for each use. |
 | **Just look around** | Practice mode. The replies are made up, not written by an AI. Later, **Connect a real AI** in the chat switches over in one click. | Nothing. |
 
@@ -116,11 +116,17 @@ Swedish, German, Spanish, French, Ukrainian and Portuguese (Brazil).
   it. The recording stays in the chat, on your computer, until you delete it.
 - **Hear the answers.** Read one aloud, or let the app read new ones as they
   arrive.
+- **Hold a conversation.** Press the headphones at the top of a chat. Answers are
+  read aloud, and with **Hands-free** the microphone stays on, so you only speak.
+  While an answer is read, press **Interrupt** to speak. If you wear headphones and
+  say so, speaking interrupts the voice by itself.
 
 Speech is turned into text, and text into speech, on your computer. Only the text
 goes to the AI you write to. Speaking needs a download of about 670 MB first. For
-reading aloud you can use the voices that Windows already has, or download
-natural ones (about 400 MB). Nothing is downloaded before you agree. More:
+reading aloud you can use the voices that Windows already has, or download the
+natural Supertonic voices (about 400 MB). They are a separate download under their
+own licence, OpenRAIL-M, which forbids misuse such as pretending to be a real person.
+Nothing is downloaded before you agree. More:
 [Voice](docs/user/voice.md).
 
 ### Run a company
@@ -137,7 +143,10 @@ natural ones (about 400 MB). Nothing is downloaded before you agree. More:
   spending limit.
 - **What your team has learned** shows each lesson from work that went wrong or
   that you sent back, and whether it helped. You can keep, change, forget or pass
-  on a lesson.
+  on a lesson. A correction you write in the chat becomes a lesson only when you
+  press **Remember this as a lesson?** and check the words.
+- **Who does what best** compares employees on the same kind of work, with the time,
+  tokens and cost a usual task took. A cost that was not recorded stays "not known".
 - Share an employee as a template, save a company's setup to a file, or delete a
   company for good.
 
@@ -182,8 +191,14 @@ service's own pages. Most apps were not tried with real accounts, so use
 
 - **Approvals** show in plain words what an employee wants to do. You can correct
   the text of a message or comment before it goes out.
+- **What AI may do** shows for each employee what they do alone, what they ask you
+  about and what they may never do. The answers come from the same check that
+  decides the real actions. **Change** gives or takes back an ability; before you
+  give one, the window lists everything else that comes into effect with it.
+  Taking back counts at once, also for work under way.
 - You choose for each employee when they ask you. It can be stricter than the
-  company's rule, never looser.
+  company's rule, never looser. Something you allowed can count once, for this
+  work, for 24 hours or for longer, and you can take it back.
 - **Secrets are held back.** When a tool call would send out a key or password
   that the app recognises, it waits for you, whatever you allowed before.
 - **Spending limits** per company and employee. You get a warning at 70% and
@@ -207,8 +222,9 @@ service's own pages. Most apps were not tried with real accounts, so use
 can then use the AI models running on the other PC, and you can let it do single
 tasks. It is off until you turn it on, and you confirm the link on both PCs. A
 task runs there only if that PC's owner agrees, in one folder they chose, without
-programs and without internet. It was tested with two copies of the app on one PC,
-not yet with two real PCs. More: [Bridge Network](docs/user/bridge-network.md).
+programs and without internet. Switching it off stops the other PC's work for you
+at once. People who may not see a company do not see its tasks' titles there. It
+was tested with two copies of the app on one PC, not yet with two real PCs. More: [Bridge Network](docs/user/bridge-network.md).
 
 ### For developers
 
@@ -218,8 +234,11 @@ All of this is optional.
   [One page](docs/user/repositories.md#step-by-step-to-your-first-pull-request)
   leads you step by step to the first pull request.
 - A repository belongs to one company, and to one of its projects if you like.
-  Employees work on their own branch, starting from the branch you chose. They
-  use the repository's https address and your token; ssh addresses are refused.
+  Employees work only in a repository you opened to them, on their own branch,
+  starting from the branch you chose. They use the repository's https address and
+  your token; ssh addresses are refused.
+- You choose the folder for the copy with a folder picker. **Remove from the app**
+  forgets a repository; its folder, branches and everything on GitHub stay.
 - For each repository you choose: prepare the pull request and let me open it, or
   open it by itself. Until you choose, it is only prepared.
 - **Development** shows the work folder of every task, what changed in it and what
@@ -234,6 +253,13 @@ All of this is optional.
   you allow it, Claude Code may read and change files in the task's own folder. It
   cannot run commands or use the web. It needs Claude Code 2.1.314 or newer. This
   was tested against a stand-in program only, not the real Claude Code.
+- A coding app is told the employee's job and what they are responsible for, with
+  their lessons. Questions it needs, such as its first use or whether you trust a
+  repository it loads settings from, appear on the task's page.
+- When you approve the work of a coding app, you see the files it changed, read
+  from git. Its risk is never shown as low, and a file that cannot be read makes it
+  "unknown". If anything the app asked for was refused, the project's checks are
+  skipped and the task says so.
 - 45 kinds of AI connection, including any OpenAI-compatible address, with backup
   models if the first one fails.
 - Outside tools through MCP, and outside agents through the Agent Client
@@ -247,8 +273,9 @@ All of this is optional.
 - **It runs on Windows only.** There is no Mac or Linux version.
 - **Plan sign-in is new.** Signing in with Claude or ChatGPT was not tried with
   a real account yet. In the chat, an answer through Claude Code uses no tools.
-- **Voice is new.** It was measured with recordings, not tried with a real
-  microphone. The shortcut works only while the app is in front.
+- **Voice is new.** We measured it with recordings and did not try it with a real
+  microphone. Ctrl+Space works only while the app is in front. Hands-free hears
+  everyone in the room, and a television too.
 - **Only you can put your own plan to work.** Your Claude sign-ins and your
   ChatGPT plan work only when you, the owner, set them up and allow them. A
   linked device can never use your ChatGPT plan. You can save several accounts to
@@ -264,8 +291,10 @@ All of this is optional.
   tokens. Your ChatGPT plan is not used under a token limit either, for the same
   reason. In the chat, under a money limit, an answer through Claude Code is
   held to one turn and 8,192 output tokens. Prices are estimates.
-- **Work that an automation started is stricter.** Its tools are refused unless a
-  lasting permission from you covers the exact call, even for reading a file.
+- **Work that an automation started is stricter.** Nobody is there to answer, so
+  an employee may only read, list and search ordinary files alone. What can wipe
+  work waits for you, and anything else is refused unless you allowed exactly that
+  before. Such work never opens a pull request by itself.
 - **Browser sign-in apps wait.** The 39 Marketplace apps that only sign in
   through the browser cannot be connected yet.
 - **The Knowledge Base reads text only.** Paste the text of a PDF or Word file.

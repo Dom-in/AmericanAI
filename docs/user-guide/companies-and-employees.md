@@ -40,8 +40,8 @@ The policy is shown on the company page as one of:
 - "High-risk actions ask you first"
 - "Actions within each employee's authority run without asking"
 
-This version has no screen for changing a company's policy. You can make one
-employee stricter: see **Asks you** below.
+You change it on **More > What AI may do**, under **When employees ask you**. You can
+make one employee stricter: see **Asks you** below.
 
 ## The org chart
 
@@ -79,7 +79,7 @@ and when they were hired and last active. Under **Abilities**:
   person. It can be stricter than the company's rule, never looser.
 - **Tools**: the tools the employee may use. Employees hired from a template
   come with the tools of their role; someone you hire by hand starts with "No
-  tools granted". This version has no screen for changing built-in tool grants.
+  tools granted". **Change** on **More > What AI may do** gives or takes back an ability.
   Tools listed as "Not available in this version" do nothing yet.
 - **Model policy**: preferred model tier and needs (tool use, vision, local
   models only).

@@ -13,7 +13,7 @@ This page describes v0.1.3. What changed in each version is in the
   goals, and channels.
 - **Work**: tasks, plans, results with a deadline, automations, files, and undo.
 - **Learning**: employees learn from their work, and you see whether it helped.
-- **Control**: approvals, spending limits, an emergency stop, a security log, backups,
+- **Control**: approvals, a page that shows and changes what each employee may do, spending limits, an emergency stop, a security log, backups,
   and outgoing secrets held for your decision.
 - **Your own AI**: a sign-in with your plan where the provider allows it, an API key, or
   a model on your computer.
@@ -33,6 +33,6 @@ Not all of this was tried with real accounts and devices. The README says
 - Automations you put together yourself, step by step.
 - Backups on a schedule.
 - Writing to employees from Telegram.
-- Changing an employee's tools and a company's approval rule on a screen.
+- More of each AI app's own steps visible and controlled, such as Claude Code changing files.
 
 Missing something? [Tell us](https://github.com/Dom-in/AmericanAI/issues).

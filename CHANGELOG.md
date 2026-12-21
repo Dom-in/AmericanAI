@@ -22,6 +22,9 @@ Base, Communication, Bridge Network, Development and Testing.
   rule back at the first start. You get one notice. If the job can no longer be
   found, the employee asks every time and is listed on the Approvals page until
   you decide (#394).
+- **Nobody works in a repository you have not opened to employees.** Before, an
+  employee on Claude Code could. A task whose only repository is closed stops and
+  asks on its page.
 - **Employees on Claude Code ask before they change files.** Their task waits
   with the button **Allow ... to change files**. Employees who could already
   change files go on without a question. Claude Code must be version 2.1.314 or
@@ -45,7 +48,7 @@ Base, Communication, Bridge Network, Development and Testing.
   (#358, #359, #362).
 - **Company setup files can hold documents.** An older version of the app refuses
   such a file (#412).
-- **Database changes.** This version adds migrations between 0119 and 0138.
+- **Database changes.** This version adds migrations up to 0139.
 
 ### Voice
 
@@ -58,8 +61,17 @@ Base, Communication, Bridge Network, Development and Testing.
   send. The AI gets the text, not the sound (#419).
 - Speech and text are turned into each other on this computer. The downloads
   (about 670 MB for speaking, about 400 MB for natural voices) start only when you
-  agree. **Settings > Voice** shows their makers and licences and deletes them.
-  *Measured with recordings, not tried with a real microphone.*
+  agree. The natural voices (Supertonic) are a separate download under the
+  OpenRAIL-M licence. **Settings > Voice** shows their makers and licences and
+  deletes them.
+- **Conversation**: press the headphones at the top of a chat. Answers are read
+  aloud; with **Hands-free** the microphone stays on and your words are sent after
+  a short pause. Press **Interrupt** to speak while an answer is read. With **I'm
+  wearing headphones**, speaking interrupts it. The microphone closes when the
+  window is minimised or closed, when the app or Windows is locked, at the
+  emergency stop, and after three silent minutes (#433).
+- Ctrl+Space works only while the app is in front.
+- *Measured with recordings, not tried with a real microphone.*
 
 ### Chat and communication
 
@@ -84,6 +96,12 @@ Base, Communication, Bridge Network, Development and Testing.
   The app works out a likely cause by fixed rules, without asking an AI, compares
   similar work before and after, and stops using a lesson that did not help.
   You can keep, change, forget or undo (#391).
+- A correction you write in the chat becomes a lesson when you press **Remember
+  this as a lesson?** and check the words. No AI is asked (#434).
+- **Who does what best** also shows the time, tokens and cost of a usual task.
+  What was not recorded for every task is "not known", and these figures do not
+  decide who is named (#436). A new task gets a suggested kind of work, which you
+  can change (#435).
 - Pass a lesson on to colleagues (#404). Work done three times is drafted as a
   skill for you to approve (#405). **Who does what best** names someone only when
   there are enough tasks and a clear difference (#406).
@@ -101,6 +119,13 @@ Base, Communication, Bridge Network, Development and Testing.
 
 ### Work and approvals
 
+- **What AI may do** shows for each employee what they do alone, what they ask
+  about and what they never do, from the same check that decides real actions.
+  **Change** gives or takes back an ability and lists first what else comes into
+  effect. A company-wide rule for when employees ask is set there too. Actions can
+  be allowed for 24 hours. The list can be saved as a file (#377).
+- Hiring no longer ends in a greyed button: without a suitable AI the window says so
+  and leads to connecting one, and an agent can be hired again from the Marketplace.
 - **Refusals say what is wrong and what to do**, usually with a button that leads
   there. The task page says what holds a task before you press Start (#398).
   Switched-off buttons say why (#407).
@@ -124,8 +149,10 @@ Base, Communication, Bridge Network, Development and Testing.
   work starts and the history says so (#401).
 - **An AI model for each automation.** If it cannot be used, another of the
   employee's models takes over only if it is known to cost no more (#401).
-- *Known limit: tools in work that an automation started are refused unless a
-  lasting permission covers the exact call, even for reading a file.*
+- **Work an automation started may read ordinary files.** Nobody is there to
+  answer, so employees there read, list and search files alone; what can wipe work
+  waits for you, and everything else is refused unless you allowed exactly that.
+  Such work never opens a pull request by itself.
 
 ### AI accounts and AI apps
 
@@ -136,7 +163,16 @@ Base, Communication, Bridge Network, Development and Testing.
 - **The first use of an AI app** by a company now asks you under Approvals and on the
   task's page too, and says what the app may do. The work waits quietly until you
   answer; before, the task kept going back and forth. After a no you can choose
-  **Ask me again**.
+  **Ask me again** (#431).
+- **Coding apps are told the employee's role**: job title and responsibilities, with
+  their lessons (#423).
+- **Approving a coding app's work shows its files from git.** Its risk is never
+  low; a file that cannot be read makes it "unknown". The app's own text can no
+  longer stand in for the list of files.
+- A task asks on its page whether you trust a repository the app loads settings
+  from. After a refused request, the project's checks are skipped.
+- A server on this computer costs nothing per message unless it passes requests on
+  to a paid AI service. One at another address may charge.
 - **Outside agents work without a repository**, in a plain folder that the app
   makes. Nothing there is sent anywhere (#387).
 - **Several Claude accounts**, for example one for work and one private. Work never
@@ -157,6 +193,8 @@ Base, Communication, Bridge Network, Development and Testing.
   not shared (#381).
 - Let the other PC do single tasks: in one folder its owner chose, without programs
   and without internet, after a yes there (#414).
+- Switching Bridge off stops the other PC's work for this one at once. People who may
+  not see a company do not see the titles of its tasks.
 - *Tested with two copies of the app on one PC, not with two real PCs.*
 
 ### GitHub and code
@@ -164,7 +202,10 @@ Base, Communication, Bridge Network, Development and Testing.
 - **GitHub is one app in the Marketplace**, with one connection. Before you
   disconnect, the app lists what stops and what stays (#367).
 - GitHub and repositories are optional everywhere (#362).
-- **Step by step to your first pull request**: one page with eight steps (#403).
+- **Step by step to your first pull request**: one page with eight steps (#403). It
+  also asks for the right to change files and starts the first task.
+- **Remove from the app** forgets a repository; its folder and GitHub stay as they
+  are. The folder for a new copy is chosen with a folder picker.
 - **Pull requests from finished work**, prepared for one click or opened by
   themselves, as you choose for each repository. This choice never covers
   merging (#364).
@@ -197,6 +238,7 @@ Base, Communication, Bridge Network, Development and Testing.
 - Small windows: headers, rows and cards fit (#360). Marketplace apps without a
   logo show an icon of what they do (#348).
 - A repository whose folder is gone no longer breaks the Repositories page (#403).
+- German texts address you as "Sie" everywhere. Polish texts are more consistent.
 
 ### Security
 
