@@ -178,3 +178,24 @@ and **Try again** starts over.
 
 Each tool comes with its own licence terms from its publisher. Read them
 before you tick the box.
+
+## Keeping Git and other programs up to date
+
+**Settings > This app > Updates** lists the programs AmericanAI uses that are on
+your computer: Claude Code, Codex CLI, Git, Node.js, Rust (rustup), PowerShell 7
+and the .NET 8 SDK. **Check for updates** asks which versions are published. With
+automatic checks on, a quiet line at the top of the window tells you when there
+is one. Nothing is updated until you click.
+
+- **Installed only for you**: click **Update**.
+- **Installed for everyone on the computer** (the usual Git): click **Update**,
+  and Windows asks for administrator permission. AmericanAI says beforehand who
+  the publisher is. AmericanAI itself never gets that permission. If you say no,
+  the update is cancelled and the old version stays.
+- **Installed another way**: AmericanAI says so and links to the publisher's page.
+- **Update all** updates them one after another. Each has its own result, and
+  Windows may ask for each one.
+
+Updates are refused while an employee, a chat reply or a repository action is
+running. New tasks wait until the update ends. Updating rustup does not change
+the Rust compiler versions you have.
