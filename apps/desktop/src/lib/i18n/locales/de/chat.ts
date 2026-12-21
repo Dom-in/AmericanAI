@@ -186,6 +186,7 @@ export default {
   "cause.company_limit": "In der Firma laufen schon so viele Antworten, wie erlaubt sind. Die Nachricht geht hinaus, sobald eine fertig ist.",
   "cause.budget": "Das Geldlimit für diese Arbeit ist erreicht.",
   "cause.usage_limit": "Der KI-Plan, den {name} nutzt, hat sein Limit vorerst erreicht.",
+  "cause.no_token_count": "Es gilt ein Token-Limit, und die Tokens, die diese Antwort lesen würde, lassen sich vor dem Start nicht zählen. Deshalb ist sie nicht gestartet.",
   "cause.no_model": "Für {name} ist noch kein KI-Modell bereit.",
   "cause.approval": "{name} wartet auf Ihre Entscheidung zu einer Aktion.",
   "cause.question": "{name} hat Ihnen eine Frage gestellt. Beantworten Sie sie zuerst auf ihrer Karte.",

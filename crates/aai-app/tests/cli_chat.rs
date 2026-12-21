@@ -3,7 +3,7 @@
 
 use aai_app::AppCore;
 use aai_app::cli_chat::{CliChatAnswer, CliChatEnd, CliChatMessage, CliChatRequest};
-use aai_budget::{Limit, Origin, Period, Scope};
+use aai_budget::{Limit, Money, Origin, Period, Scope};
 use aai_core::CoreError;
 use aai_core::id::{CompanyId, EmployeeId};
 use aai_extagent::{CancellationToken, ExternalAgentSpec, PERM_EXTERNAL_AGENT, presets};
@@ -190,12 +190,15 @@ async fn another_vendors_program_is_refused_in_words() {
 async fn a_spending_limit_stops_what_nobody_is_watching() {
     let w = world().await;
     w.core.cli_chat_allow(&w.owner, w.ada).await.unwrap();
+    // An answer's cost is unknown, and unknown cost is not allowed by default.
     w.core
         .budget
         .set_cap(
             Scope::company(w.company),
             Period::Daily,
-            Limit::Tokens { tokens: 1 },
+            Limit::Money {
+                amount: Money::usd_cents(100).unwrap(),
+            },
             &w.owner,
         )
         .await
@@ -265,8 +268,8 @@ async fn the_emergency_stop_kills_an_answer_in_progress() {
     ));
 }
 
-/// Under a spending limit the answer is held to the output it is counted
-/// for, with Claude Code's documented option and one turn. Without one the
+/// Under a money limit the answer is held to 8,192 output tokens with
+/// Claude Code's documented option and one turn. Without a limit the
 /// program is started as before.
 #[tokio::test]
 async fn under_a_spending_limit_the_answer_is_held_to_what_is_counted() {
@@ -288,9 +291,16 @@ async fn under_a_spending_limit_the_answer_is_held_to_what_is_counted() {
         .set_cap(
             Scope::company(w.company),
             Period::Monthly,
-            Limit::Tokens { tokens: 1_000_000 },
+            Limit::Money {
+                amount: Money::usd_cents(10_000).unwrap(),
+            },
             &w.owner,
         )
+        .await
+        .unwrap();
+    w.core
+        .budget
+        .set_allow_unpriced(w.company, true, &w.owner)
         .await
         .unwrap();
     let capped = w.ask("scenario:facts").await;
@@ -298,25 +308,53 @@ async fn under_a_spending_limit_the_answer_is_held_to_what_is_counted() {
     assert_eq!(limited(&capped.text), (true, true, true));
 }
 
-/// The check counts the 8,192 output tokens the answer may use: a limit the
-/// old fixed 2,000 would have fit under stops it before it starts.
+/// Under a token limit an answer's input would have to be counted first, and
+/// Claude Code adds its own text to what it is given: it does not start, and
+/// says so in words. Another employee's limit is not this one's.
 #[tokio::test]
-async fn the_spending_check_counts_the_output_limit_that_is_sent() {
+async fn under_a_token_limit_the_answer_does_not_start() {
     let w = world().await;
     w.core.cli_chat_allow(&w.owner, w.ada).await.unwrap();
-    w.core
-        .budget
-        .set_cap(
-            Scope::company(w.company),
-            Period::Monthly,
-            Limit::Tokens { tokens: 5_000 },
-            &w.owner,
-        )
+    let bob = w
+        .core
+        .org
+        .hire_employee(NewEmployee::new(
+            w.company,
+            "Bob",
+            "Writer",
+            RoleKind::Specialist,
+        ))
         .await
-        .unwrap();
-    let mut req = w.request("hi");
-    req.origin = Origin::Unattended;
-    let a = w.send(req).await;
-    assert!(matches!(a.end, CliChatEnd::OverBudget { .. }), "{a:?}");
-    assert_eq!(a.latency_ms, 0, "nothing was started");
+        .unwrap()
+        .id;
+    let set = |scope| {
+        let (core, owner) = (w.core.clone(), w.owner.clone());
+        async move {
+            let tokens = Limit::Tokens { tokens: 1_000_000 };
+            core.budget
+                .set_cap(scope, Period::Monthly, tokens, &owner)
+                .await
+                .unwrap();
+        }
+    };
+    set(Scope {
+        company: w.company,
+        employee: Some(bob),
+    })
+    .await;
+    assert_eq!(w.ask("hi").await.end, CliChatEnd::Done);
+
+    set(Scope::company(w.company)).await;
+    for origin in [Origin::Owner, Origin::Unattended] {
+        let mut req = w.request("hi");
+        req.origin = origin;
+        let a = w.send(req).await;
+        match &a.end {
+            CliChatEnd::NoTokenCount { reason } => {
+                assert!(reason.contains("token limit"), "{reason}")
+            }
+            other => panic!("expected a refusal, got {other:?}"),
+        }
+        assert_eq!(a.latency_ms, 0, "nothing was started");
+    }
 }

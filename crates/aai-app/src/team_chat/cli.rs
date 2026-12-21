@@ -126,6 +126,7 @@ fn why_not(end: &CliChatEnd, name: &str) -> Option<Why> {
             format!("the plan's usage limit is reached{}", until(resets_at)),
         ),
         CliChatEnd::NeedsApproval { reason, .. } => (C::Allow, reason.clone()),
+        CliChatEnd::NoTokenCount { reason } => (C::NoTokenCount, reason.clone()),
         CliChatEnd::OverBudget { reason, resumes_at } => {
             (C::Budget, format!("{reason}{}", until(resumes_at)))
         }

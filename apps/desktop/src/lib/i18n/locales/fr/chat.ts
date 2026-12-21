@@ -186,6 +186,7 @@ export default {
   "cause.company_limit": "L’entreprise a déjà autant de réponses en cours qu’elle le permet. Ceci part dès qu’une se termine.",
   "cause.budget": "La limite d’argent pour ce travail est atteinte.",
   "cause.usage_limit": "Le forfait d’IA utilisé par {name} a atteint sa limite pour le moment.",
+  "cause.no_token_count": "Une limite de jetons s'applique, et les jetons que cette réponse lirait ne peuvent pas être comptés avant le début, elle n'a donc pas démarré.",
   "cause.no_model": "Aucun modèle d’IA n’est encore prêt pour {name}.",
   "cause.approval": "{name} attend votre décision sur une action.",
   "cause.question": "{name} vous a posé une question. Répondez-y d’abord sur sa carte.",

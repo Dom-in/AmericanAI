@@ -186,6 +186,7 @@ export default {
   "cause.company_limit": "The company already has as many answers under way as it allows. This goes out when one ends.",
   "cause.budget": "The money limit for this work has been reached.",
   "cause.usage_limit": "The AI plan {name} uses has reached its limit for now.",
+  "cause.no_token_count": "A token limit applies, and the tokens this answer would read can't be counted before it starts, so it did not start.",
   "cause.no_model": "No AI model is ready for {name} yet.",
   "cause.approval": "{name} waits for your decision on an action.",
   "cause.question": "{name} asked you a question. Answer it on its card first.",

@@ -70,7 +70,7 @@ pub enum ReplyPath {
 }
 
 /// What an external agent program reported for one answer, kept like
-/// `ext_run_usage`: apart from billed spend.
+/// `ext_run_usage`: apart from billed spend, but counted in the limits.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ReplyUsage {
     pub agent_id: String,
@@ -83,8 +83,9 @@ pub struct ReplyUsage {
     /// was billed.
     pub api_list_price_usd: Option<f64>,
     pub duration_ms: u64,
-    /// Always `false`: like all work through the owner's own sign-in, it is
-    /// not added to the app's token and money limits. The plan has its own.
+    /// Always `true`: an answer's reported tokens count in the app's token
+    /// limits (unknown when not reported), and its cost counts as unknown
+    /// in the money limits (`aai-budget` reads `chat_replies`).
     pub counted_in_limits: bool,
 }
 
@@ -99,7 +100,7 @@ impl ReplyUsage {
             cache_write_tokens: u.cache_write_tokens,
             api_list_price_usd: u.reported_cost_usd,
             duration_ms: answer.latency_ms,
-            counted_in_limits: false,
+            counted_in_limits: true,
         }
     }
 }
@@ -148,6 +149,8 @@ pub enum HoldCause {
     Budget,
     /// The AI plan's usage limit is reached.
     UsageLimit,
+    /// A token limit applies and the answer's tokens cannot be counted first.
+    NoTokenCount,
     /// No connected model can take it now.
     NoModel,
     /// An action waits for a decision on its card.
@@ -181,6 +184,7 @@ impl HoldCause {
             Self::CompanyLimit => "company_limit",
             Self::Budget => "budget",
             Self::UsageLimit => "usage_limit",
+            Self::NoTokenCount => "no_token_count",
             Self::NoModel => "no_model",
             Self::Approval => "approval",
             Self::Question => "question",
@@ -377,7 +381,7 @@ fn usage_from(r: &SqliteRow) -> Option<ReplyUsage> {
         cache_write_tokens: n("cache_write_tokens"),
         api_list_price_usd: r.get("reported_cost_usd"),
         duration_ms: n("duration_ms").unwrap_or(0),
-        counted_in_limits: false,
+        counted_in_limits: true,
     })
 }
 

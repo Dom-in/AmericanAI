@@ -186,6 +186,7 @@ export default {
   "cause.company_limit": "A empresa já tem tantas respostas em andamento quanto permite. Isto sai quando uma terminar.",
   "cause.budget": "O limite de dinheiro para este trabalho foi atingido.",
   "cause.usage_limit": "O plano de IA que {name} usa atingiu o limite por enquanto.",
+  "cause.no_token_count": "Há um limite de tokens, e os tokens que esta resposta leria não podem ser contados antes do início, então ela não foi iniciada.",
   "cause.no_model": "Ainda não há um modelo de IA pronto para {name}.",
   "cause.approval": "{name} espera a sua decisão sobre uma ação.",
   "cause.question": "{name} fez uma pergunta para você. Responda primeiro no cartão dela.",
