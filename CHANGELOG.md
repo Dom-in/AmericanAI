@@ -75,15 +75,20 @@ your own Claude or ChatGPT plan.
   licence for companies that want other terms. Versions up to v0.1.1 keep "all
   rights reserved" (#145).
 
-<!-- TODO(B13 #293, #267, #268): when these are in dev, add:
+- **Your ChatGPT plan is not used under a token limit.** OpenAI does not let a
+  plan request carry an output limit, so the app cannot hold its answer to the
+  tokens it counted. The run stops and says why. A money limit alone works as
+  before (#340).
+- **Stop holds waiting approvals.** While the emergency stop is on, waiting
+  approvals for automation steps, repository pushes, outside agents and plans
+  cannot be approved. They stay waiting until you release the stop and decide
+  (#305).
 - **"What's new" after an update.** After an update the app shows a short window
   once, with a few highlights and a link to the full release notes. A new
   install does not show it (#293).
-- **Repository actions.** Save a setup script and named commands for a
-  repository. You approve each one after seeing exactly what will run, in which
-  folder and with which files; then it runs with one click, and a passing run
-  can be the proof for a task. A changed file means a new approval (#267, #268).
--->
+- **Database changes.** This version adds migrations up to 0118, among them
+  0116 (archived chats), 0117 (start points kept for a repository's clone
+  folder) and 0118 (spending warnings). Make a backup before you update.
 
 ### Chat
 
@@ -107,6 +112,12 @@ your own Claude or ChatGPT plan.
   or money (#141).
 - Quote a message, pin a person, mark as unread, and "unread from here" (#139,
   #226).
+- **Archive a chat.** It comes back by itself when there is a newer message or
+  the employee waits for you. The Chat button shows how many chats have unread
+  messages (#316).
+- Every message shows when it was sent (#300).
+- **Save as**: a conversation or a task as a Markdown or web page (HTML) file.
+  Costs are shown only where they are known, never estimated (#332).
 - Why work stopped, with **Keep going**; the question about money; context use;
   **Save as skill** on finished work (#156, #226).
 - Choose how hard a model thinks, per employee and per conversation, when the
@@ -122,6 +133,9 @@ your own Claude or ChatGPT plan.
 - Practice mode is called by its name everywhere, Start says in plain words when
   work waits for an AI, and after you connect an AI, work that waited goes on
   (#280, #281, #287).
+- **Leave practice mode in one click.** **Connect a real AI** in the chat
+  header and in the first chat's welcome replaces practice mode for that
+  employee (#315).
 - **Use your Claude account.** You sign in on Anthropic's website through
   Anthropic's Claude Code app. A missing Claude Code can be installed from the
   card (#127, #129, #192, #226). *Not tried with a real account yet.*
@@ -157,7 +171,19 @@ your own Claude or ChatGPT plan.
   is behind **Details** (#274, #279).
 - Settings for contrast, text size, density and the send key, and a list of all
   shortcuts (Ctrl+/) (#193, #226).
-- **Ctrl+K** starts with what you use and what waits for you (#194).
+- **Quick search** (Ctrl+K, or the new search button on the bar) finds people,
+  chats, tasks, Marketplace apps and skills by name, with a few plain actions
+  such as New task (#194, #299).
+- The shortcut sheet lists every real key, grouped by screen, and opens from
+  Settings. Text sizes have names: Small, Normal, Large, Larger (#304).
+- **Accessibility**: focus rings in Windows high contrast, a models table that
+  screen readers can read, keyboard use for the usage chart and the calendar,
+  and focus that stays in place when you close a chat tab (#303).
+- **While you were away**: after at least 30 minutes, Home and the chat show a
+  short card with what happened since you last looked: approvals, questions,
+  finished and stuck work, and known spending (#298).
+- A **work bar** in the title bar: how many are working and when the next
+  scheduled run is (#302).
 - Home shows what needs you and who is working, for all companies. Start and
   Companies use one meaning of working, waiting and done (#195, #262).
 - Settings in four groups (#89, #165).
@@ -172,6 +198,9 @@ your own Claude or ChatGPT plan.
 - A **handbook** with your rules for every employee of a company (#104).
 - **Goals**, linked to projects and tasks. Employees are told the goal (#133).
 - **Hire by describing the job** in a sentence (#120, #123).
+- **Six small company templates** for newcomers: Small Online Shop, Content
+  Creator, Freelance Developer, Study Helper, Local Business and Research Team.
+  They write drafts; you post and send them yourself (#325).
 - **Own this result**: give an employee a result, a deadline and a spending
   limit, with "ask me first before it goes online" (#136, #255).
 - **Suggested work**, off by default. Employees may suggest the next task; Add
@@ -214,6 +243,8 @@ your own Claude or ChatGPT plan.
 - Start an automation from a GitHub issue, label or review comment by people you
   list (#134, #166).
 - You are told when an automation waits for your answer (#170).
+- Each automation's card shows when it last worked, when it last failed and why,
+  and a **Failing repeatedly** badge after three failures in a row (#301).
 - Calmer run history and starters (#188).
 
 ### Marketplace
@@ -221,8 +252,8 @@ your own Claude or ChatGPT plan.
 - A new **Agents** tab with 18 official agents, and agent packages from your own
   sources, reviewed like skills. **Add and hire** adds one and opens the hire
   window (#79, #102, #226).
-- **44 official skills to download**, for a company or an employee (#212, #213,
-  #214, #215, #222).
+- **65 official skills to download**, for a company or an employee (#212, #213,
+  #214, #215, #222, #309).
 - 113 apps, up from 10. 74 can be connected today, including the built-in
   Telegram and Discord links. 39 sign in only through the browser and cannot be
   connected from the Marketplace yet, because none was tried (#206, #207, #209,
@@ -247,16 +278,33 @@ your own Claude or ChatGPT plan.
   pull request. Off until you turn it on (#124, #181, #200).
 - Commits and pushes are checked against files other tasks are working on, and
   overlap notices survive a restart (#100).
+- **Repository actions.** Save a setup script and named commands for a
+  repository, such as "run tests". You approve each one after seeing exactly
+  what will run, in which folder and with which files; then it runs with one
+  click, and a passing run can be the proof for a task. A changed file means a
+  new approval (#267, #268).
+- **Start points.** New work starts from the commit the app read from the host,
+  not from a branch a work folder may have moved. One clone folder belongs to
+  one repository, and a start point read from the host is kept for the clone
+  folder (#267, #268, #344).
 
 ### Notifications, phone and Discord
 
 - Choose between everything, decisions only, or decisions plus a summary.
   Reminders for old decisions. Silence never approves anything (#112).
+- Notification settings start with five plain choices ("An approval is needed",
+  "Work is finished" and so on). Quiet hours have their own group, with a
+  **Still tell me about approvals** switch (#295).
 - The phone gets open approvals again after a restart, and a reminder while they
   wait (#93, #118). *The reminder was not tried with a real Telegram bot yet.*
 - **Discord bot**: write to your employees from Discord, add tasks, pause work
-  or stop everything, through a bot you own. It cannot approve anything. Only the
-  owner can set it up (#236, #237).
+  or stop everything, through a bot you own. Only the owner can set it up (#236,
+  #237).
+- **Approvals from Discord**, off by default. The owner can turn it on for one
+  confirmed account. Waiting actions then come to that account's direct
+  messages, with a typed one-time code to approve or deny. Risky actions can only
+  be denied there. `stop` voids every code (#307). *Tested only against a
+  stand-in for Discord, not the real Discord.*
 - **GitHub updates in a Discord channel**: paste a webhook address, pick
   repositories and kinds of news, send a test. New channels start switched off
   (#211, #246).
@@ -265,6 +313,9 @@ your own Claude or ChatGPT plan.
 ### Money
 
 - A task can stop once and ask when it passes an amount you set (#142).
+- **Spending warnings** at 70% and 85% of a money limit, once per period, on
+  Home, on the spending limits page and as a notification. Only known costs
+  count; with unknown costs the warning says "at least" (#333).
 - Under a spending cap, a request without its own output limit now carries the
   one the check counted, so the estimate is a ceiling (#277, #284).
 - The setting for use without a known price can no longer be changed before it has
@@ -295,6 +346,19 @@ your own Claude or ChatGPT plan.
   could set up or pair the phone link, which would let their Telegram act as
   the owner. This was also in v0.1.1. Now only the owner can set it up, pair,
   unpair, resume or turn it off (#249).
+- **Bug fixes:** chat reasons in your language; a task waiting on its spending
+  question starts no run; a run stopped by its job's spending limit says so; the
+  calendar lists a run at the first moment of its range; GitHub automations no
+  longer skip a check after another automation; task reasons in your language;
+  Discord answers a command that finds too many waiting items, few connections
+  and one unanswerable question no longer hold up others; putting chat messages
+  back and holding them are each one step (#297, #308, #310, #323, #324, #335,
+  #336, #341, #342, #343, #345).
+- **Newcomer fixes (QA):** practice mode named the same everywhere, Activity,
+  the notification bell and task results in your language, the stop notice goes
+  away when the stop is released, a plain not-found page, hiring from the chat
+  opens the new chat, the first start asks what you need only once, and smaller
+  layout and wording fixes (#312 to #334).
 
 ### Security
 
@@ -332,6 +396,13 @@ your own Claude or ChatGPT plan.
   also reaches script hosts, interpreters and git aliases (#283, #285).
 - Limits of the command guard are written down in the README: it checks names
   and settings, and commands still run as your Windows user (#285).
+- **Hardening:** CLI chat answers count from the moment they start; the app says
+  who can use the ChatGPT plan; undo records are signed so they cannot pass for
+  another kind of signed record;
+  the command guard knows more launchers and refuses fewer harmless commands;
+  fences around other people's text also catch look-alike letters; Send checks
+  again for a hold after messages are put back (#311, #318, #319, #337, #338,
+  #339).
 
 ### For developers
 
@@ -342,6 +413,7 @@ your own Claude or ChatGPT plan.
   release build with the feature does not compile (#253, #266).
 - RELEASE.md: the bundled web runtime adds about 295 MB to the installer (#234).
 - New dependency `mermaid` 12.4.1 for diagrams (#196). `object` 0.41.1 (#74).
+  `parking_lot` 0.13, `base64` 0.23 and `windows-sys` 0.101 (#294).
 - Shared layout parts and design tokens (#75, #83).
 - Run activity has employee pictures and links to the run (#82).
 - The backup bit-flip test names exactly which changes cannot alter restored data

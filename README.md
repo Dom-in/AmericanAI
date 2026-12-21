@@ -52,7 +52,7 @@ release page lets you check the file first.
 | **Use your ChatGPT plan** | You sign in on OpenAI's website. OpenAI decides which plans work here. If yours does not, the app shows what OpenAI says. | Your own ChatGPT plan, within its limits. AmericanAI adds no charge. |
 | **An AI on this PC** | The app finds programs such as Ollama or LM Studio that are already running. | No charge per message. It uses your computer. |
 | **A key from an AI service** | You paste an API key from a service such as OpenAI, Anthropic or Google. | Most services charge for each use. |
-| **Just look around** | Practice mode. The replies are made up, not written by an AI. | Nothing. |
+| **Just look around** | Practice mode. The replies are made up, not written by an AI. Later, **Connect a real AI** in the chat switches over in one click. | Nothing. |
 
 A Claude or ChatGPT **plan** is not the same as **API access**. A plan is your
 personal subscription, and you sign in to it on the vendor's own app or website.
@@ -75,26 +75,33 @@ the job in one sentence, or pick a ready-made profile from the Marketplace.
 
 **Updates.** If you turn on update checks, the app tells you when there is a new
 version. It checks the update's signature and installs it only after you click.
-<!-- TODO(B13 #293): when the "What's new" popup is in dev, add:
-After an update, the app shows a short "What's new" window once, with a few
-highlights and a link to the full release notes. A new install does not show it. -->
+After an update, the app shows a short **What's new** window once, with a few
+highlights and a link to the full release notes. A new install does not show it.
 
 ## What you can do
 
 The app opens in the chat. The bar on the left has five buttons: Chat, Tasks,
-Marketplace, Activity and Settings. Everything else is under **More**. Press
-**Ctrl+K** to find any screen. The app speaks English, Polish, Swedish, German,
+Marketplace, Activity and Settings. Everything else is under **More**. **Quick
+search** (Ctrl+K, or the search button on the bar) finds people, chats, tasks,
+apps and skills by name. **Ctrl+/** shows every keyboard shortcut. Text size,
+contrast and density are in Settings. Keyboard use and Windows high contrast
+work better than before. After a break, a **While you were away** card sums up
+what happened since you last looked. The app speaks English, Polish, Swedish, German,
 Spanish, French, Ukrainian and Portuguese (Brazil).
 
 ### Talk to your employees
 
-- Write to anyone and watch the answer appear. **Stop** ends it.
+- Write to anyone and watch the answer appear. **Stop** ends it. Every message
+  shows when it was sent.
 - Attach pictures and text files: pick them, paste them or drop them in.
 - Write while they are busy. Your message waits. Until they read it, you can
   change it or take it back.
 - See their plan, their steps and their questions inside the conversation. When
   they ask you to choose, you get a card with the choices.
-- Quote a message, pin a person, or mark a conversation as unread.
+- Quote a message, pin a person, mark a conversation as unread, or archive it.
+  An archived chat comes back by itself when there is something new. The Chat
+  button shows how many chats have unread messages.
+- Save a conversation or a task as a Markdown or web page (HTML) file.
 - Choose how hard the AI thinks, for an employee or for one conversation, when
   the AI offers levels.
 - Answers can contain tables, code, checklists and diagrams. You see what an
@@ -102,7 +109,8 @@ Spanish, French, Ukrainian and Portuguese (Brazil).
 
 ### Run a company
 
-- Start with one person, or with a whole team from a template.
+- Start with one person, or with a whole team from a template, including six
+  small teams such as a small online shop, a content creator or a study helper.
 - Hire by describing the job in a sentence, or from a ready-made profile.
 - Write a **handbook**: rules every employee in the company gets.
 - Set **goals** and link projects and tasks to them. Employees are told what
@@ -127,7 +135,8 @@ Spanish, French, Ukrainian and Portuguese (Brazil).
 - Turn finished work into a skill, test the skill, and run it on a schedule.
 - **Automations** repeat work for you. Write the schedule in plain words, add
   "ask me first" steps, and choose what happens when a time was missed or a step
-  fails. A calendar shows what comes next.
+  fails. A calendar shows what comes next. Each automation's card says when it
+  last worked, when it last failed and why, and warns when it keeps failing.
 
 ### Add people, skills and apps
 
@@ -137,7 +146,7 @@ The Marketplace has one search and three tabs.
 
 - **Agents**: 18 ready-made job profiles. **Add and hire** adds one to a company
   and opens the hire window.
-- **Skills**: written know-how for your employees, including 44 official skills
+- **Skills**: written know-how for your employees, including 65 official skills
   to download. A skill from someone else is scanned, and you review what it may
   use before you approve it.
 - **Apps**: 113 services. 74 can be connected today, such as GitHub, Linear,
@@ -154,14 +163,21 @@ service's own pages. Most apps were not tried with real accounts, so use
 - **Approvals** show in plain words what an employee wants to do, and how long it
   has waited. You can correct the text of a message or comment before it goes
   out.
-- **Spending limits** per company and employee. A task can also stop and ask
-  when it passes an amount you set. Read
+- **Spending limits** per company and employee. You get a warning at 70% and
+  85% of a money limit. A task can also stop and ask when it passes an amount
+  you set. Read
   [what limits do not cover](#what-it-cannot-do-yet).
-- **Notifications** come at once for decisions. The rest can arrive as one
-  summary.
+- **Notifications**: choose in plain words what you want to hear about, and set
+  quiet hours. Approvals can still reach you in quiet hours if you want.
+- A **work bar** at the top shows how many employees are working and when the
+  next scheduled run is, next to the **Stop** button.
 - **Telegram** on your phone can approve or deny, and pull the emergency stop.
 - A **Discord bot** that you own lets you write to your employees, add tasks,
-  pause work or stop everything from Discord. It cannot approve anything.
+  pause work or stop everything from Discord. You can also let it **approve or
+  deny** waiting actions in your direct messages with the bot. That is off until
+  you turn it on for one account, works only for lower-risk actions (anything
+  risky can only be denied there), and needs a one-time code that you type. The
+  bot was tested only against a stand-in for Discord, not the real Discord.
 - **GitHub news in a Discord channel**: pick repositories and kinds of news.
 - If you close the window while work is running, the app asks what to do: keep
   working next to the clock, or stop and quit.
@@ -183,12 +199,14 @@ service's own pages. Most apps were not tried with real accounts, so use
   models if the first one fails.
 - Outside tools through MCP, and outside agents through the Agent Client
   Protocol (ACP). Each permission an outside agent asks for needs your yes.
-<!-- TODO(B13 #267, #268): when repository actions are in dev, add:
 - **Repository actions**: save a setup script and named commands for a
   repository, such as "run tests" or "start the dev server". Before you approve
   one, you see exactly what will run, in which folder and with which files.
   After that it runs with one click, and a passing run can be the proof for a
-  task. If a file it uses changes, it asks you again. -->
+  task. If a file it uses changes, it asks you again.
+- New work in a repository starts from the commit the app read from GitHub
+  (its **start point**), not from a branch a work folder may have moved. One
+  clone folder belongs to one repository.
 
 ## What it cannot do yet
 
@@ -206,7 +224,8 @@ service's own pages. Most apps were not tried with real accounts, so use
   but their cost is always "unknown". So under a money limit they wait for you,
   unless you allowed work with no known price. Under a token limit they do not
   start at all, because these apps cannot promise to stay within a number of
-  tokens. In the chat, under a money limit, an answer through Claude Code is
+  tokens. Your ChatGPT plan is not used under a token limit either, for the same
+  reason. In the chat, under a money limit, an answer through Claude Code is
   held to one turn and 8,192 output tokens. Prices are estimates.
 - **Browser sign-in apps wait.** The 39 Marketplace apps that only sign in
   through the browser cannot be connected yet.
@@ -239,8 +258,9 @@ service's own pages. Most apps were not tried with real accounts, so use
   always asks, whatever you allowed before. You can add your own "always ask"
   patterns. The guard cannot be turned off.
 - **The emergency stop** (the red **Stop** button, or Ctrl+Shift+E) halts all AI
-  work, on this PC and on linked devices. It stays on until you release it, also
-  after a restart.
+  work, on this PC and on linked devices. Approvals that were waiting stay
+  waiting: nothing can be approved while the stop is on. It stays on until you
+  release it, also after a restart.
 - **A security log** records who allowed what, and shows if someone changed it.
 - **Restores are checked.** A backup is put back only if it is the restore you
   asked for. If an unfinished restore that you did not ask for stops the app
