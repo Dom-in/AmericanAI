@@ -649,6 +649,36 @@ pub(crate) fn validate_remote_url(url: &str) -> GitResult<()> {
     Ok(())
 }
 
+/// An ssh address: `ssh://`, `git+ssh://`, `ssh+git://`, or the short form
+/// `[user@]host:path` (but not a Windows drive like `C:\\repo`).
+pub fn is_ssh_remote(url: &str) -> bool {
+    let url = url.trim();
+    let lower = url.to_ascii_lowercase();
+    if let Some((scheme, _)) = lower.split_once("://") {
+        return matches!(scheme, "ssh" | "git+ssh" | "ssh+git");
+    }
+    match url.split_once(':') {
+        Some((host, _)) => {
+            host.chars().count() > 1 && !host.contains(['/', '\\']) && !host.is_empty()
+        }
+        None => false,
+    }
+}
+
+/// The app reaches repositories over https with a token, or in a local
+/// folder; it holds no ssh key, and ssh never uses the owner's (see
+/// `SSH_COMMAND`). An ssh address would only fail later with ssh's own errors.
+pub(crate) fn refuse_ssh_remote(url: &str) -> GitResult<()> {
+    if is_ssh_remote(url) {
+        return Err(GitError::invalid(SSH_REMOTE_REFUSED));
+    }
+    Ok(())
+}
+
+/// The message for an ssh address; the desktop app shows its own words for it.
+pub const SSH_REMOTE_REFUSED: &str =
+    "ssh addresses are not supported: use the repository's https address and a token";
+
 /// Reject values that git would parse as an option when used as a positional argument.
 pub(crate) fn check_ref(name: &str, what: &str) -> GitResult<()> {
     if name.is_empty()
@@ -777,6 +807,34 @@ mod tests {
 
     /// Every command, with or without a token, starts with no credential
     /// helper, so the one stored for the owner is never asked.
+    #[test]
+    fn ssh_addresses_are_recognised() {
+        for url in [
+            "ssh://git@github.com/a/b.git",
+            "SSH://github.com/a/b",
+            "git+ssh://git@host/a/b",
+            "ssh+git://host/a/b",
+            "git@github.com:a/b.git",
+            "github.com:a/b.git",
+            "  git@host:b  ",
+        ] {
+            assert!(is_ssh_remote(url), "{url}");
+            assert!(refuse_ssh_remote(url).is_err(), "{url}");
+        }
+        for url in [
+            "https://github.com/a/b.git",
+            "http://127.0.0.1:8080/a.git",
+            "file:///D:/repos/a",
+            "C:\\repos\\a",
+            "D:/repos/a",
+            "/srv/git/a.git",
+            "../a.git",
+            "a/b:c",
+        ] {
+            assert!(!is_ssh_remote(url), "{url}");
+        }
+    }
+
     #[test]
     fn every_command_resets_the_credential_helpers() {
         let auth = GitAuth::token("https://github.com/", "ghp_HelperResetCheck0123456789");

@@ -31,12 +31,33 @@ export function validateUpstreamRemote(name: string): string | null {
   return null;
 }
 
+/**
+ * An ssh address (`ssh://`, `git+ssh://`, or `[user@]host:path`), as aai-git's
+ * `is_ssh_remote` reads it. AmericanAI reaches repositories over https with a
+ * token and refuses these.
+ */
+export function isSshRemote(url: string): boolean {
+  const u = url.trim();
+  const scheme = /^([a-z][a-z0-9+.-]*):\/\//i.exec(u);
+  if (scheme) return ["ssh", "git+ssh", "ssh+git"].includes((scheme[1] ?? "").toLowerCase());
+  const colon = u.indexOf(":");
+  if (colon < 0) return false;
+  const host = u.slice(0, colon);
+  return host.length > 1 && !/[\/\\]/.test(host);
+}
+
+/** A git error that comes from ssh (an existing copy whose remote is an ssh address). */
+export function isSshFailure(error: string | null | undefined): boolean {
+  return !!error && /ssh addresses are not supported|permission denied \((publickey|password|keyboard)|host key verification failed|ssh: |kex_exchange|no more authentication methods|cannot run ssh/i.test(error);
+}
+
 export function validateMode(mode: RemoteMode): string | null {
   if (mode.mode === "direct") return null;
   const remote = validateUpstreamRemote(mode.upstream_remote);
   if (remote) return remote;
   const url = mode.upstream_url?.trim();
-  if (url && !/^(https:\/\/|git@|ssh:\/\/)/.test(url)) return t("repositories.remote.badUrl");
+  if (url && isSshRemote(url)) return t("repositories.remote.ssh");
+  if (url && !/^https:\/\//i.test(url)) return t("repositories.remote.badUrl");
   return null;
 }
 

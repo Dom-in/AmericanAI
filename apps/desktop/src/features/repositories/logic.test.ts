@@ -45,6 +45,7 @@ import {
   validateFixAttempts,
   validateInterval,
   validateMode,
+  isSshRemote,
   validatePattern,
   validatePlan,
   validateUpstreamRemote,
@@ -137,6 +138,11 @@ describe("settings", () => {
     expect(validateMode({ mode: "direct" })).toBeNull();
     expect(validateMode({ mode: "fork", upstream_remote: "upstream", upstream_url: "https://github.com/a/b.git" })).toBeNull();
     expect(validateMode({ mode: "fork", upstream_remote: "upstream", upstream_url: "ftp://x" })).toMatch(/https/);
+    for (const url of ["git@github.com:a/b.git", "ssh://git@github.com/a/b.git", "git+ssh://host/a/b"]) {
+      expect(validateMode({ mode: "fork", upstream_remote: "upstream", upstream_url: url })).toBe(
+        "AmericanAI cannot use ssh addresses. Use the https address (like https://github.com/owner/name.git) and connect a git account with a token.",
+      );
+    }
   });
 
   it("explains why Keep up to date is unavailable", () => {
@@ -255,6 +261,23 @@ describe("sync plans and runs", () => {
     expect(syncHealth(view()).tone).toBe("ok");
     expect(syncHealth(view({ state: { ...view().state, stopped_at: "2026-12-18T00:00:00Z", stopped_reason: "sign-in failed 3 times" } })).label).toBe("Checks stopped: sign-in failed 3 times");
     expect(syncHealth(view({ settings: settings({ selected_for_agents: false }) })).label).toBe("Employees do not work here");
+  });
+
+  it("explains failures of an ssh remote in plain words", () => {
+    const plain = "Last check failed: this copy uses an ssh address, which AmericanAI cannot use. Use the https address and a git account with a token.";
+    for (const error of ["git@github.com: Permission denied (publickey).\r\nfatal: Could not read from remote repository.", "Host key verification failed.", "ssh: connect to host github.com port 22: Connection refused"]) {
+      const failing = syncHealth(view({ state: { ...view().state, consecutive_failures: 2, last_error: error } }));
+      expect(failing).toEqual({ label: plain, tone: "warn" });
+    }
+    const stopped = syncHealth(view({ state: { ...view().state, stopped_at: "2026-12-18T00:00:00Z", stopped_reason: "Permission denied (publickey)" } }));
+    expect(stopped).toEqual({ label: plain, tone: "danger" });
+    // Other failures keep their own words.
+    expect(syncHealth(view({ state: { ...view().state, consecutive_failures: 1, last_error: "HTTP 503" } })).label).toBe("Last check failed: HTTP 503");
+  });
+
+  it("recognises ssh addresses as aai-git does", () => {
+    for (const url of ["ssh://git@github.com/a/b.git", "SSH://h/a", "git+ssh://h/a", "ssh+git://h/a", "git@github.com:a/b.git", "github.com:a/b.git"]) expect(isSshRemote(url)).toBe(true);
+    for (const url of ["https://github.com/a/b.git", "http://127.0.0.1:8080/a.git", "file:///D:/r/a", "C:\\r\\a", "D:/r/a", "/srv/a.git", "a/b:c"]) expect(isSshRemote(url)).toBe(false);
   });
 });
 
