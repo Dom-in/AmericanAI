@@ -122,7 +122,7 @@ function StepSummary({ id, progress: p }: { id: StepId; progress: OnboardingProg
   let text: string | null = null;
   let tone: Tone = "ok";
   if (id === "ai" && p.ai.done) {
-    text = p.ai.mockOnly ? t("onboarding.summary.mockOnly") : plural("onboarding.summary.ready", p.ai.usableModels);
+    text = p.ai.mockOnly ? t("onboarding.summary.mockOnly") : p.ai.apps.length > 0 ? p.ai.apps.join(", ") : plural("onboarding.summary.ready", p.ai.usableModels);
     tone = p.ai.mockOnly ? "warn" : "ok";
   } else if (id === "ai" && p.ai.accountsWithoutModels) {
     text = t("onboarding.summary.noModel");

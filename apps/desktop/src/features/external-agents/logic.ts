@@ -26,6 +26,14 @@ export function connectionText(c: ConnectionStatus): { tone: Tone; label: string
   }
 }
 
+/** An app's name as the owner reads it: the built-in ones say in English how they are paid for. */
+export function appName(displayName: string): string {
+  const own = displayName.match(/^(.+) \(your subscription\)$/)?.[1];
+  if (own) return t("externalAgents.ownPlanApp", { app: own });
+  const key = displayName.match(/^(.+) \(API key\)$/)?.[1];
+  return key ? t("externalAgents.apiKeyApp", { app: key }) : displayName;
+}
+
 /** Sign-in is offered only for the vendor's own login, where the terms allow it and the CLI is there. A further account signs in under Connect an AI. */
 export function canSignIn(a: ExtAgentView): boolean {
   return !a.spec.account_of && a.spec.auth.mode === "vendor_login" && a.spec.auth.vendor_login.status === "allowed" && a.detection.installed && a.spec.auth.login !== null;
@@ -36,10 +44,10 @@ export function canSignIn(a: ExtAgentView): boolean {
  * listed even when it was disabled or removed since, so the select shows the truth.
  */
 export function staffingOptions(agents: ExtAgentView[], current: string): { id: string; label: string }[] {
-  const out = agents.filter((a) => a.saved && a.enabled).map((a) => ({ id: a.spec.id, label: a.spec.display_name }));
+  const out = agents.filter((a) => a.saved && a.enabled).map((a) => ({ id: a.spec.id, label: appName(a.spec.display_name) }));
   if (current !== "" && !out.some((o) => o.id === current)) {
     const known = agents.find((a) => a.spec.id === current);
-    out.push({ id: current, label: t("externalAgents.notEnabled", { name: known?.spec.display_name ?? current }) });
+    out.push({ id: current, label: t("externalAgents.notEnabled", { name: known ? appName(known.spec.display_name) : current }) });
   }
   return out;
 }
@@ -51,5 +59,5 @@ export function staffingOptions(agents: ExtAgentView[], current: string): { id: 
 export function ownersAppText(agents: readonly ExtAgentView[] | undefined, staffedOn: string | null | undefined, name: string): string | null {
   const agent = staffedOn ? agents?.find((a) => a.spec.id === staffedOn) : undefined;
   if (!agent?.owners_sign_in) return null;
-  return t("externalAgents.onOwnersAccount", { name, app: agent.spec.display_name });
+  return t("externalAgents.onOwnersAccount", { name, app: appName(agent.spec.display_name) });
 }
