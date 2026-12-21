@@ -97,6 +97,24 @@ pub fn expand(
     (times, truncated)
 }
 
+/// The fire times the calendar lists for a range that starts at `from`:
+/// from now on only, and a time exactly at the start of the range counts.
+pub fn upcoming(
+    compiled: &aai_automation::schedule::CompiledSchedule,
+    now: DateTime<Utc>,
+    from: DateTime<Utc>,
+    to: DateTime<Utc>,
+) -> (Vec<DateTime<Utc>>, bool) {
+    // `expand` lists the times after its start: from one instant earlier, a
+    // run at the very start of the range (midnight of the first day) counts.
+    let start = if from > now {
+        from - Duration::nanoseconds(1)
+    } else {
+        now
+    };
+    expand(compiled, start, to)
+}
+
 /// The earliest times a wake timer can fire in `[from, to]`: one interval
 /// after its last wake (or now, when it has not fired since startup), then
 /// every interval. Never before `now`.
@@ -179,7 +197,7 @@ impl AppCore {
                 tracing::warn!(workflow = %wf.id, "calendar: schedule does not compile; left out");
                 continue;
             };
-            let (occurrences, truncated) = expand(&compiled, start, to);
+            let (occurrences, truncated) = upcoming(&compiled, now, from, to);
             let per_month = compiled
                 .between(now, now + Duration::days(30), MONTH_COUNT_CAP)
                 .len() as u64;
