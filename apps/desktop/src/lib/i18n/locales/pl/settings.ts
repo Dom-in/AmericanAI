@@ -36,7 +36,7 @@ export default {
   apiKeysHint: "Klucze przechowuje system operacyjny, a nie baza danych. Aplikacja może użyć zapisanego klucza, ale nigdy go nie wyświetla.",
   emergencyStop: "Zatrzymanie awaryjne",
   stopEngaged: "Włączone: cała aktywność modeli wstrzymana",
-  stopReleased: "Zwolnione: aktywność modeli dozwolona",
+  stopReleased: "Wyłączone: aktywność modeli dozwolona",
   stopHint: "Sterowane przyciskiem Stop na pasku tytułu. Stan jest zachowywany po ponownym uruchomieniu.",
   about: "Informacje",
   version: "Wersja {version}",
