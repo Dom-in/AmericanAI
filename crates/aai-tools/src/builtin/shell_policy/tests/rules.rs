@@ -430,6 +430,17 @@ fn wrappers_pass_a_denied_name_to_the_deny_list() {
         ("uv", &["run", "shutdown"][..]),
         ("uv", &["--quiet", "run", "reboot"][..]),
         ("gdb", &["--args", "reboot", "now"][..]),
+        // R113.
+        ("uv", &["tool", "run", "reboot"][..]),
+        ("uv", &["--directory", "d", "run", "shutdown"][..]),
+        ("uv", &["--project", "p", "run", "reboot"][..]),
+        ("ltrace", &["reboot"][..]),
+        ("ionice", &["-c", "3", "shutdown"][..]),
+        ("taskset", &["-c", "0", "reboot"][..]),
+        ("chrt", &["-f", "1", "reboot"][..]),
+        ("catchsegv", &["diskpart"][..]),
+        ("gdb", &["-p", "1", "reboot"][..]),
+        ("gdb", &["--pid=1", "shutdown"][..]),
     ] {
         let class = call(program, args);
         assert!(denied(&class), "{program} {args:?}: {class:?}");
