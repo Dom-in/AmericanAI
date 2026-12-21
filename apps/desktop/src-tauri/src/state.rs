@@ -353,6 +353,12 @@ impl OwnerSession {
         let was = self.locked.swap(locked, Ordering::SeqCst);
         if locked && !was {
             tracing::info!("the app is locked");
+            // Nobody signed in: nothing listens.
+            if let Some(app) = self.app.get()
+                && let Some(state) = tauri::Manager::try_state::<AppState>(app)
+            {
+                state.core.voice.cancel(None);
+            }
             if let Some(app) = self.app.get()
                 && let Err(e) = app.emit(SESSION_LOCKED_EVENT, ())
             {

@@ -16,8 +16,8 @@ use aai_git::{GitCli, GitService, WorktreeManager};
 use aai_storage::Db;
 use aai_toolkit::{GitTools, ToolkitServices, register_toolkit};
 use aai_tools::{
-    CallAssessment, Tool, ToolContext, ToolDescriptor, ToolError, ToolOutput, ToolRegistry,
-    Workspace,
+    CallAssessment, Outgoing, Tool, ToolContext, ToolDescriptor, ToolError, ToolOutput,
+    ToolRegistry, Workspace,
 };
 use async_trait::async_trait;
 use serde_json::Value;
@@ -208,6 +208,14 @@ impl Tool for CompanyGitTool {
 
     fn assess(&self, ctx: &ToolContext, args: &Value) -> Result<CallAssessment, ToolError> {
         self.prototype.assess(ctx, args)
+    }
+
+    fn sends_out(&self, args: &Value) -> bool {
+        self.prototype.sends_out(args)
+    }
+
+    async fn outgoing(&self, ctx: &ToolContext, args: &Value) -> Result<Outgoing, ToolError> {
+        self.for_run(ctx)?.outgoing(ctx, args).await
     }
 
     async fn execute(&self, ctx: &ToolContext, args: Value) -> Result<ToolOutput, ToolError> {

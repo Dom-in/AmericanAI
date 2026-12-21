@@ -1,0 +1,43 @@
+[package]
+name = "aai-voice"
+description = "AmericanAI voice: speech to text on this computer, the microphone, and the downloads it needs."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+futures.workspace = true
+reqwest.workspace = true
+# "process" and "io-util" for the speech worker (a second process of the app).
+tokio = { workspace = true, features = ["process", "io-util"] }
+tokio-util = "0.7"
+# Pinned SHA-256 of every downloaded file; already in the lockfile.
+sha2 = "0.11"
+# The speech engine library comes in a .tgz; both are already in the desktop lockfile (updater).
+flate2 = "1"
+tar = { version = "0.4", default-features = false }
+# ONNX Runtime bindings. Nothing is linked or bundled: the library is downloaded after the owner
+# agreed and loaded by the worker process only. "api-24": the oldest interface that has all we use.
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic", "api-24"] }
+
+# The microphone (WASAPI). Shares windows 0.62 with the rest of the tree.
+[target.'cfg(windows)'.dependencies]
+cpal = "0.18"
+windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_System_Registry"] }
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio = { workspace = true, features = ["net", "io-util", "process", "test-util"] }
+
+# The worker as a program of its own, for this crate's tests. Not shipped: the app starts itself
+# with the same argument.
+[[bin]]
+name = "aai-voice-worker"
+path = "src/bin/worker.rs"
+test = false
+doctest = false
+bench = false

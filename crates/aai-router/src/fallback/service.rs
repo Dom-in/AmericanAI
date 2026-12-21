@@ -7,6 +7,7 @@ use super::cost::cost_class;
 use super::filter::Eligibility;
 use super::plan::{self, Choice, PlanError, PlanInput};
 use super::state_store::{FallbackState, StateChange};
+use super::work_choice::Limits;
 use super::{BreakerStore, CandidateFilter, CostCatalog, StateStore};
 use crate::error::RouterError;
 use crate::request::{ModelRef, RoutingRequest};
@@ -162,6 +163,61 @@ impl Router {
         request: &RoutingRequest,
         exclude: &[ModelRef],
     ) -> Result<FallbackDecision, RouterError> {
+        let (choice, providers) = self
+            .plan_choice(employee, chain, request, exclude, &Limits::default())
+            .await?;
+        let now = self.now();
+
+        let preferred = chain.preferred().map(|e| e.target.resolved(&providers));
+        let states = self.state_store();
+        let state = match preferred {
+            None => {
+                states.end_unless(employee, |_| false).await?;
+                None
+            }
+            Some(preferred) if !choice.on_fallback(chain) => {
+                // Back on the preferred step: keep the record until it delivers.
+                states
+                    .end_unless(employee, |s| s.preferred == preferred)
+                    .await?;
+                states.get(employee).await?
+            }
+            Some(preferred) => {
+                let current = choice.candidate.model_ref();
+                let reason = choice
+                    .preferred_unavailable
+                    .clone()
+                    .unwrap_or_else(|| "the preferred option is unavailable".into());
+                match states
+                    .note_fallback(employee, &preferred, &current, &reason, now)
+                    .await?
+                {
+                    StateChange::Entered(state) => {
+                        self.publish_switch(&state, None, "entered");
+                        Some(state)
+                    }
+                    StateChange::Continued { state, previous } => {
+                        if previous != state.current {
+                            self.publish_switch(&state, Some(&previous), "switched");
+                        }
+                        Some(state)
+                    }
+                }
+            }
+        };
+        Ok(FallbackDecision { choice, state })
+    }
+
+    /// The choice itself, half-open trials claimed, without touching the
+    /// employee's fallback state.
+    pub(super) async fn plan_choice(
+        &self,
+        employee: EmployeeId,
+        chain: &FallbackChain,
+        request: &RoutingRequest,
+        exclude: &[ModelRef],
+        limits: &Limits<'_>,
+    ) -> Result<(Choice, HashMap<AccountId, ProviderKind>), RouterError> {
         let mut request = request.clone();
         let accounts = self.gateway().accounts().await?;
         request
@@ -171,6 +227,9 @@ impl Router {
         let routed = self.routed_selection(&request, false).await?;
         let mut candidates = routed.selection.candidates;
         let mut exclusions = routed.selection.exclusions;
+        limits.apply(&mut candidates, &mut exclusions, &|c| {
+            cost_class(c, self.cost_catalog())
+        });
         let mut refused: HashMap<ModelRef, Vec<String>> = HashMap::new();
         for c in &candidates {
             if exclude.contains(&c.model_ref()) {
@@ -219,47 +278,7 @@ impl Router {
                 }
             }
         };
-
-        let preferred = chain
-            .preferred()
-            .map(|e| e.target.resolved(&routed.providers));
-        let states = self.state_store();
-        let state = match preferred {
-            None => {
-                states.end_unless(employee, |_| false).await?;
-                None
-            }
-            Some(preferred) if !choice.on_fallback(chain) => {
-                // Back on the preferred step: keep the record until it delivers.
-                states
-                    .end_unless(employee, |s| s.preferred == preferred)
-                    .await?;
-                states.get(employee).await?
-            }
-            Some(preferred) => {
-                let current = choice.candidate.model_ref();
-                let reason = choice
-                    .preferred_unavailable
-                    .clone()
-                    .unwrap_or_else(|| "the preferred option is unavailable".into());
-                match states
-                    .note_fallback(employee, &preferred, &current, &reason, now)
-                    .await?
-                {
-                    StateChange::Entered(state) => {
-                        self.publish_switch(&state, None, "entered");
-                        Some(state)
-                    }
-                    StateChange::Continued { state, previous } => {
-                        if previous != state.current {
-                            self.publish_switch(&state, Some(&previous), "switched");
-                        }
-                        Some(state)
-                    }
-                }
-            }
-        };
-        Ok(FallbackDecision { choice, state })
+        Ok((choice, routed.providers))
     }
 
     /// Whether `employee` is off its preferred option, since when and why.

@@ -178,7 +178,10 @@ impl Engine {
         name: &str,
         args: &serde_json::Value,
     ) -> Result<Option<ToolOutput>, RuntimeError> {
-        let out = self.tools.execute(run, name, args).await;
+        let mut out = self.tools.execute(run, name, args).await;
+        if let Some(masked) = out.masked_arguments.take() {
+            self.store.mask_call(run.id, call_id, &masked).await?;
+        }
         if let Some(approval_id) = out.held_for_approval.clone() {
             self.store.hold_execution(run.id, call_id, &out).await?;
             self.await_approval(run, call_id, name, approval_id, &out.content)

@@ -55,7 +55,7 @@ pub use provider::{
     DefaultProviderFactory, GitHubProvider, GitProvider, ProviderFactory, ProviderKind, RepoRef,
     lacks_right,
 };
-pub use service::{GitService, PullRequestOpened};
+pub use service::{GitService, PullRequestOpened, StoredCredentials};
 pub use token::{MemoryTokenStore, TokenStore, token_ref};
 pub use untrusted::Untrusted;
 pub use watch::{

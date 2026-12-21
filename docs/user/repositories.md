@@ -46,8 +46,11 @@ that one repository. It is listed under **Permissions**, where you can take it
 back. It also covers employees and companies set to ask you before every
 change: for these two steps they no longer ask. It never covers merging, or
 pushing to the work branch or to a protected branch. An employee cannot turn
-it on. It ends when the repository goes to another company or its company is
-deleted; pull requests are then only prepared until you choose again.
+it on. Work that an automation started is never sent by itself. What an
+outside agent made then waits as a prepared pull request on the task.
+
+The permission ends when the repository goes to another company or its company
+is deleted; pull requests are then only prepared until you choose again.
 
 For employees who work through an outside agent such as Claude Code or Codex:
 

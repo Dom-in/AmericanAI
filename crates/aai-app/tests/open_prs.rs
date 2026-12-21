@@ -224,6 +224,8 @@ fn agent(script: &Path) -> ExternalAgentSpec {
         custom_cli_acknowledged: true,
         api_key_exposure_acknowledged: false,
         sandbox_notes: String::new(),
+        account_of: None,
+        account_dir: None,
     }
 }
 
@@ -356,8 +358,13 @@ impl World {
     /// The owner makes a task for Ada and starts it, approving the first use
     /// of the agent.
     async fn task(&self, title: &str) -> TaskId {
+        self.task_about(title, "").await
+    }
+
+    async fn task_about(&self, title: &str, about: &str) -> TaskId {
         let tasks = self.core.owner_tasks();
         let mut new = NewTask::new(self.company, title);
+        new.description = about.into();
         new.status = Some(TaskStatus::Ready);
         let id = tasks.create_task(new).await.unwrap().id;
         tasks.assign(id, self.ada).await.unwrap();
@@ -701,6 +708,48 @@ async fn a_secret_or_a_failed_or_empty_run_publishes_nothing() {
     assert!(!all.contains(&secret));
 }
 
+/// The agent marks its files as binary, which hides them from the
+/// repository's rules. Nothing with a secret leaves all the same: neither in
+/// a new pull request nor in an update of an open one.
+#[tokio::test]
+async fn a_hidden_secret_is_found_before_anything_is_sent() {
+    let w = world(true).await;
+    let secret = format!("ghp_{}", "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8");
+    let hidden = json!({
+        "files": {".gitattributes": "* -diff\n", "notes.txt": format!("use {secret}\n")},
+        "say": "Done.",
+    });
+    let held = async |id: TaskId| {
+        let pr = w.prepared(id).await;
+        assert_eq!(pr.proposal.state, ProposalState::Ready, "{pr:?}");
+        let why = pr.proposal.problem.clone().unwrap();
+        assert!(why.contains("looks like a secret"), "{why}");
+        assert!(!format!("{pr:?}").contains(&secret));
+        let click = w
+            .core
+            .pull_request_open(&w.owner, pr.proposal.id, &pr.proposal.head_commit)
+            .await;
+        assert!(click.is_err(), "a click sends it no more than the app does");
+    };
+    w.agent_will(hidden.clone());
+    let new = w.task("Write notes").await;
+    held(new).await;
+    assert!(w.pulls().is_empty() && w.pushed(&w.origin()).is_empty());
+
+    w.agent_will(json!({"files": {"hello.txt": "one\n"}, "say": "Hello."}));
+    let open = w.task("Say hello").await;
+    let before = w.prepared(open).await.proposal;
+    assert_eq!(before.state, ProposalState::Open);
+    w.agent_will(hidden);
+    w.sent_back(open).await;
+    held(open).await;
+    assert_eq!(
+        git(&w.origin(), &["rev-parse", &before.branch]),
+        before.head_commit
+    );
+    assert_eq!(w.pulls().len(), 1);
+}
+
 #[tokio::test]
 async fn an_emergency_stop_halfway_and_a_refusal_leave_it_prepared() {
     let w = world(true).await;
@@ -868,9 +917,11 @@ async fn a_forks_pull_request_goes_to_the_original() {
     assert!(w.pushed(&upstream).is_empty());
 }
 
+const NOTES: &str = "Adds the notes people asked for.";
+
 /// Bob works on the app's own engine: he changes a file on his branch,
 /// pushes it and asks for a pull request into `base`.
-async fn engine_task(w: &World, base: Option<&str>) -> TaskId {
+async fn engine_task(w: &World, base: Option<&str>, summary: &str, about: &str) -> TaskId {
     let account = w
         .core
         .gateway
@@ -885,7 +936,7 @@ async fn engine_task(w: &World, base: Option<&str>) -> TaskId {
         })
         .await
         .unwrap();
-    let mut open = json!({"summary": "Adds the notes people asked for."});
+    let mut open = json!({ "summary": summary });
     if let Some(base) = base {
         open["base"] = json!(base);
     }
@@ -905,6 +956,7 @@ async fn engine_task(w: &World, base: Option<&str>) -> TaskId {
     let bob = w.core.admin_hire_employee(&w.owner, hire).await.unwrap().id;
     let tasks = w.core.owner_tasks();
     let mut new = NewTask::new(w.company, "Add notes");
+    new.description = about.into();
     new.status = Some(TaskStatus::Ready);
     let id = tasks.create_task(new).await.unwrap().id;
     tasks.assign(id, bob).await.unwrap();
@@ -916,7 +968,7 @@ async fn engine_task(w: &World, base: Option<&str>) -> TaskId {
 #[tokio::test]
 async fn the_engines_employees_open_into_the_work_branch_without_asking() {
     let w = world(true).await;
-    let id = engine_task(&w, None).await;
+    let id = engine_task(&w, None, NOTES, "").await;
     let pulls = w.pulls();
     assert_eq!(pulls.len(), 1, "{}", w.transcript(id).await);
     assert_eq!(pulls[0]["base"]["ref"], "dev");
@@ -929,13 +981,59 @@ async fn the_engines_employees_open_into_the_work_branch_without_asking() {
 async fn the_engines_employees_ask_where_the_owner_did_not_allow_it() {
     // Only prepared pull requests: the push waits for the owner.
     let w = world(false).await;
-    engine_task(&w, None).await;
+    engine_task(&w, None, NOTES, "").await;
     assert!(w.pulls().is_empty() && w.pushed(&w.origin()).is_empty());
 
     // Allowed, but not into another branch than the work branch.
     let w = world(true).await;
-    let id = engine_task(&w, Some("main")).await;
+    let id = engine_task(&w, Some("main"), NOTES, "").await;
     let all = w.transcript(id).await;
     assert!(w.pulls().is_empty(), "{all}");
     assert_eq!(w.pushed(&w.origin()), vec!["bob/notes"], "{all}");
+}
+
+/// The owner's permission does not cover text that holds a secret.
+#[tokio::test]
+async fn the_engines_employees_ask_before_sending_a_secret() {
+    let w = world(true).await;
+    let secret = format!("ghp_{}", "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8");
+    let id = engine_task(&w, None, &format!("Try it with {secret}"), "").await;
+    assert!(w.pulls().is_empty(), "{}", w.said(id).await);
+    assert_eq!(w.pushed(&w.origin()), vec!["bob/notes".to_string()]);
+    let task = w.core.tasks.get_task(id).await.unwrap();
+    assert_eq!(task.status, TaskStatus::Waiting, "{}", w.said(id).await);
+}
+
+/// How the app marks a task that an automation made.
+fn by_automation() -> String {
+    format!(
+        "Created by automation \"Nightly\" ({}{}?run=r&depth=1).",
+        aai_workforce::AUTOMATION_ORIGIN_PREFIX,
+        uuid::Uuid::now_v7()
+    )
+}
+
+/// It could publish what it just read, with nobody watching.
+#[tokio::test]
+async fn work_an_automation_started_is_never_sent_by_itself() {
+    let w = world(true).await;
+    engine_task(&w, None, NOTES, &by_automation()).await;
+    assert!(w.pulls().is_empty() && w.pushed(&w.origin()).is_empty());
+
+    // An outside agent: the owner's own task goes out, the automation's waits.
+    let w = world(true).await;
+    w.agent_will(json!({"files": {"hello.txt": "one\n"}, "say": "Hello."}));
+    w.task("Say hello").await;
+    assert_eq!(w.pulls().len(), 1);
+    w.agent_will(json!({"files": {"news.txt": "read\n"}, "say": "The news."}));
+    let id = w.task_about("Collect the news", &by_automation()).await;
+    let pr = w.prepared(id).await;
+    assert_eq!(pr.proposal.state, ProposalState::Ready, "{pr:?}");
+    assert!(w.said(id).await.contains("An automation started this work"));
+    assert_eq!((w.pulls().len(), w.pushed(&w.origin()).len()), (1, 1));
+    w.core
+        .pull_request_open(&w.owner, pr.proposal.id, &pr.proposal.head_commit)
+        .await
+        .unwrap();
+    assert_eq!(w.pulls().len(), 2, "a person's click sends it");
 }

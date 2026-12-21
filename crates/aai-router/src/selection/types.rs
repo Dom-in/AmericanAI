@@ -148,6 +148,9 @@ pub enum ExclusionReason {
     PracticeMode,
     /// The owner allows only the models in the employee's fallback chain.
     NotInFallbackChain,
+    /// It costs more than the model the owner chose for this work, or its
+    /// price is not known.
+    CostsMoreThanChosen,
     /// The employee's candidate filter refused this model (e.g. too weak for the position).
     NotEligible {
         reasons: Vec<String>,
@@ -219,6 +222,9 @@ impl fmt::Display for ExclusionReason {
             ),
             Self::AlreadyFailed => write!(f, "already failed for this work"),
             Self::NotInFallbackChain => write!(f, "not in the employee's fallback chain"),
+            Self::CostsMoreThanChosen => {
+                write!(f, "it may cost more than the model chosen for this work")
+            }
             Self::NotEligible { reasons } => {
                 write!(f, "not eligible for this employee: {}", reasons.join("; "))
             }

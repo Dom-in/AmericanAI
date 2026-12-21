@@ -108,6 +108,7 @@ describe("prepared pull requests", () => {
   it("explain a known problem in plain words and keep an unknown one", () => {
     expect(problemText({ problem: null })).toBeNull();
     expect(problemText({ problem: "forbidden: the emergency stop is on" })).toContain("emergency stop was on");
+    expect(problemText({ problem: "forbidden: it holds what looks like a secret (github token); nothing was published" })).toContain("password or key");
     expect(problemText({ problem: "HTTP 422" })).toBe("Why it was not opened: HTTP 422");
   });
 

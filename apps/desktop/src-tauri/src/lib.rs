@@ -92,6 +92,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     events::forward_notifications(app.handle().clone(), &core.notifications);
     events::forward_assistant(app.handle().clone(), &core.assistant);
     events::forward_team_chat(app.handle().clone(), &core);
+    events::forward_voice(app.handle().clone(), &core.voice);
     events::forward_communication(app.handle().clone(), &core);
 
     tauri::async_runtime::block_on(async {
@@ -204,6 +205,10 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 }
 
 pub fn run() {
+    // Started by the app itself to run the speech models: no window, no data.
+    if aai_app::voice::run_if_asked() {
+        return;
+    }
     let context = tauri::generate_context!();
     // Before any window or database is opened: with a copy of the app already
     // running (perhaps behind its tray icon), show that one and end.
@@ -415,6 +420,8 @@ pub fn run() {
             commands::apps::app_test,
             commands::apps::app_accept_tools,
             commands::apps::app_disconnect,
+            commands::apps::github_account_use,
+            commands::apps::github_tools_use_account,
             commands::extensions::mcp_servers,
             commands::extensions::mcp_server_add,
             commands::extensions::mcp_approve_launch,
@@ -597,6 +604,7 @@ pub fn run() {
             commands::jobs::job_hire_models,
             commands::jobs::job_hire_preview,
             commands::jobs::job_hire_confirm,
+            commands::jobs::job_rules_unclear,
             commands::jobs::job_hire_proposals_list,
             commands::jobs::job_hire_proposal_decide,
             commands::agent_market::agent_marketplace,
@@ -680,6 +688,17 @@ pub fn run() {
             commands::prereqs::prereqs_dismiss,
             commands::prereqs::prereqs_list_assignees,
             commands::prereqs::prereqs_open_download_page,
+            commands::voice::voice_status,
+            commands::voice::voice_settings_get,
+            commands::voice::voice_settings_set,
+            commands::voice::voice_install,
+            commands::voice::voice_install_cancel,
+            commands::voice::voice_remove,
+            commands::voice::voice_open_page,
+            commands::voice::voice_listen_start,
+            commands::voice::voice_listen_finish,
+            commands::voice::voice_listen_cancel,
+            commands::voice::voice_open_microphone_settings,
             commands::helper_apps::helper_apps_list,
             commands::helper_apps::helper_apps_check,
             commands::helper_apps::helper_app_job,
@@ -752,6 +771,9 @@ pub fn run() {
             commands::automations::github_watch_create,
             commands::automations::automation_run_options_set,
             commands::automations::automation_ask_set,
+            commands::automations::automation_check_choices,
+            commands::automations::automation_check_set,
+            commands::automations::automation_model_set,
             commands::update_posts::update_posts_list,
             commands::update_posts::update_post_create,
             commands::update_posts::update_post_update,

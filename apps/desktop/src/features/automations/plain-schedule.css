@@ -9,6 +9,9 @@
   grid-template-columns: repeat(auto-fit, minmax(calc(var(--s12) * 3), 1fr));
   gap: var(--s3);
 }
+.plain-more {
+  padding-top: var(--s3);
+}
 .plain-days {
   display: flex;
   flex-wrap: wrap;

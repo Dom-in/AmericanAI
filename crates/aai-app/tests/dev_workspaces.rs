@@ -455,6 +455,7 @@ async fn a_repository_connected_in_the_app_works_from_change_to_clean_up() {
                 name: "shop".into(),
                 local_path: w.dir.path().join("shop"),
                 clone_url: Some(w.clone.display().to_string()),
+                open_pull_requests: None,
                 company_id: None,
                 project_id: None,
             },

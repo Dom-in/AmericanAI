@@ -16,7 +16,7 @@ export default {
   approvals: "Approbations",
   "policy.always_ask": "Toute action qui modifie quelque chose vous demande d'abord",
   "policy.ask_for_high_risk": "Les actions à risque élevé vous demandent d'abord",
-  "policy.allow_within_limits": "Les actions dans les limites de chaque employé s'exécutent sans demander",
+  "policy.allow_within_limits": "Seules les actions critiques ou destructrices vous demandent d'abord",
   overviewFailed: "Impossible de charger la vue d'ensemble",
   atAGlance: "L'entreprise en un coup d'œil",
   employees: "Employés",

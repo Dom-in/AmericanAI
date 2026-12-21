@@ -71,7 +71,7 @@ export default {
   "class.leaseMismatchDetail": "Se esperaba {expected}, se encontró {found}.",
   "class.pushBlocked": "Subida no permitida",
   "class.needsApproval": "Necesita tu aprobación",
-  "class.needsApprovalDetail": "La subida espera en Aprobaciones.",
+  "class.needsApprovalDetail": "La subida te espera arriba, en «Esperando tu aprobación».",
   "class.otherBase": "En otra base",
   "class.otherBaseDetail": "Basada en {base}; se deja tal cual hasta que la muevas.",
   "class.beingMoved": "Moviéndose",

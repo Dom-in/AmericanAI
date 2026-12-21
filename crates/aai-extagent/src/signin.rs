@@ -362,7 +362,7 @@ pub async fn sign_in(
     ensure_may_open(emergency_stopped)?;
     spec.validate()?;
     spec.auth
-        .ensure_allowed(AuthMode::VendorLogin, &spec.display_name)?;
+        .ensure_allowed(AuthMode::VendorLogin, spec.app_name())?;
     if account_state(spec, profile).await?.on_account() {
         return Ok(SignInEnd::SignedIn);
     }

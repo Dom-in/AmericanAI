@@ -7,6 +7,7 @@ mod log_capture;
 use aai_app::AppCore;
 use aai_app::cli_chat::{CliChatAnswer, CliChatEnd, CliChatRequest};
 use aai_app::ext_agents::{AccountState, SignInOptions, SignInResult, SignInVia, VendorSignInView};
+use aai_app::thinking::ThinkingScope;
 use aai_budget::Origin;
 use aai_core::CoreError;
 use aai_core::id::{CompanyId, EmployeeId};
@@ -309,7 +310,10 @@ async fn accounts_of_one_vendor_do_not_work_at_the_same_time() {
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
     assert!(beat.exists(), "it was started");
-    assert!(matches!(w.ask(bo, "hi").await.end, CliChatEnd::Busy { .. }));
+    let CliChatEnd::Busy { reason } = w.ask(bo, "hi").await.end else {
+        panic!("it was not held back");
+    };
+    assert!(reason.starts_with("Claude Code is busy"), "{reason}");
     w.core.set_emergency_stop(true).await.unwrap();
     assert_eq!(running.await.unwrap().end, CliChatEnd::Stopped);
 }
@@ -520,6 +524,44 @@ async fn people_of_one_company_get_no_name_of_another() {
         assert_eq!(seen[1].used_by, ["Zofia"]);
     }
     assert!(w.core.vendor_sign_in(&id).await.unwrap().in_use);
+}
+
+/// People of the company read what its employees run into.
+#[tokio::test]
+async fn work_calls_a_further_account_by_its_app_only() {
+    let w = world().await;
+    let id = w.signed_in("Divorce lawyer").await.agent_id;
+    let mut new = NewEmployee::new(w.company, "Zofia", "Writer", RoleKind::Specialist);
+    new.profile.tool_permissions = vec![PERM_EXTERNAL_AGENT.into()];
+    let zofia = w.core.org.hire_employee(new).await.unwrap().id;
+    w.core
+        .ext_agent_set_staffing(&w.owner, zofia, Some(&id))
+        .await
+        .unwrap();
+    let quiet = |text: String| {
+        assert!(text.contains("Claude Code"), "{text}");
+        assert!(!text.contains("lawyer"), "{text}");
+    };
+    let scope = ThinkingScope::Employee(zofia);
+    let thinking = w.core.thinking_view(&w.owner, scope).await.unwrap();
+    quiet(format!("{thinking:?}"));
+    // The first use is asked for, then the account is off.
+    let asked = w.ask(zofia, "hi").await.end;
+    assert!(
+        matches!(asked, CliChatEnd::NeedsApproval { .. }),
+        "{asked:?}"
+    );
+    quiet(format!("{asked:?}"));
+    let cards = w.core.ext_agent_approvals().await.unwrap();
+    assert_eq!(cards.len(), 1);
+    quiet(format!("{cards:?}"));
+    w.core
+        .ext_agent_set_enabled(&w.owner, &id, false)
+        .await
+        .unwrap();
+    let off = w.ask(zofia, "hi").await.end;
+    assert!(matches!(off, CliChatEnd::NotAllowed { .. }), "{off:?}");
+    quiet(format!("{off:?}"));
 }
 
 #[tokio::test]

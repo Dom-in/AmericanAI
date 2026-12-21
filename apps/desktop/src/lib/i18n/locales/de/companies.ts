@@ -16,7 +16,7 @@ export default {
   approvals: "Freigaben",
   "policy.always_ask": "Jede Aktion, die etwas ändert, fragt Sie zuerst",
   "policy.ask_for_high_risk": "Aktionen mit hohem Risiko fragen Sie zuerst",
-  "policy.allow_within_limits": "Aktionen innerhalb der Befugnisse eines Mitarbeiters laufen ohne Rückfrage",
+  "policy.allow_within_limits": "Nur kritische oder zerstörende Aktionen fragen Sie zuerst",
   overviewFailed: "Die Übersicht konnte nicht geladen werden",
   atAGlance: "Unternehmen auf einen Blick",
   employees: "Mitarbeiter",
