@@ -417,26 +417,22 @@ impl AppCore {
         reply: Option<&str>,
         why: Option<&Why>,
     ) -> CoreResult<()> {
-        let store = self.chat_store();
-        for m in messages {
-            let body = note_body(&m.body, reply.is_some());
-            let note = self
-                .engine
-                .store()
-                .add_note(&NewNote {
+        // No run is named: a note of a task outlives any one run of it.
+        let notes: Vec<_> = messages
+            .iter()
+            .map(|m| {
+                let new = NewNote {
                     task_id: Some(task),
                     run_id: None,
-                    body,
+                    body: note_body(&m.body, reply.is_some()),
                     sent_by: m.sent_by.clone(),
                     sender: m.sender.clone(),
                     channel: NoteChannel::Desk,
-                })
-                .await?;
-            store
-                .in_run(m.message_id, task, &note.id, reply, why)
-                .await?;
-        }
-        Ok(())
+                };
+                (m.message_id, new)
+            })
+            .collect();
+        self.chat_store().hand_over(&notes, task, reply, why).await
     }
 
     /// Take back the messages of `task` that no run has read. A note read in

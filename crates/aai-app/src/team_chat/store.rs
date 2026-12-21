@@ -5,7 +5,7 @@ use crate::cli_chat::CliChatAnswer;
 use aai_comms::{CommsError, Participant};
 use aai_core::id::{CompanyId, EmployeeId, MessageId, RunId, TaskId};
 use aai_core::{CoreError, CoreResult};
-use aai_runtime::{AgentStatus, ModelRef};
+use aai_runtime::{AgentStatus, ModelRef, NewNote};
 use aai_storage::sqlx::{self, Row, SqlitePool, sqlite::SqliteRow};
 use aai_storage::{StorageError, parse_ts, ts};
 use chrono::{DateTime, Utc};
@@ -636,21 +636,26 @@ impl ChatStore {
         reply: Option<&str>,
         why: Option<&Why>,
     ) -> Res<()> {
-        sqlx::query(
-            "UPDATE chat_deliveries SET state = 'in_run', reason = ?, cause = ?, needs = NULL, note_id = ?,
-                    task_id = ?, reply_id = ?, updated_at = ? WHERE message_id = ?",
-        )
-        .bind(why.map(|w| w.detail.as_str()))
-        .bind(why.map(|w| w.cause.as_str()))
-        .bind(note)
-        .bind(task.to_string())
-        .bind(reply)
-        .bind(ts(aai_core::now()))
-        .bind(message.to_string())
-        .execute(&self.pool)
-        .await
-        .map_err(db)?;
-        Ok(())
+        let mut conn = self.pool.acquire().await.map_err(db)?;
+        in_run_in(&mut conn, message, task, note, reply, why).await
+    }
+
+    /// Hand messages to `task` as owner notes, all or none: each note is
+    /// written in the same transaction that marks its message as with the
+    /// run, so a message is never both waiting and with a run.
+    pub async fn hand_over(
+        &self,
+        notes: &[(MessageId, NewNote)],
+        task: TaskId,
+        reply: Option<&str>,
+        why: Option<&Why>,
+    ) -> Res<()> {
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await.map_err(db)?;
+        for (message, new) in notes {
+            let note = aai_runtime::add_note_in(&mut tx, new).await?;
+            in_run_in(&mut tx, *message, task, &note.id, reply, why).await?;
+        }
+        tx.commit().await.map_err(db)
     }
 
     /// Every message that would go out by itself now waits for a person.
@@ -937,4 +942,30 @@ async fn take_back_in(
     .await
     .map_err(db)?;
     Ok(true)
+}
+
+/// Mark a message as handed to `task` as `note`, inside the caller's transaction.
+async fn in_run_in(
+    conn: &mut sqlx::SqliteConnection,
+    message: MessageId,
+    task: TaskId,
+    note: &str,
+    reply: Option<&str>,
+    why: Option<&Why>,
+) -> Res<()> {
+    sqlx::query(
+        "UPDATE chat_deliveries SET state = 'in_run', reason = ?, cause = ?, needs = NULL, note_id = ?,
+                task_id = ?, reply_id = ?, updated_at = ? WHERE message_id = ?",
+    )
+    .bind(why.map(|w| w.detail.as_str()))
+    .bind(why.map(|w| w.cause.as_str()))
+    .bind(note)
+    .bind(task.to_string())
+    .bind(reply)
+    .bind(ts(aai_core::now()))
+    .bind(message.to_string())
+    .execute(&mut *conn)
+    .await
+    .map_err(db)?;
+    Ok(())
 }

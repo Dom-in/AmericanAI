@@ -91,43 +91,8 @@ impl RunStore {
     /// Store a note as queued. Refused when it is empty, too long, or names
     /// neither a task nor a run.
     pub async fn add_note(&self, n: &NewNote) -> Result<OwnerNote, RuntimeError> {
-        let body = n.body.trim();
-        check_note_body(body)?;
-        if n.task_id.is_none() && n.run_id.is_none() {
-            return Err(RuntimeError::InvalidNote(
-                "a note needs a task or a run".into(),
-            ));
-        }
-        let note = OwnerNote {
-            id: aai_core::id::EventId::new().to_string(),
-            task_id: n.task_id,
-            run_id: n.run_id,
-            body: body.to_string(),
-            sent_by: n.sent_by.clone(),
-            sender: n.sender.clone(),
-            channel: n.channel,
-            sent_at: aai_core::now(),
-            status: NoteStatus::Queued,
-            delivered_run_id: None,
-            delivered_step: None,
-            delivered_seq: None,
-            delivered_at: None,
-        };
-        sqlx::query(
-            "INSERT INTO owner_notes (id, task_id, run_id, body, sent_by, sender, channel, sent_at, status)
-             VALUES (?,?,?,?,?,?,?,?,'queued')",
-        )
-        .bind(&note.id)
-        .bind(note.task_id.map(|t| t.to_string()))
-        .bind(note.run_id.map(|r| r.to_string()))
-        .bind(&note.body)
-        .bind(&note.sent_by)
-        .bind(&note.sender)
-        .bind(enum_str(&note.channel)?)
-        .bind(ts(note.sent_at))
-        .execute(&self.pool)
-        .await?;
-        Ok(note)
+        let mut conn = self.pool.acquire().await?;
+        add_note_in(&mut conn, n).await
     }
 
     /// Change a note no run has read; it keeps its place. `false` when one has.
@@ -285,4 +250,49 @@ fn note_from(r: &sqlx::sqlite::SqliteRow) -> Result<OwnerNote, RuntimeError> {
         delivered_seq: r.get("delivered_seq"),
         delivered_at: opt("delivered_at").map(|s| parse_ts(&s)).transpose()?,
     })
+}
+
+/// [`RunStore::add_note`] on a connection the caller holds, so the note can
+/// be written in the same transaction as what goes with it.
+pub async fn add_note_in(
+    conn: &mut sqlx::SqliteConnection,
+    n: &NewNote,
+) -> Result<OwnerNote, RuntimeError> {
+    let body = n.body.trim();
+    check_note_body(body)?;
+    if n.task_id.is_none() && n.run_id.is_none() {
+        return Err(RuntimeError::InvalidNote(
+            "a note needs a task or a run".into(),
+        ));
+    }
+    let note = OwnerNote {
+        id: aai_core::id::EventId::new().to_string(),
+        task_id: n.task_id,
+        run_id: n.run_id,
+        body: body.to_string(),
+        sent_by: n.sent_by.clone(),
+        sender: n.sender.clone(),
+        channel: n.channel,
+        sent_at: aai_core::now(),
+        status: NoteStatus::Queued,
+        delivered_run_id: None,
+        delivered_step: None,
+        delivered_seq: None,
+        delivered_at: None,
+    };
+    sqlx::query(
+        "INSERT INTO owner_notes (id, task_id, run_id, body, sent_by, sender, channel, sent_at, status)
+         VALUES (?,?,?,?,?,?,?,?,'queued')",
+    )
+    .bind(&note.id)
+    .bind(note.task_id.map(|t| t.to_string()))
+    .bind(note.run_id.map(|r| r.to_string()))
+    .bind(&note.body)
+    .bind(&note.sent_by)
+    .bind(&note.sender)
+    .bind(enum_str(&note.channel)?)
+    .bind(ts(note.sent_at))
+    .execute(&mut *conn)
+    .await?;
+    Ok(note)
 }

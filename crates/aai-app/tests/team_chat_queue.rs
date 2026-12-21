@@ -236,6 +236,110 @@ async fn notes_with(w: &World, text: &str) -> (i64, i64) {
     row
 }
 
+/// Every note made from a chat message belongs to a message that is with the
+/// run, and every message with the run has its note.
+async fn notes_match_deliveries(w: &World) {
+    let count = |sql: &'static str| async move {
+        let n: (i64,) = aai_storage::sqlx::query_as(sql)
+            .fetch_one(w.core.db.pool())
+            .await
+            .unwrap();
+        n.0
+    };
+    let lost = count(
+        "SELECT COUNT(*) FROM chat_deliveries d WHERE d.state = 'in_run'
+           AND NOT EXISTS (SELECT 1 FROM owner_notes n WHERE n.id = d.note_id)",
+    )
+    .await;
+    let stray = count(
+        "SELECT COUNT(*) FROM owner_notes n WHERE n.status = 'queued'
+           AND NOT EXISTS (SELECT 1 FROM chat_deliveries d WHERE d.note_id = n.id AND d.state = 'in_run')",
+    )
+    .await;
+    assert_eq!(
+        (lost, stray),
+        (0, 0),
+        "messages without notes, notes without messages"
+    );
+}
+
+#[tokio::test]
+async fn handing_over_is_all_or_none() {
+    let w = world().await;
+    let ada = w.hire("Ada").await;
+    w.mock.push(call("fs_list", json!({"path": "."})));
+    w.shut.store(true, Ordering::SeqCst);
+    w.say(ada, "Look around").await;
+    w.model_called(0).await;
+    // The second cannot be marked as with the run: its note must not exist either.
+    refuse(
+        &w,
+        "no_hand_over",
+        "BEFORE UPDATE OF state ON chat_deliveries WHEN NEW.state = 'in_run' \
+         AND (SELECT body FROM comms_messages WHERE id = OLD.message_id) = 'Second follow-up'",
+    )
+    .await;
+    let one = w.say(ada, "First follow-up").await;
+    let two = w.say(ada, "Second follow-up").await;
+    w.until(ada, |p| {
+        p.queue.len() == 2 && p.queue.iter().any(|q| q.state != MessageDelivery::NextStep)
+    })
+    .await;
+    w.settle().await;
+    notes_match_deliveries(&w).await;
+    assert_eq!(notes_with(&w, "Second follow-up").await, (0, 0));
+    allow(&w, "no_hand_over").await;
+
+    // Sent by hand, each goes once.
+    let page = w.page(ada).await;
+    if page.queue.iter().any(|q| q.state == MessageDelivery::Held) {
+        w.core.team_chat_send_held(&w.owner, ada).await.unwrap();
+    }
+    w.open();
+    w.until(ada, |p| p.queue.is_empty()).await;
+    w.settle().await;
+    notes_match_deliveries(&w).await;
+    assert!(w.model_saw("First follow-up") && w.model_saw("Second follow-up"));
+    assert_eq!(notes_with(&w, "First follow-up").await.0, 1, "{}", one.id);
+    assert_eq!(notes_with(&w, "Second follow-up").await.0, 1, "{}", two.id);
+}
+
+#[tokio::test]
+async fn deleting_a_run_leaves_the_messages_handed_to_its_task() {
+    let w = world().await;
+    let ada = w.hire("Ada").await;
+    let [one, two] = writing(&w, ada).await;
+    // Chat notes name the task, not a run, so the clean-up of a run cannot take them.
+    let named: (i64,) = aai_storage::sqlx::query_as(
+        "SELECT COUNT(*) FROM owner_notes WHERE body LIKE '%follow-up%' AND run_id IS NOT NULL",
+    )
+    .fetch_one(w.core.db.pool())
+    .await
+    .unwrap();
+    assert_eq!(named.0, 0);
+    aai_storage::sqlx::query(
+        "DELETE FROM agent_runs WHERE task_id = (SELECT task_id FROM chat_deliveries WHERE message_id = ?)",
+    )
+    .bind(one.id.to_string())
+    .execute(w.core.db.pool())
+    .await
+    .unwrap();
+    assert_eq!(notes_with(&w, "follow-up").await, (2, 2));
+    notes_match_deliveries(&w).await;
+    let ids: Vec<_> = w
+        .page(ada)
+        .await
+        .queue
+        .iter()
+        .map(|q| q.message_id)
+        .collect();
+    assert_eq!(
+        ids,
+        [one.id, two.id],
+        "still there, in order, for the next run of the task"
+    );
+}
+
 #[tokio::test]
 async fn the_stop_takes_notes_back_all_or_none() {
     let w = world().await;
