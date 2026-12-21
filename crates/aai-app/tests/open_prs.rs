@@ -270,7 +270,16 @@ async fn world(opens_itself: bool) -> World {
         .await
         .unwrap();
     let mut policy = company.policy.clone();
-    policy.allowed_tools.push(PERM_EXTERNAL_AGENT.into());
+    // What the owner allows employees who work on repositories.
+    for tool in [
+        PERM_EXTERNAL_AGENT,
+        "git.read",
+        "git.write",
+        "git.push",
+        "git.pr",
+    ] {
+        policy.allowed_tools.push(tool.into());
+    }
     let patch = CompanyPatch {
         policy: Some(policy),
         ..Default::default()
