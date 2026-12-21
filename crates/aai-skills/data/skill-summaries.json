@@ -760,14 +760,14 @@
     "uk": "Коли сайту немає в Google, після переїзду чи редизайну, що втратив відвідувачів, або коли просять базову перевірку SEO."
   },
   "server-rules-writer": {
-    "de": "Beim Gründen einer Community, wenn Moderatoren sich bei Fällen uneinig sind oder die Regeln lang, vage oder ignoriert sind.",
-    "en": "Use when starting a community, when moderators disagree on cases, or when the rules are long, vague or ignored.",
-    "es": "Al crear una comunidad, cuando los moderadores no se ponen de acuerdo en los casos o las reglas son largas, vagas o se ignoran.",
-    "fr": "Pour lancer une communauté, quand les modérateurs ne s'accordent pas sur des cas, ou quand les règles sont longues, floues ou ignorées.",
-    "pl": "Przy zakładaniu społeczności, gdy moderatorzy nie zgadzają się w sprawach albo zasady są długie, niejasne lub ignorowane.",
-    "pt-BR": "Ao criar uma comunidade, quando os moderadores discordam sobre casos ou as regras são longas, vagas ou ignoradas.",
-    "sv": "När en community startas, när moderatorer är oense om fall eller när reglerna är långa, vaga eller ignoreras.",
-    "uk": "Коли створюєте спільноту, коли модератори не погоджуються щодо випадків або правила довгі, розмиті чи їх ігнорують."
+    "de": "Beim Gründen einer Community, wenn Moderatoren sich bei Fällen uneinig sind oder die bisherigen Regeln lang, vage oder nicht durchgesetzt sind.",
+    "en": "Use when starting a community, when moderators disagree on cases, or when the current rules are long, vague or not applied.",
+    "es": "Al crear una comunidad, cuando los moderadores no se ponen de acuerdo en los casos o las reglas actuales son largas, vagas o no se aplican.",
+    "fr": "Pour lancer une communauté, quand les modérateurs ne s'accordent pas sur des cas, ou quand les règles actuelles sont longues, floues ou non appliquées.",
+    "pl": "Przy zakładaniu społeczności, gdy moderatorzy nie zgadzają się w sprawach albo obecne zasady są długie, niejasne lub nieegzekwowane.",
+    "pt-BR": "Ao criar uma comunidade, quando os moderadores discordam sobre casos ou as regras atuais são longas, vagas ou não são aplicadas.",
+    "sv": "När en community startas, när moderatorer är oense om fall eller när de nuvarande reglerna är långa, vaga eller inte tillämpas.",
+    "uk": "Коли створюєте спільноту, коли модератори не погоджуються щодо випадків або чинні правила довгі, розмиті чи не застосовуються."
   },
   "slow-query-review": {
     "de": "Wenn eine Abfrage oder Seite langsam ist, die Datenbank ausgelastet ist, ein Abfrageplan geteilt wird oder bevor eine neue Abfrage auf eine große Tabelle geht.",

@@ -1,6 +1,6 @@
 ---
 name: server-rules-writer
-description: Write or rewrite the rules of an online community, Discord server or game server so that members can follow them and moderators can apply them the same way, with examples and clear steps for what happens on a break. Use when starting a community, when moderators disagree on cases, or when the rules are long, vague or ignored.
+description: Write or rewrite the rules of an online community, Discord server or game server so that members can follow them and moderators can apply them the same way, with examples and clear steps for what happens on a break. Use when starting a community, when moderators disagree on cases, or when the current rules are long, vague or not applied.
 license: AGPL-3.0-only
 metadata:
   author: AmericanAI
