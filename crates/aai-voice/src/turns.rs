@@ -85,7 +85,7 @@ impl Turns {
 
 /// The sound of the voice reaches the microphone a little later, and the
 /// room keeps it for a moment.
-const ROOM: Duration = Duration::from_millis(1500);
+const ROOM: Duration = Duration::from_millis(500);
 const REMEMBERED: Duration = Duration::from_secs(120);
 
 /// What the app's own voice said, and when.

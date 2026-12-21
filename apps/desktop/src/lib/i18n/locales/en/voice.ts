@@ -109,7 +109,10 @@ export default {
   yourTurn: "Hold the microphone and speak",
   heldWords: "Sent when the reply is finished: “{text}”",
   handsOffNote: "Answers are read aloud. Hands-free keeps the microphone on, so you only speak. Your voice stays on this computer.",
-  handsOnNote: "Just speak. After a short pause your words are sent. Speaking also interrupts the voice; headphones work best.",
+  handsOnNote: "Just speak. After a short pause your words are sent. While an answer is read aloud the app does not listen: press “Interrupt” to speak.",
+  interrupt: "Interrupt",
+  headphones: "I’m wearing headphones",
+  headphonesNote: "Just speak. After a short pause your words are sent. Speaking also interrupts the voice. Without headphones the app would hear itself.",
   "hands.quiet": "Nobody spoke for three minutes, so the microphone was turned off.",
   "hands.microphone_lost": "The microphone stopped. Connect it and switch hands-free on again.",
 };

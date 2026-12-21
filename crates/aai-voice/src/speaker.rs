@@ -20,6 +20,9 @@ use tokio_util::sync::CancellationToken;
 const KEEP_LOADED: Duration = Duration::from_secs(5 * 60);
 /// Sound made ahead of the voice. More would be work for nothing when it is stopped.
 const AHEAD: Duration = Duration::from_secs(8);
+/// The voice can still be heard for this long after its end: in the devices'
+/// buffers, on the way to wireless loudspeakers, and in the room.
+const TAIL: Duration = Duration::from_millis(700);
 const PAUSE: Duration = Duration::from_millis(220);
 /// The first sound comes sooner when there is less to say in it.
 const FIRST_PART: usize = 90;
@@ -80,11 +83,28 @@ struct Inner {
     /// What the open loudspeaker plays from.
     playing: Mutex<Option<Arc<Queue>>>,
     low: AtomicBool,
+    audible: Mutex<Audible>,
     said: Mutex<Said>,
     next: AtomicU64,
     uses: AtomicU64,
     halt: Mutex<CancellationToken>,
     events: broadcast::Sender<VoiceEvent>,
+}
+
+#[derive(Default)]
+struct Audible {
+    open: usize,
+    until: Option<Instant>,
+}
+
+/// Kept with an open loudspeaker.
+struct Playing(Arc<Inner>);
+impl Drop for Playing {
+    fn drop(&mut self) {
+        let mut audible = lock(&self.0.audible);
+        audible.open -= 1;
+        audible.until = Some(Instant::now() + TAIL);
+    }
 }
 
 #[derive(Clone)]
@@ -106,6 +126,7 @@ impl Speaker {
             current: Mutex::default(),
             playing: Mutex::default(),
             low: AtomicBool::new(false),
+            audible: Mutex::default(),
             said: Mutex::default(),
             next: AtomicU64::new(1),
             uses: AtomicU64::new(0),
@@ -230,7 +251,13 @@ impl Speaker {
         }
     }
 
-    /// Softer while somebody may be speaking, or as before.
+    /// Whether a microphone in the room could hear the voice now.
+    pub(crate) fn is_audible(&self) -> bool {
+        let audible = lock(&self.0.audible);
+        audible.open > 0 || audible.until.is_some_and(|until| Instant::now() < until)
+    }
+
+    /// While somebody may be speaking the voice is softer and does not begin.
     pub(crate) fn lower(&self, low: bool) {
         self.0.low.store(low, Ordering::Relaxed);
         if let Some(queue) = &*lock(&self.0.playing) {
@@ -362,10 +389,21 @@ impl Speaker {
         id: SpeakId,
         quiet: &CancellationToken,
     ) -> Result<OpenLoudspeaker, VoiceProblem> {
+        // Not into the middle of what the owner is saying.
+        while self.0.low.load(Ordering::Relaxed) {
+            tokio::select! {
+                biased;
+                () = quiet.cancelled() => return Err(VoiceProblem::Stopped),
+                () = tokio::time::sleep(Duration::from_millis(40)) => {}
+            }
+        }
+        lock(&self.0.audible).open += 1;
+        let playing = Playing(self.0.clone());
         let loudspeaker = self.0.loudspeaker.clone();
-        let opened = tokio::task::spawn_blocking(move || loudspeaker.open())
+        let mut opened = tokio::task::spawn_blocking(move || loudspeaker.open())
             .await
             .map_err(|_| VoiceProblem::EngineFailed)??;
+        opened.device = Box::new((opened.device, playing));
         if quiet.is_cancelled() {
             return Err(VoiceProblem::Stopped);
         }

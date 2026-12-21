@@ -109,7 +109,10 @@ export default {
   yourTurn: "Mantén pulsado el micrófono y habla",
   heldWords: "Se enviará cuando termine la respuesta: «{text}»",
   handsOffNote: "Las respuestas se leen en voz alta. Con manos libres el micrófono sigue encendido y solo tienes que hablar. Tu voz se queda en este ordenador.",
-  handsOnNote: "Solo habla. Tras una pausa corta se envían tus palabras. Al hablar también interrumpes la voz; funciona mejor con auriculares.",
+  handsOnNote: "Solo habla. Tras una pausa corta se envían tus palabras. Mientras se lee una respuesta la aplicación no escucha: pulsa «Interrumpir» para hablar.",
+  interrupt: "Interrumpir",
+  headphones: "Llevo auriculares",
+  headphonesNote: "Solo habla. Tras una pausa corta se envían tus palabras. Al hablar también interrumpes la voz. Sin auriculares la aplicación se oiría a sí misma.",
   "hands.quiet": "Nadie habló durante tres minutos, así que el micrófono se apagó.",
   "hands.microphone_lost": "El micrófono dejó de funcionar. Conéctalo y vuelve a activar manos libres.",
 };

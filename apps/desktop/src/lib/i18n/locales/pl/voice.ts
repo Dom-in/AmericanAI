@@ -109,7 +109,10 @@ export default {
   yourTurn: "Przytrzymaj mikrofon i mów",
   heldWords: "Zostanie wysłane, gdy odpowiedź będzie gotowa: „{text}”",
   handsOffNote: "Odpowiedzi są czytane na głos. W trybie bez użycia rąk mikrofon jest cały czas włączony i wystarczy mówić. Twój głos zostaje na tym komputerze.",
-  handsOnNote: "Po prostu mów. Po krótkiej pauzie twoje słowa zostaną wysłane. Mówienie przerywa też głos aplikacji; najlepiej działa to ze słuchawkami.",
+  handsOnNote: "Po prostu mów. Po krótkiej pauzie twoje słowa zostaną wysłane. Gdy odpowiedź jest czytana na głos, aplikacja nie słucha: naciśnij „Przerwij”, aby mówić.",
+  interrupt: "Przerwij",
+  headphones: "Mam słuchawki na uszach",
+  headphonesNote: "Po prostu mów. Po krótkiej pauzie twoje słowa zostaną wysłane. Mówienie przerywa też głos aplikacji. Bez słuchawek aplikacja słyszałaby samą siebie.",
   "hands.quiet": "Przez trzy minuty nikt nie mówił, więc mikrofon został wyłączony.",
   "hands.microphone_lost": "Mikrofon przestał działać. Podłącz go i ponownie włącz tryb bez użycia rąk.",
 };

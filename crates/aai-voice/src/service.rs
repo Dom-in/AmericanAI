@@ -14,7 +14,7 @@ use futures::future::BoxFuture;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::sync::{broadcast, oneshot};
@@ -178,6 +178,7 @@ struct Inner {
     job: Mutex<Option<Job>>,
     problems: Mutex<HashMap<PackId, PackProblem>>,
     speaker: Speaker,
+    headphones: AtomicBool,
     /// Cancelled and replaced by every stop.
     halt: Mutex<CancellationToken>,
     events: broadcast::Sender<VoiceEvent>,
@@ -240,6 +241,7 @@ impl VoiceService {
             ears: tokio::sync::Mutex::new(None),
             uses: AtomicU64::new(0),
             next: AtomicU64::new(1),
+            headphones: AtomicBool::new(false),
             listening: Mutex::default(),
             hands_free: Mutex::default(),
             opening: tokio::sync::Mutex::default(),

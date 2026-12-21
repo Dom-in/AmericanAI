@@ -73,6 +73,8 @@ export interface VoiceSettings {
   voice: string | null;
   /** Percent of the voice's own speed, 50 to 200. */
   speed: number;
+  /** Worn: hands-free listens while an answer is read, so speaking interrupts it. */
+  headphones: boolean;
 }
 
 export interface Voices {

@@ -75,7 +75,13 @@ export function ConversationBar({ conversationId, handle, disabled = false }: Pr
         </p>
         <Switch checked={on} onChange={(wanted) => (wanted ? void hands.start() : hands.stop())} label={t("voice.handsFree")} disabled={disabled || state.phase !== "idle"} />
         {settings && <SpeedSelect value={settings.speed} onChange={(speed) => save.mutate({ ...settings, speed })} label={t("voice.speed")} />}
-        <IconButton icon={Square} label={t("voice.stopReading")} disabled={voice === "idle"} onClick={() => speech.stop()} />
+        {on && voice !== "idle" ? (
+          <Button size="sm" icon={Square} onClick={() => speech.stop()}>
+            {t("voice.interrupt")}
+          </Button>
+        ) : (
+          <IconButton icon={Square} label={t("voice.stopReading")} disabled={voice === "idle"} onClick={() => speech.stop()} />
+        )}
         <IconButton icon={X} label={t("voice.converseEnd")} onClick={() => conversing.close(conversationId)} />
       </div>
       {held && <p className="talk-bar-note">{t("voice.heldWords", { text: held })}</p>}
@@ -89,7 +95,10 @@ export function ConversationBar({ conversationId, handle, disabled = false }: Pr
           )}
         </div>
       ) : (
-        <p className="talk-bar-note">{t(on ? "voice.handsOnNote" : "voice.handsOffNote")}</p>
+        <div className="talk-bar-note">
+          <p>{t(!on ? "voice.handsOffNote" : settings?.headphones ? "voice.headphonesNote" : "voice.handsOnNote")}</p>
+          {on && settings && <Switch checked={settings.headphones} disabled={save.isPending} onChange={(headphones) => save.mutate({ ...settings, headphones })} label={t("voice.headphones")} />}
+        </div>
       )}
     </section>
   );

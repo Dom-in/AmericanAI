@@ -14,6 +14,7 @@ use aai_voice::worker::{OpenEars, WorkerEars};
 use aai_voice::{SpeakState, SpeakWith, VoiceEvent, VoiceProblem, VoiceService};
 use std::collections::VecDeque;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -253,6 +254,8 @@ struct Room {
     ear: Mutex<Option<tokio::sync::mpsc::UnboundedSender<Vec<f32>>>>,
     voice: Mutex<Option<Arc<Queue>>>,
     person: Mutex<VecDeque<f32>>,
+    /// How much of the voice comes back into the microphone, in thousandths.
+    echo: AtomicU32,
 }
 const ROOM_RATE: u32 = 16_000;
 impl Microphone for Room {
@@ -279,8 +282,7 @@ impl Loudspeaker for Room {
     }
 }
 impl Room {
-    /// `echo`: how much of the voice comes back into the microphone.
-    async fn run(self: Arc<Self>, echo: f32) {
+    async fn run(self: Arc<Self>) {
         let mut tick = tokio::time::interval(Duration::from_millis(20));
         loop {
             tick.tick().await;
@@ -288,6 +290,7 @@ impl Room {
             if let Some(voice) = &*self.voice.lock().unwrap() {
                 voice.take(&mut sound);
             }
+            let echo = self.echo.load(Relaxed) as f32 / 1000.0;
             let mut person = self.person.lock().unwrap();
             for s in &mut sound {
                 *s = *s * echo + person.pop_front().unwrap_or(0.0);
@@ -299,10 +302,11 @@ impl Room {
     }
 }
 
-/// With loudspeakers: the voice must not answer itself, and the owner gets through.
+/// What the app said must never come back as the owner's words. Loudspeakers:
+/// it does not listen while it speaks. Headphones: the owner interrupts.
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs the downloaded models and samples"]
-async fn speaking_interrupts_the_voice_and_its_echo_does_not() {
+async fn a_conversation_is_held_and_the_voice_is_never_taken_for_the_owner() {
     let room = Arc::new(Room::default());
     let voice = VoiceService::with(aai_voice::service::Setup {
         folder: folder("AAI_VOICE_FOLDER"),
@@ -313,62 +317,87 @@ async fn speaking_interrupts_the_voice_and_its_echo_does_not() {
         packs: PackId::pack,
         http: reqwest::Client::new(),
     });
-    tokio::spawn(room.clone().run(0.4));
-    let turn = voice.hands_free().await.unwrap();
+    tokio::spawn(room.clone().run());
     let mut files: Vec<_> = std::fs::read_dir(folder("AAI_VOICE_SAMPLES"))
         .unwrap()
         .map(|f| f.unwrap().path())
         .filter(|p| p.extension().is_some_and(|e| e == "wav"))
         .collect();
     files.sort();
-    for path in files.iter().take(6) {
-        let mut events = voice.subscribe();
-        let id = voice
-            .speak(SpeakWith {
-                voice: Choice::parse("natural:F1").unwrap(),
-                speed: 1.0,
-                likely: "pl".into(),
-            })
-            .unwrap();
-        let asked = Instant::now();
-        for _ in 0..3 {
-            voice.speak_more(
-                id,
-                "Plan na piątek jest gotowy, a zespół dostał już wiadomość. \
-                 Zostało nam jeszcze sprawdzenie raportu i wysłanie go do klienta. \
-                 Najpierw przejrzę tabele, potem opiszę wyniki i na końcu dodam wykresy. ",
-            );
-        }
-        let state = async |events: &mut tokio::sync::broadcast::Receiver<VoiceEvent>| loop {
-            if let Ok(VoiceEvent::Speaking { id: of, state }) = events.recv().await
-                && of == id
-                && state != SpeakState::Preparing
-            {
-                return state;
+    let own = "Plan na piątek jest gotowy, a zespół dostał już wiadomość. \
+               Zostało nam jeszcze sprawdzenie raportu i wysłanie go do klienta. \
+               Najpierw przejrzę tabele, potem opiszę wyniki i na końcu dodam wykresy. ";
+    for (headphones, echo) in [(false, 900), (true, 10)] {
+        voice.set_headphones(headphones);
+        room.echo.store(echo, Relaxed);
+        let turn = voice.hands_free().await.unwrap();
+        let (mut wrong, mut all) = (0, 0);
+        for path in files.iter().take(8) {
+            let mut events = voice.subscribe();
+            let id = voice
+                .speak(SpeakWith {
+                    voice: Choice::parse("natural:F1").unwrap(),
+                    speed: 1.0,
+                    likely: "pl".into(),
+                })
+                .unwrap();
+            let asked = Instant::now();
+            for _ in 0..3 {
+                voice.speak_more(id, own);
             }
-        };
-        assert_eq!(state(&mut events).await, SpeakState::Speaking);
-        let first = asked.elapsed();
-        // Its own echo, for eight seconds.
-        tokio::time::sleep(Duration::from_secs(8)).await;
-        assert_eq!(voice.status().speaking, Some(id), "it interrupted itself");
-        let said = samples(&std::fs::read(path).unwrap());
-        let long = said.len() as f32 / 16_000.0;
-        room.person.lock().unwrap().extend(said);
-        let began = Instant::now();
-        assert!(matches!(
-            state(&mut events).await,
-            SpeakState::Ended { problem: None }
-        ));
-        let silent = began.elapsed();
-        let text = voice.next_turn(turn).await.unwrap();
-        println!(
-            "first sound after {first:?}; silent {silent:?} after the owner began; {:.1} s from \
-             their last word to the text | {} | {text}",
-            began.elapsed().as_secs_f32() - long,
-            std::fs::read_to_string(path.with_extension("txt")).unwrap(),
-        );
-        assert!(silent.as_secs_f32() < long + 3.0);
+            let state = async |events: &mut tokio::sync::broadcast::Receiver<VoiceEvent>| loop {
+                if let Ok(VoiceEvent::Speaking { id: of, state }) = events.recv().await
+                    && of == id
+                    && state != SpeakState::Preparing
+                {
+                    return state;
+                }
+            };
+            assert_eq!(state(&mut events).await, SpeakState::Speaking);
+            let first = asked.elapsed();
+            let nothing = tokio::time::timeout(Duration::from_secs(8), voice.next_turn(turn));
+            assert!(nothing.await.is_err(), "it heard itself");
+            assert_eq!(voice.status().speaking, Some(id), "it interrupted itself");
+            if !headphones {
+                voice.hush(Some(id));
+                // As long as somebody needs to look up and begin.
+                tokio::time::sleep(Duration::from_millis(800)).await;
+            }
+            let sound = samples(&std::fs::read(path).unwrap());
+            let long = sound.len() as f32 / 16_000.0;
+            room.person.lock().unwrap().extend(sound);
+            let began = Instant::now();
+            assert_eq!(
+                state(&mut events).await,
+                SpeakState::Ended { problem: None }
+            );
+            let silent = began.elapsed();
+            let mut text = voice.next_turn(turn).await.unwrap();
+            let written = began.elapsed().as_secs_f32() - long;
+            // A long pause makes two messages of it.
+            while let Ok(more) =
+                tokio::time::timeout(Duration::from_secs(4), voice.next_turn(turn)).await
+            {
+                text = format!("{text} {}", more.unwrap());
+            }
+            let said = std::fs::read_to_string(path.with_extension("txt")).unwrap();
+            println!(
+                "headphones {headphones}: first sound after {first:?}; silent {silent:?} after \
+                 the owner began; text {written:.1} s after their last word | {said} | {text}"
+            );
+            let (said, heard, own) = (words(&said), words(&text), words(own));
+            for three in heard.windows(3) {
+                assert!(!own.windows(3).any(|w| w == three), "its own words: {text}");
+            }
+            wrong += mistakes(&said, &heard);
+            all += said.len();
+        }
+        let rate = 100.0 * wrong as f64 / all as f64;
+        println!("headphones {headphones}: {all} words, {rate:.1}% wrong");
+        assert!(rate < 20.0);
+        voice.cancel(Some(turn));
+        // The microphone closes a moment later.
+        tokio::time::sleep(Duration::from_millis(300)).await;
     }
     voice.stop_all();
 }

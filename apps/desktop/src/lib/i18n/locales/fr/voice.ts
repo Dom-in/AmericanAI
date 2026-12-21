@@ -109,7 +109,10 @@ export default {
   yourTurn: "Maintenez le micro et parlez",
   heldWords: "Sera envoyé quand la réponse sera terminée : « {text} »",
   handsOffNote: "Les réponses sont lues à voix haute. En mains libres, le micro reste ouvert et il vous suffit de parler. Votre voix reste sur cet ordinateur.",
-  handsOnNote: "Parlez, tout simplement. Après une courte pause, vos paroles sont envoyées. Parler interrompt aussi la voix ; un casque donne le meilleur résultat.",
+  handsOnNote: "Parlez, tout simplement. Après une courte pause, vos paroles sont envoyées. Pendant la lecture d’une réponse, l’application n’écoute pas : appuyez sur « Interrompre » pour parler.",
+  interrupt: "Interrompre",
+  headphones: "Je porte un casque",
+  headphonesNote: "Parlez, tout simplement. Après une courte pause, vos paroles sont envoyées. Parler interrompt aussi la voix. Sans casque, l’application s’entendrait elle-même.",
   "hands.quiet": "Personne n’a parlé pendant trois minutes, le micro a donc été coupé.",
   "hands.microphone_lost": "Le micro s’est arrêté. Branchez-le et réactivez le mode mains libres.",
 };

@@ -559,8 +559,54 @@ async fn hands_free_every_turn_becomes_text_until_it_is_closed() {
 }
 
 #[tokio::test]
-async fn the_owner_interrupts_the_voice_and_the_voice_does_not_interrupt_itself() {
+async fn without_headphones_nothing_is_heard_while_the_voice_speaks() {
     let desk = desk(false).ready();
+    let mut events = desk.voice.subscribe();
+    let turn = desk.voice.hands_free().await.unwrap();
+    let id = desk.voice.speak(with("natural:F1")).unwrap();
+    desk.voice.speak_more(id, "Pierwsze zdanie.");
+    until(&mut events, id, SpeakState::Speaking).await;
+    // The voice, words nobody knows because the room changed them, and the owner.
+    desk.room.hear(VOICE, 1.0);
+    desk.room.hear(0.0, 1.2);
+    desk.room.say(2.0);
+    desk.room.hear(0.0, 1.2);
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(desk.voice.status().speaking, Some(id));
+    // What is still in the air after "Interrupt" is the voice as well.
+    desk.voice.hush(Some(id));
+    desk.room.say(0.3);
+    tokio::time::sleep(Duration::from_millis(900)).await;
+    // The first thing that is handed over was said after that.
+    desk.room.say(0.5);
+    desk.room.hear(0.0, 1.2);
+    let next = tokio::time::timeout(Duration::from_secs(5), desk.voice.next_turn(turn));
+    assert_eq!(next.await.unwrap().as_deref(), Ok("5 tenths"));
+}
+
+#[tokio::test]
+async fn the_voice_does_not_begin_while_the_owner_speaks() {
+    let desk = desk(false).ready();
+    let mut events = desk.voice.subscribe();
+    let turn = desk.voice.hands_free().await.unwrap();
+    desk.room.say(0.5);
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    let id = desk.voice.speak(with("natural:F1")).unwrap();
+    desk.voice.speak_more(id, "Pierwsze zdanie.");
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert!(!desk.hall.open.load(SeqCst));
+    desk.room.say(0.5);
+    desk.room.hear(0.0, 1.2);
+    assert_eq!(desk.voice.next_turn(turn).await.as_deref(), Ok("10 tenths"));
+    // What it wanted to say is out of date now.
+    until(&mut events, id, DONE).await;
+    assert!(!desk.hall.open.load(SeqCst));
+}
+
+#[tokio::test]
+async fn with_headphones_the_owner_interrupts_the_voice_and_the_voice_does_not_interrupt_itself() {
+    let desk = desk(false).ready();
+    desk.voice.set_headphones(true);
     let mut events = desk.voice.subscribe();
     let turn = desk.voice.hands_free().await.unwrap();
     let id = desk.voice.speak(with("natural:F1")).unwrap();

@@ -15,7 +15,7 @@ use tokio_util::sync::CancellationToken;
 
 /// Without a word for this long the microphone closes by itself.
 pub const LONGEST_QUIET: Duration = Duration::from_secs(3 * 60);
-/// Over the voice, this much speech before looking whether it is the owner.
+/// With headphones, over the voice: this much speech before looking whether it is the owner.
 const LOOK_FIRST: usize = RATE as usize * 7 / 10;
 const LOOK_AGAIN: usize = RATE as usize * 3 / 2;
 /// Enough to tell the owner from the app's own voice.
@@ -40,7 +40,27 @@ pub(super) struct HandsFree {
     said: Arc<tokio::sync::Mutex<mpsc::UnboundedReceiver<String>>>,
 }
 
+/// A piece of sound from the microphone.
+struct Piece {
+    /// When its last sample arrived.
+    at: Instant,
+    /// The app's own voice could be heard then.
+    covered: bool,
+    sound: Vec<f32>,
+}
+
+fn before(at: Instant, samples: usize) -> Instant {
+    let ago = Duration::from_secs_f32(samples as f32 / RATE as f32);
+    at.checked_sub(ago).unwrap_or(at)
+}
+
 impl VoiceService {
+    /// The owner wears headphones: listen while the voice speaks, and be
+    /// interrupted by them. Counts at once.
+    pub fn set_headphones(&self, headphones: bool) {
+        self.0.headphones.store(headphones, Ordering::Relaxed);
+    }
+
     /// Open the microphone until [`VoiceService::cancel`], a stop, or a long
     /// quiet. Only on the owner's own press.
     pub async fn hands_free(&self) -> Result<ListenId, VoiceProblem> {
@@ -107,7 +127,7 @@ impl VoiceService {
     ) -> EndReason {
         let OpenMicrophone {
             rate,
-            sound: mut heard,
+            mut sound,
             device,
         } = open;
         // Closes at once when this is ended, even if something is being written down,
@@ -122,10 +142,24 @@ impl VoiceService {
             let _ = self.0.events.send(VoiceEvent::Turn { id, state });
         };
         let speaker = &self.0.speaker;
+        // Noted as it arrives: it may have to wait while something is written down.
+        let (pass, mut heard) = mpsc::unbounded_channel();
+        let ears = speaker.clone();
+        tokio::spawn(async move {
+            while let Some(sound) = sound.recv().await {
+                let piece = Piece {
+                    at: Instant::now(),
+                    covered: ears.is_audible(),
+                    sound,
+                };
+                if pass.send(piece).is_err() {
+                    return;
+                }
+            }
+        });
         let mut resampler = Resampler::new(rate, RATE);
         let mut waiting: Vec<f32> = Vec::new();
         let mut turns = Turns::default();
-        let mut began = Instant::now();
         let mut last_word = tokio::time::Instant::now();
         // The length of the turn at which to look again who is speaking.
         let mut look_at = 0;
@@ -140,12 +174,32 @@ impl VoiceService {
             let Some(piece) = piece else {
                 return EndReason::MicrophoneLost;
             };
-            waiting.extend(resampler.push(&piece));
+            let mut pieces = vec![piece];
             // Catch up after writing something down.
             while let Ok(piece) = heard.try_recv() {
-                waiting.extend(resampler.push(&piece));
+                pieces.push(piece);
             }
-            metered += piece.len();
+            let mut at = Instant::now();
+            for piece in pieces {
+                at = piece.at;
+                metered += piece.sound.len();
+                let sound = resampler.push(&piece.sound);
+                if !piece.covered || self.0.headphones.load(Ordering::Relaxed) {
+                    waiting.extend(sound);
+                    continue;
+                }
+                // From loudspeakers the voice comes back into the microphone, and
+                // nobody can tell for sure whose words those are: not listening.
+                waiting.clear();
+                if turns.is_speaking() {
+                    speaker.lower(false);
+                    tell(TurnState::Waiting);
+                }
+                turns = Turns::default();
+            }
+            if speaker.current().is_some() {
+                last_word = tokio::time::Instant::now();
+            }
             let steps: Vec<f32> = waiting.drain(..waiting.len() / STEP * STEP).collect();
             if steps.is_empty() {
                 continue;
@@ -160,15 +214,10 @@ impl VoiceService {
                 Err(VoiceProblem::Stopped) => return EndReason::Stopped,
                 Err(_) => return EndReason::Failed,
             };
-            for (at, (step, likely)) in steps.chunks(STEP).zip(likely).enumerate() {
+            for (n, (step, likely)) in steps.chunks(STEP).zip(likely).enumerate() {
                 match turns.push(step, likely) {
                     None => {}
                     Some(Turn::Began) => {
-                        // The sound may have waited while something was written down.
-                        let ago = Duration::from_secs_f32(
-                            (steps.len() - at * STEP) as f32 / RATE as f32 + 0.2,
-                        );
-                        began = Instant::now().checked_sub(ago).unwrap_or(began);
                         look_at = turns.length() + LOOK_FIRST;
                         // Softer at once; silent when it is really the owner.
                         speaker.lower(true);
@@ -176,7 +225,8 @@ impl VoiceService {
                     }
                     Some(Turn::Ended(sound)) => {
                         tell(TurnState::Writing);
-                        match self.owner_said(sound, began, halt).await {
+                        let until = before(at, steps.len() - (n + 1) * STEP);
+                        match self.owner_said(sound, until, halt).await {
                             _ if cancel.is_cancelled() => return EndReason::Stopped,
                             Ok(Some(text)) => {
                                 speaker.stop(None);
@@ -192,40 +242,38 @@ impl VoiceService {
                     }
                 }
             }
-            if speaker.current().is_some() {
-                last_word = tokio::time::Instant::now();
-                if turns.is_speaking() && turns.length() >= look_at {
-                    match self.owner_said(turns.latest(LOOK_AT), began, halt).await {
-                        _ if cancel.is_cancelled() => return EndReason::Stopped,
-                        Ok(Some(_)) => speaker.stop(None),
-                        Ok(None) => {
-                            // Only the voice: it goes on, and its words are not
-                            // put before what the owner may still say.
-                            speaker.lower(false);
-                            turns.keep_latest(KEPT);
-                            began = Instant::now()
-                                .checked_sub(Duration::from_secs(1))
-                                .unwrap_or(began);
-                        }
-                        Err(VoiceProblem::Stopped) => return EndReason::Stopped,
-                        Err(_) => return EndReason::Failed,
+            if speaker.is_audible() && turns.is_speaking() && turns.length() >= look_at {
+                match self.owner_said(turns.latest(LOOK_AT), at, halt).await {
+                    _ if cancel.is_cancelled() => return EndReason::Stopped,
+                    Ok(Some(_)) => speaker.stop(None),
+                    Ok(None) => {
+                        // Only the voice, or no words: it goes on, and its words are
+                        // not put before what the owner may still say.
+                        speaker.lower(false);
+                        turns.keep_latest(KEPT);
                     }
-                    look_at = turns.length() + LOOK_AGAIN;
+                    Err(VoiceProblem::Stopped) => return EndReason::Stopped,
+                    Err(_) => return EndReason::Failed,
                 }
+                look_at = turns.length() + LOOK_AGAIN;
             }
         }
     }
 
-    /// The words, unless there are none or they are the app's own voice.
+    /// The words, unless there are none or they are the app's own voice, which
+    /// a microphone near headphones can still hear.
     async fn owner_said(
         &self,
         sound: Vec<f32>,
-        began: Instant,
+        until: Instant,
         halt: &CancellationToken,
     ) -> Result<Option<String>, VoiceProblem> {
-        let until = Instant::now();
+        let began = before(until, sound.len());
         let text = self.transcribe(sound, halt).await?;
-        Ok(text.filter(|text| !self.0.speaker.is_echo(text, began, until)))
+        // Without headphones nothing is heard while the voice speaks, and a short
+        // answer may repeat its last word.
+        let guard = self.0.headphones.load(Ordering::Relaxed);
+        Ok(text.filter(|text| !guard || !self.0.speaker.is_echo(text, began, until)))
     }
 
     async fn watch(

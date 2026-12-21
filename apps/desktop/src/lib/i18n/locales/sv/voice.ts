@@ -109,7 +109,10 @@ export default {
   yourTurn: "Håll in mikrofonen och prata",
   heldWords: "Skickas när svaret är klart: ”{text}”",
   handsOffNote: "Svaren läses upp. Med handsfree är mikrofonen på hela tiden, så att du bara behöver prata. Din röst stannar på den här datorn.",
-  handsOnNote: "Prata bara. Efter en kort paus skickas dina ord. Du avbryter också rösten genom att prata; det fungerar bäst med hörlurar.",
+  handsOnNote: "Prata bara. Efter en kort paus skickas dina ord. Medan ett svar läses upp lyssnar appen inte: tryck på ”Avbryt rösten” för att prata.",
+  interrupt: "Avbryt rösten",
+  headphones: "Jag har hörlurar på mig",
+  headphonesNote: "Prata bara. Efter en kort paus skickas dina ord. Du avbryter också rösten genom att prata. Utan hörlurar skulle appen höra sig själv.",
   "hands.quiet": "Ingen har pratat på tre minuter, så mikrofonen stängdes av.",
   "hands.microphone_lost": "Mikrofonen slutade fungera. Anslut den och slå på handsfree igen.",
 };

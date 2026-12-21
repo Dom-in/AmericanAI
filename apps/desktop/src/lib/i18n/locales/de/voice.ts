@@ -109,7 +109,10 @@ export default {
   yourTurn: "Mikrofon gedrückt halten und sprechen",
   heldWords: "Wird gesendet, sobald die Antwort fertig ist: „{text}“",
   handsOffNote: "Antworten werden vorgelesen. Freihändig bleibt das Mikrofon an und Sie sprechen einfach. Ihre Stimme bleibt auf diesem Computer.",
-  handsOnNote: "Sprechen Sie einfach. Nach einer kurzen Pause werden Ihre Worte gesendet. Sprechen unterbricht auch die Stimme; am besten geht das mit Kopfhörern.",
+  handsOnNote: "Sprechen Sie einfach. Nach einer kurzen Pause werden Ihre Worte gesendet. Während eine Antwort vorgelesen wird, hört die App nicht zu: Drücken Sie „Unterbrechen“, um zu sprechen.",
+  interrupt: "Unterbrechen",
+  headphones: "Ich trage Kopfhörer",
+  headphonesNote: "Sprechen Sie einfach. Nach einer kurzen Pause werden Ihre Worte gesendet. Sprechen unterbricht auch die Stimme. Ohne Kopfhörer würde die App sich selbst hören.",
   "hands.quiet": "Drei Minuten lang hat niemand gesprochen, deshalb wurde das Mikrofon ausgeschaltet.",
   "hands.microphone_lost": "Das Mikrofon ist ausgefallen. Schließen Sie es an und schalten Sie „Freihändig“ wieder ein.",
 };
