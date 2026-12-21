@@ -57,6 +57,10 @@ company_template
 companies_list
 company_create
 company_create_from_template
+company_delete_preview
+company_delete_stop
+company_delete
+deleted_companies_list
 company_update
 company_overview
 org_view
@@ -396,6 +400,7 @@ repo_finish_choice_set
 repo_pull_requests
 task_pull_requests
 pull_request_open
+pull_request_guide
 git_repository_assign
 git_repository_download
 task_work_place
@@ -469,6 +474,11 @@ voice_listen_start
 voice_listen_finish
 voice_listen_cancel
 voice_open_microphone_settings
+voice_voices
+voice_speak_start
+voice_speak_add
+voice_speak_end
+voice_speak_stop
 helper_apps_list
 helper_apps_check
 helper_app_job
@@ -636,6 +646,7 @@ channel_update
 channel_set_archived
 # bundle
 bundle_export
+bundle_export_file
 bundle_preview
 bundle_set_value
 bundle_exclude
@@ -696,3 +707,12 @@ bridge_set_permission
 bridge_set_main_address
 bridge_remove
 bridge_start_over
+bridge_work_models
+bridge_work_pick_folder
+bridge_work_allow
+bridge_work_without_asking
+bridge_work_answer
+bridge_work_stop
+bridge_hand_over
+bridge_take_back
+bridge_hand_over_of

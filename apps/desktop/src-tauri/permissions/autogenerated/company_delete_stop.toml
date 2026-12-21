@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-company-delete-stop"
+description = "Enables the company_delete_stop command without any pre-configured scope."
+commands.allow = ["company_delete_stop"]
+
+[[permission]]
+identifier = "deny-company-delete-stop"
+description = "Denies the company_delete_stop command without any pre-configured scope."
+commands.deny = ["company_delete_stop"]

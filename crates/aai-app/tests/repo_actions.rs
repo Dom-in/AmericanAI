@@ -1361,3 +1361,58 @@ async fn a_run_the_app_lost_is_shown_as_interrupted() {
     let view = w.core.repo_actions(&w.owner, w.repo).await.unwrap();
     assert_eq!(view.runs[0].status, RepoActionRunStatus::Interrupted);
 }
+
+#[tokio::test]
+async fn deleting_a_company_waits_for_the_action_in_its_work_folder() {
+    use aai_app::company_delete::{CompanyDeletion, RunningKind};
+    let w = world().await;
+    let (task, folder) = w.task_with_folder().await;
+    let a = w
+        .approve(draft(RepoActionKind::Server, "Dev", "echo up; sleep 120"))
+        .await;
+    let live = w.run(&a, Some(task)).await.unwrap().id;
+    // Left behind by an app that was closed: it must not block for ever.
+    sqlx::query(
+        "INSERT INTO repo_action_runs (id, repository_id, task_id, kind, name, command, sha256,
+             folder, status, started_by, started_at)
+         SELECT ?, repository_id, task_id, kind, 'Lost', command, sha256, folder, status,
+             started_by, started_at FROM repo_action_runs WHERE id = ?",
+    )
+    .bind(Uuid::now_v7().to_string())
+    .bind(live.to_string())
+    .execute(w.core.db.pool())
+    .await
+    .unwrap();
+
+    let blocked = w
+        .core
+        .company_delete(&w.owner, w.company, "Studio")
+        .await
+        .unwrap();
+    let CompanyDeletion::StillRunning { running } = blocked else {
+        panic!("{blocked:?}")
+    };
+    assert_eq!(running.len(), 1, "{running:?}");
+    assert_eq!(running[0].kind, RunningKind::RepositoryAction);
+    assert_eq!(running[0].title, "Dev");
+
+    w.core
+        .company_delete_stop(&w.owner, w.company)
+        .await
+        .unwrap();
+    let deadline = Instant::now() + Duration::from_secs(30);
+    loop {
+        let done = w
+            .core
+            .company_delete(&w.owner, w.company, "Studio")
+            .await
+            .unwrap();
+        if matches!(done, CompanyDeletion::Deleted { .. }) {
+            break;
+        }
+        assert!(Instant::now() < deadline, "{done:?}");
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert!(folder.join("a.txt").exists());
+    assert!(w.core.git.get_repository(w.repo).await.is_ok());
+}

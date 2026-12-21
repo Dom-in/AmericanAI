@@ -21,7 +21,10 @@ use aai_gateway::{
 use aai_runtime::{AgentStatus, ApprovalResolution, Run, RunControl, RuntimeError};
 use aai_security::{ApproverRequirement, HeldAction, Verdict};
 use aai_tasks::{Actor, ColumnKey, MoveOutcome, ProposedAssignment, Task, TaskStatus, Transition};
-use aai_tools::{ApprovalId, ApprovalRequest, ApprovalStatus, ToolContext, ToolResult, Workspace};
+use aai_tools::{
+    ApprovalId, ApprovalRequest, ApprovalStatus, CancellationToken, ToolContext, ToolResult,
+    Workspace,
+};
 use aai_workforce::{RunCancellation, permissions_for, tool_output};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -108,6 +111,10 @@ struct Inner {
     running: HashMap<TaskId, ActiveWork>,
     /// Runs the owner asked to stop; cleared when the activation ends.
     stops: HashSet<RunId>,
+    /// Those of them whose model request is not waited for either.
+    cut: HashSet<RunId>,
+    /// Ends the model request each run has in flight.
+    requests: HashMap<RunId, CancellationToken>,
     errors: HashMap<TaskId, WorkError>,
     recovery: Option<RecoveryReport>,
     /// What the accounts looked like when each waiting run last had to wait.
@@ -146,6 +153,16 @@ impl Inner {
             .count();
         (in_company >= company_limit).then(|| company_full(task.company, company_limit, in_company))
     }
+
+    fn stop(&mut self, run: RunId, cut_request: bool) {
+        self.stops.insert(run);
+        if cut_request {
+            self.cut.insert(run);
+            if let Some(request) = self.requests.get(&run) {
+                request.cancel();
+            }
+        }
+    }
 }
 
 /// Shared, in-memory state of the work layer. Never held across an await.
@@ -171,6 +188,14 @@ impl WorkState {
         self.inner.lock().unwrap_or_else(|p| p.into_inner())
     }
 
+    /// The run's activation ended. Whether it was asked to stop.
+    fn forget_stop(&self, run: RunId) -> bool {
+        let mut inner = self.lock();
+        inner.cut.remove(&run);
+        inner.requests.remove(&run);
+        inner.stops.remove(&run)
+    }
+
     /// Record held work. True the first time it is held for this reason.
     pub(crate) fn note_held(&self, held: crate::safety::HeldWork) -> bool {
         let mut inner = self.lock();
@@ -180,6 +205,19 @@ impl WorkState {
                 inner.held.insert(held.task_id, held);
                 true
             }
+        }
+    }
+
+    /// Drop everything noted about people and tasks that no longer exist.
+    pub(crate) fn forget(&self, employees: &[EmployeeId], tasks: &[TaskId]) {
+        let mut inner = self.lock();
+        for t in tasks {
+            inner.held.remove(t);
+            inner.errors.remove(t);
+        }
+        for e in employees {
+            inner.last_ended.remove(e);
+            inner.timer_wakes.remove(e);
         }
     }
 
@@ -245,9 +283,16 @@ impl RunControl for StopSwitch {
             .then(|| STOPPED_BY_OWNER.to_string())
     }
 
-    /// The same token the run's tool calls get.
-    fn cut_off(&self, run: &Run) -> Option<aai_tools::CancellationToken> {
-        Some(self.cancellation.run_token(run.id))
+    /// Not the token of the run's tool calls: quitting cancels those, but
+    /// waits for the answer of the model.
+    fn cut_off(&self, run: &Run) -> Option<CancellationToken> {
+        let token = self.cancellation.app_token();
+        let mut inner = self.state.lock();
+        if inner.cut.contains(&run.id) {
+            token.cancel();
+        }
+        inner.requests.insert(run.id, token.clone());
+        Some(token)
     }
 }
 
@@ -391,6 +436,7 @@ impl AppCore {
         let _not_updating = self.work.program_updates.read().await;
         let _not_compacting = self.work.starts.read().await;
         self.ensure_running()?;
+        self.refuse_if_handed_over(task_id).await?;
         let task = self.tasks.get_task(task_id).await?;
         self.ensure_company_running(task.company).await?;
         if task.status.is_terminal() {
@@ -482,9 +528,11 @@ impl AppCore {
         };
         let mut assignee = ended.as_ref().ok().map(|o| o.run.employee_id);
         let stop_requested = match &ended {
-            Ok(outcome) => self.work.lock().stops.remove(&outcome.run.id),
+            Ok(outcome) => self.work.forget_stop(outcome.run.id),
             Err(_) => false,
         };
+        // The chat does not call a reply ended while its messages are not settled.
+        let settling = self.chat_settling(task_id);
         match ended {
             Ok(outcome) => {
                 if outcome.run.status == AgentStatus::WaitingForResources {
@@ -538,10 +586,10 @@ impl AppCore {
                     .flatten()
                     .map(|r| r.id);
                 {
-                    let mut inner = self.work.lock();
                     if let Some(run) = open {
-                        inner.stops.remove(&run);
+                        self.work.forget_stop(run);
                     }
+                    let mut inner = self.work.lock();
                     inner.errors.insert(task_id, error);
                 }
                 // The worker stays registered until its error is recorded, so
@@ -558,7 +606,7 @@ impl AppCore {
             }
         }
         self.overlap_work_ended(task_id, release_leases).await;
-        self.chat_work_ended(task_id, assignee).await;
+        self.chat_work_ended(task_id, assignee, settling).await;
     }
 
     /// Continue a run held for approval once its held call has been decided.
@@ -649,6 +697,16 @@ impl AppCore {
     /// Ask a run that is executing to stop. Its model request or tool call in
     /// flight is cut off; the task then waits and can be started again later.
     pub async fn stop_run(&self, run_id: RunId) -> CoreResult<()> {
+        self.ask_run_to_stop(run_id, true).await
+    }
+
+    /// Ask a run that is executing to stop after its step: a tool call is
+    /// cancelled, but the answer the model is giving is waited for.
+    pub(crate) async fn stop_run_after_step(&self, run_id: RunId) -> CoreResult<()> {
+        self.ask_run_to_stop(run_id, false).await
+    }
+
+    async fn ask_run_to_stop(&self, run_id: RunId, cut_request: bool) -> CoreResult<()> {
         let run = self.engine.store().get(run_id).await?;
         let Some(task) = run.task_id else {
             return Err(CoreError::Conflict(
@@ -659,8 +717,7 @@ impl AppCore {
         match inner.running.get_mut(&task) {
             Some(work) => {
                 work.stop_requested = true;
-                inner.stops.insert(run_id);
-                // A model request or tool call running now is cut off.
+                inner.stop(run_id, cut_request);
                 self.cancellation.cancel_run(run_id);
                 Ok(())
             }
@@ -686,7 +743,7 @@ impl AppCore {
                 let mut inner = self.work.lock();
                 if let Some(work) = inner.running.get_mut(&task_id) {
                     work.stop_requested = true;
-                    inner.stops.insert(run.id);
+                    inner.stop(run.id, true);
                     self.cancellation.cancel_run(run.id);
                 }
             }

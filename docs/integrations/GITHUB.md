@@ -65,6 +65,11 @@ Note: `aai_git::ProviderKind` (git hosts) is a different type from
   removed with the account. Tools connected earlier with a key of their own keep
   it until the owner chooses "Use the connected account". Connecting gives no
   employee access: tools are still checked, allowed and granted one by one.
+- From "connect GitHub" to the first pull request: the command
+  `pull_request_guide` ([guide.rs](../../crates/aai-app/src/repos/guide.rs))
+  reads the state of eight steps from git, the account, the repository, its
+  settings, the employees and the tasks. It stores nothing and changes nothing;
+  the page `/repositories/guide` calls the commands that existed before.
 - What the tools reach on the connected account: the token opens every
   repository it was given, for all companies. So every call is checked outside
   the model ([github_gate.rs](../../crates/aai-app/src/extensions/apps/github_gate.rs)):

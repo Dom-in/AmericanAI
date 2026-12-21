@@ -5,6 +5,7 @@
 //! nothing here contacts GitHub.
 
 use aai_app::AppCore;
+use aai_app::company_delete::CompanyDeletion;
 use aai_app::repos::sync::{RemoteMode, SettingsPatch};
 use aai_app::repos::{ConnectRepositoryInput, PullRequestView};
 use aai_core::CoreError;
@@ -14,6 +15,7 @@ use aai_extagent::{
     PromptDelivery, RunStyle,
 };
 use aai_gateway::{NewAccount, ProviderKind};
+use aai_git::PrMode;
 use aai_git::pr::ProposalState;
 use aai_git::service::NewGitAccount;
 use aai_org::{CompanyPatch, NewCompany, NewEmployee, RoleKind};
@@ -609,6 +611,63 @@ async fn only_a_person_gives_the_standing_permission_and_can_take_it_back() {
     w.agent_will(json!({"files": {"hello.txt": "one\n"}, "say": "Hello."}));
     let id = w.task("Say hello").await;
     assert_eq!(w.prepared(id).await.proposal.state, ProposalState::Ready);
+    assert!(w.pulls().is_empty());
+}
+
+/// Whether pull requests open by themselves: the choice, and what the
+/// engine's own employees go by.
+async fn opens_itself(w: &World) -> (bool, bool) {
+    let id = w.repo.parse().unwrap();
+    let mode = w.core.git.get_repository(id).await.unwrap().pr_mode;
+    let choices = w.core.repo_finish_choices(&w.owner).await.unwrap();
+    (choices[0].opens_itself, mode != PrMode::Manual)
+}
+
+#[tokio::test]
+async fn another_company_does_not_take_over_the_standing_permission() {
+    let w = world(true).await;
+    let id = w.repo.parse().unwrap();
+    let new = NewCompany::named("Globex");
+    let globex = w.core.org.create_company(new).await.unwrap().id;
+    // Kept while it stays where it is.
+    let same = w.core.repository_assign(&w.owner, id, w.company, None);
+    same.await.unwrap();
+    assert_eq!(opens_itself(&w).await, (true, true));
+
+    let moved = w.core.repository_assign(&w.owner, id, globex, None);
+    let moved = moved.await.unwrap();
+    assert_eq!(moved.repository.company_id, Some(globex));
+    assert_eq!(moved.repository.pr_mode, PrMode::Manual);
+    assert_eq!(opens_itself(&w).await, (false, false));
+    // The owner can choose it again for the new company.
+    let again = w.core.repo_set_finish_choice(&w.owner, &w.repo, true).await;
+    assert!(again.unwrap().opens_itself);
+    assert_eq!(opens_itself(&w).await, (true, true));
+}
+
+#[tokio::test]
+async fn a_deleted_companys_permission_and_prepared_pull_requests_go_with_it() {
+    let w = world(false).await;
+    w.agent_will(json!({"files": {"hello.txt": "one\n"}, "say": "Hello."}));
+    let task = w.task("Say hello").await;
+    assert_eq!(w.prepared(task).await.proposal.state, ProposalState::Ready);
+    let on = w.core.repo_set_finish_choice(&w.owner, &w.repo, true).await;
+    assert!(on.unwrap().opens_itself);
+
+    let done = w.core.company_delete(&w.owner, w.company, "Studio").await;
+    let done = done.unwrap();
+    assert!(matches!(done, CompanyDeletion::Deleted { .. }), "{done:?}");
+    assert_eq!(opens_itself(&w).await, (false, false));
+    let left = w.core.repo_pull_requests(&w.repo).await.unwrap();
+    assert!(left.is_empty(), "{left:?}");
+
+    // The next company it is given to starts without the permission.
+    let new = NewCompany::named("Globex");
+    let globex = w.core.org.create_company(new).await.unwrap().id;
+    let id = w.repo.parse().unwrap();
+    let given = w.core.repository_assign(&w.owner, id, globex, None).await;
+    assert_eq!(given.unwrap().repository.company_id, Some(globex));
+    assert_eq!(opens_itself(&w).await, (false, false));
     assert!(w.pulls().is_empty());
 }
 

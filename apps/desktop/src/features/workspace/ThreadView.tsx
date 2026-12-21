@@ -13,7 +13,6 @@ import { useConversationThread, useEmergencyStop, useModels } from "@/lib/querie
 import { toast } from "@/lib/toast";
 import { clearTurnStartFailure, startTurn, stopTurn, useActiveTurn, useTurnStartFailure } from "@/lib/turns";
 import { RichReply } from "@/features/chat/rich/RichReply";
-import { MessageView } from "./MessageView";
 import { ModelPicker } from "./ModelPicker";
 import { rich } from "@/components/RichText";
 import { ChatGptPlanNote } from "@/features/chatgpt-sign-in";
@@ -22,7 +21,9 @@ import { attachmentsApi } from "@/lib/api-attachments";
 import type { DraftFile } from "@/lib/attachments";
 import { useVoiceSettings } from "@/features/voice/data";
 import { dropKeptWords, joinWords, keepWords, keptWords } from "@/features/voice/talk";
+import { useSpeakLive, useSpeakNew } from "@/features/voice/useSpeech";
 import { useTalk } from "@/features/voice/useTalk";
+import { MessageView, messageText } from "./MessageView";
 import { Composer } from "./Composer";
 import { shownBody } from "@/features/chat/people";
 
@@ -45,6 +46,14 @@ export function ThreadView({ conversationId }: { conversationId: string }) {
 
   const conversation = thread.data?.conversation;
   const messages = thread.data?.messages ?? [];
+  useSpeakLive(conversationId, turn?.text ?? null);
+  useSpeakNew(
+    conversationId,
+    useMemo(
+      () => (thread.data?.messages ?? []).filter((m) => m.role === "assistant").map((m) => ({ id: m.id, at: m.created_at, text: m.error || m.reply?.cancelled ? null : shownBody(messageText(m), false) })),
+      [thread.data],
+    ),
+  );
   const allModels = useMemo(() => models.data ?? [], [models.data]);
   const stored = findModel(allModels, conversation?.account_id ?? null, conversation?.model_id ?? null);
   const selected = stored && isSelectable(stored) ? stored : undefined;

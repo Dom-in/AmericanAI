@@ -15,6 +15,7 @@ import type { Outgoing } from "./data";
 import { shownBody } from "./people";
 import { RichReply } from "./rich/RichReply";
 import { taskOf, type QuestionState } from "./work";
+import { SpeakButton } from "@/features/voice/SpeakButton";
 import { BackendReason } from "@/components/BackendReason";
 import { failText } from "@/components/LoadProblem";
 import { RefusalStep } from "@/components/Refusal";
@@ -124,6 +125,7 @@ export const MessageBubble = memo(function MessageBubble({ message: m, name, fir
       </div>
       <div className="bubble-side">
         <IconButton icon={Copy} size={13} label={t("chat.copyMessage")} onClick={() => void copyText(shownBody(m.body, mine), t("chat.messageCopied"))} />
+        {!mine && <SpeakButton id={m.id} text={shownBody(m.body, mine)} />}
         {onQuote && <MessageTools message={m} employeeId={employeeId} onQuote={onQuote} />}
         {reply?.usage && <IconButton icon={Info} size={13} label={t("chat.answerDetails")} aria-expanded={facts} aria-controls={facts ? factsId : undefined} onClick={() => setFacts((f) => !f)} />}
       </div>

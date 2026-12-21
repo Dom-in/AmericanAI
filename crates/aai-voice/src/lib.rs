@@ -1,4 +1,4 @@
-//! Talking to the app.
+//! Talking to the app, and the app talking back.
 //!
 //! Speech is turned into text on this computer: the microphone's sound is
 //! kept in memory, handed to a worker process, and forgotten. It is never
@@ -12,14 +12,24 @@
 //!   ends that process and not the app.
 //! - [`audio`]: the microphone, open only between start and finish.
 //! - [`service`]: the one object the app uses.
+//!
+//! Answers are read out by a voice on this computer ([`speaker`]). Before
+//! that, [`spoken`] turns signs and numbers into words.
+//! - [`mouth`]: the voices: natural ones (downloaded) and those of Windows.
+//! - [`language`]: which language a text is in.
 
 pub mod audio;
+pub mod language;
+pub mod mouth;
 pub mod packs;
 pub mod service;
+pub mod speaker;
+pub mod spoken;
 pub mod store;
 pub mod worker;
 
 pub use service::{Heard, ListenId, Listened, VoiceEvent, VoiceService, VoiceStatus};
+pub use speaker::{SpeakId, SpeakState, SpeakWith};
 
 /// Why something about voice did not work. The screens have words for each.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, thiserror::Error)]
@@ -43,4 +53,18 @@ pub enum VoiceProblem {
     Stopped,
     #[error("the speech program did not work")]
     EngineFailed,
+    #[error("no loudspeaker or headphones were found")]
+    NoLoudspeaker,
+    #[error("there is no voice for this language")]
+    NoVoiceForLanguage,
+}
+
+fn failed(e: String) -> VoiceProblem {
+    tracing::warn!(error = %e, "the speech program did not work");
+    VoiceProblem::EngineFailed
+}
+
+/// A panic elsewhere does not make voice unusable.
+fn lock<T>(m: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }

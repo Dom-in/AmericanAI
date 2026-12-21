@@ -32,10 +32,10 @@ use aai_gateway::ToolSpec;
 use aai_runtime::{ApprovalResolution, Run, ToolEffect, ToolExecutor, ToolOutput};
 use aai_tasks::overlap::Lease;
 use aai_tools::Workspace;
+use aai_workforce::CompanyFolders;
 use async_trait::async_trait;
 use serde_json::json;
 use std::collections::BTreeMap;
-use std::path::PathBuf;
 use std::sync::Arc;
 
 /// What the lease check needs from the application. Built before the
@@ -74,7 +74,7 @@ impl LeaseContext {
 pub struct LeaseTools {
     inner: Arc<dyn ToolExecutor>,
     guard: UndoGuard,
-    workspaces: PathBuf,
+    folders: CompanyFolders,
     registry: Arc<aai_tools::ToolRegistry>,
     ctx: LeaseContext,
 }
@@ -83,14 +83,14 @@ impl LeaseTools {
     pub fn new(
         inner: Arc<dyn ToolExecutor>,
         guard: UndoGuard,
-        workspaces: PathBuf,
+        folders: CompanyFolders,
         registry: Arc<aai_tools::ToolRegistry>,
         ctx: LeaseContext,
     ) -> Self {
         Self {
             inner,
             guard,
-            workspaces,
+            folders,
             registry,
             ctx,
         }
@@ -175,7 +175,7 @@ impl ToolExecutor for LeaseTools {
             (Some(_), None) => Vec::new(),
             (None, _) if !self.guard.guards(tool) => Vec::new(),
             (None, _) => {
-                let root = aai_workforce::company_workspace(&self.workspaces, Some(company));
+                let root = self.folders.of(Some(company));
                 // Anything that does not resolve is refused by the layers underneath.
                 match Workspace::new(&root) {
                     Ok(ws) => self

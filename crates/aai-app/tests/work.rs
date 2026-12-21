@@ -389,7 +389,7 @@ async fn an_employee_cannot_decide_on_a_held_action() {
             .approve_tool_call(&actor, id, Some("approving my own request".into()))
             .await;
         assert!(
-            matches!(&approved, Err(e) if e.is_refused_for(aai_core::RefusalCode::EmergencyStop)),
+            matches!(approved, Err(CoreError::PermissionDenied(_))),
             "{approved:?}"
         );
         let rejected = w.core.reject_tool_call(&actor, id, None).await;
@@ -506,7 +506,8 @@ async fn emergency_stop_is_one_switch_for_chat_work_runs_and_tools() {
     let ada = w.employee("Ada", &["fs.read", "fs.write"]).await;
     let task = w.task("Write notes", ada, &[]).await;
 
-    // Engaged while a run is in flight: the model's next tool call never executes.
+    // Engaged while the model is asked for the first time: that request is
+    // cut off, so its answer, a tool call, never executes.
     let (acc, _) = (w.core.gateway.accounts().await.unwrap().remove(0), ());
     let scripted = MockProvider::new(&["m"]);
     scripted
@@ -516,13 +517,19 @@ async fn emergency_stop_is_one_switch_for_chat_work_runs_and_tools() {
         ))
         .push(MockStep::Text("Done.".into()));
     let core = w.core.clone();
+    let first = Arc::new(std::sync::atomic::AtomicBool::new(true));
     let slow = Slow {
         inner: scripted,
         delay: Duration::ZERO,
         calls: Arc::default(),
         on_call: Some(Arc::new(move || {
             let core = core.clone();
-            Box::pin(async move { core.set_emergency_stop(true).await.unwrap() })
+            let engage = first.swap(false, Ordering::SeqCst);
+            Box::pin(async move {
+                if engage {
+                    core.set_emergency_stop(true).await.unwrap();
+                }
+            })
         })),
     };
     w.core.gateway.install_provider(acc.id, Arc::new(slow));
@@ -572,7 +579,7 @@ async fn emergency_stop_is_one_switch_for_chat_work_runs_and_tools() {
         .await;
     assert_eq!(denied.status, ToolStatus::Denied, "{denied:?}");
 
-    // Released: the same run continues and the tool call now executes.
+    // Released: the same run asks again and the tool call now executes.
     w.core.set_emergency_stop(false).await.unwrap();
     w.core.start_task_work(task).await.unwrap();
     w.idle().await;

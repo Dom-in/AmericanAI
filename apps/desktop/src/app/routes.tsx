@@ -95,6 +95,7 @@ export const LIVE_ROUTES: readonly { path: string; element: ReactElement }[] = [
   { path: "/permissions", element: lazyPage(() => import("@/features/permissions/PermissionsPage"), (m) => m.PermissionsPage) },
   { path: "/checkup", element: lazyPage(() => import("@/features/checkup/CheckupPage"), (m) => m.CheckupPage) },
   { path: "/repositories", element: lazyPage(() => import("@/features/repositories/RepositoriesPage"), (m) => m.RepositoriesPage) },
+  { path: "/repositories/guide", element: lazyPage(() => import("@/features/pull-request-guide/PullRequestGuidePage"), (m) => m.PullRequestGuidePage) },
   { path: "/development", element: lazyPage(() => import("@/features/development/DevelopmentPage"), (m) => m.DevelopmentPage) },
   { path: "/development/:workspaceId", element: lazyPage(() => import("@/features/development/WorkspaceDetailPage"), (m) => m.WorkspaceDetailPage) },
 ];

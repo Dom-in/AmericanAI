@@ -22,6 +22,7 @@ pub mod bridge;
 pub mod chat;
 pub mod checkup;
 pub mod cli_chat;
+pub mod company_delete;
 mod company_scope;
 mod company_writes;
 pub mod context_meter;
@@ -219,8 +220,8 @@ pub struct AppCore {
     /// The last verification of the audit trail (see `audit`).
     integrity: Arc<std::sync::Mutex<Option<audit::AuditIntegrity>>>,
     staff: OrgStaff,
-    /// Each company works in its own folder under this directory.
-    workspaces: PathBuf,
+    /// Each company works in its own folder.
+    folders: aai_workforce::CompanyFolders,
     /// The one emergency-stop flag: chat turns, new task work, runs in flight
     /// and tool execution all read this same value.
     emergency_stop: Arc<AtomicBool>,
@@ -506,6 +507,8 @@ impl AppCore {
         let live_tests = test_runs::LiveTests::default();
         // One Git for the whole app: an update of Git in the app is seen everywhere.
         let git_cli = GitCli::new();
+        // A folder of the owner's that one company works in (`bridge::work`).
+        let folders = bridge::company_folders(&db, &workspaces, &undo).await?;
         let mut registry = ToolRegistry::new(db.pool().clone())
             .with_events(bus.clone())
             .with_vault(vault.clone())
@@ -689,6 +692,7 @@ impl AppCore {
                 workspaces.clone(),
                 emergency_stop.clone(),
             )
+            .with_folders(folders.clone())
             .with_cancellation(cancellation.clone())
             .with_offer_filter(Arc::new(mcp_tools.clone()))
             .with_offer_filter(Arc::new(ext_agents::HidePermissionTool))
@@ -753,10 +757,10 @@ impl AppCore {
                     Arc::new(undo_hooks::UndoTools::new(
                         run_tools.clone(),
                         undo_hooks::UndoGuard::new(undo.clone(), tools.clone()),
-                        workspaces.clone(),
+                        folders.clone(),
                     )),
                     undo_hooks::UndoGuard::new(undo.clone(), tools.clone()),
-                    workspaces.clone(),
+                    folders.clone(),
                     tools.clone(),
                     overlap_tools::LeaseContext {
                         db: db.clone(),
@@ -984,7 +988,7 @@ impl AppCore {
             planner,
             integrity: Arc::default(),
             staff,
-            workspaces,
+            folders,
             emergency_stop,
             stop: Arc::default(),
             cancellation,
@@ -1078,7 +1082,7 @@ impl AppCore {
 
     /// Where company workspaces live.
     pub fn workspaces_dir(&self) -> &Path {
-        &self.workspaces
+        self.folders.workspaces()
     }
 
     /// Single writer of the durable event log: everything published on the bus is persisted.

@@ -64,7 +64,7 @@ export default {
   "area.mcp.label": "Externa verktyg (MCP)",
   "area.mcp.description": "Verktygsservrar från tredje part: lägg till, godkänn varje steg och bestäm om AI-medarbetare får använda dem.",
   "area.bridge.label": "Bridge-nätverk",
-  "area.bridge.description": "Länka en annan av dina datorer så att dina företag kan använda AI-modellerna som körs på den.",
+  "area.bridge.description": "Länka en annan av dina datorer så att dina företag kan använda AI-modellerna som körs på den eller ge den uppgifter.",
   "area.repositories.label": "Kodförråd",
   "area.repositories.description": "Anslut kodförråd så att medarbetare kan läsa kod, arbeta i grenar och föreslå ändringar för granskning.",
   "area.development.label": "Utveckling",

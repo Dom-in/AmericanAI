@@ -19,7 +19,7 @@
 //! * `authorisation`: recording and withdrawing the owner's analysis
 //!   authorisation for a task.
 
-mod analysis_files;
+pub(crate) mod analysis_files;
 mod ask_once;
 mod authorisation;
 mod describe;

@@ -190,7 +190,7 @@ export const NAV_AREAS: readonly NavArea[] = [
   { id: "mcp", path: "/mcp", label: "Outside tools (MCP)", icon: Plug, hub: "resources", status: "live", phase: 5,
     description: "Third-party tool servers: add, approve each step, and decide whether AI employees may use them.", keywords: "mcp model context protocol tools servers plugins" },
   { id: "bridge", path: "/bridge", label: "Bridge Network", icon: Waypoints, hub: "resources", status: "live", phase: 6,
-    description: "Link another PC of yours so your companies can use the AI models running on it.", keywords: "devices remote pair another computer pc share local models lan home network" },
+    description: "Link another PC of yours so your companies can use the AI models running on it or give it tasks.", keywords: "devices remote pair another computer pc share local models lan home network" },
 
   { id: "repositories", path: "/repositories", label: "Repositories", icon: GitBranch, hub: "work", status: "live", phase: 4, needs: "code",
     description: "Connect source repositories so employees can read code, work on branches and propose changes for review.", keywords: "git source code" },

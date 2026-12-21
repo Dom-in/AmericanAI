@@ -1,15 +1,16 @@
 import { GuideLink } from "@/features/onboarding/GuideEntry";
-import { Building2, FileUp, Plus, UserCog } from "lucide-react";
+import { Building2, FileUp, Plus, Trash2, UserCog } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { Avatar } from "@/components/work";
-import { Button, EmptyState, ErrorState, Page, Skeleton, cx } from "@/components/ui";
+import { Button, EmptyState, ErrorState, IconButton, Page, Skeleton, cx } from "@/components/ui";
 import type { Company } from "@/lib/api";
 import { useCurrentCompany } from "@/lib/company";
 import { useBriefing } from "@/lib/queries";
 import { t as tt } from "@/lib/i18n";
 import { CompanyOverviewPanel } from "./CompanyOverviewPanel";
 import { CreateCompanyDialog } from "./CreateCompanyDialog";
+import { DeleteCompanyDialog } from "./DeleteCompanyDialog";
 import { EditCompanyDialog } from "./EditCompanyDialog";
 import { ImportSetupDialog } from "./ImportSetupDialog";
 import "./companies.css";
@@ -22,6 +23,7 @@ export function CompaniesPage() {
   const [params, setParams] = useSearchParams();
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<Company | null>(null);
+  const [deleting, setDeleting] = useState<Company | null>(null);
   const [atLimits, setAtLimits] = useState(false);
   const [importing, setImporting] = useState(false);
   const navigate = useNavigate();
@@ -80,7 +82,7 @@ export function CompaniesPage() {
             {list.map((c) => {
               const brief = briefOf(c.id);
               return (
-                <li key={c.id}>
+                <li key={c.id} className="company-row">
                   <button type="button" className={cx("company-card", company?.id === c.id && "is-selected")} aria-current={company?.id === c.id ? "true" : undefined} onClick={() => select(c.id)}>
                     <Avatar id={c.id} name={c.name} square />
                     <span className="company-card-text">
@@ -88,6 +90,7 @@ export function CompaniesPage() {
                       <small className="truncate">{brief ? `${tt("org.nEmployees", { count: brief.headcount })} · ${tt("companies.nOpenTasks", { count: brief.open_tasks })}` : "…"}</small>
                     </span>
                   </button>
+                  <IconButton icon={Trash2} label={tt("companyDelete.openOf", { name: c.name })} onClick={() => setDeleting(c)} />
                 </li>
               );
             })}
@@ -95,7 +98,7 @@ export function CompaniesPage() {
           {company && <CompanyOverviewPanel key={company.id} company={company} onEdit={() => {
             setAtLimits(false);
             setEditing(company);
-          }} />}
+          }} onDelete={() => setDeleting(company)} />}
         </div>
       )}
 
@@ -121,6 +124,7 @@ export function CompaniesPage() {
         />
       )}
       {editing && <EditCompanyDialog company={editing} atLimits={atLimits} onClose={() => setEditing(null)} />}
+      {deleting && <DeleteCompanyDialog company={deleting} onClose={() => setDeleting(null)} />}
       {importing && (
         <ImportSetupDialog
           onClose={() => setImporting(false)}

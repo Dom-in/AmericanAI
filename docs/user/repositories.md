@@ -6,10 +6,69 @@ A repository is a project's code, kept on GitHub. When you connect one, your
 employees can read the code, make changes on their own branches, and propose
 those changes to you.
 
+GitHub is optional. Employees chat and work on tasks without it, and an agent
+app such as Claude Code can work
+[without a repository](#working-without-a-repository).
+
+## Step by step to your first pull request
+
+One page leads from connecting GitHub to the first change made by an employee.
+Nothing sends you there by itself. You find the link **Step by step to your
+first pull request**
+
+- on GitHub's page in **Marketplace > Apps**,
+- on the **Repositories** page,
+- on a task that works without a repository.
+
+The page has eight steps:
+
+1. Install Git, the program that copies code and keeps its versions.
+2. Connect GitHub, with the rights that are needed.
+3. Choose a repository and download it.
+4. Choose the company that works on it.
+5. Choose who may work on it.
+6. Decide how finished work comes back.
+7. Give the first task.
+8. Open the pull request.
+
+What is already done is ticked. The next step is open, with one button that
+does it. The app looks at the real state each time, so a step opens again if
+you undo it later, for example if you delete the folder. You can leave at any
+point and come back. At the end you see the real pull request with a link to
+it, and you can start again for a second repository.
+
+Each permission has a button of its own, and the page says what you allow
+before you press it. Pull requests are only prepared until you choose
+something else.
+
+The words on that page:
+
+| Word | What it means |
+|---|---|
+| Repository | The folder on GitHub that holds a project's code and every earlier version of it. |
+| Branch | A separate copy of the code to work in, so that nothing changes for others until you agree. |
+| Pull request | A proposal on GitHub: here is a change, look at it and take it over if you like it. |
+| Project | A group of tasks in your company with one goal; it can have a repository of its own. |
+| Keep up to date | The app regularly fetches what others changed on GitHub, so that employees start from the newest code. |
+
+## Connect GitHub
+
+GitHub is one app in the Marketplace. Open **Marketplace > Apps > GitHub** and
+choose **Connect GitHub**. The app opens GitHub's own page for a token (a key
+made for this app) with the needed rights filled in, and checks each right
+after you paste it. You choose on GitHub which repositories the token reaches.
+
+The same page shows what GitHub adds, lets you choose which employees may use
+GitHub's own tools, and is where you disconnect. With the connected account those
+tools only reach repositories of the employee's own company. Before disconnecting, the app
+lists what stops. Folders on your computer stay.
+
+**Repositories** appears in the navigation once GitHub is connected.
+
 ## Connect a repository
 
 1. Open **Repositories** and choose **Connect a repository**.
-2. Pick your GitHub account. If there is none yet, **Connect GitHub** first.
+2. Pick your GitHub account.
 3. Type the repository as `owner/name`, or paste its web address.
 4. If you have several companies, choose which one works on it. Only that
    company's employees see and change the repository. If only one of its
@@ -21,6 +80,21 @@ those changes to you.
 Then, in the list, tick **Employees may work here**. Employees only push to
 repositories you tick. Untick it and "Keep up to date" turns off with it. The
 short line under the tick says what happens with finished work.
+
+## Who may work on the code
+
+An employee changes code in a repository when all of this is true:
+
+- They belong to the company the repository belongs to.
+- **Employees may work here** is ticked for the repository.
+- They may change files and use Git. You choose this when you hire them, and
+  see it again under **Permissions**.
+- They have an AI. If they work through an agent app such as Claude Code, the
+  app is installed and signed in, you allow them to use it, and you have said
+  that you trust the repository.
+
+If something is missing, the step **Choose who may work on it** names it for
+each employee.
 
 ## Pull requests: how finished work comes back
 
@@ -48,6 +122,9 @@ change: for these two steps they no longer ask. It never covers merging, or
 pushing to the work branch or to a protected branch. An employee cannot turn
 it on. Work that an automation started is never sent by itself. What an
 outside agent made then waits as a prepared pull request on the task.
+
+The permission ends when the repository goes to another company or its company
+is deleted; pull requests are then only prepared until you choose again.
 
 For employees who work through an outside agent such as Claude Code or Codex:
 

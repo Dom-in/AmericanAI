@@ -22,6 +22,7 @@ mod events;
 pub(crate) mod finish;
 mod github_account;
 mod guard;
+mod guide;
 mod pr_comments;
 mod proposals;
 pub(crate) mod publish_grants;
@@ -37,6 +38,10 @@ pub use connect::{ConnectRepositoryInput, ConnectedRepository};
 pub use events::{ci_failed_event, pr_opened_signal};
 pub use finish::RepoFinishChoice;
 pub use github_account::{GithubConnection, GithubPage, GithubRefusal};
+pub use guide::{
+    GuideBlocker, GuideEmployee, GuideFor, GuidePrState, GuideProblem, GuidePullRequest,
+    GuideRepository, GuideStep, GuideStepId, GuideTask, PullRequestGuide,
+};
 pub use proposals::PullRequestView;
 pub use template::{TemplateExtrasReport, defaults_for_repository, settings_patch};
 

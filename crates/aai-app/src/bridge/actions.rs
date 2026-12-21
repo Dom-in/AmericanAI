@@ -74,6 +74,10 @@ pub enum BridgePermission {
     Models,
     /// Reports of name, processor, memory and disk use.
     Reports,
+    /// Another computer: it may be given tasks of the companies here. A main
+    /// computer is allowed it by [`AppCore::bridge_work_allow`] only, which
+    /// says where and with what; here it can be taken away.
+    Tasks,
 }
 
 impl BridgePermission {
@@ -81,12 +85,13 @@ impl BridgePermission {
         match self {
             Self::Models => grants.serve_inference = allowed,
             Self::Reports => grants.report_resources = allowed,
+            Self::Tasks => grants.run_tasks = allowed,
         }
     }
 }
 
 impl AppCore {
-    async fn may_pair(
+    pub(super) async fn may_pair(
         &self,
         actor: &Actor,
         device: Option<DeviceId>,
@@ -100,7 +105,7 @@ impl AppCore {
 
     /// Closing something needs the same right as removing a computer, and
     /// never the password again: that must not stand in the way.
-    async fn may_close(
+    pub(super) async fn may_close(
         &self,
         actor: &Actor,
         device: Option<DeviceId>,
@@ -112,7 +117,7 @@ impl AppCore {
         Ok(())
     }
 
-    fn not_during_stop(&self) -> CoreResult<()> {
+    pub(super) fn not_during_stop(&self) -> CoreResult<()> {
         if self.is_stopped() {
             return Err(crate::stop_refusal(
                 "the emergency stop is on; release it before linking computers",
@@ -121,7 +126,7 @@ impl AppCore {
         Ok(())
     }
 
-    async fn bridge_peer(&self, id: DeviceId) -> CoreResult<PeerRecord> {
+    pub(super) async fn bridge_peer(&self, id: DeviceId) -> CoreResult<PeerRecord> {
         let peer = self.bridge_peers().get(id).await?;
         peer.filter(|p| p.status == PeerStatus::Active)
             .ok_or_else(|| CoreError::not_found("paired computer", id))
@@ -178,11 +183,19 @@ impl AppCore {
             // Not behind `change`: a pairing under way may hold it for a while.
             self.bridge.shut(false);
         }
-        let _change = self.bridge.change.lock().await;
-        let mut s = self.bridge_settings().await?;
-        s.on = on;
-        self.save_bridge_settings(&s).await?;
-        self.bridge_apply().await
+        {
+            let _change = self.bridge.change.lock().await;
+            let mut s = self.bridge_settings().await?;
+            s.on = on;
+            self.save_bridge_settings(&s).await?;
+            self.bridge_apply().await?;
+        }
+        // Only once "off" is saved: a task that cannot come back must not
+        // keep the Bridge on.
+        if !on && let Err(e) = self.take_back_left(true).await {
+            tracing::error!(error = %e, "tasks on linked computers could not be taken back");
+        }
+        Ok(())
     }
 
     /// Make the one code that links one computer to this one. An earlier,
@@ -334,6 +347,11 @@ impl AppCore {
         if !peer.is_trusted() {
             return Err(CoreError::Conflict(
                 "compare the numbers on both computers and confirm first".into(),
+            ));
+        }
+        if allowed && permission == BridgePermission::Tasks && peer.role == PeerRole::Hub {
+            return Err(CoreError::Invalid(
+                "choose the folder and the model for its tasks first".into(),
             ));
         }
         let what = json!({ "change": "permission", "name": peer.name,

@@ -91,8 +91,14 @@ fn check_picked(picked: &[PathBuf], max_bytes: u64) -> CoreResult<()> {
 /// Where the copies for `task` are on disk. The company's folder belongs to
 /// its employees too: when a link there leads somewhere else, this refuses.
 fn copies_folder(root: &Path, task: TaskId) -> std::io::Result<PathBuf> {
-    let found = Workspace::new(root).and_then(|w| w.resolve(&format!("analysis/{task}")));
-    Ok(found.map_err(std::io::Error::other)?.abs().to_path_buf())
+    let wanted = format!("analysis/{task}");
+    let found = Workspace::new(root)
+        .and_then(|w| w.resolve(&wanted))
+        .map_err(std::io::Error::other)?;
+    if found.rel() != wanted {
+        return Err(std::io::Error::other("the folder leads elsewhere"));
+    }
+    Ok(found.abs().to_path_buf())
 }
 
 /// Copy `from` to `to`, which must not be there yet.
@@ -131,24 +137,40 @@ fn copy_all(root: &Path, task: TaskId, copies: &[Copy]) -> std::io::Result<()> {
 }
 
 /// Delete the copies made for `task`, and nothing else that was listed.
-fn delete_copies(root: &Path, task: TaskId, files: &[String]) {
-    let folder = match copies_folder(root, task) {
-        Ok(folder) => folder,
-        Err(e) => {
-            tracing::warn!(error = %e, "the files copied for analysis were not deleted");
-            return;
+/// `false`: a copy could not be deleted.
+pub(crate) fn delete_copies(root: &Path, task: TaskId, files: &[String]) -> bool {
+    let folder = folder_of(task);
+    // An employee can write here: a folder that now leads elsewhere, perhaps
+    // to the originals, is left alone.
+    let real = match (root.canonicalize(), root.join(&folder).canonicalize()) {
+        (Ok(root), Ok(real)) if real == root.join("analysis").join(task.to_string()) => real,
+        (_, Err(e)) if e.kind() == std::io::ErrorKind::NotFound => return true,
+        (Err(e), _) | (_, Err(e)) => {
+            tracing::warn!(error = %e, "the folder of files copied for analysis could not be read");
+            return false;
+        }
+        _ => {
+            tracing::warn!(%task, "the folder of files copied for analysis leads elsewhere; nothing there was deleted");
+            return true;
         }
     };
-    let prefix = folder_of(task);
-    for name in files.iter().filter_map(|f| f.strip_prefix(&prefix)) {
-        if let Err(e) = std::fs::remove_file(folder.join(name))
+    let mut done = true;
+    // Copies lie directly in the folder.
+    for name in files
+        .iter()
+        .filter_map(|f| f.strip_prefix(&folder))
+        .filter(|n| !n.contains(['/', '\\']) && *n != "..")
+    {
+        if let Err(e) = std::fs::remove_file(real.join(name))
             && e.kind() != std::io::ErrorKind::NotFound
         {
             tracing::warn!(error = %e, "a file copied for analysis could not be deleted");
+            done = false;
         }
     }
     // Only when empty: an employee may have written next to them.
-    let _ = std::fs::remove_dir(folder);
+    let _ = std::fs::remove_dir(real);
+    done
 }
 
 impl AppCore {
@@ -255,7 +277,7 @@ impl AppCore {
                 rights_confirmed,
             )
             .await?;
-        let root = aai_workforce::company_workspace(self.workspaces_dir(), Some(company));
+        let root = self.folders.of(Some(company));
         let copied = tokio::task::spawn_blocking(move || copy_all(&root, task, &copies))
             .await
             .map_err(|e| CoreError::Internal(format!("copying stopped: {e}")))?;
@@ -305,7 +327,7 @@ impl AppCore {
             .revoke_analysis_authorisation(actor, company, task)
             .await?;
         if let Some(b) = before.filter(|_| revoked) {
-            let root = aai_workforce::company_workspace(self.workspaces_dir(), Some(company));
+            let root = self.folders.of(Some(company));
             tokio::task::spawn_blocking(move || delete_copies(&root, task, &b.files))
                 .await
                 .map_err(|e| CoreError::Internal(format!("deleting stopped: {e}")))?;
@@ -449,5 +471,46 @@ mod tests {
         let made: Vec<_> = copies.iter().map(|c| c.rel.clone()).collect();
         delete_copies(&root, task, &made);
         assert!(!folder.exists());
+    }
+
+    #[test]
+    fn only_the_copies_are_deleted() {
+        let dir = tempfile::tempdir().unwrap();
+        let (root, task) = (dir.path(), TaskId::new());
+        let folder = root.join(folder_of(task));
+        assert!(delete_copies(root, task, &[]), "no folder: nothing to do");
+        std::fs::create_dir_all(&folder).unwrap();
+        for f in ["save.dat", "notes.txt"] {
+            std::fs::write(folder.join(f), "x").unwrap();
+        }
+        std::fs::write(root.join("own.dat"), "x").unwrap();
+        let listed = [
+            format!("analysis/{task}/save.dat"),
+            format!("analysis/{task}/../../own.dat"),
+            "own.dat".to_string(),
+        ];
+        assert!(delete_copies(root, task, &listed));
+        assert!(!folder.join("save.dat").exists());
+        assert!(folder.join("notes.txt").exists() && root.join("own.dat").exists());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_folder_that_leads_to_the_originals_is_left_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        let (root, task) = (dir.path().join("ws"), TaskId::new());
+        let originals = dir.path().join("originals");
+        std::fs::create_dir_all(root.join("analysis")).unwrap();
+        std::fs::create_dir_all(&originals).unwrap();
+        std::fs::write(originals.join("save.dat"), "x").unwrap();
+        let made = std::process::Command::new("cmd")
+            .args(["/C", "mklink", "/J"])
+            .arg(root.join("analysis").join(task.to_string()))
+            .arg(&originals)
+            .status()
+            .unwrap();
+        assert!(made.success());
+        delete_copies(&root, task, &[format!("analysis/{task}/save.dat")]);
+        assert!(originals.join("save.dat").exists());
     }
 }

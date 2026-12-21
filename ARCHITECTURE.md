@@ -68,7 +68,7 @@ commands answer "not connected yet"), **Built, not wired** (has tests;
 | `aai-ownerlink` | Domain (*new*) | Optional Telegram owner channel: notices, allow-once or deny, emergency stop | Built, not wired | [WIRING.md](crates/aai-ownerlink/WIRING.md) |
 | `aai-presence` | Domain (*new*) | Discord Rich Presence with privacy settings | Built, not wired | [WIRING.md](crates/aai-presence/WIRING.md) |
 | `aai-context` | Domain (*new*) | Token saving: output truncation, history compaction, schema trimming, cache plans (pure functions) | Built, not wired | [WIRING.md](crates/aai-context/WIRING.md) |
-| `aai-voice` | Domain (*new*) | The microphone, speech to text on this computer in a worker process, checked model downloads | In the app | [lib.rs](crates/aai-voice/src/lib.rs) |
+| `aai-voice` | Domain (*new*) | The microphone and loudspeaker, speech to text and text to speech on this computer in a worker process, checked model downloads | In the app | [lib.rs](crates/aai-voice/src/lib.rs) |
 | `aai-runtime` | Tool | Persistent agent runs, checkpoints, handovers, model switching, idempotent tool records, recovery | In the app | [AGENT_RUNTIME.md](docs/architecture/AGENT_RUNTIME.md) |
 | `aai-skills` | Tool | Skill packages: parse, scan, review, approve, assign; 15 built-in skills; proposals and curator | In the app (uncommitted screen) | [SKILLS.md](docs/integrations/SKILLS.md) |
 | `aai-retools` | Tool (*new*) | Read-only reverse-engineering tools: file id, PE/ELF/Mach-O headers, strings, entropy, diff | Registered as employee tools | [WIRING.md](crates/aai-retools/WIRING.md) |

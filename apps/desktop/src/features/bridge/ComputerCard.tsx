@@ -8,6 +8,8 @@ import { bridgeApi, type BridgeStatus, type PairedComputer } from "@/lib/api-bri
 import { formatBytes, formatRelative } from "@/lib/format";
 import { formatList, formatNumber, useT } from "@/lib/i18n";
 import type { BridgeAction } from "./useBridge";
+import { WorkDialog } from "./WorkDialog";
+import { WorkTerms } from "./WorkTerms";
 
 /** One linked PC. `isMain`: it uses the models of this one; otherwise this one uses its. */
 export function ComputerCard({ computer: c, isMain, status, action }: { computer: PairedComputer; isMain: boolean; status: BridgeStatus; action: BridgeAction }) {
@@ -44,6 +46,7 @@ export function ComputerCard({ computer: c, isMain, status, action }: { computer
         <>
           <Switch checked={c.models_allowed} disabled={action.busy} label={t(isMain ? "bridge.share" : "bridge.use", names)} onChange={(on) => action.run(() => bridgeApi.setPermission(c.id, "models", on))} />
           <p className="bridge-pc-note">{isMain ? <Shared c={c} own={status.own_models} /> : <Offered c={c} here={status.this_computer} />}</p>
+          <TaskSwitch c={c} isMain={isMain} status={status} action={action} />
           <Disclosure inline title={t("bridge.details")}>
             <div className="bridge-form">
               {!c.connected && c.last_seen_at && <p>{t("bridge.lastSeen", { when: formatRelative(c.last_seen_at) })}</p>}
@@ -65,6 +68,22 @@ export function ComputerCard({ computer: c, isMain, status, action }: { computer
         <p>{t("bridge.unlinkBody")}</p>
       </ConfirmDialog>
     </section>
+  );
+}
+
+/** Tasks: given to the other PC, or done here for the main one on terms the owner chose. */
+function TaskSwitch({ c, isMain, status, action }: { c: PairedComputer; isMain: boolean; status: BridgeStatus; action: BridgeAction }) {
+  const t = useT();
+  const [editing, setEditing] = useState(false);
+  const set = (on: boolean) => (on && isMain ? setEditing(true) : action.run(() => bridgeApi.setPermission(c.id, "tasks", on)));
+  return (
+    <>
+      <Switch checked={c.tasks_allowed} disabled={action.busy || (status.stopped && !c.tasks_allowed)} label={t(isMain ? "bridge.work.take" : "bridge.work.give", { name: c.name })} onChange={set} />
+      {!isMain && <p className="bridge-pc-note">{t(c.tasks_allowed ? "bridge.work.giveHow" : "bridge.work.giveNote", { name: c.name })}</p>}
+      {isMain && !c.tasks_allowed && <p className="bridge-pc-note">{t("bridge.work.takeNote")}</p>}
+      {isMain && c.tasks_allowed && status.work && <WorkTerms c={c} work={status.work} action={action} stopped={status.stopped} onEdit={() => setEditing(true)} />}
+      {editing && <WorkDialog c={c} before={status.work} action={action} onClose={() => setEditing(false)} />}
+    </>
   );
 }
 

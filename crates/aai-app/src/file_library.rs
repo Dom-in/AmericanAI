@@ -397,10 +397,7 @@ impl AppCore {
             .require(actor, Action::RunView, &Resource::Company(company))
             .await?;
         self.org.get_company(company).await?;
-        Ok(aai_workforce::company_workspace(
-            self.workspaces_dir(),
-            Some(company),
-        ))
+        Ok(self.folders.of(Some(company)))
     }
 
     /// One page of the files the company's employees made or changed.

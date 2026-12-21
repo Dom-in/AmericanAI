@@ -30,6 +30,13 @@ describe("a task's work folder", () => {
 });
 
 describe("backend text", () => {
+  it("says why a linked PC did not do a task", () => {
+    expect(backendLine('Returned from paired device "DESKTOP": it declined the task (its owner said no)')).toBe("Came back from DESKTOP: its owner said no");
+    expect(backendLine('Returned from paired device "DESKTOP": it stopped answering (disconnected or too slow)')).toBe("Came back from DESKTOP: it stopped answering");
+    expect(backendLine('The work failed on paired device "DESKTOP": something new')).toBe("It did not work on DESKTOP: something new");
+    expect(backendLine("the time allowed without asking is over")).toBe("the time without asking ended there");
+  });
+
   it("translates the router's 'all options exhausted' and keeps the English as detail", async () => {
     await setLocale("pl");
     const shown = backendText(EXHAUSTED);

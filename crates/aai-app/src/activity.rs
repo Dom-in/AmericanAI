@@ -60,6 +60,9 @@ pub struct TaskName {
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct ActivityNames {
     pub companies: BTreeMap<String, String>,
+    /// Companies the owner deleted, under the name they had. Their employees
+    /// are in `employees` too, without a job title.
+    pub deleted_companies: BTreeMap<String, String>,
     pub employees: BTreeMap<String, EmployeeName>,
     pub tasks: BTreeMap<String, TaskName>,
 }
@@ -235,6 +238,34 @@ impl AppCore {
         }
         for r in select_in(pool, "SELECT id, name FROM companies", &companies).await? {
             names.companies.insert(r.get("id"), r.get("name"));
+        }
+        // What is still unnamed may be a deleted company's.
+        let unnamed = employees
+            .iter()
+            .filter(|id| !names.employees.contains_key(*id))
+            .cloned()
+            .collect();
+        for r in select_in(
+            pool,
+            "SELECT id, COALESCE(name, '') AS name, company_id FROM deleted_company_refs",
+            &unnamed,
+        )
+        .await?
+        {
+            let company_id: String = r.get("company_id");
+            companies.insert(company_id.clone());
+            names.employees.insert(
+                r.get("id"),
+                EmployeeName {
+                    name: r.get("name"),
+                    title: String::new(),
+                    company_id,
+                },
+            );
+        }
+        companies.retain(|id| !names.companies.contains_key(id));
+        for r in select_in(pool, "SELECT id, name FROM deleted_companies", &companies).await? {
+            names.deleted_companies.insert(r.get("id"), r.get("name"));
         }
         Ok(names)
     }

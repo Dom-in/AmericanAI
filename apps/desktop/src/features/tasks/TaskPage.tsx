@@ -39,6 +39,7 @@ import { t as tt, tr } from "@/lib/i18n";
 import { BackendReason } from "@/components/BackendReason";
 import { taskTitle, taskWaits } from "@/lib/backendText";
 import { shownBody } from "@/features/chat/people";
+import { HandOverPanel, useHandOver } from "@/features/bridge/HandOverPanel";
 import { SaveAsButton } from "@/features/save-as/SaveAs";
 
 export function TaskPage() {
@@ -81,6 +82,7 @@ function TaskBody({ view }: { view: TaskView }) {
   const task = view.detail.task;
   const place = useWorkPlace(task.id, task.updated_at).data;
   const org = useOrgView(task.company, false);
+  const handOver = useHandOver(task);
   const [editing, setEditing] = useState(false);
   const [failure, setFailure] = useState<{ what: string; error: Error } | null>(null);
   const open = isOpenTask(task.status);
@@ -93,14 +95,14 @@ function TaskBody({ view }: { view: TaskView }) {
   // What still keeps it from starting: known before Start is pressed, and read again when the
   // owner comes back from putting one thing right, as there may be a second.
   const stop = useEmergencyStop();
-  const hold = useQuery({
+  const startHold = useQuery({
     queryKey: [...queryKeys.tasks, "hold", task.id, stop.data?.engaged ?? false],
     queryFn: () => runStatusApi.taskHold(task.id),
     enabled: open && Boolean(task.assignee) && !view.executing && pendingApprovals.length === 0,
     staleTime: 0,
     refetchInterval: (q) => (q.state.data ? 10_000 : false),
   });
-  const held = hold.data ? fromBackend(hold.data) : null;
+  const held = startHold.data ? fromBackend(startHold.data) : null;
   // The answer to a press already says it.
   const heldShown = held !== null && refusedBy(held)?.code !== refusedBy(failure?.error)?.code;
   // Handed in and waiting for the owner: checking it comes before more work on it.
@@ -154,7 +156,7 @@ function TaskBody({ view }: { view: TaskView }) {
                 label={tt("tasks.col.assignee.label")}
                 applyLabel={tt("tasks.assign")}
                 value={task.assignee ?? ""}
-                disabled={!open || view.executing || act.isPending}
+                disabled={!open || view.executing || handOver.away || act.isPending}
                 onApply={(value) => onlyAssign(value || null)}
               >
                 <option value="">{tt("tasks.nobody")}</option>
@@ -281,6 +283,7 @@ function TaskBody({ view }: { view: TaskView }) {
             ) : (
               startable &&
               task.assignee &&
+              !handOver.away &&
               !left &&
               !pause && (
                 <Button variant={toCheck ? "secondary" : "primary"} icon={Play} onClick={start} busy={act.isPending}>
@@ -310,9 +313,11 @@ function TaskBody({ view }: { view: TaskView }) {
         {!done && facts}
       </section>
 
+      <HandOverPanel task={task} last={handOver.last} computers={view.executing ? [] : handOver.computers} />
+
       <TaskApprovals task={task} pending={pendingApprovals} />
 
-      <WorkPlaceCard taskId={task.id} place={place} />
+      <WorkPlaceCard taskId={task.id} category={task.category} place={place} />
       <AnalysisFiles task={task} assignee={view.assignee} open={open} />
 
       <TaskPlanPanel taskId={task.id} pending={pendingPlan(view.approvals)} />

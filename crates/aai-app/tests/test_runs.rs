@@ -119,6 +119,7 @@ async fn world() -> World {
                 clone_url: Some(origin.display().to_string()),
                 company_id: None,
                 project_id: None,
+                open_pull_requests: None,
             },
         )
         .await

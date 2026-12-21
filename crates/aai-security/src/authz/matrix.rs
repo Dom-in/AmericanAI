@@ -74,7 +74,7 @@ pub const MATRIX: &[Row] = &[
     row(Action::CompanyView,              "company.view",               L, false, [Yes, Yes,       Sc,        Sc,      Sc ]),
     row(Action::CompanyCreate,            "company.create",             M, false, [Yes, Yes,       No,        No,      No ]),
     row(Action::CompanyUpdate,            "company.update",             M, false, [Yes, Yes,       Sc,        No,      No ]),
-    row(Action::CompanyDelete,            "company.delete",             H, false, [Yes, ASK_OWNER, No,        No,      No ]),
+    row(Action::CompanyDelete,            "company.delete",             H, true,  [Yes, ASK_OWNER, No,        No,      No ]),
     row(Action::CompanyHandbookEdit,      "company.handbook_edit",      M, false, [Yes, ASK_OWNER, No,        No,      No ]),
     row(Action::EmployeeView,             "employee.view",              L, false, [Yes, Yes,       Sc,        Sc,      Sc ]),
     row(Action::EmployeeHire,             "employee.hire",              M, false, [Yes, Yes,       Sc,        ASK_MGR, No ]),

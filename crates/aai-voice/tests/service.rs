@@ -1,11 +1,12 @@
 //! Listening and downloading, with a microphone and ears made for the test
 //! and a web server on this computer.
 
-use aai_voice::audio::{Microphone, OpenMicrophone};
+use aai_voice::audio::{Loudspeaker, Microphone, OpenLoudspeaker, OpenMicrophone, Queue};
+use aai_voice::mouth::{Choice, Family, Line, Mouth, OpenMouth, Sound, WindowsVoice};
 use aai_voice::packs::{File, Member, Pack, PackId, Source};
 use aai_voice::service::{EndReason, PackProblem, PackState, Setup};
 use aai_voice::worker::{Ears, OpenEars};
-use aai_voice::{Heard, VoiceEvent, VoiceProblem, VoiceService};
+use aai_voice::{Heard, SpeakId, SpeakState, SpeakWith, VoiceEvent, VoiceProblem, VoiceService};
 use futures::future::BoxFuture;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst};
@@ -101,19 +102,94 @@ impl Ears for Counting {
     }
 }
 
+/// Every line becomes 0.1 s of sound; "slow" lines take ten seconds to make.
+#[derive(Default, Clone)]
+struct Reader {
+    said: Arc<Mutex<Vec<(Family, Line)>>>,
+    opened: Arc<AtomicUsize>,
+}
+impl OpenMouth for Reader {
+    fn open(
+        &self,
+        family: Family,
+        _: PathBuf,
+    ) -> BoxFuture<'_, Result<Box<dyn Mouth>, VoiceProblem>> {
+        self.opened.fetch_add(1, SeqCst);
+        let me = ReaderMouth(self.clone(), family);
+        Box::pin(async move { Ok(Box::new(me) as Box<dyn Mouth>) })
+    }
+    fn windows_voices(&self) -> Vec<WindowsVoice> {
+        vec![WindowsVoice {
+            id: "zira".into(),
+            name: "Zira".into(),
+            language: "en-US".into(),
+            female: true,
+        }]
+    }
+}
+struct ReaderMouth(Reader, Family);
+impl Mouth for ReaderMouth {
+    fn say<'a>(&'a mut self, line: &'a Line) -> BoxFuture<'a, Result<Sound, VoiceProblem>> {
+        Box::pin(async move {
+            self.0.said.lock().unwrap().push((self.1, line.clone()));
+            if line.text.contains("slow") {
+                tokio::time::sleep(Duration::from_secs(10)).await;
+            }
+            Ok(Sound {
+                rate: 8000,
+                samples: vec![0.5; 800],
+            })
+        })
+    }
+}
+
+/// A loudspeaker into which nobody listens until [`Hall::play`].
+#[derive(Default)]
+struct Hall {
+    queue: Mutex<Option<Arc<Queue>>>,
+    open: Arc<AtomicBool>,
+}
+impl Loudspeaker for Hall {
+    fn open(&self) -> Result<OpenLoudspeaker, VoiceProblem> {
+        let queue = Arc::new(Queue::default());
+        *self.queue.lock().unwrap() = Some(queue.clone());
+        self.open.store(true, SeqCst);
+        Ok(OpenLoudspeaker {
+            rate: 8000,
+            delay: Duration::ZERO,
+            queue,
+            device: Box::new(Closes(self.open.clone())),
+        })
+    }
+}
+impl Hall {
+    /// Play everything that waits; how many samples were not silence.
+    fn play(&self) -> usize {
+        let queue = self.queue.lock().unwrap().clone().unwrap();
+        let mut out = vec![0.0; queue.waiting()];
+        queue.take(&mut out);
+        out.iter().filter(|s| s.abs() > 0.1).count()
+    }
+}
+
 struct Desk {
     voice: VoiceService,
     room: Arc<Room>,
     folder: tempfile::TempDir,
+    reader: Reader,
+    hall: Arc<Hall>,
 }
 
 fn desk(stuck: bool) -> Desk {
     let folder = tempfile::tempdir().unwrap();
     let room = Arc::new(Room::default());
+    let (reader, hall) = (Reader::default(), Arc::new(Hall::default()));
     let voice = VoiceService::with(Setup {
         folder: folder.path().into(),
         microphone: room.clone(),
         ears: Arc::new(Counting { stuck }),
+        mouths: Arc::new(reader.clone()),
+        loudspeaker: hall.clone(),
         packs: |_| &SMALL,
         http: reqwest::Client::new(),
     });
@@ -121,6 +197,8 @@ fn desk(stuck: bool) -> Desk {
         voice,
         room,
         folder,
+        reader,
+        hall,
     }
 }
 
@@ -255,6 +333,163 @@ async fn a_forgotten_microphone_closes_by_itself() {
     assert!(!desk.room.open.load(SeqCst));
 }
 
+// ---- reading out ---------------------------------------------------------------------------
+
+fn with(voice: &str) -> SpeakWith {
+    SpeakWith {
+        voice: Choice::parse(voice).unwrap(),
+        speed: 1.25,
+        likely: "pl".into(),
+    }
+}
+
+/// Waits for this state of `id`.
+async fn until(
+    events: &mut tokio::sync::broadcast::Receiver<VoiceEvent>,
+    id: SpeakId,
+    wanted: SpeakState,
+) {
+    loop {
+        if let VoiceEvent::Speaking { id: of, state } = events.recv().await.unwrap()
+            && of == id
+        {
+            if state == wanted {
+                return;
+            }
+            assert!(!matches!(state, SpeakState::Ended { .. }), "{state:?}");
+        }
+    }
+}
+const DONE: SpeakState = SpeakState::Ended { problem: None };
+
+#[tokio::test]
+async fn an_answer_is_heard_while_it_is_still_being_written() {
+    let desk = desk(false).ready();
+    let mut events = desk.voice.subscribe();
+    let id = desk.voice.speak(with("natural:F2")).unwrap();
+    assert!(desk.voice.speak_more(id, "Gotowe, to kosztuje 1250 zł."));
+    until(&mut events, id, SpeakState::Speaking).await;
+    assert!(desk.hall.play() > 700);
+    // An English sentence in the same answer gets an English reading.
+    assert!(desk.voice.speak_more(
+        id,
+        "The rest of this answer is written in English, all of it."
+    ));
+    desk.voice.speak_end(id);
+    assert!(!desk.voice.speak_more(id, "too late"));
+    let playing = async {
+        loop {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+            desk.hall.play();
+        }
+    };
+    tokio::select! {
+        () = playing => unreachable!(),
+        () = until(&mut events, id, DONE) => {}
+    }
+    assert!(!desk.hall.open.load(SeqCst));
+    assert_eq!(desk.voice.status().speaking, None);
+    let said = desk.reader.said.lock().unwrap().clone();
+    assert_eq!(said.len(), 2);
+    assert_eq!(
+        said[0].1.text,
+        "Gotowe, to kosztuje tysiąc dwieście pięćdziesiąt złotych."
+    );
+    assert_eq!((said[0].1.language.as_str(), said[0].1.speed), ("pl", 1.25));
+    assert_eq!(
+        (said[1].1.language.as_str(), said[1].1.voice.as_str()),
+        ("en", "F2")
+    );
+    // No event carries the words, and the voices were loaded once.
+    while let Ok(event) = events.try_recv() {
+        assert!(!serde_json::to_string(&event).unwrap().contains("Gotowe"));
+    }
+    assert_eq!(desk.reader.opened.load(SeqCst), 1);
+}
+
+#[tokio::test]
+async fn stopping_and_pressing_to_talk_are_silence_at_once() {
+    let desk = desk(false).ready();
+    let mut events = desk.voice.subscribe();
+    for press_to_talk in [false, true] {
+        let id = desk.voice.speak(with("natural:F1")).unwrap();
+        desk.voice.speak_more(id, "Pierwsze zdanie. ");
+        until(&mut events, id, SpeakState::Speaking).await;
+        if press_to_talk {
+            let listening = desk.voice.listen().await.unwrap();
+            assert_eq!(
+                desk.voice.speak(with("natural:F1")),
+                Err(VoiceProblem::AlreadyListening)
+            );
+            desk.voice.cancel(Some(listening));
+        } else {
+            desk.voice.hush(Some(id));
+        }
+        until(&mut events, id, DONE).await;
+        assert!(!desk.hall.open.load(SeqCst));
+        assert!(!desk.voice.speak_more(id, "więcej"));
+    }
+    // Being stopped in the middle of a sentence does not cost loading the voices again ...
+    let id = desk.voice.speak(with("natural:F1")).unwrap();
+    desk.voice.speak_more(id, "slow");
+    while desk.reader.said.lock().unwrap().len() < 3 {
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    desk.voice.hush(None);
+    until(&mut events, id, DONE).await;
+    assert_eq!(desk.reader.opened.load(SeqCst), 1);
+    // ... but "Stop everything" also ends the work.
+    desk.voice.stop_all();
+    let id = desk.voice.speak(with("natural:F1")).unwrap();
+    desk.voice.speak_more(id, "Znowu.");
+    tokio::time::timeout(
+        Duration::from_secs(5),
+        until(&mut events, id, SpeakState::Speaking),
+    )
+    .await
+    .unwrap();
+    assert_eq!(desk.reader.opened.load(SeqCst), 2);
+}
+
+#[tokio::test]
+async fn without_a_voice_for_the_language_it_says_so() {
+    // Nothing downloaded; Windows has an English voice only.
+    let desk = desk(false);
+    let mut events = desk.voice.subscribe();
+    let id = desk.voice.speak(with("natural:F1")).unwrap();
+    desk.voice
+        .speak_more(id, "Dzień dobry, plan na piątek jest już gotowy.");
+    let problem = Some(VoiceProblem::NoVoiceForLanguage);
+    loop {
+        if let VoiceEvent::Speaking {
+            state: SpeakState::Ended { problem: p },
+            ..
+        } = events.recv().await.unwrap()
+        {
+            assert_eq!(p, problem);
+            break;
+        }
+    }
+    let id = desk.voice.speak(with("natural:F1")).unwrap();
+    desk.voice
+        .speak_more(id, "Good morning, the plan for Friday is ready for you.");
+    until(&mut events, id, SpeakState::Speaking).await;
+    assert_eq!(desk.reader.said.lock().unwrap()[0].0, Family::Windows);
+}
+
+#[tokio::test]
+async fn an_unplugged_loudspeaker_ends_it() {
+    let desk = desk(false).ready();
+    let mut events = desk.voice.subscribe();
+    let id = desk.voice.speak(with("natural:F1")).unwrap();
+    desk.voice.speak_more(id, "Pierwsze zdanie.");
+    desk.voice.speak_end(id);
+    until(&mut events, id, SpeakState::Speaking).await;
+    desk.hall.queue.lock().unwrap().as_ref().unwrap().lose();
+    let problem = Some(VoiceProblem::NoLoudspeaker);
+    until(&mut events, id, SpeakState::Ended { problem }).await;
+}
+
 // ---- downloads -----------------------------------------------------------------------------
 
 /// "hello voice", as it is and inside a .tgz.
@@ -295,6 +530,15 @@ const EMPTY_PARTS: Source = Source {
 static BIGGER: Pack = Pack {
     id: PackId::Hearing,
     sources: &[&DOWNLOADED],
+};
+
+/// Never downloaded.
+static OTHER: Pack = Pack {
+    id: PackId::Speaking,
+    sources: &[&Source {
+        files: &[file!("speaking/b", None)],
+        ..EMPTY_PARTS
+    }],
 };
 
 /// Answers `/plain` and `/packed`; `spoil` changes a byte of the first.
@@ -349,7 +593,12 @@ async fn downloading(spoil: bool, ranges: Arc<Mutex<Vec<String>>>) -> Desk {
         folder: desk.folder.path().into(),
         microphone: desk.room.clone(),
         ears: Arc::new(Counting { stuck: false }),
-        packs: |_| &BIGGER,
+        mouths: Arc::new(desk.reader.clone()),
+        loudspeaker: desk.hall.clone(),
+        packs: |id| match id {
+            PackId::Hearing => &BIGGER,
+            PackId::Speaking => &OTHER,
+        },
         http: reqwest::Client::builder()
             .resolve("voice.test", address)
             .no_proxy()
@@ -363,6 +612,7 @@ async fn downloading(spoil: bool, ranges: Arc<Mutex<Vec<String>>>) -> Desk {
 async fn install(desk: &Desk) -> aai_voice::service::PackStatus {
     let mut events = desk.voice.subscribe();
     assert!(desk.voice.install(PackId::Hearing).is_some());
+    assert!(desk.voice.install(PackId::Speaking).is_none());
     loop {
         if let VoiceEvent::Pack { status } = events.recv().await.unwrap()
             && matches!(status.state, PackState::Missing | PackState::Ready)

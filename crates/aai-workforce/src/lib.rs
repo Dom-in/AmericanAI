@@ -16,6 +16,7 @@ mod cancel;
 mod company_git;
 mod dispatch;
 mod external;
+mod folders;
 mod goals;
 mod handbook;
 mod improve;
@@ -58,6 +59,7 @@ pub use dispatch::{
     Dispatcher, EmployeeDirectory, RunPreparer, WorkOutcome, WorkerProfile, objective,
 };
 pub use external::{ExternalOutcome, ExternalWork};
+pub use folders::CompanyFolders;
 pub use goals::{
     GOAL_BEGIN, GOAL_END, GOAL_TITLE_MAX_CHARS, GOAL_WHY_MAX_CHARS, Goal, GoalEdit, GoalId,
     GoalPreparer, GoalStatus, GoalStore, GoalTarget, GoalVia, ProjectGoal, TaskGoal, render_goal,

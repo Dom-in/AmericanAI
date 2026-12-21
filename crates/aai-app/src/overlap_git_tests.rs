@@ -139,7 +139,7 @@ async fn fixture(mode: OverlapMode) -> Fixture {
     let tools = LeaseTools::new(
         underneath.clone(),
         crate::undo_hooks::UndoGuard::new(core.undo.clone(), core.tools.clone()),
-        core.workspaces_dir().to_path_buf(),
+        core.folders.clone(),
         core.tools.clone(),
         LeaseContext {
             db: core.db.clone(),
