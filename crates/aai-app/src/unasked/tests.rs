@@ -626,7 +626,7 @@ async fn no_other_way_of_giving_puts_a_held_ability_into_effect() {
 
     let packages = w.core.skill_packages().await.unwrap();
     let p = packages.iter().find(|p| !p.skills.is_empty()).unwrap();
-    let (package, skill) = (&p.package.id, &p.skills[0].name);
+    let (package, skill) = (&p.package.id, &p.skills[0].skill.name);
     w.core
         .skill_add_to(&w.owner, package, skill, SkillTarget::Company(w.company))
         .await

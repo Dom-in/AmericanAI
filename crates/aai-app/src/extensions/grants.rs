@@ -3,10 +3,10 @@
 //! Either one alone gives nothing.
 
 use crate::AppCore;
-use crate::ext_agents::{PERM_CHANGE_FILES, staffed_on};
+use crate::ext_agents::staffed_on;
 use aai_core::id::{CompanyId, EmployeeId};
 use aai_core::{CoreError, CoreResult};
-use aai_extagent::PERM_EXTERNAL_AGENT;
+use aai_extagent::{PERM_CHANGE_FILES, PERM_EXTERNAL_AGENT};
 use aai_org::{CompanyPatch, EmployeeProfile};
 use aai_security::{Action, Actor, AuditEntry, AuditOutcome, Resource};
 use serde::Serialize;
