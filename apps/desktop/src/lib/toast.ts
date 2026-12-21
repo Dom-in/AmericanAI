@@ -8,6 +8,8 @@ export interface Toast {
   tone: ToastTone;
   title: string;
   detail?: string;
+  /** What a command was refused with: its reason, Details and button come from it. */
+  error?: unknown;
 }
 
 /**
@@ -45,8 +47,14 @@ export function dismissToast(id: number): void {
   emit();
 }
 
-/** Shows a toast; returns its id, for `dismissToast` when what it says stops being true. */
-export function toast(tone: ToastTone, title: string, detail?: string): number {
+/**
+ * Shows a toast; returns its id, for `dismissToast` when what it says stops being true.
+ * Give a failure itself, not its message: the toast then says why in the owner's language and
+ * brings the button that helps.
+ */
+export function toast(tone: ToastTone, title: string, about?: string | Error): number {
+  const detail = about instanceof Error ? about.message : about;
+  const error = about instanceof Error ? about : undefined;
   const id = nextId++;
   const kept = toasts.slice(-3);
   for (const dropped of toasts.slice(0, -3)) {
@@ -54,7 +62,7 @@ export function toast(tone: ToastTone, title: string, detail?: string): number {
     if (timer?.handle) clearTimeout(timer.handle);
     timers.delete(dropped.id);
   }
-  toasts = [...kept, { id, tone, title, detail }];
+  toasts = [...kept, { id, tone, title, detail, error }];
   const lifetime = toastLifetime(tone);
   if (lifetime != null) {
     const timer: Timer = { remaining: lifetime, startedAt: Date.now(), handle: undefined };

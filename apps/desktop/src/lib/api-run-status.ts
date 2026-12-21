@@ -4,6 +4,7 @@
  * employee's words. Same mirroring rules as `api.ts`.
  */
 import { call, type ActiveWork, type EmployeeId, type IsoDateTime, type RunId, type TaskId } from "./api";
+import type { BackendRefusal } from "./refusals";
 
 /** aai-app `RunPhase`. */
 export type RunPhase = "working" | "done" | "waiting" | "stopped";
@@ -91,5 +92,7 @@ export const runStatusKey = (of: { runId: RunId } | { employeeId: EmployeeId }) 
 export const runStatusApi = {
   run: (runId: RunId) => call<RunStatusLine>("run_status", { runId }),
   employee: (employeeId: EmployeeId) => call<RunStatusLine | null>("employee_run_status", { employeeId }),
+  /** The first thing that still keeps a task from being worked on; null when nothing does. */
+  taskHold: (taskId: TaskId) => call<BackendRefusal | null>("task_hold", { taskId }),
   keepGoing: (runId: RunId) => call<ActiveWork>("run_keep_going", { runId }),
 };

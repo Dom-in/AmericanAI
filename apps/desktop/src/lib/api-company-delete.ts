@@ -13,6 +13,8 @@ export interface CompanyContents {
   knowledge: number;
   /** Knowledge Base documents. */
   documents: number;
+  /** Copies the app made of files picked for analysis. */
+  analysis_copies: number;
   waiting: number;
 }
 

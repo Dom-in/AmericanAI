@@ -29,6 +29,8 @@ pub struct CompanyContents {
     pub knowledge: i64,
     /// Knowledge Base documents.
     pub documents: i64,
+    /// Copies the app made of files the owner picked for analysis.
+    pub analysis_copies: i64,
     /// Actions and questions waiting for the owner's answer.
     pub waiting: i64,
 }
@@ -153,6 +155,9 @@ const CONTENTS: &str = "SELECT
          OR (scope_level = 'project' AND scope_id IN (SELECT id FROM projects WHERE company_id = ?1))
          OR (scope_level = 'task' AND scope_id IN (SELECT id FROM tasks WHERE company_id = ?1))) AS knowledge,
     (SELECT COUNT(*) FROM knowledge_documents WHERE company_id = ?1) AS documents,
+    (SELECT COUNT(*) FROM analysis_authorisations a, json_each(a.files) f
+      WHERE a.company_id = ?1 AND a.revoked_at IS NULL
+        AND f.value LIKE 'analysis/' || a.task_id || '/%') AS analysis_copies,
     (SELECT COUNT(*) FROM tool_approvals WHERE status = 'pending' AND (company_id = ?1
          OR employee_id IN (SELECT id FROM employees WHERE company_id = ?1)))
       + (SELECT COUNT(*) FROM employee_questions WHERE status = 'open' AND company_id = ?1)
@@ -386,6 +391,7 @@ impl AppCore {
             automations: count("automations")?,
             knowledge: count("knowledge")?,
             documents: count("documents")?,
+            analysis_copies: count("analysis_copies")?,
             waiting: count("waiting")?,
         };
         let recorded = sqlx::query(RECORDED)

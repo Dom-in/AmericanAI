@@ -1,14 +1,21 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Check, CircleHelp, Files, Pencil, Play, Square, X } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { Avatar, PriorityMark, RunRow, TaskStatusMark } from "@/components/work";
 import { ApplySelect, Badge, Button, EmptyState, ErrorState, IconButton, Page, Panel, Skeleton, Spinner, Status } from "@/components/ui";
 import { TASK_STATUSES, api, type TaskResult, type TaskStatus, type TaskSummary, type TaskView } from "@/lib/api";
+import { runStatusApi } from "@/lib/api-run-status";
 import { queryKeys } from "@/lib/events";
+import { fromBackend, refusedBy } from "@/lib/refusals";
+import { RefusalNotice } from "@/components/Refusal";
+import { Spot } from "@/components/Spot";
 import { formatClock, formatDateTime, formatRelative, humanize } from "@/lib/format";
-import { useOrgView, useTask, useTasks } from "@/lib/queries";
+import { useEmergencyStop, useOrgView, useTask, useTasks } from "@/lib/queries";
 import { TASK_STATUS, formatDuration, isOpenTask } from "@/lib/work";
+import { PausedAssignee } from "@/features/pauses/PausedAssignee";
+import { usePausedEmployees } from "@/features/pauses/usePauses";
+import { employeePause } from "@/lib/pauses";
 import { LeftAssignee } from "./LeftAssignee";
 import { TaskDialog } from "./TaskDialog";
 import { TaskApprovals, focusHeldRequest } from "./TaskApprovals";
@@ -16,6 +23,7 @@ import { MoreOptions } from "./MoreOptions";
 import { TaskNotes } from "./TaskNotes";
 import { CostEstimateRows, SpendRows } from "./TaskCost";
 import { WorkPlaceCard, useWorkPlace } from "@/features/work-place/WorkPlaceCard";
+import { AnalysisFiles } from "@/features/analysis-files/AnalysisFiles";
 import { GoalReason } from "@/features/goals/GoalReason";
 import { LearnedNote } from "@/features/learned/LearnedNote";
 import { MergeStatusCard } from "@/features/merged-done/MergedDone";
@@ -26,6 +34,7 @@ import { repositoriesApi } from "@/lib/api-repositories";
 import { pendingPlan } from "@/features/plan-first/logic";
 import { PlanFirstSetting } from "@/features/plan-first/PlanFirstSetting";
 import { TaskPlanPanel } from "@/features/plan-first/TaskPlanPanel";
+import { TaskTests } from "@/features/testing/TaskTests";
 import { t as tt, tr } from "@/lib/i18n";
 import { BackendReason } from "@/components/BackendReason";
 import { taskTitle, taskWaits } from "@/lib/backendText";
@@ -78,12 +87,28 @@ function TaskBody({ view }: { view: TaskView }) {
   const activeRun = view.runs.find((r) => r.executing) ?? null;
   const pendingApprovals = view.approvals.filter((a) => a.status === "pending");
   const navigate = useNavigate();
+  // What still keeps it from starting: known before Start is pressed, and read again when the
+  // owner comes back from putting one thing right, as there may be a second.
+  const stop = useEmergencyStop();
+  const startHold = useQuery({
+    queryKey: [...queryKeys.tasks, "hold", task.id, stop.data?.engaged ?? false],
+    queryFn: () => runStatusApi.taskHold(task.id),
+    enabled: open && Boolean(task.assignee) && !view.executing && pendingApprovals.length === 0,
+    staleTime: 0,
+    refetchInterval: (q) => (q.state.data ? 10_000 : false),
+  });
+  const held = startHold.data ? fromBackend(startHold.data) : null;
+  // The answer to a press already says it.
+  const heldShown = held !== null && refusedBy(held)?.code !== refusedBy(failure?.error)?.code;
   // Handed in and waiting for the owner: checking it comes before more work on it.
   const toCheck = task.status === "reviewing" && !view.executing && pendingApprovals.length === 0;
   const ungiven = open && !task.assignee && !view.executing && pendingApprovals.length === 0;
   const people = (org.data?.employees ?? []).map((r) => r.employee).filter((e) => e.status !== "retired" || e.id === task.assignee);
   // Its employee is retired or suspended: the backend does not start it.
   const left = !view.executing && view.assignee && view.left_assignee ? { code: view.left_assignee, who: view.assignee } : null;
+  // Its employee is paused: starting is refused until the owner lifts the pause.
+  const paused = usePausedEmployees(open && view.assignee ? task.company : null);
+  const hold = open && !view.executing && !left && view.assignee ? employeePause(paused.data, view.assignee.id) : null;
 
   const refresh = () => {
     void client.invalidateQueries({ queryKey: queryKeys.tasks });
@@ -204,7 +229,9 @@ function TaskBody({ view }: { view: TaskView }) {
           <X size={16} aria-hidden />
           <div className="board-refusal-body">
             <strong>{tt("tasks.lastAttemptFailed")}</strong>
-            <p className="selectable">{view.last_error.message}</p>
+            <p className="selectable">
+              <BackendReason text={view.last_error.message} />
+            </p>
             <p className="muted">
               {formatDateTime(view.last_error.at)} · <span className="mono">{view.last_error.code}</span>
             </p>
@@ -214,6 +241,8 @@ function TaskBody({ view }: { view: TaskView }) {
           </Button>
         </div>
       )}
+
+      {heldShown && <RefusalNotice error={held} title={tt("refusals.taskHeld")} />}
 
       <SpendCheckIns companyId={task.company} taskId={task.id} />
 
@@ -227,7 +256,7 @@ function TaskBody({ view }: { view: TaskView }) {
             {task.category !== "other" && <Badge>{tr(`tasks.category.${task.category}`, humanize(task.category))}</Badge>}
             {view.executing && <Spinner label={activeRun ? tt("tasks.isWorkingOnIt", { name: activeRun.employee_name }) : tt("tasks.starting")} />}
             {/* While a request waits, its card below says it in plain words. */}
-            {task.status_reason && pendingApprovals.length === 0 && !place?.choose && <span className="muted selectable"><BackendReason text={task.status_reason.message} waits={taskWaits(task.status)} /></span>}
+            {task.status_reason && pendingApprovals.length === 0 && !place?.choose && !held && <span className="muted selectable"><BackendReason text={task.status_reason.message} waits={taskWaits(task.status)} /></span>}
           </div>
           <div className="task-head-actions">
             {toCheck && (
@@ -249,7 +278,8 @@ function TaskBody({ view }: { view: TaskView }) {
             ) : (
               open &&
               task.assignee &&
-              !left && (
+              !left &&
+              !hold && (
                 <Button variant={toCheck ? "secondary" : "primary"} icon={Play} onClick={start} busy={act.isPending}>
                   {view.runs.length > 0 ? tt("tasks.continueWork") : tt("tasks.startWork")}
                 </Button>
@@ -266,19 +296,30 @@ function TaskBody({ view }: { view: TaskView }) {
             <GiveTask people={people.filter((e) => e.status !== "retired" && e.status !== "suspended")} busy={act.isPending} onGive={giveAndStart} onAssign={onlyAssign} />
           </LeftAssignee>
         )}
+        {hold && view.assignee && (
+          <PausedAssignee
+            companyId={task.company}
+            employee={view.assignee}
+            hold={hold}
+            names={{ company: view.company_name, departments: new Map((org.data?.departments ?? []).map((d) => [d.id, d.name] as const)) }}
+          />
+        )}
         {!done && facts}
       </section>
 
       <TaskApprovals task={task} pending={pendingApprovals} />
 
       <WorkPlaceCard taskId={task.id} place={place} />
+      <AnalysisFiles task={task} assignee={view.assignee} open={open} />
 
       <TaskPlanPanel taskId={task.id} pending={pendingPlan(view.approvals)} />
 
       {!done && result}
 
-      <PullRequests api={repositoriesApi} load={() => repositoriesApi.taskPullRequests(task.id)} loadKey={`${task.id}:${task.updated_at}`} onOpened={refresh} />
-      <MergeStatusCard taskId={task.id} />
+      <Spot id="task-pull-request">
+        <PullRequests api={repositoriesApi} load={() => repositoriesApi.taskPullRequests(task.id)} loadKey={`${task.id}:${task.updated_at}`} onOpened={refresh} />
+        <MergeStatusCard taskId={task.id} />
+      </Spot>
 
       <LearnedNote taskId={task.id} />
 
@@ -288,6 +329,7 @@ function TaskBody({ view }: { view: TaskView }) {
 
       <div className="profile-grid">
         <Panel title={tt("tasks.fieldDescription")}>{task.description ? <p className="prose selectable">{task.description}</p> : <p className="muted">{tt("tasks.noDescription")}</p>}</Panel>
+        <Spot id="task-conditions">
         <Panel title={tt("tasks.criteria")}>
           {task.spec.acceptance_criteria.length === 0 ? (
             <p className="muted">{tt("tasks.noCriteria")}</p>
@@ -322,7 +364,10 @@ function TaskBody({ view }: { view: TaskView }) {
             </ul>
           )}
         </Panel>
+        </Spot>
       </div>
+
+      <TaskTests companyId={task.company} taskId={task.id} />
 
       <TaskNotes taskId={task.id} open={open && task.assignee !== null} working={view.executing} />
 
@@ -356,7 +401,9 @@ function TaskBody({ view }: { view: TaskView }) {
           </div>
         </section>
 
-        <Dependencies view={view} disabled={!open} />
+        <Spot id="task-parts">
+          <Dependencies view={view} disabled={!open} />
+        </Spot>
 
         {open && (
           <Panel title={tt("planFirst.title")}>

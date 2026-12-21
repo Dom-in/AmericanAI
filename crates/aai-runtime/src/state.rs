@@ -87,6 +87,13 @@ pub struct RunState {
     /// Steps whose answer stopped at its output limit, oldest first.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub cut_offs: Vec<CutOff>,
+    /// Answers in a row with neither text nor a tool call.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub empty_answers: u32,
+}
+
+fn is_zero(n: &u32) -> bool {
+    *n == 0
 }
 
 /// A step whose answer was cut off because it reached the most output the

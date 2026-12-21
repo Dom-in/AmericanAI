@@ -93,8 +93,8 @@ impl AppCore {
             .require(actor, Action::ApproveHigh, &resource)
             .await?;
         if self.is_stopped() {
-            return Err(CoreError::Conflict(
-                "the emergency stop is on; nothing is deleted until you release it".into(),
+            return Err(crate::stop_refusal(
+                "the emergency stop is on; nothing is deleted until you release it",
             ));
         }
         let manager = self.workspace_manager(company)?;

@@ -9,8 +9,10 @@ use aai_core::id::TaskId;
 use aai_core::{CoreError, CoreResult};
 use aai_projectkit::ProjectKitError;
 use aai_projectkit::actions::{
-    ActionRun, ChangedFile, PinnedFile, RunEnd, RunStatus, TreeState, folder_changes, tree_state,
+    ActionKind, ActionRun, ChangedFile, CodeState, PinnedFile, RunEnd, RunStatus, TreeState,
+    code_state, folder_changes, tree_state,
 };
+use aai_projectkit::testruns::read_counts;
 use aai_security::{Actor, redact};
 use aai_tools::process::{OutputTap, employee_home, run_process_tapped};
 use aai_tools::{CancellationToken, ToolError};
@@ -117,6 +119,8 @@ impl AppCore {
                 output_cut: false,
                 error: Some("the app closed before it finished".into()),
                 tree_digest: None,
+                counts: None,
+                code_kept: false,
             };
             match store.finish_run(id, &end, aai_core::now()).await {
                 // Conflict: it ended by itself between the two looks.
@@ -182,6 +186,13 @@ impl AppCore {
             )));
         }
         let before = tree_state(&clone, &folder, &commit).await?;
+        // What a test ran on, so its result can be told out of date later.
+        let is_test = action.draft.kind == ActionKind::Test;
+        let code = if is_test {
+            read_code(&clone, &folder).await
+        } else {
+            None
+        };
         // Last, right before the start: the task's folder is exactly what
         // the person looked at.
         if task.is_some() {
@@ -241,16 +252,25 @@ impl AppCore {
         // Looked at after the run is on the list: a stop engaged from here
         // on cancels it, one engaged before is seen now.
         if self.is_stopped() {
-            return Err(CoreError::Conflict(
-                "the emergency stop is on; nothing runs until you release it".into(),
+            return Err(crate::stop_refusal(
+                "the emergency stop is on; nothing runs until you release it",
             ));
         }
         self.require_no_program_update()?;
-        store.start_run(&run).await?;
+        store.start_run(&run, code.as_ref()).await?;
         let core = self.clone();
         let id = run.id;
         tokio::spawn(async move {
-            let end = execute(guarded, clone, folder, before, &cancel, &tap).await;
+            let end = execute(
+                guarded,
+                clone,
+                folder,
+                before,
+                (is_test, code),
+                &cancel,
+                &tap,
+            )
+            .await;
             // Off the list only after the end is stored, or it would be
             // taken for a run the app lost.
             if let Err(e) = core
@@ -341,7 +361,12 @@ impl AppCore {
 /// The output as it may be shown and stored: no secrets, no colour codes.
 fn readable(tap: &OutputTap) -> (String, bool) {
     let (text, cut) = tap.snapshot();
-    (redact(&without_escapes(&text)), cut)
+    (clean_output(&text), cut)
+}
+
+/// Output of a program as it may be shown and stored.
+pub(crate) fn clean_output(text: &str) -> String {
+    redact(&without_escapes(text))
 }
 
 /// Drop terminal escape sequences (colours, cursor moves, titles) and the
@@ -387,6 +412,7 @@ async fn execute(
     clone: PathBuf,
     folder: PathBuf,
     before: TreeState,
+    (is_test, code): (bool, Option<CodeState>),
     cancel: &CancellationToken,
     tap: &OutputTap,
 ) -> RunEnd {
@@ -422,6 +448,14 @@ async fn execute(
         None
     };
     let (output, output_cut) = readable(tap);
+    let code_kept = match &code {
+        Some(c) => read_code(&clone, &folder).await.map(|now| now.digest) == Some(c.digest.clone()),
+        None => false,
+    };
+    // Of a complete output only: a cut one may miss a summary.
+    let counts = (is_test && !output_cut)
+        .then(|| read_counts(&output))
+        .flatten();
     RunEnd {
         status,
         exit_code,
@@ -429,6 +463,20 @@ async fn execute(
         output_cut,
         error,
         tree_digest,
+        counts,
+        code_kept,
+    }
+}
+
+/// The code in `folder`, or `None` (logged) when it cannot be read: the run
+/// goes on, and its result is then never called up to date.
+pub(crate) async fn read_code(clone: &Path, folder: &Path) -> Option<CodeState> {
+    match code_state(clone, folder).await {
+        Ok(c) => Some(c),
+        Err(e) => {
+            tracing::warn!(error = %e, "the code a test runs on could not be read");
+            None
+        }
     }
 }
 

@@ -368,3 +368,38 @@ async fn a_note_for_a_run_without_a_task_stays_with_that_run() {
     let notes = e.engine.store().run_notes(&a).await.unwrap();
     assert_eq!(notes[0].delivered_run_id, Some(a.id));
 }
+
+/// A turn with neither text nor a call.
+const NOTHING: Vec<(&str, &str)> = vec![];
+
+#[tokio::test]
+async fn an_empty_answer_is_asked_again_and_is_not_the_result() {
+    let e = env(vec![vec![("c1", "write")], NOTHING, NOTHING]).await;
+    let run = start(&e, None).await;
+    let run = e.engine.run(run.id).await.unwrap().run;
+    assert_eq!(run.status, AgentStatus::Completed);
+    assert_eq!(run.state.result.as_deref(), Some("Done."));
+    assert_eq!(run.state.empty_answers, 0);
+
+    let requests = e.model.requests.lock().unwrap();
+    let last = requests.last().unwrap();
+    assert!(
+        last.last()
+            .unwrap()
+            .text()
+            .contains("Your last reply was empty")
+    );
+    let blank = |m: &&Message| m.role == Role::Assistant && m.content.is_empty();
+    assert_eq!(last.iter().filter(blank).count(), 0, "it is not sent back");
+}
+
+#[tokio::test]
+async fn a_model_that_only_answers_nothing_does_not_finish_the_work() {
+    let e = env(vec![NOTHING; 5]).await;
+    let run = start(&e, None).await;
+    let run = e.engine.run(run.id).await.unwrap().run;
+    assert_eq!(run.status, AgentStatus::Failed);
+    assert_eq!(run.state.status_reason.as_deref(), Some(EMPTY_ANSWER));
+    assert_eq!(run.state.result, None);
+    assert_eq!(e.model.requests.lock().unwrap().len(), 3);
+}

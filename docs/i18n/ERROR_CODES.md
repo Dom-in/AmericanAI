@@ -118,6 +118,23 @@ Today all of these become `permission_denied` / `approval_required` / `internal`
 | `policy.device_revoked` | The paired device "{device}" has been revoked. | `device` | `aai-workforce/src/bridge_work.rs:316` |
 | `policy.device_not_allowed` | The paired device "{device}" is not allowed to run tasks. | `device` | `aai-workforce/src/bridge_work.rs:322` |
 
+#### Refusals the owner can put right
+
+`aai-core/src/refusal.rs` lists what can stop a person in ordinary work (stops, pauses, limits, no
+AI, a missing decision). `CoreError::Refused` carries the code; the payload has
+
+- `code`: the general category, as before;
+- `key`: `refusal.<code>`, for example `refusal.employee_busy`;
+- `params`: the facts the sentence names (short names and numbers);
+- `about`: the ids of the task, employee or company it is about, never shown.
+
+The text is `refusals.<code>.why` and `refusals.<code>.do` (`locales/<l>/refusals.ts`), and
+`lib/refusals.ts` gives each code one button to the place where the owner decides. A button never
+allows, spends or releases anything by itself. To add a code: the enum, `lib/refusal-codes.json`
+(with the facts its text uses), the texts in all eight languages and a step. Tests on both sides
+fail until all of them are there. `task_hold` returns the same refusal for a task nobody has
+pressed Start on yet.
+
 Other `PermissionDenied(format!(..))` refusals (about 40, in aai-comms, aai-org, aai-jobs,
 aai-staffing, aai-workforce/learning.rs, aai-toolkit `PolicyDenied`) keep the generic code and
 show their scrubbed English text until each gets its own key.

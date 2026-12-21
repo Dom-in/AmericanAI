@@ -11,6 +11,8 @@ aai-org.workspace = true
 aai-skills.workspace = true
 aai-automation.workspace = true
 aai-mcp.workspace = true
+# Knowledge Base documents only (`aai_memory::knowledge`); what employees remember is never read.
+aai-memory.workspace = true
 # HumanActor: only a verified human session may apply an import; also the shared secret detectors.
 aai-security.workspace = true
 serde.workspace = true

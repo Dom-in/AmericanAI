@@ -9,6 +9,7 @@
 pub mod accounts;
 pub mod activity;
 pub mod agent_market;
+pub mod analysis;
 pub mod apps;
 pub mod assistant;
 pub mod attachments;
@@ -94,6 +95,7 @@ pub mod steer;
 pub mod suggested_work;
 pub mod task_cost;
 pub mod team_chat;
+pub mod test_runs;
 pub mod thinking;
 pub mod undo;
 pub mod update_posts;

@@ -297,6 +297,20 @@ impl ToolRegistry {
             );
         }
 
+        let watched = match &self.watch {
+            // A watch keeps records of its own: like the audit trail, they
+            // never hold a secret a person let this call send.
+            Some(w) => match &attempt.secrets {
+                Some(secrets) => {
+                    let mut shown = args.clone();
+                    secrets.cut_from_value(&mut shown);
+                    w.begin(ctx, &descriptor.id, &shown).await
+                }
+                None => w.begin(ctx, &descriptor.id, &args).await,
+            },
+            None => None,
+        };
+
         let limit = ctx
             .timeout
             .map_or(descriptor.timeout, |t| t.min(descriptor.timeout));
@@ -306,7 +320,7 @@ impl ToolRegistry {
         // which is what releases (and thereby kills) any process tree it owns.
         let mut handle = tokio::spawn(async move { task_tool.execute(&task_ctx, args).await });
 
-        let outcome: Result<ToolOutput, ToolError> = tokio::select! {
+        let mut outcome: Result<ToolOutput, ToolError> = tokio::select! {
             biased;
             _ = ctx.cancel.cancelled() => Err(ToolError::Cancelled),
             joined = tokio::time::timeout(limit, &mut handle) => match joined {
@@ -324,13 +338,35 @@ impl ToolRegistry {
             let _ = (&mut handle).await;
         }
 
-        let result = match outcome {
-            Ok(mut output) => {
-                if let Some(secrets) = &attempt.secrets {
-                    // An answer often repeats the question.
+        if let Some(secrets) = &attempt.secrets {
+            // An answer often repeats the question.
+            match &mut outcome {
+                Ok(output) => {
                     output.content = secrets.cut_from(&output.content);
                     secrets.cut_from_value(&mut output.data);
                 }
+                Err(ToolError::ProcessTimeout { partial_output, .. }) => {
+                    *partial_output = secrets.cut_from(partial_output);
+                }
+                Err(_) => {}
+            }
+        }
+        if let Some(w) = watched {
+            // How the call ended stays; what was said about it is cut.
+            let hidden = match &outcome {
+                Err(ToolError::Timeout(_) | ToolError::ProcessTimeout { .. })
+                | Err(ToolError::Cancelled)
+                | Ok(_) => None,
+                Err(e) => attempt
+                    .secrets
+                    .is_some()
+                    .then(|| Err(ToolError::Execution(attempt.hide(&e.to_string())))),
+            };
+            w.end(hidden.as_ref().unwrap_or(&outcome)).await;
+        }
+
+        let result = match outcome {
+            Ok(mut output) => {
                 let cut =
                     truncate_with_marker(&mut output.content, descriptor.limits.max_output_bytes);
                 let data = cap_data(output.data, descriptor.limits.max_output_bytes);

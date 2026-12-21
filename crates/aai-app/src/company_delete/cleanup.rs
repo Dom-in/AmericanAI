@@ -6,7 +6,8 @@ use super::storage;
 use crate::AppCore;
 use crate::extensions::apps::AppScope;
 use crate::extensions::apps::catalogue::builtin_catalogue;
-use aai_core::id::CompanyId;
+use crate::jobs::analysis_files::delete_copies;
+use aai_core::id::{CompanyId, TaskId};
 use aai_core::{CoreError, CoreResult};
 use aai_mcp::{AccessScope, McpError, McpServerId, McpServerPatch};
 use aai_storage::sqlx;
@@ -21,6 +22,10 @@ pub(super) struct Cleanup {
     pub apps: Vec<(String, McpServerId)>,
     pub servers: Vec<McpServerId>,
     pub secrets: Vec<String>,
+    /// Files copied into the company's folder for the analysis of a task, as
+    /// its go-ahead lists them. The originals are never touched.
+    #[serde(default)]
+    pub copies: Vec<(TaskId, Vec<String>)>,
     /// What the owner knows these as, for the confirmation.
     #[serde(skip)]
     pub names: Vec<String>,
@@ -93,6 +98,19 @@ impl AppCore {
             plan.names.push(name);
         }
         plan.secrets.extend(self.webhook_secrets_of(&id).await?);
+        let analysis: Vec<(String, String)> = sqlx::query_as(
+            "SELECT task_id, files FROM analysis_authorisations WHERE company_id = ?",
+        )
+        .bind(&id)
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(storage)?;
+        for (task, files) in analysis {
+            let bad = |e: String| CoreError::Storage(format!("analysis files of {task}: {e}"));
+            let files = serde_json::from_str(&files).map_err(|e| bad(e.to_string()))?;
+            let id = task.parse().map_err(|_| bad("not a task id".into()))?;
+            plan.copies.push((id, files));
+        }
         Ok(plan)
     }
 
@@ -131,7 +149,7 @@ impl AppCore {
     /// Do the cleanup and note that it is done. `false`: something is left,
     /// and stays noted for the next try. That can be days later, so each
     /// thing is looked at again: what another company uses by then stays.
-    pub(super) async fn clean_up_after(&self, company: CompanyId, plan: Cleanup) -> bool {
+    pub(super) async fn clean_up_after(&self, company: CompanyId, mut plan: Cleanup) -> bool {
         let mut left = Cleanup::default();
         for (app, server) in plan.apps {
             if let Err(e) = self.forget_app_of(company, &app, server).await {
@@ -161,6 +179,20 @@ impl AppCore {
                 tracing::error!(%name, error = %e, "a deleted company's credential could not be removed yet");
                 left.secrets.push(name);
             }
+        }
+        if !plan.copies.is_empty() {
+            let root = aai_workforce::company_workspace(self.workspaces_dir(), Some(company));
+            let copies = plan.copies.clone();
+            let kept = tokio::task::spawn_blocking(move || {
+                plan.copies
+                    .retain(|(task, files)| !delete_copies(&root, *task, files));
+                plan.copies
+            })
+            .await;
+            left.copies = kept.unwrap_or_else(|e| {
+                tracing::error!(error = %e, "deleting the files copied for analysis stopped");
+                copies
+            });
         }
         if let Err(e) = self.leave_shared_connections(company).await {
             // Harmless: the ids it still lists belong to nobody any more.

@@ -19,6 +19,8 @@ import { LoadProblem, failText } from "@/components/LoadProblem";
 import { Button, Status } from "@/components/ui";
 import { runStatusApi, runStatusKey, type RunStatusLine } from "@/lib/api-run-status";
 import { simpleStartApi } from "@/lib/api-simple-start";
+import { RefusalStep, StepButton } from "@/components/Refusal";
+import { RELEASE_STOP } from "@/lib/refusals";
 import { queryKeys } from "@/lib/events";
 import { useT } from "@/lib/i18n";
 import { hints, nextLink, sentence, toneOf } from "./logic";
@@ -84,6 +86,7 @@ export function RunStatusView({ line, noAi = false, busy = false, error = null, 
   const t = useT();
   if (noAi && line.reason === "no_model") return <NoAiLine line={line} />;
   const link = nextLink(line);
+  const stopped = line.blocked_by === "emergency_stop";
   return (
     <div className="run-status">
       <div className="run-status-text">
@@ -102,8 +105,9 @@ export function RunStatusView({ line, noAi = false, busy = false, error = null, 
           </p>
         )}
       </div>
-      {(link || line.keep_going) && (
+      {(link || line.keep_going || stopped || error) && (
         <div className="run-status-actions">
+          {stopped ? <StepButton step={RELEASE_STOP} /> : <RefusalStep error={error} />}
           {link && (
             <Link to={link.to} className="btn btn-secondary btn-sm">
               <span>{link.label}</span>

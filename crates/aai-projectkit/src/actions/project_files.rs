@@ -315,6 +315,103 @@ fn compare(root: &Path, clone: &Path, tree: Vec<TreeEntry>) -> std::io::Result<V
     Ok(out)
 }
 
+/// The code in a work folder at one moment, whatever is committed of it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CodeState {
+    /// The folder's `HEAD`.
+    pub commit: String,
+    /// Digest of every file git does not ignore (names and contents). It
+    /// stays the same when those files are committed as they are, and when
+    /// build output or installed packages change.
+    pub digest: String,
+    /// A file differs from `commit`, is new or is gone.
+    pub uncommitted: bool,
+}
+
+/// Read the code in `folder`, a checkout or work folder of the repository at
+/// `clone`. File contents are read, never git's cached view of them; git says
+/// only which files it ignores, and a file `HEAD` holds always counts.
+pub async fn code_state(clone: &Path, folder: &Path) -> KitResult<CodeState> {
+    if !own_git_link(&folder.join(".git"), clone) {
+        return Err(ProjectKitError::Invalid(format!(
+            "{} is not a work folder of this repository",
+            folder.display()
+        )));
+    }
+    let here = GitCli::new().at(folder);
+    let commit = here.head_commit().await?;
+    let ignored: BTreeSet<String> = here
+        .ignored()
+        .await?
+        .into_iter()
+        .map(|p| p.trim_end_matches('/').to_string())
+        .collect();
+    let tree = objects_git(clone)?.ls_tree(&commit).await?;
+    let root = folder.to_path_buf();
+    let (digest, uncommitted) =
+        tokio::task::spawn_blocking(move || read_code(&root, &tree, &ignored))
+            .await
+            .map_err(|e| io(folder, e.to_string()))?
+            .map_err(|e| io(folder, e.to_string()))?;
+    Ok(CodeState {
+        commit,
+        digest,
+        uncommitted,
+    })
+}
+
+fn read_code(
+    root: &Path,
+    tree: &[TreeEntry],
+    ignored: &BTreeSet<String>,
+) -> std::io::Result<(String, bool)> {
+    let tracked: BTreeMap<&str, &TreeEntry> = tree.iter().map(|e| (e.path.as_str(), e)).collect();
+    let holds_tracked = |dir: &str| {
+        let prefix = format!("{dir}/");
+        tracked
+            .range(prefix.as_str()..)
+            .next()
+            .is_some_and(|(p, _)| p.starts_with(&prefix))
+    };
+    let mut files: BTreeMap<String, String> = BTreeMap::new();
+    let (mut same, mut uncommitted) = (0, false);
+    let mut stack = vec![(root.to_path_buf(), String::new())];
+    while let Some((dir, prefix)) = stack.pop() {
+        for e in std::fs::read_dir(&dir)? {
+            let e = e?;
+            let name = e.file_name().to_string_lossy().into_owned();
+            if name == ".git" {
+                continue;
+            }
+            let rel = format!("{prefix}{name}");
+            let path = e.path();
+            let meta = std::fs::symlink_metadata(&path)?;
+            let entry = tracked.get(rel.as_str());
+            if entry.is_none() && ignored.contains(&rel) && !holds_tracked(&rel) {
+                continue;
+            }
+            if meta.is_dir() {
+                stack.push((path, format!("{rel}/")));
+                continue;
+            }
+            match entry {
+                Some(t) if same_as_stored(&path, &meta, t)? => same += 1,
+                _ => uncommitted = true,
+            }
+            files.insert(rel, content_hash(&path)?);
+        }
+    }
+    let mut h = Sha256::new();
+    for (path, hash) in &files {
+        h.update((path.len() as u64).to_le_bytes());
+        h.update(path.as_bytes());
+        h.update(hash.as_bytes());
+    }
+    // A submodule is a folder here, not a file that could be missing.
+    let expected = tree.iter().filter(|t| t.kind == "blob").count();
+    Ok((hex(&h.finalize()), uncommitted || same < expected))
+}
+
 /// Whether `link` (a folder's `.git`) is the repository's own `.git`
 /// folder, or a worktree link into it as `git worktree add` writes one.
 fn own_git_link(link: &Path, clone: &Path) -> bool {

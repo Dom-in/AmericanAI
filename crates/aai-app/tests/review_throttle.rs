@@ -4,7 +4,6 @@
 
 use aai_app::AppCore;
 use aai_app::review_throttle::{ReviewWait, WaitCause};
-use aai_core::CoreError;
 use aai_core::id::{CompanyId, EmployeeId, TaskId};
 use aai_gateway::*;
 use aai_org::{CompanyPatch, NewCompany, NewEmployee, RoleKind};
@@ -196,7 +195,8 @@ async fn a_new_start_waits_at_the_limit_and_starts_when_the_queue_drops_below_it
 
     let held = w.core.start_task_work(t).await.unwrap_err();
     assert!(
-        matches!(&held, CoreError::Conflict(m) if m.contains("review queue") && m.contains("2 item(s)")),
+        held.is_refused_for(aai_core::RefusalCode::ReviewQueueFull)
+            && held.to_string().contains("2 item(s)"),
         "{held}"
     );
     assert!(!w.core.is_task_running(t));

@@ -429,10 +429,11 @@ async fn nothing_is_cleaned_up_while_something_runs_or_the_stop_is_on() {
     // The emergency stop ends what runs here, and nothing is deleted under it.
     w.core.set_emergency_stop(true).await.unwrap();
     assert_eq!(w.ended(&run).await.status, RepoActionRunStatus::Stopped);
-    assert!(matches!(
-        w.clean_up(f.id, &[]).await,
-        Err(CoreError::Conflict(_))
-    ));
+    let refused = w.clean_up(f.id, &[]).await.unwrap_err();
+    assert!(
+        refused.is_refused_for(aai_core::RefusalCode::EmergencyStop),
+        "{refused}"
+    );
     assert!(f.path.is_dir());
 
     w.core.set_emergency_stop(false).await.unwrap();

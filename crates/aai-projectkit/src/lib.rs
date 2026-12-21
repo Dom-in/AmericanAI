@@ -23,6 +23,8 @@
 //!   guard for huge workspaces.
 //! - [`actions`]: the owner's approved setup script and commands, pinned by
 //!   hash, and their runs (migration `0101_repo_actions.sql`).
+//! - [`testruns`]: which commands run tests, what the tools report, and the
+//!   recorded test runs (migration `0121_testing.sql`).
 //! - [`store`]: persistence (migration `0045_project_profiles.sql`).
 //!
 //! Repository content is untrusted throughout: it is parsed or fenced as
@@ -49,6 +51,7 @@ pub mod profile;
 pub mod rules;
 pub mod source;
 pub mod store;
+pub mod testruns;
 pub mod workflow;
 
 pub use agentfiles::{

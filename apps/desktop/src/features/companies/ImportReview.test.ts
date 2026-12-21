@@ -14,6 +14,7 @@ const plan: ImportPlan = {
     { key: "e1", kind: "employee", label: "Ada", action: { action: "create_offline" } },
     { key: "w1", kind: "automation", label: "Nightly report", action: { action: "create_paused" } },
     { key: "m1", kind: "mcp_server", label: "Files", action: { action: "skip", reason: "left out by the owner" } },
+    { key: "k1", kind: "document", label: "Prices", action: { action: "create" } },
   ],
   permission_changes: [{ id: "company.approval_policy", subject: "company", subject_label: "Acme", setting: "Approval policy", requested: "allow within limits", default: "ask for high risk", accepted: false }],
   warnings: [WARNING],
@@ -77,10 +78,10 @@ describe("ImportReview", () => {
     expect(done).not.toContain(">Accept<");
   });
 
-  it("offers Leave out only for included automations and MCP servers", () => {
-    expect(plan.items.map(canLeaveOut)).toEqual([false, false, true, false]);
+  it("offers Leave out only for included automations, MCP servers and documents", () => {
+    expect(plan.items.map(canLeaveOut)).toEqual([false, false, true, false, true]);
     const html = render(plan, () => {});
-    expect(html.match(/>Leave out</g)?.length).toBe(1);
+    expect(html.match(/>Leave out</g)?.length).toBe(2);
     expect(html).toContain('aria-label="Leave out Nightly report"');
     expect(render(plan)).not.toContain(">Leave out<");
     expect(actionText({ action: "skip", reason: "left out by the owner" })).toBe("Not imported: left out by the owner");

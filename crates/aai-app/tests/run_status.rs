@@ -136,7 +136,7 @@ impl World {
     async fn refused(&self, line: &RunStatusLine) {
         let asked = self.mock.requests().len();
         let r = self.core.keep_going(&self.owner, line.run_id).await;
-        assert!(matches!(r, Err(CoreError::Conflict(_))), "{r:?}");
+        assert!(matches!(&r, Err(e) if e.code() == "conflict"), "{r:?}");
         self.idle().await;
         assert_eq!(self.mock.requests().len(), asked);
     }

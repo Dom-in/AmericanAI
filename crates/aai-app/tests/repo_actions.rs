@@ -1204,7 +1204,9 @@ async fn stopping_and_the_emergency_stop_end_a_server_and_keep_its_output() {
         assert!(end.output.contains("started") && !end.output.contains("late"));
     }
     // Nothing starts while the stop is on.
-    assert!(matches!(w.run(&a, None).await, Err(CoreError::Conflict(_))));
+    assert!(
+        matches!(w.run(&a, None).await, Err(e) if e.is_refused_for(aai_core::RefusalCode::EmergencyStop))
+    );
     let view = w.core.repo_actions(&w.owner, w.repo).await.unwrap();
     assert_eq!(view.runs.len(), 2);
     w.core.set_emergency_stop(false).await.unwrap();

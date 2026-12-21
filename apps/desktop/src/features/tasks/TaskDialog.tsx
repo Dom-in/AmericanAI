@@ -97,7 +97,7 @@ export function TaskDialog({ companyId, task, onClose, onSaved, project }: Props
     onSuccess: ({ saved, startError }, start) => {
       void client.invalidateQueries({ queryKey: queryKeys.tasks });
       void client.invalidateQueries({ queryKey: queryKeys.work });
-      if (startError) toast("error", tt("tasks.createdNotStarted"), startError.message);
+      if (startError) toast("error", tt("tasks.createdNotStarted"), startError);
       else toast("success", task ? tt("tasks.updated") : start ? tt("tasks.createdStarted") : tt("tasks.created"), saved.title);
       onSaved?.(saved);
       onClose();

@@ -67,12 +67,9 @@ describe("More", () => {
     for (const a of NAV_AREAS) expect(reachable, a.id).toContain(a.id);
   });
 
-  it("keeps screens that are not built under Coming later", () => {
-    for (const a of NAV_AREAS) {
-      if (a.status === "planned") expect(["later", "marketplace"]).toContain(a.hub);
-      else expect(a.hub).not.toBe("later");
-    }
-    expect(hubIsPlanned("later")).toBe(true);
+  it("has no group of screens that are not built, since every screen is", () => {
+    expect(NAV_AREAS.filter((a) => a.status === "planned").map((a) => a.id)).toEqual([]);
+    for (const hub of HUBS) expect(hubIsPlanned(hub.id), hub.id).toBe(false);
   });
 });
 
@@ -88,7 +85,7 @@ describe("Repositories in the navigation", () => {
     expect(inMore(nothing)).toBe(false);
     expect(beside(nothing)).toBe(false);
     const listed = listedAreas(NAV_AREAS, nothing);
-    expect(NAV_AREAS.filter((x) => !listed.includes(x)).map((x) => x.id)).toEqual(["repositories", "development"]);
+    expect(NAV_AREAS.filter((x) => !listed.includes(x)).map((x) => x.id)).toEqual(["repositories", "development", "testing"]);
   });
 
   it("is there with a git account, with a repository alone, and with both", () => {

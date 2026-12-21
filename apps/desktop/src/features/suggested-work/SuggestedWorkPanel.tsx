@@ -27,7 +27,7 @@ export function SuggestedWorkPanel({ companyId }: { companyId: CompanyId }) {
   const save = useMutation({
     mutationFn: (v: { enabled: boolean; limit: number }) => suggestedWorkApi.set(companyId, v.enabled, v.limit),
     onSuccess: (now) => client.setQueryData(suggestedWorkKey(companyId), now),
-    onError: (e) => toast("error", t("suggestedWork.saveFailed"), e.message),
+    onError: (e) => toast("error", t("suggestedWork.saveFailed"), e),
   });
   const onSave = (enabled: boolean, limit: number) => save.mutate({ enabled, limit });
   if (work.data && !work.data.enabled && work.data.waiting.length === 0) {

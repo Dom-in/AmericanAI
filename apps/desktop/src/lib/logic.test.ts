@@ -144,7 +144,7 @@ describe("shell logic", () => {
     expect(NAV_AREAS).toHaveLength(45);
     expect(new Set(NAV_AREAS.map((a) => a.id)).size).toBe(45);
     expect(new Set(NAV_AREAS.map((a) => a.path)).size).toBe(45);
-    expect(NAV_AREAS.filter((a) => a.status === "live").map((a) => a.id)).toEqual(["home", "chat", "workspace", "assistant", "companies", "departments", "employees", "knowledge", "learned", "tasks", "board", "agents", "reviews", "projects", "planning", "outcomes", "workflows", "files", "undo", "communication", "connections", "resources", "budgets", "models", "modelCatalog", "providers", "local", "externalAgents", "mcp", "bridge", "repositories", "development", "skills", "marketplaceAgents", "marketplaceSkills", "marketplaceApps", "analytics", "reports", "activity", "audit", "settings", "backups", "permissions", "checkup"]);
+    expect(NAV_AREAS.filter((a) => a.status === "live").map((a) => a.id)).toEqual(["home", "chat", "workspace", "assistant", "companies", "departments", "employees", "knowledge", "learned", "tasks", "board", "agents", "reviews", "projects", "planning", "outcomes", "workflows", "files", "undo", "communication", "connections", "resources", "budgets", "models", "modelCatalog", "providers", "local", "externalAgents", "mcp", "bridge", "repositories", "development", "testing", "skills", "marketplaceAgents", "marketplaceSkills", "marketplaceApps", "analytics", "reports", "activity", "audit", "settings", "backups", "permissions", "checkup"]);
   });
   it("maps locations to areas", () => {
     expect(areaForPath("/home")?.id).toBe("home");

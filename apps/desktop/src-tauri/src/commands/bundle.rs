@@ -19,6 +19,8 @@ use tauri::{State, Window};
 pub struct ExportedSetup {
     pub json: String,
     pub notes: Vec<String>,
+    /// The Knowledge Base documents: how many, and which are not in it.
+    pub documents: aai_bundle::ExportedDocuments,
 }
 
 #[tauri::command]
@@ -27,12 +29,12 @@ pub async fn bundle_export(
     company_id: CompanyId,
 ) -> ApiResult<ExportedSetup> {
     let actor = state.owner.current().await?.actor();
-    let outcome = state
+    let core = state
         .reading(aai_app::Readable::Company(company_id))
-        .await?
-        .bundle
-        .export_company(company_id)
         .await?;
+    // Only the documents this person may open.
+    let shown = core.knowledge_shown(&actor, company_id).await?;
+    let outcome = core.bundle.export_company_shown(company_id, shown).await?;
     let json = aai_bundle::to_json(&outcome.bundle)?;
     state
         .core
@@ -40,12 +42,14 @@ pub async fn bundle_export(
             &actor,
             ChangeRecord::new("bundle_exported", "company")
                 .id(company_id)
-                .company(company_id),
+                .company(company_id)
+                .details(json!({ "documents": outcome.documents.included })),
         )
         .await;
     Ok(ExportedSetup {
         json,
         notes: outcome.notes,
+        documents: outcome.documents,
     })
 }
 
@@ -197,12 +201,13 @@ pub async fn bundle_apply(state: State<'_, AppState>, plan_id: u64) -> ApiResult
             "bundle.human_only",
         ));
     };
-    let plan = state
+    let mut plan = state
         .bundle_plans
         .lock()
         .await
         .take(plan_id)
         .ok_or_else(|| not_found(plan_id))?;
+    plan.set_author(state.core.knowledge_author(&actor, human).await);
     let report = state.core.bundle.apply(&plan, human).await?;
     // A file from before job rules were kept does not carry them.
     if let Err(e) = state.core.keep_job_rules().await {
@@ -212,8 +217,10 @@ pub async fn bundle_apply(state: State<'_, AppState>, plan_id: u64) -> ApiResult
         .core
         .record_change(
             &actor,
-            ChangeRecord::new("bundle_imported", "company")
-                .details(json!({ "company_name": plan.company_name })),
+            ChangeRecord::new("bundle_imported", "company").details(json!({
+                "company_name": plan.company_name,
+                "documents": report.documents.len(),
+            })),
         )
         .await;
     Ok(report)

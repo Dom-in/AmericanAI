@@ -30,7 +30,7 @@ pub use view::{CriterionProof, CriterionState, CriterionView, OutcomeView};
 
 use crate::AppCore;
 use aai_core::id::{CompanyId, EmployeeId};
-use aai_core::{CoreError, CoreResult};
+use aai_core::{CoreError, CoreResult, Refusal, RefusalCode};
 use aai_runtime::AgentStatus;
 use aai_security::{Action, Actor, Resource, Role};
 use aai_tasks::{NewTask, Task, TaskSpec, TaskStatus};
@@ -369,21 +369,33 @@ impl AppCore {
             return Ok(());
         };
         if job.status != OutcomeStatus::Active {
-            return Err(CoreError::Conflict(format!(
-                "the job \"{}\" is {}; continue it first",
-                job.result,
-                job.status.as_str()
-            )));
+            return Err(Refusal::new(
+                RefusalCode::ResultOnHold,
+                format!(
+                    "the job \"{}\" is {}; continue it first",
+                    job.result,
+                    job.status.as_str()
+                ),
+            )
+            .fact("result", job.result)
+            .about("task", task.id)
+            .into());
         }
         self.refuse_vendor_app(assignee).await
     }
 
     async fn refuse_vendor_app(&self, employee: EmployeeId) -> CoreResult<()> {
         match self.ext_agent_staffing(employee).await? {
-            Some(app) => Err(CoreError::Conflict(format!(
-                "this employee works through {app}, which cannot be held to a job's spending limit; \
-                 choose an employee who uses a connected model"
-            ))),
+            Some(app) => Err(Refusal::new(
+                RefusalCode::ResultNeedsModel,
+                format!(
+                    "this employee works through {app}, which cannot be held to a job's spending limit; \
+                     choose an employee who uses a connected model"
+                ),
+            )
+            .fact("app", app)
+            .about("employee", employee)
+            .into()),
             None => Ok(()),
         }
     }

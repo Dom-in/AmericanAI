@@ -15,9 +15,11 @@
 //!   options (official profiles and agent packages).
 //! * [`template`]: an employee's job as a shareable agent package.
 //! * `proposals`: hires the assistant proposed that name a job profile.
+//! * `analysis_files`: the go-ahead as the task page gives it, with the files.
 //! * `authorisation`: recording and withdrawing the owner's analysis
 //!   authorisation for a task.
 
+pub(crate) mod analysis_files;
 mod ask_once;
 mod authorisation;
 mod describe;
@@ -29,6 +31,7 @@ pub mod template;
 mod tool_check;
 
 pub use aai_jobs::HiringOrigin;
+pub use analysis_files::AnalysisGoAhead;
 pub use ask_once::AiSkip;
 pub use describe::{AiPart, DraftRequest, DraftedJob};
 pub use hire::{

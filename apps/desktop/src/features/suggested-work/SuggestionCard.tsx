@@ -40,7 +40,7 @@ export function SuggestionCard({ proposal: p, onDecided, companyName }: Suggesti
       if (add) toast("success", t("suggestedWork.added"), p.action.title);
       onDecided?.(add);
     },
-    onError: (e) => toast("error", t("suggestedWork.decideFailed"), e.message),
+    onError: (e) => toast("error", t("suggestedWork.decideFailed"), e),
     onSettled: () => {
       for (const queryKey of [queryKeys.companies, queryKeys.tasks, queryKeys.work, ["assistant"]]) void client.invalidateQueries({ queryKey });
     },

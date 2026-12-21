@@ -133,7 +133,7 @@ export function AutomationRow({ view, health, onHistory }: { view: AutomationVie
       refresh();
       toast("success", w.enabled ? t("automations.isOn", { name: w.name }) : t("automations.isOff", { name: w.name }));
     },
-    onError: (err) => toast("error", t("automations.notChanged"), err.message),
+    onError: (err) => toast("error", t("automations.notChanged"), err),
   });
   const run = useMutation({
     mutationFn: () => automationsApi.runNow(wf.id),
@@ -142,7 +142,7 @@ export function AutomationRow({ view, health, onHistory }: { view: AutomationVie
       if (outcome.run) toast("success", t("automations.started", { name: wf.name }), t("automations.startedBody"));
       else toast("info", t("automations.noRunStarted"), outcome.skipped ?? undefined);
     },
-    onError: (err) => toast("error", t("automations.didNotRun"), err.message),
+    onError: (err) => toast("error", t("automations.didNotRun"), err),
   });
   const remove = useMutation({
     mutationFn: () => automationsApi.remove(wf.id),

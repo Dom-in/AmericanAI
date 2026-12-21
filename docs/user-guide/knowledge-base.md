@@ -43,6 +43,18 @@ is still in backups you made before.
   used, but not its text, whichever document it was. An employee's own answer and
   notes stay readable and may repeat what a document says.
 
+## In a company setup file
+
+A company's setup file holds its documents and who can read them, as they are
+written. Read it before you give it to someone else. Documents you may not open
+are left out, and so are those that do not fit: all documents of one file
+together can be about 28 MB.
+
+When you import the file, every document is checked like one you add yourself.
+One that holds a password or key, or is too long, is not imported, and the review
+says so. You can leave out any other document there. A document whose readers did
+not come along is read by nobody until you choose new ones.
+
 ## Which documents an answer was given
 
 Under a chat answer, and under **Result** in the record of a run, the app lists

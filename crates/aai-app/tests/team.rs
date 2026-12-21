@@ -66,7 +66,7 @@ async fn stop_holds_a_companys_work_until_start_and_done_today_counts_real_compl
     assert!(state.paused);
     assert!(matches!(
         core.start_task_work(task).await,
-        Err(CoreError::Conflict(_))
+        Err(e) if e.is_refused_for(aai_core::RefusalCode::CompanyStopped)
     ));
 
     mock.push(MockStep::Text("Docs tidied.".into()));

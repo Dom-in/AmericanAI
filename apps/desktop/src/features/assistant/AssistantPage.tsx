@@ -290,7 +290,7 @@ function ThreadView({ thread, delegations, delegationsReady, delegationsError, p
   const pause = useMutation({
     mutationFn: (paused: boolean) => assistantApi.setPause(paused),
     onSuccess: (paused) => client.setQueryData<AssistantThread>(keys.thread, (t) => (t ? { ...t, paused } : t)),
-    onError: (e) => toast("error", t("assistant.switchFailed"), e.message),
+    onError: (e) => toast("error", t("assistant.switchFailed"), e),
   });
 
   const busy = send.isPending;
@@ -510,7 +510,7 @@ function ProposalCard({ proposal }: { proposal: Proposal }) {
   const decide = useMutation({
     mutationFn: (confirm: boolean) => (confirm ? assistantApi.confirmProposal(proposal.id).then(() => undefined) : assistantApi.dismissProposal(proposal.id).then(() => undefined)),
     onSettled: () => refreshAll(client),
-    onError: (e) => toast("error", t("assistant.decideFailed"), e.message),
+    onError: (e) => toast("error", t("assistant.decideFailed"), e),
   });
   const many = proposal.actions.length > 1;
   const decided = proposalDecision(proposal);

@@ -138,8 +138,9 @@ your passphrase again.
 The window says what goes, with real counts, and what stays:
 
 - **Goes:** the company with its employees, tasks, chats, automations, goals,
-  notes and lessons, documents, open questions and approvals, and the connections and
-  saved sign-ins only it used.
+  notes and lessons, documents, open questions and approvals, and the
+  connections and saved sign-ins only it used. Copies the app made of files you
+  picked for analysis go too; your own files stay.
 - **Stays:** your project folders, repositories and branches, your AI
   accounts, and connections and skills that other companies use. The
   company's folder stays on disk too. Folders with changes that may not be
@@ -155,6 +156,7 @@ ended. Then type the company's name and choose **Delete for good**.
 
 There is no undo. A backup made before can bring the company back (it restores
 the whole app to that moment), but removed sign-ins have to be entered again.
-**Save the setup to a file** keeps the people and their settings, which you can
-import later as a new company; tasks, chats and documents are
-not in it.
+**Save the setup to a file** keeps the people, their settings and the
+Knowledge Base documents with their readers, which you can import later as a
+new company. Tasks and chats are not in it. If something else was left out,
+for example a document that did not fit, the window says so after saving.

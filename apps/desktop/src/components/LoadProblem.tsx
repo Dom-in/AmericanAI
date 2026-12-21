@@ -4,6 +4,7 @@ import { errorText } from "@/lib/i18n/errors";
 import { t } from "@/lib/i18n";
 import { EmptyState, ErrorState } from "./ui";
 import { backendText } from "@/lib/backendText";
+import { refusedBy } from "@/lib/refusals";
 
 /**
  * A failed load. A command whose subsystem is not wired yet (`not_connected`) is
@@ -22,6 +23,8 @@ export function LoadProblem({ error, title, onRetry, compact }: { error: unknown
 
 /** An action's failure as one translated line, for toasts. A sentence the app knows is translated first. */
 export const failText = (error: unknown) => {
+  // A code says it better than a known sentence.
+  if (refusedBy(error)) return errorText(error, t);
   const known = backendText(error instanceof Error ? error.message : typeof error === "string" ? error : null);
   return known.key ? known.text : errorText(error, t);
 };

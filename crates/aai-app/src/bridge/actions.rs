@@ -114,8 +114,8 @@ impl AppCore {
 
     fn not_during_stop(&self) -> CoreResult<()> {
         if self.is_stopped() {
-            return Err(CoreError::Conflict(
-                "the emergency stop is on; release it before linking computers".into(),
+            return Err(crate::stop_refusal(
+                "the emergency stop is on; release it before linking computers",
             ));
         }
         Ok(())

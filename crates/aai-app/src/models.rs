@@ -1,6 +1,7 @@
 //! The model registry joined with the account each model belongs to.
 
 use crate::AppCore;
+use crate::change_audit::ChangeRecord;
 use crate::staffing::staffing_err;
 use aai_core::CoreResult;
 use aai_core::id::AccountId;
@@ -8,6 +9,7 @@ use aai_gateway::{ModelOverrides, ProviderKind, RegisteredModel};
 use aai_security::Actor;
 use aai_staffing::{ModelKey, Tier};
 use serde::Serialize;
+use serde_json::json;
 use std::collections::HashMap;
 
 #[derive(Debug, Clone, Serialize)]
@@ -91,10 +93,18 @@ impl AppCore {
         }
         let provider = self.gateway.account(account).await?.provider;
         let key = ModelKey::new(crate::staffing::provider_key(provider), model_id);
+        let tier = staffing_tier(overrides.tier);
         self.staffing
-            .set_tier(actor, &key, staffing_tier(overrides.tier), "")
+            .set_tier(actor, &key, tier, "")
             .await
             .map_err(staffing_err)?;
+        // The same entry as a rating given under Staffing.
+        self.record_change(
+            actor,
+            ChangeRecord::new("staffing.tier.set", "staffing")
+                .details(json!({ "model": key, "tier": tier, "note": "" })),
+        )
+        .await;
         Ok(())
     }
 }

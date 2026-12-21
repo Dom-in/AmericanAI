@@ -7,7 +7,7 @@ import { invalidateAllPrefixes, invalidationsFor, queryKeys } from "@/lib/events
 import { drafts, openTabs } from "../chat/stored";
 import { contentLines, forgetCompany, nameMatches } from "./company-delete";
 
-const none: CompanyContents = { employees: 0, tasks: 0, open_tasks: 0, projects: 0, goals: 0, chats: 0, automations: 0, knowledge: 0, documents: 0, waiting: 0 };
+const none: CompanyContents = { employees: 0, tasks: 0, open_tasks: 0, projects: 0, goals: 0, chats: 0, automations: 0, knowledge: 0, documents: 0, analysis_copies: 0, waiting: 0 };
 
 describe("deleting a company", () => {
   it("lists what goes with its count and leaves out what there is none of", () => {

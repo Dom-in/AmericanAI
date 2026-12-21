@@ -17,6 +17,7 @@ export function contentLines(c: CompanyContents): string[] {
     ...line(c.automations, "companyDelete.nAutomations"),
     ...line(c.knowledge, "companyDelete.nKnowledge"),
     ...line(c.documents, "companyDelete.nDocuments"),
+    ...line(c.analysis_copies, "companyDelete.nAnalysisCopies"),
     ...line(c.projects, "companyDelete.nProjects"),
     ...line(c.goals, "companyDelete.nGoals"),
     ...line(c.waiting, "companyDelete.nWaiting"),

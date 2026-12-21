@@ -1,8 +1,8 @@
 //! Errors of the organisation subsystem.
 
 use crate::model::EmploymentStatus;
-use aai_core::CoreError;
 use aai_core::id::{CompanyId, DepartmentId, EmployeeId};
+use aai_core::{CoreError, Refusal, RefusalCode};
 use aai_storage::StorageError;
 use thiserror::Error;
 
@@ -85,9 +85,12 @@ impl From<OrgError> for CoreError {
             OrgError::Invalid(_) | OrgError::HierarchyCycle { .. } => {
                 CoreError::Invalid(e.to_string())
             }
-            OrgError::Conflict(_)
-            | OrgError::PolicyLimit(_)
-            | OrgError::InvalidTransition { .. } => CoreError::Conflict(e.to_string()),
+            OrgError::Conflict(_) | OrgError::InvalidTransition { .. } => {
+                CoreError::Conflict(e.to_string())
+            }
+            OrgError::PolicyLimit(_) => {
+                Refusal::new(RefusalCode::HeadcountLimit, e.to_string()).into()
+            }
             OrgError::PermissionDenied(m) => CoreError::PermissionDenied(m),
             OrgError::ApprovalRequired(m) => CoreError::ApprovalRequired(m),
             OrgError::Storage(s) => s.into(),

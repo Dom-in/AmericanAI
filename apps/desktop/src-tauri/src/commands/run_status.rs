@@ -5,7 +5,8 @@ use crate::error::ApiResult;
 use crate::state::AppState;
 use aai_app::ActiveWork;
 use aai_app::run_status::RunStatusLine;
-use aai_core::id::{EmployeeId, RunId};
+use aai_core::Refusal;
+use aai_core::id::{EmployeeId, RunId, TaskId};
 use tauri::State;
 
 #[tauri::command]
@@ -29,4 +30,11 @@ pub async fn employee_run_status(
 pub async fn run_keep_going(state: State<'_, AppState>, run_id: RunId) -> ApiResult<ActiveWork> {
     let actor = state.owner.current().await?.actor();
     Ok(state.core.keep_going(&actor, run_id).await?)
+}
+
+/// What still keeps a task from being worked on; `null` when nothing does.
+#[tauri::command]
+pub async fn task_hold(state: State<'_, AppState>, task_id: TaskId) -> ApiResult<Option<Refusal>> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.task_hold(&actor, task_id).await?)
 }

@@ -3,7 +3,7 @@ import { ArrowDown, MessageCircle } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { useMutation, useQueryClient, type InfiniteData } from "@tanstack/react-query";
 import { Button, EmptyState, Skeleton, Spinner, cx } from "@/components/ui";
-import { LoadProblem, failText } from "@/components/LoadProblem";
+import { LoadProblem } from "@/components/LoadProblem";
 import { useAnnounce } from "@/components/Announcer";
 import { api } from "@/lib/api";
 import { chatApi, type ChatPage } from "@/lib/api-chat";
@@ -137,7 +137,7 @@ export function Conversation({ person: p, people }: { person: Person; people: re
       else if (runId) await api.workStop(runId);
     },
     onSuccess: () => toast("success", t("chat.stopping", { name: p.name }), t("chat.stoppingDetail")),
-    onError: (e) => toast("error", t("chat.stopFailed", { name: p.name }), failText(e)),
+    onError: (e) => toast("error", t("chat.stopFailed", { name: p.name }), e),
   });
   const working = p.activity.presence === "working";
   const runId = p.activity.run_id;
@@ -239,7 +239,7 @@ export function Conversation({ person: p, people }: { person: Person; people: re
           {silent && <EndedSilently name={p.name} reply={silent} />}
           {answering?.path === "cli" && <DraftBubble key={answering.id} employeeId={p.employee_id} reply={answering} fresh={pages.isFetchedAfterMount} />}
           {/* While they work, the line below already says so; a waiting answer says what for. */}
-          {reply && !held && (reply.state === "waiting" || p.activity.presence === "idle") && <ReplyLine name={p.name} reply={reply} />}
+          {reply && !held && (reply.state === "waiting" || p.activity.presence === "idle") && <ReplyLine employeeId={p.employee_id} name={p.name} reply={reply} />}
           <LiveWork person={p} detail={live.data} explained={asksAboutMoney || (showStatus && p.activity.run_id !== null)} />
           {showStatus && <RunStatus employeeId={p.employee_id} showWorking={false} showFinished={false} />}
           {taskId && !p.retired && <SpendCheckIns companyId={p.companyId} taskId={taskId} />}

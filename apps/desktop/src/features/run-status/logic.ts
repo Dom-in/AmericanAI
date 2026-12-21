@@ -50,7 +50,7 @@ export function nextLink(line: RunStatusLine): NextLink | null {
     task_moved: toTask,
     no_assignee: toTask,
     reassigned: toTask,
-    company_stopped: { to: "/employees", label: t("runStatus.link.team") },
+    company_stopped: { to: "/employees?view=map", label: t("runStatus.link.team") },
     owner_pause: { to: `/employees/${line.employee_id}`, label: t("runStatus.link.employee", { name: line.employee_name }) },
     approval: asksOwner(line) ? { to: "/questions", label: t("questions.answer") } : { to: "/reviews", label: t("runStatus.link.approval") },
     budget: { to: "/budgets", label: t("runStatus.link.budget") },

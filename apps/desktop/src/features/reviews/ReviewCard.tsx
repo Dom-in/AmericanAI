@@ -11,6 +11,7 @@ import { toast } from "@/lib/toast";
 import { t as tt, tr } from "@/lib/i18n";
 import { OwnerNoteComments } from "@/features/passage-comments/OwnerNoteComments";
 import { acceptedMessage } from "@/features/merged-done/MergedDone";
+import { TaskTests } from "@/features/testing/TaskTests";
 import { cleanComments, composeFeedback, type ReviewComment } from "./inbox-logic";
 import { taskTitle } from "@/lib/backendText";
 
@@ -89,6 +90,8 @@ export function ReviewCard({ view, fingerprint, comments = [], onSentBack }: { v
           </Link>
         </p>
       )}
+
+      <TaskTests companyId={task.company} taskId={task.id} />
 
       {criteria.length === 0 ? (
         <p className="muted">{tt("reviews.noCriteria")}</p>
