@@ -535,6 +535,10 @@
   gap: var(--s1);
   max-width: 40%;
 }
+/* With "Connect a real AI" beside the model name, the end may take more room. */
+.chat-head-end:has(> .btn) {
+  max-width: 60%;
+}
 .chat-head-end > .btn {
   flex: none;
 }
