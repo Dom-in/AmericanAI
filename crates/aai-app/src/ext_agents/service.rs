@@ -148,15 +148,20 @@ impl ExtAgents {
         Ok(())
     }
 
-    /// Launch one run through the runner's gate, cancellable by the
-    /// emergency stop while it is in flight.
-    pub(crate) async fn run(&self, input: ExtRunInput, stopped: bool) -> CoreResult<RunOutcome> {
+    /// Launch one run through the runner's gate, cancellable by `cancel` and
+    /// by the emergency stop while it is in flight.
+    pub(crate) async fn run(
+        &self,
+        input: ExtRunInput,
+        stopped: bool,
+        cancel: &CancellationToken,
+    ) -> CoreResult<RunOutcome> {
         if stopped {
             return Ok(RunOutcome::Denied {
                 reason: "the emergency stop is engaged".into(),
             });
         }
-        let cancel = CancellationToken::new();
+        let cancel = cancel.child_token();
         self.track_run(
             &input.launch_ref,
             (input.company, input.employee),

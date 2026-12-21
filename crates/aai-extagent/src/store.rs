@@ -174,7 +174,9 @@ impl ExtAgentStore {
         Ok(done.rows_affected() > 0)
     }
 
-    /// The most recent approval for exactly this spec version, scope and launch.
+    /// The most recent approval for exactly this spec version, scope and
+    /// launch. One for a launch belongs to the employee it was asked for;
+    /// one for a spec to the whole company.
     pub async fn find_approval(
         &self,
         company: CompanyId,
@@ -182,12 +184,13 @@ impl ExtAgentStore {
         digest: &str,
         scope: ApprovalScope,
         launch_ref: &str,
+        employee: EmployeeId,
     ) -> ExtResult<Option<ApprovalRecord>> {
         const SQL: &str = concat!(
             "SELECT ",
             approval_columns!(),
             " FROM external_agent_approvals WHERE company_id = ? AND spec_id = ? AND spec_digest = ? \
-             AND scope = ? AND launch_ref = ? ORDER BY created_at DESC, id DESC LIMIT 1"
+             AND scope = ? AND launch_ref = ? AND (scope <> 'launch' OR employee_id = ?) ORDER BY created_at DESC, id DESC LIMIT 1"
         );
         let row = sqlx::query(SQL)
             .bind(company.to_string())
@@ -195,6 +198,7 @@ impl ExtAgentStore {
             .bind(digest)
             .bind(scope.as_str())
             .bind(launch_ref)
+            .bind(employee.to_string())
             .fetch_optional(self.db.pool())
             .await?;
         row.map(|r| approval_from_row(&r)).transpose()
@@ -227,7 +231,7 @@ impl ExtAgentStore {
         reason: &str,
     ) -> ExtResult<ApprovalRecord> {
         if let Some(existing) = self
-            .find_approval(company, spec_id, digest, scope, launch_ref)
+            .find_approval(company, spec_id, digest, scope, launch_ref, employee)
             .await?
             && existing.state == ApprovalState::Pending
         {

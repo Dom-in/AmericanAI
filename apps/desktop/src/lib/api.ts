@@ -1422,6 +1422,8 @@ export interface ApprovalView {
   task_title: string | null;
   company_name: string | null;
   policy: ApprovalPolicy | null;
+  /** Set when the employee is retired or suspended: it can only be denied. */
+  left?: "task_employee_retired" | "task_employee_suspended" | null;
 }
 
 export interface CompanyOverview {

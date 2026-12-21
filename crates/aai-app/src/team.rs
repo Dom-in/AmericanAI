@@ -108,15 +108,8 @@ impl AppCore {
             .map(|w| w.task_id)
             .collect();
         for task in running {
-            match self.dispatcher.open_run(task).await? {
-                Some(run) => {
-                    if let Err(e) = self.stop_run(run.id).await {
-                        // Ended on its own in between: nothing left to stop.
-                        tracing::debug!(task = %task, error = %e, "work ended before it was asked to stop");
-                    }
-                }
-                None => self.request_stop_before_run(task),
-            }
+            // False when it ended on its own in between: nothing left to stop.
+            self.ask_work_to_stop(task, true).await;
         }
         self.company_work_state(company).await
     }

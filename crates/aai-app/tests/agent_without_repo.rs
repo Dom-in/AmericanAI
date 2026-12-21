@@ -309,3 +309,48 @@ async fn a_task_stuck_before_the_update_goes_on_by_itself() {
     assert_eq!(w.settled(task).await, TaskStatus::Waiting);
     assert_eq!(w.approve_launch(task).await, TaskStatus::Reviewing);
 }
+
+/// S217: the owner's Stop ends an outside agent's work as well, and it can be
+/// started again.
+#[tokio::test]
+async fn stopping_the_company_ends_a_running_outside_agent() {
+    let Some(w) = world().await else { return };
+    let acme = w.company("Acme").await;
+    let ada = w.outside_agent(acme, "Ada").await;
+    let beat = w.dir.path().join("beat");
+    let mut slow = spec();
+    slow.id = "slow".into();
+    slow.args = vec![
+        "spawn-child".into(),
+        beat.display().to_string(),
+        "{prompt_file}".into(),
+    ];
+    w.core.ext_agent_save(&w.owner, slow).await.unwrap();
+    w.core
+        .ext_agent_set_staffing(&w.owner, ada, Some("slow"))
+        .await
+        .unwrap();
+    let task = w.task(acme, None, ada).await;
+    assert_eq!(w.work(task).await, TaskStatus::Waiting);
+    let asked = w.core.ext_agent_approvals().await.unwrap();
+    w.core
+        .ext_agent_decide(&w.owner, &asked[0].id, true)
+        .await
+        .unwrap();
+    w.core.start_task_work(task).await.unwrap();
+    while !beat.exists() {
+        assert!(w.core.is_task_running(task), "it ended before it started");
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    w.core.company_work_stop(&w.owner, acme).await.unwrap();
+    assert_eq!(w.settled(task).await, TaskStatus::Waiting);
+    assert_eq!(w.reason(task).await, "stopped_by_owner");
+
+    w.core
+        .ext_agent_set_staffing(&w.owner, ada, Some("fake"))
+        .await
+        .unwrap();
+    w.core.company_work_start(&w.owner, acme).await.unwrap();
+    assert_eq!(w.work(task).await, TaskStatus::Waiting, "its first use");
+    assert_eq!(w.approve_launch(task).await, TaskStatus::Reviewing);
+}

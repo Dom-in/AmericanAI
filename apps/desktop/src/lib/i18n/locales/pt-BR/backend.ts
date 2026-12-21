@@ -35,6 +35,8 @@ export default {
   "wait.finishedBut": "O trabalho está pronto, mas precisa da sua decisão.",
   "start.retired": "{name} não trabalha mais na empresa, então este trabalho não começa. Passe para outra pessoa ou traga essa pessoa de volta.",
   "start.suspended": "O trabalho de {name} está suspenso, então isto não começa. Passe para outra pessoa ou traga essa pessoa de volta.",
+  "deny.retired": "{name} não trabalha mais na empresa, então esta ação não pode mais ser executada. Você só pode negá-la.",
+  "deny.suspended": "O trabalho de {name} está suspenso, então esta ação não pode ser executada. Você só pode negá-la.",
   "run.failed": "O trabalho parou com um erro.",
   "run.emptyAnswer": "A IA respondeu com uma mensagem vazia, mesmo ao ser perguntada de novo. Inicie o trabalho outra vez ou escolha outro modelo de IA para este funcionário.",
   "run.blocker": "O funcionário encontrou algo que bloqueia o trabalho.",

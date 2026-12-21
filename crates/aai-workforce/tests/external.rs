@@ -188,6 +188,9 @@ async fn limits_refusals_and_failures_are_recorded_honestly() {
             reason: "Claude subscription limit reached".into(),
             retry_at: Some(resets),
         }),
+        Ok(ExternalOutcome::Stopped {
+            reason: "stopped by the owner".into(),
+        }),
         Ok(ExternalOutcome::Denied {
             reason: "the repository is not trusted".into(),
         }),
@@ -204,6 +207,13 @@ async fn limits_refusals_and_failures_are_recorded_honestly() {
     assert_eq!(out.run.status, AgentStatus::WaitingForResources);
     assert_eq!(out.run.state.retry_at, Some(resets));
     assert_eq!(out.task.status, TaskStatus::Waiting);
+
+    let stopped = w.task("Stopped").await;
+    let out = w.dispatcher.work_on(stopped.id).await.unwrap();
+    assert_eq!(out.run.status, AgentStatus::Paused);
+    assert_eq!(out.task.status, TaskStatus::Waiting);
+    let open = w.dispatcher.open_run(stopped.id).await.unwrap();
+    assert_eq!(open.map(|r| r.id), Some(out.run.id), "it can go on");
 
     let refused = w.task("Two").await;
     let out = w.dispatcher.work_on(refused.id).await.unwrap();

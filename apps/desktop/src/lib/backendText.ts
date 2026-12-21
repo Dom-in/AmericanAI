@@ -117,6 +117,8 @@ const RULES: Rule[] = [
   [/^Work finished, but \S/, () => ({ key: "wait.finishedBut", detail: true })],
   // aai-app left_assignee.rs: the task's employee is retired or suspended
   [/^(.+) is (retired|suspended) and cannot start work; assign someone else or bring them back$/, (m) => ({ key: `start.${m[2]}`, params: { name: m[1] ?? "" }, detail: false })],
+  // The same file: a held action of theirs can only be denied
+  [/^(.+) is (retired|suspended), so this action cannot run; deny it$/, (m) => ({ key: `deny.${m[2]}`, params: { name: m[1] ?? "" }, detail: false })],
   // aai-app team_chat/replies.rs: why an answer stopped or waits, and a reply that never began
   [/^The reply did not start$/, () => ({ key: "reply.notStarted", detail: false })],
   [/^the run failed$/, () => ({ key: "run.failed", detail: false })],

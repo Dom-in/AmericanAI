@@ -35,6 +35,8 @@ export default {
   "wait.finishedBut": "Arbetet är klart, men det behöver ditt beslut.",
   "start.retired": "{name} har slutat, så det här arbetet startar inte. Ge det till någon annan eller ta tillbaka personen.",
   "start.suspended": "{name} är avstängd, så det här arbetet startar inte. Ge det till någon annan eller ta tillbaka personen.",
+  "deny.retired": "{name} har slutat, så den här åtgärden kan inte längre köras. Du kan bara neka den.",
+  "deny.suspended": "{name} är avstängd, så den här åtgärden kan inte köras. Du kan bara neka den.",
   "run.failed": "Arbetet stoppades av ett fel.",
   "run.emptyAnswer": "AI:n svarade med ett tomt meddelande, även när den fick frågan igen. Starta arbetet igen eller välj en annan AI-modell för medarbetaren.",
   "run.blocker": "Medarbetaren stötte på något som blockerar arbetet.",

@@ -12,9 +12,12 @@ use super::publish::{self, Finished};
 use super::staffing::staffed_on;
 use super::usage::{observed, reported_reset, waiting_for_reset};
 use crate::AppCore;
+use crate::work::STOPPED_BY_OWNER;
 use aai_core::id::EmployeeId;
 use aai_core::{CoreError, CoreResult};
-use aai_extagent::{ApprovalState, ExternalRunReport, RunOutcome};
+use aai_extagent::{
+    ApprovalState, CancellationToken, ExtAgentError, ExternalRunReport, RunOutcome,
+};
 use aai_memory::knowledge::Work;
 use aai_runtime::{Run, StopCause};
 use aai_tasks::Task;
@@ -68,6 +71,12 @@ fn finished(
         summary.push_str(&format!("\nWarning: {w}"));
     }
     ExternalOutcome::Finished { summary, success }
+}
+
+fn stopped_by_owner() -> ExternalOutcome {
+    ExternalOutcome::Stopped {
+        reason: STOPPED_BY_OWNER.into(),
+    }
 }
 
 /// Keep what the CLI reported for the run's trace. A failure to keep it is
@@ -153,7 +162,14 @@ impl ExternalWork for ExtWork {
         let permissions = core
             .ext_run_permissions(run, task.company, agent, &place.worktree.path)
             .await?;
-        let outcome = core
+        // The app runs only from here on: a Stop that came before is seen now,
+        // one that comes later ends the app.
+        let stop = CancellationToken::new();
+        core.work.track_request(task.id, stop.clone());
+        if core.work.stop_asked(task.id) {
+            return Ok(stopped_by_owner());
+        }
+        let ran = core
             .ext_agents
             .run(
                 ExtRunInput {
@@ -182,8 +198,22 @@ impl ExternalWork for ExtWork {
                     permissions: Some(permissions.clone()),
                 },
                 core.is_stopped(),
+                &stop,
             )
-            .await?;
+            .await;
+        // The owner's Stop, not a failure: the work can be started again.
+        let ended = match &ran {
+            Err(CoreError::Internal(m)) => *m == ExtAgentError::Cancelled.to_string(),
+            Ok(RunOutcome::Finished(report)) => !report.succeeded(),
+            _ => false,
+        };
+        if ended && stop.is_cancelled() {
+            if let Ok(RunOutcome::Finished(report)) = &ran {
+                record_trace(core, run, agent, report).await;
+            }
+            return Ok(stopped_by_owner());
+        }
+        let outcome = ran?;
         Ok(match outcome {
             RunOutcome::Finished(report) => {
                 record_trace(core, run, agent, &report).await;
