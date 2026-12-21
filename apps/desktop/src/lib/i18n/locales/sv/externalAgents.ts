@@ -49,7 +49,6 @@ export default {
   notEnabled: "{name} (inte aktiverad)",
   repos: "Betrodda repositoryn",
   reposNote: "Vissa appar läser inställningar från ett repository. De arbetar bara i ett repository du litar på här, och aldrig när en gren har ändrat de inställningarna.",
-  noRepos: "Företaget har inga anslutna repositoryn.",
   noClone: "Ingen lokal klon",
   trustConfig: "Lita på dess konfiguration",
   trustFailed: "Kunde inte ändra förtroendet för {name}",

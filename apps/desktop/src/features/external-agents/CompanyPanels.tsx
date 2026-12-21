@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ApplySelect, Button, EmptyState, ErrorState, Panel, Skeleton, Status, Switch } from "@/components/ui";
+import { ApplySelect, Button, ErrorState, Panel, Skeleton, Status, Switch } from "@/components/ui";
 import type { EmployeeRow } from "@/lib/api";
 import { AGENT_APPS } from "@/lib/api-extensions";
 import { extAgentsApi, type ExtAgentRepo, type ExtAgentView } from "@/lib/api-ext-agents";
@@ -105,14 +105,13 @@ export function CompanyPanels({ agents }: { agents: ExtAgentView[] }) {
           </ul>
         )}
       </Panel>
-      <Panel title={t("externalAgents.repos")}>
+      {/* Nothing to trust without a repository, and nobody needs one. */}
+      {repos.data?.length !== 0 && <Panel title={t("externalAgents.repos")}>
         <p className="ext-agent-note">{t("externalAgents.reposNote")}</p>
         {repos.isPending ? (
           <Skeleton />
         ) : repos.isError ? (
           <ErrorState error={repos.error} onRetry={() => void repos.refetch()} />
-        ) : repos.data.length === 0 ? (
-          <EmptyState title={t("externalAgents.noRepos")} compact />
         ) : (
           <ul className="ext-agent-list">
             {repos.data.map((r) => (
@@ -120,7 +119,7 @@ export function CompanyPanels({ agents }: { agents: ExtAgentView[] }) {
             ))}
           </ul>
         )}
-      </Panel>
+      </Panel>}
     </>
   );
 }
