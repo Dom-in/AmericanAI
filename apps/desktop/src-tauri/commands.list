@@ -593,6 +593,7 @@ notify_prefs_set
 notify_focus
 notify_digest_status
 notify_digest_now
+notify_test
 # ownerlink
 ownerlink_status
 ownerlink_setup
