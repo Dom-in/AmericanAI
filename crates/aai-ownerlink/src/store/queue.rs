@@ -322,6 +322,16 @@ impl Store {
         Ok(())
     }
 
+    /// The emergency stop engaged, from anywhere: every approval button and
+    /// code of every channel dies, so none works again after a release.
+    pub async fn void_every_channel(&self, now: DateTime<Utc>) -> LinkResult<()> {
+        sqlx::query("UPDATE owner_link_tokens SET used_at = ? WHERE used_at IS NULL")
+            .bind(ts(now))
+            .execute(self.pool())
+            .await?;
+        Ok(())
+    }
+
     pub async fn void_all_tokens(&self, ch: ChannelKind, now: DateTime<Utc>) -> LinkResult<()> {
         sqlx::query(USE_ALL_TOKENS)
             .bind(ts(now))

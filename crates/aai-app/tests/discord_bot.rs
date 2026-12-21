@@ -448,6 +448,42 @@ async fn a_stop_from_discord_voids_every_approval_code() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_stop_from_the_desk_voids_every_code_also_after_its_release() {
+    let b = bot(world_with(ApprovalPolicy::AlwaysAsk).await).await;
+    b.bot.link().set_approver(&b.w.owner, OWNER).await.unwrap();
+    b.hire_and_hold().await;
+    let id = b.w.core.approvals_pending(None).await.unwrap()[0]
+        .request
+        .id;
+    b.hears("**approve ").await;
+    let message = b
+        .heard()
+        .into_iter()
+        .rfind(|t| t.contains("**approve "))
+        .unwrap();
+    let at = message.find("**approve ").unwrap() + "**approve ".len();
+    let code = message[at..at + 9].to_string();
+
+    // Stopped at the desk, not from Discord, and released at once.
+    assert!(b.w.core.engage_emergency_stop().await.saved);
+    b.w.core.release_emergency_stop().await.unwrap();
+    // No button or code of any channel is left alive.
+    let live: i64 = aai_storage::sqlx::query_scalar(
+        "SELECT COUNT(*) FROM owner_link_tokens WHERE used_at IS NULL",
+    )
+    .fetch_one(b.w.core.db.pool())
+    .await
+    .unwrap();
+    assert_eq!(live, 0);
+    let said = b.ask(&format!("approve {code}")).await;
+    assert!(said.contains("not valid any more"), "{said}");
+    let now = b.w.core.tools.approvals().get(id).await.unwrap().unwrap();
+    assert_eq!(now.status, ApprovalStatus::Pending);
+    assert_eq!(b.decisions.load(Ordering::SeqCst), 0);
+    b.bot.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_stranger_reaches_nothing_of_the_app() {
     let b = bot(world().await).await;
     let ada = b.w.hire("Ada").await;

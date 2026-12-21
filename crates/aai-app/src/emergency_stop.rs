@@ -90,6 +90,7 @@ impl AppCore {
         let core = self.clone();
         let saving = tokio::spawn(async move {
             core.save_stop().await;
+            core.void_remote_approvals().await;
             if core.stop.incomplete() {
                 // The windows read the state again and say so.
                 core.stop_changed("The emergency stop is in force but could not be saved yet");
@@ -103,6 +104,16 @@ impl AppCore {
         }
         StopEngaged {
             saved: self.is_stop_saved(),
+        }
+    }
+
+    /// Every approval button (Telegram) and code (Discord) dies with the stop,
+    /// whoever engaged it, so none works again after the stop is released.
+    /// The app refuses approvals while the stop holds in any case.
+    async fn void_remote_approvals(&self) {
+        let store = aai_ownerlink::store::Store::new(self.db.pool().clone());
+        if let Err(e) = store.void_every_channel(chrono::Utc::now()).await {
+            tracing::error!(error = %e, "the approval buttons and codes off the desk could not be voided");
         }
     }
 
