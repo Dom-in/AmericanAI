@@ -115,6 +115,7 @@ describe("chat tabs", () => {
     title: "Writer",
     department_id: null,
     retired: false,
+    archived: false,
     channel_id: null,
     last_message: null,
     unread: 0,
