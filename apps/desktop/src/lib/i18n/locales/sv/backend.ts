@@ -93,4 +93,7 @@ export default {
   "backup.unusable": "Återställningen du förberedde genomfördes inte, eftersom de förberedda uppgifterna inte gick att lita på. Dina data ändrades inte.",
   "backup.undone": "Återställningen du förberedde misslyckades och ångrades. Dina data är som förut.",
   "backup.failed": "Återställningen du förberedde misslyckades. Dina data ändrades inte.",
+  // The check for planted orders (aai-tools registry/orders.rs)
+  "orders.title": "En text försökte ge order",
+  "orders.body": "{name} läste en text som försöker ge AI-medarbetare order. {name} har fått veta att inte följa dem och arbetar vidare. Du behöver inte göra något.",
 };

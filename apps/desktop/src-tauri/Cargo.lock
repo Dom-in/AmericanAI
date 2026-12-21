@@ -175,6 +175,7 @@ name = "aai-browser"
 version = "0.1.2"
 dependencies = [
  "aai-core",
+ "aai-security",
  "aai-storage",
  "async-trait",
  "chrono",
@@ -836,6 +837,7 @@ version = "0.1.2"
 dependencies = [
  "aai-core",
  "aai-gateway",
+ "aai-security",
  "aai-storage",
  "async-trait",
  "chrono",

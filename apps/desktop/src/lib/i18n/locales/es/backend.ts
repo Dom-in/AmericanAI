@@ -93,4 +93,7 @@ export default {
   "backup.unusable": "La restauración que preparaste no se llevó a cabo porque no se podía confiar en los datos preparados. Tus datos no cambiaron.",
   "backup.undone": "La restauración que preparaste falló y se deshizo. Tus datos están como antes.",
   "backup.failed": "La restauración que preparaste falló. Tus datos no cambiaron.",
+  // The check for planted orders (aai-tools registry/orders.rs)
+  "orders.title": "Un texto intentó dar órdenes",
+  "orders.body": "{name} leyó un texto que intenta dar órdenes a los empleados de IA. Se le indicó que no las siga y continúa trabajando. No tienes que hacer nada.",
 };

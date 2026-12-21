@@ -149,6 +149,8 @@ const BY_KIND: Partial<Record<EventKind, QueryKeyPrefix[]>> = {
   employee_updated: ORG_CHANGE,
   employee_status_changed: ORG_CHANGE,
   employee_retired: [...ORG_CHANGE, K.tasks],
+  // Only a notice, which arrives with `notification_created`.
+  orders_in_content: [],
   manager_reassigned: ORG_CHANGE,
   project_created: [K.tasks],
   project_updated: [K.tasks],
