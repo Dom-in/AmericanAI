@@ -32,6 +32,7 @@ function item(extra: Partial<InboxItem> = {}): InboxItem {
       lines_changed: 12,
       unmeasured_files: 1,
       files_unknown: false,
+      files_by_size: 0,
     },
     report: { run_id: "r1", checks_passed: 1, checks_failed: 1, checks_unknown: 0, tests_recorded: true, files_recorded: 2, contradicted_claims: ["all tests pass"], unsupported_claims: 0, unconfirmed_calls: 0 },
     risk: {
@@ -138,7 +139,7 @@ describe("rendering", () => {
 
   it("never says that nothing changed, or that the risk is low, when an AI app's files could not be read", () => {
     const unknown = item({
-      diff: { files: [], lines_changed: null, unmeasured_files: 0, files_unknown: true },
+      diff: { files: [], lines_changed: null, unmeasured_files: 0, files_unknown: true, files_by_size: 0 },
       report: null,
       risk: { score: 15, level: "medium", reasons: [{ factor: "files_unknown", points: 15 }] },
     });
@@ -151,5 +152,12 @@ describe("rendering", () => {
     const high = risk({ item: item({ diff: { ...unknown.diff }, risk: { score: 40, level: "high", reasons: [] } }) });
     expect(high).toContain("High risk");
     expect(high).not.toContain("Risk unknown");
+  });
+
+  it("says when large files are compared only by size and time", () => {
+    const base = item();
+    expect(files({ item: base, comments: null, onComments: () => {} })).not.toContain("size and time");
+    const big = files({ item: item({ diff: { ...base.diff, files_by_size: 2 } }), comments: null, onComments: () => {} });
+    expect(big).toContain("Files too large to compare by content: 2. A later change that keeps their size and time would not be noticed.");
   });
 });

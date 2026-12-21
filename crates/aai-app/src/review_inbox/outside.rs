@@ -45,6 +45,9 @@ pub(super) struct Outside {
     pub(super) files: Vec<OutsideFile>,
     /// An outside agent worked, and its files could not all be read.
     pub(super) unknown: bool,
+    /// Files too large for the budget, marked only by size and time: a
+    /// change that keeps both is not noticed.
+    pub(super) by_size: usize,
 }
 
 fn no_text(reason: &str) -> Diff {
@@ -85,6 +88,17 @@ fn body(section: &str) -> &str {
 struct Disk {
     folder: Workspace,
     left: u64,
+    /// Files that lead out of the folder or could not be read, and why.
+    refused: Vec<(String, &'static str)>,
+    /// Files marked only by their size and time.
+    by_size: usize,
+}
+
+/// One work folder's files, and what could not be looked at closely.
+struct Listed {
+    files: Vec<OutsideFile>,
+    refused: Vec<(String, &'static str)>,
+    by_size: usize,
 }
 
 enum OnDisk {
@@ -95,7 +109,26 @@ enum OnDisk {
 }
 
 impl Disk {
+    fn new(folder: Workspace, left: u64) -> Self {
+        Self {
+            folder,
+            left,
+            refused: Vec::new(),
+            by_size: 0,
+        }
+    }
+
     fn read(&mut self, path: &str) -> OnDisk {
+        let seen = self.look(path);
+        match &seen {
+            OnDisk::Refused(why) => self.refused.push((path.to_owned(), why)),
+            OnDisk::Seen(_) => self.by_size += 1,
+            OnDisk::Content(_) => {}
+        }
+        seen
+    }
+
+    fn look(&mut self, path: &str) -> OnDisk {
         let Ok(at) = self.folder.resolve(path) else {
             return OnDisk::Refused(LEADS_OUT);
         };
@@ -194,11 +227,8 @@ async fn read(manager: &WorktreeManager, w: &ManagedWorktree) -> GitResult<Read>
 }
 
 /// The files of one work folder. Reads the disk.
-fn list(run_id: RunId, folder: Workspace, git: Read) -> Vec<OutsideFile> {
-    let mut disk = Disk {
-        folder,
-        left: MAX_READ_BYTES,
-    };
+fn list(run_id: RunId, folder: Workspace, git: Read) -> Listed {
+    let mut disk = Disk::new(folder, MAX_READ_BYTES);
     let mut parts = sections(&git.patch);
     if git.truncated {
         // The last one was cut.
@@ -255,7 +285,11 @@ fn list(run_id: RunId, folder: Workspace, git: Read) -> Vec<OutsideFile> {
             mark,
         });
     }
-    files
+    Listed {
+        files,
+        refused: disk.refused,
+        by_size: disk.by_size,
+    }
 }
 
 impl Outside {
@@ -315,9 +349,15 @@ impl AppCore {
             };
             match files {
                 Ok((folder, git)) => {
-                    let files = tokio::task::spawn_blocking(move || list(run, folder, git))
+                    let listed = tokio::task::spawn_blocking(move || list(run, folder, git))
                         .await
                         .map_err(|e| aai_core::CoreError::Internal(e.to_string()))?;
+                    for (path, why) in &listed.refused {
+                        problems.push(format!("the outside agent's file {path}: {why}"));
+                        out.unknown = true;
+                    }
+                    out.by_size += listed.by_size;
+                    let files = listed.files;
                     places.extend(files.iter().map(|f| same_place(&w.path.join(&f.path))));
                     out.files.extend(files);
                 }
@@ -358,6 +398,26 @@ mod tests {
         assert!(body(parts[0]).ends_with("+diff --git a/z b/z\n"));
         assert_eq!(body(parts[1]), "", "a pure rename has no text");
         assert!(sections("").is_empty());
+    }
+
+    #[test]
+    fn what_cannot_be_read_closely_is_counted() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("small.txt"), "a\n").unwrap();
+        std::fs::write(dir.path().join("big.txt"), "0123456789").unwrap();
+        let mut disk = Disk::new(Workspace::new(dir.path()).unwrap(), 5);
+        assert!(matches!(disk.read("small.txt"), OnDisk::Content(_)));
+        assert!(matches!(disk.read("big.txt"), OnDisk::Seen(_)));
+        disk.mark("../outside.txt");
+        disk.new_file("gone.txt");
+        assert_eq!(disk.by_size, 1);
+        assert_eq!(
+            disk.refused,
+            [
+                ("../outside.txt".to_string(), LEADS_OUT),
+                ("gone.txt".to_string(), UNREADABLE)
+            ]
+        );
     }
 
     #[test]

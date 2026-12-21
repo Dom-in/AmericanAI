@@ -55,6 +55,8 @@ export interface DiffSummary {
   unmeasured_files: number;
   /** An AI app worked and its files could not all be read: there may be more than `files`. */
   files_unknown: boolean;
+  /** Files too large to compare by content: a later change that keeps their size and time is not noticed. */
+  files_by_size: number;
 }
 
 export interface ReportSummary {

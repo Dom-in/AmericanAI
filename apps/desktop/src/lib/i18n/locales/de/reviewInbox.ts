@@ -42,6 +42,7 @@ export default {
   noFiles: "Keine Dateiänderungen aufgezeichnet.",
   filesUnknown: "Was die KI-App geändert hat, konnte nicht gelesen werden; diese Liste kann also unvollständig sein. Sehen Sie sich den Arbeitsordner an, bevor Sie es annehmen.",
   riskUnknown: "Risiko unbekannt",
+  filesBySize: "Dateien, die zu groß sind, um ihren Inhalt zu vergleichen: {count}. Eine spätere Änderung, die Größe und Zeit beibehält, würde nicht bemerkt.",
   lines: "{lines} Zeilen",
   unmeasured: "Umfang nicht gemessen",
   "sensitive.secret": "Geheimnis",

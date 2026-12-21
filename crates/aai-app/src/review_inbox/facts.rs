@@ -104,6 +104,7 @@ pub(super) fn diff_summary(changes: &[RunChanges], outside: &Outside) -> DiffSum
         lines_changed: measured.then_some(lines),
         unmeasured_files: unmeasured,
         files_unknown: outside.unknown,
+        files_by_size: outside.by_size,
     }
 }
 

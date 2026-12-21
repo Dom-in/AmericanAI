@@ -42,6 +42,7 @@ export default {
   noFiles: "No file changes were recorded.",
   filesUnknown: "What the AI app changed could not be read, so this list may be incomplete. Look at the work folder before you accept it.",
   riskUnknown: "Risk unknown",
+  filesBySize: "Files too large to compare by content: {count}. A later change that keeps their size and time would not be noticed.",
   lines: "{lines} lines",
   unmeasured: "size not measured",
   "sensitive.secret": "secret",

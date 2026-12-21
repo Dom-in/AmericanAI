@@ -121,6 +121,7 @@ export function InboxFiles({ item, comments, onComments }: { item: InboxItem; co
     <section className="inbox-files" aria-label={tt("reviewInbox.files")}>
       <h3>{item.diff.lines_changed === null ? tt("reviewInbox.files") : tt("reviewInbox.filesWithLines", { lines: formatNumber(item.diff.lines_changed) })}</h3>
       {item.diff.files_unknown && <p className="tone-warn">{tt("reviewInbox.filesUnknown")}</p>}
+      {item.diff.files_by_size > 0 && <p className="faint">{tt("reviewInbox.filesBySize", { count: formatNumber(item.diff.files_by_size) })}</p>}
       {files.length === 0 && !item.diff.files_unknown && <p className="muted">{tt("reviewInbox.noFiles")}</p>}
       {files.length > 0 && (
         <ul className="fact-list">

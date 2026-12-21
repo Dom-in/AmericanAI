@@ -80,6 +80,9 @@ pub struct DiffSummary {
     /// What an outside agent changed could not all be read, so there may be
     /// more than `files`.
     pub files_unknown: bool,
+    /// Files too large to compare by content: a later change to them that
+    /// keeps their size and time is not noticed.
+    pub files_by_size: usize,
 }
 
 /// The parts of the latest run's report that rank and explain the item.

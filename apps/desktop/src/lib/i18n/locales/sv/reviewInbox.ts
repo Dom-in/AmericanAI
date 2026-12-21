@@ -42,6 +42,7 @@ export default {
   noFiles: "Inga filändringar registrerades.",
   filesUnknown: "Det som AI-appen ändrade kunde inte läsas, så listan kan vara ofullständig. Titta i arbetsmappen innan du godkänner.",
   riskUnknown: "Okänd risk",
+  filesBySize: "Filer som är för stora för att jämföra innehållet: {count}. En senare ändring som behåller storlek och tid skulle inte märkas.",
   lines: "{lines} rader",
   unmeasured: "storlek inte mätt",
   "sensitive.secret": "hemlighet",

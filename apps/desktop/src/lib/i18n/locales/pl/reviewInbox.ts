@@ -42,6 +42,7 @@ export default {
   noFiles: "Nie zapisano zmian w plikach.",
   filesUnknown: "Nie udało się odczytać, co zmieniła aplikacja AI, więc ta lista może być niepełna. Zajrzyj do folderu roboczego, zanim to zatwierdzisz.",
   riskUnknown: "Ryzyko nieznane",
+  filesBySize: "Pliki zbyt duże, by porównać ich treść: {count}. Późniejsza zmiana, która zachowa ich rozmiar i czas, nie zostanie zauważona.",
   lines: "Wiersze: {lines}",
   unmeasured: "rozmiar niezmierzony",
   "sensitive.secret": "sekret",

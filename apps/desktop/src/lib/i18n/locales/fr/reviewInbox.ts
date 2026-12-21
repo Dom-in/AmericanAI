@@ -42,6 +42,7 @@ export default {
   noFiles: "Aucune modification de fichier enregistrée.",
   filesUnknown: "Ce que l'application IA a modifié n'a pas pu être lu : cette liste peut donc être incomplète. Regardez le dossier de travail avant d'accepter.",
   riskUnknown: "Risque inconnu",
+  filesBySize: "Fichiers trop volumineux pour comparer leur contenu : {count}. Un changement ultérieur qui garde leur taille et leur date ne serait pas remarqué.",
   lines: "{lines} lignes",
   unmeasured: "taille non mesurée",
   "sensitive.secret": "secret",
