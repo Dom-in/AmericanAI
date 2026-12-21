@@ -310,6 +310,7 @@ pub fn run() {
             commands::tasks::task_board,
             commands::tasks::task_get,
             commands::tasks::task_create,
+            commands::tasks::task_kind_suggest,
             commands::tasks::task_update,
             commands::tasks::task_transition,
             commands::tasks::task_assign,

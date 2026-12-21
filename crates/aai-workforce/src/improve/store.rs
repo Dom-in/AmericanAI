@@ -16,8 +16,17 @@ use serde_json::{Value, json};
 use sqlx::{Sqlite, SqlitePool, Transaction};
 use uuid::Uuid;
 
-/// The kind of work of task `t`: what it says it is, else its category.
-pub(super) const WORK_KIND: &str = "COALESCE(CASE WHEN json_valid(t.spec) THEN NULLIF(json_extract(t.spec, '$.kind'), '') END, t.category)";
+/// The kind of work of task `t`: a kind of its own if it has one, else its
+/// category. A plan writes the category's name in both places; the owner
+/// changes the category, so that one counts.
+pub(super) const WORK_KIND: &str = "COALESCE(CASE WHEN json_valid(t.spec) AND json_extract(t.spec, '$.kind') NOT IN \
+    ('', 'feature', 'bug', 'improvement', 'research', 'tech_debt', 'infrastructure', 'documentation', 'testing', \
+     'release', 'writing', 'design', 'communication', 'analysis', 'other') \
+    THEN json_extract(t.spec, '$.kind') END, t.category)";
+
+/// Answers to a message in the chat (aai-app `CHAT_REPLY_KIND`): talk, not
+/// work that can be compared or repeated.
+pub(super) const CHAT_REPLY: &str = "chat_reply";
 
 /// Whether failures of task `t` were being recorded from its start.
 pub(super) const RECORDED: &str = "(t.created_at >= (SELECT MAX(at) FROM learning_started) AND NOT EXISTS \
@@ -402,5 +411,17 @@ impl ImproveStore {
                 .map_err(internal)?;
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::WORK_KIND;
+
+    #[test]
+    fn every_category_is_known_to_the_query() {
+        for c in aai_tasks::TaskCategory::ALL {
+            assert!(WORK_KIND.contains(&format!("'{}'", c.as_str())), "{c}");
+        }
     }
 }

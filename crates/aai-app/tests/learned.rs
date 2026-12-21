@@ -596,7 +596,7 @@ async fn who_does_work_best_is_said_only_from_enough_comparable_work() {
     let bug = async |who: EmployeeId, n: u32, steps: Vec<MockStep>| {
         let mut new = NewTask::new(w.company, format!("Fix it {n}"));
         new.status = Some(TaskStatus::Ready);
-        new.category = aai_tasks::TaskCategory::Bug;
+        new.category = Some(aai_tasks::TaskCategory::Bug);
         let t = w.core.owner_tasks().create_task(new).await.unwrap().id;
         w.core.owner_tasks().assign(t, who).await.unwrap();
         for s in steps {
@@ -642,4 +642,52 @@ async fn who_does_work_best_is_said_only_from_enough_comparable_work() {
             }
         )
     );
+}
+
+#[tokio::test]
+async fn a_task_gets_a_kind_from_its_title_and_the_owner_can_change_it() {
+    use aai_tasks::{TaskCategory, TaskPatch};
+    let w = world().await;
+    let ada = w.hire(w.company, "Ada").await;
+    let bob = w.hire(w.company, "Bob").await;
+    let kinds = || async {
+        let page = w.core.company_learning(&w.owner, w.company).await.unwrap();
+        page.best
+            .into_iter()
+            .map(|b| b.work_kind)
+            .collect::<Vec<_>>()
+    };
+    let post = async |who: EmployeeId, chosen: Option<TaskCategory>| {
+        let mut new = NewTask::new(w.company, "Write a post about spring");
+        new.status = Some(TaskStatus::Ready);
+        new.category = chosen;
+        let t = w.core.owner_tasks().create_task(new).await.unwrap();
+        w.core.owner_tasks().assign(t.id, who).await.unwrap();
+        w.mock.push(MockStep::Text("Done.".into()));
+        w.core.start_task_work(t.id).await.unwrap();
+        w.idle().await;
+        let t = w.core.owner_tasks().get_task(t.id).await.unwrap();
+        assert_eq!(t.status, TaskStatus::Completed);
+        t
+    };
+
+    // "Other" that the owner chose stays, and is not compared.
+    let other = Some(TaskCategory::Other);
+    assert_eq!(post(ada, other).await.category, TaskCategory::Other);
+    post(bob, other).await;
+    assert!(kinds().await.is_empty());
+
+    let a = post(ada, None).await;
+    let b = post(bob, None).await;
+    assert_eq!(a.category, TaskCategory::Writing);
+    assert_eq!(kinds().await, ["writing"]);
+
+    for t in [a, b] {
+        let patch = TaskPatch {
+            category: Some(TaskCategory::Design),
+            ..Default::default()
+        };
+        w.core.owner_tasks().update_task(t.id, patch).await.unwrap();
+    }
+    assert_eq!(kinds().await, ["design"]);
 }

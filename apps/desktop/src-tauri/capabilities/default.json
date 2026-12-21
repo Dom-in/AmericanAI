@@ -91,6 +91,7 @@
     "allow-task-board",
     "allow-task-get",
     "allow-task-create",
+    "allow-task-kind-suggest",
     "allow-task-update",
     "allow-task-transition",
     "allow-task-assign",

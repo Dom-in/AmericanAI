@@ -1,6 +1,6 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, X } from "lucide-react";
-import { useMemo, useState, type FormEvent } from "react";
+import { useDeferredValue, useMemo, useState, type FormEvent } from "react";
 import { Dialog } from "@/components/Dialog";
 import { Button, ErrorState, Field, IconButton } from "@/components/ui";
 import { PRIORITIES, TASK_CATEGORIES, api, type Priority, type Task, type TaskCategory } from "@/lib/api";
@@ -44,7 +44,6 @@ export function TaskDialog({ companyId, task, onClose, onSaved, project }: Props
   const [title, setTitle] = useState(task?.title ?? "");
   const [description, setDescription] = useState(task?.description ?? "");
   const [priority, setPriority] = useState<Priority>(task?.priority ?? "normal");
-  const [category, setCategory] = useState<TaskCategory>(task?.category ?? "other");
   const [assignee, setAssignee] = useState(task?.assignee ?? "");
   const [deadline, setDeadline] = useState(toDateInput(task?.deadline ?? null));
   const [criteria, setCriteria] = useState<string[]>(task?.spec.acceptance_criteria.length ? task.spec.acceptance_criteria : [""]);
@@ -52,6 +51,15 @@ export function TaskDialog({ companyId, task, onClose, onSaved, project }: Props
   const [dependencies, setDependencies] = useState<ReadonlySet<string>>(new Set());
   const [milestone, setMilestone] = useState("");
   const [submitted, setSubmitted] = useState(false);
+
+  // A new task's kind is suggested until the owner chooses one; an existing task keeps its own.
+  const [chosen, setChosen] = useState<TaskCategory | null>(task?.category ?? null);
+  const person = org.data?.employees.find((r) => r.employee.id === assignee)?.employee ?? null;
+  const words = useDeferredValue(title.trim());
+  const job = person?.title ?? null;
+  const suggestion = useQuery({ queryKey: queryKeys.taskKind(words, job), queryFn: () => api.taskKindSuggest(words, job), enabled: chosen === null && (words !== "" || job !== null), staleTime: Infinity, placeholderData: (before) => before }).data;
+  const category = chosen ?? suggestion?.category ?? "other";
+  const suggestedHint = chosen !== null || !suggestion ? tt("tasks.kindHint") : suggestion.from === "title" ? tt("tasks.kindFromTitle") : tt("tasks.kindFromJob", { name: person?.name ?? "" });
 
   const candidates = useMemo(() => (others.data ?? []).filter((t) => isOpenTask(t.status)), [others.data]);
   const cleanCriteria = criteria.map((c) => c.trim()).filter(Boolean);
@@ -163,25 +171,26 @@ export function TaskDialog({ companyId, task, onClose, onSaved, project }: Props
           </Field>
         )}
 
+        <Field label={tt("tasks.kindOfWork")} hint={suggestedHint}>
+          {(p) => (
+            <select className="select" value={category} onChange={(e) => setChosen(e.target.value as TaskCategory)} {...p}>
+              {TASK_CATEGORIES.map((v) => (
+                <option key={v} value={v}>
+                  {tr(`tasks.category.${v}`, humanize(v))}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+
         <MoreOptions startOpen={task !== null && hasExtras(task)}>
-          <div className="form-row form-row-3">
+          <div className="form-row">
             <Field label={tt("tasks.col.priority.label")}>
               {(p) => (
                 <select className="select" value={priority} onChange={(e) => setPriority(e.target.value as Priority)} {...p}>
                   {PRIORITIES.map((v) => (
                     <option key={v} value={v}>
                       {PRIORITY[v].label}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </Field>
-            <Field label={tt("tasks.kindOfWork")}>
-              {(p) => (
-                <select className="select" value={category} onChange={(e) => setCategory(e.target.value as TaskCategory)} {...p}>
-                  {TASK_CATEGORIES.map((v) => (
-                    <option key={v} value={v}>
-                      {tr(`tasks.category.${v}`, humanize(v))}
                     </option>
                   ))}
                 </select>

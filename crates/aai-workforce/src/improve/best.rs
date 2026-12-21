@@ -9,7 +9,7 @@
 //! is what is said.
 
 use super::measure::Tally;
-use super::store::{ImproveStore, RECORDED, WORK_KIND, internal};
+use super::store::{CHAT_REPLY, ImproveStore, RECORDED, WORK_KIND, internal};
 use crate::learning::LessonRecorder;
 use aai_core::CoreResult;
 use aai_core::id::CompanyId;
@@ -159,7 +159,7 @@ impl ImproveStore {
                     EXISTS (SELECT 1 FROM work_failures f WHERE f.task_id = t.id) AS problem \
              FROM tasks t JOIN employees e ON e.id = t.assignee_id AND e.status <> 'retired' \
              JOIN agent_runs r ON r.task_id = t.id \
-             WHERE t.company_id = ? AND {WORK_KIND} <> 'other' AND {RECORDED} \
+             WHERE t.company_id = ? AND {WORK_KIND} NOT IN ('other', '{CHAT_REPLY}') AND {RECORDED} \
                AND NOT EXISTS (SELECT 1 FROM employee_learning_settings s WHERE s.employee_id = e.id AND s.enabled = 0) \
                AND (t.status = 'completed' OR EXISTS (SELECT 1 FROM work_failures f WHERE f.task_id = t.id)) \
              GROUP BY t.id HAVING COUNT(DISTINCT r.employee_id) = 1 AND MIN(r.employee_id) = t.assignee_id"

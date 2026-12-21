@@ -6,7 +6,7 @@ use aai_app::TaskView;
 use aai_app::{Change, Readable};
 use aai_core::id::{CompanyId, DepartmentId, EmployeeId, ProjectId, TaskId};
 use aai_tasks::{
-    Board, ColumnKey, MoveOutcome, NewTask, Priority, ProposedAssignment, Task, TaskCategory,
+    Board, ColumnKey, KindSuggestion, MoveOutcome, NewTask, Priority, ProposedAssignment, Task, TaskCategory,
     TaskFilter, TaskPatch, TaskSpec, Transition, TransitionOutcome,
 };
 use chrono::{DateTime, Utc};
@@ -53,6 +53,18 @@ pub async fn task_create(state: State<'_, AppState>, task: NewTask) -> ApiResult
         .owner_tasks()
         .create_task(task)
         .await?)
+}
+
+/// The kind of work a task's title, or else the job title of who does it,
+/// speaks of. Fixed rules over the given words: nothing is read or stored.
+#[tauri::command]
+pub async fn task_kind_suggest(
+    state: State<'_, AppState>,
+    title: String,
+    job: Option<String>,
+) -> ApiResult<Option<KindSuggestion>> {
+    state.owner.current().await?;
+    Ok(aai_tasks::suggest_kind(&title, job.as_deref()))
 }
 
 /// Wire form of [`TaskPatch`]: a missing field means "leave unchanged",

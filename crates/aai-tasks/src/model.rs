@@ -137,12 +137,20 @@ pub enum TaskCategory {
     Documentation,
     Testing,
     Release,
+    /// Articles, posts, product texts, translations.
+    Writing,
+    /// Logos, pictures, layouts.
+    Design,
+    /// Answers to customers, e-mail, messages.
+    Communication,
+    /// Reports and numbers.
+    Analysis,
     #[default]
     Other,
 }
 
 impl TaskCategory {
-    pub const ALL: [TaskCategory; 10] = [
+    pub const ALL: [TaskCategory; 14] = [
         TaskCategory::Feature,
         TaskCategory::Bug,
         TaskCategory::Improvement,
@@ -152,6 +160,10 @@ impl TaskCategory {
         TaskCategory::Documentation,
         TaskCategory::Testing,
         TaskCategory::Release,
+        TaskCategory::Writing,
+        TaskCategory::Design,
+        TaskCategory::Communication,
+        TaskCategory::Analysis,
         TaskCategory::Other,
     ];
 
@@ -166,6 +178,10 @@ impl TaskCategory {
             TaskCategory::Documentation => "documentation",
             TaskCategory::Testing => "testing",
             TaskCategory::Release => "release",
+            TaskCategory::Writing => "writing",
+            TaskCategory::Design => "design",
+            TaskCategory::Communication => "communication",
+            TaskCategory::Analysis => "analysis",
             TaskCategory::Other => "other",
         }
     }

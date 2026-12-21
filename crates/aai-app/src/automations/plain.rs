@@ -118,11 +118,7 @@ impl AppCore {
             .len() as u64;
         let (title, details) = title_and_details(&draft.task);
         let cost = self
-            .new_task_cost_preview(
-                draft.company_id,
-                draft.employee_id,
-                &format!("{title}\n\n{details}"),
-            )
+            .new_task_cost_preview(draft.company_id, draft.employee_id, &title, &details)
             .await?;
         let from_history = matches!(cost.basis, TokenBasis::PastTasks { .. });
         let (tools, paused) = match draft.employee_id {

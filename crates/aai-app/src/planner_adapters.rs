@@ -303,7 +303,9 @@ impl PlanSink for TaskPlanSink {
             .transpose()?;
         new.description = description;
         new.priority = same_name("priority", draft.priority)?;
-        new.category = same_name::<_, TaskCategory>("category", draft.kind)?;
+        // "Other" is a plan that did not say: the title may.
+        new.category = Some(same_name::<_, TaskCategory>("category", draft.kind)?)
+            .filter(|c| *c != TaskCategory::Other);
         // Nothing runs before the plan is released.
         new.status = Some(TaskStatus::Planned);
         new.dependencies = draft.dependencies.clone();

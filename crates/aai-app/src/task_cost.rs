@@ -21,7 +21,7 @@ use aai_core::id::{AccountId, CompanyId, EmployeeId, TaskId};
 use aai_core::{CoreError, CoreResult};
 use aai_gateway::{ChatRequest, Message, Pricing, Usage};
 use aai_runtime::{ModelClient, ModelNeeds};
-use aai_tasks::NewTask;
+use aai_tasks::{TaskCategory, suggest_kind};
 use aai_workforce::{EmployeeDirectory, RoutedModels};
 use serde::Serialize;
 
@@ -174,18 +174,20 @@ impl AppCore {
 
     /// The same estimate for a task that does not exist yet (a schedule the
     /// owner is about to confirm), from the company's finished tasks of the
-    /// category such a task gets. Reads only.
+    /// kind its title suggests, as when it is created. Reads only.
     pub async fn new_task_cost_preview(
         &self,
         company: CompanyId,
         assignee: Option<EmployeeId>,
-        objective: &str,
+        title: &str,
+        details: &str,
     ) -> CoreResult<CostPreview> {
-        let like = NewTask::new(company, "");
+        let kind = suggest_kind(title, None).map_or(TaskCategory::Other, |s| s.category);
         let history = AnalyticsService::new(self.db.clone())
-            .category_usage(company, like.category.as_str(), HISTORY_TASKS)
+            .category_usage(company, kind.as_str(), HISTORY_TASKS)
             .await?;
-        self.cost_preview_for(assignee, objective, like.spec.kind, history.as_ref())
+        let objective = format!("{title}\n\n{details}");
+        self.cost_preview_for(assignee, &objective, None, history.as_ref())
             .await
     }
 
