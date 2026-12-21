@@ -27,7 +27,7 @@ export default {
   "more": "Więcej opcji",
   "field.planFirst": "Pokaż mi plan przed rozpoczęciem pracy",
   "field.ask": "Pytaj mnie, zanim",
-  "field.askHint": "To tylko dodaje pytania. Nigdy nie daje nowych uprawnień. Polecenia liczą się jako uruchamianie programów, cokolwiek robią.",
+  "field.askHint": "To tylko dodaje pytania. Nigdy nie daje nowych uprawnień. Polecenia liczą się jako uruchamianie programów, cokolwiek robią. Narzędzia połączonych aplikacji liczą się jako łączenie z internetem, chyba że aplikację oznaczono „Tylko ten komputer”.",
   "ask.write": "zmieni pliki",
   "ask.delete": "coś usunie",
   "ask.execute": "uruchomi programy",

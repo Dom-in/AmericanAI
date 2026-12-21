@@ -20,6 +20,8 @@ export interface McpServer {
   transport: { type: "stdio" | "http"; [key: string]: unknown };
   enabled: boolean;
   trust: TrustLevel;
+  /** The owner says it works on this PC only; otherwise its tools count as going online. */
+  this_pc_only: boolean;
   created_at: IsoDateTime;
   last_connected_at: IsoDateTime | null;
   last_error: string | null;
@@ -233,7 +235,7 @@ export const extensionsApi = {
   mcpRefreshTools: (id: McpServerId) => call<ToolSyncReport>("mcp_refresh_tools", { id }),
   mcpSetTool: (id: McpServerId, tool: string, definitionHash: string | null, enable: boolean) => call<McpTool>("mcp_set_tool", { id, tool, definitionHash, enable }),
   mcpSetToolApproval: (id: McpServerId, tool: string, required: boolean) => call<McpTool>("mcp_set_tool_approval", { id, tool, required }),
-  mcpUpdate: (id: McpServerId, trust: TrustLevel | null, enabled: boolean | null) => call<McpServerView>("mcp_update_server", { id, trust, enabled }),
+  mcpUpdate: (id: McpServerId, trust: TrustLevel | null, enabled: boolean | null, thisPcOnly: boolean | null = null) => call<McpServerView>("mcp_update_server", { id, trust, enabled, thisPcOnly }),
   mcpRemove: (id: McpServerId) => call<null>("mcp_server_remove", { id }),
   mcpApproveForEmployees: (id: McpServerId, toolListHash: string, riskOverrides: Record<string, RiskLevel>) => call<McpServerView>("mcp_approve_for_employees", { id, toolListHash, riskOverrides }),
   mcpRevokeForEmployees: (id: McpServerId) => call<McpServerView>("mcp_revoke_for_employees", { id }),

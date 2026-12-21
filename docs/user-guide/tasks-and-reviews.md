@@ -108,16 +108,18 @@ spending limit. Saving starts nothing: work and spending begin when you choose
 - **Ask me first** holds the kinds of action you tick until you answer on
   **Reviews**, even when the company's policy would allow them. A job never gives
   an employee a new permission. What each kind covers:
-  - "goes online" covers web search, reading web pages, connected apps on the
-    internet, and everything under "sends or publishes something";
+  - "goes online" covers web search, reading web pages, every connected app
+    (MCP server), also one that runs on this PC, and everything under "sends or
+    publishes something". A connected app is left out only when you switch on
+    **This PC only** for it in its server panel;
   - "sends or publishes something" covers pushing code, opening a pull request,
     and tools whose name says send, post, publish, release or deploy;
   - "runs programs" covers every command, also one that installs, deletes or
     publishes something, and connected apps that run on this PC. Tick it to be
     asked about those. The usual approval rules apply either way;
   - a connected app's tool whose name says delete, remove, add or install also
-    counts as that kind, and still as going online when the app is on the
-    internet;
+    counts as that kind, and still as going online unless the app is marked
+    **This PC only**;
   - the company's own records (results, notes, messages between employees and
     plans) never ask.
 - **Check-ins** are read from the records and call no model. A passed deadline
