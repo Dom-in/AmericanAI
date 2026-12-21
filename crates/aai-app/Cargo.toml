@@ -39,6 +39,7 @@ aai-assistant.workspace = true
 # and aai-notify are added when they are connected.
 aai-budget.workspace = true
 aai-undo.workspace = true
+aai-voice.workspace = true
 aai-bundle.workspace = true
 aai-digest.workspace = true
 aai-runreport.workspace = true
