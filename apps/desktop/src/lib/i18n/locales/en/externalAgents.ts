@@ -1,4 +1,6 @@
 export default {
+  ownPlanApp: "{app} (your subscription)",
+  apiKeyApp: "{app} (API key)",
   title: "AI apps on this PC",
   description: "AI apps such as Claude Code that your employees can work through. You sign in to the app yourself, or use a key you stored.",
   checkAgain: "Check again",

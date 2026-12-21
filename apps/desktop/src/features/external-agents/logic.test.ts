@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ExtAgentView } from "@/lib/api-ext-agents";
-import { canSignIn, connectionText, ownersAppText, staffingOptions } from "./logic";
+import { setLocale } from "@/lib/i18n";
+import { appName, canSignIn, connectionText, ownersAppText, staffingOptions } from "./logic";
 
 const agent = (over: Partial<ExtAgentView> = {}): ExtAgentView => ({
   spec: {
@@ -63,5 +64,18 @@ describe("staffingOptions", () => {
     const kept = staffingOptions([on, off, preset], "codex");
     expect(kept.map((o) => o.id)).toEqual(["claude-code", "codex"]);
     expect(kept[1]?.label).toContain("Codex");
+  });
+});
+
+describe("appName", () => {
+  it("says how the built-in apps are paid for in the owner's language, and leaves other names alone", async () => {
+    await setLocale("pl");
+    try {
+      expect(appName("Claude Code (your subscription)")).toBe("Claude Code (twoja subskrypcja)");
+      expect(appName("Gemini CLI (API key)")).toBe("Gemini CLI (klucz API)");
+      expect(appName("Moja aplikacja (test)")).toBe("Moja aplikacja (test)");
+    } finally {
+      await setLocale("en");
+    }
   });
 });

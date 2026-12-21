@@ -1,4 +1,6 @@
 export default {
+  ownPlanApp: "{app} (twoja subskrypcja)",
+  apiKeyApp: "{app} (klucz API)",
   title: "Aplikacje AI na tym komputerze",
   description: "Aplikacje AI, takie jak Claude Code, przez które mogą pracować twoi pracownicy. Logujesz się w aplikacji samodzielnie albo używasz zapisanego klucza.",
   checkAgain: "Sprawdź ponownie",

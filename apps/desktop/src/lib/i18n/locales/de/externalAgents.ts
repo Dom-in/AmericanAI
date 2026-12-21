@@ -1,4 +1,6 @@
 export default {
+  ownPlanApp: "{app} (Ihr Abo)",
+  apiKeyApp: "{app} (API-Schlüssel)",
   title: "KI-Apps auf diesem PC",
   description: "KI-Apps wie Claude Code, über die deine Mitarbeitenden arbeiten können. Du meldest dich selbst in der App an oder nutzt einen gespeicherten Schlüssel.",
   checkAgain: "Erneut prüfen",

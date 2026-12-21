@@ -5,6 +5,7 @@ import { AwakeStatus } from "@/features/lifecycle/AwakeStatus";
 import { VersionControl } from "@/features/updates/VersionControl";
 import { announce } from "@/lib/announce";
 import { isSelectable } from "@/lib/models";
+import { useSignedInApps } from "@/features/external-agents/signedInApps";
 import { useAccounts, useEmergencyStop, useModels, useWorkCounts } from "@/lib/queries";
 import { useActiveTurnCount } from "@/lib/turns";
 import { t, useT } from "@/lib/i18n";
@@ -23,6 +24,7 @@ export function StatusBar({ showAll }: { showAll: boolean }) {
   const waitingForYou = work.data ? work.data.pending_approvals + work.data.reviewing_tasks : 0;
 
   const enabled = accounts.data?.filter((a) => a.enabled) ?? [];
+  const apps = useSignedInApps(accounts.data !== undefined && enabled.length === 0);
   const trouble = enabled.filter((a) => a.health.status === "degraded" || a.health.status === "unavailable").length;
   const usable = models.data?.filter(isSelectable).length;
 
@@ -45,8 +47,14 @@ export function StatusBar({ showAll }: { showAll: boolean }) {
   return (
     <footer className="statusbar">
       <div className="statusbar-group">
-        {accounts.data === undefined ? (
+        {accounts.data === undefined || (enabled.length === 0 && apps === undefined) ? (
           showAll && <span className="faint">{t("app.readingAccounts")}</span>
+        ) : enabled.length === 0 && apps && apps.length > 0 ? (
+          showAll && (
+            <Link to="/external-agents" className="statusbar-link">
+              <Status tone="ok">{t("app.signedInApp", { apps: apps.join(", ") })}</Status>
+            </Link>
+          )
         ) : enabled.length === 0 ? (
           <Link to="/accounts" className="statusbar-link">
             <Status tone="neutral">{t("app.noAccounts")}</Status>
