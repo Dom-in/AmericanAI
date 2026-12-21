@@ -8,6 +8,7 @@
 use crate::error::{ExtAgentError, ExtResult};
 use crate::launch::{ExitKind, LaunchPlan, StdinSource, launch};
 use crate::paths::{Worktree, resolve_executable};
+use crate::policy::OwnFolder;
 use serde::{Deserialize, Serialize};
 use std::ffi::OsString;
 use std::time::Duration;
@@ -15,6 +16,8 @@ use tokio_util::sync::CancellationToken;
 
 const GIT_TIMEOUT: Duration = Duration::from_secs(60);
 const MAX_STATUS_BYTES: usize = 1024 * 1024;
+/// Path names only, of everything an own folder holds.
+const MAX_LIST_BYTES: usize = 16 * 1024 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ChangedFile {
@@ -301,6 +304,72 @@ pub async fn hidden_repo_config(worktree: &Worktree) -> ExtResult<Vec<String>> {
     }
     hidden.retain(|p| is_repo_config_path(p));
     Ok(hidden)
+}
+
+/// Instruction files the CLIs load by themselves. In a connected repository
+/// they are the repository's content; in a folder AmericanAI made they can
+/// only come from an earlier run.
+pub(crate) const INSTRUCTION_FILES: &[&str] = &[
+    "claude.md",
+    "claude.local.md",
+    "agents.md",
+    "agents.override.md",
+    "gemini.md",
+    "copilot-instructions.md",
+];
+
+/// Whether any part of `path` is configuration or instructions an agent CLI
+/// loads by itself, at any depth. Used for folders AmericanAI made itself.
+pub fn is_agent_file(path: &str) -> bool {
+    let p = path.replace('\\', "/").to_ascii_lowercase();
+    p.split('/').any(|part| {
+        INSTRUCTION_FILES.contains(&part)
+            || REPO_CONFIG_PATHS
+                .iter()
+                .any(|c| c.trim_end_matches('/') == part)
+    })
+}
+
+/// Every agent file in a folder AmericanAI made: whatever git sees at any
+/// depth, and by name (so ignored files and links count too) at the top of
+/// the worktree and of the folders around it.
+pub async fn agent_files(worktree: &Worktree, own: &OwnFolder) -> ExtResult<Vec<String>> {
+    check_repo_config(worktree).await?;
+    let mut found = Vec::new();
+    // What git sees, then what it ignores (a run can write `.gitignore`);
+    // folders ignored as a whole, such as installed packages, are one entry.
+    for more in [
+        ["--cached", "--others", "--exclude-standard"].as_slice(),
+        &["--others", "--ignored", "--exclude-standard", "--directory"],
+    ] {
+        let args = [&["ls-files", "-z"][..], more].concat();
+        let (out, truncated) = git(worktree, &args, MAX_LIST_BYTES).await?;
+        if truncated {
+            return Err(ExtAgentError::ProcessControl(
+                "the folder holds too many files to check for agent configuration".into(),
+            ));
+        }
+        found.extend(
+            out.split('\0')
+                .filter(|p| is_agent_file(p))
+                .map(|p| worktree.path().join(p).display().to_string()),
+        );
+    }
+    for dir in std::iter::once(worktree.path()).chain(own.around.iter().map(|p| p.as_path())) {
+        let entries = std::fs::read_dir(dir).map_err(|e| ExtAgentError::io("listing", e))?;
+        for entry in entries {
+            let entry = entry.map_err(|e| ExtAgentError::io("listing", e))?;
+            if is_agent_file(&entry.file_name().to_string_lossy()) {
+                found.push(dir.join(entry.file_name()).display().to_string());
+            }
+        }
+    }
+    for f in &mut found {
+        *f = f.replace('/', std::path::MAIN_SEPARATOR_STR);
+    }
+    found.sort();
+    found.dedup();
+    Ok(found)
 }
 
 /// Files changed on the worktree's branch since `base` (`git diff

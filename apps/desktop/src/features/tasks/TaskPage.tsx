@@ -15,6 +15,7 @@ import { TaskApprovals, focusHeldRequest } from "./TaskApprovals";
 import { MoreOptions } from "./MoreOptions";
 import { TaskNotes } from "./TaskNotes";
 import { CostEstimateRows, SpendRows } from "./TaskCost";
+import { WorkPlaceCard, useWorkPlace } from "@/features/work-place/WorkPlaceCard";
 import { GoalReason } from "@/features/goals/GoalReason";
 import { LearnedNote } from "@/features/learned/LearnedNote";
 import { MergeStatusCard } from "@/features/merged-done/MergedDone";
@@ -67,6 +68,7 @@ export function TaskPage() {
 function TaskBody({ view }: { view: TaskView }) {
   const client = useQueryClient();
   const task = view.detail.task;
+  const place = useWorkPlace(task.id, task.updated_at).data;
   const org = useOrgView(task.company, false);
   const [editing, setEditing] = useState(false);
   const [failure, setFailure] = useState<{ what: string; error: Error } | null>(null);
@@ -223,7 +225,7 @@ function TaskBody({ view }: { view: TaskView }) {
             {task.category !== "other" && <Badge>{tr(`tasks.category.${task.category}`, humanize(task.category))}</Badge>}
             {view.executing && <Spinner label={activeRun ? tt("tasks.isWorkingOnIt", { name: activeRun.employee_name }) : tt("tasks.starting")} />}
             {/* While a request waits, its card below says it in plain words. */}
-            {task.status_reason && pendingApprovals.length === 0 && <span className="muted selectable"><BackendReason text={task.status_reason.message} /></span>}
+            {task.status_reason && pendingApprovals.length === 0 && !place?.choose && <span className="muted selectable"><BackendReason text={task.status_reason.message} /></span>}
           </div>
           <div className="task-head-actions">
             {toCheck && (
@@ -266,6 +268,8 @@ function TaskBody({ view }: { view: TaskView }) {
       </section>
 
       <TaskApprovals task={task} pending={pendingApprovals} />
+
+      <WorkPlaceCard taskId={task.id} place={place} />
 
       <TaskPlanPanel taskId={task.id} pending={pendingPlan(view.approvals)} />
 

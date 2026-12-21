@@ -57,7 +57,7 @@ pub use company_git::{CompanyGit, WORKTREES_DIR};
 pub use dispatch::{
     Dispatcher, EmployeeDirectory, RunPreparer, WorkOutcome, WorkerProfile, objective,
 };
-pub use external::{ExternalOutcome, ExternalWork};
+pub use external::{ExternalOutcome, ExternalWork, Notice as ExternalNotice};
 pub use goals::{
     GOAL_BEGIN, GOAL_END, GOAL_TITLE_MAX_CHARS, GOAL_WHY_MAX_CHARS, Goal, GoalEdit, GoalId,
     GoalPreparer, GoalStatus, GoalStore, GoalTarget, GoalVia, ProjectGoal, TaskGoal, render_goal,

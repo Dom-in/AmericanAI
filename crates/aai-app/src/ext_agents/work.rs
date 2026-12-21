@@ -1,25 +1,23 @@
 //! The workforce's [`ExternalWork`] over the app: the tasks of an employee
-//! staffed on an external agent CLI run through that CLI in a worktree of
-//! the task's repository, behind the runner's launch gate.
+//! staffed on an external agent CLI run through that CLI in a work folder of
+//! the task (`place`), behind the runner's launch gate.
 //!
 //! Bound to the [`AppCore`] once it is built (the dispatcher is created
 //! before it). What the CLI says is untrusted: only its fenced summary
 //! reaches the task, and its changes stay uncommitted for review.
 
 use super::ExtRunInput;
+use super::place::WorkPlace;
 use super::staffing::staffed_on;
 use super::usage::{observed, reported_reset, waiting_for_reset};
 use crate::AppCore;
 use aai_core::id::EmployeeId;
 use aai_core::{CoreError, CoreResult};
-use aai_extagent::{ApprovalState, ExternalRunReport, RunOutcome, Worktree};
-use aai_git::ManagedWorktree;
-use aai_git::pr::TemplateVars;
-use aai_git::worktree::{NewWorktree, WorktreeStatus};
+use aai_extagent::{ApprovalState, ExternalRunReport, RunOutcome};
 use aai_memory::knowledge::Work;
-use aai_runtime::Run;
+use aai_runtime::{Run, StopCause};
 use aai_tasks::Task;
-use aai_workforce::{CompanyGit, ExternalOutcome, ExternalWork};
+use aai_workforce::{ExternalNotice, ExternalOutcome, ExternalWork};
 use async_trait::async_trait;
 use chrono::Utc;
 use std::sync::{Arc, OnceLock};
@@ -43,42 +41,25 @@ impl ExtWork {
     }
 }
 
-/// The task's own worktree, or a new one from the repository's default branch.
-async fn worktree_for(
-    company_git: &CompanyGit,
-    task: &Task,
-    run: &Run,
-    repo: &aai_git::ConnectedRepo,
-    root: &std::path::Path,
-) -> CoreResult<ManagedWorktree> {
-    let manager = company_git.worktrees(task.company)?;
-    if let Some(w) = manager
-        .list(root)
-        .await?
-        .into_iter()
-        .find(|w| w.task_id == Some(task.id) && w.status == WorktreeStatus::Active)
-    {
-        return Ok(w);
+/// At most this many files are named to the owner.
+const NAMED_FILES: usize = 5;
+
+/// The files (or commands) the agent was not allowed to touch.
+fn not_allowed(report: &ExternalRunReport, only_writes: bool) -> String {
+    let named: Vec<&str> = report
+        .denials
+        .iter()
+        .filter(|d| d.writes || !only_writes)
+        .filter_map(|d| d.target.as_deref())
+        .collect();
+    let mut text = named[..named.len().min(NAMED_FILES)].join(", ");
+    if named.len() > NAMED_FILES {
+        text.push_str(", …");
     }
-    Ok(manager
-        .create(NewWorktree {
-            repo_root: root.to_path_buf(),
-            repository_id: Some(repo.id),
-            base_ref: repo.default_branch.clone(),
-            vars: TemplateVars {
-                task_id: Some(task.id),
-                title: task.title.clone(),
-                employee: run.state.identity.name.clone(),
-                employee_id: Some(run.employee_id),
-                issue_number: None,
-                summary: String::new(),
-            },
-            branch: None,
-        })
-        .await?)
+    text
 }
 
-fn finished(report: &ExternalRunReport, wt: &ManagedWorktree) -> ExternalOutcome {
+fn finished(name: &str, report: &ExternalRunReport, place: &WorkPlace) -> ExternalOutcome {
     if let Some(h) = &report.handover {
         return ExternalOutcome::Later {
             reason: h.message.clone(),
@@ -86,13 +67,15 @@ fn finished(report: &ExternalRunReport, wt: &ManagedWorktree) -> ExternalOutcome
         };
     }
     let success = report.succeeded();
+    if success && report.no_change_allowed {
+        return ExternalOutcome::Held {
+            reason: not_allowed(report, true),
+            cause: StopCause::ChangesDenied,
+        };
+    }
     let mut summary = report.fenced_summary.clone();
-    summary.push_str(&format!(
-        "\n\nWorktree {} (branch {}): {} changed file(s), uncommitted.",
-        wt.path.display(),
-        wt.branch,
-        report.change_set.files.len()
-    ));
+    summary.push_str("\n\n");
+    summary.push_str(&place.changes_note(report.change_set.files.len()));
     if !success {
         summary.push_str(&match (report.timed_out, report.exit_code) {
             (true, _) => " The run timed out.".to_string(),
@@ -100,10 +83,38 @@ fn finished(report: &ExternalRunReport, wt: &ManagedWorktree) -> ExternalOutcome
             (false, None) => " The agent was stopped.".to_string(),
         });
     }
+    for d in &report.denials {
+        let what = d.target.as_deref().unwrap_or("something it did not name");
+        summary.push_str(&if d.writes {
+            format!("\n{name} wanted to change {what} but was not allowed.")
+        } else {
+            format!(
+                "\n{name} wanted to use {} on {what} but was not allowed.",
+                d.tool
+            )
+        });
+    }
     for w in &report.warnings {
         summary.push_str(&format!("\nWarning: {w}"));
     }
-    ExternalOutcome::Finished { summary, success }
+    let notice = if report.denials.iter().any(|d| d.writes) {
+        Some(ExternalNotice {
+            cause: StopCause::ChangesDenied,
+            detail: not_allowed(report, true),
+        })
+    } else if report.change_set.files.is_empty() {
+        Some(ExternalNotice {
+            cause: StopCause::NothingChanged,
+            detail: String::new(),
+        })
+    } else {
+        None
+    };
+    ExternalOutcome::Finished {
+        summary,
+        success,
+        notice,
+    }
 }
 
 /// Keep what the CLI reported for the run's trace. A failure to keep it is
@@ -146,23 +157,10 @@ impl ExternalWork for ExtWork {
                 retry_at: Some(at),
             });
         }
-        let repo = match core.task_repo(task).await? {
-            Ok(r) => r,
+        let place = match core.work_place(task, run).await? {
+            Ok(p) => p,
             Err(outcome) => return Ok(outcome),
         };
-        let Some(root) = repo.local_path.clone() else {
-            return Ok(ExternalOutcome::Denied {
-                reason: "the repository has no local clone".into(),
-            });
-        };
-        let company_git = CompanyGit::new(
-            core.db.clone(),
-            core.git.clone(),
-            core.git.cli().clone(),
-            core.workspaces_dir(),
-        );
-        let wt = worktree_for(&company_git, task, run, &repo, &root).await?;
-        let worktree = Worktree::open(&wt.path, &company_git.worktree_root(task.company)?)?;
         // What the task is for, as the engine's employees are told (`GoalPreparer`).
         let goal = match core
             .goal_store()
@@ -200,7 +198,7 @@ impl ExternalWork for ExtWork {
             }
         };
         let permissions = core
-            .ext_run_permissions(run, task.company, agent, &wt.path)
+            .ext_run_permissions(run, task.company, agent, &place.worktree.path)
             .await?;
         let outcome = core
             .ext_agents
@@ -209,18 +207,24 @@ impl ExternalWork for ExtWork {
                     company: task.company,
                     employee: run.employee_id,
                     launch_ref: task.id.to_string(),
-                    repository: repo.id.to_string(),
+                    repository: place.repository_ref(),
+                    own_folder: place.own.clone(),
                     spec_id: agent.to_string(),
-                    worktree,
-                    prompt: [run.objective.as_str(), &goal, &known, &lessons.block]
-                        .into_iter()
-                        .map(str::trim_end)
-                        .filter(|part| !part.is_empty())
-                        .collect::<Vec<_>>()
-                        .join("\n\n"),
+                    worktree: place.open()?,
+                    prompt: [
+                        format!("{}{}", run.objective, place.briefing()).as_str(),
+                        &goal,
+                        &known,
+                        &lessons.block,
+                    ]
+                    .into_iter()
+                    .map(str::trim_end)
+                    .filter(|part| !part.is_empty())
+                    .collect::<Vec<_>>()
+                    .join("\n\n"),
                     // The commit the branch started from: what the CLI's
                     // repository-config check compares against.
-                    base_ref: Some(wt.base_commit.clone()),
+                    base_ref: Some(place.worktree.base_commit.clone()),
                     permissions: Some(permissions),
                 },
                 core.is_stopped(),
@@ -237,7 +241,14 @@ impl ExternalWork for ExtWork {
                 {
                     tracing::warn!(run = %run.id, error = %e, "could not record which lessons the run was given");
                 }
-                finished(&report, &wt)
+                if !place.publishes() {
+                    core.record_own_results(run, &place.worktree).await;
+                }
+                let name = match core.ext_agent_spec(agent).await {
+                    Ok((spec, _, _)) => spec.display_name,
+                    Err(_) => agent.to_string(),
+                };
+                finished(&name, &report, &place)
             }
             RunOutcome::NeedsApproval { request } => ExternalOutcome::NeedsApproval {
                 reason: format!(
@@ -246,6 +257,21 @@ impl ExternalWork for ExtWork {
                 ),
             },
             RunOutcome::Denied { reason } => ExternalOutcome::Denied { reason },
+            RunOutcome::FilesNotAllowed => ExternalOutcome::Held {
+                reason: "the owner has not allowed this employee to change files".into(),
+                cause: StopCause::FilesNotAllowed,
+            },
+            RunOutcome::TooOld { found } => ExternalOutcome::Held {
+                reason: format!(
+                    "{agent} on this computer is too old to keep its changes inside the work \
+                     folder (version: {found})"
+                ),
+                cause: StopCause::AgentTooOld,
+            },
+            RunOutcome::AgentFiles { files } => ExternalOutcome::NoWorkPlace {
+                reason: format!("an earlier run left agent settings: {}", files.join(", ")),
+                cause: StopCause::AgentFiles,
+            },
             RunOutcome::OverBudget {
                 reason,
                 resumes_at,

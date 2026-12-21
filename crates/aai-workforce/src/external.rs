@@ -23,8 +23,13 @@ use chrono::{DateTime, Utc};
 pub enum ExternalOutcome {
     /// The CLI ran to the end. `summary` is already fenced as untrusted
     /// content. `success` is false when the CLI reported an error, timed
-    /// out or was killed.
-    Finished { summary: String, success: bool },
+    /// out or was killed. `notice` is something the owner must know about
+    /// work that ended well.
+    Finished {
+        summary: String,
+        success: bool,
+        notice: Option<Notice>,
+    },
     /// The launch waits for a person's approval; retried once decided.
     NeedsApproval { reason: String },
     /// Not now: the login is at its concurrent-run cap, or the vendor said
@@ -50,6 +55,17 @@ pub enum ExternalOutcome {
     NoRunLimit { reason: String },
     /// There is no place to work in until the owner settles `cause`.
     NoWorkPlace { reason: String, cause: StopCause },
+    /// Not started, or it ended without doing what it wanted to do, because
+    /// of `cause`. Needs a person; not retried on its own.
+    Held { reason: String, cause: StopCause },
+}
+
+/// See [`ExternalOutcome::Finished`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Notice {
+    pub cause: StopCause,
+    /// The files it is about; empty when it is about none.
+    pub detail: String,
 }
 
 /// Implemented by the application over its external agent runner.

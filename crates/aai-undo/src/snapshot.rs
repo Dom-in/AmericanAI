@@ -3,7 +3,7 @@
 use crate::db;
 use crate::error::{UndoError, UndoResult};
 use crate::paths::ResolvedPath;
-use crate::store::{DiskState, read_state};
+use crate::store::{DiskState, read_state, sha256_hex};
 use crate::types::Snapshot;
 use crate::{Undo, now};
 use aai_core::id::{EmployeeId, RunId};
@@ -39,15 +39,52 @@ impl Undo {
         }
 
         let state = read_state(&resolved.abs, self.max_file_bytes)?;
+        self.capture(&resolved, &run, employee, &state).await
+    }
+
+    /// Record a file that a program outside the file tools (an agent app)
+    /// wrote during `run_id`: `before` is what was there when the run started
+    /// (`None`: no file), taken from the caller's own record because the
+    /// write has already happened; what is on disk now is the run's result.
+    pub async fn record_outside_write(
+        &self,
+        run_id: RunId,
+        employee: EmployeeId,
+        path: &Path,
+        before: Option<Vec<u8>>,
+    ) -> UndoResult<()> {
+        let resolved = self.roots.resolve(path)?;
+        let state = match before {
+            None => DiskState::Absent,
+            Some(bytes) => DiskState::Present {
+                hash: sha256_hex(&bytes),
+                bytes,
+            },
+        };
+        self.capture(&resolved, &run_id.to_string(), employee, &state)
+            .await?;
+        self.record_after(run_id, path, false).await
+    }
+
+    /// Store `state` as what was at the path before the run, unless the run
+    /// has an earlier capture of it.
+    async fn capture(
+        &self,
+        resolved: &ResolvedPath,
+        run: &str,
+        employee: EmployeeId,
+        state: &DiskState,
+    ) -> UndoResult<Snapshot> {
+        let abs = resolved.abs_str()?;
         let at = ts(now());
         let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
-        ensure_run(&mut tx, &run, employee, &at).await?;
-        if let DiskState::Present { hash, bytes } = &state {
+        ensure_run(&mut tx, run, employee, &at).await?;
+        if let DiskState::Present { hash, bytes } = state {
             self.put_blob(&mut tx, hash, bytes, &at).await?;
         }
         let inserted = sqlx::query(db::INSERT_FILE)
-            .bind(&run)
-            .bind(&abs)
+            .bind(run)
+            .bind(abs)
             .bind(resolved.root_str()?)
             .bind(&resolved.rel)
             .bind(state.hash())
@@ -60,14 +97,14 @@ impl Undo {
         } else {
             // Another call captured it first; report what that one stored.
             let before: Option<String> = sqlx::query_scalar(db::FILE_BEFORE)
-                .bind(&run)
-                .bind(&abs)
+                .bind(run)
+                .bind(abs)
                 .fetch_one(&mut *tx)
                 .await?;
             before.is_some()
         };
         tx.commit().await?;
-        Ok(snapshot_result(&resolved, inserted == 1, existed_before))
+        Ok(snapshot_result(resolved, inserted == 1, existed_before))
     }
 
     /// Record what the run has left at `path` (call after each write).

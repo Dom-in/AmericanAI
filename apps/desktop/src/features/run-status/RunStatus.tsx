@@ -21,6 +21,7 @@ import { runStatusApi, runStatusKey, type RunStatusLine } from "@/lib/api-run-st
 import { simpleStartApi } from "@/lib/api-simple-start";
 import { queryKeys } from "@/lib/events";
 import { useT } from "@/lib/i18n";
+import { AllowFiles } from "../external-agents/AllowFiles";
 import { hints, nextLink, sentence, toneOf } from "./logic";
 import "./run-status.css";
 
@@ -84,6 +85,9 @@ export function RunStatusView({ line, noAi = false, busy = false, error = null, 
   const t = useT();
   if (noAi && line.reason === "no_model") return <NoAiLine line={line} />;
   const link = nextLink(line);
+  // Allowing it also lets the held work go on: one button, not two.
+  const allowFiles = line.reason === "files_not_allowed" && !line.blocked_by;
+  const goOn = allowFiles ? null : line.keep_going;
   return (
     <div className="run-status">
       <div className="run-status-text">
@@ -102,16 +106,17 @@ export function RunStatusView({ line, noAi = false, busy = false, error = null, 
           </p>
         )}
       </div>
-      {(link || line.keep_going) && (
+      {(link || goOn || allowFiles) && (
         <div className="run-status-actions">
           {link && (
             <Link to={link.to} className="btn btn-secondary btn-sm">
               <span>{link.label}</span>
             </Link>
           )}
-          {line.keep_going && (
+          {allowFiles && <AllowFiles employeeId={line.employee_id} name={line.employee_name} />}
+          {goOn && (
             <Button size="sm" variant="primary" icon={Play} busy={busy} onClick={onKeepGoing}>
-              {t(line.keep_going === "continue" ? "runStatus.keepGoing" : "runStatus.startAgain")}
+              {t(goOn === "continue" ? "runStatus.keepGoing" : "runStatus.startAgain")}
             </Button>
           )}
         </div>

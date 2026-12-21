@@ -98,3 +98,4 @@ pub mod thinking;
 pub mod undo;
 pub mod update_posts;
 pub mod vendor_sign_in;
+pub mod work_place;

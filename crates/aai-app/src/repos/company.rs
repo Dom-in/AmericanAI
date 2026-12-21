@@ -8,18 +8,11 @@ use crate::change_audit::ChangeRecord;
 use aai_core::id::{CompanyId, ProjectId, TaskId};
 use aai_core::{CoreError, CoreResult};
 use aai_git::{ConnectedRepo, RepositoryId};
-use aai_runtime::{AgentStatus, Run, StopCause};
 use aai_security::Actor;
 use aai_storage::StorageError;
 use aai_storage::sqlx::{self, Row};
-use aai_tasks::{Task, TaskFilter, TaskStatus};
-use aai_workforce::ExternalOutcome;
 use serde::Serialize;
 use std::collections::BTreeMap;
-
-const NO_CLONE: &str = "no connected repository with a local clone belongs to this task's project or company; connect one before an external agent can work on it";
-const SEVERAL: &str =
-    "repositories could hold this work; put the task in a project with one repository";
 
 /// Work of another company that keeps a repository where it is.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -156,86 +149,5 @@ impl AppCore {
             .into_iter()
             .map(|(task_id, title)| RepositoryHold { task_id, title })
             .collect())
-    }
-
-    /// The repository an external agent works in for `task`, or how its run
-    /// ends without one: the one with a local clone among
-    /// [`aai_git::GitService::repositories_for_work`].
-    pub(crate) async fn task_repo(
-        &self,
-        task: &Task,
-    ) -> CoreResult<Result<ConnectedRepo, ExternalOutcome>> {
-        let of_company = self
-            .git
-            .repositories_for_work(task.company, task.project)
-            .await?;
-        let none_of_company = of_company.is_empty();
-        let mut repos: Vec<_> = of_company
-            .into_iter()
-            .filter(|r| r.local_path.is_some())
-            .collect();
-        Ok(match repos.len() {
-            1 => Ok(repos.remove(0)),
-            0 if none_of_company && self.repositories_without_company().await? => {
-                Err(ExternalOutcome::NoWorkPlace {
-                    reason: "a repository is connected, but no company was chosen for it yet"
-                        .into(),
-                    cause: StopCause::RepositoryCompany,
-                })
-            }
-            0 => Err(ExternalOutcome::Denied {
-                reason: NO_CLONE.into(),
-            }),
-            n => Err(ExternalOutcome::Denied {
-                reason: format!("{n} {SEVERAL}"),
-            }),
-        })
-    }
-
-    async fn repositories_without_company(&self) -> CoreResult<bool> {
-        let repos = self.git.list_repositories().await?;
-        Ok(repos.iter().any(|r| r.company_id.is_none()))
-    }
-
-    /// Start again every task that stopped for want of a repository and has
-    /// one now. Each goes through [`AppCore::start_task_work`] with all its
-    /// checks; one that cannot start yet is tried again on the next pass.
-    pub async fn start_waiting_for_repository(&self) -> CoreResult<Vec<TaskId>> {
-        let mut started = Vec::new();
-        let filter = TaskFilter::default().with_status(TaskStatus::Blocked);
-        for task in self.tasks.list_tasks(&filter).await? {
-            let runs = self.engine.store().list_for_task(task.id).await?;
-            let waits = runs
-                .iter()
-                .max_by_key(|r| r.created_at)
-                .is_some_and(waited_for_repository);
-            if !waits || self.is_task_running(task.id) || self.task_repo(&task).await?.is_err() {
-                continue;
-            }
-            match self.start_task_work(task.id).await {
-                Ok(_) => started.push(task.id),
-                Err(e) => {
-                    tracing::info!(task = %task.id, error = %e, "a task has its repository now but cannot start yet")
-                }
-            }
-        }
-        Ok(started)
-    }
-}
-
-/// The run stopped because its task had no one repository to work in. Runs
-/// recorded before the cause had a name are known by their reason.
-fn waited_for_repository(run: &Run) -> bool {
-    if run.status != AgentStatus::Blocked {
-        return false;
-    }
-    match run.state.stop_cause {
-        Some(StopCause::RepositoryCompany) => true,
-        Some(StopCause::LaunchRefused) => run
-            .state
-            .status_reason
-            .as_deref()
-            .is_some_and(|r| r == NO_CLONE || r.ends_with(SEVERAL)),
-        _ => false,
     }
 }

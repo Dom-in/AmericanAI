@@ -199,6 +199,14 @@ pub fn diagnose(
             | StopCause::NoRunLimit
             | StopCause::Rewound
             | StopCause::RepositoryCompany
+            | StopCause::ChooseRepository
+            | StopCause::DownloadRepository
+            | StopCause::AgentFiles
+            | StopCause::FilesNotAllowed
+            | StopCause::AgentTooOld
+            | StopCause::ChangesDenied
+            | StopCause::NothingChanged
+            | StopCause::GitMissing
             | StopCause::Model { .. },
         ) => return None,
         Some(StopCause::RequestRejected { .. }) => Diagnosis::new(FailureRule::RequestRejected),
@@ -270,6 +278,15 @@ mod tests {
             StopCause::LaunchRefused,
             StopCause::NoRunLimit,
             StopCause::Rewound,
+            StopCause::RepositoryCompany,
+            StopCause::ChooseRepository,
+            StopCause::DownloadRepository,
+            StopCause::AgentFiles,
+            StopCause::FilesNotAllowed,
+            StopCause::AgentTooOld,
+            StopCause::ChangesDenied,
+            StopCause::NothingChanged,
+            StopCause::GitMissing,
             StopCause::Model {
                 code: "budget".into(),
             },

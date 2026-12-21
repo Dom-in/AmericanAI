@@ -8,7 +8,12 @@
 //!    hooks, MCP servers or permission rules from the repository
 //!    ([`ExternalAgentSpec::runs_repo_config`]) runs only in a repository the
 //!    owner marked trusted. (The runner also refuses when the branch or the
-//!    working tree changed that configuration.)
+//!    working tree changed that configuration.) In a folder AmericanAI made
+//!    itself ([`LaunchContext::own_folder`]) no such mark exists: the runner
+//!    refuses while there is any agent configuration in it, whoever wrote it.
+//!    The employee must also be allowed to change files
+//!    ([`PERM_CHANGE_FILES`]): a task is held before it starts, never run in
+//!    the hope that no file needs changing.
 //! 4. The first use of each exact spec (by digest) in a company needs the
 //!    owner's approval; changing the spec needs a new one.
 //! 5. A launch is [`RiskLevel::Medium`] (changes stay in the worktree and go
@@ -16,12 +21,14 @@
 //!    under `AlwaysAsk` every launch needs its own one-time approval.
 
 use crate::error::ExtResult;
+use crate::files::{FileWork, PERM_CHANGE_FILES, file_work};
 use crate::spec::{API_KEY_EXPOSURE_WARNING, CUSTOM_CLI_WARNING, ExternalAgentSpec, OutputFormat};
 use crate::store::{ApprovalRecord, ApprovalScope, ApprovalState, ExtAgentStore, StoredSpec};
 use aai_core::id::{CompanyId, EmployeeId};
 use aai_core::{ApprovalDecision, ApprovalPolicy, RiskLevel};
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
 
 /// Permission an employee needs to launch any external agent.
 pub const PERM_EXTERNAL_AGENT: &str = "external_agent.run";
@@ -95,6 +102,21 @@ pub struct LaunchContext {
     pub launch_ref: String,
     /// The connected repository the worktree belongs to (its id in aai-git).
     pub repository: String,
+    /// The worktree is in a folder AmericanAI made itself, without a
+    /// connected repository. There is nothing for the owner to trust, and
+    /// nothing in it is trusted: instead of asking for the owner's mark, the
+    /// runner refuses while the folder holds any agent configuration.
+    #[serde(default)]
+    pub own_folder: Option<OwnFolder>,
+}
+
+/// See [`LaunchContext::own_folder`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OwnFolder {
+    /// Other folders a CLI may read configuration from when it starts in the
+    /// worktree: the ones above it, up to the company's folder, and the
+    /// folder it was branched from.
+    pub around: Vec<PathBuf>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -111,6 +133,8 @@ pub enum LaunchDecision {
     Denied {
         reason: String,
     },
+    /// The owner has not allowed this employee to change files.
+    FilesNotAllowed,
 }
 
 fn denied(reason: impl Into<String>) -> ExtResult<LaunchDecision> {
@@ -243,12 +267,21 @@ pub async fn check_launch(
     if let Some(reason) = standing_refusal(gate, stored, ctx.company, ctx.employee).await? {
         return denied(reason);
     }
-    if spec.runs_repo_config() && !gate.repo_trusted(ctx.company, &ctx.repository).await? {
+    if spec.runs_repo_config()
+        && ctx.own_folder.is_none()
+        && !gate.repo_trusted(ctx.company, &ctx.repository).await?
+    {
         return denied(format!(
             "{} loads hooks, MCP servers and permission rules from the repository; mark this \
              repository trusted first",
             spec.display_name
         ));
+    }
+    if !gate
+        .employee_has_permission(ctx.employee, PERM_CHANGE_FILES)
+        .await?
+    {
+        return Ok(LaunchDecision::FilesNotAllowed);
     }
     let digest = spec.digest()?;
 
@@ -307,11 +340,18 @@ pub async fn check_launch(
 /// What the owner is asked on first use. Plain about the trust boundary.
 fn first_use_reason(stored: &StoredSpec) -> String {
     let spec: &ExternalAgentSpec = &stored.spec;
+    let tools = if file_work(spec) == FileWork::Limited {
+        "It may read and change files in the task's folder only. Commands, the web, hooks and \
+         MCP servers are switched off. It enforces this itself, outside AmericanAI's per-tool \
+         approvals; you review what it changed."
+    } else {
+        "The CLI's own tools (file edits, commands) run outside AmericanAI's per-tool \
+         approvals; the limits are the worktree, this approval, and review of the resulting \
+         diff."
+    };
     let mut text = format!(
         "First use of external agent \"{}\" ({}). It runs the vendor's own CLI in the \
-         employee's worktree with arguments {:?}. The CLI's own tools (file edits, \
-         commands) run outside AmericanAI's per-tool approvals; the limits are the \
-         worktree, this approval, and review of the resulting diff. Auth: {}.",
+         employee's worktree with arguments {:?}. {tools} Auth: {}.",
         spec.display_name,
         spec.executable,
         spec.args,

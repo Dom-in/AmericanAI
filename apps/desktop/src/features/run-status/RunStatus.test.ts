@@ -45,6 +45,10 @@ describe("RunStatusView", () => {
     for (const b of KEEP_GOING_BLOCKS) expect(hasMessage(`runStatus.block.${b}`), b).toBe(true);
   });
 
+  it("sends the owner to the task, where the place to work is chosen", () => {
+    for (const reason of ["choose_repository", "download_repository", "agent_files", "git_missing"] as const) expect(html({ reason, keep_going: null }), reason).toContain('href="/tasks/task-1"');
+  });
+
   it("offers Keep going when the run can continue", () => {
     const out = html({});
     expect(out).toContain("the app closed or was interrupted");
@@ -65,7 +69,7 @@ describe("RunStatusView", () => {
     expect(budget).toContain("Raise the spending limit first.");
     expect(budget).toContain('href="/budgets"');
     expect(budget).not.toContain("<button");
-    const approval = html({ phase: "waiting", reason: "approval", keep_going: null, blocked_by: "approval" });
+    const approval = html({ phase: "waiting", reason: "approval", keep_going: null, blocked_by: "approval", approval_id: "a1" });
     expect(approval).toContain("Waiting for your decision.");
     expect(approval).toContain('href="/reviews"');
     const stop = html({ reason: "emergency_stop", keep_going: null, blocked_by: "emergency_stop" });
@@ -92,6 +96,34 @@ it("sends a question to where it is answered, without talking of an approval", (
   expect(out).toContain('href="/questions"');
   expect(out).not.toMatch(/approve|reject|\/reviews/i);
   expect(html({ phase: "waiting", reason: "approval", blocked_by: "approval", keep_going: null, approval_id: "a1" })).toContain('href="/reviews"');
+});
+
+it("sends the first start of an AI app to the page that asks about it", () => {
+  const out = html({ phase: "waiting", reason: "approval", blocked_by: "approval", keep_going: null, approval_id: null });
+  expect(out).toContain('href="/external-agents"');
+  expect(out).not.toContain("/reviews");
+});
+
+describe("an employee who may not change files", () => {
+  const inClient = (line: Partial<RunStatusLine>) => {
+    const view = createElement(RunStatusView, { line: { ...LINE, ...line }, onKeepGoing: () => undefined });
+    return renderToStaticMarkup(createElement(QueryClientProvider, { client: new QueryClient() }, createElement(MemoryRouter, null, view)));
+  };
+
+  it("is allowed with one button, which also lets the work go on", () => {
+    const out = inClient({ reason: "files_not_allowed" });
+    expect(out).toContain("Allow Ada to change files");
+    expect(out.match(/<a |<button/g)).toHaveLength(1);
+  });
+
+  it("is told which files were refused, and work without a change is not called done", () => {
+    const denied = html({ reason: "changes_denied", detail: "../notes.txt" });
+    expect(denied).toContain("../notes.txt");
+    expect(denied).toContain("nothing was changed");
+    const nothing = html({ phase: "waiting", reason: "nothing_changed", keep_going: null });
+    expect(nothing).toContain("changed no files");
+    expect(nothing).not.toContain("Done");
+  });
 });
 
 describe("RunStatus", () => {

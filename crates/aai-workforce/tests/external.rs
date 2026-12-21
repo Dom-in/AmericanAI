@@ -128,6 +128,7 @@ async fn a_finished_external_run_goes_to_review_not_done() {
     let w = world(vec![Ok(ExternalOutcome::Finished {
         summary: "<untrusted>added hello.txt</untrusted>".into(),
         success: true,
+        notice: None,
     })])
     .await;
     let task = w.task("Add a greeting").await;
@@ -158,6 +159,7 @@ async fn a_launch_waits_for_approval_and_continues_once_decided() {
         Ok(ExternalOutcome::Finished {
             summary: "done".into(),
             success: true,
+            notice: None,
         }),
     ])
     .await;
@@ -194,6 +196,7 @@ async fn limits_refusals_and_failures_are_recorded_honestly() {
         Ok(ExternalOutcome::Finished {
             summary: "the agent exited with code 1".into(),
             success: false,
+            notice: None,
         }),
         Err(CoreError::Internal("worktree could not be made".into())),
     ])

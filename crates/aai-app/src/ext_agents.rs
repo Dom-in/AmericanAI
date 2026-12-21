@@ -9,16 +9,21 @@
 //! verified human and is audited.
 
 mod accounts;
+mod files;
 mod gate;
+mod own_folder;
 mod permission;
+mod place;
 mod service;
 mod sign_in;
 mod staffing;
 mod usage;
 mod work;
 
+pub use own_folder::{FolderState, TaskFolder};
 pub(crate) use permission::{HidePermissionTool, PermissionTool, Waiting};
 pub use permission::{RunPermissions, TOOL_ID as PERMISSION_TOOL};
+pub use place::{PlaceChoice, PlaceRepo, TaskWorkPlace};
 pub use service::ExtAgents;
 pub use sign_in::{SignInResult, SignInRunning, VendorPage, VendorSignInView};
 pub use staffing::ExtAgentRepo;
@@ -32,8 +37,8 @@ use aai_core::id::{CompanyId, EmployeeId};
 use aai_core::{CoreError, CoreResult};
 use aai_extagent::{
     API_KEY_EXPOSURE_WARNING, ApprovalRecord, AuthMode, CUSTOM_CLI_WARNING, ConnectionStatus,
-    Detection, ExternalAgentSpec, PERM_EXTERNAL_AGENT, RunOutcome, StoredSpec, Worktree,
-    connection_status, detect, open_login_window, presets,
+    Detection, ExternalAgentSpec, FileWork, OwnFolder, PERM_CHANGE_FILES, PERM_EXTERNAL_AGENT,
+    RunOutcome, StoredSpec, Worktree, connection_status, detect, open_login_window, presets,
 };
 use aai_security::{Action, Actor, Resource, Role};
 use serde::Serialize;
@@ -89,6 +94,8 @@ pub struct ExtAgentView {
     /// when it never did (then `quota_note` says so).
     pub usage: Option<ObservedUsage>,
     pub quota_note: &'static str,
+    /// Whether it can change files in a task, and who limits it.
+    pub file_work: FileWork,
     /// Warnings the owner must have read (custom CLI, API-key exposure).
     pub warnings: Vec<&'static str>,
 }
@@ -191,6 +198,8 @@ pub struct ExtRunInput {
     pub launch_ref: String,
     /// The connected repository (its id in aai-git).
     pub repository: String,
+    /// The worktree is in a folder AmericanAI made, without a repository.
+    pub own_folder: Option<OwnFolder>,
     pub spec_id: String,
     /// Already validated against the company's worktree folder.
     pub worktree: Worktree,
@@ -205,22 +214,26 @@ pub struct ExtRunInput {
 
 impl AppCore {
     /// Stop the external work in `company` whose employee may no longer use
-    /// the agent apps: the permission was taken back, the company stopped
+    /// the agent apps or, for a task, may no longer change files: the
+    /// permission was taken back, the company stopped
     /// allowing it, or the employee was suspended or retired. Call it after
     /// such a change is saved: work is listed before the gate reads the
     /// permission, so work that starts in between is either seen here or
     /// refused there. Work whose permission cannot be read is stopped too.
     pub(crate) async fn stop_ext_work_no_longer_allowed(&self, company: CompanyId) {
-        for (employee, cancel) in self.ext_agents.running_in(company) {
-            let allowed = match self.org.effective_tools(employee).await {
-                Ok(tools) => tools.iter().any(|t| t == PERM_EXTERNAL_AGENT),
+        for r in self.ext_agents.running_in(company) {
+            let allowed = match self.org.effective_tools(r.employee).await {
+                Ok(tools) => {
+                    let has = |p: &str| tools.iter().any(|t| t == p);
+                    has(PERM_EXTERNAL_AGENT) && (!r.task || has(PERM_CHANGE_FILES))
+                }
                 Err(e) => {
                     tracing::warn!(error = %e, "could not read an employee's permissions; stopping their outside-app work");
                     false
                 }
             };
             if !allowed {
-                cancel.cancel();
+                r.cancel.cancel();
             }
         }
     }
@@ -266,6 +279,7 @@ impl AppCore {
             one_account: spec.auth.mode == AuthMode::VendorLogin
                 && aai_extagent::accounts::profile_of(&spec)
                     .is_some_and(|p| p.account_folders.is_none()),
+            file_work: aai_extagent::file_work(&spec),
             spec,
             saved,
             enabled,
