@@ -240,6 +240,16 @@ fn text_parts(text: &str) -> Vec<ContentPart> {
     }
 }
 
+/// Who clicked, for [`CallContext::by_owner`]: whether a person asking is the
+/// owner; `None` when no person asked.
+pub(crate) fn clicked_by_owner(actor: &Actor) -> Option<bool> {
+    match actor {
+        Actor::Human(h) => Some(h.role() == aai_security::Role::Owner),
+        Actor::Device(_) => Some(false),
+        Actor::Employee(_) | Actor::System => None,
+    }
+}
+
 impl AppCore {
     /// Run one chat turn to its end, emitting progress through `sink`.
     ///
@@ -277,6 +287,12 @@ impl AppCore {
                 "account \"{}\" is disabled",
                 account.display_name
             )));
+        }
+        let by_owner = clicked_by_owner(actor);
+        if account.provider.is_personal_plan() && by_owner == Some(false) {
+            return Err(CoreError::PermissionDenied(
+                aai_gateway::PLAN_IS_THE_OWNERS.into(),
+            ));
         }
         let model_id = req.model_id.trim().to_string();
         if model_id.is_empty() {
@@ -369,6 +385,7 @@ impl AppCore {
         // preferred model, health and monthly limit.
         let ctx = CallContext {
             purpose: Some("chat".into()),
+            by_owner,
             ..Default::default()
         };
         let routing = RoutingRequest::new(chat_req, "chat")

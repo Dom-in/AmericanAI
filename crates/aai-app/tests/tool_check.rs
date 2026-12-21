@@ -1,21 +1,25 @@
 //! "Check it now" in the hire step: one request on a person's click decides
 //! whether a model whose provider says nothing about tools can be hired on.
 
-use aai_app::AppCore;
 use aai_app::jobs::{
-    AiSkip, HireModelOption, HireModelRef, HireOutcome, ProfileHire, ToolCheckRequest, ToolCheckRun,
+    AiSkip, CheckCost, HireModelOption, HireModelRef, HireOutcome, ProfileHire, ToolCheckRequest,
+    ToolCheckRun,
 };
+use aai_app::{AppCore, NewConversation, TurnRequest};
 use aai_budget::{Limit, Period, Scope};
 use aai_core::CoreError;
 use aai_core::id::{CompanyId, EmployeeId};
 use aai_gateway::{
-    Capabilities, ChatRequest, ChatResponse, ContentPart, EventStream, Message, MockProvider,
-    MockStep, ModelInfo, ModelProvider, NewAccount, ProviderError, ProviderKind, ProviderResult,
-    Role, StopReason, Support, Usage,
+    AccountPatch, Capabilities, ChatRequest, ChatResponse, ContentPart, EventStream,
+    MemorySecretStore, Message, MockProvider, MockStep, ModelInfo, ModelProvider, NewAccount,
+    ProviderError, ProviderKind, ProviderResult, Role, StopReason, Support, Usage,
 };
 use aai_jobs::RESEARCHER;
 use aai_org::NewCompany;
-use aai_security::{Actor, AuditQuery, AuditRecord};
+use aai_security::{
+    Actor, AuditQuery, AuditRecord, CompanyScope, NewCredential, NewUser, Role as UserRole, Secret,
+    SessionAuthority,
+};
 use serde_json::json;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -60,16 +64,23 @@ impl ModelProvider for Model {
 struct World {
     core: AppCore,
     model: Model,
+    authority: SessionAuthority,
     owner: Actor,
     company: CompanyId,
     chosen: HireModelRef,
     _dir: tempfile::TempDir,
 }
 
+fn password(name: &str) -> String {
+    format!("{name}-long-Passw0rd")
+}
+
 /// One connected model, rated by nobody, whose provider says `tools`.
 async fn world_where(tools: Support) -> World {
     let dir = tempfile::tempdir().unwrap();
-    let core = AppCore::open_in_memory_at(dir.path()).await.unwrap();
+    let core = AppCore::open_with_secrets(dir.path(), Arc::new(MemorySecretStore::default()))
+        .await
+        .unwrap();
     let mut info = ModelInfo::basic("m");
     info.context_window = Some(128_000);
     info.capabilities = Capabilities {
@@ -97,8 +108,16 @@ async fn world_where(tools: Support) -> World {
         .install_provider(account.id, Arc::new(model.clone()));
     core.gateway.discover_models(account.id).await.unwrap();
     let authority = core.security.take_session_authority().unwrap();
-    authority.bootstrap_owner("Owner", None).await.unwrap();
-    let owner = authority.start_unlocked_session().await.unwrap().0.actor();
+    let boot = authority
+        .bootstrap_owner("Olga", Some(NewCredential::password(password("Olga"))))
+        .await
+        .unwrap();
+    let owner = authority
+        .login(boot.owner.id, &Secret::new(password("Olga")))
+        .await
+        .unwrap()
+        .0
+        .actor();
     let company = core
         .org
         .create_company(NewCompany::named("Acme"))
@@ -113,6 +132,7 @@ async fn world_where(tools: Support) -> World {
         },
         core,
         model,
+        authority,
         owner,
         company,
         _dir: dir,
@@ -164,6 +184,44 @@ impl World {
     }
     fn sent(&self) -> usize {
         self.model.mock.requests().len()
+    }
+    /// A signed-in admin of every company.
+    async fn admin(&self) -> Actor {
+        let new = NewUser {
+            display_name: "Max".into(),
+            role: UserRole::Admin,
+            scope: CompanyScope::All,
+            credential: NewCredential::password(password("Max")),
+        };
+        let user = self
+            .core
+            .security
+            .create_user(&self.owner, new)
+            .await
+            .unwrap();
+        let login = self
+            .authority
+            .login(user.id, &Secret::new(password("Max")))
+            .await;
+        login.unwrap().0.actor()
+    }
+    /// The account becomes a personal plan, as a sign-in would make it.
+    async fn make_it_a_plan(&self) {
+        let kind = serde_json::to_value(ProviderKind::ChatGptPlan).unwrap();
+        aai_storage::sqlx::query("UPDATE provider_accounts SET provider = ?1 WHERE id = ?2")
+            .bind(kind.as_str().unwrap())
+            .bind(self.chosen.account_id.to_string())
+            .execute(self.core.db.pool())
+            .await
+            .unwrap();
+    }
+    async fn stored_checks(&self) -> (usize, i64) {
+        let checks = self.core.catalog.tool_checks().await.unwrap().len();
+        let probes: i64 = aai_storage::sqlx::query_scalar("SELECT COUNT(*) FROM model_probes")
+            .fetch_one(self.core.db.pool())
+            .await
+            .unwrap();
+        (checks, probes)
     }
 }
 
@@ -312,4 +370,104 @@ async fn stops_pauses_and_limits_prevent_the_request() {
         .unwrap();
     assert_eq!(skipped().await, (AiSkip::Paused, false));
     assert_eq!(w.sent(), 0);
+}
+
+#[tokio::test]
+async fn a_personal_plan_answers_only_its_owner() {
+    let w = world_where(Support::Unknown).await;
+    w.make_it_a_plan().await;
+    let option = w.option().await;
+    assert!(option.can_check_tools);
+    assert_eq!(option.check_cost, Some(CheckCost::Plan));
+    let admin = w.admin().await;
+
+    // The admin's click on the tool check is refused, and says why.
+    let refused = w.core.check_model_tools(&admin, &w.request()).await;
+    let Err(CoreError::PermissionDenied(why)) = refused else {
+        panic!("expected a refusal, got {refused:?}");
+    };
+    assert!(why.contains("Only the owner"), "{why}");
+
+    // So is the admin's chat on it.
+    let chat = w
+        .core
+        .conversations()
+        .create(NewConversation::default())
+        .await
+        .unwrap()
+        .id;
+    let turn = TurnRequest {
+        request_id: uuid::Uuid::now_v7().to_string(),
+        conversation_id: chat,
+        text: Some("hello".into()),
+        account_id: w.chosen.account_id,
+        model_id: "m".into(),
+        attachments: vec![],
+        older_files_ok: false,
+    };
+    let refused = w.core.run_turn_as(&admin, turn, |_| {}).await;
+    let Err(CoreError::PermissionDenied(why)) = refused else {
+        panic!("expected a refusal, got {refused:?}");
+    };
+    assert!(why.contains("Only the owner"), "{why}");
+    assert_eq!(w.sent(), 0, "nothing reached the plan");
+
+    // The owner's own click is not refused for who they are.
+    assert!(
+        w.core
+            .check_model_tools(&w.owner, &w.request())
+            .await
+            .is_ok()
+    );
+}
+
+#[tokio::test]
+async fn moving_the_account_to_another_server_forgets_what_was_checked() {
+    let w = world_where(Support::Unknown).await;
+    w.model.calls_tools.store(true, Ordering::SeqCst);
+    assert!(matches!(w.check().await, ToolCheckRun::Checked { .. }));
+    aai_storage::sqlx::query(
+        "INSERT INTO model_probes (account_id, provider, model_id, started_at, finished_at, \
+         tools, structured_output, context_bound, report) \
+         VALUES (?1, 'mock', 'm', '2026-12-20T00:00:00Z', '2026-12-20T00:00:01Z', 'passed', 'passed', 8000, '{}')",
+    )
+    .bind(w.chosen.account_id.to_string())
+    .execute(w.core.db.pool())
+    .await
+    .unwrap();
+    assert_eq!(w.stored_checks().await, (1, 1));
+
+    // A new name changes nothing about the model.
+    let rename = AccountPatch {
+        display_name: Some("Renamed".into()),
+        ..Default::default()
+    };
+    w.core
+        .gateway
+        .update_account(w.chosen.account_id, rename)
+        .await
+        .unwrap();
+    assert_eq!(w.stored_checks().await, (1, 1));
+
+    // Another server may serve another model under the same name.
+    let moved = AccountPatch {
+        base_url: Some(Some("http://127.0.0.1:9/v1".into())),
+        ..Default::default()
+    };
+    w.core
+        .gateway
+        .update_account(w.chosen.account_id, moved)
+        .await
+        .unwrap();
+    assert_eq!(w.stored_checks().await, (0, 0));
+}
+
+#[tokio::test]
+async fn the_cost_of_a_check_is_said_before_the_click() {
+    // The mock runs on this computer, so a check costs nothing.
+    let w = world_where(Support::Unknown).await;
+    assert_eq!(w.option().await.check_cost, Some(CheckCost::Free));
+    assert_eq!(w.sent(), 0, "estimating asks nothing");
+    let w = world_where(Support::Yes).await;
+    assert_eq!(w.option().await.check_cost, None, "nothing to check");
 }

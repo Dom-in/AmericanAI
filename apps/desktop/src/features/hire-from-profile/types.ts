@@ -202,6 +202,9 @@ export interface ToolsTested {
   at: string;
 }
 
+/** `aai_app::jobs::CheckCost`: what one check costs, said before the click. */
+export type CheckCost = { kind: "free" } | { kind: "plan" } | { kind: "usd"; at_most: number } | { kind: "unknown" };
+
 /** `aai_app::jobs::ToolCheckRun`. */
 export type ToolCheckRun =
   | { status: "checked"; tested: ToolsTested }
@@ -226,6 +229,8 @@ export interface EligibleModel {
   can_check_tools: boolean;
   /** The last such check, when that is what counts. Apart from what the provider reports. */
   tools_tested: ToolsTested | null;
+  /** What a check would cost, when one may be asked for. */
+  check_cost?: CheckCost | null;
   /** Plain-language reason when not eligible. */
   reason: string | null;
 }

@@ -290,6 +290,12 @@ impl ProviderKind {
         Self::ChatGptPlan,
     ];
 
+    /// A person's own consumer subscription, signed in to rather than keyed:
+    /// only its owner may use it.
+    pub fn is_personal_plan(self) -> bool {
+        matches!(self, Self::ChatGptPlan)
+    }
+
     pub fn descriptor(self) -> ProviderDescriptor {
         cloud::descriptor(self)
             .or_else(|| hosts::descriptor(self))

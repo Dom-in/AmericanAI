@@ -50,8 +50,9 @@ impl Skipped {
 
 impl AppCore {
     /// The model's answer to `request`, or why there is none. `plans`: also
-    /// through an account the owner signed in to with their own plan. Such a
-    /// request is the owner's own, never an employee's.
+    /// through an account the owner signed in to with their own plan; only
+    /// for a request the owner clicked for. Such a request is the owner's
+    /// own, never an employee's.
     pub(super) async fn ask_once(
         &self,
         company: CompanyId,
@@ -98,6 +99,7 @@ impl AppCore {
         let ctx = CallContext {
             employee_id: if plan { None } else { boss },
             purpose: Some(purpose.into()),
+            by_owner: plan.then_some(true),
             ..Default::default()
         };
         tokio::select! {

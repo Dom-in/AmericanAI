@@ -19,6 +19,12 @@ pub struct CallContext {
     /// The step number (1-based) the request was made for.
     #[serde(default)]
     pub run_step: Option<u32>,
+    /// Who clicked, when a person did: `Some(true)` the owner, `Some(false)`
+    /// another signed-in person (an admin, a member, a paired device).
+    /// `None`: nobody clicked; the app or an employee asked. A personal plan
+    /// (a ChatGPT plan) answers a person only when it is the owner.
+    #[serde(default)]
+    pub by_owner: Option<bool>,
 }
 
 #[derive(Debug, Clone)]

@@ -88,11 +88,13 @@ describe("HireFlow", () => {
   it("says what a tool check does and costs before the click, and asks nothing by itself", () => {
     let asked = 0;
     const api = { ...pendingApi, checkTools: () => (asked++, new Promise<never>(() => {})) };
-    const open = { ...MODELS[2]!, eligible: false, can_check_tools: true };
+    const open = { ...MODELS[2]!, eligible: false, can_check_tools: true, check_cost: { kind: "usd" as const, at_most: 0.0021 } };
     const details = { profileId: QA.id, departmentId: null, step: "details" as const };
     const html = flow({ api, initial: details, initialModels: [open] });
     expect(buttonTag(html, "Check it now")).toContain("aria-describedby");
-    expect(html).toContain("This uses the AI once and may cost a very small amount.");
+    expect(html).toContain("This asks the AI once and costs at most $0.0021.");
+    const plan = flow({ api, initial: details, initialModels: [{ ...open, check_cost: { kind: "plan" as const } }] });
+    expect(plan).toContain("This uses one request of your plan. No money is charged.");
     expect(html).not.toContain("Connect another AI");
     const failed = flow({ api, initial: details, initialModels: [{ ...open, tools_tested: { passed: false, at: "2026-12-20T12:00:00Z" } }] });
     expect(failed).toContain("This AI can&#x27;t do this work");

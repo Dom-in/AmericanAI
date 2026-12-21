@@ -14,13 +14,14 @@ use super::ask_once::{AiSkip, Skipped};
 use super::hire::{HireModelRef, hiring_human};
 use crate::AppCore;
 use crate::change_audit::ChangeRecord;
+use crate::chat::clicked_by_owner;
 use crate::model_probe::catalog_err;
 use aai_core::id::CompanyId;
 use aai_core::{CoreError, CoreResult};
-use aai_gateway::StopReason;
+use aai_gateway::{PLAN_IS_THE_OWNERS, StopReason};
 use aai_models::{ToolQuestion, Verdict};
 use aai_security::Actor;
-use aai_staffing::Support;
+use aai_staffing::{ConnectionKind, Price, Support};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -41,6 +42,40 @@ pub struct ToolCheckRequest {
 pub struct ToolsTested {
     pub passed: bool,
     pub at: DateTime<Utc>,
+}
+
+/// What one check costs, said before the click.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum CheckCost {
+    /// It runs on this computer, or the AI service lists the model as free.
+    Free,
+    /// One request of the owner's own plan; no money is charged.
+    Plan,
+    /// At most this, in US dollars, at the listed price.
+    Usd { at_most: f64 },
+    /// No price is listed.
+    Unknown,
+}
+
+/// The most one check of `model_id` costs at `price`: the same estimate the
+/// spending limits are checked with before it is sent.
+pub(super) fn check_cost(price: &Price, local: bool, model_id: &str) -> CheckCost {
+    let request = ToolQuestion::new().request(model_id, MAX_OUTPUT);
+    let (input, output) = (request.estimate_tokens(), request.max_tokens.unwrap_or(0));
+    match price {
+        _ if local => CheckCost::Free,
+        Price::Local | Price::FreeTier => CheckCost::Free,
+        Price::Subscription => CheckCost::Plan,
+        Price::Paid {
+            input_per_mtok,
+            output_per_mtok,
+        } => CheckCost::Usd {
+            at_most: (f64::from(input) * input_per_mtok + f64::from(output) * output_per_mtok)
+                / 1_000_000.0,
+        },
+        Price::Unknown => CheckCost::Unknown,
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -89,11 +124,16 @@ impl AppCore {
                 known.facts.display_name
             )));
         }
+        // A personal plan is the owner's own: an admin's click may not use it.
+        let by_owner = clicked_by_owner(actor) == Some(true);
+        if known.kind == ConnectionKind::Subscription && !by_owner {
+            return Err(CoreError::PermissionDenied(PLAN_IS_THE_OWNERS.into()));
+        }
 
         let question = ToolQuestion::new();
         let request = question.request(&model.model_id, MAX_OUTPUT);
         let reply = self
-            .ask_once(req.company_id, model, &request, "tool_check", true)
+            .ask_once(req.company_id, model, &request, "tool_check", by_owner)
             .await?;
         let (run, seen) = match reply {
             Err(Skipped(why, detail, request_sent)) => (
@@ -159,5 +199,35 @@ impl AppCore {
         )
         .await;
         Ok(run)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_estimate_is_the_one_the_limits_use() {
+        let paid = Price::Paid {
+            input_per_mtok: 1.0,
+            output_per_mtok: 2.0,
+        };
+        let CheckCost::Usd { at_most } = check_cost(&paid, false, "m") else {
+            panic!("expected a price");
+        };
+        let request = ToolQuestion::new().request("m", MAX_OUTPUT);
+        let expected = (f64::from(request.estimate_tokens()) + 2.0 * f64::from(MAX_OUTPUT)) / 1e6;
+        assert!(
+            (at_most - expected).abs() < 1e-12,
+            "{at_most} != {expected}"
+        );
+        assert!((0.002..0.003).contains(&at_most), "{at_most}");
+        assert_eq!(
+            check_cost(&Price::Subscription, false, "m"),
+            CheckCost::Plan
+        );
+        assert_eq!(check_cost(&Price::FreeTier, false, "m"), CheckCost::Free);
+        assert_eq!(check_cost(&paid, true, "m"), CheckCost::Free, "local");
+        assert_eq!(check_cost(&Price::Unknown, false, "m"), CheckCost::Unknown);
     }
 }
