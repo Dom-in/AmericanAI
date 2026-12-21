@@ -5,7 +5,7 @@ use crate::db;
 use crate::error::{UndoError, UndoResult};
 use crate::store::{DiskState, read_state, write_atomic};
 use crate::types::{
-    AfterState, FileRecord, RestoreOptions, RestoreOutcome, RestoreRecord, RunInfo,
+    AfterState, FileRecord, RestoreOptions, RestoreOutcome, RestoreRecord, RunInfo, SeenFile,
 };
 
 /// What a file is put back to.
