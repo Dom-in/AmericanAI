@@ -29,6 +29,8 @@ export interface UpdateStatus {
 export interface CheckResult {
   current_version: string;
   update: UpdateInfo | null;
+  /** That update was downloaded before this check and is still ready to install. */
+  downloaded: boolean;
 }
 
 /** `updater::DownloadOutcome` (internally tagged by `status`). */
