@@ -16,3 +16,9 @@ export function problemText(pr: Pick<PreparedPullRequest, "problem">): string | 
   const known = KNOWN.find(([re]) => re.test(pr.problem!));
   return known ? t(`pullRequests.problem.${known[1]}`) : t("pullRequests.problem.other", { why: pr.problem });
 }
+
+/** Why a click did not open it, for the toast. */
+export function openErrorText(e: unknown): string {
+  const why = e instanceof Error ? e.message : String(e);
+  return why.includes("newer work than the one you looked at") ? t("pullRequests.problem.newer") : why;
+}
