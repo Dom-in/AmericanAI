@@ -51,7 +51,6 @@ export default {
   noSummary: "The employee handed this in without a summary.",
   outsideSays: "The outside AI app says (its own words, not checked by AmericanAI):",
   outsideSaidNothing: "The outside AI app finished without a message.",
-  outsideFiles: "Files it changed:",
   readFullRun: "See everything the employee did",
   noCriteria: "This task has no conditions to tick, so accepting it accepts the work as it is.",
   hasEvidence: "Proof recorded",

@@ -9,23 +9,11 @@ export function ResultText({ text, around = (words) => words }: { text: string; 
   const t = useT();
   const outside = outsideResult(text);
   if (!outside) return around(<p className="prose selectable">{text}</p>, text.split("\n"));
-  const { words, files, record } = outside;
+  const { words, record } = outside;
   return (
     <div className="stack">
       <p className="muted">{t(words ? "reviews.outsideSays" : "reviews.outsideSaidNothing")}</p>
       {words && around(<div className="md"><blockquote className="prose selectable">{words}</blockquote></div>, words.split("\n"))}
-      {files && files.length > 0 && (
-        <div>
-          <p className="muted">{t("reviews.outsideFiles")}</p>
-          <ul className="selectable">
-            {files.map((f) => (
-              <li key={f} className="mono">
-                {f}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
       <RawDetail detail={record} />
     </div>
   );
