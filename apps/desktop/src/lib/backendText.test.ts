@@ -90,6 +90,33 @@ describe("audit trail problems", () => {
     expect(problems[0]?.detail).toBe("row hash does not match its content");
   });
 
+  it("keeps the explanation that a restore removed the newest entries, translated", async () => {
+    await setLocale("pl");
+    const restored: AuditIntegrity = {
+      ...base,
+      report: { ...base.report!, first_break: { seq: 40, kind: "truncated", detail: "the anchor points past the end" }, tamper_alerts: 0 },
+      problems: ["The audit trail is damaged at entry 40: the anchor points past the end", "A backup made 2026-12-19 08:00 UTC was restored at this start. Audit entries recorded after that backup are not in the restored data, which is what this finding reports."],
+      restored_backup_made_at: "2026-12-19T08:00:00Z",
+    };
+    const texts = integrityProblems(restored).map((p) => p.text);
+    expect(texts).toHaveLength(2);
+    expect(texts[0]).toBe("Wpis 40 jest uszkodzony.");
+    expect(texts[1]).toMatch(/^Przy starcie aplikacji przywrócono kopię zapasową z .*2026/);
+    expect(texts.join(" ")).not.toMatch(/backup|restored/);
+    // Without a restore, no such sentence.
+    expect(integrityProblems({ ...restored, restored_backup_made_at: null }).map((p) => p.text)).toEqual(["Wpis 40 jest uszkodzony."]);
+  });
+
+  it("says entries are missing without a count when none are counted as lost", async () => {
+    await setLocale("pl");
+    const gaps: AuditIntegrity = { ...base, report: { ...base.report!, ok: true, first_break: null, tamper_alerts: 0, recording_gaps: 1, lost_entries: 0 }, problems: ["0 entries could not be written to the trail (1 recorded gap); it is incomplete there."] };
+    const texts = integrityProblems(gaps).map((p) => p.text);
+    expect(texts).toEqual(["Niektórych wpisów nie udało się zapisać w dzienniku, więc jest w tym miejscu niepełny."]);
+    expect(texts[0]).not.toMatch(/\b0\b/);
+    const counted = integrityProblems({ ...gaps, report: { ...gaps.report!, lost_entries: 3 } }).map((p) => p.text);
+    expect(counted).toEqual(["3 wpisów nie udało się zapisać w dzienniku, więc jest w tym miejscu niepełny."]);
+  });
+
   it("is empty when the trail is intact, and keeps stored words without a report", () => {
     expect(integrityProblems({ ...base, problems: [] })).toEqual([]);
     expect(integrityProblems({ ...base, report: null, problems: ["x"] })).toEqual([{ text: "x", detail: null }]);

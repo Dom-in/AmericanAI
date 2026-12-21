@@ -1,7 +1,7 @@
 /** Presentation and query building for the audit log viewer. Pure, unit tested. */
 import type { AnchorStatus, AuditActor, AuditIntegrity, AuditOutcomeKind, AuditQuery } from "./api-audit";
 import type { WorkTone } from "./work";
-import { humanize } from "./format";
+import { formatDateTime, humanize } from "./format";
 import { t, localizeTable, tr } from "@/lib/i18n";
 
 export interface AuditFilters {
@@ -91,7 +91,10 @@ export function integrityProblems(data: AuditIntegrity | null | undefined): Inte
   else if (!report.ok) out.push({ text: t("backend.audit.failed"), detail: null });
   if (report.anchor === "missing") out.push({ text: t("backend.audit.anchorMissing"), detail: null });
   if (report.tamper_alerts > 0) out.push({ text: t("backend.audit.tamper", { count: report.tamper_alerts }), detail: null });
-  if (report.recording_gaps > 0 || report.lost_entries > 0) out.push({ text: t("backend.audit.lost", { count: report.lost_entries }), detail: null });
+  if (report.lost_entries > 0) out.push({ text: t("backend.audit.lost", { count: report.lost_entries }), detail: null });
+  else if (report.recording_gaps > 0) out.push({ text: t("backend.audit.lostSome"), detail: null });
+  // aai-app audit.rs `restore_explanation`: a restore at this start removed the newer entries.
+  if (data.restored_backup_made_at) out.push({ text: t("backend.audit.restored", { when: formatDateTime(data.restored_backup_made_at) }), detail: null });
   // The backend found something this list does not know yet: show its words rather than nothing.
   if (out.length === 0) return data.problems.map((text) => ({ text, detail: null }));
   return out;

@@ -18,6 +18,10 @@ pub struct AuditIntegrity {
     /// Plain statements of everything that needs the owner's attention, most
     /// serious first. Empty when the trail is intact and complete.
     pub problems: Vec<String>,
+    /// When the finding is explained by a restore at this start: when the
+    /// restored backup was made (the last of `problems` says so in English).
+    /// Lets the UI say it in the owner's language.
+    pub restored_backup_made_at: Option<DateTime<Utc>>,
 }
 
 impl AuditIntegrity {
@@ -83,17 +87,20 @@ impl AppCore {
         let integrity = match self.security.audit().verify_chain().await {
             Ok(report) => {
                 let mut problems = integrity_problems(&report);
-                if let Some(note) = self
-                    .applied_restore()
-                    .and_then(|a| restore_explanation(&report, a.backup_created_at))
-                {
+                let mut restored_backup_made_at = None;
+                if let Some((note, made_at)) = self.applied_restore().and_then(|a| {
+                    restore_explanation(&report, a.backup_created_at)
+                        .map(|note| (note, a.backup_created_at))
+                }) {
                     problems.push(note);
+                    restored_backup_made_at = Some(made_at);
                 }
                 AuditIntegrity {
                     checked_at,
                     problems,
                     report: Some(report),
                     error: None,
+                    restored_backup_made_at,
                 }
             }
             Err(e) => AuditIntegrity {
@@ -101,6 +108,7 @@ impl AppCore {
                 report: None,
                 problems: vec![format!("The audit trail could not be verified: {e}")],
                 error: Some(e.to_string()),
+                restored_backup_made_at: None,
             },
         };
         if integrity.needs_attention() {

@@ -43,4 +43,6 @@ export default {
   "audit.tamper": {"one": "Le journal contient {count} trace antérieure de falsification.", "other": "Le journal contient {count} traces antérieures de falsification."},
   "audit.lost": {"one": "{count} entrée n’a pas pu être écrite dans le journal, qui est donc incomplet à cet endroit.", "other": "{count} entrées n’ont pas pu être écrites dans le journal, qui est donc incomplet à cet endroit."},
   "audit.checkFailed": "Le journal de sécurité n’a pas pu être vérifié.",
+  "audit.lostSome": "Certaines entrées n’ont pas pu être écrites dans le journal, qui est donc incomplet à cet endroit.",
+  "audit.restored": "Une sauvegarde du {when} a été restaurée au démarrage de l’application. Les entrées du journal faites après cette sauvegarde ne sont pas dans les données restaurées ; c’est ce que signale cette vérification.",
 };

@@ -43,4 +43,6 @@ export default {
   "audit.tamper": {"one": "The log records {count} earlier sign of tampering.", "other": "The log records {count} earlier signs of tampering."},
   "audit.lost": {"one": "{count} entry could not be written to the log, so it is incomplete there.", "other": "{count} entries could not be written to the log, so it is incomplete there."},
   "audit.checkFailed": "The security log could not be checked.",
+  "audit.lostSome": "Some entries could not be written to the log, so it is incomplete there.",
+  "audit.restored": "A backup made {when} was restored when the app started. Log entries made after that backup are not in the restored data; that is what this finding reports.",
 };

@@ -43,4 +43,6 @@ export default {
   "audit.tamper": {"one": "Dziennik zawiera {count} wcześniejszy ślad ingerencji.", "few": "Dziennik zawiera {count} wcześniejsze ślady ingerencji.", "many": "Dziennik zawiera {count} wcześniejszych śladów ingerencji.", "other": "Dziennik zawiera {count} wcześniejszego śladu ingerencji."},
   "audit.lost": {"one": "{count} wpisu nie udało się zapisać w dzienniku, więc jest w tym miejscu niepełny.", "few": "{count} wpisów nie udało się zapisać w dzienniku, więc jest w tym miejscu niepełny.", "many": "{count} wpisów nie udało się zapisać w dzienniku, więc jest w tym miejscu niepełny.", "other": "{count} wpisu nie udało się zapisać w dzienniku, więc jest w tym miejscu niepełny."},
   "audit.checkFailed": "Nie udało się sprawdzić dziennika bezpieczeństwa.",
+  "audit.lostSome": "Niektórych wpisów nie udało się zapisać w dzienniku, więc jest w tym miejscu niepełny.",
+  "audit.restored": "Przy starcie aplikacji przywrócono kopię zapasową z {when}. Wpisów dziennika powstałych po tej kopii nie ma w przywróconych danych i to właśnie zgłasza ta kontrola.",
 };

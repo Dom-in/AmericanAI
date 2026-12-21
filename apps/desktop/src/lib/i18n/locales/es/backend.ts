@@ -43,4 +43,6 @@ export default {
   "audit.tamper": {"one": "El registro anota {count} señal anterior de manipulación.", "other": "El registro anota {count} señales anteriores de manipulación."},
   "audit.lost": {"one": "{count} entrada no se pudo escribir en el registro, así que ahí está incompleto.", "other": "{count} entradas no se pudieron escribir en el registro, así que ahí está incompleto."},
   "audit.checkFailed": "No se pudo comprobar el registro de seguridad.",
+  "audit.lostSome": "Algunas entradas no se pudieron escribir en el registro, así que ahí está incompleto.",
+  "audit.restored": "Al iniciar la aplicación se restauró una copia de seguridad del {when}. Las entradas del registro posteriores a esa copia no están en los datos restaurados; eso es lo que señala esta comprobación.",
 };

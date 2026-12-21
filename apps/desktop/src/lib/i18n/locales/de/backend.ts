@@ -43,4 +43,6 @@ export default {
   "audit.tamper": {"one": "Das Protokoll enthält {count} früheres Anzeichen von Manipulation.", "other": "Das Protokoll enthält {count} frühere Anzeichen von Manipulation."},
   "audit.lost": {"one": "{count} Eintrag konnte nicht ins Protokoll geschrieben werden; dort ist es unvollständig.", "other": "{count} Einträge konnten nicht ins Protokoll geschrieben werden; dort ist es unvollständig."},
   "audit.checkFailed": "Das Sicherheitsprotokoll konnte nicht geprüft werden.",
+  "audit.lostSome": "Einige Einträge konnten nicht ins Protokoll geschrieben werden; dort ist es unvollständig.",
+  "audit.restored": "Beim Start der App wurde eine Sicherung vom {when} wiederhergestellt. Protokolleinträge nach dieser Sicherung sind nicht in den wiederhergestellten Daten; genau das meldet diese Prüfung.",
 };

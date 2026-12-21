@@ -43,4 +43,6 @@ export default {
   "audit.tamper": {"one": "O registro tem {count} sinal anterior de adulteração.", "other": "O registro tem {count} sinais anteriores de adulteração."},
   "audit.lost": {"one": "{count} entrada não pôde ser gravada no registro, então ele está incompleto ali.", "other": "{count} entradas não puderam ser gravadas no registro, então ele está incompleto ali."},
   "audit.checkFailed": "Não foi possível verificar o registro de segurança.",
+  "audit.lostSome": "Algumas entradas não puderam ser gravadas no registro, então ele está incompleto ali.",
+  "audit.restored": "Um backup de {when} foi restaurado quando o aplicativo iniciou. As entradas do registro feitas depois desse backup não estão nos dados restaurados; é isso que esta verificação aponta.",
 };

@@ -43,4 +43,6 @@ export default {
   "audit.tamper": {"one": "Loggen visar {count} tidigare tecken på manipulering.", "other": "Loggen visar {count} tidigare tecken på manipulering."},
   "audit.lost": {"one": "{count} post kunde inte skrivas till loggen, så den är ofullständig där.", "other": "{count} poster kunde inte skrivas till loggen, så den är ofullständig där."},
   "audit.checkFailed": "Säkerhetsloggen kunde inte kontrolleras.",
+  "audit.lostSome": "Vissa poster kunde inte skrivas till loggen, så den är ofullständig där.",
+  "audit.restored": "En säkerhetskopia från {when} återställdes när appen startade. Loggposter som gjordes efter den säkerhetskopian finns inte i de återställda uppgifterna; det är det kontrollen visar.",
 };
