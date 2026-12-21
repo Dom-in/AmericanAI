@@ -117,6 +117,8 @@ async fn world() -> World {
                 name: "tiny".into(),
                 local_path: dir.path().join("clone"),
                 clone_url: Some(origin.display().to_string()),
+                company_id: None,
+                project_id: None,
             },
         )
         .await
@@ -607,11 +609,12 @@ async fn work_given_to_an_employee_leaves_its_test_runs_on_the_task() {
         .await
         .unwrap()
         .id;
-    sqlx::query("UPDATE git_repositories SET project_id=?")
-        .bind(project.to_string())
-        .execute(w.core.db.pool())
+    let given = w
+        .core
+        .repository_assign(&w.owner, w.repo, w.company, Some(project))
         .await
         .unwrap();
+    assert_eq!(given.repository.project_id, Some(project));
     let mut grace = NewEmployee::new(w.company, "Grace", "Developer", RoleKind::Specialist);
     // What a new company allows without changing any setting.
     grace.profile.tool_permissions = vec!["git".into(), "shell.run".into()];
