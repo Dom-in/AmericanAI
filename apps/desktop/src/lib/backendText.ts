@@ -38,6 +38,11 @@ const RULES: Rule[] = [
   [/^the agent run failed$/, () => ({ key: "run.failed", detail: false })],
   [/^the agent reported a blocker$/, () => ({ key: "run.blocker", detail: false })],
   [/^Paused: \S/, () => ({ key: "wait.paused", detail: true })],
+  // A pause with no reason of its own: nothing more to show.
+  [/^Paused:\s*$/, () => ({ key: "wait.paused", detail: false })],
+  [/^Work finished; awaiting verification of acceptance criteria$/, () => ({ key: "wait.verify", detail: false })],
+  // The rest is the task's own error: kept as the detail.
+  [/^Work finished, but \S/, () => ({ key: "wait.finishedBut", detail: true })],
   // aai-app team_chat/replies.rs: why an answer stopped or waits, and a reply that never began
   [/^The reply did not start$/, () => ({ key: "reply.notStarted", detail: false })],
   [/^the run failed$/, () => ({ key: "run.failed", detail: false })],
