@@ -4,9 +4,10 @@
 
 mod repository_world;
 
+use aai_core::ApprovalPolicy;
 use aai_core::id::{CompanyId, TaskId};
 use aai_extagent::ApprovalScope;
-use aai_org::{ApprovalPolicy, CompanyPatch};
+use aai_org::CompanyPatch;
 use aai_security::Actor;
 use aai_tasks::TaskStatus;
 use repository_world::{World, world};

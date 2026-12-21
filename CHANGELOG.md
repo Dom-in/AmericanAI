@@ -1,12 +1,228 @@
 # Changelog
 
-The latest release is **v0.1.2**. Numbers like (#40) are pull requests.
+The latest release is **v0.1.3**. Numbers like (#40) are pull requests.
 
 Words used below:
 - **In the app**: you can use it from the desktop app.
 - **Backend ready, not yet in the app**: the code and its tests exist, but no
   screen uses it, or its app commands still answer "not connected yet".
 - **Engine only** (older entries): committed with tests, no screen.
+
+## v0.1.3
+
+You can now talk to your employees, give them documents to look things up in, and
+see what they learned. The five pages that said "planned" are built: Knowledge
+Base, Communication, Bridge Network, Development and Testing.
+
+### Good to know when updating
+
+- **Make a backup first** (**Settings > Backups**).
+- **Some employees ask more often.** Whoever was hired for a job that always asks
+  (DevOps Engineer, Release Manager, Security Auditor, Reverse Engineer) gets that
+  rule back at the first start. You get one notice. If the job can no longer be
+  found, the employee asks every time and is listed on the Approvals page until
+  you decide (#394).
+- **Employees on Claude Code ask before they change files.** Their task waits
+  with the button **Allow ... to change files**. Employees who could already
+  change files go on without a question. Claude Code must be version 2.1.314 or
+  newer. Whoever uses the GitHub Copilot CLI is asked once more to approve it
+  (#409).
+- **A repository belongs to a company.** With one company this is set for you.
+  With several, the repository shows **Which company works on this?** and nobody
+  works in it until you answer (#383).
+- **Pull requests are only prepared** until you choose "by itself" for a
+  repository. New work starts from the work branch you chose; before, it started
+  from the default branch (#364).
+- **GitHub tools reach less.** With the connected account they work only in
+  repositories connected to the employee's own company, and search and some other
+  tools are refused. A separate key is not limited by the app (#367).
+- **Practice mode leaves the work to a real AI.** An employee whose list of models
+  names both now works with the real one, which can cost money (#352, #417).
+- **Notifications make a sound** when someone needs you or work failed. One switch
+  in **Settings > Alerts and phone** turns it off (#371).
+- **Repositories, Development and Testing are in the menu only** when a git account or a
+  repository is connected. Quick search, links and pins always reach them
+  (#358, #359, #362).
+- **Company setup files can hold documents.** An older version of the app refuses
+  such a file (#412).
+- **Database changes.** This version adds migrations between 0119 and 0138.
+
+### Voice
+
+- **Talk instead of typing.** Hold the microphone in the message box, or
+  Ctrl+Space, and speak. Your words are sent as an ordinary message, or put in the
+  box first if you switch on **Check the text before sending** (#397).
+- **Answers read aloud**, one at a time or as they arrive. Use the voices of
+  Windows, or download natural ones (#418).
+- **Voice messages** with a player and the text. You listen and correct before you
+  send. The AI gets the text, not the sound (#419).
+- Speech and text are turned into each other on this computer. The downloads
+  (about 670 MB for speaking, about 400 MB for natural voices) start only when you
+  agree. **Settings > Voice** shows their makers and licences and deletes them.
+  *Measured with recordings, not tried with a real microphone.*
+
+### Chat and communication
+
+- **Communication**: channels, announcements, and a searchable record of what your
+  employees write to each other. Messages there start no work (#388, #422).
+- **Previews** of web pages and drawings (HTML, SVG) in answers and in Files.
+  Nothing in them runs, and nothing is loaded from the internet (#366).
+- An empty chat shows three first messages that suit the employee's job (#372).
+- Quick search answers "How do I...?" with one sentence and the right screen
+  (#374).
+- Error messages no longer cover the Send button (#416).
+
+### Companies and employees
+
+- **Knowledge Base**: documents for a company, a department or chosen employees.
+  Employees search them and are asked to name the source. PDF and Word files are
+  not read; paste their text (#378).
+- Under an answer, and in the record of a run, you see which documents the
+  employee was really given. People who may not manage the company do not see
+  document text in work records (#400).
+- **What your team has learned.** Employees learn from failed and stuck work too.
+  The app works out a likely cause by fixed rules, without asking an AI, compares
+  similar work before and after, and stops using a lesson that did not help.
+  You can keep, change, forget or undo (#391).
+- Pass a lesson on to colleagues (#404). Work done three times is drafted as a
+  skill for you to approve (#405). **Who does what best** names someone only when
+  there are enough tasks and a clear difference (#406).
+- Choose for each employee when they ask you. It can be stricter than the company's
+  rule, never looser (#394).
+- **Delete a company.** You see what goes and what stays, and type its name. There
+  is no undo (#373).
+- **Bring a retired employee back.** They return paused (#370).
+- Job profiles can be added, changed and deleted (#402). Company limits, such as how
+  many employees work at once, can be changed (#398).
+- The wizard for a company with a boss can be finished: you rate the AI model there
+  (#357).
+- Company setup files carry the Knowledge Base documents and who may read them
+  (#412).
+
+### Work and approvals
+
+- **Refusals say what is wrong and what to do**, usually with a button that leads
+  there. The task page says what holds a task before you press Start (#398).
+  Switched-off buttons say why (#407).
+- **Try again** on a failed task (#428). A paused employee's task says who is
+  paused and why, with **Resume** (#416).
+- **Allow files to be analysed.** On the task of a reverse engineer or security
+  auditor you choose the files, say why, and can take it back (#386, #428).
+- An empty answer of the AI is asked again, at most twice, and then the task fails
+  with the reason. Before, it counted as done (#415).
+- Undo changes: the list updates by itself, stays on the work you chose, and names
+  the task and the employee (#365). "Restore all files" restores only what you saw
+  (#375).
+- An open task of a retired or suspended employee cannot be started. It offers
+  **Assign someone else** and **Bring them back** (#395). Their waiting actions can
+  only be denied (#430).
+
+### Automations
+
+- **Only when something changed.** An automation can first look at a web page, a
+  feed, a file, a folder or a repository, without using AI. If nothing changed, no
+  work starts and the history says so (#401).
+- **An AI model for each automation.** If it cannot be used, another of the
+  employee's models takes over only if it is known to cost no more (#401).
+- *Known limit: tools in work that an automation started are refused unless a
+  lasting permission covers the exact call, even for reading a file.*
+
+### AI accounts and AI apps
+
+- **Employees on Claude Code can change files**, only in the task's own folder. They
+  cannot run commands or use the web. When Claude Code was not allowed a change,
+  the result says so (#409). *Tested against a stand-in program only, not the
+  real Claude Code.*
+- **The first use of an AI app** by a company now asks you under Approvals and on the
+  task's page too, and says what the app may do. The work waits quietly until you
+  answer; before, the task kept going back and forth. After a no you can choose
+  **Ask me again**.
+- **Outside agents work without a repository**, in a plain folder that the app
+  makes. Nothing there is sent anywhere (#387).
+- **Several Claude accounts**, for example one for work and one private. Work never
+  moves to another account because one has reached its limit (#356). *Not tried with
+  a real account.*
+- The names you give these accounts are shown only where accounts are managed (#413).
+- Free ChatGPT accounts: the card says before the sign-in that they usually do not
+  work here, and shows other ways after a refusal (#350).
+- Being signed in to Claude counts as having an AI connected (#350, #363).
+- Work held by a rejected key goes on after a successful test or a new key (#379).
+- The page your browser shows after signing in has a proper look (#349).
+
+### Two PCs (Bridge Network)
+
+- Link two of your PCs on a home network. Both show the same number, and you
+  confirm it on both. Nothing listens until you turn it on (#380, #381).
+- Use the AI models running on the other PC. Your keys and online AI services are
+  not shared (#381).
+- Let the other PC do single tasks: in one folder its owner chose, without programs
+  and without internet, after a yes there (#414).
+- *Tested with two copies of the app on one PC, not with two real PCs.*
+
+### GitHub and code
+
+- **GitHub is one app in the Marketplace**, with one connection. Before you
+  disconnect, the app lists what stops and what stays (#367).
+- GitHub and repositories are optional everywhere (#362).
+- **Step by step to your first pull request**: one page with eight steps (#403).
+- **Pull requests from finished work**, prepared for one click or opened by
+  themselves, as you choose for each repository. This choice never covers
+  merging (#364).
+- **Development**: the work folder of every task, its changes, the actions you
+  approved, and a clean-up that lists unsaved work first (#359).
+- **Testing**: every recorded test run with its real result. Run tests again, or use
+  a passed run as proof (#358).
+- *GitHub was played by a stand-in in the tests of these steps.*
+
+### Notifications, updates and help
+
+- A sound for what needs you, and a test button (#371).
+- The bell and the search use your language and name the company (#390).
+- **Report a problem** in **Settings > About** opens a public form on GitHub with
+  only the version and Windows filled in. You send it yourself (#376).
+- Update Git, Node.js, rustup, PowerShell 7 and the .NET 8 SDK from inside the app.
+  Windows asks for permission where it is needed (#354, #355, #393). *Not tried
+  with a real update.*
+- App updates: a finished download is kept (#361), and the release is checked again
+  before it is installed. A withdrawn version is not installed (#392).
+
+### Fixes
+
+- A task that waited for another one starts even while something else is being
+  saved (#353).
+- A failed backup copy says so (#384). A window that is busy stays open when you
+  press Escape (#351), and Escape closes only one window (#366, #402).
+- Reasons, errors, the assistant, company templates and numbers follow your language
+  in many more places (#351, #368, #375, #384, #402, #411).
+- Small windows: headers, rows and cards fit (#360). Marketplace apps without a
+  logo show an icon of what they do (#348).
+- A repository whose folder is gone no longer breaks the Repositories page (#403).
+
+### Security
+
+- **Secrets on their way out are held.** Before a tool call that can reach outside,
+  the app looks for keys and passwords in it. A hit waits for the owner or an
+  admin, whatever was allowed before. It does not see what a started program sends,
+  what an outside agent does with its own tools, or the text sent to the AI service
+  (#389).
+- **Text that gives orders is marked**, wherever it comes from. The employee is
+  warned and you get a quiet notice. Reworded orders are missed (#385).
+- **Stop** also ends a request that is running (#382), a plan or assistant answer
+  being written (#408), and work that has only just begun (#430). The AI service
+  may still charge for a request that was cut off.
+- The approval of one start of an outside agent counts only for the employee it was
+  asked for (#430).
+- Links that lead out of a task's folder are never followed when finished work is
+  collected (#364, #387).
+- Text of a failed task can no longer slip into later instructions as if it were
+  yours (#391).
+- A rating given under AI Models is in the security log (#417).
+
+### For developers
+
+- CI: faster Rust checks with the same tests (#369).
+- New crate `aai-voice`. It runs ONNX Runtime 1.28.2 in a process of its own; the web view
+  gets no microphone permission.
 
 ## v0.1.2 (21 December 2026)
 

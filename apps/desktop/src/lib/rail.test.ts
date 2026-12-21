@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CHAT_PATH, HUBS, NAV_AREAS, areaForPath, areasOfHub, hubIsPlanned, listedAreas, moreGroups, navBadges, railFor, type NavNeed } from "@/app/nav";
+import { CHAT_PATH, HUBS, NAV_AREAS, areaForPath, areasOfHub, listedAreas, moreGroups, navBadges, railFor, type NavNeed } from "@/app/nav";
 import { usesCode } from "@/app/navNeeds";
 import paletteSource from "@/app/CommandPalette.tsx?raw";
 import routesSource from "@/app/routes.tsx?raw";
@@ -66,11 +66,6 @@ describe("More", () => {
     const reachable = new Set([...moreGroups(code).flatMap((g) => g.areas.map((a) => a.id)), "chat", "tasks", "activity", "settings", ...areasOfHub("marketplace").map((a) => a.id)]);
     for (const a of NAV_AREAS) expect(reachable, a.id).toContain(a.id);
   });
-
-  it("has no group of screens that are not built, since every screen is", () => {
-    expect(NAV_AREAS.filter((a) => a.status === "planned").map((a) => a.id)).toEqual([]);
-    for (const hub of HUBS) expect(hubIsPlanned(hub.id), hub.id).toBe(false);
-  });
 });
 
 describe("Repositories in the navigation", () => {
@@ -113,8 +108,8 @@ describe("Repositories in the navigation", () => {
 });
 
 describe("routes", () => {
-  it("has a route for every live area, under the paths links and pins already use", () => {
-    for (const a of NAV_AREAS.filter((x) => x.status === "live")) {
+  it("has a route for every area, under the paths links and pins already use", () => {
+    for (const a of NAV_AREAS) {
       const path = a.path.startsWith("/marketplace/") ? "/marketplace/:tab" : a.path;
       expect(routesSource).toContain(`path: "${path}"`);
     }

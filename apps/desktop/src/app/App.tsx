@@ -11,9 +11,8 @@ import { WhatsNewHost } from "@/features/whatsnew/WhatsNew";
 import { LockScreen } from "./LockScreen";
 import { AppShell } from "./AppShell";
 import { applyAppearance } from "./appearance";
-import { CHAT_PATH, NAV_AREAS } from "./nav";
+import { CHAT_PATH } from "./nav";
 import { LIVE_ROUTES } from "./routes";
-import { PlannedPage } from "@/features/planned/PlannedPage";
 import { Monogram, Wordmark } from "@/components/Logo";
 import { t, useLocale } from "@/lib/i18n";
 
@@ -96,9 +95,6 @@ function ConnectedApp() {
           />
           {LIVE_ROUTES.map((r) => (
             <Route key={r.path} path={r.path} element={r.element} />
-          ))}
-          {NAV_AREAS.filter((a) => a.status === "planned").map((a) => (
-            <Route key={a.id} path={a.path} element={<PlannedPage area={a} />} />
           ))}
           <Route path="*" element={<NotFound />} />
         </Route>

@@ -4,6 +4,7 @@
  * A version with no entry (a patch release, say) shows no popup.
  */
 export const HIGHLIGHTS: Readonly<Record<string, readonly string[]>> = {
+  "0.1.3": ["v0_1_3.voice", "v0_1_3.knowledge", "v0_1_3.learned", "v0_1_3.files", "v0_1_3.bridge", "v0_1_3.refusals"].map((k) => `whatsNew.${k}`),
   "0.1.2": ["v0_1_2.chat", "v0_1_2.start", "v0_1_2.plans", "v0_1_2.marketplace", "v0_1_2.discord", "v0_1_2.language"].map((k) => `whatsNew.${k}`),
 };
 

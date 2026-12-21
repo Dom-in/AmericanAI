@@ -1,11 +1,16 @@
 # Automations
 
 Automations are work that starts on a schedule, on an event, or when you choose
-**Run now**. Open **Work > Automations**.
+**Run now**. Open **More > Automations**. There are three ways to make one: from a
+ready-made starter, from a sentence with a schedule, or from an event on GitHub.
 
 Automations act as the system, never as you. Risky steps wait for your decision,
 and the emergency stop halts them: while it is engaged, no automation runs or
 takes its next step.
+
+Work that an automation started is stricter than work you start. Its tools are
+refused unless a lasting permission covers the exact call, even for reading a file.
+Try an automation with **Run now** before you rely on it.
 
 ## Create one from a starter
 
@@ -16,7 +21,7 @@ takes its next step.
    company.
 4. Choose **Create, switched off**. Nothing happens until you switch it on.
 
-Starters in this build include:
+Starters include:
 
 | Starter | What it does |
 |---|---|
@@ -163,7 +168,7 @@ Choose the bin icon (**Delete automation**) and confirm. It stops running and it
 definition is removed. Its past runs stay in the history, and the tasks and
 messages it created are kept. This cannot be undone.
 
-## Coming soon
+## What is not there
 
-Building your own automation from scratch is not in this version; automations are
-created from starters.
+Automations with several steps come only from the starters. You cannot put your own
+steps together.

@@ -5,7 +5,7 @@ They look it up while they work and are asked to name the document they used.
 
 ## Add a document
 
-1. Open **Company > Knowledge Base** and pick the company with the company picker.
+1. Open **More > Knowledge Base** and pick the company with the company picker.
 2. Choose **Add a document**.
 3. Give it a **Name** and type or paste the **Text**, or choose **Use a text file**.
 4. Under **Who can read it**, choose everyone in the company, one department, or
