@@ -1,7 +1,7 @@
 /** One conversation of the record: who is in it, what was written, and a message box where one can write. */
 import { Archive, ArchiveRestore, ArrowLeft, ArrowRight, Copy, FileText, Link2, Pencil } from "lucide-react";
 import { useEffect, useMemo, useRef } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { SentAt } from "@/components/SentAt";
 import { LoadProblem, failText } from "@/components/LoadProblem";
 import { Button, IconButton, Skeleton, Spinner, cx } from "@/components/ui";
@@ -37,12 +37,13 @@ const UNNAMED: ReadonlySet<ChatMessageKind> = new Set<ChatMessageKind>(["chat", 
 
 export function ConversationView({ channelId, at, companies, people, me, onEdit }: Props) {
   const t = useT();
+  const navigate = useNavigate();
   const thread = useThread(channelId, at);
   const messages = useMemo(() => messagesIn(thread.data?.pages), [thread.data]);
   const items = useMemo(() => threadItems(messages, null), [messages]);
   const c = thread.data?.pages[0]?.conversation;
   const last = messages[messages.length - 1];
-  const scroll = useThreadScroll(messages[0]?.id, last?.id);
+  const scroll = useThreadScroll(messages[0]?.id, last?.id, at === null);
   const { scroller, atEnd } = scroll;
   // Opened in the middle: newer messages than those shown may exist.
   const newer = thread.hasPreviousPage;
@@ -135,7 +136,7 @@ export function ConversationView({ channelId, at, companies, people, me, onEdit 
         </div>
       </div>
       <div className="conversation-foot">
-        <Foot conversation={c} companies={companies} people={people} onSent={() => scroll.toEnd()} />
+        <Foot conversation={c} companies={companies} people={people} onSent={() => (at ? void navigate(`/communication/${channelId}`) : scroll.toEnd())} />
       </div>
     </div>
   );
