@@ -36,7 +36,11 @@
 .profile-grid > .spot {
   display: grid;
 }
+.spot {
+  scroll-margin-top: var(--s4);
+}
 .spot:focus {
+  box-shadow: none;
   outline: 2px solid var(--accent);
   outline-offset: 4px;
   border-radius: var(--r-lg);

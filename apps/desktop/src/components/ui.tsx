@@ -339,7 +339,7 @@ export function ErrorState({ error, title, onRetry, compact }: { error: unknown;
           {!copy && !known && plain !== message && !message.endsWith(plain) && <RawDetail detail={refused?.detail ?? message} />}
         </p>
         {copy && <p className="muted">{copy.advice}</p>}
-        <ErrorReference reference={errorReference(app?.code, app?.providerKind)} message={message} />
+        {!refused && <ErrorReference reference={errorReference(app?.code, app?.providerKind)} message={message} />}
       </div>
       <RefusalStep error={error} />
       {onRetry && (

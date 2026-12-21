@@ -23,7 +23,7 @@ function parseCap(text: string): number | "invalid" {
   return /^\d+$/.test(t) && n >= 1 && n <= MAX_CAP ? n : "invalid";
 }
 
-/** `atLimits`: opened to raise a limit, so the keyboard starts there. */
+/** `atLimits`: opened to raise a limit, so they come first and the keyboard starts there. */
 export function EditCompanyDialog({ company, atLimits = false, onClose }: { company: Company; atLimits?: boolean; onClose: () => void }) {
   const client = useQueryClient();
   const [name, setName] = useState(company.name);
@@ -56,6 +56,16 @@ export function EditCompanyDialog({ company, atLimits = false, onClose }: { comp
       onClose();
     },
   });
+  const limits = (
+    <div className="form" role="group" aria-labelledby="company-limits">
+      <h3 id="company-limits">{tt("refusals.limits.title")}</h3>
+      {CAPS.map((c) => (
+        <Field key={c.field} label={tt(c.label)} hint={c.hint && tt(c.hint)} error={parsedCaps[c.field] === "invalid" ? tt("refusals.limits.invalid", { max: MAX_CAP }) : null}>
+          {(p) => <input className="input" inputMode="numeric" value={caps[c.field]} onChange={(e) => setCaps({ ...caps, [c.field]: e.target.value })} {...p} />}
+        </Field>
+      ))}
+    </div>
+  );
   return (
     <Dialog
       open
@@ -80,6 +90,7 @@ export function EditCompanyDialog({ company, atLimits = false, onClose }: { comp
           save.mutate();
         }}
       >
+        {atLimits && limits}
         <Field label={tt("companies.name")}>{(p) => <input className="input" value={name} onChange={(e) => setName(e.target.value)} {...p} />}</Field>
         <Field label={tt("companies.mission")} optional>
           {(p) => <input className="input" value={mission} onChange={(e) => setMission(e.target.value)} {...p} />}
@@ -106,14 +117,7 @@ export function EditCompanyDialog({ company, atLimits = false, onClose }: { comp
         >
           {(p) => <input className="input" inputMode="numeric" value={reviewLimit} onChange={(e) => setReviewLimit(e.target.value)} {...p} />}
         </Field>
-          <fieldset className="form">
-            <legend>{tt("refusals.limits.title")}</legend>
-            {CAPS.map((c, i) => (
-              <Field key={c.field} label={tt(c.label)} hint={c.hint && tt(c.hint)} error={parsedCaps[c.field] === "invalid" ? tt("refusals.limits.invalid", { max: MAX_CAP }) : null}>
-                {(p) => <input className="input" inputMode="numeric" autoFocus={atLimits && i === 0} value={caps[c.field]} onChange={(e) => setCaps({ ...caps, [c.field]: e.target.value })} {...p} />}
-              </Field>
-            ))}
-          </fieldset>
+        {!atLimits && limits}
         {save.error && <ErrorState compact error={save.error} title={tt("companies.saveFailed")} />}
       </form>
     </Dialog>
