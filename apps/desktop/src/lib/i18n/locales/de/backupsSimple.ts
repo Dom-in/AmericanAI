@@ -10,4 +10,5 @@ export default {
   notChecked: "Nicht geprüft",
   showAll: "Alle anzeigen ({count})",
   more: "Mehr: aus Datei wiederherstellen, frühere Versuche, Speicherort",
+  createDesc: "Speichert eine Kopie Ihrer Daten im Sicherungsordner und prüft, ob sie lesbar ist.",
 };

@@ -10,4 +10,5 @@ export default {
   notChecked: "Sin comprobar",
   showAll: "Mostrar todas ({count})",
   more: "Más: restaurar desde un archivo, intentos anteriores, dónde se guardan",
+  createDesc: "Guarda una copia de tus datos en la carpeta de copias y comprueba que se puede leer.",
 };

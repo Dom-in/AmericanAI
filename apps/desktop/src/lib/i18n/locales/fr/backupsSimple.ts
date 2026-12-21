@@ -10,4 +10,5 @@ export default {
   notChecked: "Non vérifiée",
   showAll: "Tout afficher ({count})",
   more: "Plus : restaurer depuis un fichier, essais passés, emplacement",
+  createDesc: "Enregistre une copie de vos données dans le dossier des sauvegardes et vérifie qu’elle est lisible.",
 };
