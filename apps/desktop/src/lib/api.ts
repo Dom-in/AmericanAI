@@ -499,6 +499,7 @@ export const EVENT_KINDS = [
   "agent_model_switched",
   "agent_recovered",
   "agent_loop_detected",
+  "orders_in_content",
   "manager_reassigned",
   "task_updated",
   "task_commented",
