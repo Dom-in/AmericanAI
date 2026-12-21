@@ -809,6 +809,7 @@ pub fn run() {
             commands::discord_bot::discord_bot_add_channel,
             commands::discord_bot::discord_bot_set_details,
             commands::discord_bot::discord_bot_remove_channel,
+            commands::discord_bot::discord_bot_set_approver,
             commands::discord_bot::discord_bot_pause,
             commands::discord_bot::discord_bot_resume,
             commands::discord_bot::discord_bot_disable,

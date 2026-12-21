@@ -22,6 +22,7 @@ const OFF: DiscordStatus = {
   pairing_expires_at: null,
   pairing_burnt_at: null,
   queued_messages: 0,
+  approver: null,
 };
 const ON: DiscordStatus = {
   ...OFF,
@@ -35,7 +36,7 @@ const team = { channel_id: "1200000000000000003", guild_id: "1200000000000000004
 
 const api = (): DiscordApi => {
   const never = () => new Promise<never>(() => {});
-  const names = ["status", "setup", "addPerson", "removePerson", "pair", "cancelPairing", "addChannel", "setDetails", "removeChannel", "pause", "resume", "disable", "events"];
+  const names = ["status", "setup", "addPerson", "removePerson", "pair", "cancelPairing", "addChannel", "setDetails", "removeChannel", "setApprover", "pause", "resume", "disable", "events"];
   return Object.fromEntries(names.map((n) => [n, vi.fn(never)])) as unknown as DiscordApi;
 };
 
@@ -80,6 +81,26 @@ describe("DiscordBotPanel", () => {
     expect(text).toContain("Answers come to you as a direct message.");
     expect(render({ ...s, channels: [{ ...team, details: true }] }).text).toContain("Everyone who can read this channel sees the answers.");
     expect(html).toContain("permissions=3072");
+  });
+
+  it("keeps approvals from Discord off until the owner picks a confirmed account", () => {
+    const friend = { user_id: "175928847299117064", label: "Friend", paired_at: null };
+    expect(render({ ...ON, people: [friend] }).text).not.toContain("Approvals from Discord");
+    const off = render({ ...ON, people: [me, friend] });
+    expect(off.text).toContain("Approvals from Discord");
+    expect(off.text).toContain("Me may approve and deny");
+    expect(off.text).not.toContain("Friend may approve");
+    expect(off.text).toContain("Off: approvals are decided only in the app.");
+    expect(off.text).not.toContain("approve K7QX-2MPA");
+    const on = render({ ...ON, people: [me], approver: me.user_id });
+    expect(on.html).toContain('aria-checked="true"');
+    expect(on.text).toContain("Each code works once");
+    expect(on.text).toContain("approve K7QX-2MPA");
+    expect(on.text).toContain("deny K7QX-2MPA");
+    // Others may switch it off, never on.
+    const viewer = render({ ...ON, people: [me] }, "viewer").html;
+    expect(viewer).toMatch(/aria-checked="false"[^>]*disabled/);
+    expect(render({ ...ON, people: [me], approver: me.user_id }, "viewer").html).not.toMatch(/aria-checked="true"[^>]*disabled/);
   });
 
   it("warns about a bot anyone can add", () => {

@@ -128,7 +128,10 @@ impl DiscordLink {
         self.store
             .drop_older(self.now() - Duration::hours(KEEP_HOURS))
             .await?;
-        let mut sent = 0;
+        if !self.is_on().await? {
+            return Ok(0);
+        }
+        let mut sent = self.flush_approvals().await?;
         while self.is_on().await? {
             let Some(item) = self.store.next_unsent().await? else {
                 break;

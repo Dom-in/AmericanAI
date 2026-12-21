@@ -104,6 +104,9 @@ impl CoreCommands {
             ChatCommand::Pause(what) => self.pause(actor, what).await,
             // The link engages it before anything reaches this.
             ChatCommand::Stop => text(STOPPED),
+            // The link decides these under the owner link's rules, through
+            // `CoreDecisions`; a command session never does.
+            ChatCommand::Decide { .. } => text("Decide approvals in the app."),
         }
     }
 

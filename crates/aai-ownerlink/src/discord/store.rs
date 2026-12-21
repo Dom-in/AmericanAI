@@ -276,6 +276,59 @@ impl DiscordStore {
         Ok(())
     }
 
+    // ---- approvals -------------------------------------------------------
+
+    /// The account that may decide approvals becomes the link's one paired
+    /// sender, as on Telegram. Codes and messages for an earlier one go.
+    pub async fn set_approver(
+        &self,
+        person: &Person,
+        dm_channel_id: &str,
+        now: DateTime<Utc>,
+    ) -> LinkResult<bool> {
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
+        for q in [
+            "DELETE FROM owner_link_tokens WHERE channel = 'discord'",
+            "DELETE FROM owner_link_outbox WHERE channel = 'discord'",
+        ] {
+            sqlx::query(q).execute(&mut *tx).await?;
+        }
+        let done = sqlx::query(
+            "UPDATE owner_link_channels SET sender_chat_id = ?, sender_user_id = ?, sender_hash = ?, paired_at = ?, updated_at = ? WHERE channel = 'discord' AND enabled = 1",
+        )
+        .bind(dm_channel_id)
+        .bind(&person.user_id)
+        .bind(&person.sender_hash)
+        .bind(ts(now))
+        .bind(ts(now))
+        .execute(&mut *tx)
+        .await?;
+        if done.rows_affected() != 1 {
+            return Ok(false);
+        }
+        tx.commit().await?;
+        Ok(true)
+    }
+
+    /// Nobody decides approvals from Discord: every code dies at once.
+    pub async fn clear_approver(&self, now: DateTime<Utc>) -> LinkResult<()> {
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
+        for q in [
+            "DELETE FROM owner_link_tokens WHERE channel = 'discord'",
+            "DELETE FROM owner_link_outbox WHERE channel = 'discord'",
+        ] {
+            sqlx::query(q).execute(&mut *tx).await?;
+        }
+        sqlx::query(
+            "UPDATE owner_link_channels SET sender_chat_id = NULL, sender_user_id = NULL, sender_hash = NULL, paired_at = NULL, updated_at = ? WHERE channel = 'discord'",
+        )
+        .bind(ts(now))
+        .execute(&mut *tx)
+        .await?;
+        tx.commit().await?;
+        Ok(())
+    }
+
     /// Take a message for handling: true once, and only for an id newer than
     /// every one taken before in the same conversation.
     pub async fn claim(&self, at: Conversation<'_>, message_id: i64) -> LinkResult<bool> {

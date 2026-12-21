@@ -13,24 +13,28 @@
 //!   session, but that session has no token anyone could present again;
 //! * from a chat service ([`SessionAuthority::owner_chat_actor`], the owner's
 //!   Discord bot) has [`AuthStrength::PairedChat`] instead, which may ask and
-//!   create but decides no approval (see `authz::paired_chat_may`);
+//!   create but decides no approval (see `authz::paired_chat_may`). A
+//!   decision from the one Discord account the owner chose for approvals is
+//!   a channel decision like a phone's: the owner link has checked its
+//!   one-time code, account and direct message the same way;
 //! * should be ended with [`SessionAuthority::end_owner_channel_actor`] as
 //!   soon as the decision is applied. If that is missed, the idle limit ends it.
 
 use super::*;
 use crate::actor::Actor;
 
-/// Channels that may stand behind an owner-channel actor.
-const CHANNELS: &[&str] = &["telegram", "phone_app"];
-/// Chat services that may stand behind an owner-chat actor. Never in
-/// [`CHANNELS`]: a chat service decides no approval.
+/// Channels that may stand behind an owner-channel actor. Discord only for
+/// the account chosen for approvals, which the owner link checks.
+const CHANNELS: &[&str] = &["telegram", "phone_app", "discord"];
+/// Chat services that may stand behind an owner-chat actor. Its actor
+/// decides no approval, whatever the service.
 const CHATS: &[&str] = &["discord"];
 /// The owner link's salted sender digests are 64 hex characters.
 const MAX_SENDER_HASH: usize = 128;
 
 impl SessionAuthority {
     /// The owner, deciding from the paired `channel` (`telegram`,
-    /// `phone_app`). `sender_hash` is the owner link's salted digest of the
+    /// `phone_app`, `discord`). `sender_hash` is the owner link's salted digest of the
     /// sender; it is recorded in the audit trail, never a raw chat id.
     pub async fn owner_channel_actor(
         &self,

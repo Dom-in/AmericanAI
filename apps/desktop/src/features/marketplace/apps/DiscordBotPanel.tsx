@@ -24,6 +24,11 @@ const COMMANDS = [
   ["pause Ada", "pause"],
   ["stop", "stop"],
 ] as const;
+/** Only for the account chosen for approvals. */
+const APPROVAL_COMMANDS = [
+  ["approve K7QX-2MPA", "approve"],
+  ["deny K7QX-2MPA", "deny"],
+] as const;
 
 type State = "error" | "paused" | "addPerson" | "pair" | "online" | "offline";
 const TONE: Record<State, Tone> = { error: "danger", paused: "warn", addPerson: "neutral", pair: "neutral", online: "ok", offline: "warn" };
@@ -99,8 +104,9 @@ export function DiscordBotPanel({ api = discordApi }: { api?: DiscordApi }) {
         {!owner && <p className="muted">{t("discordBot.ownerOnly")}</p>}
         <People s={s} api={api} act={act} busy={busy} owner={owner} />
         <Channels s={s} api={api} act={act} busy={busy} owner={owner} />
+        <Approvals s={s} api={api} act={act} busy={busy} owner={owner} />
         <h3>{t("discordBot.commands")}</h3>
-        <CommandList />
+        <CommandList approvals={s.approver !== null} />
         <div className="toolbar">
           {s.paused || s.last_error ? (
             owner && (
@@ -153,10 +159,11 @@ export function DiscordBotPanel({ api = discordApi }: { api?: DiscordApi }) {
   );
 }
 
-function CommandList() {
+function CommandList({ approvals }: { approvals: boolean }) {
+  const shown = approvals ? [...COMMANDS, ...APPROVAL_COMMANDS] : COMMANDS;
   return (
     <ul className="plain-list">
-      {COMMANDS.map(([words, key]) => (
+      {shown.map(([words, key]) => (
         <li key={key}>
           <code className="selectable">{words}</code> <span className="muted">{t(`discordBot.command.${key}`)}</span>
         </li>
@@ -310,6 +317,32 @@ function People({ s, api, act, busy, owner }: PartProps) {
           </div>
         )}
       </Dialog>
+    </section>
+  );
+}
+
+/**
+ * Approving from Discord: off until the owner picks one confirmed account. Anyone may switch it off;
+ * only the owner may switch it on, and it moves when another account is picked.
+ */
+function Approvals({ s, api, act, busy, owner }: PartProps) {
+  const confirmed = s.people.filter((p) => p.paired_at);
+  if (confirmed.length === 0) return null;
+  return (
+    <section className="stack">
+      <h3>{t("discordBot.approvals")}</h3>
+      <p className="muted">{t("discordBot.approvalsNote")}</p>
+      <ul className="plain-list">
+        {confirmed.map((p) => {
+          const on = s.approver === p.user_id;
+          return (
+            <li key={p.user_id}>
+              <Switch checked={on} disabled={busy || (!owner && !on)} label={t("discordBot.approves", { name: p.label || p.user_id })} onChange={(next) => act(() => api.setApprover(next ? p.user_id : null))} />
+            </li>
+          );
+        })}
+      </ul>
+      <p className="muted">{t(s.approver ? "discordBot.approvalsOn" : "discordBot.approvalsOff")}</p>
     </section>
   );
 }

@@ -79,6 +79,42 @@ async fn the_phone_decides_below_critical_for_the_owner_and_is_audited() {
 }
 
 #[tokio::test]
+async fn a_decision_from_discord_has_the_phone_s_limits() {
+    let e = env().await;
+    e.locked_owner().await;
+    let discord = e
+        .authority
+        .owner_channel_actor("discord", SENDER)
+        .await
+        .unwrap();
+    assert_eq!(discord.human().unwrap().auth(), AuthStrength::PairedChannel);
+    e.svc
+        .decide_approval(&discord, &held(RiskLevel::Low), Verdict::Approve, None)
+        .await
+        .unwrap();
+    assert!(matches!(
+        e.svc
+            .decide_approval(&discord, &held(RiskLevel::Critical), Verdict::Approve, None)
+            .await,
+        Err(SecurityError::Denied(_))
+    ));
+    for action in [
+        Action::TaskCreate,
+        Action::SettingsChange,
+        Action::DevicePair,
+    ] {
+        let got = e.svc.require(&discord, action, &Resource::Policy).await;
+        assert!(got.is_err(), "{action:?}");
+    }
+    assert!(
+        e.authority
+            .owner_channel_actor("slack", SENDER)
+            .await
+            .is_err()
+    );
+}
+
+#[tokio::test]
 async fn the_phone_cannot_approve_critical_or_touch_anything_else() {
     let e = env().await;
     e.locked_owner().await;
@@ -193,13 +229,8 @@ async fn bad_input_and_desk_sessions_are_refused() {
 async fn a_chat_service_may_ask_and_create_but_decides_and_changes_nothing_else() {
     let e = env().await;
     let (owner, _, _) = e.locked_owner().await;
-    // Discord is not an approval channel, and a phone is not a chat service.
-    assert!(
-        e.authority
-            .owner_channel_actor("discord", SENDER)
-            .await
-            .is_err()
-    );
+    // A phone is not a chat service. (A decision from Discord takes
+    // `owner_channel_actor`, below Critical like a phone's; a command never does.)
     assert!(
         e.authority
             .owner_chat_actor("telegram", SENDER)

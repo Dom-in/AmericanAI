@@ -1,6 +1,7 @@
 //! The Discord bot against a real AppCore: what each command does, that the
-//! lock and the emergency stop hold, that a message approves nothing, and
-//! that only answers to questions from Discord leave the app. The model is a
+//! lock and the emergency stop hold, that a message approves nothing unless
+//! the owner chose the account for approvals, and that only answers to
+//! questions from Discord leave the app. The model is a
 //! mock and Discord a loopback stand-in.
 
 mod chat_world;
@@ -20,18 +21,26 @@ use chat_world::{World, call, world, world_with};
 use discord_fake::*;
 use serde_json::json;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Duration;
 
 /// The desktop: its session authority and its lock.
 struct Desk {
     authority: Arc<SessionAuthority>,
     locked: Arc<AtomicBool>,
+    /// Sessions made to decide an approval.
+    decisions: Arc<AtomicUsize>,
 }
 
 impl ChannelActors for Desk {
-    fn actor(&self, _: String, _: String) -> ActorFuture<'_, Result<Actor, String>> {
-        panic!("Discord decides no approval")
+    /// Only for the account chosen for approvals, after its code was checked.
+    fn actor(&self, channel: String, sender: String) -> ActorFuture<'_, Result<Actor, String>> {
+        assert_eq!(channel, "discord");
+        self.decisions.fetch_add(1, Ordering::SeqCst);
+        Box::pin(async move {
+            let made = self.authority.owner_channel_actor(&channel, &sender).await;
+            made.map_err(|e| e.to_string())
+        })
     }
     fn chat_actor(&self, chat: String, sender: String) -> ActorFuture<'_, Result<Actor, String>> {
         assert!(!self.is_locked(), "no session while the app is locked");
@@ -41,7 +50,11 @@ impl ChannelActors for Desk {
         })
     }
     fn end(&self, actor: Actor) -> ActorFuture<'_, ()> {
-        assert_eq!(actor.human().unwrap().auth(), AuthStrength::PairedChat);
+        let auth = actor.human().unwrap().auth();
+        assert!(matches!(
+            auth,
+            AuthStrength::PairedChat | AuthStrength::PairedChannel
+        ));
         Box::pin(async move {
             self.authority
                 .end_owner_channel_actor(&actor)
@@ -59,18 +72,21 @@ struct Bot {
     fake: Fake,
     bot: DiscordBot,
     locked: Arc<AtomicBool>,
+    decisions: Arc<AtomicUsize>,
 }
 
 /// Set up and paired, over `world`.
 async fn bot(mut w: World) -> Bot {
     let fake = Fake::serve().await;
     let locked = Arc::new(AtomicBool::new(false));
+    let decisions = Arc::new(AtomicUsize::new(0));
     // The world keeps a spare authority of its own database.
     let spare = chat_world::world().await;
     let authority = std::mem::replace(&mut w.authority, spare.authority);
     let desk = Desk {
         authority: Arc::new(authority),
         locked: locked.clone(),
+        decisions: decisions.clone(),
     };
     let bot = w.core.discord_bot_with(
         Arc::new(DiscordFactory::loopback(fake.port).unwrap()),
@@ -91,6 +107,7 @@ async fn bot(mut w: World) -> Bot {
         fake,
         bot,
         locked,
+        decisions,
     };
     b.fake.until_online().await;
     b.write(&code);
@@ -117,6 +134,19 @@ impl Bot {
         self.fake.until(text, more).await;
         self.heard()[n].clone()
     }
+    /// Ada, asked to write a file, waits for approval to do it.
+    async fn hire_and_hold(&self) {
+        self.w.hire("Ada").await;
+        let dir = self.w.dir.path().join(self.w.company.to_string());
+        std::fs::create_dir_all(&dir).unwrap();
+        let write = json!({ "path": "a.txt", "content": "x" });
+        self.w.mock.push(call("fs_write", write));
+        self.w.mock.push(MockStep::Text("Written.".into()));
+        self.ask("ask Ada please write a.txt").await;
+        self.hears("See to it in the app").await;
+        assert_eq!(self.w.core.approvals_pending(None).await.unwrap().len(), 1);
+    }
+
     async fn audited(&self, action: &str) -> Vec<aai_security::AuditRecord> {
         let q = AuditQuery {
             action: Some(action.into()),
@@ -323,6 +353,133 @@ async fn a_held_action_is_announced_but_not_decided_from_discord() {
     let open = b.w.tasks().await;
     assert!(open.iter().all(|t| t.status != TaskStatus::Completed));
     assert!(!b.w.page(ada).await.messages.is_empty());
+    assert_eq!(b.decisions.load(Ordering::SeqCst), 0);
+    b.bot.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_account_chosen_for_approvals_approves_a_held_action_once() {
+    let b = bot(world_with(ApprovalPolicy::AlwaysAsk).await).await;
+    b.bot.link().set_approver(&b.w.owner, OWNER).await.unwrap();
+    b.hire_and_hold().await;
+    let pending = b.w.core.approvals_pending(None).await.unwrap();
+    let id = pending[0].request.id;
+    let dir = b.w.dir.path().join(b.w.company.to_string());
+    // The bot tells the chosen account, with a code.
+    b.hears("**approve ").await;
+    let message = b
+        .heard()
+        .into_iter()
+        .rfind(|t| t.contains("**approve "))
+        .unwrap();
+    assert!(message.contains("Approval needed"), "{message}");
+    assert!(message.contains("Employee: Ada"), "{message}");
+    let at = message.find("**approve ").unwrap() + "**approve ".len();
+    let code = message[at..at + 9].to_string();
+
+    assert_eq!(b.ask(&format!("approve {code}")).await, "Allowed once.");
+    let now = b.w.core.tools.approvals().get(id).await.unwrap().unwrap();
+    // Approved, and run at once.
+    assert!(
+        matches!(
+            now.status,
+            ApprovalStatus::Approved | ApprovalStatus::Executed
+        ),
+        "{:?}",
+        now.status
+    );
+    b.w.settle().await;
+    assert!(dir.join("a.txt").exists());
+    // As the owner, from Discord, with a session that has ended.
+    let mut decided = Vec::new();
+    for risk in ["low", "medium", "high", "critical"] {
+        decided.extend(b.audited(&format!("approval.approve_{risk}")).await);
+    }
+    assert_eq!(decided.len(), 1, "one approval, below Critical");
+    assert!(decided[0].action != "approval.approve_critical");
+    assert_eq!(decided[0].outcome, AuditOutcome::Allowed);
+    let sessions = b.audited("auth.owner_channel_session").await;
+    assert!(sessions.iter().any(|s| s.details["channel"] == "discord"));
+    let open: i64 = aai_storage::sqlx::query_scalar(
+        "SELECT COUNT(*) FROM security_sessions WHERE auth = 'paired_channel' AND revoked_at IS NULL",
+    )
+    .fetch_one(b.w.core.db.pool())
+    .await
+    .unwrap();
+    assert_eq!(open, 0);
+    assert!(!b.audited("ownerlink.decision").await.is_empty());
+
+    // Once.
+    let again = b.ask(&format!("approve {code}")).await;
+    assert!(again.contains("not valid any more"), "{again}");
+    assert_eq!(b.decisions.load(Ordering::SeqCst), 1);
+    b.bot.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_stop_from_discord_voids_every_approval_code() {
+    let b = bot(world_with(ApprovalPolicy::AlwaysAsk).await).await;
+    b.bot.link().set_approver(&b.w.owner, OWNER).await.unwrap();
+    b.hire_and_hold().await;
+    let id = b.w.core.approvals_pending(None).await.unwrap()[0]
+        .request
+        .id;
+    b.hears("**approve ").await;
+    let message = b
+        .heard()
+        .into_iter()
+        .rfind(|t| t.contains("**approve "))
+        .unwrap();
+    let at = message.find("**approve ").unwrap() + "**approve ".len();
+    let code = message[at..at + 9].to_string();
+
+    // The stop from Discord wins over the code sent before it.
+    b.write("stop");
+    b.hears("emergency stop is on").await;
+    let said = b.ask(&format!("approve {code}")).await;
+    assert!(said.contains("not valid any more"), "{said}");
+    let now = b.w.core.tools.approvals().get(id).await.unwrap().unwrap();
+    assert_eq!(now.status, ApprovalStatus::Pending);
+    for risk in ["low", "medium"] {
+        let action = format!("approval.approve_{risk}");
+        assert!(b.audited(&action).await.is_empty());
+    }
+    b.bot.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_stop_from_the_desk_voids_every_code_also_after_its_release() {
+    let b = bot(world_with(ApprovalPolicy::AlwaysAsk).await).await;
+    b.bot.link().set_approver(&b.w.owner, OWNER).await.unwrap();
+    b.hire_and_hold().await;
+    let id = b.w.core.approvals_pending(None).await.unwrap()[0]
+        .request
+        .id;
+    b.hears("**approve ").await;
+    let message = b
+        .heard()
+        .into_iter()
+        .rfind(|t| t.contains("**approve "))
+        .unwrap();
+    let at = message.find("**approve ").unwrap() + "**approve ".len();
+    let code = message[at..at + 9].to_string();
+
+    // Stopped at the desk, not from Discord, and released at once.
+    assert!(b.w.core.engage_emergency_stop().await.saved);
+    b.w.core.release_emergency_stop().await.unwrap();
+    // No button or code of any channel is left alive.
+    let live: i64 = aai_storage::sqlx::query_scalar(
+        "SELECT COUNT(*) FROM owner_link_tokens WHERE used_at IS NULL",
+    )
+    .fetch_one(b.w.core.db.pool())
+    .await
+    .unwrap();
+    assert_eq!(live, 0);
+    let said = b.ask(&format!("approve {code}")).await;
+    assert!(said.contains("not valid any more"), "{said}");
+    let now = b.w.core.tools.approvals().get(id).await.unwrap().unwrap();
+    assert_eq!(now.status, ApprovalStatus::Pending);
+    assert_eq!(b.decisions.load(Ordering::SeqCst), 0);
     b.bot.shutdown().await;
 }
 
