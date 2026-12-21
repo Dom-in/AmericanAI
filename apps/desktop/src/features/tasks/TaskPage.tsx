@@ -86,6 +86,9 @@ function TaskBody({ view }: { view: TaskView }) {
   const [editing, setEditing] = useState(false);
   const [failure, setFailure] = useState<{ what: string; error: Error } | null>(null);
   const open = isOpenTask(task.status);
+  // Its work can start: also again, when it failed.
+  const failed = task.status === "failed";
+  const startable = open || failed;
   const activeRun = view.runs.find((r) => r.executing) ?? null;
   const pendingApprovals = view.approvals.filter((a) => a.status === "pending");
   const navigate = useNavigate();
@@ -109,8 +112,8 @@ function TaskBody({ view }: { view: TaskView }) {
   // Its employee is retired or suspended: the backend does not start it.
   const left = !view.executing && view.assignee && view.left_assignee ? { code: view.left_assignee, who: view.assignee } : null;
   // Its employee is paused: starting is refused until the owner lifts the pause.
-  const paused = usePausedEmployees(open && view.assignee ? task.company : null);
-  const pause = open && !view.executing && !left && view.assignee ? employeePause(paused.data, view.assignee.id) : null;
+  const paused = usePausedEmployees(startable && view.assignee ? task.company : null);
+  const pause = startable && !view.executing && !left && view.assignee ? employeePause(paused.data, view.assignee.id) : null;
 
   const refresh = () => {
     void client.invalidateQueries({ queryKey: queryKeys.tasks });
@@ -133,7 +136,7 @@ function TaskBody({ view }: { view: TaskView }) {
   const start = () =>
     act.mutate({
       what: tt("tasks.startWork"),
-      run: () => (task.assignee && (task.status === "backlog" || task.status === "planned") ? api.workAssignAndStart(task.id, task.assignee) : api.workStart(task.id)),
+      run: () => (task.assignee && (failed || task.status === "backlog" || task.status === "planned") ? api.workAssignAndStart(task.id, task.assignee) : api.workStart(task.id)),
     });
 
   // Handed in: the result comes first, then what the owner has to do, then the details.
@@ -202,7 +205,7 @@ function TaskBody({ view }: { view: TaskView }) {
   const summary = task.result?.summary ? shownBody(task.result.summary, false) : "";
   const result = task.result && (task.result.summary || task.result.failure) && (
       <Panel title={task.result.failure ? tt("tasks.resultFailed") : tt("tasks.result")}>
-        {task.result.failure && <p className="tone-danger selectable">{task.result.failure.message}</p>}
+        {task.result.failure && <div className="tone-danger selectable"><BackendReason text={task.result.failure.message} /></div>}
         {summary &&
           (open && task.assignee ? (
             <OwnerNoteComments id={`result:${task.id}`} title={task.title} passages={summary.split("\n")} runId={null} taskId={task.id}>
@@ -257,8 +260,8 @@ function TaskBody({ view }: { view: TaskView }) {
             {task.priority !== "normal" && <PriorityMark priority={task.priority} />}
             {task.category !== "other" && <Badge>{tr(`tasks.category.${task.category}`, humanize(task.category))}</Badge>}
             {view.executing && <Spinner label={activeRun ? tt("tasks.isWorkingOnIt", { name: activeRun.employee_name }) : tt("tasks.starting")} />}
-            {/* While a request waits, its card below says it in plain words. */}
-            {task.status_reason && pendingApprovals.length === 0 && !place?.choose && !held && <span className="muted selectable"><BackendReason text={task.status_reason.message} waits={taskWaits(task.status)} /></span>}
+            {/* While a request waits, its card below says it in plain words; why it failed stands in the result above. */}
+            {task.status_reason && pendingApprovals.length === 0 && !place?.choose && !held && !(failed && done) && <span className="muted selectable"><BackendReason text={task.status_reason.message} waits={taskWaits(task.status)} /></span>}
           </div>
           <div className="task-head-actions">
             {toCheck && (
@@ -278,13 +281,13 @@ function TaskBody({ view }: { view: TaskView }) {
                 {tt("tasks.reviewRequest")}
               </Button>
             ) : (
-              open &&
+              startable &&
               task.assignee &&
               !handOver.away &&
               !left &&
               !pause && (
                 <Button variant={toCheck ? "secondary" : "primary"} icon={Play} onClick={start} busy={act.isPending}>
-                  {view.runs.length > 0 ? tt("tasks.continueWork") : tt("tasks.startWork")}
+                  {failed ? tt("common.retry") : view.runs.length > 0 ? tt("tasks.continueWork") : tt("tasks.startWork")}
                 </Button>
               )
             )}
