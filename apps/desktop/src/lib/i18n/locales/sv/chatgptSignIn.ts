@@ -23,7 +23,7 @@ export default {
   problem: "Senaste förfrågan misslyckades",
   problemHint: "Försök igen. Om det fortsätter, logga ut och logga in igen.",
   background: "Låt dina anställda använda det",
-  backgroundHint: "Deras arbete räknas mot ditt abonnemang, även när du är borta. Av: de kan inte använda det alls, inte ens för att svara dig.",
+  backgroundHint: "Deras arbete räknas mot ditt abonnemang, även när du är borta. Av: de kan inte använda det alls, inte ens för att svara dig. Så länge det är på kan alla som får ändra en anställds AI (administratörer, och chefer i sina företag) sätta vilken anställd som helst på ditt abonnemang.",
   signOut: "Logga ut",
   signOutTitle: "Logga ut från ChatGPT?",
   signOutBody: "AmericanAI glömmer inloggningen och slutar använda ditt abonnemang. ChatGPT förblir inloggat i webbläsaren.",
