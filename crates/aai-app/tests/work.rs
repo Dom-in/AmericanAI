@@ -389,7 +389,7 @@ async fn an_employee_cannot_decide_on_a_held_action() {
             .approve_tool_call(&actor, id, Some("approving my own request".into()))
             .await;
         assert!(
-            matches!(&approved, Err(e) if e.is_refused_for(aai_core::RefusalCode::EmergencyStop)),
+            matches!(approved, Err(CoreError::PermissionDenied(_))),
             "{approved:?}"
         );
         let rejected = w.core.reject_tool_call(&actor, id, None).await;

@@ -194,10 +194,15 @@ async fn a_task_says_what_it_needs_before_it_can_start() {
     assert_eq!(r.about["task"], nobody.to_string());
 
     let first = w.task("Collect the facts", ada).await;
-    let second = w.task("Write the report", ada).await;
+    let second = w
+        .new_task("Write the report", |t| t.dependencies = vec![first])
+        .await;
     let tasks = w.core.owner_tasks();
-    tasks.add_dependency(second, first).await.unwrap();
-    let r = refused(w.core.start_task_work(second).await, RefusalCode::TaskWaits);
+    tasks.assign(second, ada).await.unwrap();
+    let r = refused(
+        w.core.assign_and_start(second, ada).await,
+        RefusalCode::TaskWaits,
+    );
     assert_eq!(r.facts["count"], 1);
     w.held_for(second, RefusalCode::TaskWaits).await;
 
@@ -205,7 +210,7 @@ async fn a_task_says_what_it_needs_before_it_can_start() {
     tasks.remove_dependency(second, first).await.unwrap();
     assert_eq!(w.hold(second).await, None);
     w.mock.push(MockStep::Text("Written.".into()));
-    w.core.start_task_work(second).await.unwrap();
+    w.core.assign_and_start(second, ada).await.unwrap();
     w.finishes(second).await;
     refused(
         w.core.start_task_work(second).await,
