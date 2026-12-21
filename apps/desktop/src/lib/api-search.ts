@@ -13,6 +13,8 @@ export type SearchTarget =
   | { screen: "project"; id: ProjectId }
   | { screen: "conversation"; id: ConversationId }
   | { screen: "departments"; company_id: CompanyId }
+  /** A channel or the announcements, on the Communication page. */
+  | { screen: "channel"; id: string }
   | { screen: "none" };
 
 export interface SearchHit {

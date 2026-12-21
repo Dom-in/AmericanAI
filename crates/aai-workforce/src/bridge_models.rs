@@ -38,7 +38,10 @@ use aai_bridge::hub::BridgeHub;
 use aai_bridge::peers::PeerStatus;
 use aai_bridge::{BridgeError, InferenceEvent};
 use aai_core::id::{AccountId, DeviceId};
-use aai_gateway::{CallContext, ChatRequest, ChatResponse};
+use aai_gateway::{
+    CallContext, Capabilities, ChatRequest, ChatResponse, InfoSource, ModelInfo, PairedDevices,
+    Pricing, ProviderError, ProviderResult, Support,
+};
 use aai_runtime::{FailureKind, ModelClient, ModelFailure, ModelNeeds, ModelRef};
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
@@ -129,6 +132,26 @@ impl RemoteModel {
         }
     }
 
+    fn model_info(&self) -> ModelInfo {
+        // A device says yes or nothing, so the rest is not a no.
+        let known = |yes: bool| if yes { Support::Yes } else { Support::Unknown };
+        ModelInfo {
+            context_window: self.context_window,
+            capabilities: Capabilities {
+                tools: known(self.tools),
+                vision: known(self.vision),
+                ..Capabilities::default()
+            },
+            // The owner's own hardware: no provider bills it.
+            pricing: Some(Pricing {
+                input_per_mtok: 0.0,
+                output_per_mtok: 0.0,
+                source: InfoSource::Local,
+            }),
+            ..ModelInfo::basic(&self.model_id)
+        }
+    }
+
     fn serves(&self, needs: &ModelNeeds) -> bool {
         (!needs.tools || self.tools) && (!needs.vision || self.vision)
     }
@@ -192,15 +215,22 @@ fn position(order: &[FallbackEntry], account: AccountId, model: &str) -> Option<
         .position(|e| e.account_id == account && e.model_id.as_deref().is_none_or(|m| m == model))
 }
 
+/// The models of paired devices, by device account id. This is what the
+/// gateway's paired-device accounts use ([`PairedDevices`]).
+#[derive(Clone)]
+pub struct DeviceModels {
+    hub: BridgeHub,
+    emergency_stop: Option<Arc<AtomicBool>>,
+    call_timeout: Duration,
+}
+
 /// The owner's model client plus the models of paired devices. See the
 /// module documentation.
 #[derive(Clone)]
 pub struct BridgeModels {
     inner: Arc<dyn ModelClient>,
-    hub: BridgeHub,
+    devices: DeviceModels,
     db: aai_storage::Db,
-    emergency_stop: Option<Arc<AtomicBool>>,
-    call_timeout: Duration,
 }
 
 impl BridgeModels {
@@ -208,8 +238,73 @@ impl BridgeModels {
     pub fn new(inner: Arc<dyn ModelClient>, hub: BridgeHub, db: &aai_storage::Db) -> Self {
         Self {
             inner,
-            hub,
+            devices: DeviceModels::new(hub),
             db: db.clone(),
+        }
+    }
+
+    /// See [`DeviceModels::with_emergency_stop`].
+    pub fn with_emergency_stop(mut self, flag: Arc<AtomicBool>) -> Self {
+        self.devices = self.devices.with_emergency_stop(flag);
+        self
+    }
+
+    /// See [`DeviceModels::with_call_timeout`].
+    pub fn with_call_timeout(mut self, timeout: Duration) -> Self {
+        self.devices = self.devices.with_call_timeout(timeout);
+        self
+    }
+
+    /// See [`DeviceModels::remote_models`].
+    pub async fn remote_models(&self) -> Result<Vec<RemoteModel>, BridgeError> {
+        self.devices.remote_models().await
+    }
+
+    async fn order(&self, policy: &AgentModelPolicy) -> Result<Vec<FallbackEntry>, ModelFailure> {
+        if policy.fallback_order.is_empty() {
+            default_fallback_order(&self.db).await
+        } else {
+            Ok(policy.fallback_order.clone())
+        }
+    }
+
+    /// Device models eligible for this run, best first, with their position
+    /// in the owner's fallback order.
+    async fn candidates(
+        &self,
+        needs: &ModelNeeds,
+        exclude: &[ModelRef],
+        policy: &AgentModelPolicy,
+        order: &[FallbackEntry],
+    ) -> Vec<(Option<usize>, RemoteModel)> {
+        let models = match self.remote_models().await {
+            Ok(models) => models,
+            Err(e) => {
+                tracing::warn!(error = %e, "could not list the models of paired devices");
+                return Vec::new();
+            }
+        };
+        let mut out: Vec<(Option<usize>, RemoteModel)> = models
+            .into_iter()
+            .filter(|m| m.serves(needs))
+            .filter(|m| {
+                !exclude
+                    .iter()
+                    .any(|x| x.account_id == m.account_id && x.model_id == m.model_id)
+            })
+            .map(|m| (position(order, m.account_id, &m.model_id), m))
+            .filter(|(pos, _)| !policy.only_listed || order.is_empty() || pos.is_some())
+            .collect();
+        // Listed ones by their position, then the rest in listing order.
+        out.sort_by_key(|(pos, _)| pos.unwrap_or(usize::MAX));
+        out
+    }
+}
+
+impl DeviceModels {
+    pub fn new(hub: BridgeHub) -> Self {
+        Self {
+            hub,
             emergency_stop: None,
             call_timeout: Duration::from_secs(10 * 60),
         }
@@ -280,46 +375,6 @@ impl BridgeModels {
             ))
         });
         Ok(out)
-    }
-
-    async fn order(&self, policy: &AgentModelPolicy) -> Result<Vec<FallbackEntry>, ModelFailure> {
-        if policy.fallback_order.is_empty() {
-            default_fallback_order(&self.db).await
-        } else {
-            Ok(policy.fallback_order.clone())
-        }
-    }
-
-    /// Device models eligible for this run, best first, with their position
-    /// in the owner's fallback order.
-    async fn candidates(
-        &self,
-        needs: &ModelNeeds,
-        exclude: &[ModelRef],
-        policy: &AgentModelPolicy,
-        order: &[FallbackEntry],
-    ) -> Vec<(Option<usize>, RemoteModel)> {
-        let models = match self.remote_models().await {
-            Ok(models) => models,
-            Err(e) => {
-                tracing::warn!(error = %e, "could not list the models of paired devices");
-                return Vec::new();
-            }
-        };
-        let mut out: Vec<(Option<usize>, RemoteModel)> = models
-            .into_iter()
-            .filter(|m| m.serves(needs))
-            .filter(|m| {
-                !exclude
-                    .iter()
-                    .any(|x| x.account_id == m.account_id && x.model_id == m.model_id)
-            })
-            .map(|m| (position(order, m.account_id, &m.model_id), m))
-            .filter(|(pos, _)| !policy.only_listed || order.is_empty() || pos.is_some())
-            .collect();
-        // Listed ones by their position, then the rest in listing order.
-        out.sort_by_key(|(pos, _)| pos.unwrap_or(usize::MAX));
-        out
     }
 
     async fn call_device(
@@ -452,6 +507,11 @@ fn bridge_failure(e: &BridgeError, name: &str) -> ModelFailure {
             "device_refused",
             format!("paired device \"{name}\" does not serve models to this installation"),
         ),
+        BridgeError::FrameTooLarge { .. } => failure(
+            FailureKind::ModelIncompatible,
+            "context_too_long",
+            format!("the conversation is too large to send to paired device \"{name}\""),
+        ),
         BridgeError::Offline(_) | BridgeError::Closed => failure(
             FailureKind::AccountUnavailable,
             "device_offline",
@@ -504,7 +564,7 @@ impl ModelClient for BridgeModels {
         let use_remote = serde_json::from_value::<RemotePolicyField>(needs.policy.clone())
             .map(|p| p.remote_models)
             .unwrap_or_default();
-        if use_remote == RemoteModelUse::Never || self.stopped() {
+        if use_remote == RemoteModelUse::Never || self.devices.stopped() {
             return self.inner.select(needs, estimated_tokens, exclude).await;
         }
         // An invalid policy is reported by the inner client with its own wording.
@@ -547,10 +607,74 @@ impl ModelClient for BridgeModels {
         ctx: &CallContext,
     ) -> Result<ChatResponse, ModelFailure> {
         if is_device_account(model.account_id) {
-            self.call_device(model, req).await
+            self.devices.call_device(model, req).await
         } else {
             self.inner.call(model, req, ctx).await
         }
+    }
+}
+
+#[async_trait]
+impl PairedDevices for DeviceModels {
+    async fn list_models(&self, account: AccountId) -> ProviderResult<Vec<ModelInfo>> {
+        let models = self
+            .remote_models()
+            .await
+            .map_err(ProviderError::device_offline)?;
+        let models: Vec<ModelInfo> = models
+            .into_iter()
+            .filter(|m| m.account_id == account)
+            .map(|m| m.model_info())
+            .collect();
+        // Nothing listed may also mean that it cannot be asked; the caller
+        // must not take that for a device without models.
+        if models.is_empty() {
+            let devices = self.hub.devices().await.unwrap_or_default();
+            let device = devices
+                .iter()
+                .find(|d| device_account_id(d.device_id) == account);
+            match device {
+                Some(d) if self.hub.is_online(d.device_id) && !self.stopped() => {}
+                Some(d) => {
+                    return Err(ProviderError::device_offline(format!(
+                        "\"{}\" is not connected",
+                        d.name
+                    )));
+                }
+                None => return Err(ProviderError::device_offline("it is no longer paired")),
+            }
+        }
+        Ok(models)
+    }
+
+    async fn chat(&self, account: AccountId, req: &ChatRequest) -> ProviderResult<ChatResponse> {
+        let model = ModelRef {
+            account_id: account,
+            model_id: req.model.clone(),
+            provider: String::new(),
+            context_window: None,
+        };
+        self.call_device(&model, req).await.map_err(provider_error)
+    }
+}
+
+/// A device failure as the gateway's own error, with the same consequence.
+fn provider_error(f: ModelFailure) -> ProviderError {
+    match (f.kind, f.code.as_str()) {
+        (_, "context_too_long") => ProviderError::ContextTooLong(f.message),
+        (_, "device_timeout") => ProviderError::Timeout,
+        (FailureKind::Transient, _) => match f.retry_after {
+            Some(d) => ProviderError::RateLimited {
+                retry_after: Some(d),
+            },
+            None => ProviderError::Server {
+                status: 503,
+                message: f.message,
+            },
+        },
+        (FailureKind::ModelIncompatible, _) => ProviderError::ModelNotFound(f.message),
+        (FailureKind::Fatal, _) => ProviderError::InvalidRequest(f.message),
+        _ => ProviderError::device_offline(f.message),
     }
 }
 

@@ -3,15 +3,16 @@
 use crate::error::ApiResult;
 use crate::state::AppState;
 use aai_app::Readable;
+use aai_app::admin::EmployeeComeback;
 use aai_app::company_delete::{
     CompanyDeletion, CompanyDeletionPreview, DeletedCompany, RunningPiece,
 };
 use aai_app::{CompanyOverview, EmployeeProfileView, OrgView};
 use aai_core::id::{CompanyId, DepartmentId, EmployeeId};
 use aai_org::{
-    Company, CompanyPatch, CompanyTemplate, Department, Employee, EmployeePatch, EmploymentStatus,
-    InstantiatedCompany, NewCompany, NewDepartment, NewEmployee, TemplateOptions, TemplateSummary,
-    templates,
+    Comeback, Company, CompanyPatch, CompanyTemplate, Department, Employee, EmployeePatch,
+    EmploymentStatus, InstantiatedCompany, NewCompany, NewDepartment, NewEmployee, TemplateOptions,
+    TemplateSummary, templates,
 };
 use tauri::State;
 
@@ -212,6 +213,30 @@ pub async fn employee_set_status(
 pub async fn employee_reinstate(state: State<'_, AppState>, id: EmployeeId) -> ApiResult<Employee> {
     let actor = state.owner.current().await?.actor();
     Ok(state.core.admin_reinstate_employee(&actor, id).await?)
+}
+
+/// What bringing a retired employee back would find; changes nothing.
+#[tauri::command]
+pub async fn employee_comeback(
+    state: State<'_, AppState>,
+    id: EmployeeId,
+) -> ApiResult<EmployeeComeback> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.employee_comeback(&actor, id).await?)
+}
+
+/// Bring a retired employee back, paused until the owner resumes them.
+#[tauri::command]
+pub async fn employee_bring_back(
+    state: State<'_, AppState>,
+    id: EmployeeId,
+    how: Comeback,
+) -> ApiResult<Employee> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .admin_bring_back_employee(&actor, id, how)
+        .await?)
 }
 
 #[tauri::command]

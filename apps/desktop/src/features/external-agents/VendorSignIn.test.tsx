@@ -18,11 +18,14 @@ const view = (over: Partial<VendorSignInView> = {}): VendorSignInView => ({
   has_api_key_page: true,
   default_for_new: false,
   employees_allowed: false,
+  account_of: null,
+  name: null,
+  used_by: [],
   ...over,
 });
 
 const nothing = () => {};
-const html = (over: Partial<VendorSignInView> = {}, extra: { onUseApiKey?: () => void; install?: string; employeesNote?: string } = {}) =>
+const html = (over: Partial<VendorSignInView> = {}, extra: { onUseApiKey?: () => void; install?: string; employeesNote?: string; oneOfSeveral?: boolean } = {}) =>
   renderToStaticMarkup(
     <VendorSignInCard
       view={view(over)}
@@ -35,6 +38,8 @@ const html = (over: Partial<VendorSignInView> = {}, extra: { onUseApiKey?: () =>
       onUseApiKey={extra.onUseApiKey}
       renderInstall={extra.install ? () => <b>{extra.install}</b> : undefined}
       employeesNote={extra.employeesNote}
+      onRemove={over.account_of ? nothing : undefined}
+      oneOfSeveral={extra.oneOfSeveral}
     />,
   ).replaceAll("&#x27;", "'");
 
@@ -114,5 +119,26 @@ describe("VendorSignInCard", () => {
     expect(html(connected, note)).toContain("Choose who may use it");
     expect(html({ ...connected, employees_allowed: true }, note)).not.toContain("Choose who may use it");
     expect(html({}, note)).not.toContain("Choose who may use it");
+  });
+
+  it("names a further account, says to check the browser, and can remove it", () => {
+    const work = { agent_id: "claude-code-account-1", account_of: "claude-code", name: "Work" };
+    const out = html(work);
+    expect(out).toContain("Claude Code: Work");
+    expect(out).toContain("still be signed in to another account");
+    expect(out).toContain("Remove</span></button>");
+    // The key belongs to the vendor, not to one more account.
+    expect(out).not.toContain("Billed per use");
+    expect(html({ ...work, account: null, running: { via: "browser", until: "2026-12-20T15:00:00Z" } })).toContain("which one it shows");
+    const on = html({ ...work, account: signedIn("plan"), in_use: true, employees_allowed: true }, { employeesNote: "Who uses it" });
+    expect(on).toContain("Who uses it");
+    expect(on).toContain("Remove</span></button>");
+  });
+
+  it("never offers to remove the account the app itself uses, and says which one it is among several", () => {
+    const connected = { account: signedIn("plan"), in_use: true };
+    expect(html(connected)).not.toContain("Remove</span>");
+    expect(html(connected)).not.toContain("everywhere else on this computer");
+    expect(html(connected, { oneOfSeveral: true })).toContain("everywhere else on this computer");
   });
 });

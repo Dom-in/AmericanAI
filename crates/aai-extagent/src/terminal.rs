@@ -112,7 +112,7 @@ pub fn open_login_window(
     spawn_visible(
         &exe,
         &login.args,
-        &build_env(spec, &process_env, None),
+        &build_env(spec, &process_env, None)?,
         &probe_cwd(),
     )
 }
@@ -153,7 +153,7 @@ pub fn open_in_terminal(
     spawn_visible(
         &exe,
         &args,
-        &build_env(spec, &process_env, None),
+        &build_env(spec, &process_env, None)?,
         worktree.path(),
     )
 }

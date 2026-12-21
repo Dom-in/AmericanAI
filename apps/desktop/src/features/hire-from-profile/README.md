@@ -12,7 +12,8 @@ Three screens on top of `crates/aai-jobs` (job profiles) and `crates/aai-staffin
 3. **Job profiles** (`JobProfilesManager`): list, create, edit, clone and delete
    custom profiles. Built-ins are read-only (clone to change).
 
-None of it is mounted yet. Nothing calls Tauri: everything goes through the
+The hire dialog opens from "Describe the job" and the Marketplace; "Manage jobs" on its first
+step opens the job profiles (`JobProfilesDialog`). Nothing calls Tauri directly: everything goes through the
 `HireApi` prop, and only loading or error states show until the adapter answers.
 There is no sample data.
 

@@ -4,6 +4,7 @@
  */
 import { call, type CompanyId, type DepartmentId, type EmployeeId, type IsoDateTime } from "./api";
 import type { AttachmentRefusal } from "./api-attachments";
+import { t } from "./i18n";
 
 export type DocumentId = string;
 
@@ -36,7 +37,36 @@ export interface DocumentInfo {
 export interface KnowledgeDocument {
   info: DocumentInfo;
   body: string;
+  /** Characters in each of the parts employees are given it in. */
+  part_chars: number[];
 }
+
+/** `Source`: a document the app gave an employee parts of, as recorded. */
+export interface KnowledgeSource {
+  document: DocumentId;
+  title: string;
+  version: number;
+  /** First and last part of each piece, from 1. */
+  parts: [number, number][];
+  /** The document now, against what was given. */
+  state: "unchanged" | "changed" | "deleted";
+  /** `null` once it is deleted. */
+  saved_at: IsoDateTime | null;
+  /** Another document has the same name. */
+  same_name: boolean;
+}
+
+/** `Sources`. `hidden`: given too, but not for the person who looks. */
+export interface AnswerSources {
+  documents: KnowledgeSource[];
+  hidden: number;
+}
+
+/** Stands in a work record where Knowledge Base text was that this person may not see (aai-app `NOT_SHOWN`). */
+const NOT_SHOWN = "[Knowledge Base text: shown only to people who manage the company]";
+
+/** What a tool returned, for showing. */
+export const toolText = (content: string): string => (content === NOT_SHOWN ? t("knowledge.notShown") : content);
 
 /** `KnowledgeOverview`: last changed first. */
 export interface KnowledgeOverview {

@@ -1,12 +1,14 @@
 import type { HelperApp, HelperAppId, HelperJob } from "@/lib/api-helper-apps";
 
+export const isRunning = (job: HelperJob | null | undefined): job is HelperJob => job?.state === "running" || job?.state === "checking" || job?.state === "finishing";
+
 /** "Later" per app: the version it was said for. A newer one is mentioned again. */
 export type Later = Readonly<Record<string, string>>;
 const LATER_KEY = "americanai.helperUpdatesLater";
 
 /** The apps whose update the owner has to do something about and has not put off. */
 export function bannerApps(apps: readonly HelperApp[], later: Later): HelperApp[] {
-  return apps.filter((a) => a.update.state === "available" && a.installed?.update_route !== "itself" && a.job?.state !== "running" && a.job?.state !== "checking" && later[a.id] !== a.update.to);
+  return apps.filter((a) => a.update.state === "available" && a.installed?.update_route !== "itself" && !isRunning(a.job) && later[a.id] !== a.update.to);
 }
 
 export function readLater(): Later {

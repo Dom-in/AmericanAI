@@ -49,7 +49,7 @@ export function TemplateDialog({ open, onClose }: { open: boolean; onClose: () =
             <Button variant="ghost" onClick={() => setChosen(null)}>
               {t("automations.back")}
             </Button>
-            <Button variant="primary" busy={create.isPending} disabled={chosen.availability.needs_company && !company} onClick={() => create.mutate(chosen)}>
+            <Button variant="primary" busy={create.isPending} why={chosen.availability.needs_company && !company && t("whyOff.choose")} onClick={() => create.mutate(chosen)}>
               {t("automations.createOff")}
             </Button>
           </>

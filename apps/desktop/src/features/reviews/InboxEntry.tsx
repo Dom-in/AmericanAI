@@ -165,7 +165,7 @@ export function InboxFiles({ item, comments, onComments }: { item: InboxItem; co
                 <Button size="sm" variant="ghost" onClick={() => setDraft(null)}>
                   {tt("common.back")}
                 </Button>
-                <Button size="sm" variant="primary" onClick={save} disabled={!draft.text.trim()}>
+                <Button size="sm" variant="primary" onClick={save} why={!draft.text.trim() && tt("whyOff.write")}>
                   {tt("reviewInbox.addComment")}
                 </Button>
               </span>

@@ -49,7 +49,10 @@ pub use recruitment::{
     ApprovalRequirement, Approver, DenialCode, Recruiter, RecruitmentDecision, RecruitmentProposal,
     RecruitmentRequest, SkillMatch,
 };
-pub use service::{InstantiatedCompany, OrgService, SettingsChange, TemplateOptions};
+pub use service::{
+    Comeback, ComebackObstacle, ComebackPreview, InstantiatedCompany, OrgService, SettingsChange,
+    TemplateOptions,
+};
 pub use templates::{CompanyTemplate, DepartmentTemplate, RoleTemplate, TemplateSummary};
 pub use wake::{
     Admission, MergedWake, NotWoken, WakeBatch, WakeRequest, WakeRules, WakeTrigger, admit,
