@@ -14,15 +14,17 @@ use aai_extagent::ExternalRunReport;
 use aai_git::pr::{NewProposal, Proposal, ProposalState, TemplateVars};
 use aai_git::service::{CollectedWork, FinishedWork, WorkOutcome};
 use aai_git::{ConnectedRepo, Identity, ManagedWorktree};
-use aai_projectkit::{CheckStatus, HostOs, RecordedCheck, how_i_tested};
+use aai_projectkit::{CheckPlan, CheckStatus, HostOs, RecordedCheck, how_i_tested};
 use aai_runtime::Run;
 use aai_security::redact;
 use aai_tasks::Task;
-use aai_tools::ToolStatus;
+use aai_tools::{CancellationToken, ToolStatus};
 use std::sync::Arc;
 
 /// Longest one check command may take.
 const CHECK_LIMIT_SECS: u64 = 600;
+/// Said where a Stop came after the agent had finished.
+const STOPPED: &str = "The run was stopped, so the pull request is only prepared.";
 /// Most of the agent's own words kept in a pull request.
 const MAX_WORDS: usize = 4_000;
 
@@ -160,7 +162,7 @@ async fn settle(
     {
         return Ok(Some("This run changed nothing new.".into()));
     }
-    let checks = run_checks(core, f, &work).await?;
+    let (checks, stopped) = run_checks(core, f, &work).await?;
     let failed = checks.iter().any(|c| c.status == CheckStatus::Failed);
     vars.summary = format!(
         "{}\n\n## How I tested\n\n{}",
@@ -178,6 +180,10 @@ async fn settle(
             "A check failed, so the pull request is only prepared; look at it and open it yourself."
                 .into(),
         ));
+    }
+    // Not all checks ran. The emergency stop may be released again by now.
+    if stopped {
+        return Ok(Some(STOPPED.into()));
     }
     publish(core, f, &proposal).await.map(Some)
 }
@@ -200,16 +206,10 @@ async fn publish(core: &AppCore, f: &Finished<'_>, proposal: &Proposal) -> CoreR
                 .into(),
         );
     }
-    // The owner may have stopped this run while the checks ran.
-    if core
-        .engine
-        .store()
-        .get(f.run.id)
-        .await?
-        .status
-        .is_terminal()
-    {
-        return Ok("The run was stopped, so the pull request is only prepared.".into());
+    // The owner may have pressed Stop while the checks ran. The run is still
+    // open then, so only the mark on the task's worker tells it.
+    if core.work.stop_asked(f.task.id) {
+        return Ok(STOPPED.into());
     }
     match core
         .open_by_itself(proposal, f.task.company, f.run.employee_id)
@@ -228,47 +228,73 @@ async fn publish(core: &AppCore, f: &Finished<'_>, proposal: &Proposal) -> CoreR
 /// The project's check plan for the changed files, through the same guarded
 /// `shell.run` the employees use, under this employee's rules. A command
 /// that needs a person's approval is recorded as skipped, never as passed.
+/// A Stop ends the one that is running and skips the rest; the second value
+/// tells of it.
 async fn run_checks(
     core: &AppCore,
     f: &Finished<'_>,
     work: &CollectedWork,
-) -> CoreResult<Vec<RecordedCheck>> {
+) -> CoreResult<(Vec<RecordedCheck>, bool)> {
     let store = &core.project_setup.store;
     let Some(plan) = store.plan(f.repo.id).await? else {
-        return Ok(Vec::new());
+        return Ok((Vec::new(), false));
     };
+    // Of this run's activation, so that a Stop of an earlier one does not
+    // count. A Stop from before it is known by its mark.
+    let stop = core.cancellation.begin_run(f.run.id);
+    let checks = run_steps(core, f, work, &plan.effective, &stop).await;
+    core.cancellation.end_run(f.run.id);
+    Ok((checks?, stop.is_cancelled()))
+}
+
+async fn run_steps(
+    core: &AppCore,
+    f: &Finished<'_>,
+    work: &CollectedWork,
+    plan: &CheckPlan,
+    stop: &CancellationToken,
+) -> CoreResult<Vec<RecordedCheck>> {
+    let store = &core.project_setup.store;
+    let stopped = || stop.is_cancelled() || core.work.stop_asked(f.task.id);
     let build = store.build_settings(f.repo.id).await?.build_env();
     let changed: Vec<String> = work.files.iter().map(|c| c.path.clone()).collect();
     let mut out = Vec::new();
-    for step in plan.effective.steps_for(&changed)? {
-        let call = step.shell_run_call(HostOs::current(), &build, Some(CHECK_LIMIT_SECS))?;
-        let ctx = f.permissions.for_checks().await?;
-        let result = core.tools.invoke(&ctx, "shell.run", call.args).await;
-        let exit = result
-            .data
-            .get("exit_code")
-            .and_then(serde_json::Value::as_i64)
-            .and_then(|c| i32::try_from(c).ok());
-        let (status, detail) = match (result.status, exit) {
-            (ToolStatus::Success, Some(0)) => (CheckStatus::Passed, None),
-            (ToolStatus::Success, _) => (CheckStatus::Failed, None),
-            (ToolStatus::Error, _) => (
-                CheckStatus::Failed,
-                Some("it did not run to its end".to_string()),
-            ),
-            _ => (
-                CheckStatus::Skipped,
-                Some("this employee may not run it without your approval".to_string()),
-            ),
-        };
-        let check = RecordedCheck {
+    for step in plan.steps_for(&changed)? {
+        let mut check = RecordedCheck {
             step_id: step.id.clone(),
             command: step.command.clone(),
-            status,
-            exit_code: exit,
-            duration_ms: (status != CheckStatus::Skipped).then_some(result.duration_ms),
-            detail,
+            status: CheckStatus::Skipped,
+            exit_code: None,
+            duration_ms: None,
+            detail: Some("the work was stopped before it ended".to_string()),
         };
+        if !stopped() {
+            let call = step.shell_run_call(HostOs::current(), &build, Some(CHECK_LIMIT_SECS))?;
+            let ctx = f.permissions.for_checks().await?.with_cancel(stop.clone());
+            let result = core.tools.invoke(&ctx, "shell.run", call.args).await;
+            let exit = result
+                .data
+                .get("exit_code")
+                .and_then(serde_json::Value::as_i64)
+                .and_then(|c| i32::try_from(c).ok());
+            check.exit_code = exit;
+            (check.status, check.detail) = match (result.status, exit) {
+                (ToolStatus::Success, Some(0)) => (CheckStatus::Passed, None),
+                (ToolStatus::Success, _) => (CheckStatus::Failed, None),
+                // Ended by the Stop, which says nothing about the work.
+                (ToolStatus::Error, _) if stopped() => (check.status, check.detail),
+                (ToolStatus::Error, _) => (
+                    CheckStatus::Failed,
+                    Some("it did not run to its end".to_string()),
+                ),
+                _ => (
+                    CheckStatus::Skipped,
+                    Some("this employee may not run it without your approval".to_string()),
+                ),
+            };
+            check.duration_ms =
+                (check.status != CheckStatus::Skipped).then_some(result.duration_ms);
+        }
         store
             .record_check(f.run.id, f.repo.id, &check, aai_core::now())
             .await?;

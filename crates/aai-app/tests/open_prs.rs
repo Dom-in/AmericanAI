@@ -8,8 +8,8 @@ use aai_app::AppCore;
 use aai_app::company_delete::CompanyDeletion;
 use aai_app::repos::sync::{RemoteMode, SettingsPatch};
 use aai_app::repos::{ConnectRepositoryInput, PullRequestView};
-use aai_core::CoreError;
 use aai_core::id::{CompanyId, EmployeeId, TaskId};
+use aai_core::{ApprovalPolicy, CoreError};
 use aai_extagent::{
     Allowance, AuthConfig, AuthMode, ExternalAgentSpec, OutputFormat, PERM_EXTERNAL_AGENT,
     PromptDelivery, RunStyle,
@@ -19,6 +19,7 @@ use aai_git::PrMode;
 use aai_git::pr::ProposalState;
 use aai_git::service::NewGitAccount;
 use aai_org::{CompanyPatch, NewCompany, NewEmployee, RoleKind};
+use aai_projectkit::{CheckStep, StepKind, StepShell, Trigger};
 use aai_security::{Actor, AuditQuery};
 use aai_tasks::{NewTask, TaskStatus};
 use serde_json::{Value, json};
@@ -60,6 +61,8 @@ struct Hosted {
     /// Engage the emergency stop when open pull requests are listed, which
     /// is after the push and before one is opened.
     stop: Option<Arc<OnceLock<AppCore>>>,
+    /// Press Stop on the work under way when a path with this in it is read.
+    stop_work: Option<(&'static str, AppCore)>,
 }
 
 fn answer(state: &Mutex<Hosted>, method: &str, path: &str, body: &[u8]) -> (u16, Value) {
@@ -174,6 +177,14 @@ async fn github(hosted: Arc<Mutex<Hosted>>) -> String {
                 if let Some(core) = stop {
                     let _ = core.get().unwrap().engage_emergency_stop().await;
                 }
+                let pressed = {
+                    let mut s = hosted.lock().unwrap();
+                    s.stop_work
+                        .take_if(|(at, _)| method == "GET" && path.contains(*at))
+                };
+                if let Some((_, core)) = pressed {
+                    press_stop(&core).await;
+                }
                 let (status, body) = answer(&hosted, &method, &path, &buf[start..]);
                 let body = body.to_string();
                 let _ = socket
@@ -189,6 +200,13 @@ async fn github(hosted: Arc<Mutex<Hosted>>) -> String {
         }
     });
     base
+}
+
+/// Stop on everything under way, without waiting for its end.
+async fn press_stop(core: &AppCore) {
+    for work in core.work_running() {
+        let _ = core.stop_task_work(work.task_id, Duration::ZERO).await;
+    }
 }
 
 fn agent(script: &Path) -> ExternalAgentSpec {
@@ -243,6 +261,11 @@ struct World {
 /// The owner connected `acme/widgets` with the work branch `dev`, answering
 /// `opens_itself` in the dialog, and gave Ada an outside agent.
 async fn world(opens_itself: bool) -> World {
+    world_with(opens_itself, &[]).await
+}
+
+/// `world`, where Ada may also use these tools without asking.
+async fn world_with(opens_itself: bool, tools: &[&str]) -> World {
     let dir = tempfile::tempdir().unwrap();
     let origin = dir.path().join("origin.git");
     let seed = dir.path().join("seed");
@@ -275,6 +298,12 @@ async fn world(opens_itself: bool) -> World {
         .unwrap();
     let mut policy = company.policy.clone();
     policy.allowed_tools.push(PERM_EXTERNAL_AGENT.into());
+    if !tools.is_empty() {
+        policy
+            .allowed_tools
+            .extend(tools.iter().map(|t| t.to_string()));
+        policy.approval_policy = ApprovalPolicy::AllowWithinLimits;
+    }
     let patch = CompanyPatch {
         policy: Some(policy),
         ..Default::default()
@@ -282,6 +311,8 @@ async fn world(opens_itself: bool) -> World {
     core.org.update_company(company.id, patch).await.unwrap();
     let mut hire = NewEmployee::new(company.id, "Ada", "Developer", RoleKind::Specialist);
     hire.profile.tool_permissions = vec![PERM_EXTERNAL_AGENT.into()];
+    let tools = tools.iter().map(|t| t.to_string());
+    hire.profile.tool_permissions.extend(tools);
     let ada = core.admin_hire_employee(&owner, hire).await.unwrap().id;
 
     let account = core
@@ -785,6 +816,100 @@ async fn an_emergency_stop_halfway_and_a_refusal_leave_it_prepared() {
         (done.proposal.state, done.proposal.problem),
         (ProposalState::Open, None)
     );
+}
+
+/// The agent is done, the project's checks run: Stop ends the check, starts
+/// no other, and nothing leaves this computer.
+#[tokio::test]
+async fn a_stop_during_a_check_sends_nothing() {
+    let w = world_with(true, &["shell.run", "shell.unrestricted"]).await;
+    let repo = w.repo.parse().unwrap();
+    let found = w.core.project_setup_detect(repo).await.unwrap();
+    let record = found.plan.unwrap();
+    let beats = [w.dir.path().join("beat-1"), w.dir.path().join("beat-2")];
+    let slash = |p: &str| p.replace('\\', "/");
+    let mut plan = record.effective.clone();
+    plan.steps = beats
+        .iter()
+        .enumerate()
+        .map(|(n, file)| CheckStep {
+            id: format!("check-{n}"),
+            title: "Endless".into(),
+            command: format!(
+                "{} heartbeat {}",
+                slash(FAKE),
+                slash(&file.display().to_string())
+            ),
+            shell: StepShell::Direct,
+            env: Default::default(),
+            working_directory: None,
+            trigger: Trigger::Always,
+            kind: StepKind::Test,
+            enabled: true,
+            needs_review: None,
+            sources: Vec::new(),
+            test_args: Vec::new(),
+        })
+        .collect();
+    w.core
+        .project_plan_save(&w.owner, repo, plan, record.revision)
+        .await
+        .unwrap();
+    w.agent_will(json!({"files": {"hello.txt": "one\n"}, "say": "Hello."}));
+    let (core, first) = (w.core.clone(), beats[0].clone());
+    let owner = tokio::spawn(async move {
+        while !first.exists() {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        press_stop(&core).await;
+    });
+    let id = w.task("Say hello").await;
+    let said = w.said(id).await;
+    assert!(owner.is_finished(), "the check never ran: {said}");
+    assert!(said.contains("The run was stopped"), "{said}");
+    let pr = w.prepared(id).await;
+    assert_eq!(pr.proposal.state, ProposalState::Ready, "{pr:?}");
+    let body = &pr.proposal.body;
+    assert_eq!(body.matches("the work was stopped").count(), 2, "{body}");
+    assert!(!beats[1].exists(), "no check starts after a Stop");
+    assert!(w.pulls().is_empty() && w.pushed(&w.origin()).is_empty());
+    // The prepared one is still the owner's to open.
+    w.core
+        .pull_request_open(&w.owner, pr.proposal.id, &pr.proposal.head_commit)
+        .await
+        .unwrap();
+    assert_eq!(w.pulls().len(), 1);
+}
+
+/// Without a check plan: Stop while it is being sent keeps back every step
+/// that is not done yet.
+#[tokio::test]
+async fn a_stop_without_checks_keeps_the_pull_request_back() {
+    let w = world(true).await;
+    // After the push, before a pull request is opened.
+    w.hosted.lock().unwrap().stop_work = Some(("/pulls?", w.core.clone()));
+    w.agent_will(json!({"files": {"hello.txt": "one\n"}, "say": "Hello."}));
+    let id = w.task("Say hello").await;
+    let pr = w.prepared(id).await;
+    assert_eq!(pr.proposal.state, ProposalState::Ready, "{pr:?}");
+    let problem = pr.proposal.problem.unwrap();
+    assert!(problem.contains("the work was stopped"), "{problem}");
+    assert!(w.pulls().is_empty());
+
+    // Before the push: its pull request is open, and there is new work.
+    let w = world(true).await;
+    w.agent_will(json!({"files": {"hello.txt": "one\n"}, "say": "Hello."}));
+    let id = w.task("Say hello").await;
+    let branch = w.pushed(&w.origin()).remove(0);
+    let sent = git(&w.origin(), &["rev-parse", &branch]);
+    w.hosted.lock().unwrap().stop_work = Some(("/pulls/1", w.core.clone()));
+    w.agent_will(json!({"files": {"hello.txt": "two\n"}, "say": "Again."}));
+    w.sent_back(id).await;
+    let pr = w.prepared(id).await;
+    assert_eq!(pr.proposal.state, ProposalState::Ready, "{pr:?}");
+    let problem = pr.proposal.problem.unwrap();
+    assert!(problem.contains("the work was stopped"), "{problem}");
+    assert_eq!(git(&w.origin(), &["rev-parse", &branch]), sent);
 }
 
 #[tokio::test]

@@ -6,7 +6,7 @@ const KNOWN: readonly [RegExp, string][] = [
   [/^A check failed\.$/, "checkFailed"],
   [/emergency stop/i, "stopped"],
   [/no longer allow it to be opened by itself/, "takenBack"],
-  [/the work was paused/, "paused"],
+  [/the work was (paused|stopped)/, "paused"],
   [/what looks like a secret/, "secret"],
   [/newer work than the one you looked at/, "newer"],
   [/was closed on the host/, "closed"],

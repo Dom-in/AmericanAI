@@ -45,6 +45,8 @@ struct Allowed<'a> {
     /// Opening it without a click: whose work it is. The owner's standing
     /// permission and the company's and employee's pauses are read again.
     by_itself: Option<(CompanyId, EmployeeId)>,
+    /// The task it was made for: a Stop of its work also keeps it here.
+    task: Option<TaskId>,
 }
 
 #[async_trait]
@@ -68,6 +70,13 @@ impl PublishGuard for Allowed<'_> {
         }
         .await
         .map_err(|e| GitError::Conflict(e.to_string()))?;
+        // Last: a Stop may come while the rest is read.
+        if self
+            .task
+            .is_some_and(|task| self.core.work.stop_asked(task))
+        {
+            return refuse("the work was stopped");
+        }
         match asked {
             (false, _) => refuse("you no longer allow it to be opened by itself"),
             (_, true) => refuse("the work was paused"),
@@ -327,6 +336,7 @@ impl AppCore {
             core: self,
             repository: repo.id,
             by_itself,
+            task: proposal.task_id,
         };
         let published = async {
             let target = self.publish_target(&repo).await?;
