@@ -99,7 +99,7 @@ function ProjectBody({ view }: { view: ProjectView }) {
                 ))}
               </select>
             )}
-            <Button icon={Pencil} onClick={() => setEditing(true)} disabled={project.status === "cancelled"}>
+            <Button icon={Pencil} onClick={() => setEditing(true)} why={project.status === "cancelled" && tt("whyOff.projectOver")}>
               {tt("common.edit")}
             </Button>
           </div>
@@ -154,7 +154,7 @@ function ProjectBody({ view }: { view: ProjectView }) {
         title={tt("projects.tasksCount", { count: view.tasks.length })}
         flush
         actions={
-          <Button size="sm" variant="primary" icon={Plus} onClick={() => setAddingTask(true)} disabled={project.status === "cancelled" || project.status === "completed"}>
+          <Button size="sm" variant="primary" icon={Plus} onClick={() => setAddingTask(true)} why={(project.status === "cancelled" || project.status === "completed") && tt("whyOff.projectOver")}>
             {tt("projects.newTask")}
           </Button>
         }
@@ -205,7 +205,7 @@ function ProjectBody({ view }: { view: ProjectView }) {
         title={tt("projects.milestones")}
         flush
         actions={
-          <Button size="sm" icon={Plus} onClick={() => setAddingMilestone(true)} disabled={project.status === "cancelled"}>
+          <Button size="sm" icon={Plus} onClick={() => setAddingMilestone(true)} why={project.status === "cancelled" && tt("whyOff.projectOver")}>
             {tt("projects.addMilestone")}
           </Button>
         }

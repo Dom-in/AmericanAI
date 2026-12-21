@@ -393,3 +393,72 @@ async fn search_finds_other_word_endings_and_suggests_only_what_fits() {
     let chance = w.kb.suggest_as(w.ann, other, 3).await.unwrap();
     assert!(chance.is_empty());
 }
+
+#[tokio::test]
+async fn what_was_handed_over_is_kept_apart_from_what_became_of_it() {
+    use aai_memory::knowledge::{HandedOver, SourceState, Work};
+    let w = World::new().await;
+    let open = w
+        .save(draft("Prices", "Kettle 20", Audience::Company))
+        .await;
+    let twin = w.save(draft("prices", "Kettle 99", only(&[w.ann]))).await;
+    let gone = w.save(draft("Old", "Kettle 5", Audience::Company)).await;
+    let given: Vec<HandedOver> =
+        w.kb.search_as(w.ann, "kettle", 9)
+            .await
+            .unwrap()
+            .iter()
+            .map(HandedOver::from)
+            .collect();
+    assert_eq!(given.len(), 3);
+    let work = Work::Reply("r1".into());
+    for _ in 0..2 {
+        w.kb.record_handed_over(w.company, &work, &given)
+            .await
+            .unwrap();
+    }
+    let sources = async |company, shown| {
+        let all = w.kb.sources(company, std::slice::from_ref(&work), shown);
+        all.await.unwrap().remove(&work)
+    };
+    let find = |s: &aai_memory::knowledge::Sources, id| {
+        s.documents.iter().find(|d| d.document == id).cloned()
+    };
+
+    let all = sources(w.company, Shown::All).await.unwrap();
+    assert_eq!((all.documents.len(), all.hidden), (3, 0));
+    let shown = find(&all, open.id).unwrap();
+    assert!(shown.same_name && find(&all, twin.id).unwrap().same_name);
+    assert_eq!(shown.parts, [(1, 1)]);
+    assert_eq!(shown.state, SourceState::Unchanged);
+
+    // Who sees only documents for everyone is not told the other's name.
+    let some = sources(w.company, Shown::WholeCompanyOnly).await.unwrap();
+    assert_eq!((some.documents.len(), some.hidden), (2, 1));
+    assert!(find(&some, twin.id).is_none());
+    assert!(!find(&some, open.id).unwrap().same_name);
+    assert!(sources(w.other, Shown::All).await.is_none());
+
+    w.edit(open.id, 1, draft("Prices", "Kettle 30", Audience::Company))
+        .await;
+    w.kb.delete(w.company, gone.id).await.unwrap();
+    let all = sources(w.company, Shown::All).await.unwrap();
+    assert_eq!(find(&all, open.id).unwrap().state, SourceState::Changed);
+    let old = find(&all, gone.id).unwrap();
+    assert_eq!((old.state, old.saved_at), (SourceState::Deleted, None));
+    let some = sources(w.company, Shown::WholeCompanyOnly).await.unwrap();
+    assert_eq!((some.documents.len(), some.hidden), (1, 2));
+}
+
+#[tokio::test]
+async fn the_lengths_of_the_parts_cover_the_text() {
+    let w = World::new().await;
+    let text = "Zażółć gęślą jaźń. ".repeat(400);
+    let id = w.save(draft("Long", &text, Audience::Company)).await.id;
+    let doc = w.kb.get(w.company, id, Shown::All).await.unwrap().unwrap();
+    assert!(doc.part_chars.len() > 1);
+    assert_eq!(
+        doc.part_chars.iter().sum::<usize>(),
+        doc.body.chars().count()
+    );
+}

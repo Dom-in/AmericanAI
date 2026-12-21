@@ -45,7 +45,7 @@ export function ApproveForEmployeesDialog({ view, onClose }: { view: McpServerVi
           <Button variant="ghost" onClick={close}>
             {t("common.cancel")}
           </Button>
-          <Button variant="danger" busy={approve.isPending} disabled={typed !== CONFIRM_WORD || !view} onClick={() => view && approve.mutate(view)}>
+          <Button variant="danger" busy={approve.isPending} why={typed !== CONFIRM_WORD && t("whyOff.typeWord")} disabled={!view} onClick={() => view && approve.mutate(view)}>
             {t("extensions.approveForEmployees")}
           </Button>
         </>

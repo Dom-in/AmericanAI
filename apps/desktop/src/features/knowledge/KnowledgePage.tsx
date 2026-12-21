@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { BookOpen, FileText, Plus, Search, StickyNote } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router";
 import { Disclosure } from "@/components/Disclosure";
 import { List, ListRow } from "@/components/ListRow";
 import { LoadProblem } from "@/components/LoadProblem";
@@ -12,6 +13,7 @@ import { formatDateTime, formatRelative } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { audienceLabel, excerpt, type Names } from "@/lib/knowledge";
 import { useOrgView } from "@/lib/queries";
+import { markedParts } from "@/lib/knowledge-sources";
 import { DocumentDialog } from "./DocumentDialog";
 import { DocumentEditor } from "./DocumentEditor";
 import "./knowledge.css";
@@ -30,7 +32,11 @@ export function KnowledgePage() {
 function Knowledge({ companyId }: { companyId: string }) {
   const [text, setText] = useState("");
   const [query, setQuery] = useState("");
-  const [open, setOpen] = useState<DocumentId | null>(null);
+  // A source under an answer links to its document, so which one is open is in the address.
+  const [params, setParams] = useSearchParams();
+  const open: DocumentId | null = params.get("document");
+  const marked = useMemo(() => markedParts(params.get("parts")), [params]);
+  const setOpen = (id: DocumentId | null) => setParams(id ? { document: id } : {}, { replace: true });
   const [editing, setEditing] = useState<KnowledgeDocument | "new" | null>(null);
 
   useEffect(() => {
@@ -136,6 +142,7 @@ function Knowledge({ companyId }: { companyId: string }) {
           id={open}
           names={names}
           canEdit={canEdit}
+          marked={marked}
           onClose={() => setOpen(null)}
           onEdit={(doc) => {
             setOpen(null);

@@ -147,7 +147,7 @@ export function ReviewCard({ view, fingerprint, comments = [], onSentBack }: { v
             <Button variant="ghost" onClick={() => setSendingBack(false)}>
               {tt("common.back")}
             </Button>
-            <Button variant="primary" onClick={() => sendBack.mutate()} busy={sendBack.isPending} disabled={!canSendBack}>
+            <Button variant="primary" onClick={() => sendBack.mutate()} busy={sendBack.isPending} why={!canSendBack && tt("whyOff.write")}>
               {tt("reviews.sendBack")}
             </Button>
           </>
@@ -157,7 +157,7 @@ export function ReviewCard({ view, fingerprint, comments = [], onSentBack }: { v
             <Button onClick={() => setSendingBack(true)} disabled={complete.isPending}>
               {tt("reviews.sendBack")}
             </Button>
-            <Button variant="primary" onClick={() => complete.mutate()} busy={complete.isPending} disabled={outstanding > 0}>
+            <Button variant="primary" onClick={() => complete.mutate()} busy={complete.isPending} why={outstanding > 0 && tt("reviews.stillToCheck", { count: outstanding })}>
               {criteria.length > 0 ? tt("reviews.markVerified") : tt("reviews.acceptComplete")}
             </Button>
           </>
