@@ -15,6 +15,7 @@ use aai_core::{CoreError, CoreResult};
 use aai_jobs::{AnalysisAuthorisation, AnalysisPurpose};
 use aai_org::Employee;
 use aai_security::{Action, Actor, Resource};
+use aai_tools::Workspace;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 
@@ -87,26 +88,67 @@ fn check_picked(picked: &[PathBuf], max_bytes: u64) -> CoreResult<()> {
     Ok(())
 }
 
+/// Where the copies for `task` are on disk. The company's folder belongs to
+/// its employees too: when a link there leads somewhere else, this refuses.
+fn copies_folder(root: &Path, task: TaskId) -> std::io::Result<PathBuf> {
+    let found = Workspace::new(root).and_then(|w| w.resolve(&format!("analysis/{task}")));
+    Ok(found.map_err(std::io::Error::other)?.abs().to_path_buf())
+}
+
+/// Copy `from` to `to`, which must not be there yet.
+fn copy_new(from: &Path, to: &Path) -> std::io::Result<()> {
+    let mut source = std::fs::File::open(from)?;
+    let mut target = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(to)?;
+    if let Err(e) = std::io::copy(&mut source, &mut target) {
+        drop(target);
+        let _ = std::fs::remove_file(to);
+        return Err(e);
+    }
+    Ok(())
+}
+
+/// All of them or none: a copy that fails takes back the ones before it.
 fn copy_all(root: &Path, task: TaskId, copies: &[Copy]) -> std::io::Result<()> {
-    std::fs::create_dir_all(root.join(folder_of(task)))?;
+    std::fs::create_dir_all(root)?;
+    let folder = copies_folder(root, task)?;
+    std::fs::create_dir_all(&folder)?;
+    let mut done: Vec<PathBuf> = Vec::new();
     for c in copies {
-        std::fs::copy(&c.from, root.join(&c.rel))?;
+        let name = c.rel.rsplit('/').next().unwrap_or(&c.rel);
+        let to = folder.join(name);
+        if let Err(e) = copy_new(&c.from, &to) {
+            for made in &done {
+                let _ = std::fs::remove_file(made);
+            }
+            return Err(std::io::Error::new(e.kind(), format!("{name}: {e}")));
+        }
+        done.push(to);
     }
     Ok(())
 }
 
 /// Delete the copies made for `task`, and nothing else that was listed.
 fn delete_copies(root: &Path, task: TaskId, files: &[String]) {
-    let folder = folder_of(task);
-    for rel in files.iter().filter(|f| f.starts_with(&folder)) {
-        if let Err(e) = std::fs::remove_file(root.join(rel))
+    let folder = match copies_folder(root, task) {
+        Ok(folder) => folder,
+        Err(e) => {
+            tracing::warn!(error = %e, "the files copied for analysis were not deleted");
+            return;
+        }
+    };
+    let prefix = folder_of(task);
+    for name in files.iter().filter_map(|f| f.strip_prefix(&prefix)) {
+        if let Err(e) = std::fs::remove_file(folder.join(name))
             && e.kind() != std::io::ErrorKind::NotFound
         {
             tracing::warn!(error = %e, "a file copied for analysis could not be deleted");
         }
     }
     // Only when empty: an employee may have written next to them.
-    let _ = std::fs::remove_dir(root.join(folder));
+    let _ = std::fs::remove_dir(folder);
 }
 
 impl AppCore {
@@ -342,5 +384,70 @@ mod tests {
         );
         let more = plan_copies(task, &[r"C:\a\save.dat".into()], &rels);
         assert_eq!(more[0].rel, format!("analysis/{task}/save (3).dat"));
+    }
+
+    /// A link to a folder, as an employee with a shell could make it.
+    fn link_folder(link: &Path, target: &Path) {
+        #[cfg(windows)]
+        {
+            let made = std::process::Command::new("cmd")
+                .args(["/C", "mklink", "/J"])
+                .arg(link)
+                .arg(target)
+                .output()
+                .unwrap();
+            assert!(made.status.success(), "{made:?}");
+        }
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(target, link).unwrap();
+    }
+
+    #[test]
+    fn copies_do_not_follow_a_link_out_of_the_companys_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        let (root, away) = (dir.path().join("company"), dir.path().join("away"));
+        std::fs::create_dir_all(root.join("analysis")).unwrap();
+        std::fs::create_dir_all(&away).unwrap();
+        let picked = dir.path().join("save.dat");
+        std::fs::write(&picked, "the owner's").unwrap();
+        let task = TaskId::new();
+        let copies = plan_copies(task, &[picked], &[]);
+        link_folder(&root.join("analysis").join(task.to_string()), &away);
+
+        assert!(copy_all(&root, task, &copies).is_err());
+        assert_eq!(std::fs::read_dir(&away).unwrap().count(), 0);
+
+        // Withdrawing does not delete there either.
+        std::fs::write(away.join("save.dat"), "not a copy").unwrap();
+        delete_copies(&root, task, &[copies[0].rel.clone()]);
+        assert!(away.join("save.dat").exists());
+    }
+
+    #[test]
+    fn copies_are_new_files_or_none_at_all() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("company");
+        let task = TaskId::new();
+        let folder = root.join(format!("analysis/{task}"));
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("b.dat"), "the employee's").unwrap();
+        let picked = [dir.path().join("a.dat"), dir.path().join("b.dat")];
+        for p in &picked {
+            std::fs::write(p, "the owner's").unwrap();
+        }
+
+        assert!(copy_all(&root, task, &plan_copies(task, &picked, &[])).is_err());
+        assert!(!folder.join("a.dat").exists());
+        let kept = std::fs::read_to_string(folder.join("b.dat")).unwrap();
+        assert_eq!(kept, "the employee's");
+
+        // With the name free again, the same files are copied.
+        std::fs::remove_file(folder.join("b.dat")).unwrap();
+        let copies = plan_copies(task, &picked, &[]);
+        copy_all(&root, task, &copies).unwrap();
+        assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 2);
+        let made: Vec<_> = copies.iter().map(|c| c.rel.clone()).collect();
+        delete_copies(&root, task, &made);
+        assert!(!folder.exists());
     }
 }

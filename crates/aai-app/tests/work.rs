@@ -1364,3 +1364,28 @@ async fn employees_are_offered_the_workforce_tools_their_grants_cover() {
         "{offered:?}"
     );
 }
+
+/// The button "Try again" on a failed task: a new run, and the old one stays.
+#[tokio::test]
+async fn failed_work_can_be_tried_again() {
+    let w = world().await;
+    let ada = w.employee("Ada", &[]).await;
+    let task = w.task("Write notes", ada, &[]).await;
+    let acc = w.core.gateway.accounts().await.unwrap().remove(0);
+    let answers = MockProvider::new(&["m"]);
+    for _ in 0..3 {
+        answers.push(MockStep::Text(String::new()));
+    }
+    answers.push(MockStep::Text("Done.".into()));
+    w.core.gateway.install_provider(acc.id, Arc::new(answers));
+    w.core.start_task_work(task).await.unwrap();
+    w.idle().await;
+    assert_eq!(w.status(task).await, TaskStatus::Failed);
+
+    w.core.assign_and_start(task, ada).await.unwrap();
+    w.idle().await;
+    let view = w.core.task_view(task).await.unwrap();
+    assert_eq!(view.detail.task.status, TaskStatus::Completed);
+    assert_eq!(view.runs.len(), 2);
+    assert!(view.detail.task.result.unwrap().failure.is_none());
+}

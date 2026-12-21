@@ -962,7 +962,8 @@ impl AppCore {
             .await?)
     }
 
-    /// Assign a task to an employee and start work on it. A task still in
+    /// Assign a task to an employee and start work on it, also again when it
+    /// failed (a new run, the old one stays in the history). One still in
     /// Backlog or Planned is first moved to Ready, which the task engine
     /// refuses while dependencies are incomplete.
     pub async fn assign_and_start(
@@ -975,7 +976,10 @@ impl AppCore {
         self.refuse_left_assignee(employee).await?;
         let tasks = self.owner_tasks();
         let task = tasks.get_task(task_id).await?;
-        if matches!(task.status, TaskStatus::Backlog | TaskStatus::Planned) {
+        if matches!(
+            task.status,
+            TaskStatus::Backlog | TaskStatus::Planned | TaskStatus::Failed
+        ) {
             tasks
                 .transition(task_id, Transition::to(TaskStatus::Ready))
                 .await?;
