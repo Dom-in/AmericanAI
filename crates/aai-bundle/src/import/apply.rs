@@ -15,6 +15,7 @@ use crate::services::BundleServices;
 use aai_automation::{WorkflowId, WorkflowSpec};
 use aai_core::id::{CompanyId, DepartmentId, EmployeeId};
 use aai_mcp::{AccessScope, McpServerId, NewMcpServer, TrustLevel};
+use aai_memory::knowledge::DocumentId;
 use aai_org::{EmploymentStatus, NewDepartment};
 use aai_security::{HumanActor, UserId};
 use aai_skills::{Scope, SkillRef};
@@ -29,6 +30,7 @@ pub struct ImportReport {
     pub employees: HashMap<String, EmployeeId>,
     pub automations: HashMap<String, WorkflowId>,
     pub mcp_servers: HashMap<String, McpServerId>,
+    pub documents: HashMap<String, DocumentId>,
     /// Skill assignments made, all switched off.
     pub skills_assigned: usize,
     /// Items not imported, with the reason.
@@ -191,6 +193,10 @@ impl BundleServices {
         let mcp_servers = self
             .write_mcp(plan, company.id, &employees, created)
             .await?;
+        // Undone with the company, which they belong to.
+        let documents = self
+            .write_documents(plan, actor, company.id, &departments, &employees)
+            .await?;
 
         Ok(ImportReport {
             company_id: company.id,
@@ -198,6 +204,7 @@ impl BundleServices {
             employees,
             automations,
             mcp_servers,
+            documents,
             skills_assigned,
             skipped,
             applied_by: actor.user_id(),
@@ -349,7 +356,7 @@ fn lookup(refs: &HashMap<String, String>, key: &str) -> BundleResult<String> {
         .ok_or_else(|| BundleError::rejected(format!("unknown reference {key:?}")))
 }
 
-fn skipped(plan: &ImportPlan, key: &str) -> bool {
+pub(super) fn skipped(plan: &ImportPlan, key: &str) -> bool {
     plan.items
         .iter()
         .any(|i| i.key == key && matches!(i.action, PlannedAction::Skip(_)))

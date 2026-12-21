@@ -37,6 +37,9 @@ pub enum BundleError {
     #[error("MCP: {0}")]
     Mcp(#[from] aai_mcp::McpError),
 
+    #[error("Knowledge Base: {0}")]
+    Knowledge(#[from] aai_memory::MemoryError),
+
     /// Reading or recording which package an employee came from.
     #[error("employee origin: {0}")]
     Origin(#[from] aai_core::CoreError),

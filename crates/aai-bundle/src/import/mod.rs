@@ -4,6 +4,7 @@
 
 mod apply;
 mod build;
+mod documents;
 
 pub use apply::ImportReport;
 
@@ -142,6 +143,7 @@ impl BundleServices {
             .await?;
         self.preview_automations(&bundle, &mut items, &mut warnings);
         self.preview_mcp(&bundle, &mut items, &mut warnings);
+        self.preview_documents(&bundle.payload.documents, &mut items, &mut warnings);
         Ok(ImportPlan {
             company_name: p.company.name.trim().to_string(),
             items,
@@ -151,6 +153,7 @@ impl BundleServices {
             integrity_verified: bundle.integrity.is_some(),
             bundle,
             values: BTreeMap::new(),
+            author: None,
             excluded: BTreeSet::new(),
             limits: self.limits.clone(),
         })

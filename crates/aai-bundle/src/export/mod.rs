@@ -4,17 +4,19 @@
 //! (definition only), skill assignments (references), automations
 //! (definitions, scrubbed) and MCP server definitions (command or URL, with
 //! every secret, header value, environment value and local path turned into
-//! a placeholder).
+//! a placeholder), and the Knowledge Base documents the person may see.
 //!
-//! What is never exported, because it is never read: memory, lessons,
+//! What is never exported, because it is never read: what employees remember, lessons,
 //! transcripts, task history, audit records, account ids and keys, secret
 //! values or references, Bridge devices, employee status and timestamps.
 
 mod automation;
+mod documents;
 mod employee;
 mod extras;
 mod private_text;
 
+pub use documents::ExportedDocuments;
 pub use employee::{EmployeeTemplate, FoundPiece, KnownNames, Place};
 pub use private_text::{Piece, PieceKind};
 
@@ -28,6 +30,7 @@ use crate::parse::validate_payload;
 use crate::scrub::{PlaceholderSet, clean_text};
 use crate::services::BundleServices;
 use aai_core::id::CompanyId;
+use aai_memory::knowledge::Shown;
 use aai_org::{Company, Department, Employee};
 use std::collections::HashMap;
 
@@ -37,6 +40,7 @@ pub struct ExportOutcome {
     pub bundle: Bundle,
     /// What was removed or left out, for the owner to read before sharing.
     pub notes: Vec<String>,
+    pub documents: ExportedDocuments,
 }
 
 /// Source ids (as strings) to bundle keys.
@@ -83,7 +87,20 @@ impl BundleServices {
     /// Export one company. The bundle carries an integrity digest and is
     /// checked against this installation's own import limits before it is
     /// returned, so an export that could not be imported fails here.
+    ///
+    /// Of the Knowledge Base it holds only the documents that are for the
+    /// whole company; see [`export_company_shown`](Self::export_company_shown).
     pub async fn export_company(&self, id: CompanyId) -> BundleResult<ExportOutcome> {
+        self.export_company_shown(id, Shown::WholeCompanyOnly).await
+    }
+
+    /// [`export_company`](Self::export_company) for a person who may open
+    /// the documents `shown` says.
+    pub async fn export_company_shown(
+        &self,
+        id: CompanyId,
+        shown: Shown,
+    ) -> BundleResult<ExportOutcome> {
         let company = self.org.get_company(id).await?;
         let departments = self.org.list_departments(id).await?;
         let employees = self.org.list_employees(id, false).await?;
@@ -132,6 +149,8 @@ impl BundleServices {
         let automations = self.export_automations(&mut ctx, id).await?;
         let mcp_servers = self.export_mcp(&mut ctx).await?;
 
+        let (document_defs, documents) = self.export_documents(&mut ctx, id, shown).await?;
+
         let payload = Payload {
             company: company_def,
             departments: department_defs,
@@ -139,6 +158,7 @@ impl BundleServices {
             skills,
             automations,
             mcp_servers,
+            documents: document_defs,
             placeholders: ctx.placeholders.into_vec(),
         };
         validate_payload(&payload, &self.limits)?;
@@ -153,6 +173,7 @@ impl BundleServices {
         Ok(ExportOutcome {
             bundle,
             notes: ctx.notes,
+            documents,
         })
     }
 }

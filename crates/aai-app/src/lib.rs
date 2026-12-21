@@ -924,6 +924,7 @@ impl AppCore {
             .with_skills(skills.clone())
             .with_automation(automation.clone())
             .with_mcp(mcp.clone())
+            .with_knowledge(knowledge::KnowledgeBase::new(&db))
             // So an imported employee keeps the limit of the package they came from.
             .with_origins(Arc::new(jobs::market::HiredPackages::new(
                 &db,

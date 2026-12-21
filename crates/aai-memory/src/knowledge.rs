@@ -221,10 +221,50 @@ impl KnowledgeBase {
         draft: DocumentDraft,
         author: &str,
     ) -> MemoryResult<SaveOutcome> {
+        self.write(company, replacing, draft, author, false).await
+    }
+
+    /// Whether an import would take this document, and how many values in it
+    /// would be stored as `[redacted]`. The same policy as for one the owner
+    /// adds; who may read it is not looked at.
+    pub fn judge_import(draft: DocumentDraft) -> Result<usize, SaveRefusal> {
+        check(draft, "").map(|(_, hidden_values)| hidden_values)
+    }
+
+    /// Add a document from an exported company. Unlike [`save`](Self::save)
+    /// it may have no readers left: it then stays closed until the owner
+    /// chooses some, and is not lost.
+    pub async fn import(
+        &self,
+        company: CompanyId,
+        draft: DocumentDraft,
+        author: &str,
+    ) -> MemoryResult<SaveOutcome> {
+        self.write(company, None, draft, author, true).await
+    }
+
+    async fn write(
+        &self,
+        company: CompanyId,
+        replacing: Option<(DocumentId, u32)>,
+        draft: DocumentDraft,
+        author: &str,
+        may_be_closed: bool,
+    ) -> MemoryResult<SaveOutcome> {
         let (checked, hidden_values) = match check(draft, author) {
             Ok(ok) => ok,
             Err(refusal) => return Ok(SaveOutcome::Refused { refusal }),
         };
+        let nobody = match &checked.audience {
+            Audience::Company => false,
+            Audience::Department { department } => department.is_none(),
+            Audience::Employees { employees } => employees.is_empty(),
+        };
+        if nobody && !may_be_closed {
+            return Ok(SaveOutcome::Refused {
+                refusal: SaveRefusal::NoReaders,
+            });
+        }
         let written = store::write(&self.pool, company, replacing, &checked).await?;
         Ok(match written {
             Ok(document) => SaveOutcome::Saved {
@@ -325,7 +365,7 @@ impl KnowledgeBase {
     }
 }
 
-/// The policy: sizes, somebody to read it, and no credentials.
+/// The policy for the text: sizes and no credentials.
 fn check(draft: DocumentDraft, author: &str) -> Result<(Checked, usize), SaveRefusal> {
     let title = one_line(&draft.title);
     let file_name = draft
@@ -367,14 +407,6 @@ fn check(draft: DocumentDraft, author: &str) -> Result<(Checked, usize), SaveRef
         .or_else(|| find_secret(body))
     {
         return Err(SaveRefusal::HoldsSecret { what: what.into() });
-    }
-    let nobody = match &draft.audience {
-        Audience::Company => false,
-        Audience::Department { department } => department.is_none(),
-        Audience::Employees { employees } => employees.is_empty(),
-    };
-    if nobody {
-        return Err(SaveRefusal::NoReaders);
     }
     let (body, hidden_values) = redact_probable_counted(body);
     let checked = Checked {
