@@ -164,6 +164,25 @@ block telling the model to treat them as data; the runtime adds no framing of
 its own. Package scanning exists only as the in-progress static scan in
 `aai-skills`, which nothing calls yet.
 
+**Pages shown in a message.** HTML and SVG in an answer, or in a file an employee
+made, are shown as a preview (`features/chat/rich/PreviewFrame.tsx`). The page is
+never put into the app's own document. It is held by several locks, and each of
+them is enough for what it covers:
+
+- an `iframe` with an empty `sandbox`: no scripts, forms, new windows, downloads,
+  shared origin, or navigation of the app;
+- its own content policy, `default-src 'none'`, with only inline styles and
+  `data:` pictures: no network. The app's policy applies inside it as well, and
+  keeps the frame from being sent to another address;
+- `inert`: no click, key or focus reaches it;
+- before that, everything that loads, runs, embeds or links is taken out
+  (`previewRules.ts`), and very large or deeply nested pages are shown as code.
+
+A line of the app's own under every preview says that the AI made it and that its
+buttons do nothing. `apps/desktop/tools/check-previews.mjs` tries the known ways
+out in a real browser or in the running app and counts what reaches a server.
+Previews that run JavaScript do not exist.
+
 ### 10. No unrestricted remote execution
 
 Marked planned in SECURITY.md. `aai-bridge` (in progress) implements pairing

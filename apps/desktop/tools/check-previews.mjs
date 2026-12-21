@@ -188,6 +188,7 @@ async function useBareFrames(page) {
 
 let browser;
 let profile;
+let closeBrowser = async () => {};
 try {
   if (option("attach")) {
     const page = await connect(option("attach"));
@@ -198,6 +199,8 @@ try {
     profile = mkdtempSync(join(process.env.TEMP ?? tmpdir(), "previews-"));
     browser = spawn(option("chrome", "chrome"), ["--headless=new", "--remote-debugging-port=9334", `--user-data-dir=${profile}`, "--window-size=1100,900", "about:blank"], { stdio: "ignore" });
     const page = await connect(9334);
+    // Asked to close, it lets go of its profile folder; killed, it may not.
+    closeBrowser = () => Promise.race([page.send("Browser.close").catch(() => {}), sleep(3000)]);
     const open = async (show, ready = "document.querySelector('[data-preview]')") => {
       await page.send("Page.navigate", { url: `${HARNESS}?show=${show}&base=${BASE}` });
       for (let i = 0; i < 120 && !(await page.run(`location.search.includes('show=${show}&') && !!(${ready})`).catch(() => false)); i++) await sleep(500);
@@ -240,8 +243,9 @@ try {
     check(`streaming: code first, then the page once, at one height (${seen.at(-1)})`, states[0] === "code" && states.lastIndexOf("code") < states.indexOf("page") && pages.length === 1, seen.join(" > "));
   }
 } finally {
+  await closeBrowser();
+  await sleep(1500);
   browser?.kill();
-  await sleep(500);
   try {
     if (profile) rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
   } catch (error) {
