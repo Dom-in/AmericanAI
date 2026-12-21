@@ -268,7 +268,7 @@ async fn the_first_employee_answers_from_a_document_until_it_is_deleted() {
             model_id: "demo".into(),
         },
     };
-    let started = core.simple_start_begin(&owner, start).await.unwrap();
+    let started = core.simple_start_begin(&owner, &start).await.unwrap();
     let (c, ola) = (started.company_id, started.employee_id);
     assert!(core.org.effective_tools(ola).await.unwrap().is_empty());
     let text =
