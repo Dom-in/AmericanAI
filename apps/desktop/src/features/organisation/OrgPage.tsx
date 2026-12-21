@@ -182,7 +182,8 @@ function OrgChartView({ org }: { org: OrgView }) {
 
 const ROLE_KINDS: readonly RoleKind[] = ["specialist", "manager", "director", "ceo"];
 
-export function HireDialog({ companyId, org, onClose }: { companyId: string; org: OrgView; onClose: () => void }) {
+/** `then`: where to go after hiring, the new person's page (default) or their chat. */
+export function HireDialog({ companyId, org, onClose, then = "profile" }: { companyId: string; org: OrgView; onClose: () => void; then?: "profile" | "chat" }) {
   const client = useQueryClient();
   const navigate = useNavigate();
   const active = org.employees.filter((r) => r.employee.status !== "retired");
@@ -218,7 +219,7 @@ export function HireDialog({ companyId, org, onClose }: { companyId: string; org
       void client.invalidateQueries({ queryKey: queryKeys.companies });
       toast("success", tt("org.hired", { name: employee.name }), employee.title);
       onClose();
-      navigate(`/employees/${employee.id}`);
+      navigate(then === "chat" ? `/chat/${employee.id}` : `/employees/${employee.id}`);
     },
   });
 
