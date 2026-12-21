@@ -1,4 +1,8 @@
 export default {
+  "jobRules.restoredTitle": "Medarbetare frågar dig först, som deras jobb säger",
+  "jobRules.restoredBody": "En tidigare version höll inte det. Nu frågar de: {names}",
+  "jobRules.unclearTitle": "Bestäm när de här medarbetarna frågar dig",
+  "jobRules.unclearBody": "Jobbet de anställdes för finns inte längre, så dess regel är inte känd. Tills du bestämmer frågar de före varje ändring: {names}",
   "router.noModels": "Inga AI-modeller är konfigurerade än. Anslut en AI-tjänst och leta upp dess modeller.",
   "router.exhausted": "Ingen AI-modell kan ta sig an detta just nu: alla är avstängda, över sin gräns eller misslyckades.",
   "router.notAllowed": "Ingen av de AI-modeller som fungerar just nu är tillåten för den här medarbetaren. Den väntar på att du väljer en.",

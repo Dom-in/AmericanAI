@@ -129,7 +129,8 @@ pub struct EmployeeProfile {
     pub decision_authority: RiskLevel,
     /// When this employee asks a person, set by the job they were hired for.
     /// It can only make the company's own policy stricter, never looser; see
-    /// [`crate::OrgService::approval_policy_of`]. `None` leaves it to the company.
+    /// [`crate::OrgService::approval_policy_of`]. `None` means no
+    /// rule was ever set; an owner who leaves it to the company sets the loosest.
     pub approval_policy: Option<ApprovalPolicy>,
     /// Matrix reporting: departments this employee assists without changing manager.
     pub dotted_line_departments: Vec<DepartmentId>,

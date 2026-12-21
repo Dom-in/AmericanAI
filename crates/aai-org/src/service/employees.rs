@@ -103,6 +103,9 @@ impl OrgService {
         if let Some(description) = patch.description {
             employee.description = description.trim().to_string();
         }
+        if let Some(rule) = patch.approval_policy {
+            employee.profile.approval_policy = Some(rule);
+        }
         if employee == before {
             return Ok(employee);
         }
@@ -113,6 +116,30 @@ impl OrgService {
             EventKind::EmployeeUpdated,
             format!("Updated details of {} ({})", employee.name, employee.title),
             updated_payload(&employee, "details"),
+        );
+        Ok(employee)
+    }
+
+    /// Give an employee, also one who left, the approval rule their job
+    /// promised. Does nothing when they have a rule already.
+    pub async fn keep_approval_policy(
+        &self,
+        id: EmployeeId,
+        rule: ApprovalPolicy,
+    ) -> OrgResult<Employee> {
+        let mut tx = self.begin().await?;
+        let (_, mut employee) = load_context_of_employee(&mut tx, id).await?;
+        if employee.profile.approval_policy.is_some() {
+            return Ok(employee);
+        }
+        employee.profile.approval_policy = Some(rule);
+        employee.updated_at = crate::now();
+        EmployeeRepo::update(&mut tx, &employee).await?;
+        tx.commit().await?;
+        self.emit(
+            EventKind::EmployeeUpdated,
+            format!("Updated the profile of {}", employee.name),
+            updated_payload(&employee, "profile"),
         );
         Ok(employee)
     }

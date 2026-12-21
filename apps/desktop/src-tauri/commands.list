@@ -351,6 +351,7 @@ job_check_tools
 job_hire_models
 job_hire_preview
 job_hire_confirm
+job_rules_unclear
 job_hire_proposals_list
 job_hire_proposal_decide
 agent_marketplace

@@ -1,4 +1,8 @@
 export default {
+  "jobRules.restoredTitle": "Mitarbeiter fragen Sie zuerst, wie ihre Stelle es vorsieht",
+  "jobRules.restoredBody": "Eine frühere Version hat sich nicht daran gehalten. Jetzt fragen sie: {names}",
+  "jobRules.unclearTitle": "Entscheiden Sie, wann diese Mitarbeiter fragen",
+  "jobRules.unclearBody": "Die Stelle, für die sie eingestellt wurden, gibt es nicht mehr, ihre Regel ist daher nicht bekannt. Bis Sie entscheiden, fragen sie vor jeder Änderung: {names}",
   "router.noModels": "Es sind noch keine KI-Modelle eingerichtet. Verbinden Sie einen KI-Dienst und suchen Sie seine Modelle.",
   "router.exhausted": "Gerade kann kein KI-Modell das übernehmen: Jedes ist ausgeschaltet, über seinem Limit oder ist gescheitert.",
   "router.notAllowed": "Keines der KI-Modelle, die gerade funktionieren, ist für diesen Mitarbeiter erlaubt. Er wartet, bis Sie eines wählen.",

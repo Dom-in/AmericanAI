@@ -3,6 +3,7 @@ import type { EmployeeProfileView } from "@/lib/api";
 import { t as tt } from "@/lib/i18n";
 import { modelName } from "@/lib/modelName";
 import { useModels } from "@/lib/queries";
+import { AskRuleSelect } from "./AskRule";
 
 /** Skills, responsibilities, authority, tools, model policy and workload. */
 export function EmployeeAbilitiesPanel({ view }: { view: EmployeeProfileView }) {
@@ -41,7 +42,7 @@ export function EmployeeAbilitiesPanel({ view }: { view: EmployeeProfileView }) 
           </dd>
           <dt>{tt("org.mayDecide")}</dt>
           <dd>
-            {tt(`companies.policy.${view.approval_policy}`)}
+            {e.status === "retired" ? tt(`companies.policy.${view.approval_policy}`) : <AskRuleSelect id={e.id} name={e.name} company={view.company_approval_policy} rule={view.approval_policy} />}
           </dd>
           <dt>{tt("org.tools")}</dt>
           <dd className="chip-row">

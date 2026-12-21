@@ -12,6 +12,7 @@ const view = (approval_policy: ApprovalPolicy) =>
     unbacked_tools: [],
     workload: null,
     approval_policy,
+    company_approval_policy: approval_policy,
   }) as unknown as EmployeeProfileView;
 
 describe("when an employee asks the owner", () => {
