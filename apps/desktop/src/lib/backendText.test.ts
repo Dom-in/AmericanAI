@@ -40,6 +40,19 @@ describe("backend text", () => {
     expect(backendLine("Emergency stop engaged: all agent activity halted")).toBe("Cała praca pracowników została zatrzymana.");
   });
 
+  it("translates why a task waits after its work is finished, and a pause with no reason", async () => {
+    await setLocale("pl");
+    expect(backendText("Paused: ")).toEqual({ text: "Wstrzymane.", detail: null, key: "wait.paused" });
+    expect(backendText("Paused: the owner paused the company").detail).toBe("Paused: the owner paused the company");
+    expect(backendText("Work finished; awaiting verification of acceptance criteria")).toEqual({
+      text: "Praca jest skończona i czeka na sprawdzenie według kryteriów akceptacji.",
+      detail: null,
+      key: "wait.verify",
+    });
+    const pr = "Work finished, but pull request #12 was closed without merging";
+    expect(backendText(pr)).toEqual({ text: "Praca jest skończona, ale potrzebuje twojej decyzji.", detail: pr, key: "wait.finishedBut" });
+  });
+
   it("leaves text it does not know as it is", async () => {
     await setLocale("pl");
     expect(backendText("Rate limit hit on the vendor side")).toEqual({ text: "Rate limit hit on the vendor side", detail: null, key: null });

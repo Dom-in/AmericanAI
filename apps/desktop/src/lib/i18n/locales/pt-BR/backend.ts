@@ -8,6 +8,8 @@ export default {
   "wait.approveAction": "Aguardando você aprovar uma ação.",
   "wait.answer": "Aguardando sua resposta.",
   "wait.paused": "Pausado.",
+  "wait.verify": "O trabalho está pronto e espera uma verificação pelos critérios de aceitação.",
+  "wait.finishedBut": "O trabalho está pronto, mas precisa da sua decisão.",
   "run.failed": "O trabalho parou com um erro.",
   "run.blocker": "O funcionário encontrou algo que bloqueia o trabalho.",
   "reply.notStarted": "A resposta não começou.",

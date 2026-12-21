@@ -8,6 +8,8 @@ export default {
   "wait.approveAction": "Väntar på att du godkänner en åtgärd.",
   "wait.answer": "Väntar på ditt svar.",
   "wait.paused": "Pausad.",
+  "wait.verify": "Arbetet är klart och väntar på en kontroll mot sina godkännandekriterier.",
+  "wait.finishedBut": "Arbetet är klart, men det behöver ditt beslut.",
   "run.failed": "Arbetet stoppades av ett fel.",
   "run.blocker": "Medarbetaren stötte på något som blockerar arbetet.",
   "reply.notStarted": "Svaret startade inte.",
