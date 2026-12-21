@@ -82,7 +82,14 @@ fn merge(mut found: Vec<Finding>) -> Vec<Finding> {
 fn direct(text: &str, out: &mut Vec<Finding>) {
     let text = without_bare_pem_headers(text);
     for f in find_secrets(&text) {
-        if counts(&f, &text) {
+        if f.kind == "named_value"
+            && let Some(real) = value_of_typed(&text, &f)
+        {
+            // `key: Ed25519Key = "…"`: the value, not its type.
+            if let Some((start, end)) = real {
+                out.push(finding(f.kind, start, end));
+            }
+        } else if counts(&f, &text) {
             out.push(finding(f.kind, f.start, f.end));
         }
     }
@@ -168,6 +175,30 @@ fn counts(f: &Finding, text: &str) -> bool {
         // `ghp_aaaaaaaaaaaa`: made up for a test or a manual.
         _ => shannon_entropy(value) >= 3.0,
     }
+}
+
+/// Source code names a type or a path where a setting has its value:
+/// `key: X509KeyFlags = 4`, `AuthPlugin::Sha256Password`. `None` when `f` is
+/// not one; otherwise the quoted value that follows, if that is a secret.
+fn value_of_typed(text: &str, f: &Finding) -> Option<Option<(usize, usize)>> {
+    let before = text[..f.start].trim_end();
+    if before.ends_with("::") {
+        return Some(None);
+    }
+    let rest = text[f.end..].trim_start().strip_prefix('=')?;
+    if !before.ends_with(':') || rest.starts_with(['=', '>']) {
+        return None;
+    }
+    let rest = rest.trim_start();
+    let start = text.len() - rest.len() + 1;
+    let real = rest
+        .chars()
+        .next()
+        .filter(|q| matches!(q, '"' | '\'' | '`'))
+        .and_then(|q| rest[1..].find(q))
+        .map(|len| (start, start + len))
+        .filter(|(a, b)| looks_like_a_value(&text[*a..*b]));
+    Some(real)
 }
 
 fn mixed(v: &str) -> bool {

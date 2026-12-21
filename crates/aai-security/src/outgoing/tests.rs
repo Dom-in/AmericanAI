@@ -136,6 +136,9 @@ fn named_values_count_only_when_they_look_like_secrets() {
         "\"/src/tokenUsage.ts\": \"b98df27ff69f74657b52d1cd6dd75e628899aaa3\",",
         "signature: \"5fa00fa31553b73ebf1942676e86291e8372ff2a\"",
         "session_key_path = \"/etc/keys/v2/session\"",
+        "pub const PrivateKeyHello: X509CertificateTemplatePrivateKeyFlag = 2097152i32;",
+        "let private_key_buffer: Curve25519SeedBin = key.as_be_bytes()?;",
+        "AuthPlugin::CachingSha2Password => {",
     ] {
         assert!(kinds(text).is_empty(), "{text}: {:?}", kinds(text));
     }
@@ -143,6 +146,11 @@ fn named_values_count_only_when_they_look_like_secrets() {
         kinds("app.secret = \"b98df27ff69f74657b52d1cd6dd75e628899aaa3\""),
         ["named_value"]
     );
+    // The type before it does not hide the value.
+    let typed = "const API_KEY: X509PrivateKeyV12Text = \"kT9vQ2mZx7Lp4W\";";
+    let found = find_outgoing_secrets(typed, &KnownSecrets::default());
+    assert_eq!(found.len(), 1);
+    assert_eq!(&typed[found[0].start..found[0].end], "kT9vQ2mZx7Lp4W");
     assert!(is_named_secret("api_key", "kT9vQ2mZx7Lp4W"));
     assert!(!is_named_secret("page_token", "kT9vQ2mZx7Lp4W"));
     assert!(!is_named_secret("name", "kT9vQ2mZx7Lp4W"));
