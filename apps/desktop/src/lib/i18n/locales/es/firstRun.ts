@@ -23,6 +23,7 @@ export default {
   "cost.local": "Funciona en este equipo, sin coste por mensaje.",
   "cost.listed_free": "El servicio indica que esta IA no tiene coste. Tiene límites que pueden cambiar.",
   "cost.metered": "El servicio te cobra por cada uso.",
+  "cost.local_server": "Un servidor en este ordenador. No cuesta nada por mensaje, salvo que reenvíe las solicitudes a un servicio de IA de pago.",
   "cost.may_charge": "Un servidor en una dirección que indicaste. El servicio de IA de esa dirección puede cobrar por cada uso.",
   "cost.test_only": "No es una IA real: no responde a tus mensajes. No cuesta nada.",
   "key.label": "Tu clave API",

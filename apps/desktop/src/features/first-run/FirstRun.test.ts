@@ -85,6 +85,12 @@ describe("step 1, connect", () => {
     }
   });
 
+  it("never calls a custom server on this computer simply free: it may pass requests on to a paid service", () => {
+    const text = textOf(render({ models: [model("m", "a", "local_server")] }));
+    expect(text).toContain("Model m. A server on this computer. It costs nothing per message unless it passes requests on to a paid AI service.");
+    expect(text).not.toContain("Runs on this computer, with no charge per message");
+  });
+
   it("says what to do about a server without models", () => {
     expect(textOf(render({ probes: [probe("ollama", { models: [] })] }))).toContain("Download one in Ollama");
   });

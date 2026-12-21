@@ -74,7 +74,8 @@ impl ProviderAccount {
 
     /// The AI runs on this computer: a provider that always does, or any
     /// server whose address is this computer (such as a custom one at
-    /// 127.0.0.1). Nobody charges per request for those.
+    /// 127.0.0.1). Such a server may still pass requests on to a paid
+    /// service (a proxy), so this says where it runs, not what it costs.
     pub fn on_this_computer(&self) -> bool {
         self.provider.descriptor().local
             || self
