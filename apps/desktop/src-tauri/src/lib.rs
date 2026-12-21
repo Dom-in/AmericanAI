@@ -952,6 +952,7 @@ pub fn run() {
             tauri::WindowEvent::CloseRequested { api, .. } => {
                 lifecycle::close_requested(window, api);
             }
+            tauri::WindowEvent::Resized(_) => lifecycle::window_resized(window),
             _ => {}
         })
         .manage(updater::UpdaterState::default())

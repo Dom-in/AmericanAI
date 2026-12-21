@@ -46,6 +46,7 @@ struct Room {
     opened: AtomicUsize,
     /// How long the device takes to open.
     slow: Mutex<Duration>,
+    locked: AtomicBool,
 }
 struct Closes(Arc<AtomicBool>);
 impl Drop for Closes {
@@ -65,6 +66,9 @@ impl Microphone for Room {
             sound: rx,
             device: Box::new(Closes(self.open.clone())),
         })
+    }
+    fn is_locked_away(&self) -> bool {
+        self.locked.load(SeqCst)
     }
 }
 impl Room {
@@ -578,6 +582,54 @@ async fn hands_free_every_turn_becomes_text_until_it_is_closed() {
     );
     tokio::time::sleep(Duration::from_millis(100)).await;
     assert!(!desk.room.open.load(SeqCst));
+}
+
+#[tokio::test]
+async fn a_hidden_window_or_a_locked_windows_closes_the_microphone() {
+    let desk = desk(false).ready();
+    let closed = async || {
+        for _ in 0..100 {
+            if !desk.room.open.load(SeqCst) {
+                return true;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        false
+    };
+    // Hidden behind the tray icon, or minimised.
+    let id = desk.voice.hands_free().await.unwrap();
+    desk.room.say(0.5);
+    desk.voice.set_in_sight(false);
+    assert!(closed().await);
+    let gone = Err(VoiceProblem::NotListening);
+    assert_eq!(desk.voice.next_turn(id).await, gone);
+    let opened = desk.room.opened.load(SeqCst);
+    assert_eq!(desk.voice.listen().await, Err(VoiceProblem::Stopped));
+    let refused = desk.voice.hands_free().await;
+    assert_eq!(refused, Err(VoiceProblem::Stopped));
+    assert_eq!(desk.room.opened.load(SeqCst), opened);
+    // Hidden while the microphone opens.
+    desk.voice.set_in_sight(true);
+    *desk.room.slow.lock().unwrap() = Duration::from_millis(300);
+    let (listening, ()) = tokio::join!(desk.voice.hands_free(), async {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        desk.voice.set_in_sight(false);
+    });
+    assert_eq!(listening, Err(VoiceProblem::Stopped));
+    assert!(closed().await);
+    *desk.room.slow.lock().unwrap() = Duration::ZERO;
+    desk.voice.set_in_sight(true);
+
+    // Win+L, whatever the microphone is open for.
+    let id = desk.voice.hands_free().await.unwrap();
+    desk.room.locked.store(true, SeqCst);
+    assert!(closed().await);
+    assert_eq!(desk.voice.next_turn(id).await, gone);
+    desk.room.locked.store(false, SeqCst);
+    let id = desk.voice.listen().await.unwrap();
+    desk.room.locked.store(true, SeqCst);
+    assert!(closed().await);
+    assert_eq!(desk.voice.finish(id).await, Err(VoiceProblem::NotListening));
 }
 
 #[tokio::test]

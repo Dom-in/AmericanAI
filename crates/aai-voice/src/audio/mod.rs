@@ -26,6 +26,11 @@ pub struct OpenMicrophone {
 /// Where sound comes from. Tests play a file instead.
 pub trait Microphone: Send + Sync {
     fn open(&self) -> Result<OpenMicrophone, VoiceProblem>;
+
+    /// Windows is locked: whoever is in the room now is not the owner at work.
+    fn is_locked_away(&self) -> bool {
+        false
+    }
 }
 
 /// Loudness for the meter on the screen, 0 to 1. Quiet speech is around 0.3.

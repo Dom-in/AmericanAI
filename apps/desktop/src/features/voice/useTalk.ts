@@ -4,7 +4,7 @@ import type { Attachment } from "@/lib/api-attachments";
 import { voiceApi } from "@/lib/api-voice";
 import { t } from "@/lib/i18n";
 import { onVoiceEvent } from "./data";
-import { HandsFree, type HandsFreeState } from "./handsFree";
+import { HandsFree, waitingWords, type HandsFreeState } from "./handsFree";
 import { Talk, joinWords, type OnWords, type TalkState } from "./talk";
 import { speech } from "./useSpeech";
 
@@ -25,10 +25,12 @@ interface Options {
   onLeft: (text: string, recording: Attachment | null) => void;
   /** A reply is being written and nothing can be sent before it is finished. */
   busy?: boolean;
+  /** The owner pressed Stop on that reply. */
+  stopping?: boolean;
 }
 
 /** Speaking into one message box. The microphone closes when the box goes away. */
-export function useTalk({ onWords, onLeft, busy = false }: Options): TalkHandle {
+export function useTalk({ onWords, onLeft, busy = false, stopping = false }: Options): TalkHandle {
   const latest = useRef({ onWords, onLeft });
   latest.current = { onWords, onLeft };
   const here = useRef(true);
@@ -48,12 +50,13 @@ export function useTalk({ onWords, onLeft, busy = false }: Options): TalkHandle 
     [],
   );
   const handsState = useSyncExternalStore(hands.subscribe, hands.get, hands.get);
+  const next = waitingWords({ on: handsState.phase === "on", busy, stopping });
   useEffect(() => {
-    if (held === "" || busy) return;
+    if (held === "" || next === "wait") return;
     heldNow.current = "";
     setHeld("");
-    latest.current.onWords(held, { send: true, recording: null });
-  }, [held, busy]);
+    latest.current.onWords(held, { send: next === "send", recording: null });
+  }, [held, next]);
 
   useEffect(() => {
     here.current = true;
