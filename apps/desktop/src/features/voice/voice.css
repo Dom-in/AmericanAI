@@ -212,6 +212,9 @@
   display: flex;
   align-items: center;
 }
+.voice-sent-row > .icon-btn {
+  color: inherit;
+}
 .voice-sent-row > .voice-player {
   flex: 1;
 }
