@@ -86,6 +86,8 @@ const RULES: Rule[] = [
   [/^Work resumed after emergency stop$/, () => ({ key: "stop.resumed", detail: false })],
   // aai-app emergency_stop.rs: the resume event's own line
   [/^Emergency stop released$/, () => ({ key: "stop.released", detail: false })],
+  // aai-app safety/pauses.rs and aai-workforce pause.rs: work held by a pause
+  [/^(?:Work on ".*" is held: |Held by an owner pause: )?(employee|department|company) paused by the owner: (.+)$/is, (m) => ({ key: `pause.${(m[1] ?? "").toLowerCase()}`, params: { reason: m[2] ?? "" }, detail: false })],
   // aai-app dev_workspaces.rs, aai-git worktree.rs: a task's work folder
   [/^an employee is working on this task; stop the work first$/, () => ({ key: "folder.working", detail: false })],
   [/^something is running in this folder; stop it first$/, () => ({ key: "folder.running", detail: false })],
