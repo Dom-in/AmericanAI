@@ -323,7 +323,7 @@
   z-index: var(--z-popover);
   display: flex;
   flex-direction: column;
-  width: min(720px, calc(100% - var(--rail-w) - var(--s6)));
+  width: min(920px, calc(100% - var(--rail-w) - var(--s6)));
   max-height: calc(100% - var(--titlebar-h) - var(--statusbar-h) - var(--s4));
   border: 1px solid var(--border-strong);
   border-radius: var(--r-xl);
@@ -340,7 +340,7 @@
 .more-groups {
   flex: 1;
   min-height: 0;
-  columns: 3;
+  columns: 4 200px;
   column-gap: var(--s3);
   padding: var(--s3);
   overflow-y: auto;

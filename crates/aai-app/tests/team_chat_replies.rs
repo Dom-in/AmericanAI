@@ -4,7 +4,9 @@
 
 mod chat_world;
 
-use aai_app::team_chat::{ChatPresence, ChatQuote, MessageDelivery, ReplyPath, ReplyState};
+use aai_app::team_chat::{
+    ChatPresence, ChatQuote, HoldCause, MessageDelivery, ReplyPath, ReplyState,
+};
 use aai_budget::{Limit, Period, Scope};
 use aai_comms::{NewMessage, NotificationFilter, NotificationKind, Page, Participant};
 use aai_core::{ApprovalPolicy, CoreError};
@@ -89,6 +91,37 @@ async fn an_idle_employee_answers_messages_sent_together_with_exactly_one_run() 
             let kept = run.state.identity.instructions;
             assert!(!kept.contains("all is well"), "{kept}");
         }
+    }
+}
+
+#[tokio::test]
+async fn a_chat_message_reaches_the_model_as_that_message_and_a_trial_reply_echoes_nothing() {
+    let w = world().await;
+    let ada = w.hire("Ada").await;
+    // Nothing scripted: the trial reply is what a newcomer sees.
+    w.say(ada, "Plan my week").await;
+    let page = w.until(ada, |p| p.messages.len() == 2).await;
+    w.settle().await;
+
+    let sent = w.mock.requests().pop().unwrap();
+    let last = sent
+        .messages
+        .iter()
+        .rev()
+        .find(|m| m.role == aai_gateway::Role::User)
+        .unwrap();
+    assert_eq!(
+        last.text(),
+        "Plan my week",
+        "the message itself, not a note"
+    );
+    let said: String = sent.messages.iter().map(|m| m.text()).collect();
+    assert!(!said.contains("Note from the owner"), "{said}");
+
+    let answer = &page.messages[1].body;
+    assert_eq!(answer, &format!("[mock:m] {}", aai_gateway::TRIAL_REPLY));
+    for line in said.lines().map(str::trim).filter(|l| l.len() > 3) {
+        assert!(!answer.contains(line), "echoed {line:?}: {answer}");
     }
 }
 
@@ -182,6 +215,7 @@ async fn the_emergency_stop_holds_messages_until_the_owner_sends_them() {
     for m in [&queued, &during] {
         let why = delivery(&page, m).1.unwrap();
         assert!(why.contains("emergency stop"), "{why}");
+        assert_eq!(cause(&page, m), Some(HoldCause::EmergencyStop));
     }
     let refused = w.core.team_chat_send_held(&w.owner, ada).await;
     assert!(
@@ -223,6 +257,7 @@ async fn a_pause_holds_messages_and_says_so() {
         .await;
     let why = delivery(&page, &sent).1.unwrap();
     assert!(why.contains("On holiday"), "{why}");
+    assert_eq!(cause(&page, &sent), Some(HoldCause::Paused));
     assert!(w.core.team_chat_send_held(&w.owner, ada).await.is_err());
     w.core.resume_work(scope, "back", &w.owner).await.unwrap();
     w.settle().await;
@@ -278,6 +313,7 @@ async fn yes_approved_approves_nothing() {
 
     let view = w.core.team_chat_run(&w.owner, run).await.unwrap();
     assert_eq!(view.state, ReplyState::Waiting);
+    assert_eq!(page.replies[0].waits_for, Some(HoldCause::Approval));
     assert_eq!(view.approvals.len(), 1);
     assert_eq!(view.approvals[0].tool, "fs.write");
     let list = w.core.team_chat_list(&w.owner).await.unwrap();
@@ -289,6 +325,13 @@ async fn yes_approved_approves_nothing() {
         .until(ada, |p| delivery(p, &yes).0 == MessageDelivery::NextStep)
         .await;
     assert!(delivery(&page, &yes).1.unwrap().contains("decision"));
+    assert_eq!(cause(&page, &yes), Some(HoldCause::Approval));
+    // Nothing runs while it waits, and Stop says so instead of pretending.
+    let stop = w.core.team_chat_stop(&w.owner, ada).await;
+    assert!(
+        matches!(&stop, Err(CoreError::Conflict(m)) if m.contains("decision")),
+        "{stop:?}"
+    );
     w.settle().await;
     let pending = w.core.approvals_pending(Some(w.company)).await.unwrap();
     assert_eq!(pending.len(), 1);
@@ -340,6 +383,7 @@ async fn stopping_a_reply_says_so_and_holds_what_was_not_read() {
     let (state, why) = delivery(&page, &later);
     assert_eq!(state, MessageDelivery::Held);
     assert!(why.is_some());
+    assert_eq!(cause(&page, &later), Some(HoldCause::StoppedByYou));
     w.settle().await;
     assert!(!w.model_saw("count the files"));
     assert!(w.core.team_chat_stop(&w.owner, ada).await.is_err());
@@ -361,6 +405,7 @@ async fn with_waking_switched_off_only_the_owners_click_starts_a_reply() {
         .until(ada, |p| p.deliveries[0].state == MessageDelivery::Held)
         .await;
     assert!(delivery(&page, &sent).1.unwrap().contains("switched off"));
+    assert_eq!(cause(&page, &sent), Some(HoldCause::WakesOff));
     assert!(w.tasks().await.is_empty());
     w.core.team_chat_send_held(&w.owner, ada).await.unwrap();
     w.until(ada, |p| p.messages.len() == 2).await;
@@ -433,7 +478,7 @@ async fn a_manager_gets_their_own_answer_and_is_not_taken_for_the_owner() {
         format!("{}{said}", r.system.clone().unwrap_or_default())
     };
     let hers = text(&requests[1]);
-    assert!(hers.contains("Note from Mia (manager), who is not the owner"));
+    assert!(hers.contains("Mia (manager), who is not the owner, writes in the chat"));
     assert!(!hers.contains("Note from the owner"));
     assert!(
         !hers.contains("The salaries are secret"),

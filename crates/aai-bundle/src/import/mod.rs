@@ -10,8 +10,8 @@ pub use apply::ImportReport;
 use crate::error::{BundleError, BundleResult};
 use crate::integrity::verify;
 use crate::model::{
-    BUNDLE_FORMAT, BUNDLE_SCHEMA_VERSION, Bundle, FILL_PREFIX, McpTransportDef, REF_PREFIX,
-    ScopeDef, SkillDef, ValueDef, parse_marker,
+    BUNDLE_FORMAT, BUNDLE_SCHEMA_VERSION, Bundle, EmployeeDef, FILL_PREFIX, McpTransportDef,
+    OriginDef, REF_PREFIX, ScopeDef, SkillDef, ValueDef, parse_marker,
 };
 use crate::parse::{parse_bundle, validate_payload};
 use crate::plan::{
@@ -137,6 +137,7 @@ impl BundleServices {
                 permission_changes.len()
             ));
         }
+        self.preview_origins(&p.employees, &mut warnings).await?;
         self.preview_skills(&p.skills, &mut items, &mut warnings)
             .await?;
         self.preview_automations(&bundle, &mut items, &mut warnings);
@@ -153,6 +154,79 @@ impl BundleServices {
             excluded: BTreeSet::new(),
             limits: self.limits.clone(),
         })
+    }
+
+    /// Say which websites the imported employees will be able to reach.
+    async fn preview_origins(
+        &self,
+        employees: &[EmployeeDef],
+        warnings: &mut Vec<String>,
+    ) -> BundleResult<()> {
+        let (mut unknown, mut unlimited) = (Vec::new(), Vec::new());
+        for e in employees {
+            let (package_id, content_hash) = match &e.origin {
+                None => {
+                    unknown.push(e.name.as_str());
+                    continue;
+                }
+                Some(OriginDef::NoPackage) => {
+                    if !e.tool_permissions.is_empty() {
+                        unlimited.push(e.name.as_str());
+                    }
+                    continue;
+                }
+                Some(OriginDef::Package {
+                    package_id,
+                    content_hash,
+                    ..
+                }) => (package_id, content_hash),
+            };
+            let approved = match &self.skills {
+                Some(skills) => match skills.package(package_id).await {
+                    Ok(p) if p.enabled => match p.active_version {
+                        Some(v) => skills.version(package_id, &v).await?.approved_hash,
+                        None => None,
+                    },
+                    Ok(_) | Err(aai_skills::SkillError::NotFound { .. }) => None,
+                    Err(e) => return Err(e.into()),
+                },
+                None => None,
+            };
+            warnings.push(match approved {
+                Some(hash) if hash == *content_hash => format!(
+                    "{} was hired from the package {package_id} and may reach only the websites \
+                     you allowed that package.",
+                    e.name
+                ),
+                Some(_) => format!(
+                    "{} was hired from the package {package_id} and may reach only the websites \
+                     you allowed that package. The version you have differs from the one in the \
+                     file.",
+                    e.name
+                ),
+                None => format!(
+                    "{} was hired from the package {package_id}, which is not in use here. They \
+                     may not reach any website until you install and approve it.",
+                    e.name
+                ),
+            });
+        }
+        if !unknown.is_empty() {
+            warnings.push(format!(
+                "The file does not say whether these employees came from a package: {}. They may \
+                 not reach any website unless you accept that below.",
+                unknown.join(", ")
+            ));
+        }
+        if !unlimited.is_empty() {
+            warnings.push(format!(
+                "According to the file these employees came from no package: {}. That cannot be \
+                 checked. No package limits which websites they reach with the web tools you \
+                 accept below.",
+                unlimited.join(", ")
+            ));
+        }
+        Ok(())
     }
 
     async fn preview_skills(

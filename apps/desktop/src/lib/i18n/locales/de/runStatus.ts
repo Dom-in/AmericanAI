@@ -19,6 +19,7 @@ export default {
   "line.loop_breaker": "Gestoppt: Derselbe Schritt wiederholte sich immer wieder.",
   "line.blocker": "Gestoppt: {name} meldet ein Problem und braucht Ihre Hilfe.",
   "line.launch_refused": "Gestoppt: Die externe KI-App durfte nicht starten.",
+  "line.no_run_limit": "Gestoppt: Es gilt ein Token-Limit, und diese externe KI-App hat keinen dokumentierten Weg, einen ganzen Lauf in einer Zahl von Tokens zu halten. Deshalb ist sie nicht gestartet.",
   "line.rewound": "Gestoppt: Diese Arbeit wurde auf einen früheren Schritt zurückgesetzt.",
   "line.work_error": "Gestoppt: Die Arbeit konnte nicht weitergehen.",
   "line.task_closed": "Gestoppt: Diese Aufgabe ist geschlossen.",
@@ -51,4 +52,7 @@ export default {
   startAgain: "Neu starten",
   failed: "Die Arbeit konnte nicht fortgesetzt werden",
   loadFailed: "Der aktuelle Stand konnte nicht gelesen werden",
+  "line.no_ai": "Wartet: {name} hat noch keine KI.",
+  "hint.no_ai": "Verbinde eine KI, dann fängt {name} damit an.",
+  "link.connectAi": "KI verbinden",
 };

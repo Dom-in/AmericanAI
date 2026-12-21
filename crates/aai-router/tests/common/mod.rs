@@ -182,6 +182,7 @@ pub fn conversation() -> ChatRequest {
         temperature: Some(0.2),
         json_schema: None,
         cache_breakpoints: Vec::new(),
+        effort: None,
     }
 }
 

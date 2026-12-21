@@ -4,6 +4,11 @@
 //! service and integration tests all construct one of these; none of them
 //! reach into subsystems' internals.
 
+// A test-profile build changes where secrets go and what the app may find;
+// it is for debug builds only and must never reach a release.
+#[cfg(all(feature = "test-profile", not(debug_assertions)))]
+compile_error!("test-profile is for debug builds only; a release must never contain it");
+
 pub mod activity;
 mod adapters;
 pub mod admin;
@@ -21,6 +26,7 @@ mod company_writes;
 pub mod context_meter;
 mod context_shaping;
 pub mod conversations;
+pub mod discord_bot;
 pub mod draft_cards;
 pub mod emergency_stop;
 pub mod employee_memory;
@@ -36,6 +42,7 @@ pub mod local_detect;
 pub mod merged_done;
 pub mod model_probe;
 pub mod models;
+pub mod outcomes;
 mod planner_adapters;
 pub mod planning;
 pub mod preferences;
@@ -49,6 +56,7 @@ pub mod review_inbox;
 pub mod reviews;
 pub mod rewind;
 mod run_access;
+mod scoped_reads;
 pub mod search;
 pub mod spend_check_in;
 pub mod steer;
@@ -85,6 +93,7 @@ pub mod simple_start;
 pub mod staffing;
 pub mod storage_health;
 pub mod task_cost;
+pub mod thinking;
 pub mod undo_hooks;
 pub mod update_posts;
 // v0.1.1 (FG-10): overlap detection for parallel tasks.
@@ -128,7 +137,7 @@ use aai_automation::AutomationService;
 use aai_browser::{BrowserConfig, BrowserService};
 use aai_comms::{CommsService, NotificationService};
 use aai_core::{CoreError, CoreResult, EventBus};
-use aai_gateway::{Gateway, KeyringStore, MemorySecretStore, SecretStore};
+use aai_gateway::{Gateway, MemorySecretStore, SecretStore};
 use aai_git::{DefaultProviderFactory, GitCli, GitService};
 use aai_mcp::McpManager;
 use aai_memory::MemoryService;
@@ -289,8 +298,18 @@ pub struct AppCore {
 }
 
 /// The operating system's credential store, under this application's name.
-pub fn credential_store() -> KeyringStore {
-    KeyringStore::new("AmericanAI")
+#[cfg(not(feature = "test-profile"))]
+pub fn credential_store() -> Arc<dyn SecretStore> {
+    Arc::new(aai_gateway::KeyringStore::new("AmericanAI"))
+}
+
+/// Secrets of a test profile: in memory, one store for the whole process, gone
+/// when it ends. The operating system's store is not reachable in this build.
+#[cfg(feature = "test-profile")]
+pub fn credential_store() -> Arc<dyn SecretStore> {
+    static STORE: std::sync::LazyLock<Arc<MemorySecretStore>> =
+        std::sync::LazyLock::new(Default::default);
+    STORE.clone()
 }
 
 impl AppCore {
@@ -301,7 +320,7 @@ impl AppCore {
     /// is kept (see [`backups::startup`]). An error here means the database
     /// was deliberately not opened; its message says why.
     pub async fn open(data_dir: &Path) -> CoreResult<Self> {
-        Self::open_with_secrets(data_dir, Arc::new(credential_store())).await
+        Self::open_with_secrets(data_dir, credential_store()).await
     }
 
     /// [`AppCore::open`] with a given credential store (tests use an in-memory one).
@@ -311,12 +330,23 @@ impl AppCore {
     ) -> CoreResult<Self> {
         let layout = backups::data_layout(data_dir);
         let marker_key = backups::marker::marker_key(secrets.as_ref())?;
-        let startup = backups::startup::prepare_data_folder(
+        let expected = backups::marker::expected_restore(secrets.as_ref())?;
+        let mut startup = backups::startup::prepare_data_folder(
             &layout.db_path,
             &data_dir.join(backups::BACKUPS_DIR_NAME),
             &marker_key,
+            expected.as_deref(),
         )
         .await?;
+        // Applied, undone or dropped: the marker is gone, and a copy of it
+        // must not be accepted later.
+        if expected.is_some()
+            && !aai_backup::pending_marker_path(&layout.db_path).exists()
+            && let Err(e) = backups::marker::clear_expected_restore(secrets.as_ref())
+        {
+            tracing::error!(error = %e, "the finished restore could not be forgotten");
+            startup.notices.push(e.to_string());
+        }
         let restored = startup.restore_applied;
         let db = Db::open(&layout.db_path).await?;
         let mut core =
@@ -325,6 +355,7 @@ impl AppCore {
             backups::Backups::open(core.db.clone(), data_dir, startup, marker_key).await?,
         ));
         core.spawn_storage_sampler();
+        core.spawn_attachment_cleaner();
         core.sweep_attachments(restored || aai_backup::holds_replaced_data(data_dir))
             .await;
         Ok(core)
@@ -525,6 +556,12 @@ impl AppCore {
             &project_setup,
             Arc::new(grant_check::PolicyGrants::new(grant_policy.clone())),
         ));
+        // What the owner put under "ask me first" in a job is held before any
+        // grant is asked; it can only add a question (see `outcomes`).
+        let grant_check: Arc<dyn aai_tools::GrantCheck> = Arc::new(outcomes::JobGrants {
+            inner: grant_check,
+            store: outcomes::OutcomeStore::new(db.pool().clone()),
+        });
         // Kept in the database (and audited) so a run waiting for a person's
         // approval keeps its limit across a restart; loaded before any run
         // can continue, narrowed to the grants in force now.
@@ -580,7 +617,18 @@ impl AppCore {
             gateway.clone(),
             &db,
         )
+        // A job's own spending limit, in front of the company's caps.
+        .with_call_limit(Arc::new(outcomes::JobLimits {
+            store: outcomes::OutcomeStore::new(db.pool().clone()),
+            budget: budget.clone(),
+            notifications: notifications.clone(),
+        }))
         .with_events(bus.clone());
+        // Outermost: how hard each employee's model thinks, if the owner chose.
+        let run_models = thinking::ThinkingModels::new(
+            run_models,
+            thinking::ThinkingStore::new(db.pool().clone()),
+        );
         let engine = Engine::new(
             &db,
             bus.clone(),
@@ -759,10 +807,16 @@ impl AppCore {
         let bundle = aai_bundle::BundleServices::new(org.clone())
             .with_skills(skills.clone())
             .with_automation(automation.clone())
-            .with_mcp(mcp.clone());
+            .with_mcp(mcp.clone())
+            // So an imported employee keeps the limit of the package they came from.
+            .with_origins(Arc::new(jobs::market::HiredPackages::new(
+                &db,
+                skills.clone(),
+            )));
         let ext_agents = ext_agents::ExtAgents::new(
             &db,
             org.clone(),
+            budget.clone(),
             emergency_stop.clone(),
             secrets.clone(),
             ext_waiting,
@@ -985,6 +1039,21 @@ impl AppCore {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Checked without the operating system's store: its type is not even
+    /// imported in this build.
+    #[cfg(feature = "test-profile")]
+    #[test]
+    fn a_test_profile_keeps_secrets_in_one_store_in_memory() {
+        credential_store().set("test.profile", "made-up").unwrap();
+        // The recovery window asks for the store again and must see the same.
+        let again = credential_store();
+        assert_eq!(
+            again.get("test.profile").unwrap().as_deref(),
+            Some("made-up")
+        );
+        again.delete("test.profile").unwrap();
+    }
 
     #[tokio::test]
     async fn emergency_stop_persists_and_is_logged() {

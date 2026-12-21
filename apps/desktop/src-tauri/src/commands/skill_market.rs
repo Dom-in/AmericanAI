@@ -12,14 +12,14 @@ use tauri::State;
 
 #[tauri::command]
 pub async fn skill_marketplace(state: State<'_, AppState>) -> ApiResult<Marketplace> {
-    Ok(state.core.skill_marketplace().await?)
+    Ok(state.signed_in().await?.skill_marketplace().await?)
 }
 
 #[tauri::command]
 pub async fn skill_suggested_sources(
     state: State<'_, AppState>,
 ) -> ApiResult<Vec<SuggestedSource>> {
-    Ok(state.core.skill_suggested_sources())
+    Ok(state.signed_in().await?.skill_suggested_sources())
 }
 
 #[tauri::command]

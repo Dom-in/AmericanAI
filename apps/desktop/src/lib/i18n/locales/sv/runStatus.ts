@@ -19,6 +19,7 @@ export default {
   "line.loop_breaker": "Stoppat: samma steg upprepades gång på gång.",
   "line.blocker": "Stoppat: {name} rapporterar ett problem och behöver din hjälp.",
   "line.launch_refused": "Stoppat: den externa AI-appen fick inte starta.",
+  "line.no_run_limit": "Stoppat: en tokengräns gäller, och den här externa AI-appen har inget dokumenterat sätt att hålla en hel körning inom ett antal token, så den startade inte.",
   "line.rewound": "Stoppat: arbetet har backats till ett tidigare steg.",
   "line.work_error": "Stoppat: arbetet kunde inte fortsätta.",
   "line.task_closed": "Stoppat: uppgiften är stängd.",
@@ -51,4 +52,7 @@ export default {
   startAgain: "Börja om",
   failed: "Arbetet kunde inte fortsätta",
   loadFailed: "Det aktuella läget kunde inte läsas",
+  "line.no_ai": "Väntar: {name} har ingen AI än.",
+  "hint.no_ai": "Anslut en AI så börjar {name} med det här.",
+  "link.connectAi": "Anslut en AI",
 };

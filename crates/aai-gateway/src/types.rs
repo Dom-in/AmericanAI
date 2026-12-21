@@ -119,6 +119,11 @@ pub struct ChatRequest {
     /// explicit marks (Anthropic). Empty: no marks. Ignored elsewhere.
     #[serde(default)]
     pub cache_breakpoints: Vec<crate::cache::BreakpointAt>,
+    /// How hard the model should think. `None`: nothing is sent and the
+    /// provider's default applies. The gateway maps or drops a level the
+    /// model does not have (see [`crate::effort`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effort: Option<crate::effort::Effort>,
 }
 
 impl ChatRequest {

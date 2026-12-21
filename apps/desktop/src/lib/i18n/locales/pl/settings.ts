@@ -70,4 +70,12 @@ export default {
   turnOff: "Wyłącz",
   currentPassphrase: "Obecne hasło",
   sectionsLabel: "Sekcje ustawień",
+  "accentName.orange": "Pomarańczowy",
+  "accentName.clay": "Ceglasty",
+  "accentName.cobalt": "Kobaltowy",
+  "accentName.teal": "Morski",
+  "accentName.green": "Zielony",
+  "accentName.amber": "Bursztynowy",
+  "accentName.violet": "Fioletowy",
+  "accentName.rose": "Różowy",
 };

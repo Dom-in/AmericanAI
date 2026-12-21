@@ -51,6 +51,8 @@ export function refusalText(refusal: AttachmentRefusal): string {
       return t("attachments.refused.tooLarge", { limit: formatBytes(refusal.limit_bytes) });
     case "not_supported":
       return t("attachments.refused.notSupported");
+    case "too_many_waiting":
+      return t("attachments.refused.tooManyWaiting", { files: refusal.limit_files, size: formatBytes(refusal.limit_bytes) });
   }
 }
 

@@ -25,7 +25,7 @@
 use aai_budget::{BlockReason, BudgetGate, Decision, Estimate, IncidentRef, Origin};
 use aai_core::id::{CompanyId, EmployeeId, TaskId};
 use aai_core::{Event, EventBus, EventKind};
-use aai_gateway::{CallContext, ChatRequest, ChatResponse, Gateway};
+use aai_gateway::{CallContext, ChatRequest, ChatResponse, Gateway, ModelInfo, effort};
 use aai_runtime::{FailureKind, ModelClient, ModelFailure, ModelNeeds, ModelRef};
 use async_trait::async_trait;
 use serde_json::json;
@@ -37,10 +37,45 @@ use std::time::Duration;
 pub const BUDGET_BLOCKED: &str = "budget_blocked";
 /// `ModelFailure::code` when the budget could not be checked (fails closed).
 pub const BUDGET_CHECK_FAILED: &str = "budget_check_failed";
+/// `ModelFailure::code` of a call a [`CallLimit`] refused. The run waits until
+/// someone changes the limit and continues it.
+pub const CALL_LIMITED: &str = "call_limited";
 /// How long a run waits after a failed budget check before trying again.
 pub const CHECK_RETRY: Duration = Duration::from_secs(60);
 /// Output reserve when the request sets no `max_tokens` (the router's default).
 const DEFAULT_OUTPUT_RESERVE: u32 = aai_router::request::DEFAULT_RESERVED_OUTPUT_TOKENS;
+
+/// A further limit on the model calls of particular work (an owner's "own
+/// this result" job), asked before the budget gate.
+#[async_trait]
+pub trait CallLimit: Send + Sync {
+    /// Why this call may not be made, or `None` when it may. An error means
+    /// the limit could not be checked: the call is not made.
+    async fn refuse(
+        &self,
+        ctx: &CallContext,
+        estimate: &Estimate,
+    ) -> Result<Option<String>, String>;
+}
+
+/// What the checks decided for one call.
+enum Decided {
+    /// No cap can apply: neither the employee nor the task has a company.
+    NoCompany,
+    /// Refused by the [`CallLimit`].
+    Limited(String),
+    /// Checked by the budget gate.
+    Checked(Box<Checked>),
+}
+
+/// A call the budget gate checked.
+struct Checked {
+    company: CompanyId,
+    decision: Decision,
+    /// The request with the output limit that was counted, when a cap
+    /// applies and the request set none.
+    capped: Option<ChatRequest>,
+}
 
 #[derive(Clone)]
 pub struct BudgetedModels {
@@ -49,6 +84,7 @@ pub struct BudgetedModels {
     gateway: Gateway,
     pool: sqlx::SqlitePool,
     bus: Option<EventBus>,
+    limit: Option<Arc<dyn CallLimit>>,
 }
 
 impl BudgetedModels {
@@ -64,7 +100,15 @@ impl BudgetedModels {
             gateway,
             pool: db.pool().clone(),
             bus: None,
+            limit: None,
         }
+    }
+
+    /// Also ask `limit` before each call. It can only refuse: the budget
+    /// gate still decides every call it lets through.
+    pub fn with_call_limit(mut self, limit: Arc<dyn CallLimit>) -> Self {
+        self.limit = Some(limit);
+        self
     }
 
     /// Publish `BudgetWarning` / `BudgetBlocked` for newly opened incidents.
@@ -105,17 +149,51 @@ impl BudgetedModels {
         }
     }
 
-    async fn estimate(&self, model: &ModelRef, req: &ChatRequest) -> Result<Estimate, String> {
-        let input = req.estimate_tokens();
-        let output = req.max_tokens.unwrap_or(DEFAULT_OUTPUT_RESERVE);
-        let pricing = self
+    /// The model's registered info, if any.
+    async fn info(&self, model: &ModelRef) -> Result<Option<ModelInfo>, String> {
+        Ok(self
             .gateway
             .models(Some(model.account_id))
             .await
             .map_err(|e| e.to_string())?
             .into_iter()
             .find(|m| m.info.model_id == model.model_id)
-            .and_then(|m| m.info.pricing);
+            .map(|m| m.info))
+    }
+
+    /// Whether any cap of `company` applies to a call for `employee`: the
+    /// company's own caps, and that employee's.
+    async fn capped(
+        &self,
+        company: CompanyId,
+        employee: Option<EmployeeId>,
+    ) -> Result<bool, String> {
+        Ok(self
+            .gate
+            .caps(company)
+            .await
+            .map_err(|e| e.to_string())?
+            .iter()
+            .any(|c| c.scope.employee.is_none() || c.scope.employee == employee))
+    }
+
+    async fn estimate(
+        &self,
+        model: &ModelRef,
+        info: Option<&ModelInfo>,
+        req: &ChatRequest,
+    ) -> Result<Estimate, String> {
+        let input = req.estimate_tokens();
+        // What the account's adapter really sends as the limit, or what a
+        // thinking level allows when it sends none.
+        let kind = self
+            .gateway
+            .account(model.account_id)
+            .await
+            .map_err(|e| e.to_string())?
+            .provider;
+        let output = effort::counted_output(kind, req, DEFAULT_OUTPUT_RESERVE);
+        let pricing = info.and_then(|i| i.pricing.as_ref());
         let cost = pricing.map(|p| {
             (f64::from(input) * p.input_per_mtok + f64::from(output) * p.output_per_mtok)
                 / 1_000_000.0
@@ -128,9 +206,9 @@ impl BudgetedModels {
         model: &ModelRef,
         req: &ChatRequest,
         ctx: &CallContext,
-    ) -> Result<Option<(CompanyId, Decision)>, String> {
+    ) -> Result<Decided, String> {
         let Some(company) = self.company_of(ctx).await? else {
-            return Ok(None);
+            return Ok(Decided::NoCompany);
         };
         // An employee from another company (or one deleted since) is not
         // passed on: the task's company is charged at company scope.
@@ -138,13 +216,32 @@ impl BudgetedModels {
             Some(e) if self.lookup("employees", &e.to_string()).await? == Some(company) => Some(e),
             _ => None,
         };
-        let estimate = self.estimate(model, req).await?;
+        let info = self.info(model).await?;
+        // Under a cap the request is sent the output limit that is counted,
+        // so the estimate is a ceiling. With no cap it is left as it is.
+        let capped = if self.capped(company, employee).await? {
+            effort::with_capped_output(req, info.as_ref().and_then(|i| i.max_output_tokens))
+        } else {
+            None
+        };
+        let estimate = self
+            .estimate(model, info.as_ref(), capped.as_ref().unwrap_or(req))
+            .await?;
+        if let Some(limit) = &self.limit
+            && let Some(reason) = limit.refuse(ctx, &estimate).await?
+        {
+            return Ok(Decided::Limited(reason));
+        }
         let decision = self
             .gate
             .check_task(company, employee, ctx.task_id, Origin::Unattended, estimate)
             .await
             .map_err(|e| e.to_string())?;
-        Ok(Some((company, decision)))
+        Ok(Decided::Checked(Box::new(Checked {
+            company,
+            decision,
+            capped,
+        })))
     }
 
     fn publish(
@@ -204,7 +301,7 @@ impl ModelClient for BudgetedModels {
         req: &ChatRequest,
         ctx: &CallContext,
     ) -> Result<ChatResponse, ModelFailure> {
-        match self.decide(model, req, ctx).await {
+        let checked = match self.decide(model, req, ctx).await {
             Err(e) => {
                 tracing::error!(error = %e, "budget check failed; model call not made");
                 return Err(ModelFailure::new(
@@ -214,8 +311,41 @@ impl ModelClient for BudgetedModels {
                 )
                 .with_retry_after(Some(CHECK_RETRY)));
             }
-            Ok(None) | Ok(Some((_, Decision::Allow))) => {}
-            Ok(Some((company, Decision::Warn { pct, incidents, .. }))) => {
+            Ok(checked) => checked,
+        };
+        let Checked {
+            company,
+            decision,
+            capped,
+        } = match checked {
+            Decided::NoCompany => return self.inner.call(model, req, ctx).await,
+            Decided::Limited(reason) => {
+                return Err(ModelFailure::new(
+                    FailureKind::NoRoute,
+                    CALL_LIMITED,
+                    reason,
+                ));
+            }
+            Decided::Checked(c) => *c,
+        };
+        self.act_on(company, decision, ctx)?;
+        self.inner
+            .call(model, capped.as_ref().unwrap_or(req), ctx)
+            .await
+    }
+}
+
+impl BudgetedModels {
+    /// Publish what the gate decided; a block is returned as the failure.
+    fn act_on(
+        &self,
+        company: CompanyId,
+        decision: Decision,
+        ctx: &CallContext,
+    ) -> Result<(), ModelFailure> {
+        match decision {
+            Decision::Allow => {}
+            Decision::Warn { pct, incidents, .. } => {
                 self.publish(
                     EventKind::BudgetWarning,
                     format!("A budget is {pct}% used"),
@@ -224,14 +354,11 @@ impl ModelClient for BudgetedModels {
                     &incidents,
                 );
             }
-            Ok(Some((
-                company,
-                Decision::Block {
-                    reason,
-                    resumes_at,
-                    incidents,
-                },
-            ))) => {
+            Decision::Block {
+                reason,
+                resumes_at,
+                incidents,
+            } => {
                 let message = reason.message();
                 if let BlockReason::SpendCheckIn { newly_asked, .. } = &reason {
                     if *newly_asked {
@@ -261,6 +388,6 @@ impl ModelClient for BudgetedModels {
                 );
             }
         }
-        self.inner.call(model, req, ctx).await
+        Ok(())
     }
 }

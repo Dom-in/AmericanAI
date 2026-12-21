@@ -13,6 +13,7 @@ pub mod accounts;
 pub mod cache;
 pub mod catalog;
 pub mod chatgpt;
+pub mod effort;
 pub mod error;
 pub mod gateway;
 mod http;
@@ -30,14 +31,16 @@ pub use cache::{BreakpointAt, CacheCapability, anthropic_min_cache_tokens, cache
 pub use catalog::{
     ChatFeatures, Discovery, Endpoint, KeyTest, Protocol, ProviderDescriptor, ProviderKind, Region,
 };
+pub use effort::{Effort, EffortSupport, EffortUse};
 pub use error::{FailureClass, ProviderError};
 pub use gateway::{
     AccountPatch, BACKGROUND_USE_NOT_ALLOWED, ConnectionTestOptions, ConnectionTestPlan,
     ConnectionTestReport, DiscoveryReport, Gateway, GatewayError, KEY_NEEDED_FOR_NEW_SERVER,
-    NewAccount, PAID_TEST_NEEDS_CONSENT, ProbeRefusal, TestBilling, probe_allowed,
+    NewAccount, PAID_TEST_NEEDS_CONSENT, PLAN_IS_THE_OWNERS, ProbeRefusal, TestBilling,
+    probe_allowed,
 };
 pub use provider::{EventStream, ModelProvider, ProviderResult};
-pub use providers::{MockProvider, MockStep};
+pub use providers::{MockProvider, MockStep, TRIAL_REPLY};
 pub use registry::RegisteredModel;
 pub use secrets::{KeyringStore, MemorySecretStore, SecretError, SecretStore};
 pub use types::*;

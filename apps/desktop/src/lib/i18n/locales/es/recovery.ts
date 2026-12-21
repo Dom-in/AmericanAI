@@ -44,4 +44,13 @@ export default {
   bringBackFailed: "No se pudo recuperar la copia",
   noCopy: "No se pudieron copiar antes tus datos actuales",
   noCopyHint: "Puedes seguir sin esa copia. Los archivos actuales se apartan igualmente y se conservan en este equipo.",
+  unfinishedTitle: "Una recuperación sin terminar impide el inicio",
+  unfinishedBody: "Se estaba poniendo en su lugar una copia de seguridad del {date}, pero no es la que eligió por última vez. Puede que alguien haya vuelto a poner una antigua. Puede deshacerla y los datos que había antes vuelven.",
+  unfinishedKept: "No se borra nada. Los datos copiados en parte y una nota sobre ellos quedan en la carpeta de datos.",
+  undoUnfinished: "Deshacer",
+  undoTitle: "¿Deshacer la recuperación sin terminar?",
+  undoBody: "Se vuelven a poner los datos que había antes de que empezara esta recuperación. El registro de seguridad lo anota en el próximo inicio.",
+  undoDone: "Hecho. Sus datos anteriores han vuelto. Inicie la app de nuevo.",
+  undoFailed: "No se pudo deshacer la recuperación",
+  unfinishedFailed: "Esta ventana no pudo comprobar si hay una recuperación sin terminar",
 };

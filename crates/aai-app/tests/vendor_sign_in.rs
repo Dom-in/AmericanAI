@@ -211,7 +211,8 @@ async fn the_default_reaches_only_new_employees_who_may_run_agent_apps() {
     let hire = async |name: &str, tools: Vec<String>| {
         let mut new = NewEmployee::new(company.id, name, "Developer", RoleKind::Specialist);
         new.profile.tool_permissions = tools;
-        core.org.hire_employee(new).await.unwrap().id
+        // The owner hires them: the default may reach only such hires (S136).
+        core.admin_hire_employee(owner, new).await.unwrap().id
     };
     let on = async |e: EmployeeId| core.ext_agent_staffing(e).await.unwrap();
     let may = || vec![PERM_EXTERNAL_AGENT.to_string()];

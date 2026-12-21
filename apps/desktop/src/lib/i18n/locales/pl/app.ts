@@ -15,7 +15,7 @@ export default {
   releaseStop: "Wyłącz zatrzymanie",
   releaseStopTitle: "Wyłączyć zatrzymanie awaryjne?",
   releaseStopBody: "Żądania do modeli i narzędzia znów będą dozwolone. Przerwane odpowiedzi nie zostaną wznowione; możesz wygenerować je ponownie w rozmowie. Wstrzymana praca pozostaje wstrzymana: wznów ją przyciskiem Kontynuuj pracę na stronie zadania lub Start na mapie zespołu firmy.",
-  auditAttention: "Ślad audytu bezpieczeństwa wymaga uwagi.",
+  auditAttention: "Dziennik bezpieczeństwa wymaga uwagi.",
   andMore: "(i {count} więcej)",
   openAuditLog: "Otwórz dziennik audytu",
   sectionActions: "Akcje",

@@ -84,7 +84,7 @@ export function ConnectDialog({ app, onClose }: { app: AppEntry | null; onClose:
         </Field>
         <Field label={t("marketplaceApps.forWhom")} hint={t("marketplaceApps.forWhomHint")}>
           {(p) => (
-            <select className="input" value={employeeId} disabled={!companyId} onChange={(e) => setEmployeeId(e.target.value)} {...p}>
+            <select className="select" value={employeeId} disabled={!companyId} onChange={(e) => setEmployeeId(e.target.value)} {...p}>
               <option value="">{t("marketplaceApps.wholeCompany")}</option>
               {org.data?.employees.map((row) => (
                 <option key={row.employee.id} value={row.employee.id}>

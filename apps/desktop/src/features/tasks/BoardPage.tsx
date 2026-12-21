@@ -5,7 +5,7 @@ import { Link } from "react-router";
 import { ConfirmDialog } from "@/components/Dialog";
 import { failText } from "@/components/LoadProblem";
 import { Avatar, CompanyGate, CompanyPicker, PriorityMark } from "@/components/work";
-import { ApplySelect, Button, EmptyState, ErrorState, IconButton, Skeleton, cx } from "@/components/ui";
+import { ApplySelect, Button, EmptyState, ErrorState, IconButton, Skeleton, Switch, cx } from "@/components/ui";
 import { api, type BoardLane, type ColumnKey, type MoveOutcome, type OverlapNotice, type ReviewWait, type Task } from "@/lib/api";
 import { queryKeys } from "@/lib/events";
 import { useCurrentCompany } from "@/lib/company";
@@ -17,8 +17,9 @@ import { TaskViewSwitch, useCreateKey } from "./TaskViews";
 import { GoalReason } from "@/features/goals/GoalReason";
 import { SpendChip } from "./TaskCost";
 import { DueMark } from "./DueMark";
-import { matchesAssignee, matchesText } from "./due";
+import { isChatAnswer, matchesAssignee, matchesText } from "./due";
 import { t as tt } from "@/lib/i18n";
+import { taskTitle } from "@/lib/backendText";
 
 export function BoardPage() {
   const [creating, setCreating] = useState(false);
@@ -145,6 +146,7 @@ function Board({ companyId, creating, onCreatingChange }: { companyId: string; c
   const [drag, setDrag] = useState<DragState | null>(null);
   const [text, setText] = useState("");
   const [assignee, setAssignee] = useState("");
+  const [chats, setChats] = useState(false);
   const filtered = text.trim() !== "" || assignee !== "";
   const pointer = useRef<{ id: string; startX: number; startY: number; offsetX: number; offsetY: number; dragging: boolean } | null>(null);
   const suppressClick = useRef(false);
@@ -157,7 +159,9 @@ function Board({ companyId, creating, onCreatingChange }: { companyId: string; c
     return byTask;
   }, [overlaps.data]);
   const reviewWaitByTask = useMemo(() => new Map((reviewWaits.data ?? []).map((w) => [w.task_id, w])), [reviewWaits.data]);
-  const lanes = board.data?.lanes ?? [];
+  // Chat answers are shown in the chat; here only when asked for.
+  const chatAnswers = useMemo(() => (board.data?.lanes ?? []).reduce((n, l) => n + l.tasks.filter(isChatAnswer).length, 0), [board.data]);
+  const lanes = useMemo(() => (board.data?.lanes ?? []).map((l) => (chats ? l : { ...l, tasks: l.tasks.filter((t) => !isChatAnswer(t)) })), [board.data, chats]);
   const shownTasks = (lane: BoardLane) => (filtered ? lane.tasks.filter((t) => matchesText(t, text) && matchesAssignee(t.assignee, assignee)) : lane.tasks);
   const anyTasks = lanes.some((l) => l.tasks.length > 0);
   const anyShown = !filtered || lanes.some((l) => shownTasks(l).length > 0);
@@ -261,7 +265,7 @@ function Board({ companyId, creating, onCreatingChange }: { companyId: string; c
         </div>
       )}
       <HeldAfterStop companyId={companyId} count={(reviewWaits.data ?? []).filter((w) => w.cause === "owner_start").length} />
-      {board.data && anyTasks && (
+      {board.data && (anyTasks || chatAnswers > 0) && (
         <div className="toolbar board-filters">
           <label className="search">
             <Search size={14} aria-hidden />
@@ -277,6 +281,7 @@ function Board({ companyId, creating, onCreatingChange }: { companyId: string; c
               </option>
             ))}
           </select>
+          {chatAnswers > 0 && <Switch label={tt("tasks.showChatAnswers", { n: chatAnswers })} checked={chats} onChange={setChats} />}
           {filtered && (
             <>
               <Button size="sm" variant="ghost" onClick={() => {
@@ -332,7 +337,7 @@ function Board({ companyId, creating, onCreatingChange }: { companyId: string; c
                           }}
                         >
                           <Link to={`/tasks/${task.id}`} className="board-card-title" draggable={false}>
-                            {task.title}
+                            {taskTitle(task.title)}
                           </Link>
                           <GoalReason companyId={companyId} taskId={task.id} />
                           <div className="board-card-meta">
@@ -396,7 +401,7 @@ function Board({ companyId, creating, onCreatingChange }: { companyId: string; c
       )}
       {drag && (
         <div className="board-card board-ghost" style={{ left: drag.x, top: drag.y, width: drag.width }} aria-hidden>
-          <span className="board-card-title">{drag.task.title}</span>
+          <span className="board-card-title">{taskTitle(drag.task.title)}</span>
         </div>
       )}
       <ConfirmDialog

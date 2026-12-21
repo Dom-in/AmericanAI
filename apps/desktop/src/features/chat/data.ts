@@ -2,10 +2,11 @@
 import { listen } from "@tauri-apps/api/event";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { hasBackend } from "@/lib/api";
+import { hasBackend, type ModelEntry } from "@/lib/api";
 import { CHAT_DELTA_EVENT, chatApi, type ChatDelta, type ChatPage, type ChatReply } from "@/lib/api-chat";
 import { chatToolsApi, type ChatQuote } from "@/lib/api-chat-tools";
 import { quotes } from "@/features/chat-tools";
+import { extAgentsApi } from "@/lib/api-ext-agents";
 import { fallbackChainApi } from "@/lib/api-staffing";
 import { queryKeys } from "@/lib/events";
 import { t } from "@/lib/i18n";
@@ -112,6 +113,30 @@ export function useFirstModel(employeeId: string): { name: string } | "automatic
   if (!chain.data) return null;
   const first = chain.data.chain?.steps.find((s) => s.type === "try");
   if (!first) return "automatic";
-  const id = first.target.model_id;
-  return { name: models.data?.find((m) => m.info.model_id === id)?.info.display_name ?? id };
+  const t = first.target;
+  return { name: modelName(models.data, t.model_id, t.kind === "provider" ? null : t.account_id, t.kind === "provider" ? t.provider : null) };
+}
+
+/**
+ * What the owner reads for a model: its listed name, and the built-in practice
+ * mode by that name, never by its model ids ("mock-fast").
+ */
+export function modelName(models: readonly ModelEntry[] | undefined, modelId: string, accountId: string | null = null, provider: string | null = null): string {
+  const m = models?.find((x) => x.info.model_id === modelId && (accountId === null || x.account_id === accountId)) ?? models?.find((x) => x.info.model_id === modelId);
+  if ((m?.provider ?? provider) === "mock") return t("chat.practiceMode");
+  return m?.info.display_name ?? modelId;
+}
+
+/**
+ * The agent app this employee answers through ("Claude Code"), as chosen under AI apps on this PC.
+ * `null`: none, they answer with a model. `undefined` while it is not known.
+ */
+export function useAnswersThrough(employeeId: string): string | null | undefined {
+  const staffing = useQuery({ queryKey: [...queryKeys.extAgents, "staffing", employeeId], queryFn: () => extAgentsApi.staffing(employeeId), enabled: hasBackend() });
+  const id = staffing.data ?? null;
+  // Looks for the app on this computer, so it is asked once, only for its name.
+  const app = useQuery({ queryKey: [...queryKeys.extAgents, "name", id], queryFn: async () => (await extAgentsApi.status(id as string)).spec.display_name, enabled: id !== null, staleTime: Infinity });
+  if (staffing.isError) return null;
+  if (staffing.data === undefined) return undefined;
+  return id === null ? null : (app.data ?? (app.isError ? id : undefined));
 }

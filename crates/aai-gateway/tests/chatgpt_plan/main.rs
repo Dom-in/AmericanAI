@@ -64,6 +64,7 @@ fn ask() -> ChatRequest {
 fn owner_chat() -> CallContext {
     CallContext {
         purpose: Some("chat".into()),
+        by_owner: Some(true),
         ..Default::default()
     }
 }
@@ -158,6 +159,39 @@ async fn employees_need_the_owners_consent() {
     };
     let e = w.gw.chat(a.id, &ask(), &peer).await.unwrap_err();
     assert!(e.to_string().contains("paired computer"), "{e}");
+}
+
+#[tokio::test]
+async fn only_the_owner_may_click_their_way_onto_the_plan() {
+    let w = world().await;
+    let a = w.sign_in(None).await.unwrap();
+    // Even allowed background use does not open it to another person.
+    w.gw.set_chatgpt_background_use(a.id, true).await.unwrap();
+    for purpose in ["chat", "assistant", "tool_check"] {
+        let admin = CallContext {
+            purpose: Some(purpose.into()),
+            by_owner: Some(false),
+            ..Default::default()
+        };
+        let e = w.gw.chat(a.id, &ask(), &admin).await.unwrap_err();
+        assert!(e.to_string().contains("Only the owner"), "{purpose}: {e}");
+        let Err(e) = w.gw.chat_stream(a.id, &ask(), &admin).await else {
+            panic!("{purpose}: the stream was not refused")
+        };
+        assert!(e.to_string().contains("Only the owner"), "{purpose}: {e}");
+    }
+    assert!(w.fake.responses_bodies().is_empty(), "nothing was sent");
+    assert_eq!(w.state(a.id).await, PlanState::Ready, "not a failure");
+
+    // Nobody clicked: that is background use, which needs the owner's consent.
+    w.gw.set_chatgpt_background_use(a.id, false).await.unwrap();
+    let nobody = CallContext {
+        purpose: Some("chat".into()),
+        ..Default::default()
+    };
+    let e = w.gw.chat(a.id, &ask(), &nobody).await.unwrap_err();
+    assert!(e.to_string().contains("work on their own"), "{e}");
+    w.gw.chat(a.id, &ask(), &owner_chat()).await.unwrap();
 }
 
 #[tokio::test]

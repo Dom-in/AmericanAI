@@ -12,6 +12,7 @@ import { formatDateTime, formatRelative } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { answerFrom, type Pick } from "./logic";
 import "./questions.css";
+import { taskTitle } from "@/lib/backendText";
 
 export interface QuestionCardProps {
   question: QuestionView;
@@ -44,7 +45,7 @@ export function QuestionCard({ question: q, busy, onAnswer, hideTask }: Question
           {!hideTask && (
             <>
               {" · "}
-              <Link to={`/tasks/${q.task_id}`}>{q.task_title}</Link>
+              <Link to={`/tasks/${q.task_id}`}>{taskTitle(q.task_title)}</Link>
             </>
           )}
         </p>

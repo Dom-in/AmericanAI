@@ -34,6 +34,8 @@ export interface AppEntry {
   featured: boolean;
   version: string;
   summary: string;
+  /** `summary` in the app's other languages (aai-app catalogue.rs `summaries`); absent when there are none. */
+  summaries?: Partial<Record<"pl" | "sv" | "de" | "es" | "fr" | "uk" | "pt-BR", string>>;
   description: string;
   website: string;
   privacy_url: string | null;

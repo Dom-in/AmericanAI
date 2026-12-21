@@ -126,6 +126,7 @@ impl PlannerService {
                 temperature: cfg.temperature,
                 json_schema: None,
                 cache_breakpoints: vec![],
+                effort: None,
             };
             attach(
                 &mut request,

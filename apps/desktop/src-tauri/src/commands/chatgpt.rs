@@ -7,11 +7,17 @@ use crate::state::AppState;
 use aai_app::admin::ChatGptSignInDone;
 use aai_core::id::AccountId;
 use aai_gateway::chatgpt::{FinishPage, PlanAccount, SignOutReport};
+use aai_security::Action;
 use tauri::State;
 
 #[tauri::command]
 pub async fn chatgpt_accounts(state: State<'_, AppState>) -> ApiResult<Vec<PlanAccount>> {
-    Ok(state.core.gateway.chatgpt_accounts().await?)
+    Ok(state
+        .app_action(Action::AccountView)
+        .await?
+        .gateway
+        .chatgpt_accounts()
+        .await?)
 }
 
 /// Opens the browser and resolves when the sign-in has ended. `page` is the
@@ -32,7 +38,7 @@ pub async fn chatgpt_sign_in(
 /// Ends the attempt waiting for the browser. False when there was none.
 #[tauri::command]
 pub async fn chatgpt_sign_in_cancel(state: State<'_, AppState>) -> ApiResult<bool> {
-    state.owner.current().await?;
+    state.app_action(Action::AccountManage).await?;
     Ok(state.core.gateway.cancel_chatgpt_sign_in())
 }
 
@@ -67,7 +73,7 @@ pub async fn chatgpt_welcome_seen(
     state: State<'_, AppState>,
     account_id: AccountId,
 ) -> ApiResult<()> {
-    state.owner.current().await?;
+    state.app_action(Action::AccountView).await?;
     Ok(state
         .core
         .gateway
@@ -78,5 +84,5 @@ pub async fn chatgpt_welcome_seen(
 /// Opens OpenAI's usage page in the default browser.
 #[tauri::command]
 pub async fn chatgpt_open_usage(state: State<'_, AppState>) -> ApiResult<()> {
-    Ok(state.core.open_chatgpt_usage()?)
+    Ok(state.signed_in().await?.open_chatgpt_usage()?)
 }

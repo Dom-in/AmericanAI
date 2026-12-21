@@ -29,6 +29,13 @@ describe("where the owner left off", () => {
     saveProgress({ ...EMPTY_PROGRESS, step: "hire", goal: "keep my words" });
     expect(loadProgress()).toMatchObject({ step: "connect", goal: "keep my words" });
   });
+
+  it("keeps the step of an owner who goes on without an AI", () => {
+    saveProgress({ ...EMPTY_PROGRESS, step: "hire", later: true, goal: "plan" });
+    expect(loadProgress()).toMatchObject({ step: "hire", later: true, pick: null });
+    saveProgress({ ...EMPTY_PROGRESS, step: "hire", later: true, pick: { accountId: "a", modelId: "m" } });
+    expect(loadProgress(), "a chosen AI wins").toMatchObject({ later: false });
+  });
 });
 
 describe("what is offered", () => {
@@ -86,7 +93,7 @@ describe("the owner's own account", () => {
 });
 
 describe("the owner's ChatGPT plan", () => {
-  const models = [raw("gpt", "plan"), raw("gpt", "other-plan"), raw("m", "key")];
+  const models = [raw("gpt", "plan", "plan"), raw("gpt", "other-plan", "plan"), raw("m", "key")];
 
   it("is said to be a plan, not a charge for each use, and asks before employees use it", () => {
     const options = withPlans(models, [plan("plan"), plan("other-plan", { active: false })]);
@@ -106,7 +113,7 @@ describe("the owner's ChatGPT plan", () => {
 
 describe("what the chat is handed", () => {
   it("belongs to one employee and goes with the first message", () => {
-    const s = { employeeId: "c1", employee: "Alex", title: "Writer", goal: "a post", demo: false };
+    const s = { employeeId: "c1", employee: "Alex", title: "Writer", goal: "a post", demo: false, noAi: true };
     saveStarter(s);
     expect(starterFor("c2")).toBeNull();
     expect(starterFor("c1")).toEqual(s);

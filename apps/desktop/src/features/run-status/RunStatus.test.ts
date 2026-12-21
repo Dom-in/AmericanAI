@@ -29,6 +29,17 @@ const html = (line: Partial<RunStatusLine>, error: Error | null = null) =>
   renderToStaticMarkup(createElement(MemoryRouter, null, createElement(RunStatusView, { line: { ...LINE, ...line }, error, onKeepGoing: () => undefined })));
 
 describe("RunStatusView", () => {
+  it("waiting for a model while none is connected: says so plainly, with one button that connects one", () => {
+    const line = { reason: "no_model" as const, phase: "waiting" as const, detail: "all options exhausted: mock-fast on x: account disabled" };
+    const out = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(RunStatusView, { line: { ...LINE, ...line }, noAi: true, onKeepGoing: () => undefined })));
+    expect(out).toContain("Waiting: Ada has no AI yet.");
+    expect(out).not.toContain("all options exhausted");
+    expect(out).not.toContain("Keep going");
+    expect(out.match(/<a |<button/g)).toHaveLength(1);
+    expect(out).toContain('href="/connect-ai/emp-1"');
+    expect(html(line), "with an AI connected the line is as before").toContain("all options exhausted");
+  });
+
   it("has words for every reason and every block", () => {
     for (const r of RUN_REASONS) expect(hasMessage(`runStatus.line.${r}`), r).toBe(true);
     for (const b of KEEP_GOING_BLOCKS) expect(hasMessage(`runStatus.block.${b}`), b).toBe(true);

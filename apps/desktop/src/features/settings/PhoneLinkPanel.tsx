@@ -7,6 +7,7 @@ import { Button, Field, Panel, Skeleton, Status, type Tone } from "@/components/
 import { phoneLinkApi, type LinkStatus, type PairingCode, type PhoneLinkApi, type PhoneLinkStatus } from "@/lib/api-ownerlink";
 import { formatDateTime, formatUntil } from "@/lib/format";
 import { t } from "@/lib/i18n";
+import { useSessionState } from "@/lib/queries";
 import { toast } from "@/lib/toast";
 
 const KEY = ["phone-link"] as const;
@@ -45,6 +46,9 @@ export function PhoneLinkPanel({ api = phoneLinkApi }: { api?: PhoneLinkApi }) {
     onError: (e) => toast("error", t("phoneLink.actionFailed"), failText(e)),
   });
 
+  // Whoever pairs decides as the owner, so the backend lets only the owner set it up.
+  const role = useSessionState().data?.user?.role;
+  const ownerOnly = role !== undefined && role !== "owner";
   const s = status.data;
   const title = t("phoneLink.title");
   if (status.error)
@@ -84,8 +88,16 @@ export function PhoneLinkPanel({ api = phoneLinkApi }: { api?: PhoneLinkApi }) {
             <dd>{s.queued_messages}</dd>
           </dl>
         )}
+        {ownerOnly && <p className="muted">{t("phoneLink.ownerOnly")}</p>}
         <div className="toolbar">
-          {!s.enabled ? (
+          {ownerOnly ? (
+            s.enabled &&
+            !s.paused && (
+              <Button variant="ghost" disabled={busy} onClick={() => act.mutate(api.pause)}>
+                {t("phoneLink.pause")}
+              </Button>
+            )
+          ) : !s.enabled ? (
             <Button variant="primary" icon={Smartphone} onClick={() => setSettingUp(true)}>
               {t("phoneLink.setUp")}
             </Button>

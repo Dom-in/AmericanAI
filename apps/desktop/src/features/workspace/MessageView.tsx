@@ -11,6 +11,8 @@ import { PRICING_SOURCE_LABEL, formatClock, formatDateTime, formatInt, formatLat
 import { t, useT } from "@/lib/i18n";
 import { RichReply } from "@/features/chat/rich/RichReply";
 import { rich } from "@/components/RichText";
+import { RawDetail } from "@/components/BackendReason";
+import { shownBody } from "@/features/chat/people";
 
 const NO_FILES: readonly Attachment[] = [];
 
@@ -55,7 +57,8 @@ interface Props {
  */
 export const MessageView = memo(function MessageView({ message, files = NO_FILES, switchedFrom, onRegenerate }: Props) {
   const t = useT();
-  const text = messageText(message);
+  // The practice mode's fixed line is shown in the owner's language, as in the team chat.
+  const text = message.role === "user" ? messageText(message) : shownBody(messageText(message), false);
 
   if (message.role === "user") {
     return (
@@ -148,7 +151,9 @@ function FailureBlock({ message, onRetry }: { message: ConversationMessage; onRe
           {error.retry_after_secs != null && <span className="muted">{t("workspace.waitSecs", { seconds: error.retry_after_secs })}</span>}
         </div>
         <p>{copy.advice}</p>
-        <p className="msg-failure-raw selectable">{error.message}</p>
+        <p className="msg-failure-raw">
+          <RawDetail detail={error.message} />
+        </p>
         <ErrorReference reference={errorReference("provider", error.kind)} message={error.message} />
         <div className="msg-failure-actions">
           {onRetry && (

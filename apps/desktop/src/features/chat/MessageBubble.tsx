@@ -3,7 +3,7 @@ import { AlertTriangle, Check, Copy, FileText, Info, Link2, RotateCcw } from "lu
 import { memo, useId, useState } from "react";
 import { Link } from "react-router";
 import { Button, IconButton, cx } from "@/components/ui";
-import { AnswerFacts } from "./Answers";
+import { AnswerFacts, NotCounted } from "./Answers";
 import type { ChatMessage, ChatMessageKind, ChatReply } from "@/lib/api-chat";
 import { MessageTools, QuotedText } from "@/features/chat-tools";
 import type { ChatQuote } from "@/lib/api-chat-tools";
@@ -11,8 +11,10 @@ import { copyText } from "@/lib/clipboard";
 import { formatClock, formatDateTime } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import type { Outgoing } from "./data";
+import { shownBody } from "./people";
 import { RichReply } from "./rich/RichReply";
 import { taskOf, type QuestionState } from "./work";
+import { BackendReason } from "@/components/BackendReason";
 
 /** Kinds worth naming above the text; plain chat and the owner's own words are not. */
 const NAMED: ReadonlySet<ChatMessageKind> = new Set<ChatMessageKind>([
@@ -72,7 +74,7 @@ export const MessageBubble = memo(function MessageBubble({ message: m, name, fir
         {!mine && NAMED.has(m.kind) && <p className="bubble-kind">{t(`chat.kind.${m.kind}`)}</p>}
         {/* An employee's words are untrusted: the safe renderer ignores HTML, opens no link and loads no image. */}
         <div className="selectable" data-message-id={m.id}>
-          {mine ? <QuotedText message={m} onOpen={onOpenQuoted} /> : <RichReply text={m.body} />}
+          {mine ? <QuotedText message={m} onOpen={onOpenQuoted} /> : <RichReply text={shownBody(m.body, mine)} />}
         </div>
         {m.attachments.length > 0 && (
           <ul className="bubble-files" aria-label={t("chat.attachments")}>
@@ -88,9 +90,10 @@ export const MessageBubble = memo(function MessageBubble({ message: m, name, fir
         )}
         {reply?.state === "stopped" && (
           <p className="bubble-incomplete">
-            {t("chat.answerIncomplete")} {reply.reason && <span className="selectable">{reply.reason}</span>}
+            {t("chat.answerIncomplete")} {reply.reason && <BackendReason className="selectable" text={reply.reason} />}
           </p>
         )}
+        {reply?.usage && !reply.usage.counted_in_limits && <NotCounted />}
         {(question || task) && (
           <div className="ask-foot">
             {question?.answered && (
@@ -113,7 +116,7 @@ export const MessageBubble = memo(function MessageBubble({ message: m, name, fir
           {time}
         </time>
         {m.edited_at && <span>{t("chat.edited")}</span>}
-        <IconButton icon={Copy} size={13} label={t("chat.copyMessage")} onClick={() => void copyText(m.body, t("chat.messageCopied"))} />
+        <IconButton icon={Copy} size={13} label={t("chat.copyMessage")} onClick={() => void copyText(shownBody(m.body, mine), t("chat.messageCopied"))} />
         {onQuote && <MessageTools message={m} employeeId={employeeId} onQuote={onQuote} />}
         {reply?.usage && <IconButton icon={Info} size={13} label={t("chat.answerDetails")} aria-expanded={facts} aria-controls={facts ? factsId : undefined} onClick={() => setFacts((f) => !f)} />}
       </div>

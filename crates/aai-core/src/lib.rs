@@ -4,6 +4,7 @@
 //! vocabulary every other subsystem shares: strongly typed identifiers, the
 //! error type, the in-process event bus and the permission/approval model.
 
+pub mod effort;
 pub mod error;
 pub mod event;
 pub mod id;

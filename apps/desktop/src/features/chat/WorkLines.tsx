@@ -19,6 +19,8 @@ import { ApprovalCard } from "@/features/reviews/ApprovalCard";
 import type { Person } from "./people";
 import { PersonAvatar, WorkingDots } from "./PersonAvatar";
 import { callText, currentCall, endedAt, helpersOf, planOf } from "./work";
+import { BackendReason } from "@/components/BackendReason";
+import { backendLine, taskTitle } from "@/lib/backendText";
 
 /** Builds what a line opens to at the first opening, so closed lines load nothing. */
 function WhenOpened({ children }: { children: () => ReactNode }) {
@@ -93,8 +95,8 @@ export function FinishedRun({ run: r, answer }: { run: RunSummary; /** It was st
             </>
           )}</WhenOpened>}
     >
-      {t(ok ? "chat.runDone" : "chat.runFailed", { title: answer ? t("chat.answerWork") : (r.task_title ?? t("chat.someWork")) })}
-      {!ok && r.status_reason && <span className="muted">: {r.status_reason}</span>}
+      {t(ok ? "chat.runDone" : "chat.runFailed", { title: answer ? t("chat.answerWork") : (taskTitle(r.task_title) ?? t("chat.someWork")) })}
+      {!ok && r.status_reason && <span className="muted">: <BackendReason text={r.status_reason} /></span>}
     </WorkLine>
   );
 }
@@ -123,10 +125,10 @@ export function LiveWork({ person: p, detail, explained = false }: { person: Per
         <WorkLine body={<WhenOpened>{() => <Calls executions={executions} runId={detail.run.id} live />}</WhenOpened>}>{t("chat.steps", { count: executions.length })}</WorkLine>
       )}
       {detail && plan && (
-        <details className="plan-card">
+        <details className={cx("plan-card", activity.presence === "on_hold" && "is-on-hold")}>
           <summary>
-            <PlanRing done={plan.done} total={plan.steps.length} />
-            <span className="plan-title truncate">{detail.run.task_title ?? t("chat.plan")}</span>
+            {activity.presence === "on_hold" ? <Pause size={18} aria-hidden className="faint" /> : <PlanRing done={plan.done} total={plan.steps.length} />}
+            <span className="plan-title truncate">{taskTitle(detail.run.task_title) ?? t("chat.plan")}</span>
             <span className="num plan-count">
               <span aria-hidden>{`${plan.done}/${plan.steps.length}`}</span>
               <span className="sr-only">{t("chat.planCount", { done: plan.done, total: plan.steps.length })}</span>
@@ -146,7 +148,7 @@ export function LiveWork({ person: p, detail, explained = false }: { person: Per
       )}
       {activity.presence === "waiting_for_you" && <HeldActions person={p} />}
       {activity.presence === "waiting_for_you" && <QuestionCards employeeId={p.employee_id} />}
-      {!asks && !(explained && activity.presence === "on_hold") && <NowLine id={p.employee_id} name={p.name} activity={activity} call={currentCall(executions)} />}
+      {!asks && !(explained && activity.presence === "on_hold") && <NowLine id={p.employee_id} name={p.name} activity={activity} call={currentCall(executions)} asked={detail?.run.status === "waiting_for_approval"} />}
     </section>
   );
 }
@@ -162,7 +164,7 @@ function PlanRing({ done, total }: { done: number; total: number }) {
   );
 }
 
-function NowLine({ id, name, activity, call }: { id: string; name: string; activity: ChatActivity; call: ToolExecution | null }) {
+function NowLine({ id, name, activity, call, asked }: { id: string; name: string; activity: ChatActivity; call: ToolExecution | null; /** The card above already says what they wait for. */ asked: boolean }) {
   const t = useT();
   if (activity.presence === "working") {
     return (
@@ -179,7 +181,7 @@ function NowLine({ id, name, activity, call }: { id: string; name: string; activ
       <Pause size={15} aria-hidden className={activity.presence === "waiting_for_you" ? "tone-warn" : undefined} />
       <span>
         {text}
-        {activity.reason && <span className="faint selectable"> {activity.reason}</span>}
+        {activity.reason && !asked && <span className="faint selectable"> {backendLine(activity.reason)}</span>}
       </span>
     </p>
   );

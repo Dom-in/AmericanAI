@@ -11,20 +11,21 @@ import { Badge, Button, EmptyState, ErrorState, Panel, Skeleton } from "@/compon
 import { useT } from "@/lib/i18n";
 import { HireDialog, type HireInitial } from "./HireDialog";
 import { SOURCE_LABEL, pendingSuggestions } from "./logic";
-import { TierBadge } from "./ProfileViews";
 import type { HireApi, HireOrg, HireOutcome, SuggestedHire } from "./types";
 import "./hire-from-profile.css";
 
 export interface SuggestedHiresPanelProps {
   api: HireApi;
   org: HireOrg;
+  /** Shows nothing at all while there is nothing to suggest. */
+  hideEmpty?: boolean;
   /** Called after any decision, e.g. to refresh the team. */
   onDecided?: (outcome: HireOutcome | null) => void;
 }
 
 type Load = { status: "loading" } | { status: "error"; error: unknown } | { status: "ready"; list: SuggestedHire[] };
 
-export function SuggestedHiresPanel({ api, org, onDecided }: SuggestedHiresPanelProps) {
+export function SuggestedHiresPanel({ api, org, hideEmpty = false, onDecided }: SuggestedHiresPanelProps) {
   const t = useT();
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -42,6 +43,7 @@ export function SuggestedHiresPanel({ api, org, onDecided }: SuggestedHiresPanel
     };
   }, [api, org.company_id, attempt]);
 
+  if (hideEmpty && (load.status === "loading" || (load.status === "ready" && pendingSuggestions(load.list).length === 0))) return null;
   return (
     <Panel title={t("hireFromProfile.suggestedTitle")} className="hfp-suggested">
       {load.status === "loading" && <Skeleton lines={3} />}
@@ -101,7 +103,6 @@ export function SuggestedHiresList({ api, org, list, onDecided }: SuggestedHires
             <div className="hfp-suggestion-main">
               <div className="hfp-suggestion-head">
                 <strong>{t("hireFromProfile.hireA", { title: s.proposal.profile_title })}</strong>
-                <TierBadge tier={s.proposal.min_tier} prefix={t("hireFromProfile.needs")} />
                 {s.proposal.requires_authorisation && <Badge tone="warn">{t("hireFromProfile.needsPurpose")}</Badge>}
               </div>
               <p className="hfp-faint">

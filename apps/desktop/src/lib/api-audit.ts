@@ -82,6 +82,8 @@ export interface AuditIntegrity {
   error: string | null;
   /** Empty when the trail is intact and complete. */
   problems: string[];
+  /** Set when a restore at this start explains the finding: when the restored backup was made. Absent from older apps. */
+  restored_backup_made_at?: IsoDateTime | null;
 }
 
 export const auditApi = {

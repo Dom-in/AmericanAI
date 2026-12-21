@@ -66,6 +66,11 @@ export default {
   trustLevel: "Vertrauensstufe",
   trustSet: "Vertrauen auf {level} gesetzt",
   trustNotChanged: "Die Vertrauensstufe wurde nicht geändert",
+  online: "Internet",
+  thisPcOnly: "Nur dieser PC",
+  thisPcOnlySet: "{name} arbeitet nur auf diesem PC",
+  thisPcOnlyCleared: "{name} kann ins Internet",
+  thisPcOnlyHelp: "Nur einschalten, wenn dieser Server nie ins Internet geht. Ein mit npx gestartetes Programm tut das meist. Solange das aus ist, gilt „Frag mich, bevor der Mitarbeiter ins Internet geht“ für jedes seiner Werkzeuge.",
   launch: "Start",
   approved: "Freigegeben",
   approvedAt: "Freigegeben {when}",
@@ -288,4 +293,5 @@ export default {
   skillsRules: "Ein Skill erreicht einen Mitarbeiter nur, wenn sein Paket freigegeben und eingeschaltet ist, der Skill ihm zugewiesen ist und sowohl das Unternehmen als auch der Mitarbeiter ihn nutzen dürfen.",
   noPackagesBody: "Fügen Sie schriftliche Anweisungen von diesem Computer hinzu, lesen Sie sie und wählen Sie, wer sie bekommt.",
   changeWho: "Auswählen, wer ihn bekommt",
+  withdrawnApps: "Arbeit, die dort noch läuft, wird gestoppt.",
 };

@@ -37,6 +37,8 @@ export const LIVE_ROUTES: readonly { path: string; element: ReactElement }[] = [
   // "/" is not a screen: App.tsx sends it to the chat, or to the setup on first launch.
   { path: "/home", element: lazyPage(() => import("@/features/home/HomePage"), (m) => m.HomePage) },
   { path: "/welcome", element: lazyPage(() => import("@/features/onboarding/OnboardingPage"), (m) => m.OnboardingPage) },
+  // "Connect an AI" for an employee made without one.
+  { path: "/connect-ai/:employeeId", element: lazyPage(() => import("@/features/first-run/ConnectAiPage"), (m) => m.ConnectAiPage) },
   // The messenger. `/chat/<employee id>` opens that conversation with the message box focused.
   { path: "/chat", element: <ChatPage /> },
   { path: "/chat/:employeeId", element: <ChatPage /> },
@@ -57,6 +59,7 @@ export const LIVE_ROUTES: readonly { path: string; element: ReactElement }[] = [
   { path: "/questions", element: lazyPage(() => import("@/features/questions/QuestionsPage"), (m) => m.QuestionsPage) },
   { path: "/projects", element: lazyPage(() => import("@/features/projects/ProjectsPage"), (m) => m.ProjectsPage) },
   { path: "/projects/:projectId", element: lazyPage(() => import("@/features/projects/ProjectPage"), (m) => m.ProjectPage) },
+  { path: "/results", element: lazyPage(() => import("@/features/outcomes/OutcomesPage"), (m) => m.OutcomesPage) },
   { path: "/planning", element: lazyPage(() => import("@/features/planning/PlanningPage"), (m) => m.PlanningPage) },
   { path: "/planning/:sessionId", element: lazyPage(() => import("@/features/planning/PlanSessionPage"), (m) => m.PlanSessionPage) },
   { path: "/workflows", element: lazyPage(() => import("@/features/automations/AutomationsPage"), (m) => m.AutomationsPage) },

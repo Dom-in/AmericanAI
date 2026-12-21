@@ -44,6 +44,7 @@ files.restore                Y Y S N N
 run.note                     Y Y S N N
 employee.message             Y Y S N N
 run.compact                  Y Y S N N
+work.pause                   Y Y S S N
 approval.view                Y Y S S S
 approval.reject              Y Y S S N
 approval.approve_low         Y Y S S N
@@ -68,6 +69,7 @@ user.view                    Y Y Y Y Y
 user.manage                  Y Y N N N
 app_lock.change              Y N N N N
 settings.change              Y Y N N N
+owner_data.view              Y Y N N N
 agent.propose_task           N N N N N
 agent.propose_recruitment    N N N N N
 ";
@@ -116,13 +118,14 @@ fn resource_for(action: Action, company: CompanyId) -> Resource {
             Resource::Company(company)
         }
         CompanyCreate | EmergencyStop | EmergencyResume | AppLockChange | SettingsChange
-        | UserView => Resource::App,
+        | OwnerDataView | UserView => Resource::App,
         EmployeeView
         | EmployeeHire
         | EmployeeUpdate
         | EmployeeRetire
         | EmployeeGrantPermissions
         | EmployeeMessage
+        | WorkPause
         | AgentProposeRecruitment => Resource::Employee {
             company,
             employee: None,

@@ -15,12 +15,16 @@
 //!   - outbound per-minute cap and the server's `retry_after` honoured;
 //!   - unpaired senders are rate limited, their events capped, and each
 //!     gets only a few pairing guesses.
+//! * **Discord** ([`discord`]) is a conversation with the employees, not an
+//!   approval channel. It shares the pairing codes, credential store, limits,
+//!   stranger guard, events and emergency stop above.
 //! * **App seams.** [`DecisionSink`], [`EmergencyStop`] and [`AuditSink`] are
 //!   implemented by the app. See `WIRING.md`.
 
 pub mod channel;
 pub mod channels;
 pub mod crypto;
+pub mod discord;
 pub mod error;
 pub mod hooks;
 mod link;

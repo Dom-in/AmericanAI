@@ -34,8 +34,7 @@ export function OwnAccount({ agentId, title, option, onUse }: OwnAccountProps) {
   return (
     <div className="start-account">
       {title && <strong>{title}</strong>}
-      <VendorSignIn agentId={agentId} renderInstall={agentId === "claude-code" ? (recheck) => <HelperAppCard appId="claude-code" onReady={recheck} /> : undefined} />
-      <p className="start-note">{t("firstRun.cost.plan")}</p>
+      <VendorSignIn agentId={agentId} note={t("firstRun.cost.plan")} renderInstall={agentId === "claude-code" ? (recheck) => <HelperAppCard appId="claude-code" onReady={recheck} /> : undefined} />
     </div>
   );
 }

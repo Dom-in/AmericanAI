@@ -21,6 +21,11 @@
 //!   per 15 s (latest wins), and clears the presence when turned off or shut
 //!   down.
 
+// A test-profile build changes where secrets go and what the app may find;
+// it is for debug builds only and must never reach a release.
+#[cfg(all(feature = "test-profile", not(debug_assertions)))]
+compile_error!("test-profile is for debug builds only; a release must never contain it");
+
 mod activity;
 mod error;
 pub mod protocol;

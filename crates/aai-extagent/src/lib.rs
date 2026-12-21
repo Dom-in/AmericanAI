@@ -29,12 +29,18 @@
 //! boundaries are the worktree as working directory, the owner's approval to
 //! launch, the Job Object, and review of the resulting diff. See README.md.
 
+// A test-profile build changes where secrets go and what the app may find;
+// it is for debug builds only and must never reach a release.
+#[cfg(all(feature = "test-profile", not(debug_assertions)))]
+compile_error!("test-profile is for debug builds only; a release must never contain it");
+
 pub mod acp;
 pub mod argcheck;
 pub mod auth;
 pub mod chat;
 pub mod connect;
 pub mod diff;
+pub mod effort;
 pub mod env;
 pub mod error;
 mod job;
@@ -60,12 +66,13 @@ pub use launch::{
     ExitKind, LaunchOutcome, LaunchPlan, LineWatch, StdinSource, launch, launch_watched,
 };
 pub use parse::{
-    AgentEvent, LimitNotice, ModelTokens, Usage, UsageWindow, fence_for_model, parse_output,
-    usage_windows,
+    AgentEvent, LimitNotice, MAX_MODEL_NAME, MAX_RUN_ESTIMATE_USD, ModelTokens, Usage, UsageWindow,
+    fence_for_model, merge_models, parse_output, sane_estimate, usage_windows,
 };
 pub use paths::{PRIVATE_DIR, PromptFile, Worktree, locate_cli, resolve_executable};
 pub use policy::{
-    LAUNCH_RISK, LaunchContext, LaunchDecision, LaunchGate, PERM_EXTERNAL_AGENT, check_launch,
+    LAUNCH_RISK, LaunchContext, LaunchDecision, LaunchGate, PERM_EXTERNAL_AGENT, SpendCheck,
+    check_launch, run_token_ceiling,
 };
 pub use runner::{
     EnvSource, ExternalAgentRunner, ExternalRunReport, Handover, RunOutcome, RunRequest,

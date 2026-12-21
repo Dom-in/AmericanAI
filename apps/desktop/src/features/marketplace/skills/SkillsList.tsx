@@ -9,6 +9,7 @@ import { Link } from "react-router";
 import { Badge, EmptyState, ErrorState, Skeleton } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 import { CardGrid, MarketCard, MarketSection } from "../components";
+import { localSummary } from "../localized";
 import { marketplacePath, type MarketplaceListProps } from "../registry";
 import { marketKeys, skillMarketApi, type MarketItem, type Marketplace } from "./api";
 import { appCardLink, appName, useAppConnected } from "./appLinks";
@@ -104,7 +105,7 @@ export function SkillCard({ item, onReview, onAddTo }: { item: MarketItem; onRev
       name={item.name}
       publisher={item.publisher || t("marketplaceSkills.unknownPublisher")}
       provenance={provenanceOf(item)}
-      summary={item.summary}
+      summary={localSummary(item)}
       icon={<SkillIcon item={item} />}
       meta={<CardNotes item={item} />}
       action={<AddButton quiet item={item} onReview={onReview} onAddTo={onAddTo} />}

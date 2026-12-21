@@ -85,7 +85,7 @@ impl Dispatcher {
             briefed.objective.push_str("\n\n");
             briefed
                 .objective
-                .push_str(&aai_runtime::owner_note_text(&n.body, n.sender.as_deref()));
+                .push_str(&aai_runtime::note_message_text(n));
         }
         let outcome = match x.work(&task, &briefed, agent).await {
             Ok(o) => o,
@@ -185,6 +185,28 @@ fn apply(run: &mut Run, outcome: ExternalOutcome) {
             run.status = AgentStatus::Blocked;
             run.state.status_reason = Some(reason);
             run.state.stop_cause = Some(StopCause::LaunchRefused);
+        }
+        ExternalOutcome::OverBudget {
+            reason,
+            retry_at,
+            unchecked,
+        } => {
+            // Recorded as the budget gate records a stopped model call, so
+            // every screen says it the same way.
+            let code = if unchecked {
+                crate::BUDGET_CHECK_FAILED
+            } else {
+                crate::BUDGET_BLOCKED
+            };
+            run.status = AgentStatus::WaitingForResources;
+            run.state.status_reason = Some(reason);
+            run.state.retry_at = retry_at;
+            run.state.stop_cause = Some(StopCause::Model { code: code.into() });
+        }
+        ExternalOutcome::NoRunLimit { reason } => {
+            run.status = AgentStatus::Blocked;
+            run.state.status_reason = Some(reason);
+            run.state.stop_cause = Some(StopCause::NoRunLimit);
         }
     }
 }

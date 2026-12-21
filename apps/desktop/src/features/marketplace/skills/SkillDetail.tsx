@@ -15,6 +15,7 @@ import { permissionItems } from "@/lib/extensions";
 import { useT } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import { DetailHeader, DetailLayout, DetailSection, InfoBlock, type InfoRow } from "../components";
+import { detailsAreForeign, localSummary } from "../localized";
 import { marketplacePath, type MarketplaceDetailProps } from "../registry";
 import { skillMarketApi, type MarketItem, type Marketplace, type TrustState } from "./api";
 import { appCardLink, appName, useAppConnected } from "./appLinks";
@@ -87,7 +88,7 @@ function ItemDetail({ item }: { item: MarketItem }) {
           publisher={item.publisher || t("marketplaceSkills.unknownPublisher")}
           provenance={provenanceOf(item)}
           version={item.version}
-          summary={item.summary}
+          summary={localSummary(item)}
           icon={<SkillIcon item={item} />}
           actions={
             <>
@@ -111,6 +112,7 @@ function ItemDetail({ item }: { item: MarketItem }) {
         </DetailSection>
       )}
       <DetailSection title={t("marketplaceSkills.about")}>
+        {item.summaries && detailsAreForeign() && <p className="muted">{t("marketplace.detailsInEnglish")}</p>}
         <p className="selectable">{item.description}</p>
         {!builtIn && !download && <p className="muted">{t("marketplaceSkills.claimNote")}</p>}
         {download && item.state.state === "available" && <p className="muted">{t("officialSkills.howItWorks")}</p>}
@@ -267,7 +269,7 @@ function EssentialsDetail({ market }: { market: Marketplace }) {
         <ul className="skill-list">
           {items.map((i) => (
             <li key={i.key}>
-              <Link to={marketplacePath("skills", i.key)}>{i.name}</Link> <span className="muted">{i.summary}</span>{" "}
+              <Link to={marketplacePath("skills", i.key)}>{i.name}</Link> <span className="muted">{localSummary(i)}</span>{" "}
               {i.state.state === "added" && <Badge tone="ok">{t("marketplaceSkills.addedShort")}</Badge>}
             </li>
           ))}

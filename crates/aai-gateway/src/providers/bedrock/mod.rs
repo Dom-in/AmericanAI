@@ -14,7 +14,7 @@
 //! redacts them from error text.
 
 pub(crate) mod cache;
-mod convert;
+pub(crate) mod convert;
 mod errors;
 pub mod eventstream;
 mod sha256;

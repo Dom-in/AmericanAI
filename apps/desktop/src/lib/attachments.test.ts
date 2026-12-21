@@ -78,7 +78,8 @@ describe("taking files", () => {
   });
 
   it("has words for every refusal", () => {
-    const texts = [refusalText({ reason: "empty" }), refusalText({ reason: "too_large", limit_bytes: 2048 }), refusalText({ reason: "not_supported" })];
+    const texts = [refusalText({ reason: "empty" }), refusalText({ reason: "too_large", limit_bytes: 2048 }), refusalText({ reason: "not_supported" }), refusalText({ reason: "too_many_waiting", limit_files: 20, limit_bytes: 40 * 1024 * 1024 })];
+    expect(texts[3]).toContain("20");
     expect(texts[1]).toContain("2.00 KB");
     expect(texts.every((x) => !x.startsWith("attachments."))).toBe(true);
   });

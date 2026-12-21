@@ -42,6 +42,38 @@ pub fn marker_key(secrets: &dyn SecretStore) -> CoreResult<MarkerKey> {
     })
 }
 
+/// Credential store entry naming the one staged restore the next start may
+/// apply. A signed marker alone is not enough: a copy of an old one, put back
+/// with its staged data, would verify too and roll the data back.
+pub const EXPECTED_RESTORE_NAME: &str = "backup.restore-expected";
+
+/// Allow the next start to apply the restore just staged, and only that one.
+pub fn expect_restore(secrets: &dyn SecretStore, restore_id: &str) -> CoreResult<()> {
+    secrets.set(EXPECTED_RESTORE_NAME, restore_id).map_err(|e| {
+        CoreError::Storage(format!(
+            "the staged restore could not be noted in the credential store: {e}"
+        ))
+    })
+}
+
+/// The restore the next start may apply, if any.
+pub fn expected_restore(secrets: &dyn SecretStore) -> CoreResult<Option<String>> {
+    secrets.get(EXPECTED_RESTORE_NAME).map_err(|e| {
+        CoreError::Storage(format!(
+            "the staged restore could not be looked up in the credential store: {e}"
+        ))
+    })
+}
+
+/// No restore may be applied any more: it was applied, undone or cancelled.
+pub fn clear_expected_restore(secrets: &dyn SecretStore) -> CoreResult<()> {
+    secrets.delete(EXPECTED_RESTORE_NAME).map_err(|e| {
+        CoreError::Storage(format!(
+            "the finished restore could not be removed from the credential store, so a copy of its marker could still be applied: {e}"
+        ))
+    })
+}
+
 fn new_secret() -> CoreResult<String> {
     let mut bytes = [0u8; SECRET_BYTES];
     getrandom::fill(&mut bytes).map_err(|e| CoreError::Internal(format!("random source: {e}")))?;

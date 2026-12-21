@@ -52,6 +52,8 @@ export default {
   "bundle.human_only": "Ein Import muss von einer angemeldeten Person angewendet werden.",
   "digest.bad_date": "„{date}“ ist kein Datum (JJJJ-MM-TT).",
   "planning.human_only": "Planungsentscheidungen trifft eine angemeldete Person.",
+  "ext_agent.owners_own": "Das kann nur der Inhaber. Die Agent-App arbeitet mit dem eigenen Konto und Abo des Inhabers, also fragen Sie den Inhaber.",
+  "ext_agent.owners_plan": "Das kann nur der Inhaber. Es nutzt den eigenen ChatGPT-Tarif des Inhabers, also fragen Sie den Inhaber.",
   "update.not_configured": "Updates sind für diesen Build nicht eingerichtet. Installieren Sie neue Versionen von Hand.",
   "update.bad_public_key": "Der Update-Schlüssel in diesem Build ist ungültig, daher sind Updates deaktiviert.",
   "update.insecure_endpoint": "Die Update-Adresse {url} nutzt kein HTTPS, daher sind Updates deaktiviert.",

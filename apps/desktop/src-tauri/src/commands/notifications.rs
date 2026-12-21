@@ -1,4 +1,5 @@
-//! The notification centre: what the platform has told the owner.
+//! The notification centre: what the platform has told the owner. A user
+//! limited to some companies sees and marks only notifications about them.
 
 use crate::error::ApiResult;
 use crate::state::AppState;
@@ -17,12 +18,14 @@ pub async fn notifications_list(
         limit,
         ..Default::default()
     };
-    Ok(state.core.notifications.list(&filter).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.notifications_for(&actor, &filter).await?)
 }
 
 #[tauri::command]
 pub async fn notifications_unread_count(state: State<'_, AppState>) -> ApiResult<u64> {
-    Ok(state.core.notifications.unread_count().await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.notifications_unread_for(&actor).await?)
 }
 
 #[tauri::command]
@@ -30,11 +33,13 @@ pub async fn notification_mark_read(
     state: State<'_, AppState>,
     id: NotificationId,
 ) -> ApiResult<Notification> {
-    Ok(state.core.notifications.mark_read(id).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.notification_mark_read_for(&actor, id).await?)
 }
 
 /// Returns how many were marked.
 #[tauri::command]
 pub async fn notifications_mark_all_read(state: State<'_, AppState>) -> ApiResult<u64> {
-    Ok(state.core.notifications.mark_all_read().await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.notifications_mark_all_read_for(&actor).await?)
 }

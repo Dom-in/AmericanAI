@@ -13,6 +13,7 @@ export default {
   "refused.tooLarge": "Ten plik jest za duży. Limit dla tego rodzaju to {limit}.",
   "refused.farTooLarge": "Ten plik jest za duży.",
   "refused.notSupported": "Tego rodzaju pliku nie można jeszcze wysłać. Działają obrazy (PNG, JPEG, GIF, WebP) i pliki tekstowe.",
+  "refused.tooManyWaiting": "Na wysłanie czeka już {files} plików lub {size}. Najpierw wyślij wiadomość albo usuń plik. Pliki niewysłane w ciągu doby są usuwane.",
   "note.cannotSee": "{model} nie widzi obrazów. Wybierz inny model AI albo usuń obraz.",
   "note.maybeCannotSee": "Nie wiadomo, czy {model} widzi obrazy. Może je pominąć albo odpowiedzieć błędem.",
   "note.secret": "Plik {name} wygląda, jakby zawierał hasło lub klucz dostępu. Sprawdź go przed wysłaniem.",

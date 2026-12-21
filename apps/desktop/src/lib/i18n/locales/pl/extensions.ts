@@ -66,6 +66,11 @@ export default {
   trustLevel: "Poziom zaufania",
   trustSet: "Ustawiono zaufanie: {level}",
   trustNotChanged: "Poziom zaufania nie został zmieniony",
+  online: "Internet",
+  thisPcOnly: "Tylko ten komputer",
+  thisPcOnlySet: "{name}: działa tylko na tym komputerze",
+  thisPcOnlyCleared: "{name}: może łączyć się z internetem",
+  thisPcOnlyHelp: "Włącz tylko, jeśli ten serwer nigdy nie łączy się z internetem. Program uruchomiony przez npx zwykle się łączy. Dopóki to jest wyłączone, „Pytaj mnie, zanim połączy się z internetem” obejmuje każde jego narzędzie.",
   launch: "Uruchamianie",
   approved: "Zatwierdzono",
   approvedAt: "Zatwierdzono {when}",
@@ -288,4 +293,5 @@ export default {
   skillsRules: "Umiejętność trafia do pracownika tylko wtedy, gdy jej pakiet jest zatwierdzony i włączony, umiejętność jest mu przypisana, a korzystać z niej może zarówno firma, jak i pracownik.",
   noPackagesBody: "Dodaj spisane instrukcje z tego komputera, przeczytaj je i wybierz, kto je dostanie.",
   changeWho: "Wybierz, kto ją dostanie",
+  withdrawnApps: "Trwająca tam praca zostaje zatrzymana.",
 };

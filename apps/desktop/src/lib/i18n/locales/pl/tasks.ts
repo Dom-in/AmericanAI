@@ -144,6 +144,7 @@ export default {
   noOpen: "Wszystko zrobione",
   noOpenBody: "Wszystkie zadania są zakończone lub anulowane.",
   showAll: "Pokaż wszystkie zadania",
+  showChatAnswers: "Pokaż odpowiedzi z czatu ({n})",
   dueOverdue: "Po terminie · {date}",
   dueSoon: "Termin wkrótce · {date}",
   dueOn: "Termin {date}",

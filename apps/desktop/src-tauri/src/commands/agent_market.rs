@@ -8,7 +8,9 @@ use crate::error::ApiResult;
 use crate::state::AppState;
 use aai_app::jobs::HireModelOption;
 use aai_app::jobs::market::{AgentMarketplace, HiringOption};
-use aai_core::id::CompanyId;
+use aai_app::jobs::template::{EmployeeTemplatePreview, TemplateFile};
+use aai_core::id::{CompanyId, EmployeeId};
+use std::path::PathBuf;
 use tauri::State;
 
 #[tauri::command]
@@ -64,4 +66,32 @@ pub async fn agent_model_fit(
 ) -> ApiResult<Vec<HireModelOption>> {
     let actor = state.owner.current().await?.actor();
     Ok(state.core.agent_model_fit(&actor, &key, company_id).await?)
+}
+
+/// The files "Export as a template" would save, and what was left out.
+#[tauri::command]
+pub async fn employee_template_preview(
+    state: State<'_, AppState>,
+    employee_id: EmployeeId,
+) -> ApiResult<EmployeeTemplatePreview> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .employee_template_preview(&actor, employee_id)
+        .await?)
+}
+
+/// Save the previewed files in a new folder inside `folder`; returns its path.
+#[tauri::command]
+pub async fn employee_template_save(
+    state: State<'_, AppState>,
+    employee_id: EmployeeId,
+    folder: PathBuf,
+    files: Vec<TemplateFile>,
+) -> ApiResult<PathBuf> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .employee_template_save(&actor, employee_id, &folder, &files)
+        .await?)
 }

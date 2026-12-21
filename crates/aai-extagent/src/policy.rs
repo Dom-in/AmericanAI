@@ -40,6 +40,51 @@ pub trait LaunchGate: Send + Sync {
     /// Whether the owner marked this repository trusted for CLIs that load
     /// repository-supplied configuration.
     async fn repo_trusted(&self, company: CompanyId, repository: &str) -> ExtResult<bool>;
+    /// The company's and the employee's spending limits, asked before a run
+    /// starts. `run_tokens` is the most tokens the run can use as the CLI
+    /// documents it, `None` when it documents no such limit
+    /// ([`run_token_ceiling`]). A run's cost is never known in advance.
+    async fn spending(
+        &self,
+        company: CompanyId,
+        employee: EmployeeId,
+        launch_ref: &str,
+        run_tokens: Option<u64>,
+    ) -> ExtResult<SpendCheck>;
+}
+
+/// What the spending limits say about one run.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "spend", rename_all = "snake_case")]
+pub enum SpendCheck {
+    Allowed,
+    /// A limit is reached, or the run's unknown cost is not allowed under a
+    /// money limit, or the limits could not be read (`unchecked`).
+    OverBudget {
+        reason: String,
+        /// When the limit's period resets, if that is what it waits for.
+        resumes_at: Option<chrono::DateTime<chrono::Utc>>,
+        unchecked: bool,
+    },
+    /// A token limit applies and the CLI documents no way to hold a whole
+    /// run to a number of tokens, so no honest count exists.
+    NoRunLimit {
+        reason: String,
+    },
+}
+
+/// The most tokens one run of `spec` can use, from the vendor's own
+/// documentation; `None` when it documents no such limit. Today none does:
+///
+/// * Claude Code documents `--max-turns` ("Limit the number of agentic
+///   turns", cli-reference) and `CLAUDE_CODE_MAX_OUTPUT_TOKENS` ("the
+///   maximum number of output tokens for most requests", env-vars), checked
+///   2026-12-21. Neither limits what each turn reads back in, and "most
+///   requests" is not all of them, so turns times output is not a ceiling.
+/// * The other presets' CLIs document no per-run token or turn limit that
+///   is known here. Unknown means no ceiling.
+pub fn run_token_ceiling(_spec: &ExternalAgentSpec) -> Option<u64> {
+    None
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

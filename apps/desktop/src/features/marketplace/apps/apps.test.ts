@@ -243,3 +243,13 @@ describe("helpers and the tab", () => {
     expect(tab.categories().map((c) => c.label)).toEqual(["Productivity", "Documents", "Design", "Research", "Data & Analytics", "Automation", "Coding", "Hosting & Databases", "Communication", "Customers & Sales", "Marketing & E-mail", "Finance", "Other"]);
   });
 });
+
+describe("the Discord bot's page", () => {
+  it("sets the bot up on the page itself, not in Settings", () => {
+    const bot = app({ id: "discord-bot", name: "Discord bot", provenance: "builtin", connect: { kind: "builtin", settings_path: "/marketplace/apps/discord-bot" } });
+    const page = text(createElement(AppDetailView, { card: { app: bot, support: "builtin", connection: null }, backTo: "/", onConnect: () => {} }));
+    expect(page).toContain("Your Discord bot");
+    expect(page).not.toContain("Open settings");
+    expect(page).not.toContain("in Settings");
+  });
+});

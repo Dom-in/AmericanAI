@@ -68,6 +68,9 @@ async fn git(worktree: &Worktree, args: &[&str], cap: usize) -> ExtResult<(Strin
     let mut full: Vec<OsString> = [
         "-c",
         "core.fsmonitor=false",
+        // Never a stored login (see aai-git's hardening): this git is local only.
+        "-c",
+        "credential.helper=",
         "-c",
         "core.quotepath=false",
         "-c",

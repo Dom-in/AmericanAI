@@ -13,7 +13,9 @@ use aai_org::{NewCompany, NewEmployee, RoleKind};
 use aai_projectkit::install::{InstallState, PreapprovalUse, recipe_for};
 use aai_projectkit::prereq::ProbeOutcome;
 use aai_projectkit::{PROJECT_RULES_BEGIN, Prober};
-use aai_security::{Actor, AuditQuery};
+use aai_security::{
+    Actor, AuditOutcome, AuditQuery, CompanyScope, NewCredential, NewUser, Role, Secret,
+};
 use async_trait::async_trait;
 use std::path::Path;
 use std::sync::Arc;
@@ -94,8 +96,18 @@ async fn project_setup_and_the_install_flow_end_to_end() {
         .prober
         .set(probes.clone() as Arc<dyn Prober>);
     let authority = core.security.take_session_authority().unwrap();
-    authority.bootstrap_owner("Owner", None).await.unwrap();
-    let owner = authority.start_unlocked_session().await.unwrap().0.actor();
+    // With a passphrase, so the owner can add the outsider below.
+    let owner_pass = "Owner-long-Passw0rd";
+    let boot = authority
+        .bootstrap_owner("Owner", Some(NewCredential::password(owner_pass)))
+        .await
+        .unwrap();
+    let owner = authority
+        .login(boot.owner.id, &Secret::new(owner_pass.to_string()))
+        .await
+        .unwrap()
+        .0
+        .actor();
 
     let company = core
         .org
@@ -199,12 +211,60 @@ async fn project_setup_and_the_install_flow_end_to_end() {
         rust.command_with_licence,
         Some(recipe_for("rust").unwrap().command(true))
     );
-    let options = core.prereqs_list_assignees("rust").await.unwrap();
+    let options = core.prereqs_list_assignees(&owner, "rust").await.unwrap();
     assert!(
         options
             .iter()
             .any(|o| o.employee_id == boss && o.is_boss && o.can_install)
     );
+
+    // Someone outside the company neither sees the missing tool nor who
+    // could install it, and cannot hide it; each refusal is audited.
+    let outsider = {
+        let pass = "Outsider-long-Passw0rd";
+        let new = NewUser {
+            display_name: "Outsider".into(),
+            role: Role::Member,
+            scope: CompanyScope::only([]),
+            credential: NewCredential::password(pass),
+        };
+        let user = core.security.create_user(&owner, new).await.unwrap();
+        authority
+            .login(user.id, &Secret::new(pass.to_string()))
+            .await
+            .unwrap()
+            .0
+            .actor()
+    };
+    assert!(
+        core.prereqs_list_missing_for(&outsider)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert!(
+        core.prereqs_list_missing_for(&owner)
+            .await
+            .unwrap()
+            .iter()
+            .any(|m| m.prereq.id == "rust")
+    );
+    assert!(matches!(
+        core.prereqs_list_assignees(&outsider, "rust").await,
+        Err(CoreError::PermissionDenied(_))
+    ));
+    let later = chrono::Utc::now() + chrono::Duration::days(1);
+    assert!(matches!(
+        core.prereqs_dismiss(&outsider, "rust", later).await,
+        Err(CoreError::PermissionDenied(_))
+    ));
+    let denied = AuditQuery {
+        outcome: Some(AuditOutcome::Denied),
+        ..Default::default()
+    };
+    let denied = core.security.audit().query(&denied).await.unwrap().entries;
+    assert!(denied.iter().any(|e| e.action == "employee.view"));
+    assert!(denied.iter().any(|e| e.action == "company.update"));
 
     // Only a signed-in person can ask; the request is audited as a package install.
     assert!(matches!(
@@ -273,10 +333,12 @@ async fn project_setup_and_the_install_flow_end_to_end() {
     // "Remind me later" is limited to 30 days; the download page is fixed by id.
     let now = chrono::Utc::now();
     assert!(
-        core.prereqs_dismiss("rust", now + chrono::Duration::days(31))
+        core.prereqs_dismiss(&owner, "rust", now + chrono::Duration::days(31))
+            .await
             .is_err()
     );
-    core.prereqs_dismiss("rust", now + chrono::Duration::days(1))
+    core.prereqs_dismiss(&owner, "rust", now + chrono::Duration::days(1))
+        .await
         .unwrap();
     assert!(
         core.prereqs_download_page("rust")

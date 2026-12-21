@@ -98,6 +98,9 @@ pub(crate) fn encode(req: &ChatRequest) -> ProviderResult<Value> {
     if !inference.is_empty() {
         body["inferenceConfig"] = Value::Object(inference);
     }
+    if let Some(e) = req.effort {
+        body["outputConfig"] = json!({ "effort": e });
+    }
 
     let mut tools: Vec<Value> = req
         .tools
@@ -338,6 +341,7 @@ mod tests {
             temperature: Some(0.5),
             json_schema: None,
             cache_breakpoints: vec![],
+            effort: Some(crate::Effort::High),
         };
         let b = encode(&req).unwrap();
         assert_eq!(b["system"], json!([{"text": "Be brief."}]));
@@ -345,6 +349,7 @@ mod tests {
             b["inferenceConfig"],
             json!({"maxTokens": 100, "temperature": 0.5})
         );
+        assert_eq!(b["outputConfig"], json!({"effort": "high"}));
         let msgs = b["messages"].as_array().unwrap();
         assert_eq!(msgs.len(), 3, "tool result merges with the next user text");
         assert_eq!(msgs[0]["content"][1]["image"]["format"], "jpeg");
@@ -390,6 +395,7 @@ mod tests {
             "error"
         );
         assert!(b.get("inferenceConfig").is_none());
+        assert!(b.get("outputConfig").is_none());
     }
 
     #[test]

@@ -15,7 +15,7 @@ export default {
   releaseStop: "Släpp stoppet",
   releaseStopTitle: "Släppa nödstoppet?",
   releaseStopBody: "Modellförfrågningar och verktyg tillåts igen. Stoppade svar startas inte om; du kan generera dem igen från konversationen. Pausat arbete förblir pausat: fortsätt det med Fortsätt arbetet på uppgiftssidan eller med Starta på företagets teamkarta.",
-  auditAttention: "Säkerhetsgranskningsspåret behöver åtgärdas.",
+  auditAttention: "Säkerhetsloggen behöver åtgärdas.",
   andMore: "(och {count} till)",
   openAuditLog: "Öppna granskningsloggen",
   sectionActions: "Åtgärder",

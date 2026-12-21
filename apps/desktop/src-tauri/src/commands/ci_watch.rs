@@ -3,6 +3,7 @@
 
 use crate::error::ApiResult;
 use crate::state::AppState;
+use aai_app::Readable;
 use aai_app::repos::ci::{CommentSettings, PrCiStatus, PrCommentStatus, WatchSettings};
 use tauri::State;
 
@@ -12,7 +13,11 @@ pub async fn ci_watch_status(
     state: State<'_, AppState>,
     repository_id: String,
 ) -> ApiResult<Vec<PrCiStatus>> {
-    Ok(state.core.ci_watch_status(&repository_id).await?)
+    Ok(state
+        .reading(Readable::repository(&repository_id)?)
+        .await?
+        .ci_watch_status(&repository_id)
+        .await?)
 }
 
 /// One PR; `None` when it is not watched.
@@ -23,7 +28,8 @@ pub async fn ci_watch_pr_status(
     pr_number: u64,
 ) -> ApiResult<Option<PrCiStatus>> {
     Ok(state
-        .core
+        .reading(Readable::repository(&repository_id)?)
+        .await?
         .ci_watch_pr_status(&repository_id, pr_number)
         .await?)
 }
@@ -33,7 +39,11 @@ pub async fn ci_watch_settings_get(
     state: State<'_, AppState>,
     repository_id: String,
 ) -> ApiResult<WatchSettings> {
-    Ok(state.core.ci_watch_settings(&repository_id).await?)
+    Ok(state
+        .reading(Readable::repository(&repository_id)?)
+        .await?
+        .ci_watch_settings(&repository_id)
+        .await?)
 }
 
 /// Owner only; audited. Returns the settings as saved.

@@ -324,6 +324,7 @@ impl AppCore {
             purpose: Some(PURPOSE.into()),
             run_id: None,
             run_step: None,
+            by_owner: None,
         };
         let answer = models.call(&model, request, &ctx).await?;
         Ok((model.model_id, answer))

@@ -11,6 +11,7 @@ import { copyText } from "@/lib/clipboard";
 import { errorReference, errorReport, failureCopy } from "@/lib/failures";
 import { useRoving } from "@/lib/roving";
 import { t } from "@/lib/i18n";
+import { BackendReason } from "./BackendReason";
 
 export function cx(...parts: (string | false | null | undefined)[]): string {
   return parts.filter(Boolean).join(" ");
@@ -318,7 +319,9 @@ export function ErrorState({ error, title, onRetry, compact }: { error: unknown;
       <AlertTriangle size={16} aria-hidden />
       <div className="error-state-body">
         <strong>{copy?.title ?? title ?? t("ui.somethingWrong")}</strong>
-        <p className="selectable">{message}</p>
+        <p className="selectable">
+          <BackendReason text={message} />
+        </p>
         {copy && <p className="muted">{copy.advice}</p>}
         <ErrorReference reference={errorReference(app?.code, app?.providerKind)} message={message} />
       </div>

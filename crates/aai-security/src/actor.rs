@@ -60,6 +60,19 @@ pub enum AuthStrength {
     /// permission check lets it decide held actions below Critical and
     /// nothing else.
     PairedChannel,
+    /// A message from a person paired over a chat service (the owner's
+    /// Discord bot, aai-ownerlink). Made only by
+    /// [`crate::SessionAuthority::owner_chat_actor`]; the permission check
+    /// lets it read tasks, write to employees, create tasks and pause work,
+    /// and nothing else. It decides no approval.
+    PairedChat,
+}
+
+impl AuthStrength {
+    /// Not at the desk: cannot enter a password again.
+    pub fn is_remote(self) -> bool {
+        matches!(self, Self::PairedChannel | Self::PairedChat)
+    }
 }
 
 /// Proof that a verified session of a human user stands behind an action.

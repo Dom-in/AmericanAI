@@ -3,7 +3,7 @@
  * computer, a key last; three ways are shown and the rest open on request.
  * One click connects. Each way says what it costs.
  */
-import { Cpu, Eye, KeyRound, Search, Sparkles } from "lucide-react";
+import { Cpu, Eye, Hourglass, KeyRound, Search, Sparkles } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button, Spinner } from "@/components/ui";
 import type { LocalProbe, ProviderDescriptor } from "@/lib/api";
@@ -34,6 +34,8 @@ export interface ConnectStepProps {
   onLocal: (p: LocalProbe) => void;
   onKey: (service: ProviderDescriptor, key: string) => void;
   onDemo: () => void;
+  /** Go on without an AI. Absent where an AI is the point, as when connecting one for an employee. */
+  onLater?: () => void;
   onKeyOpen: (open: boolean) => void;
   onMore: () => void;
   onLookAgain: () => void;
@@ -80,6 +82,11 @@ export function ConnectStep(p: ConnectStepProps) {
         {shown.map((w) => (
           <li key={w.id}>{w.node}</li>
         ))}
+        {p.onLater && (
+          <li>
+            <Way icon={Hourglass} title={t("firstRun.connect.later")} note={t("firstRun.connect.laterNote")} disabled={waiting} onClick={p.onLater} />
+          </li>
+        )}
       </ul>
       <div className="start-actions start-quiet">
         {p.looking ? (

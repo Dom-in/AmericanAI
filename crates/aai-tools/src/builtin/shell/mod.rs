@@ -18,7 +18,10 @@ use crate::descriptor::{Effect, ExecEnvironment, ToolDescriptor, perm};
 use crate::destructive::{Destructive, expand_glob};
 use crate::error::ToolError;
 use crate::output::ToolOutput;
-use crate::process::{ProcessOutput, ProcessSpec, find_program, run_process, tool_env};
+use crate::process::{
+    ProcessOutput, ProcessSpec, employee_home, find_program, run_process, tool_env,
+    with_employee_home,
+};
 use crate::tool::{CallAssessment, Tool};
 use crate::workspace::Access;
 use aai_core::RiskLevel;
@@ -196,12 +199,15 @@ impl ShellRun {
                 }
             },
         };
+        // Not the owner's "~" (ssh keys, git config, tool logins).
+        let home = employee_home(&ctx.employee_id.to_string())
+            .map_err(|e| ToolError::Io(format!("the employee's home folder: {e}")))?;
         Ok(PreparedCommand {
             spec: ProcessSpec {
                 program,
                 args: argv,
                 cwd,
-                env: tool_env(),
+                env: with_employee_home(tool_env(), &home),
                 timeout,
                 max_output_bytes: self.policy.max_output_bytes,
             },

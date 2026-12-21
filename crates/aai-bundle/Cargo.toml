@@ -22,9 +22,11 @@ uuid.workspace = true
 # Integrity digest of the canonical payload. Same version as the rest of the tree.
 sha2 = "0.11"
 
+# The employee-origin port (`EmployeeOrigins`) the application implements.
+async-trait.workspace = true
+
 [dev-dependencies]
 aai-storage.workspace = true
 aai-security = { workspace = true, features = ["test-support"] }
 tokio.workspace = true
 tempfile.workspace = true
-async-trait.workspace = true

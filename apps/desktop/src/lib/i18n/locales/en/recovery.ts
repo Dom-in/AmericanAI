@@ -44,4 +44,13 @@ export default {
   bringBackFailed: "The backup could not be brought back",
   noCopy: "Your current data could not be copied first",
   noCopyHint: "You can go on without that copy. The current files are still moved aside and kept on this computer.",
+  unfinishedTitle: "An unfinished restore stops the start",
+  unfinishedBody: "A backup from {date} was being put in place, but it is not the one you chose last. Someone may have put an old one back. You can undo it, and the data that was there before comes back.",
+  unfinishedKept: "Nothing is deleted. The partly copied data and a note about it stay in the data folder.",
+  undoUnfinished: "Undo",
+  undoTitle: "Undo the unfinished restore?",
+  undoBody: "The data that was there before this restore began is put back. The security log records this at the next start.",
+  undoDone: "Undone. Your earlier data is back. Start the app again.",
+  undoFailed: "The restore could not be undone",
+  unfinishedFailed: "This window could not check for an unfinished restore",
 };

@@ -50,6 +50,11 @@ Each server panel shows a **Next:** line telling you the next step.
 ### Other actions
 
 - **Server on** switch: turns the server off without removing it.
+- **This PC only** switch (under **Internet**, off by default): say the server
+  never goes online. Turn it on only when you know that: a program on this
+  computer can still reach the internet, and one started with npx usually does.
+  While it is off, every tool of the server counts as going online for "ask me
+  first" in an "Own this result" job. Changing it is recorded in the audit log.
 - **Withdraw from employees**: its tools stop being offered and calls are refused.
   Grants stay but give nothing until you approve it again.
 - **Remove server**: stops it and deletes its configuration and approvals. Its

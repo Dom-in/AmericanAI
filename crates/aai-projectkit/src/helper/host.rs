@@ -24,6 +24,10 @@ pub enum HostRun {
 pub trait HelperHost: Send + Sync {
     /// A program by its bare name, on PATH.
     fn find(&self, program: &str) -> Option<PathBuf> {
+        // A test profile neither finds nor starts programs of this computer.
+        if cfg!(feature = "test-profile") {
+            return None;
+        }
         find_program(program)
     }
 
