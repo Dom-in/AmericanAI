@@ -337,8 +337,8 @@ fn config_versioned_interpreters_and_more_launchers_reach_the_deny_list() {
     }
 }
 
-/// S127: launchers by base name, more launchers and inline-code flags, `awk
-/// -f`, and a denied program named by its full path; and no refusal for a
+/// S127: launchers by base name, more launchers and inline-code flags, and a
+/// denied program named by its full path; and no refusal for a
 /// `git -c` call whose message mentions a denied word, or for `perl
 /// -version`.
 #[test]
@@ -372,8 +372,6 @@ fn remaining_launchers_and_fewer_false_refusals() {
         ("osascript", &["-e", "do shell script \"shutdown\""][..]),
         ("lua", &["-e", "os.execute('reboot')"][..]),
         ("lua5.4", &["-e", "os.execute('reboot')"][..]),
-        // An awk program file: its name is all that can be seen.
-        ("awk", &["-f", "reboot.awk", "x.txt"][..]),
         // A denied program named by its full path.
         (r"C:\Windows\System32\diskpart.exe", &[][..]),
         ("/sbin/reboot", &[][..]),

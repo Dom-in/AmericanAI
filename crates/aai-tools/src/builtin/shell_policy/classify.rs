@@ -177,7 +177,7 @@ fn git_config_args(args: &[String]) -> Vec<&String> {
 /// The arguments of `program` that hold a command line or code it runs, for
 /// the deny-list check: all of them for a launcher, an interpreter given
 /// inline code, `find -exec`, `su -c`, `script -c`, `wmic process call
-/// create` or `awk` with `system()` or a program file; for `git`, the
+/// create` or `awk` with `system()`; for `git`, the
 /// configuration it is given. None when it runs nothing from them.
 fn code_arguments<'a>(program: &str, args: &'a [String]) -> Vec<&'a String> {
     let Some(stem) = program_stem(program) else {
@@ -205,9 +205,9 @@ fn code_arguments<'a>(program: &str, args: &'a [String]) -> Vec<&'a String> {
                 let all = args.join(" ").to_lowercase();
                 all.contains("process") && all.contains("create")
             }
-            "awk" | "gawk" | "mawk" | "nawk" => {
-                args.iter().any(|a| a.contains("system")) || has(&["-f", "--file"])
-            }
+            // `awk -f file` runs a program file, which is not seen here,
+            // like any script an interpreter is given.
+            "awk" | "gawk" | "mawk" | "nawk" => args.iter().any(|a| a.contains("system")),
             "git" => return git_config_args(args),
             _ => false,
         }
