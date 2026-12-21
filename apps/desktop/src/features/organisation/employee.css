@@ -50,5 +50,6 @@
   display: grid;
   gap: var(--s1);
   margin: var(--s2) 0 0;
-  padding-left: var(--s4);
+  padding-left: var(--s5);
+  list-style: disc;
 }

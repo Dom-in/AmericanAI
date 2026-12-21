@@ -1,5 +1,5 @@
 export default {
-  title: "Przywrócić {name}?",
+  title: "Przywrócić tę osobę: {name}?",
   lede: "Ta osoba wraca ze swoją historią. Nic nie zacznie się samo.",
   checking: "Sprawdzanie, co na nią czeka…",
   checkFailed: "Nie udało się sprawdzić, co na nią czeka",

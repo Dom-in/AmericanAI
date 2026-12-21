@@ -195,7 +195,7 @@ async fn giving_the_tools_back_is_the_owners_recorded_choice() {
 async fn a_refused_return_changes_nothing_and_only_the_owner_may_try() {
     let w = world().await;
     w.core.admin_retire_employee(&w.owner, w.ada).await.unwrap();
-    let password = || Secret::new("Max-long-Passw0rd".to_string());
+    let password = "Max-long-Passw0rd";
     let user = w
         .core
         .security
@@ -205,14 +205,14 @@ async fn a_refused_return_changes_nothing_and_only_the_owner_may_try() {
                 display_name: "Max".into(),
                 role: Role::Admin,
                 scope: CompanyScope::All,
-                credential: NewCredential::password(password()),
+                credential: NewCredential::password(password),
             },
         )
         .await
         .unwrap();
     let admin = w
         .authority
-        .login(user.id, &password())
+        .login(user.id, &Secret::new(password.to_string()))
         .await
         .unwrap()
         .0
