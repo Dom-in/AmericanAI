@@ -555,3 +555,40 @@ async fn creating_one_is_for_the_owner_and_stays_in_the_company() {
     );
     assert!(w.core.automation.get(id).await.is_ok());
 }
+
+#[tokio::test]
+async fn one_that_runs_after_another_automation_is_not_started_by_github() {
+    let w = world().await;
+    let id = w
+        .watch(&w.spec(GitHubEvent::IssueOpened, GitHubAction::Notify))
+        .await;
+    let mut other = w.spec(GitHubEvent::ReviewComment, GitHubAction::Notify);
+    other.name = "Source".into();
+    let source = w
+        .core
+        .github_watch_create(&w.owner, &other)
+        .await
+        .unwrap()
+        .id;
+    // Its own trigger is set aside while it follows another automation.
+    w.core
+        .automation
+        .set_run_after(id, Some(source))
+        .await
+        .unwrap();
+    w.happens(1, ALICE);
+    let before = w.requests();
+    assert_eq!(w.tick(4).await, 0, "only the other automation starts it");
+    assert_eq!(w.requests(), before, "GitHub is not asked for it");
+    assert!(!w.view(id).await.watching);
+
+    // Its own trigger again: from then on, nothing caught up.
+    w.core.automation.set_run_after(id, None).await.unwrap();
+    assert_eq!(
+        w.tick(8).await,
+        0,
+        "the first check only notes where to start"
+    );
+    w.happens(2, ALICE);
+    assert_eq!(w.tick(12).await, 1);
+}
