@@ -12,7 +12,7 @@ For hosted servers the address was called once without any key: it answered as
 an MCP server, or asked for a sign-in. For local programs the pinned version
 was looked up in the npm or PyPI registry; the programs were not started.
 
-## Can be connected now (73)
+## Can be connected now (74)
 
 | Id | Name | What it needs | Read on |
 |---|---|---|---|
