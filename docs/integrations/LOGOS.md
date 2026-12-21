@@ -6,15 +6,15 @@ are not covered by this project's licence ([LICENSING.md](../../LICENSING.md)), 
 mean a partnership. The Marketplace says so on the Apps list and on every app's page.
 
 This is our reading of public rules, not legal advice. If an owner asks us to stop, delete the
-file: the app falls back to its letter tile by itself.
+file: the app falls back to an icon of what it does by itself.
 
 ## Rules for adding one
 
 1. Read the owner's own brand or trademark page. Not a logo collection, not a search result.
 2. Bundle the logo only when that page allows naming an integration (or this kind of use)
    without asking first. If the page forbids it, asks for written permission or a licence, is
-   unclear, or cannot be read: no file. The app shows a letter tile and gets a row under
-   "Letter tiles".
+   unclear, or cannot be read: no file. The app shows our own icon and gets a row under
+   "No logo".
 3. Take the file from the owner's own download. Keep it byte for byte: no redrawing,
    recolouring, cropping or optimising. Name it after the app's id in
    `apps/desktop/src/features/marketplace/apps/logos/`: `<id>.svg`, or `<id>.light.svg` and
@@ -79,7 +79,7 @@ All pages read on 2026-12-20.
 | `netlify.light.svg` | [netlify-logo-monogram.zip](https://www.netlify.com/assets/logos/netlify-logo-monogram.zip), `logo-netlify-monogram-lightmode.svg` | `ad146aed149c194891d572fba8e711354053d102b2f625006f98fe2b076cc5b0` |
 | `netlify.dark.svg` | same archive, `logo-netlify-monogram-darkmode.svg` | `423082c0f2f2256c07d866a7856aa4faaf1b9f6a85d9956908ed4341682cd866` |
 
-## Letter tiles
+## No logo
 
 | App | Why there is no logo | Page, read 2026-12-20 |
 | --- | --- | --- |
@@ -153,7 +153,10 @@ and press addresses). A rule may exist:
 
 `time` and `web-fetch` are small local tools without a service or a logo behind them.
 
-An app that is in neither list has not been checked yet and shows a letter tile.
+An app that is in neither list has not been checked yet and shows our own icon.
+
+The icons say what an app does (mail, calendar, database). They are chosen in
+`apps/desktop/src/features/marketplace/apps/glyphs.ts` and must not resemble the owner's logo.
 
 ## Skill icons
 

@@ -6,7 +6,7 @@
 //! gets an error page and the wait goes on, which means a stray request can
 //! neither finish nor abort a sign-in.
 
-use crate::{OAuthError, State};
+use crate::{AnswerPage, OAuthError, State};
 use std::fmt;
 use std::net::Ipv4Addr;
 use std::time::Duration;
@@ -22,24 +22,6 @@ const REQUEST_TIME: Duration = Duration::from_secs(10);
 /// Connections read at the same time. More wait in the system's queue.
 const MAX_CONNECTIONS: usize = 16;
 const MAX_VALUE: usize = 8 * 1024;
-
-/// What the browser tab shows once the answer arrived. Plain text in the
-/// person's language. It must not say that the sign-in worked: at this point
-/// the code has not been exchanged yet.
-#[derive(Debug, Clone)]
-pub struct AnswerPage {
-    pub title: String,
-    pub text: String,
-}
-
-impl Default for AnswerPage {
-    fn default() -> Self {
-        Self {
-            title: "Go back to AmericanAI".into(),
-            text: "AmericanAI received the answer. You can close this tab and see the result in the app.".into(),
-        }
-    }
-}
 
 /// A one-shot listener for the browser's return.
 #[derive(Debug)]
@@ -261,24 +243,14 @@ async fn read_head(mut stream: TcpStream) -> Option<(TcpStream, String)> {
     }
 }
 
-fn escape(text: &str) -> String {
-    text.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-}
-
 /// Best effort: whether the tab shows our page changes nothing.
 async fn respond(mut stream: TcpStream, status: &str, page: &AnswerPage) {
-    let (title, text) = (escape(&page.title), escape(&page.text));
-    let body = format!(
-        "<!doctype html><html><head><meta charset=\"utf-8\"><title>{title}</title></head>\
-         <body><h1>{title}</h1><p>{text}</p></body></html>"
-    );
+    let (body, policy) = (page.html(), AnswerPage::policy());
     // no-referrer and no-store keep the code in this address out of other pages and the cache.
     let reply = format!(
         "HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\n\
          Cache-Control: no-store\r\nReferrer-Policy: no-referrer\r\n\
-         Content-Security-Policy: default-src 'none'; frame-ancestors 'none'\r\n\
+         Content-Security-Policy: {policy}\r\n\
          X-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n{body}",
         body.len()
     );
