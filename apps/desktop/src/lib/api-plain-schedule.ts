@@ -3,6 +3,7 @@
  * src-tauri commands/automations.rs). Same mirroring rules as `api.ts`.
  */
 import { call, type CompanyId, type EmployeeId, type IsoDateTime } from "./api";
+import type { CheckSource, ModelPick } from "./api-automation-checks";
 import type { Workflow } from "./api-automations";
 import type { CostPreview, CostRange } from "./api-cost";
 
@@ -35,6 +36,10 @@ export interface ScheduledTaskDraft {
   spec: ScheduleSpec;
   /** IANA zone. */
   timezone: string;
+  /** Work only when this changed; null: every time. */
+  check: CheckSource | null;
+  /** Null: the employee's usual model. */
+  model: ModelPick | null;
 }
 
 export interface ScheduledTaskPreview {

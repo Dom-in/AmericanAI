@@ -46,8 +46,8 @@
 use crate::dispatch::Dispatcher;
 use aai_automation::{
     ActionCall, ActionCatalog, ActionExecutor, ActionOutcome, ActionSpec, AutomationResult,
-    AutomationService, AutomationServiceBuilder, EngineConfig, RecoveryReport, RunContext,
-    TriggerKind, WorkflowId,
+    AutomationService, AutomationServiceBuilder, CheckOutput, EngineConfig, RecoveryReport,
+    RunContext, TriggerKind, WorkflowId,
 };
 use aai_comms::{
     ChannelKind, CommsError, CommsService, EntityRefs, MessagePayload, NewMessage, NewNotification,
@@ -684,6 +684,9 @@ impl WorkforceActions {
                 description.push_str(&format!("\n\nLabels: {}", labels.join(", ")));
             }
         }
+        if let Some(text) = ctx.check.as_ref().and_then(what_changed) {
+            description.push_str(&format!("\n\nWhat changed since the last check:\n{text}"));
+        }
         description.push_str(&format!(
             "\n\nCreated by automation \"{}\" ({reference}).",
             ctx.workflow_name
@@ -1002,6 +1005,31 @@ fn slug(s: &str) -> String {
         }
     }
     out.trim_matches('_').to_string()
+}
+
+/// Most text about a change put into one task, in characters.
+const MAX_CHANGE_CHARS: usize = 12_000;
+
+/// What the look before the work found, for the task's description. The text
+/// quotes a page, a file or a repository, so it is fenced as untrusted.
+/// `None` when the run had no such look or it named no change.
+fn what_changed(check: &CheckOutput) -> Option<String> {
+    let parts: Vec<String> = check
+        .items
+        .iter()
+        .filter_map(|i| {
+            let changed = i.get("changed")?.as_str()?;
+            Some(match i.get("what").and_then(Value::as_str) {
+                Some(what) => format!("{what}\n{changed}"),
+                None => changed.to_string(),
+            })
+        })
+        .collect();
+    if parts.is_empty() {
+        return None;
+    }
+    let text: String = parts.join("\n\n").chars().take(MAX_CHANGE_CHARS).collect();
+    Some(aai_tools::fence_untrusted("automation.check", &text))
 }
 
 fn opt_str(params: &Value, key: &str) -> Option<String> {

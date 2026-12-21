@@ -4,6 +4,7 @@
  * details the screen does not use (step parameters, positions) are unknown.
  */
 import { call, type CompanyId, type IsoDateTime, type Uuid } from "./api";
+import type { CheckRunView, CheckView, ModelView } from "./api-automation-checks";
 import type { AskStep } from "@/features/automations/ask";
 import type { HookSpec } from "@/features/automations/hooks";
 
@@ -193,11 +194,20 @@ export interface AutomationView {
   next_run_at: IsoDateTime | null;
   run_options: RunOptions;
   run_after: RunAfter | null;
+  /** What it looks at before it works; null: it works every time. */
+  check: CheckView | null;
+  /** It gives an employee a task on a schedule, so it can look first. */
+  can_check: boolean;
+  /** Its own AI model; null: the employee's usual one. */
+  model: ModelView | null;
+  can_choose_model: boolean;
 }
 
 export interface AutomationRunView {
   run: WorkflowRun;
   workflow_name: string;
+  /** How its look went; null without one, or while it is looking. */
+  check: CheckRunView | null;
 }
 
 export interface RunNowOutcome {

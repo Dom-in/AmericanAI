@@ -149,6 +149,12 @@ impl ToolRegistry {
             destructive,
         } = held;
         let ctx = attempt.ctx;
+        if ctx.refuse_instead_of_holding {
+            let error = ToolError::NeedsApproval(assessment.summary.clone());
+            return self
+                .refuse(attempt, AuditDecision::DeniedPolicy, error)
+                .await;
+        }
         let existing = match self
             .approvals
             .find_pending(ctx.run_id, &descriptor.id, &attempt.digest)

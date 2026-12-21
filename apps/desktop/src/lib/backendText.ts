@@ -10,6 +10,7 @@
  * When the backend sends a code for one of these, read the code instead and drop the pattern.
  */
 import type { AppEvent } from "./api";
+import type { CheckProblem } from "./api-automation-checks";
 import { t } from "@/lib/i18n";
 
 export interface BackendText {
@@ -26,11 +27,30 @@ type Rule = [RegExp, (m: RegExpExecArray) => { key: string; params?: Record<stri
 /** Prefixes the backend's error types put before the message. */
 const PREFIX = /^(?:invalid input|conflict|permission denied|provider error|internal error|storage error|routing failed): /i;
 
+/** aai-app automations/checks/source.rs `PROBLEMS`, in its order. */
+const AUTOMATION_CHECK: readonly [string, CheckProblem][] = [
+  ["nobody is assigned", "no_employee"],
+  ["the employee may not read this", "not_allowed"],
+  ["the employee has to ask before reading this", "ask_first"],
+  ["the app's safety rules do not allow this", "refused"],
+  ["it could not be reached", "unreachable"],
+  ["it is not there", "missing"],
+  ["the folder has too many files", "too_large"],
+  ["the repository is not connected to this company", "repository_gone"],
+  ["GitHub did not give the commits", "repository_failed"],
+  ["the emergency stop is on", "stopped"],
+  ["the pre-check timed out", "timed_out"],
+];
+
 const RULES: Rule[] = [
   // aai-router fallback/plan.rs OptionsExhausted / NoEligibleOption
   [/^all options exhausted: no models are registered/, () => ({ key: "router.noModels", detail: false })],
   [/^all options exhausted\b/, () => ({ key: "router.exhausted", detail: true })],
   [/^no eligible option, waiting for the owner\b/, () => ({ key: "router.notAllowed", detail: true })],
+  // aai-app automations/model.rs
+  [/^the model chosen for this automation is not available: /, () => ({ key: "autoCheck.modelWaits", detail: true })],
+  // aai-app automations/checks: the look made while a choice is saved, and the later ones
+  ...AUTOMATION_CHECK.map(([sentence, key]): Rule => [new RegExp(`^(?:the first check did not work|pre-check failed): ${sentence}`), () => ({ key: `autoCheck.${key}`, detail: true })]),
   // aai-workforce dispatch.rs: why a task waits or stopped
   [/^Waiting for a person to approve `([^`]+)`$/, (m) => ({ key: "wait.approve", params: { what: m[1] ?? "" }, detail: false })],
   [/^Waiting for a person to approve an action$/, () => ({ key: "wait.approveAction", detail: false })],

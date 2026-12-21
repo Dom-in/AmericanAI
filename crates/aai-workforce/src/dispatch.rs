@@ -46,6 +46,16 @@ pub struct WorkerProfile {
 #[async_trait]
 pub trait EmployeeDirectory: Send + Sync {
     async fn profile(&self, employee: EmployeeId) -> CoreResult<Option<WorkerProfile>>;
+
+    /// The profile for work on `task`: the employee's own, unless what
+    /// created the task says something about how it is done.
+    async fn profile_for_task(
+        &self,
+        employee: EmployeeId,
+        _task: &Task,
+    ) -> CoreResult<Option<WorkerProfile>> {
+        self.profile(employee).await
+    }
 }
 
 /// Sets up what a run needs before it is activated (for example its tool grant).
@@ -244,7 +254,7 @@ impl Dispatcher {
     async fn start_run(&self, task: &Task, assignee: EmployeeId) -> CoreResult<RunId> {
         let profile = self
             .directory
-            .profile(assignee)
+            .profile_for_task(assignee, task)
             .await?
             .ok_or_else(|| CoreError::not_found("employee", assignee))?;
         let run = self
