@@ -1,6 +1,7 @@
 //! Whether somebody is speaking (Silero VAD).
 
 use super::engine;
+use ort::environment::Environment;
 use ort::session::Session;
 use ort::value::Tensor;
 use std::path::Path;
@@ -17,9 +18,9 @@ pub struct SpeechDetector {
 }
 
 impl SpeechDetector {
-    pub fn load(folder: &Path) -> Result<Self, String> {
+    pub fn load(library: &Environment, folder: &Path) -> Result<Self, String> {
         Ok(Self {
-            session: engine::model(&folder.join("hearing/speech.onnx"), 1)?,
+            session: engine::model(library, &folder.join("hearing/speech.onnx"), 1)?,
             state: vec![0.0; 256],
             before: vec![0.0; BEFORE],
         })
@@ -37,7 +38,7 @@ impl SpeechDetector {
         input.extend_from_slice(sound);
         input.resize(BEFORE + STEP, 0.0);
         self.before.copy_from_slice(&input[STEP..]);
-        let mut run = || -> ort::Result<(f32, Vec<f32>)> {
+        let run = || -> ort::Result<(f32, Vec<f32>)> {
             let outputs = self.session.run(ort::inputs![
                 "input" => Tensor::from_array(([1, BEFORE + STEP], input))?,
                 "state" => Tensor::from_array(([2usize, 1, 128], self.state.clone()))?,

@@ -314,7 +314,9 @@ impl VoiceService {
         }
         self.tell_pack(id);
         let trial = TRIAL
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .map(|b| f32::from(i16::from_le_bytes([b[0], b[1]])) / 32768.0)
             .collect();
         let works = self.transcribe(trial, cancel).await.is_ok_and(|text| {

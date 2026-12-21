@@ -1,5 +1,5 @@
 export default {
-  title: "Sprache",
+  title: "Stimme",
   button: "Sprechen",
   buttonHint: "Halten und sprechen, oder einmal zum Beginnen und einmal zum Beenden drücken (Ctrl+Space)",
   buttonEnd: "Sprechen beenden",

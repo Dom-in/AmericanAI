@@ -59,7 +59,8 @@ fn serve(folder: &std::path::Path) -> Result<(), String> {
         write_frame(&mut output, a, data)?;
         output.flush()
     };
-    let loaded = engine::load_library(folder).and_then(|()| hearing::Hearing::load(folder));
+    let loaded =
+        engine::load_library(folder).and_then(|library| hearing::Hearing::load(&library, folder));
     let mut hearing = match loaded {
         Ok(h) => h,
         Err(e) => {

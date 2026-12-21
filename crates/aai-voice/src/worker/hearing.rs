@@ -2,6 +2,7 @@
 
 use super::engine;
 use super::speech::SpeechDetector;
+use ort::environment::Environment;
 use ort::session::Session;
 use ort::value::Tensor;
 use std::path::Path;
@@ -28,7 +29,7 @@ pub struct Hearing {
 }
 
 impl Hearing {
-    pub fn load(folder: &Path) -> Result<Self, String> {
+    pub fn load(library: &Environment, folder: &Path) -> Result<Self, String> {
         let at = |name: &str| folder.join("hearing").join(name);
         let vocab = std::fs::read_to_string(at("vocab.txt")).map_err(|e| e.to_string())?;
         let words = read_vocab(&vocab)?;
@@ -37,10 +38,10 @@ impl Hearing {
             .position(|w| w == "<blk>")
             .ok_or("the word list has no blank")?;
         Ok(Self {
-            features: engine::model(&at("features.onnx"), 1)?,
-            encoder: engine::model(&at("encoder.onnx"), engine::threads())?,
-            decoder: engine::model(&at("decoder.onnx"), 1)?,
-            speech: SpeechDetector::load(folder)?,
+            features: engine::model(library, &at("features.onnx"), 1)?,
+            encoder: engine::model(library, &at("encoder.onnx"), engine::threads())?,
+            decoder: engine::model(library, &at("decoder.onnx"), 1)?,
+            speech: SpeechDetector::load(library, folder)?,
             words,
             blank,
         })
