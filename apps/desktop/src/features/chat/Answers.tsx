@@ -13,6 +13,7 @@ import { toast } from "@/lib/toast";
 import { useLiveText } from "./data";
 import { RichReply } from "./rich/RichReply";
 import { causeKey, tokensOf, type Held } from "./replies";
+import { backendLine } from "@/lib/backendText";
 
 /** Text an employee is writing right now. It is replaced by the finished message. */
 export function DraftBubble({ employeeId, reply, fresh }: { employeeId: string; reply: ChatReply; fresh: boolean }) {
@@ -35,7 +36,7 @@ export function Cause({ name, cause, reason }: { name: string; cause: string | n
   return (
     <>
       {t(key, { name })}
-      {!known && reason && <span className="selectable"> {reason}</span>}
+      {!known && reason && <span className="selectable"> {backendLine(reason)}</span>}
     </>
   );
 }

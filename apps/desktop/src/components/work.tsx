@@ -29,6 +29,7 @@ import { AGENT_STATUS, EMPLOYMENT, PRIORITY, RISK, TASK_STATUS } from "@/lib/wor
 import { CompanyAvatar, EmployeeAvatar, UnknownAvatar } from "./avatar";
 import { Badge, Button, EmptyState, ErrorState, Skeleton, Status, cx } from "./ui";
 import { t } from "@/lib/i18n";
+import { backendLine, backendText, taskTitle } from "@/lib/backendText";
 
 const AGENT_ICON: Record<string, LucideIcon> = {
   idle: Moon,
@@ -165,12 +166,12 @@ export function RunRow({ run, onStop, stopping }: { run: RunSummary; onStop?: (r
         <div className="run-row-sub">
           {run.task_id ? (
             <Link to={`/tasks/${run.task_id}`} className="link-btn truncate">
-              {run.task_title ?? t("ui.task")}
+              {taskTitle(run.task_title) ?? t("ui.task")}
             </Link>
           ) : (
             <span className="muted">{t("ui.noTask")}</span>
           )}
-          {run.status_reason && <span className="muted truncate selectable">· {run.status_reason}</span>}
+          {run.status_reason && <span className="muted truncate selectable" title={backendText(run.status_reason).detail ?? undefined}>· {backendLine(run.status_reason)}</span>}
         </div>
       </div>
       <div className="run-row-facts">

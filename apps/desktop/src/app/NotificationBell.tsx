@@ -9,6 +9,7 @@ import { formatRelative } from "@/lib/format";
 import { useNotifications, useUnreadNotifications } from "@/lib/queries";
 import { toast } from "@/lib/toast";
 import { t, useT } from "@/lib/i18n";
+import { backendLine } from "@/lib/backendText";
 
 /**
  * How the backend titles an automation's question (aai-comms `mapping.rs`, fixed by a test there).
@@ -108,8 +109,8 @@ export function NotificationBell() {
                   <button type="button" className={cx("bell-item", !n.read_at && "is-unread")} onClick={() => openItem(n)}>
                     <StatusDot className="bell-dot" tone={SEVERITY_TONE[n.severity] ?? "neutral"} label={`${severityLabel(n.severity)}:`} />
                     <span className="bell-item-text">
-                      <strong>{n.title}</strong>
-                      {n.body && <span className="muted">{n.body}</span>}
+                      <strong>{backendLine(n.title)}</strong>
+                      {n.body && <span className="muted">{backendLine(n.body)}</span>}
                       <span className="faint">
                         {formatRelative(n.created_at)}
                         {n.read_at ? "" : ` · ${t("app.unread")}`}

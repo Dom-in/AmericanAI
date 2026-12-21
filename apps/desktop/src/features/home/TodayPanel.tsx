@@ -11,6 +11,7 @@ import { useBriefing, useTasksDoneSince } from "@/lib/queries";
 import { NEED_LABEL, needsYou, startOfToday } from "@/lib/today";
 import { toast } from "@/lib/toast";
 import { t as tt } from "@/lib/i18n";
+import { taskTitle } from "@/lib/backendText";
 
 const OPEN_KEY = "aai.today.open";
 
@@ -125,7 +126,7 @@ function TodayBody() {
             {b.working.map((r) => (
               <li key={r.id} className="today-item">
                 <Link to={`/agents/${r.id}`} className="today-link">
-                  <span className="truncate">{r.task_title ?? tt("ui.noTask")}</span>
+                  <span className="truncate">{taskTitle(r.task_title) ?? tt("ui.noTask")}</span>
                   <small className="today-run">
                     <span className="truncate">{r.employee_name}</span>
                     <AgentStatusMark status={r.status} />

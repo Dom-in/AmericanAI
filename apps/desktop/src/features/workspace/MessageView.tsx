@@ -11,6 +11,7 @@ import { PRICING_SOURCE_LABEL, formatClock, formatDateTime, formatInt, formatLat
 import { t, useT } from "@/lib/i18n";
 import { RichReply } from "@/features/chat/rich/RichReply";
 import { rich } from "@/components/RichText";
+import { RawDetail } from "@/components/BackendReason";
 
 const NO_FILES: readonly Attachment[] = [];
 
@@ -148,7 +149,9 @@ function FailureBlock({ message, onRetry }: { message: ConversationMessage; onRe
           {error.retry_after_secs != null && <span className="muted">{t("workspace.waitSecs", { seconds: error.retry_after_secs })}</span>}
         </div>
         <p>{copy.advice}</p>
-        <p className="msg-failure-raw selectable">{error.message}</p>
+        <p className="msg-failure-raw">
+          <RawDetail detail={error.message} />
+        </p>
         <ErrorReference reference={errorReference("provider", error.kind)} message={error.message} />
         <div className="msg-failure-actions">
           {onRetry && (

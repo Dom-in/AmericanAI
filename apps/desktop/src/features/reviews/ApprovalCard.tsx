@@ -16,6 +16,7 @@ import { withTexts } from "@/features/draft-cards/logic";
 import { useDraftCard } from "@/features/draft-cards/useDraftCard";
 import { draftCardsApi } from "@/lib/api-draft-cards";
 import { WaitingSince } from "@/features/stale-approvals/WaitingSince";
+import { taskTitle } from "@/lib/backendText";
 
 function reportOutcome(outcome: ApprovalOutcome, approved: boolean) {
   const continued = outcome.resumed ? tt("reviews.continuing") : tt("reviews.notContinued", { reason: outcome.not_resumed_reason ?? tt("reviews.noReason") });
@@ -113,7 +114,7 @@ export function ApprovalCard({ view, fingerprint, onStep }: { view: ApprovalView
               <>
                 {` · ${tt("reviews.for")} `}
                 <Link to={`/tasks/${r.task_id}`} className="link-btn">
-                  {view.task_title ?? tt("reviews.aTask")}
+                  {taskTitle(view.task_title) ?? tt("reviews.aTask")}
                 </Link>
               </>
             )}

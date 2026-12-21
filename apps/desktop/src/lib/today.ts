@@ -4,6 +4,7 @@
  */
 import type { Briefing, IsoDateTime } from "./api";
 import { AGENT_STATUS } from "./work";
+import { backendLine, taskTitle } from "./backendText";
 import { t, localizeFields } from "@/lib/i18n";
 
 export type NeedKind = "approval" | "review" | "error" | "blocked" | "failed" | "waiting" | "interrupted";
@@ -37,19 +38,19 @@ export function needsYou(b: Briefing): NeedItem[] {
     items.push({ key: `a-${a.request.id}`, kind: "approval", title: t("lib.wantsToUse", { name: a.employee_name ?? t("lib.anEmployee"), tool: a.request.tool }), detail: a.request.summary, to: "/reviews", dismissTask: null });
   // An employee that asked something waits like one held for approval, but needs an answer.
   for (const r of b.waiting_runs)
-    if (r.question_id) items.push({ key: `q-${r.question_id}`, kind: "waiting", title: t("questions.needTitle", { name: r.employee_name }), detail: r.task_title, to: "/questions", dismissTask: null });
-  for (const t of b.reviewing_tasks) items.push({ key: `r-${t.id}`, kind: "review", title: t.title, detail: t.assignee_name, to: "/reviews", dismissTask: null });
-  for (const e of b.work_errors) items.push({ key: `e-${e.task_id}`, kind: "error", title: t("lib.workStoppedError"), detail: e.message, to: `/tasks/${e.task_id}`, dismissTask: e.task_id });
-  for (const t of b.blocked_tasks) items.push({ key: `b-${t.id}`, kind: "blocked", title: t.title, detail: t.status_reason?.message ?? t.assignee_name, to: `/tasks/${t.id}`, dismissTask: null });
-  for (const t of b.failed_tasks) items.push({ key: `f-${t.id}`, kind: "failed", title: t.title, detail: t.status_reason?.message ?? t.assignee_name, to: `/tasks/${t.id}`, dismissTask: null });
+    if (r.question_id) items.push({ key: `q-${r.question_id}`, kind: "waiting", title: t("questions.needTitle", { name: r.employee_name }), detail: taskTitle(r.task_title) ?? null, to: "/questions", dismissTask: null });
+  for (const t of b.reviewing_tasks) items.push({ key: `r-${t.id}`, kind: "review", title: taskTitle(t.title), detail: t.assignee_name, to: "/reviews", dismissTask: null });
+  for (const e of b.work_errors) items.push({ key: `e-${e.task_id}`, kind: "error", title: t("lib.workStoppedError"), detail: backendLine(e.message) || null, to: `/tasks/${e.task_id}`, dismissTask: e.task_id });
+  for (const t of b.blocked_tasks) items.push({ key: `b-${t.id}`, kind: "blocked", title: taskTitle(t.title), detail: backendLine(t.status_reason?.message) || t.assignee_name, to: `/tasks/${t.id}`, dismissTask: null });
+  for (const t of b.failed_tasks) items.push({ key: `f-${t.id}`, kind: "failed", title: taskTitle(t.title), detail: backendLine(t.status_reason?.message) || t.assignee_name, to: `/tasks/${t.id}`, dismissTask: null });
   // Runs waiting for an approval or an answer are already listed as that.
   for (const r of b.waiting_runs) {
     if (r.status === "waiting_for_approval") continue;
-    items.push({ key: `w-${r.id}`, kind: "waiting", title: `${r.employee_name}: ${AGENT_STATUS[r.status].label.toLowerCase()}`, detail: r.status_reason ?? r.task_title, to: `/agents/${r.id}`, dismissTask: null });
+    items.push({ key: `w-${r.id}`, kind: "waiting", title: `${r.employee_name}: ${AGENT_STATUS[r.status].label.toLowerCase()}`, detail: backendLine(r.status_reason) || (taskTitle(r.task_title) ?? null), to: `/agents/${r.id}`, dismissTask: null });
   }
   for (const r of b.recovery?.interrupted ?? []) {
     if (r.resumed) continue;
-    items.push({ key: `i-${r.run_id}`, kind: "interrupted", title: t("lib.interruptedOnClose", { name: r.employee_name }), detail: r.not_resumed_reason ?? t("lib.notContinued"), to: `/agents/${r.run_id}`, dismissTask: null });
+    items.push({ key: `i-${r.run_id}`, kind: "interrupted", title: t("lib.interruptedOnClose", { name: r.employee_name }), detail: backendLine(r.not_resumed_reason) || t("lib.notContinued"), to: `/agents/${r.run_id}`, dismissTask: null });
   }
   return items;
 }

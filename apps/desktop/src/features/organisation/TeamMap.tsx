@@ -13,6 +13,7 @@ import { MAP_GROUP, MAP_GROUPS, MAP_NODE_R, clampZoom, layoutTeamMap, mapGroup, 
 import { toast } from "@/lib/toast";
 import { initials } from "@/lib/work";
 import { t } from "@/lib/i18n";
+import { backendLine, taskTitle } from "@/lib/backendText";
 
 /** The company drawn around its lead: who is doing what, live. */
 export function TeamMap({ org }: { org: OrgView }) {
@@ -53,7 +54,7 @@ function CompanyWorkControls({ companyId, companyName }: { companyId: string; co
           `${t("org.startedTasks", { count: started })}, ${t("org.notStarted", { n: report.not_started.length })}`,
           report.not_started
             .slice(0, 3)
-            .map((n) => `${n.title}: ${n.reason}`)
+            .map((n) => `${taskTitle(n.title)}: ${backendLine(n.reason)}`)
             .join("\n"),
         );
     },
