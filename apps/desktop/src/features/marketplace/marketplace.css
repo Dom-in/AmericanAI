@@ -52,6 +52,12 @@
   font-size: var(--t-14);
   font-weight: var(--w-medium);
 }
+/* `a.` outranks the general a:hover underline (base.css): tabs, cards and Back are controls, not links in text. */
+a.market-tab:hover,
+a.market-card-link:hover,
+a.market-back:hover {
+  text-decoration: none;
+}
 .market-tab:hover {
   background: var(--bg-hover);
   color: var(--text);
@@ -160,6 +166,18 @@
   flex-wrap: wrap;
   gap: var(--s2);
   font-size: var(--t-12);
+}
+
+/* A long note folds inside the card instead of pushing the page sideways. */
+.market-card-foot > *,
+.market-card-foot .badge {
+  min-width: 0;
+  max-width: 100%;
+}
+.market-card-foot .badge {
+  height: auto;
+  min-height: 20px;
+  white-space: normal;
 }
 
 .market-icon {

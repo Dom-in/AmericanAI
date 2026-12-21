@@ -138,6 +138,7 @@ impl AppCore {
         }
         // No sign-in starts, and with it off no work starts, from here on.
         let _hold = self.ext_agents.sign_ins.hold(id)?;
+        self.require_no_program_update()?;
         self.ext_agent_audit(
             actor,
             json!({ "external_agent": id, "change": "account_remove" }),

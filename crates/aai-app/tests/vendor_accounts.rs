@@ -12,10 +12,11 @@ use aai_core::CoreError;
 use aai_core::id::{CompanyId, EmployeeId};
 use aai_extagent::{CancellationToken, PERM_EXTERNAL_AGENT, presets};
 use aai_org::{CompanyPatch, NewCompany, NewEmployee, RoleKind};
+use aai_projectkit::helper::{HelperHost, HelperService, HostRun};
 use aai_security::{Actor, AuditQuery};
 use log_capture::LogCapture;
 use std::net::TcpListener;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -338,6 +339,112 @@ async fn removing_signs_out_first_and_takes_only_its_own_folder() {
     .unwrap();
     assert!(matches!(remove(&other).await, Err(CoreError::Invalid(_))));
     assert!(w.folder(&other).join("signed-in").exists());
+}
+
+/// An old Git; its update runs until it is stopped.
+struct OldGit;
+
+#[async_trait::async_trait]
+impl HelperHost for OldGit {
+    fn find(&self, program: &str) -> Option<PathBuf> {
+        match program {
+            "winget" => Some("winget".into()),
+            "git" => Some("C:/Program Files/Git/cmd/git.exe".into()),
+            _ => None,
+        }
+    }
+
+    async fn run(
+        &self,
+        _program: &Path,
+        args: Vec<String>,
+        _timeout: Duration,
+        cancel: &CancellationToken,
+    ) -> HostRun {
+        let text = match args[0].as_str() {
+            "--version" => "git version 2.55.0.windows.1",
+            "show" => "Version\n-------\n2.56.1.2\n",
+            "upgrade" => {
+                cancel.cancelled().await;
+                return HostRun::Cancelled;
+            }
+            _ => "",
+        };
+        HostRun::Exited {
+            code: Some(0),
+            text: text.into(),
+        }
+    }
+
+    async fn refresh_path(&self) {}
+}
+
+#[tokio::test]
+async fn no_account_is_used_while_a_program_is_updated() {
+    let mut w = world().await;
+    w.core.helper_apps = HelperService::new(Arc::new(OldGit));
+    let work = w.signed_in("Work").await.agent_id;
+    let private = w.signed_in("Private").await.agent_id;
+    let unused = w.add("Unused").await.agent_id;
+    let staff = [w.hire("Ada", &work).await, w.hire("Ben", &private).await];
+    w.core.helper_apps.check_updates().await;
+    let offer = w.core.helper_apps.view("git").await.unwrap().offer.unwrap();
+    let update = || {
+        w.core
+            .helper_app_start(&w.owner, "git", offer.action, &offer.consent)
+    };
+
+    // A sign-in to a further account keeps an update out.
+    w.mode("waits");
+    w.start(&unused).await.unwrap();
+    let refused = update().await.unwrap_err().to_string();
+    assert!(refused.contains("a sign-in is running"), "{refused}");
+    w.core
+        .vendor_sign_in_cancel(&w.owner, &unused)
+        .await
+        .unwrap();
+    w.ended(&unused).await;
+    w.mode("ok");
+
+    // And an update keeps every account out.
+    let job = update().await.unwrap();
+    for employee in staff {
+        let end = w.ask(employee, "Hello").await.end;
+        assert!(
+            matches!(&end, CliChatEnd::Busy { reason } if reason.contains("is being updated")),
+            "{end:?}"
+        );
+    }
+    assert!(matches!(
+        w.start(&unused).await,
+        Err(CoreError::Conflict(_))
+    ));
+    let removed = w.core.vendor_account_remove(&w.owner, &unused).await;
+    assert!(
+        matches!(removed, Err(CoreError::Conflict(_))),
+        "{removed:?}"
+    );
+    assert!(w.folder(&unused).exists());
+    let out = w.core.vendor_sign_out(&w.owner, &work).await;
+    assert!(matches!(out, Err(CoreError::Conflict(_))), "{out:?}");
+
+    // Afterwards everything goes on, still signed in.
+    w.core
+        .helper_app_cancel(&w.owner, &job.id.to_string())
+        .await
+        .unwrap();
+    for _ in 0..100 {
+        if w.core.helper_apps.updating().is_none() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    for employee in staff {
+        let end = w.ask(employee, "Hello").await.end;
+        assert_eq!(end, CliChatEnd::Done);
+    }
+    w.start(&unused).await.unwrap();
+    assert!(w.ended(&unused).await.in_use);
 }
 
 #[tokio::test]

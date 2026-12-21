@@ -91,6 +91,14 @@ impl SignIns {
         }
     }
 
+    /// Whether the vendor's program is signing in or being signed out of a
+    /// removed account. A list that cannot be read counts as running.
+    pub(super) fn any_running(&self) -> bool {
+        self.lock().map_or(true, |flows| {
+            flows.values().any(|f| f.running.is_some() || f.held)
+        })
+    }
+
     /// Keep sign-ins of `id` from starting until the result is dropped.
     /// Refused while one runs.
     pub(super) fn hold(&self, id: &str) -> CoreResult<Hold> {
@@ -339,6 +347,13 @@ impl AppCore {
                 control: control.clone(),
             });
         }
+        // After it is on the list, so an update of the program sees it too.
+        if let Err(e) = self.require_no_program_update() {
+            if let Some(flow) = self.ext_agents.sign_ins.lock()?.get_mut(id) {
+                flow.running = None;
+            }
+            return Err(e);
+        }
         let core = self.clone();
         let actor = actor.clone();
         tokio::spawn(async move {
@@ -420,6 +435,7 @@ impl AppCore {
         let owner = actor.human().ok_or_else(|| {
             CoreError::PermissionDenied("only the signed-in owner can sign out".into())
         })?;
+        self.require_no_program_update()?;
         let (profile, spec, _) = self.vendor_app(id).await?;
         self.ext_agent_audit(actor, json!({ "external_agent": id, "change": "sign_out" }))
             .await?;
