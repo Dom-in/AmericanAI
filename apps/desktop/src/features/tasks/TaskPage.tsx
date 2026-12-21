@@ -14,6 +14,7 @@ import { TaskApprovals, focusHeldRequest } from "./TaskApprovals";
 import { MoreOptions } from "./MoreOptions";
 import { TaskNotes } from "./TaskNotes";
 import { CostEstimateRows, SpendRows } from "./TaskCost";
+import { AnalysisFiles } from "@/features/analysis-files/AnalysisFiles";
 import { GoalReason } from "@/features/goals/GoalReason";
 import { MergeStatusCard } from "@/features/merged-done/MergedDone";
 import { OwnerNoteComments } from "@/features/passage-comments/OwnerNoteComments";
@@ -255,6 +256,8 @@ function TaskBody({ view }: { view: TaskView }) {
       </section>
 
       <TaskApprovals task={task} pending={pendingApprovals} />
+
+      <AnalysisFiles task={task} assignee={view.assignee} open={open} />
 
       <TaskPlanPanel taskId={task.id} pending={pendingPlan(view.approvals)} />
 
