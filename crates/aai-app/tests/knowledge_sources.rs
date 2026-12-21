@@ -9,7 +9,7 @@ use aai_app::knowledge::{
 };
 use aai_app::rewind::RewindRequest;
 use aai_core::id::EmployeeId;
-use aai_gateway::MockStep;
+use aai_gateway::{ContentPart, MockStep};
 use aai_security::{Actor, CompanyScope, NewCredential, NewUser, Role, Secret};
 use chat_world::{PASSWORD, World, call, world};
 use serde_json::json;
@@ -59,8 +59,14 @@ async fn an_answer_shows_what_was_handed_over_and_a_viewer_not_the_text() {
 
     w.mock
         .push(call("knowledge_search", json!({ "query": "zebra" })));
-    w.mock
-        .push(call("knowledge_read", json!({ "document_id": pay.id })));
+    // The engine does not run a call twice, and knows it by its id.
+    let mut read = call("knowledge_read", json!({ "document_id": pay.id }));
+    if let MockStep::Respond(answer) = &mut read
+        && let [ContentPart::ToolCall { id, .. }] = &mut answer.message.content[..]
+    {
+        *id = "c2".into();
+    }
+    w.mock.push(read);
     w.mock.push(MockStep::Text(
         "It is 7. (source: \"Zebra handbook\")".into(),
     ));
