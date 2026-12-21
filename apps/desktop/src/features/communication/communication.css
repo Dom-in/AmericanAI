@@ -1,0 +1,145 @@
+/* The Communication page. Its columns, rows and bubbles are the messenger's (features/chat/chat.css). */
+
+.people-top > .chat-pop-root > .icon-btn {
+  width: var(--h-lg);
+  height: var(--h-lg);
+  border-radius: var(--r-full);
+  background: var(--bg-surface);
+  color: var(--text);
+}
+.record-heading {
+  padding: var(--s2) var(--s3) var(--s1);
+  color: var(--text-muted);
+  font-weight: var(--w-strong);
+}
+.record-mark {
+  place-items: center;
+  display: inline-grid;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--r-full);
+  background: var(--bg-hover);
+  color: var(--text-muted);
+}
+.record-pair {
+  --ava-gap: var(--bg-app);
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  min-width: 48px;
+}
+.record-hit {
+  align-items: flex-start;
+}
+.record-hit-text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  font-size: var(--t-13);
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+.chat-menu > .record-filter-field {
+  display: grid;
+  gap: var(--s1);
+  padding-bottom: var(--s1);
+  background: none;
+}
+.record-filter-field > span {
+  color: var(--text-muted);
+  font-size: var(--t-12);
+}
+
+.record-head {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: var(--s3);
+  min-height: 56px;
+  padding: var(--s2) var(--s4);
+  border-bottom: 1px solid var(--border-subtle);
+}
+/* Only where the list and the conversation do not fit side by side. */
+.record-head > .chat-back {
+  display: none;
+}
+@media (max-width: 860px) {
+  .record-head > .chat-back {
+    display: inline-grid;
+  }
+}
+.record-head-text {
+  flex: 1;
+  min-width: 0;
+}
+.record-head-text > h1 {
+  font-size: var(--t-14);
+  font-weight: var(--w-strong);
+}
+.record-head-text > p {
+  color: var(--text-muted);
+  font-size: var(--t-12);
+}
+.record-author {
+  margin-bottom: 2px;
+  color: var(--accent-text);
+  font-size: var(--t-12);
+  font-weight: var(--w-strong);
+}
+.thread-message.is-found .bubble {
+  box-shadow: 0 0 0 2px var(--accent-line);
+}
+.record-newer {
+  display: flex;
+  justify-content: center;
+  gap: var(--s2);
+  padding-top: var(--s4);
+}
+.record-foot-note {
+  display: flex;
+  justify-content: center;
+}
+.record-foot-hint {
+  padding-top: var(--s1h);
+  color: var(--text-muted);
+  font-size: var(--t-12);
+  text-align: center;
+}
+
+.record-form {
+  display: grid;
+  gap: var(--s4);
+}
+.record-members {
+  display: grid;
+  gap: 2px;
+  max-height: 280px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow-y: auto;
+}
+.record-members > label {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 44px;
+  padding: var(--s1) var(--s2);
+  border-radius: var(--r-md);
+}
+.record-members input {
+  accent-color: var(--accent);
+}
+.record-member-text {
+  display: grid;
+  min-width: 0;
+}
+.record-member-text > .muted {
+  font-size: var(--t-12);
+}
+@media (hover: hover) and (pointer: fine) {
+  .record-members > label:hover {
+    background: var(--bg-hover);
+  }
+}

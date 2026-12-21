@@ -84,8 +84,9 @@ export const PROVIDER_LABEL: Readonly<Record<ProviderKind, string>> = {
   baseten: "Baseten Model APIs",
   jan: "Jan",
   gpt4all: "GPT4All",
+  paired_device: "Another PC of yours",
 };
-localizeFields(PROVIDER_LABEL as Record<string, string>, "modelCatalog.provider", ["custom", "mock"]);
+localizeFields(PROVIDER_LABEL as Record<string, string>, "modelCatalog.provider", ["custom", "mock", "paired_device"]);
 
 /** The provider's name; a kind the UI does not know yet is shown from its id ("new_kind" -> "New kind"). */
 export function providerLabel(kind: ProviderKind): string {

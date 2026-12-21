@@ -126,6 +126,9 @@ pub enum StopCause {
     /// An external agent was not started: a token limit applies and it has
     /// no documented way to hold a whole run to a number of tokens.
     NoRunLimit,
+    /// An external agent was not started: a repository is connected, but
+    /// the owner has not chosen which company works in it.
+    RepositoryCompany,
     /// A person rewound it.
     Rewound,
     /// Written by a newer version of the application.

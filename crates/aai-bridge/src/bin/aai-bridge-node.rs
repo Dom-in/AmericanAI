@@ -21,7 +21,7 @@
 use aai_bridge::app::CancelHandle;
 use aai_bridge::grants::{FileGrant, GrantSet};
 use aai_bridge::identity::{DeviceIdentity, OsKeyStore};
-use aai_bridge::node::BridgeNode;
+use aai_bridge::node::{BridgeNode, NodeConfig};
 use aai_bridge::pairing::PairingTicket;
 use aai_bridge::peers::PeerStatus;
 use aai_bridge::resources::{StaticInventory, SysinfoProbe};
@@ -133,6 +133,12 @@ async fn run(args: Args) -> BridgeResult<()> {
     let node = BridgeNode::builder(db, identity.clone())
         .resource_probe(Arc::new(SysinfoProbe::new(inventory.clone())))
         .inventory(inventory)
+        // No screen here to compare a check number on: whoever starts this
+        // with `--pair` chose the hub, whose key the code names.
+        .config(NodeConfig {
+            confirm_pairing: false,
+            ..NodeConfig::default()
+        })
         .build()
         .await?;
 

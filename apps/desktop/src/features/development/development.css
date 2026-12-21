@@ -1,0 +1,106 @@
+/* Development screens. Design tokens only. */
+.dev-facts {
+  margin: 0 0 var(--s3);
+  padding-inline-start: var(--s4);
+  list-style: disc;
+  display: grid;
+  gap: var(--s2);
+}
+.dev-summary {
+  display: grid;
+  gap: var(--s3);
+}
+.dev-summary-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s4);
+}
+.dev-path {
+  margin: 0;
+  font-size: var(--t-12);
+  overflow-wrap: anywhere;
+}
+.dev-files {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dev-file {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  width: 100%;
+  min-height: var(--h-md);
+  padding: 0 var(--s2);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--text);
+  text-align: start;
+}
+.dev-file:hover,
+.dev-file.is-open {
+  background: var(--bg-selected);
+}
+.dev-file:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+.dev-file-path {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.dev-diff {
+  margin: var(--s2) 0;
+  padding: var(--s2) 0;
+  max-block-size: 55vh;
+  overflow: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-md);
+  background: var(--bg-sunken);
+  font-size: var(--t-12);
+  white-space: pre;
+}
+.dev-line {
+  display: block;
+  min-inline-size: max-content;
+  padding: 0 var(--s3);
+}
+.dev-line-add {
+  color: var(--ok);
+}
+.dev-line-remove {
+  color: var(--danger);
+}
+.dev-line-place {
+  color: var(--text-muted);
+}
+.dev-diff-note {
+  margin: var(--s2);
+}
+.dev-note {
+  margin-top: var(--s3);
+  color: var(--warn);
+}
+.dev-paths {
+  margin: var(--s2) 0;
+  padding: var(--s2) var(--s3);
+  max-block-size: 180px;
+  overflow-y: auto;
+  list-style: none;
+  border-radius: var(--r-sm);
+  background: var(--bg-sunken);
+  color: var(--text);
+  font-size: var(--t-12);
+  overflow-wrap: anywhere;
+}
+.dev-lost strong {
+  color: var(--danger);
+}
+.dev-agree {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s2);
+  margin-top: var(--s3);
+}

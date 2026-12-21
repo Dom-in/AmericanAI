@@ -5,7 +5,7 @@
  */
 import type { LinkKind, Today, TodayItem } from "./api-assistant";
 import type { StaffAction, StaffProposal } from "./api-assistant-staff";
-import { t } from "./i18n";
+import { formatMoney, t } from "./i18n";
 
 /** Where a Today row leads. */
 export function todayTarget(item: TodayItem): string {
@@ -23,7 +23,7 @@ export function todayIsEmpty(today: Today): boolean {
 }
 
 function money(usd: number | null): string {
-  return usd === null ? t("assistant.staffNoBudget") : `$${usd.toFixed(2)}`;
+  return usd === null ? t("assistant.staffNoBudget") : formatMoney(usd);
 }
 
 /** One line per fact the owner needs before accepting. Old and new values both shown. */

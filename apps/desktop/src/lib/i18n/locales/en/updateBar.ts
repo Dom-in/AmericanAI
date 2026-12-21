@@ -33,5 +33,11 @@ export default {
   pauseFailed: "New work could not be paused",
   paused: "New work is paused in every company. Resume it from each company's overview after the restart.",
   workFinished: "The work in progress has finished. Restart to finish the update when you are ready.",
+  withdrawn: "v{version} is no longer offered. Its download was discarded and nothing was installed. You keep the version you have.",
+  replaced: "Your download was replaced by v{version}, and nothing was installed. Update again to get it.",
+  unconfirmedTitle: "This version could not be checked again",
+  unconfirmedBody: "AmericanAI could not ask the update server whether v{version} is still offered. Check your internet connection. The download is safe and its signature was checked, but it may have been withdrawn since. You can install it now, or try again later.",
+  checkAgain: "Check again",
+  installAnyway: "Install anyway",
   connectionFailed: "the update server could not be reached. Check the connection and retry.",
 };

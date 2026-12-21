@@ -5,6 +5,7 @@ import { ActionsPanel } from "@/features/repo-actions/ActionsPanel";
 import { ApprovalsPanel } from "./ApprovalsPanel";
 import { BranchesTab } from "./BranchesTab";
 import { ProjectSetupTab } from "./ProjectSetupTab";
+import { RepoCompany } from "./RepoCompany";
 import { SettingsTab } from "./SettingsTab";
 import { SyncTab } from "./SyncTab";
 import type { PrereqStatus, RepoSyncSettings, RepoSyncView, RepositoriesApi } from "./types";
@@ -49,6 +50,8 @@ export function RepoDetail({ api, view, employees, onChanged, onSynced, onInstal
 
   return (
     <Panel title={view.full_name} className="rp-detail-panel">
+      {/* Nobody can work in it until this is answered, so it comes before everything else. */}
+      {!view.company_id && <RepoCompany api={api} view={view} onSaved={onSynced} />}
       <ApprovalsPanel api={api} view={view} onChanged={onSynced} />
       <div className="rp-tabs" role="tablist" aria-label={t("repositories.tab.sections", { name: view.full_name })} onKeyDown={onKey}>
         {DETAIL_TABS.map((d) => (
@@ -70,7 +73,7 @@ export function RepoDetail({ api, view, employees, onChanged, onSynced, onInstal
       <div className="rp-tabpanel" id={`${base}-panel`} role="tabpanel" aria-labelledby={`${base}-tab-${tab}`}>
         {tab === "branches" && <BranchesTab api={api} view={view} employees={employees} onOpenTask={onOpenTask} />}
         {tab === "actions" && <ActionsPanel repositoryId={view.repository_id} repositoryName={view.full_name} />}
-        {tab === "settings" && <SettingsTab key={view.repository_id} api={api} view={view} employees={employees} onChanged={onChanged} />}
+        {tab === "settings" && <SettingsTab key={view.repository_id} api={api} view={view} employees={employees} onChanged={onChanged} onCompany={onSynced} />}
         {tab === "setup" && <ProjectSetupTab api={api} view={view} onInstallPrereq={onInstallPrereq} />}
         {tab === "sync" && <SyncTab api={api} view={view} employees={employees} onSynced={onSynced} />}
       </div>

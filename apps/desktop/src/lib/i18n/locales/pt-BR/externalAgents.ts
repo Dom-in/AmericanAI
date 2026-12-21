@@ -1,4 +1,6 @@
 export default {
+  ownPlanApp: "{app} (sua assinatura)",
+  apiKeyApp: "{app} (chave de API)",
   title: "Apps de IA neste computador",
   description: "Apps de IA como o Claude Code pelos quais seus funcionários podem trabalhar. Você entra no app ou usa uma chave que salvou.",
   checkAgain: "Verificar de novo",
@@ -59,4 +61,6 @@ export default {
   usageSeen: "informado {when}",
   companyStays: "As regras da sua empresa já tinham sido alteradas e não foi possível voltar atrás: {reason}",
   quotaNotReported: "Indisponível: este app ainda não informou seu uso durante uma execução. O AmericanAI mostra só o que o próprio app informa e nunca faz estimativas.",
+  oneAccount: "Uma conta por vez: quem faz este aplicativo não descreve uma forma de outros programas manterem várias separadas.",
+  manageAccount: "Gerenciar esta conta",
 };

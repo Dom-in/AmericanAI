@@ -44,7 +44,7 @@ export function RepoList({ api, repos, employees, selectedId, busy, onOpen, onPa
                     {r.full_name}
                   </button>
                   <div className="rp-sub">
-                    <Status tone={health.tone}>{health.label}</Status>
+                    {r.company_id ? <Status tone={health.tone}>{health.label}</Status> : <Status tone="warn">{t("repositories.company.question")}</Status>}
                     {r.pending_conflicts > 0 && (
                       <Badge tone="warn" title={t("repositories.list.conflictsTitle")}>
                         {plural("repositories.list.nConflicts", r.pending_conflicts)}
