@@ -263,6 +263,11 @@ impl AppCore {
             });
         }
 
+        if let Some(app) = self.helper_apps.updating() {
+            return stop(CliChatEnd::Busy {
+                reason: format!("{app} is being updated; try again when that has finished"),
+            });
+        }
         if let Some(reply) = &req.reply {
             self.chat_reply_launched(reply, &agent).await?;
         }

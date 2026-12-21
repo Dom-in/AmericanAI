@@ -37,7 +37,7 @@ impl NoticeRepo {
     }
 
     pub async fn begin(&self) -> Result<Transaction<'static, Sqlite>, StorageError> {
-        Ok(self.pool.begin().await?)
+        Ok(aai_storage::begin_write(&self.pool).await?)
     }
 
     pub async fn upsert(

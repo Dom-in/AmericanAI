@@ -36,4 +36,7 @@ export default {
   enterKey: "Ange nyckeln",
   moreOptions: "Fler alternativ",
   notListed: "{model} (finns inte i den aktuella listan)",
+  chatgptAgainTitle: "Ett till ChatGPT-konto",
+  chatgptAgainBody: "AmericanAI använder ett i taget. Du kan växla mellan dem när du vill.",
+  anotherAction: "Lägg till konto",
 };

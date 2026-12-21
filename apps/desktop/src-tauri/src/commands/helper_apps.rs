@@ -1,8 +1,8 @@
 //! Helper apps (aai-projectkit helper via `aai_app::helper_apps`): Claude
-//! Code, Codex CLI and Git, installed or updated only when the signed-in
-//! owner agreed to the exact command shown. The webview sends ids and that
-//! agreement, never a command or an address. Reading needs a signed-in
-//! person too.
+//! Code, Codex CLI, Git and the project tools, installed or updated only when
+//! the signed-in owner agreed to the exact command shown. The webview sends
+//! ids and that agreement, never a command or an address. Reading needs a
+//! signed-in person too.
 
 use crate::error::ApiResult;
 use crate::state::AppState;
