@@ -36,8 +36,18 @@ async fn world() -> World {
     let core = AppCore::open_in_memory_at(dir.path()).await.unwrap();
     let mock = MockProvider::new(&["m"]);
     let authority = core.security.take_session_authority().unwrap();
-    authority.bootstrap_owner("Owner", None).await.unwrap();
-    let owner = authority.start_unlocked_session().await.unwrap().0.actor();
+    // With a password, so that a second person can sign in as well.
+    let password = "Owner-long-Passw0rd";
+    let boot = authority
+        .bootstrap_owner("Owner", Some(NewCredential::password(password)))
+        .await
+        .unwrap();
+    let owner = authority
+        .login(boot.owner.id, &Secret::new(password.to_string()))
+        .await
+        .unwrap()
+        .0
+        .actor();
     let account = core
         .admin_add_account(
             &owner,
