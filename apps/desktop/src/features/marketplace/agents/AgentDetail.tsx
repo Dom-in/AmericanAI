@@ -109,7 +109,7 @@ function PackageDetail({ pkg, provenance, category, onAdd, dialog }: { pkg: Agen
     { label: t("marketplaceAgents.info.trust"), value: t(`marketplaceAgents.trust.${m.trust.state}`) },
     { label: t("marketplaceAgents.info.version"), value: m.version },
     { label: t("marketplaceAgents.info.updated"), value: m.updated },
-    { label: t("marketplaceAgents.info.source"), value: m.origin.kind === "built_in" ? t("marketplaceAgents.builtInSource") : `${m.origin.name} (${m.origin.location})` },
+    { label: t("marketplaceAgents.info.source"), value: m.origin.kind === "source" ? `${m.origin.name} (${m.origin.location})` : m.origin.kind === "official" ? m.origin.url : t("marketplaceAgents.builtInSource") },
     { label: t("marketplaceAgents.info.package"), value: m.package_id },
   ];
   return (
@@ -318,7 +318,7 @@ export function ModelFitSection({ agentKey, spec }: { agentKey: string; spec: Jo
       {list.length > 1 && (
         <Field label={t("marketplaceAgents.forCompany")}>
           {(p) => (
-            <select className="input agent-company-select" value={companyId ?? ""} onChange={(e) => setPicked(e.target.value)} {...p}>
+            <select className="select agent-company-select" value={companyId ?? ""} onChange={(e) => setPicked(e.target.value)} {...p}>
               {list.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -350,6 +350,21 @@ export function ModelFitList({ models }: { models: Parameters<typeof modelFitSum
   const s = modelFitSummary(models);
   if (s.state === "none_connected") return <p className="muted">{t("marketplaceAgents.modelFitNoneConnected")}</p>;
   if (s.state === "none_fits") return <p className="skill-warning">{t("marketplaceAgents.modelFitNone", { total: s.total })}</p>;
+  if (s.state === "may_choose") {
+    return (
+      <>
+        <p>{t("marketplaceAgents.modelFitMayChoose", { total: s.total })}</p>
+        <ul className="skill-list">
+          {s.models.map((m) => (
+            <li key={`${m.account_id}:${m.model_id}`}>
+              {m.display_name} <span className="muted">{m.source_label}</span> <Badge tone="neutral">{TIER_LABEL[m.tier]}</Badge>
+              {m.can_check_tools && <span className="muted"> {t("marketplaceAgents.modelFitCheck")}</span>}
+            </li>
+          ))}
+        </ul>
+      </>
+    );
+  }
   return (
     <>
       <p>{t("marketplaceAgents.modelFitSome", { count: s.eligible.length, total: s.total })}</p>

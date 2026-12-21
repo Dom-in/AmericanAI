@@ -144,6 +144,18 @@ pub enum ApplyOutcome {
     /// No restore was pending; nothing was done.
     NothingPending,
     Applied(AppliedRestore),
+    /// The marker is for another restore than the one expected: it was set
+    /// aside (`kept_as`) without being acted on.
+    SetAside(SetAside),
+}
+
+/// What became of a marker that was not for the expected restore.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SetAside {
+    pub restore_id: String,
+    pub kept_as: PathBuf,
+    /// The staged copies of the data were removed (else they are still on disk).
+    pub staged_data_removed: bool,
 }
 
 /// Read the marker, if there is one.
@@ -215,12 +227,214 @@ pub(crate) fn write_pending(
 /// - `Err(BackupError::StagedRestoreUnusable(_))`: the marker or the staged
 ///   data is damaged; the live data was not touched. Call
 ///   [`cancel_staged_restore`] to drop the restore, then open the database.
+///
+/// `expected` is the restore the application staged last and allows (kept
+/// outside the data folder). A marker for any other restore, such as a copy
+/// of an old one put back, is set aside unapplied and its staged data is
+/// removed ([`ApplyOutcome::SetAside`]); if its swap had begun, the result is
+/// [`BackupError::RestoreNotExpected`] and nothing is touched.
 pub async fn apply_staged_at_startup(
     db_path: &Path,
     key: &MarkerKey,
+    expected: Option<&str>,
 ) -> BackupResult<ApplyOutcome> {
-    let (db_path, key) = (db_path.to_path_buf(), key.clone());
-    crate::verify::run_blocking(move || apply_blocking(&db_path, &key, &|_| Ok(()))).await
+    let (db_path, key, expected) = (
+        db_path.to_path_buf(),
+        key.clone(),
+        expected.map(str::to_string),
+    );
+    crate::verify::run_blocking(move || {
+        apply_blocking(&db_path, &key, expected.as_deref(), &|_| Ok(()))
+    })
+    .await
+}
+
+/// A swap begun for another restore than the one expected (see
+/// [`BackupError::RestoreNotExpected`]): the start stops until it is undone.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct UnexpectedSwap {
+    pub restore_id: String,
+    pub staged_at: DateTime<Utc>,
+    pub backup_created_at: DateTime<Utc>,
+    /// Labels of what it was replacing (`database`, `root:<name>`).
+    pub replacing: Vec<String>,
+}
+
+/// What [`undo_unexpected_swap`] did.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct UndoneSwap {
+    pub restore_id: String,
+    /// The marker, kept for a look.
+    pub kept_as: PathBuf,
+    /// Where the data the swap had moved in is kept.
+    pub kept_data: Vec<PathBuf>,
+}
+
+fn unexpected_marker(
+    db_path: &Path,
+    key: &MarkerKey,
+    expected: Option<&str>,
+) -> BackupResult<Option<PendingRestore>> {
+    let Some(marker) = read_pending(db_path, key)? else {
+        return Ok(None);
+    };
+    validate_marker(db_path, &marker)?;
+    Ok(
+        (marker.state == PendingState::Swapping && expected != Some(marker.restore_id.as_str()))
+            .then_some(marker),
+    )
+}
+
+/// The swap that stops the start because it is not for the restore expected, if any.
+pub fn unexpected_swap(
+    db_path: &Path,
+    key: &MarkerKey,
+    expected: Option<&str>,
+) -> BackupResult<Option<UnexpectedSwap>> {
+    Ok(
+        unexpected_marker(db_path, key, expected)?.map(|m| UnexpectedSwap {
+            restore_id: m.restore_id,
+            staged_at: m.staged_at,
+            backup_created_at: m.backup_created_at,
+            replacing: m.items.iter().map(|i| i.label.clone()).collect(),
+        }),
+    )
+}
+
+/// Put back the data that was there before an unexpected swap began
+/// (`restore_id`: the one the owner was shown and confirmed). Nothing is
+/// deleted: what the swap had moved in goes back to its staging folder, and
+/// the marker is kept as `restore-undone-<id>.json`. When everything is back,
+/// a signed record of the finished undo is written ([`undone_swap_recorded`]).
+pub fn undo_unexpected_swap(
+    db_path: &Path,
+    key: &MarkerKey,
+    expected: Option<&str>,
+    restore_id: &str,
+) -> BackupResult<UndoneSwap> {
+    let marker = unexpected_marker(db_path, key, expected)?
+        .filter(|m| m.restore_id == restore_id)
+        .ok_or_else(|| {
+            BackupError::Invalid(format!(
+                "there is no unfinished restore {restore_id} to undo any more"
+            ))
+        })?;
+    if let Err(e) = marker.items.iter().rev().try_for_each(rollback_item) {
+        tracing::error!(restore = %restore_id, error = %e, "the unfinished restore could not be undone");
+        return Err(BackupError::ApplyFailed {
+            step: "undo".into(),
+            cause: e.to_string(),
+            rolled_back: false,
+        });
+    }
+    let marker_path = pending_marker_path(db_path);
+    let kept_as = db_path.with_file_name(format!(
+        "restore-undone-{}.json",
+        uuid::Uuid::now_v7().simple()
+    ));
+    fs::rename(&marker_path, &kept_as)
+        .map_err(|e| BackupError::io_at("set aside", &marker_path, e))?;
+    // Written last: only an undo that got this far has one.
+    let record = UndoFinished {
+        record: UNDO_FINISHED.into(),
+        restore_id: marker.restore_id.clone(),
+        finished: true,
+        at: aai_core::now(),
+    };
+    let sealed = SignedMarker::seal(key, serde_json::to_string(&record)?);
+    write_atomic(
+        &db_path.with_file_name(format!(
+            "{UNDO_RECORD_PREFIX}{}.json",
+            uuid::Uuid::now_v7().simple()
+        )),
+        &serde_json::to_vec_pretty(&sealed)?,
+    )?;
+    tracing::warn!(restore = %restore_id, kept_as = %kept_as.display(), "an unfinished restore that was not expected was undone");
+    Ok(UndoneSwap {
+        restore_id: marker.restore_id,
+        kept_as,
+        kept_data: marker.staging_dirs,
+    })
+}
+
+/// What the record of a finished undo says, signed like a marker but never
+/// readable as one (and a marker never as this).
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct UndoFinished {
+    record: String,
+    restore_id: String,
+    finished: bool,
+    at: DateTime<Utc>,
+}
+
+const UNDO_FINISHED: &str = "undo_finished";
+const UNDO_RECORD_PREFIX: &str = "restore-undo-finished-";
+
+/// Whether an undo of `restore_id` finished: [`undo_unexpected_swap`] wrote
+/// its own signed record at the very end. A copied or renamed marker does
+/// not count.
+pub fn undone_swap_recorded(db_path: &Path, key: &MarkerKey, restore_id: &str) -> bool {
+    let Some(Ok(entries)) = db_path.parent().map(fs::read_dir) else {
+        return false;
+    };
+    entries.flatten().any(|e| {
+        let name = e.file_name();
+        let name = name.to_string_lossy();
+        name.starts_with(UNDO_RECORD_PREFIX)
+            && name.ends_with(".json")
+            && fs::read(e.path())
+                .ok()
+                .and_then(|b| serde_json::from_slice::<SignedMarker>(&b).ok())
+                .and_then(|s| {
+                    s.open(key)
+                        .and_then(|p| serde_json::from_str::<UndoFinished>(p).ok())
+                })
+                .is_some_and(|r| {
+                    r.record == UNDO_FINISHED && r.finished && r.restore_id == restore_id
+                })
+    })
+}
+
+/// Keep `marker` (already verified, not expected) where it is never acted
+/// on, and remove its staged copies of the data. Data a restore replaced
+/// (its `previous` folders) is never removed here.
+fn set_aside(db_path: &Path, marker: &PendingRestore) -> BackupResult<ApplyOutcome> {
+    let marker_path = pending_marker_path(db_path);
+    let kept_as = db_path.with_file_name(format!(
+        "restore-unexpected-{}.json",
+        uuid::Uuid::now_v7().simple()
+    ));
+    fs::rename(&marker_path, &kept_as)
+        .map_err(|e| BackupError::io_at("set aside", &marker_path, e))?;
+    tracing::error!(restore = %marker.restore_id, kept_as = %kept_as.display(), "a restore marker that was not staged last was set aside");
+    let mut staged_data_removed = true;
+    for item in &marker.items {
+        let removed = if item.staged.is_dir() {
+            remove_dir_all_if_exists(&item.staged)
+        } else {
+            remove_file_if_exists(&item.staged)
+        };
+        if let Err(e) = removed {
+            tracing::warn!(path = %item.staged.display(), error = %e, "the staged data of a set-aside restore could not be removed");
+            staged_data_removed = false;
+        }
+    }
+    for dir in &marker.staging_dirs {
+        if !marker
+            .items
+            .iter()
+            .any(|i| i.previous.starts_with(dir) && exists(&i.previous))
+            && let Err(e) = remove_restore_dir(dir)
+        {
+            tracing::warn!(path = %dir.display(), error = %e, "the staging folder of a set-aside restore could not be removed");
+        }
+    }
+    Ok(ApplyOutcome::SetAside(SetAside {
+        restore_id: marker.restore_id.clone(),
+        kept_as,
+        staged_data_removed,
+    }))
 }
 
 /// `hook` is called with a step name before every state-changing step; tests
@@ -228,12 +442,23 @@ pub async fn apply_staged_at_startup(
 pub(crate) fn apply_blocking(
     db_path: &Path,
     key: &MarkerKey,
+    expected: Option<&str>,
     hook: &dyn Fn(&str) -> io::Result<()>,
 ) -> BackupResult<ApplyOutcome> {
     let Some(mut marker) = read_pending(db_path, key)? else {
         return Ok(ApplyOutcome::NothingPending);
     };
     validate_marker(db_path, &marker)?;
+    // Checked on the very marker that is acted on below.
+    if expected != Some(marker.restore_id.as_str()) {
+        if marker.state != PendingState::Staged {
+            return Err(BackupError::RestoreNotExpected(format!(
+                "restore {} is marked as being swapped in",
+                marker.restore_id
+            )));
+        }
+        return set_aside(db_path, &marker);
+    }
 
     if marker.state == PendingState::Staged {
         // Nothing has been touched yet: check the staged data once more, then commit to the swap.
@@ -613,6 +838,12 @@ pub fn remove_previous_state(applied: &AppliedRestore) -> BackupResult<()> {
     Ok(())
 }
 
+/// Whether `data_dir` still holds data a restore replaced (or one staged).
+/// When that cannot be read, the answer is yes.
+pub fn holds_replaced_data(data_dir: &Path) -> bool {
+    fs::exists(data_dir.join(INTERNAL_DIR_NAMES[0])).unwrap_or(true)
+}
+
 /// The last applied restore that has not been acknowledged yet.
 pub fn read_restore_result(db_path: &Path) -> BackupResult<Option<AppliedRestore>> {
     let path = result_file_path(db_path);
@@ -757,7 +988,7 @@ mod tests {
         let db = dir.path().join("americanai.db");
         fs::write(&db, OLD_DB).unwrap();
         assert_eq!(
-            apply_blocking(&db, &key(), &no_hook).unwrap(),
+            apply_blocking(&db, &key(), None, &no_hook).unwrap(),
             ApplyOutcome::NothingPending
         );
         assert_eq!(fs::read(&db).unwrap(), OLD_DB);
@@ -770,7 +1001,8 @@ mod tests {
     #[test]
     fn apply_swaps_everything_and_keeps_the_previous_state() {
         let f = fixture(true);
-        let ApplyOutcome::Applied(applied) = apply_blocking(&f.db, &key(), &no_hook).unwrap()
+        let ApplyOutcome::Applied(applied) =
+            apply_blocking(&f.db, &key(), Some("r1"), &no_hook).unwrap()
         else {
             panic!("expected a restore")
         };
@@ -800,7 +1032,7 @@ mod tests {
 
         // Applying again finds nothing to do.
         assert_eq!(
-            apply_blocking(&f.db, &key(), &no_hook).unwrap(),
+            apply_blocking(&f.db, &key(), Some("r1"), &no_hook).unwrap(),
             ApplyOutcome::NothingPending
         );
     }
@@ -809,7 +1041,7 @@ mod tests {
     fn apply_into_an_empty_location_works() {
         let f = fixture(false);
         assert!(matches!(
-            apply_blocking(&f.db, &key(), &no_hook).unwrap(),
+            apply_blocking(&f.db, &key(), Some("r1"), &no_hook).unwrap(),
             ApplyOutcome::Applied(_)
         ));
         assert_new_state(&f);
@@ -833,7 +1065,7 @@ mod tests {
             let f = fixture(true);
             // A crash: the process stops at `step`; nothing after it runs, nothing is undone.
             let crashed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                apply_blocking(&f.db, &key(), &|s| {
+                apply_blocking(&f.db, &key(), Some("r1"), &|s| {
                     if s == step {
                         panic!("simulated crash at {s}")
                     } else {
@@ -857,7 +1089,7 @@ mod tests {
                 );
             }
             // Next start.
-            let outcome = apply_blocking(&f.db, &key(), &no_hook).unwrap();
+            let outcome = apply_blocking(&f.db, &key(), Some("r1"), &no_hook).unwrap();
             assert!(matches!(outcome, ApplyOutcome::Applied(_)), "{step}");
             assert_new_state(&f);
             assert!(!exists(&pending_marker_path(&f.db)));
@@ -873,7 +1105,7 @@ mod tests {
     fn a_failure_at_any_step_puts_the_previous_state_back() {
         for step in STEPS {
             let f = fixture(true);
-            let result = apply_blocking(&f.db, &key(), &|s| {
+            let result = apply_blocking(&f.db, &key(), Some("r1"), &|s| {
                 if s == step {
                     Err(io::Error::other("injected failure"))
                 } else {
@@ -913,7 +1145,7 @@ mod tests {
             );
             assert_eq!(read_restore_result(&f.db).unwrap(), None);
             assert_eq!(
-                apply_blocking(&f.db, &key(), &no_hook).unwrap(),
+                apply_blocking(&f.db, &key(), Some("r1"), &no_hook).unwrap(),
                 ApplyOutcome::NothingPending
             );
         }
@@ -922,7 +1154,7 @@ mod tests {
     #[test]
     fn a_failure_while_restoring_into_an_empty_location_removes_what_was_moved_in() {
         let f = fixture(false);
-        let result = apply_blocking(&f.db, &key(), &|s| {
+        let result = apply_blocking(&f.db, &key(), Some("r1"), &|s| {
             if s == "finalize" {
                 Err(io::Error::other("injected failure"))
             } else {
@@ -945,7 +1177,7 @@ mod tests {
         let f = fixture(true);
         fs::write(&f.marker.items[0].staged, b"tampered staged database").unwrap();
         assert!(matches!(
-            apply_blocking(&f.db, &key(), &no_hook),
+            apply_blocking(&f.db, &key(), Some("r1"), &no_hook),
             Err(BackupError::StagedRestoreUnusable(_))
         ));
         assert_old_state(&f);
@@ -953,7 +1185,7 @@ mod tests {
         let f = fixture(true);
         fs::remove_dir_all(&f.marker.items[1].staged).unwrap();
         assert!(matches!(
-            apply_blocking(&f.db, &key(), &no_hook),
+            apply_blocking(&f.db, &key(), Some("r1"), &no_hook),
             Err(BackupError::StagedRestoreUnusable(_))
         ));
         assert_old_state(&f);
@@ -968,7 +1200,7 @@ mod tests {
         let f = fixture(true);
         let fired = Cell::new(false);
         // After the old database was moved out, "the application" wrongly creates a new one.
-        let result = apply_blocking(&f.db, &key(), &|s| {
+        let result = apply_blocking(&f.db, &key(), Some("r1"), &|s| {
             if s == "move-in:database" && !fired.replace(true) {
                 fs::write(&f.db, b"created by a process that ignored the contract")?;
             }
@@ -1005,7 +1237,7 @@ mod tests {
         marker.items[1].previous = outside.clone();
         write_pending(&f.db, &key(), &marker).unwrap();
         assert!(matches!(
-            apply_blocking(&f.db, &key(), &no_hook),
+            apply_blocking(&f.db, &key(), Some("r1"), &no_hook),
             Err(BackupError::StagedRestoreUnusable(_))
         ));
 
@@ -1013,7 +1245,7 @@ mod tests {
         marker.items[0].target = f.db.with_file_name("other.db");
         write_pending(&f.db, &key(), &marker).unwrap();
         assert!(matches!(
-            apply_blocking(&f.db, &key(), &no_hook),
+            apply_blocking(&f.db, &key(), Some("r1"), &no_hook),
             Err(BackupError::StagedRestoreUnusable(_))
         ));
 
@@ -1021,13 +1253,13 @@ mod tests {
         marker.staging_dirs = vec![f.db.parent().unwrap().to_path_buf()];
         write_pending(&f.db, &key(), &marker).unwrap();
         assert!(matches!(
-            apply_blocking(&f.db, &key(), &no_hook),
+            apply_blocking(&f.db, &key(), Some("r1"), &no_hook),
             Err(BackupError::StagedRestoreUnusable(_))
         ));
 
         fs::write(pending_marker_path(&f.db), b"{ not json").unwrap();
         assert!(matches!(
-            apply_blocking(&f.db, &key(), &no_hook),
+            apply_blocking(&f.db, &key(), Some("r1"), &no_hook),
             Err(BackupError::StagedRestoreUnusable(_))
         ));
         assert_old_state(&f);
@@ -1036,9 +1268,151 @@ mod tests {
         cancel_staged_restore(&f.db, &key()).unwrap();
         assert!(!exists(&pending_marker_path(&f.db)));
         assert_eq!(
-            apply_blocking(&f.db, &key(), &no_hook).unwrap(),
+            apply_blocking(&f.db, &key(), Some("r1"), &no_hook).unwrap(),
             ApplyOutcome::NothingPending
         );
+    }
+
+    #[test]
+    fn a_marker_for_another_restore_is_set_aside_and_its_staged_copy_removed() {
+        for expected in [Some("another"), None] {
+            let f = fixture(true);
+            let ApplyOutcome::SetAside(aside) =
+                apply_blocking(&f.db, &key(), expected, &no_hook).unwrap()
+            else {
+                panic!("expected the marker to be set aside")
+            };
+            assert_eq!(aside.restore_id, "r1");
+            assert!(aside.staged_data_removed);
+            assert_old_state(&f);
+            assert!(!exists(&pending_marker_path(&f.db)));
+            assert!(read_pending(&f.db, &key()).unwrap().is_none());
+            let kept = fs::read_to_string(&aside.kept_as).unwrap();
+            assert!(kept.contains("r1"), "the marker is kept for a look");
+            assert!(
+                !exists(&f.marker.staging_dirs[0]),
+                "no copy of the data is left"
+            );
+            assert_eq!(
+                apply_blocking(&f.db, &key(), expected, &no_hook).unwrap(),
+                ApplyOutcome::NothingPending
+            );
+        }
+    }
+
+    #[test]
+    fn a_replayed_marker_rolls_nothing_back_and_keeps_the_replaced_data() {
+        let f = fixture(true);
+        let staged_db = f.marker.items[0].staged.clone();
+        let ApplyOutcome::Applied(_) = apply_blocking(&f.db, &key(), Some("r1"), &no_hook).unwrap()
+        else {
+            panic!("expected a restore")
+        };
+        // The marker and the staged database are put back; the restore is no
+        // longer the one expected.
+        write_pending(&f.db, &key(), &f.marker).unwrap();
+        fs::create_dir_all(staged_db.parent().unwrap()).unwrap();
+        fs::write(&staged_db, NEW_DB).unwrap();
+        let outcome = apply_blocking(&f.db, &key(), None, &no_hook).unwrap();
+        assert!(matches!(outcome, ApplyOutcome::SetAside(_)), "{outcome:?}");
+        assert_new_state(&f);
+        assert!(!exists(&staged_db));
+        assert_eq!(
+            fs::read(&f.marker.items[0].previous).unwrap(),
+            OLD_DB,
+            "the data the real restore replaced is kept"
+        );
+    }
+
+    #[test]
+    fn an_unexpected_marker_whose_swap_began_is_left_alone() {
+        let f = fixture(true);
+        let mut marker = f.marker.clone();
+        marker.state = PendingState::Swapping;
+        for item in &mut marker.items {
+            item.original_present = Some(true);
+        }
+        write_pending(&f.db, &key(), &marker).unwrap();
+        let refused = apply_blocking(&f.db, &key(), Some("another"), &no_hook);
+        assert!(
+            matches!(refused, Err(BackupError::RestoreNotExpected(_))),
+            "{refused:?}"
+        );
+        assert_old_state(&f);
+        assert!(exists(&pending_marker_path(&f.db)));
+        assert!(exists(&f.marker.items[0].staged));
+    }
+
+    #[test]
+    fn an_unexpected_swap_can_be_undone_and_nothing_is_deleted() {
+        for step in STEPS.iter().filter(|s| **s != "commit") {
+            let f = fixture(true);
+            let crashed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                apply_blocking(&f.db, &key(), Some("r1"), &|s| {
+                    if s == *step {
+                        panic!("simulated crash at {s}")
+                    } else {
+                        Ok(())
+                    }
+                })
+            }));
+            assert!(crashed.is_err(), "{step}");
+            // The restore is no longer the one expected: the start stops.
+            assert!(matches!(
+                apply_blocking(&f.db, &key(), None, &no_hook),
+                Err(BackupError::RestoreNotExpected(_))
+            ));
+            assert_eq!(unexpected_swap(&f.db, &key(), Some("r1")).unwrap(), None);
+            let shown = unexpected_swap(&f.db, &key(), None)
+                .unwrap()
+                .expect("shown");
+            assert_eq!(shown.restore_id, "r1");
+            assert!(undo_unexpected_swap(&f.db, &key(), None, "another").is_err());
+
+            assert!(!undone_swap_recorded(&f.db, &key(), "r1"));
+            // Copies of the signed marker, under any name, are not a record.
+            for copy in [
+                "restore-undone-copy.json",
+                "restore-undo-finished-copy.json",
+            ] {
+                fs::copy(pending_marker_path(&f.db), f.db.with_file_name(copy)).unwrap();
+            }
+            assert!(
+                !undone_swap_recorded(&f.db, &key(), "r1"),
+                "{step}: a copy is no undo"
+            );
+            let undone = undo_unexpected_swap(&f.db, &key(), None, "r1").unwrap();
+            assert!(undone_swap_recorded(&f.db, &key(), "r1"));
+            assert!(!undone_swap_recorded(&f.db, &key(), "another"));
+            let other = MarkerKey::derive(b"some other installation secret").unwrap();
+            assert!(
+                !undone_swap_recorded(&f.db, &other, "r1"),
+                "only a signed record counts"
+            );
+            assert_old_state(&f);
+            assert!(!exists(&pending_marker_path(&f.db)), "{step}");
+            assert!(fs::read_to_string(&undone.kept_as).unwrap().contains("r1"));
+            assert_eq!(
+                fs::read(&f.marker.items[0].staged).unwrap(),
+                NEW_DB,
+                "{step}: what it moved in is kept"
+            );
+            assert_eq!(undone.kept_data, f.marker.staging_dirs);
+            assert_eq!(
+                apply_blocking(&f.db, &key(), None, &no_hook).unwrap(),
+                ApplyOutcome::NothingPending
+            );
+        }
+    }
+
+    #[test]
+    fn a_marker_that_cannot_be_read_is_never_applied() {
+        let f = fixture(true);
+        let marker = pending_marker_path(&f.db);
+        fs::remove_file(&marker).unwrap();
+        fs::create_dir(&marker).unwrap(); // reading it fails, it is not "nothing"
+        assert!(apply_blocking(&f.db, &key(), Some("r1"), &no_hook).is_err());
+        assert_old_state(&f);
     }
 
     #[test]
@@ -1073,7 +1447,7 @@ mod tests {
         // A plain (unsigned) marker, as a planting process would write it.
         fs::write(&path, serde_json::to_vec(&f.marker).unwrap()).unwrap();
         assert!(matches!(
-            apply_blocking(&f.db, &key(), &no_hook),
+            apply_blocking(&f.db, &key(), Some("r1"), &no_hook),
             Err(BackupError::StagedRestoreUnusable(_))
         ));
 
@@ -1085,7 +1459,7 @@ mod tests {
         sealed.payload = serde_json::to_string(&marker).unwrap();
         fs::write(&path, serde_json::to_vec(&sealed).unwrap()).unwrap();
         assert!(matches!(
-            apply_blocking(&f.db, &key(), &no_hook),
+            apply_blocking(&f.db, &key(), Some("r1"), &no_hook),
             Err(BackupError::StagedRestoreUnusable(_))
         ));
 
@@ -1093,7 +1467,7 @@ mod tests {
         let other = MarkerKey::derive(b"some other installation secret").unwrap();
         write_pending(&f.db, &other, &f.marker).unwrap();
         assert!(matches!(
-            apply_blocking(&f.db, &key(), &no_hook),
+            apply_blocking(&f.db, &key(), Some("r1"), &no_hook),
             Err(BackupError::StagedRestoreUnusable(_))
         ));
         assert!(matches!(

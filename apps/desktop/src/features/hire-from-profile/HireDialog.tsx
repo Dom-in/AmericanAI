@@ -11,6 +11,7 @@ import { useAnnounce } from "@/components/Announcer";
 import { Dialog } from "@/components/Dialog";
 import { Button, EmptyState, ErrorState, Field, Skeleton, Status, cx } from "@/components/ui";
 import { rich } from "@/components/RichText";
+import { formatDate } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { focusProgrammatically } from "@/lib/focusReturn";
 import { useRoving } from "@/lib/roving";
@@ -26,6 +27,9 @@ import {
   managersFor,
   modelChoices,
   modelKey,
+  checkCostText,
+  notCheckedText,
+  refOf,
   nameProblem,
   orderProfiles,
   outcomeText,
@@ -179,9 +183,47 @@ export function HireFlow({ api, org, profiles, initial, initialModels, onClose, 
     };
   }, [api, org.company_id, step, wantKey, modelsAttempt]);
 
+  // "Check it now": one request per click, for one model at a time, never on its own.
+  const [checking, setChecking] = useState<string | null>(null);
+  const [checkNote, setCheckNote] = useState<CheckNote | null>(null);
+  const latestKey = useRef(wantKey);
+  latestKey.current = wantKey;
+  async function checkTools(model: EligibleModel) {
+    if (checking || !profile) return;
+    const key = modelKey(model);
+    const askedFor = wantKey;
+    setChecking(key);
+    setCheckNote(null);
+    try {
+      const run = await api.checkTools(org.company_id, refOf(model));
+      if (run.status === "not_checked") {
+        const text = notCheckedText(run);
+        setCheckNote({ key, text, detail: run.detail });
+        announce(text);
+        return;
+      }
+      const list = await api.listEligibleModels(profile.id, org.company_id, draft.department_id);
+      if (latestKey.current === askedFor) setModels({ status: "ready", key: askedFor, models: list });
+      else {
+        setModels({ status: "idle" });
+        setModelsAttempt((n) => n + 1);
+      }
+      if (run.tested.passed) {
+        setDraft((d) => ({ ...d, model: refOf(model) }));
+        // The button that was pressed is gone.
+        if (headingRef.current) focusProgrammatically(headingRef.current);
+        announce(t("hireFromProfile.toolsPassed", { name: model.display_name }));
+      } else announce(`${t("hireFromProfile.toolsFailed", { date: formatDate(run.tested.at) })} ${t("hireFromProfile.toolsConnectOther")}`);
+    } catch (error) {
+      setCheckNote({ key, error });
+    } finally {
+      setChecking(null);
+    }
+  }
+
   const choices: ModelChoice[] = useMemo(() => (profile && models.status === "ready" && models.key === wantKey ? modelChoices(models.models, profile.spec) : []), [profile, models, wantKey]);
 
-  // Pre-choose a preferred model once (suggested hires carry one); never pick one otherwise.
+  // Pre-choose once: a preferred model (suggested hires carry one), or the only one there is.
   const [preferApplied, setPreferApplied] = useState(false);
   useEffect(() => {
     if (preferApplied || choices.length === 0) return;
@@ -208,7 +250,7 @@ export function HireFlow({ api, org, profiles, initial, initialModels, onClose, 
       announce(problemsAnnouncement(problems, "hire"));
       return;
     }
-    const request = buildHireRequest(draft, profile, org);
+    const request = buildHireRequest(draft, profile, org, chosen);
     if (!request) return;
     setSubmitting(true);
     setSubmitError(null);
@@ -315,7 +357,7 @@ export function HireFlow({ api, org, profiles, initial, initialModels, onClose, 
           </p>
           {isReverseEngineer(profile) && <ReverseEngineerRules />}
           <DetailsFields org={org} draft={draft} setDraft={setDraft} />
-          <ModelPicker models={models} wantKey={wantKey} choices={choices} chosen={chosenKey} onChoose={(m) => setDraft({ ...draft, model: m })} onRetry={() => setModelsAttempt((n) => n + 1)} />
+          <ModelPicker models={models} wantKey={wantKey} choices={choices} chosen={chosenKey} checking={checking} checkNote={checkNote} onCheck={(m) => void checkTools(m)} onChoose={(m) => setDraft({ ...draft, model: m })} onRetry={() => setModelsAttempt((n) => n + 1)} />
         </div>
       )}
 
@@ -338,6 +380,11 @@ export function HireFlow({ api, org, profiles, initial, initialModels, onClose, 
             <dt>{t("hireFromProfile.tools")}</dt>
             <dd className="mono">{profile.spec.tools.join(", ")}</dd>
           </dl>
+          {chosen?.unrated && (
+            <p className="hfp-model-reason">
+              <strong>{chosen.model.display_name}</strong>: {chosen.reason} {t("hireFromProfile.changeAiLater")}
+            </p>
+          )}
           <p className="hfp-faint">{t("hireFromProfile.toolsWithheldNote")}</p>
           {profile.spec.requires_authorisation && <PurposeForm value={draft.purpose} onChange={(purpose) => setDraft({ ...draft, purpose })} showProblems={triedConfirm} />}
           {otherProblems.length > 0 && (
@@ -407,16 +454,23 @@ function DetailsFields({ org, draft, setDraft }: { org: HireOrg; draft: HireDraf
   );
 }
 
+/** What came of a check that told us nothing. */
+type CheckNote = { key: string } & ({ text: string; detail: string | null } | { error: unknown });
+
 interface ModelPickerProps {
   models: Models;
   wantKey: string;
   choices: ModelChoice[];
   chosen: string | null;
+  /** The model being checked now. */
+  checking: string | null;
+  checkNote: CheckNote | null;
+  onCheck: (m: EligibleModel) => void;
   onChoose: (m: ModelRef) => void;
   onRetry: () => void;
 }
 
-function ModelPicker({ models, wantKey, choices, chosen, onChoose, onRetry }: ModelPickerProps) {
+function ModelPicker({ models, wantKey, choices, chosen, checking, checkNote, onCheck, onChoose, onRetry }: ModelPickerProps) {
   const t = useT();
   const id = useId();
   return (
@@ -435,35 +489,62 @@ function ModelPicker({ models, wantKey, choices, chosen, onChoose, onRetry }: Mo
             // The reason is visible text under the option and part of its description (no tooltip).
             const reasonId = c.reason ? `${id}-reason-${i}` : undefined;
             return (
-              <label key={key} className={cx("hfp-model", !c.selectable && "is-disabled", chosen === key && "is-selected")}>
-                <input
-                  type="radio"
-                  name="hfp-model"
-                  value={key}
-                  checked={chosen === key}
-                  disabled={!c.selectable}
-                  aria-describedby={reasonId}
-                  onChange={() => onChoose({ provider: c.model.provider, model_id: c.model.model_id, account_id: c.model.account_id })}
-                />
-                <span className="hfp-model-text">
-                  <span className="hfp-model-name">
-                    {c.model.display_name} <TierBadge tier={c.model.tier} />
-                    {c.model.local && <span className="hfp-faint"> {t("hireFromProfile.onThisComputer")}</span>}
-                  </span>
-                  <span className="hfp-faint">{c.model.source_label}</span>
-                  {c.reason && (
-                    <span className="hfp-model-reason" id={reasonId}>
-                      {!c.selectable && <span className="hfp-model-reason-label">{t("hireFromProfile.notAvailable")} </span>}
-                      {c.reason}
+              <div key={key} className="hfp-model-item">
+                <label className={cx("hfp-model", !c.selectable && "is-disabled", chosen === key && "is-selected")}>
+                  <input
+                    type="radio"
+                    name="hfp-model"
+                    value={key}
+                    checked={chosen === key}
+                    disabled={!c.selectable}
+                    aria-describedby={reasonId}
+                    onChange={() => onChoose(refOf(c.model))}
+                  />
+                  <span className="hfp-model-text">
+                    <span className="hfp-model-name">
+                      {c.model.display_name} <TierBadge tier={c.model.tier} />
+                      {c.model.local && <span className="hfp-faint"> {t("hireFromProfile.onThisComputer")}</span>}
                     </span>
-                  )}
-                </span>
-              </label>
+                    <span className="hfp-faint">{c.model.source_label}</span>
+                    {c.model.tools_tested?.passed && <span className="hfp-faint">{t("hireFromProfile.toolsTested", { date: formatDate(c.model.tools_tested.at) })}</span>}
+                    {c.reason && (
+                      <span className="hfp-model-reason" id={reasonId}>
+                        {!c.selectable && !c.check && <span className="hfp-model-reason-label">{t("hireFromProfile.notAvailable")} </span>}
+                        {c.reason}
+                      </span>
+                    )}
+                  </span>
+                </label>
+                {c.check && <ToolCheck choice={c} busy={checking === key} disabled={checking !== null} note={checkNote?.key === key ? checkNote : null} onCheck={() => onCheck(c.model)} />}
+              </div>
             );
           })}
         </div>
       )}
     </fieldset>
+  );
+}
+
+/** Says what a check does and costs before the click, and what to do when it failed. */
+function ToolCheck({ choice, busy, disabled, note, onCheck }: { choice: ModelChoice; busy: boolean; disabled: boolean; note: CheckNote | null; onCheck: () => void }) {
+  const t = useT();
+  const id = useId();
+  const failed = choice.check === "failed";
+  return (
+    <div className="hfp-tool-check">
+      {failed && <p>{t("hireFromProfile.toolsConnectOther")}</p>}
+      <div className="hfp-tool-check-row">
+        <Button size="sm" variant={failed ? "ghost" : "secondary"} busy={busy} disabled={disabled} aria-describedby={id} onClick={onCheck}>
+          {t(failed ? "hireFromProfile.toolsCheckAgain" : "hireFromProfile.toolsCheckNow")}
+        </Button>
+        <span className="hfp-faint" id={id}>
+          {checkCostText(choice.model.check_cost)}
+        </span>
+      </div>
+      {note && "text" in note && <p>{note.text}</p>}
+      {note && "text" in note && note.detail && <p className="hfp-faint selectable">{note.detail}</p>}
+      {note && "error" in note && <ErrorState compact error={note.error} title={t("hireFromProfile.toolsCheckError")} />}
+    </div>
   );
 }
 

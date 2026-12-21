@@ -9,6 +9,7 @@ use super::build::{mcp_transport, new_company, new_employee, workflow_spec};
 use crate::error::{BundleError, BundleResult};
 use crate::model::{COMPANY_KEY, ScopeDef};
 use crate::parse::validate_payload;
+use crate::permissions::origin_to_record;
 use crate::plan::{ImportPlan, ItemKind, PlannedAction};
 use crate::services::BundleServices;
 use aai_automation::{WorkflowId, WorkflowSpec};
@@ -60,6 +61,13 @@ impl BundleServices {
                 "values are still needed for: {}",
                 missing.join(", ")
             )));
+        }
+        let limited = |e| origin_to_record(e, |id| plan.accepted(id)).is_some();
+        if self.origins.is_none() && plan.bundle.payload.employees.iter().any(limited) {
+            return Err(BundleError::NotApplicable(
+                "an employee's network limit cannot be recorded here, so nothing was imported"
+                    .into(),
+            ));
         }
         let mut created = Created::default();
         match self.write(plan, actor, &mut created).await {
@@ -141,6 +149,13 @@ impl BundleServices {
                     .org
                     .hire_employee(new_employee(plan, company.id, e, &departments, manager))
                     .await?;
+                // Before anything else: the limit is there before the
+                // employee can ever be given work.
+                if let (Some(origin), Some(origins)) =
+                    (origin_to_record(e, |id| plan.accepted(id)), &self.origins)
+                {
+                    origins.record_origin(hired.id, origin).await?;
+                }
                 self.org
                     .change_status(hired.id, EmploymentStatus::Offline)
                     .await?;

@@ -12,6 +12,8 @@ import { cliTotals, runTotals, stepTrace } from "@/lib/run-trace";
 import { toast } from "@/lib/toast";
 import { runFinished } from "@/lib/work";
 import "./runs.css";
+import { BackendReason } from "@/components/BackendReason";
+import { taskTitle } from "@/lib/backendText";
 
 /** Now, ticking once a second while `live`. */
 function useNow(live: boolean): number {
@@ -46,9 +48,11 @@ export function RunHeader({ detail }: { detail: RunDetail }) {
   const reported = (n: number | null) => (n == null ? t("runTrace.notAvailable") : formatInt(n));
   const tokens = tin == null && tout == null ? notRecorded : t("runView.tokens", { input: reported(tin), output: reported(tout) });
   const cost = onCli
-    ? cli.apiListPrice == null
-      ? t("runTrace.notAvailable")
-      : t("runTrace.apiEstimate", { amount: formatUsd(cli.apiListPrice) })
+    ? cli.apiListPrice != null
+      ? t("runTrace.apiEstimate", { amount: formatUsd(cli.apiListPrice) })
+      : cli.ownEstimate != null
+        ? t("runTrace.ownEstimateShort", { amount: formatUsd(cli.ownEstimate) })
+        : t("runTrace.notAvailable")
     : totals.knownCost == null
       ? notRecorded
       : totals.unpriced > 0
@@ -65,7 +69,7 @@ export function RunHeader({ detail }: { detail: RunDetail }) {
           </Link>
           {r.task_id ? (
             <Link to={`/tasks/${r.task_id}`} className="link-btn truncate">
-              {r.task_title ?? t("runs.task")}
+              {taskTitle(r.task_title) ?? t("runs.task")}
             </Link>
           ) : (
             <span className="muted">{t("runs.none")}</span>
@@ -99,7 +103,7 @@ export function RunHeader({ detail }: { detail: RunDetail }) {
           <dd className="num">{cost}</dd>
         </div>
       </dl>
-      {r.status_reason && <p className="muted selectable run-header-reason">{r.status_reason}</p>}
+      {r.status_reason && <p className="muted selectable run-header-reason"><BackendReason text={r.status_reason} /></p>}
     </header>
   );
 }

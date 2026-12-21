@@ -39,13 +39,45 @@ pub(super) fn scrub_env(
 /// bare repository, whose `config` could otherwise run programs through
 /// `core.fsmonitor`, `diff.external` or textconv drivers during a read-only
 /// command. (The real `.git` directory is write-protected by the workspace.)
-const FORCED_GIT_CONFIG: &[(&str, &str)] = &[("safe.bareRepository", "explicit")];
+///
+/// The rest keeps the owner's own logins out of an employee's git: no
+/// credential helper (Git Credential Manager), no askpass program and no
+/// extra HTTP header from the owner's config. Empty values clear each list.
+const FORCED_GIT_CONFIG: &[(&str, &str)] = &[
+    ("safe.bareRepository", "explicit"),
+    ("credential.helper", ""),
+    ("core.askPass", ""),
+    ("http.extraHeader", ""),
+];
 
 /// The environment for tool processes: [`scrubbed_env`] plus
 /// [`FORCED_GIT_CONFIG`], appended after any `GIT_CONFIG_*` entries the
 /// user already has.
 pub fn tool_env() -> Vec<(OsString, OsString)> {
-    with_forced_git_config(scrubbed_env())
+    with_anonymous_ssh(with_forced_git_config(scrubbed_env()))
+}
+
+/// The ssh an employee's git runs: as in aai-git's `SSH_COMMAND`, never the
+/// owner's keys, ssh-agent or `.ssh/config`, and never a prompt.
+const SSH_COMMAND: &str = "ssh -F none -o BatchMode=yes -o IdentitiesOnly=yes \
+     -o IdentityAgent=none -o PubkeyAuthentication=no -o PasswordAuthentication=no \
+     -o KbdInteractiveAuthentication=no";
+
+pub(super) fn with_anonymous_ssh(mut env: Vec<(OsString, OsString)>) -> Vec<(OsString, OsString)> {
+    env.retain(|(k, _)| {
+        let k = k.to_string_lossy();
+        ![
+            "GIT_SSH",
+            "GIT_SSH_COMMAND",
+            "GIT_SSH_VARIANT",
+            "SSH_AUTH_SOCK",
+        ]
+        .iter()
+        .any(|n| k.eq_ignore_ascii_case(n))
+    });
+    env.push(("GIT_SSH_COMMAND".into(), SSH_COMMAND.into()));
+    env.push(("GIT_SSH_VARIANT".into(), "ssh".into()));
+    env
 }
 
 pub(super) fn with_forced_git_config(

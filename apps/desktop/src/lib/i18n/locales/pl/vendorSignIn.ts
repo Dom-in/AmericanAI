@@ -1,7 +1,6 @@
 export default {
   use: "Użyj swojego konta {account}",
-  how: "Logujesz się na stronie {vendor}, przez aplikację {app} tej firmy.",
-  password: "AmericanAI nigdy nie widzi Twojego hasła.",
+  how: "Logujesz się na stronie {vendor}. AmericanAI nigdy nie widzi Twojego hasła.",
   notInstalled: "Na tym komputerze nie ma jeszcze aplikacji {app} firmy {vendor}. Jest potrzebna, aby używać tu Twojego konta.",
   getApp: "Otwórz stronę pobierania",
   checkAgain: "Sprawdź ponownie",
@@ -26,7 +25,7 @@ export default {
   planNote: "Używane przez {app}, w limitach Twojego planu.",
   accountNote: "Używane przez {app}, w limitach Twojego konta.",
   keyNote: "Aplikacja {app} używa klucza API: opłata za użycie, nie z planu.",
-  otherNote: "Aplikacja {app} używa innego dostawcy, który rozlicza użycie.",
+  otherNote: "Aplikacja {app} używa innej usługi AI, która rozlicza użycie.",
   endsAt: "Zaloguj się ponownie do {date}.",
   signOut: "Wyloguj się",
   signOutTitle: "Wylogować się z {app}?",
@@ -36,6 +35,8 @@ export default {
   cancelFailed: "Nie udało się anulować logowania w {app}",
   defaultNew: "Nowi pracownicy z tego korzystają",
   defaultHint: "U obecnych pracowników nic się nie zmieni.",
+  employeesNote: "Twoi pracownicy jeszcze nie korzystają z tego konta.",
+  employeesChoose: "Wybierz, kto może z niego korzystać",
   defaultFailed: "Nie udało się zmienić ustawienia dla nowych pracowników",
   apiTitle: "Użyj zamiast tego klucza API {vendor}",
   apiNote: "Opłata za użycie dla {vendor}, niezależnie od planu.",
@@ -44,4 +45,6 @@ export default {
   terms: "Warunki {vendor}",
   pageFailed: "Nie udało się otworzyć strony",
   loadFailed: "Nie udało się sprawdzić {app}",
+  through: "Działa przez aplikację {app} firmy {vendor} na tym komputerze.",
+  continue: "Kontynuuj z {account}",
 };

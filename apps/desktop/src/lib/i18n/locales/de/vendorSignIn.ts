@@ -1,7 +1,6 @@
 export default {
   use: "Dein {account}-Konto verwenden",
-  how: "Du meldest dich auf der Website von {vendor} an, über die App {app} von {vendor}.",
-  password: "AmericanAI sieht dein Passwort nie.",
+  how: "Du meldest dich auf der Website von {vendor} an. AmericanAI sieht dein Passwort nie.",
   notInstalled: "Die App {app} von {vendor} ist noch nicht auf diesem Computer. Du brauchst sie, um dein Konto hier zu verwenden.",
   getApp: "Download-Seite öffnen",
   checkAgain: "Erneut prüfen",
@@ -26,7 +25,7 @@ export default {
   planNote: "Wird über {app} genutzt, mit den Limits deines Tarifs.",
   accountNote: "Wird über {app} genutzt, mit den Limits deines Kontos.",
   keyNote: "{app} ist mit einem API-Schlüssel eingerichtet: Abrechnung nach Nutzung, nicht über einen Tarif.",
-  otherNote: "{app} ist mit einem anderen Anbieter eingerichtet, der die Nutzung abrechnet.",
+  otherNote: "{app} ist mit einem anderen KI-Dienst eingerichtet, der die Nutzung abrechnet.",
   endsAt: "Melde dich bis {date} erneut an.",
   signOut: "Abmelden",
   signOutTitle: "Von {app} abmelden?",
@@ -36,6 +35,8 @@ export default {
   cancelFailed: "Anmeldung bei {app} konnte nicht abgebrochen werden",
   defaultNew: "Neue Mitarbeiter nutzen es",
   defaultHint: "Für deine jetzigen Mitarbeiter ändert sich nichts.",
+  employeesNote: "Deine Mitarbeiter nutzen dieses Konto noch nicht.",
+  employeesChoose: "Auswählen, wer es nutzen darf",
   defaultFailed: "Einstellung für neue Mitarbeiter konnte nicht geändert werden",
   apiTitle: "Stattdessen einen API-Schlüssel von {vendor} verwenden",
   apiNote: "Abrechnung nach Nutzung durch {vendor}, getrennt von jedem Tarif.",
@@ -44,4 +45,6 @@ export default {
   terms: "Bedingungen von {vendor}",
   pageFailed: "Die Seite konnte nicht geöffnet werden",
   loadFailed: "{app} konnte nicht geprüft werden",
+  through: "Läuft über die App {app} von {vendor} auf diesem PC.",
+  continue: "Weiter mit {account}",
 };

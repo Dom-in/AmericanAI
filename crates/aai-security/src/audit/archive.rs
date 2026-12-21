@@ -209,7 +209,7 @@ impl AuditLog {
         .bind(through_seq)
         .fetch_all(&self.pool)
         .await?;
-        let rows: Vec<RawRow> = rows.iter().map(raw_from_row).collect();
+        let rows: Vec<RawRow> = rows.iter().map(raw_from_row).collect::<Result<_, _>>()?;
         if rows.len() as i64 != through_seq - first_seq + 1 {
             return Err(SecurityError::AuditIntegrity(format!(
                 "rows {first_seq}..={through_seq} are not all present; run verify_chain"

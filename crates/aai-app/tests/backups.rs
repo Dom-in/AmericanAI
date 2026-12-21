@@ -2,6 +2,7 @@
 //! three restore steps, and the startup order (a staged restore is applied
 //! and a pre-migration copy is kept before the database is opened).
 
+use aai_app::attachments::AddedAttachment;
 use aai_app::backups::{self, startup::prepare_data_folder};
 use aai_app::{AppCore, BackupFolder};
 use aai_backup::BackupKind;
@@ -81,8 +82,14 @@ async fn a_backup_restores_through_a_restart() {
     // Step 1: the plan describes what would be replaced and changes nothing.
     let plan = core.restore_plan(&report.path, None).await.unwrap();
     assert!(plan.description.database.exists);
-    assert_eq!(plan.description.roots.len(), 1);
-    assert_eq!(plan.description.roots[0].name, "workspaces");
+    let mut roots: Vec<&str> = plan
+        .description
+        .roots
+        .iter()
+        .map(|r| r.name.as_str())
+        .collect();
+    roots.sort_unstable();
+    assert_eq!(roots, ["attachments", "workspaces"]);
     assert_eq!(plan.description.backup_id, report.backup_id);
 
     // Step 2 needs the plan's token, once.
@@ -150,6 +157,11 @@ async fn a_backup_restores_through_a_restart() {
         "{:?}",
         integrity.problems
     );
+    // The same fact travels as data, so the UI can say it in the owner's language.
+    assert_eq!(
+        integrity.restored_backup_made_at,
+        Some(applied.backup_created_at)
+    );
     // The replaced data was kept until the owner discards it.
     let actor = owner(&core).await;
     for d in &applied.previous_state_dirs {
@@ -159,6 +171,49 @@ async fn a_backup_restores_through_a_restart() {
     for d in &applied.previous_state_dirs {
         assert!(!d.exists(), "{}", d.display());
     }
+    close(core).await;
+}
+
+#[tokio::test]
+async fn files_the_replaced_data_needs_outlive_a_restore() {
+    let dir = tempfile::tempdir().unwrap();
+    let secrets = Arc::new(MemorySecretStore::default());
+    let files = dir.path().join("attachments");
+    let core = open(dir.path(), &secrets).await;
+    let actor = owner(&core).await;
+    // What a backup from before attachments existed looks like: no such folder.
+    std::fs::remove_dir(&files).unwrap();
+    let report = core.backup_create(&actor, None).await.unwrap();
+    let AddedAttachment::Added { attachment } = core
+        .attachment_add(&actor, "a.txt", "bWluZQ==")
+        .await
+        .unwrap()
+    else {
+        panic!("refused");
+    };
+    let file = files.join(attachment.id.to_string());
+    let plan = core.restore_plan(&report.path, None).await.unwrap();
+    assert_eq!(plan.description.roots_left_untouched, ["attachments"]);
+    core.restore_stage(&actor, &plan.confirmation_token, None, false)
+        .await
+        .unwrap();
+    close(core).await;
+
+    // Kept at the start that restores, and at later ones while the replaced
+    // database is still there.
+    for restored in [true, false] {
+        let core = open(dir.path(), &secrets).await;
+        let status = core.backup_status().unwrap();
+        assert_eq!(status.startup.restore_applied, restored);
+        assert_eq!(core.attachments.usage().await.unwrap().0, 0, "no row");
+        assert!(file.exists(), "restore applied at this start: {restored}");
+        close(core).await;
+    }
+
+    // With the replaced data gone nothing needs the file any more.
+    std::fs::remove_dir_all(dir.path().join(".aai-restore")).unwrap();
+    let core = open(dir.path(), &secrets).await;
+    assert!(!file.exists());
     close(core).await;
 }
 
@@ -359,13 +414,13 @@ async fn a_copy_is_kept_before_the_database_is_migrated() {
     let key = backups::marker::marker_key(secrets.as_ref()).unwrap();
 
     // Up to date: nothing to keep.
-    let report = prepare_data_folder(&db_path, &backups_dir, &key)
+    let report = prepare_data_folder(&db_path, &backups_dir, &key, None)
         .await
         .unwrap();
     assert!(report.pre_migration_backup.is_none());
 
     make_it_one_version_older(&db_path).await;
-    let report = prepare_data_folder(&db_path, &backups_dir, &key)
+    let report = prepare_data_folder(&db_path, &backups_dir, &key, None)
         .await
         .unwrap();
     let kept = report
@@ -396,4 +451,192 @@ async fn data_from_a_newer_version_is_not_opened() {
         "{:?}",
         refused.err()
     );
+}
+
+/// Copy the restore marker and every staging folder of `from` into `to`.
+fn copy_restore_files(from: &Path, to: &Path) {
+    for entry in std::fs::read_dir(from).unwrap() {
+        let entry = entry.unwrap();
+        let (path, name) = (entry.path(), entry.file_name());
+        let staging = name == ".aai-restore";
+        if path.is_dir() {
+            if staging {
+                copy_all(&path, &to.join(&name));
+            } else {
+                copy_restore_files(&path, &to.join(&name));
+            }
+        } else if name == "restore-pending.json" {
+            std::fs::create_dir_all(to).unwrap();
+            std::fs::copy(&path, to.join(&name)).unwrap();
+        }
+    }
+}
+
+fn copy_all(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for entry in std::fs::read_dir(from).unwrap() {
+        let path = entry.unwrap().path();
+        let target = to.join(path.file_name().unwrap());
+        if path.is_dir() {
+            copy_all(&path, &target);
+        } else {
+            std::fs::copy(&path, &target).unwrap();
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_copy_of_an_old_restore_marker_rolls_nothing_back() {
+    let dir = tempfile::tempdir().unwrap();
+    let saved = tempfile::tempdir().unwrap();
+    let secrets = Arc::new(MemorySecretStore::default());
+    let core = open(dir.path(), &secrets).await;
+    let actor = owner(&core).await;
+    core.db.settings().set(PROBE, &"old").await.unwrap();
+    let report = core.backup_create(&actor, None).await.unwrap();
+    core.db.settings().set(PROBE, &"staged").await.unwrap();
+    let plan = core.restore_plan(&report.path, None).await.unwrap();
+    core.restore_stage(&actor, &plan.confirmation_token, None, false)
+        .await
+        .unwrap();
+    close(core).await;
+    // Somebody keeps the signed marker and the staged data.
+    copy_restore_files(dir.path(), saved.path());
+    assert!(saved.path().join("restore-pending.json").exists());
+
+    let core = open(dir.path(), &secrets).await;
+    assert_eq!(probe(&core).await.as_deref(), Some("old"));
+    let integrity = core.verify_audit_trail_after_restore().await;
+    assert!(
+        integrity
+            .problems
+            .iter()
+            .any(|p| p.contains("restored at this start"))
+    );
+    let actor = owner(&core).await;
+    core.restore_discard_previous(&actor).await.unwrap();
+    core.db.settings().set(PROBE, &"new").await.unwrap();
+    close(core).await;
+    assert!(
+        secrets
+            .get(backups::marker::EXPECTED_RESTORE_NAME)
+            .unwrap()
+            .is_none(),
+        "the applied restore cannot be applied again"
+    );
+
+    // ... and puts them back.
+    copy_restore_files(saved.path(), dir.path());
+    let core = open(dir.path(), &secrets).await;
+    assert_eq!(
+        probe(&core).await.as_deref(),
+        Some("new"),
+        "nothing rolled back"
+    );
+    let status = core.backup_status().unwrap();
+    assert!(!status.startup.restore_applied && status.applied_restore.is_none());
+    assert!(
+        status
+            .startup
+            .notices
+            .iter()
+            .any(|n| n.contains("not the restore staged last")),
+        "{:?}",
+        status.startup.notices
+    );
+    assert!(status.pending_restore.is_none());
+    assert!(
+        !dir.path().join(".aai-restore").exists(),
+        "the copy of the old data that came with it is deleted"
+    );
+    let integrity = core.verify_audit_trail_after_restore().await;
+    assert!(
+        integrity.problems.is_empty(),
+        "nothing hidden or found: {integrity:?}"
+    );
+    close(core).await;
+}
+
+#[tokio::test]
+async fn a_cancelled_restore_cannot_be_applied_later() {
+    let dir = tempfile::tempdir().unwrap();
+    let secrets = Arc::new(MemorySecretStore::default());
+    let core = open(dir.path(), &secrets).await;
+    let actor = owner(&core).await;
+    let report = core.backup_create(&actor, None).await.unwrap();
+    let plan = core.restore_plan(&report.path, None).await.unwrap();
+    let staged = core
+        .restore_stage(&actor, &plan.confirmation_token, None, false)
+        .await
+        .unwrap();
+    assert_eq!(
+        secrets
+            .get(backups::marker::EXPECTED_RESTORE_NAME)
+            .unwrap()
+            .as_deref(),
+        Some(staged.restore_id.as_str())
+    );
+    core.restore_cancel_staged(&actor).await.unwrap();
+    assert!(
+        secrets
+            .get(backups::marker::EXPECTED_RESTORE_NAME)
+            .unwrap()
+            .is_none()
+    );
+    close(core).await;
+}
+
+#[tokio::test]
+async fn a_planted_restore_result_neither_explains_nor_excuses_a_cut() {
+    let dir = tempfile::tempdir().unwrap();
+    let secrets = Arc::new(MemorySecretStore::default());
+    let core = open(dir.path(), &secrets).await;
+    let actor = owner(&core).await;
+    let report = core.backup_create(&actor, None).await.unwrap();
+    let plan = core.restore_plan(&report.path, None).await.unwrap();
+    core.restore_stage(&actor, &plan.confirmation_token, None, false)
+        .await
+        .unwrap();
+    close(core).await;
+    let core = open(dir.path(), &secrets).await;
+    let applied = core
+        .restore_applied_at_this_start()
+        .expect("a real restore");
+    core.verify_audit_trail_after_restore().await;
+    owner(&core).await;
+    // Somebody cuts the newest entries and writes a result file for a
+    // restore that never happened.
+    for sql in [
+        "DROP TRIGGER security_audit_no_delete",
+        "DELETE FROM security_audit WHERE seq > (SELECT MAX(seq) - 2 FROM security_audit)",
+    ] {
+        sqlx::query(sql).execute(core.db.pool()).await.unwrap();
+    }
+    close(core).await;
+    let db_path = dir.path().join(backups::DB_FILE_NAME);
+    std::fs::write(
+        aai_backup::result_file_path(&db_path),
+        serde_json::to_vec(&applied).unwrap(),
+    )
+    .unwrap();
+
+    let core = open(dir.path(), &secrets).await;
+    assert!(core.applied_restore().is_some(), "the file was read");
+    assert!(core.restore_applied_at_this_start().is_none());
+    let integrity = core.verify_audit_trail_after_restore().await;
+    assert!(
+        !integrity
+            .problems
+            .iter()
+            .any(|p| p.contains("restored at this start")),
+        "{integrity:?}"
+    );
+    owner(&core).await;
+    let later = core.verify_audit_trail().await;
+    assert_eq!(
+        later.report.unwrap().tamper_alerts,
+        1,
+        "the cut is recorded"
+    );
+    close(core).await;
 }

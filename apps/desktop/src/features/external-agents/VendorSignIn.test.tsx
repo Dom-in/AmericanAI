@@ -22,7 +22,7 @@ const view = (over: Partial<VendorSignInView> = {}): VendorSignInView => ({
 });
 
 const nothing = () => {};
-const html = (over: Partial<VendorSignInView> = {}, extra: { onUseApiKey?: () => void; install?: string } = {}) =>
+const html = (over: Partial<VendorSignInView> = {}, extra: { onUseApiKey?: () => void; install?: string; employeesNote?: string } = {}) =>
   renderToStaticMarkup(
     <VendorSignInCard
       view={view(over)}
@@ -34,6 +34,7 @@ const html = (over: Partial<VendorSignInView> = {}, extra: { onUseApiKey?: () =>
       onOpenPage={nothing}
       onUseApiKey={extra.onUseApiKey}
       renderInstall={extra.install ? () => <b>{extra.install}</b> : undefined}
+      employeesNote={extra.employeesNote}
     />,
   ).replaceAll("&#x27;", "'");
 
@@ -43,7 +44,9 @@ describe("VendorSignInCard", () => {
   it("says whose website and whose app do the sign-in, and takes no input", () => {
     const out = html();
     expect(out).toContain("Use your Claude account");
-    expect(out).toContain("You sign in on Anthropic's website, through Anthropic's Claude Code app.");
+    expect(out).toContain("You sign in on Anthropic's website. AmericanAI never sees your password.");
+    expect(out).toContain("Works through Anthropic's Claude Code app on this PC.");
+    expect(out).toContain("Continue with Claude</span></button>");
     expect(out).not.toMatch(/sign in with/i);
     expect(out).not.toContain("<input");
   });
@@ -58,7 +61,7 @@ describe("VendorSignInCard", () => {
   it("explains a missing app, with room for another installer", () => {
     const missing = { installed: false, account: { state: "not_installed" as const } };
     expect(html(missing)).toContain("Open the download page");
-    expect(html(missing)).not.toContain("Use your Claude account</button>");
+    expect(html(missing)).not.toContain("Continue with Claude");
     const own = html(missing, { install: "installer" });
     expect(own).toContain("<b>installer</b>");
     expect(own).not.toContain("Open the download page");
@@ -91,11 +94,11 @@ describe("VendorSignInCard", () => {
     const plan = html({ in_use: true, account: signedIn("plan"), last: "signed_in" });
     expect(plan).toContain("Used through Claude Code, with your plan's limits.");
     expect(plan).toContain("Sign out");
-    expect(plan).not.toContain("Use your Claude account</button>");
+    expect(plan).not.toContain("Continue with Claude");
     const key = html({ in_use: true, account: signedIn("api_key") });
     expect(key).toContain("billed per use, not from a plan");
     // The owner's own account is still on offer then.
-    expect(key).toContain("Use your Claude account");
+    expect(key).toContain("Continue with Claude");
     expect(html({ in_use: true, can_sign_out: false, account: signedIn("not_reported") })).not.toContain("Sign out");
   });
 
@@ -103,5 +106,13 @@ describe("VendorSignInCard", () => {
     const connected = { in_use: true, account: signedIn("plan") };
     expect(html(connected)).not.toContain("New employees use it");
     expect(html({ ...connected, employees_allowed: true })).toContain("New employees use it");
+  });
+
+  it("says where to allow employees only once connected and while no company does", () => {
+    const note = { employeesNote: "Choose who may use it" };
+    const connected = { account: signedIn("plan"), in_use: true };
+    expect(html(connected, note)).toContain("Choose who may use it");
+    expect(html({ ...connected, employees_allowed: true }, note)).not.toContain("Choose who may use it");
+    expect(html({}, note)).not.toContain("Choose who may use it");
   });
 });

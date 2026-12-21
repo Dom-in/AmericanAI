@@ -1,6 +1,7 @@
 /** Pure helpers for the Apps tab: filtering, grouping and wording choices. */
 import type { AppAccess, AppCard, AppCategory, AppConnectionView, AppEntry, AppTool } from "@/lib/api-apps";
 import type { Tone } from "@/components/ui";
+import { localSummary } from "../localized";
 import { matchesQuery } from "../registry";
 
 export const APP_CATEGORIES: readonly AppCategory[] = ["productivity", "documents", "design", "research", "data", "automation", "coding", "hosting", "communication", "customers", "marketing", "finance", "other"];
@@ -17,7 +18,7 @@ function nameRank(name: string, query: string): number {
 export function filterApps(cards: readonly AppCard[], query: string, category: string | null): AppCard[] {
   return cards
     .filter((c) => !category || c.app.category === category)
-    .filter((c) => matchesQuery(query, c.app.name, c.app.publisher, c.app.summary, c.app.description, ...c.app.capabilities.map((k) => k.group)))
+    .filter((c) => matchesQuery(query, c.app.name, c.app.publisher, c.app.summary, localSummary(c.app), c.app.description, ...c.app.capabilities.map((k) => k.group)))
     .sort((a, b) => nameRank(a.app.name, query) - nameRank(b.app.name, query) || Number(notReady(a)) - Number(notReady(b)) || a.app.name.localeCompare(b.app.name));
 }
 

@@ -1,5 +1,5 @@
 /** "Connect a repository": account, owner/name (or a URL), and where to clone it. */
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Dialog } from "@/components/Dialog";
 import { Button, EmptyState, Field } from "@/components/ui";
 import { toast } from "@/lib/toast";
@@ -8,6 +8,9 @@ import { parseRepoInput, suggestClonePath, validateClonePath } from "./logic";
 import type { ConnectedRepo, GitAccount, RepositoriesApi } from "./types";
 import { useT } from "@/lib/i18n";
 
+/** Repositories shown to pick from; typing narrows them down. */
+const MAX_OFFERED = 6;
+
 export interface ConnectRepoDialogProps {
   api: RepositoriesApi;
   open: boolean;
@@ -15,45 +18,64 @@ export interface ConnectRepoDialogProps {
   onConnected: (repo: ConnectedRepo) => void;
   /** Folder new clones go under by default, for example C:\Code. */
   cloneBase?: string | undefined;
-  /** The button that adds a git account, shown when there is none to use. */
-  addAccount?: ReactNode;
+  /** The button that adds a git account, shown when there is none to use; `then` runs once one was added. */
+  addAccount?: ((then: () => void) => ReactNode) | undefined;
+  /** Repositories an account can reach ("owner/name"), offered to pick from. Without it, or when it fails, the name is typed. */
+  reachable?: ((accountId: string) => Promise<readonly string[]>) | undefined;
 }
 
-export function ConnectRepoDialog({ api, open, onClose, onConnected, cloneBase, addAccount }: ConnectRepoDialogProps) {
+export function ConnectRepoDialog({ api, open, onClose, onConnected, cloneBase, addAccount, reachable }: ConnectRepoDialogProps) {
   if (!open) return null;
-  return <ConnectRepoDialogOpen api={api} onClose={onClose} onConnected={onConnected} cloneBase={cloneBase} addAccount={addAccount} />;
+  return <ConnectRepoDialogOpen api={api} onClose={onClose} onConnected={onConnected} cloneBase={cloneBase} addAccount={addAccount} reachable={reachable} />;
 }
 
-function ConnectRepoDialogOpen({ api, onClose, onConnected, cloneBase, addAccount }: Omit<ConnectRepoDialogProps, "open">) {
+function ConnectRepoDialogOpen({ api, onClose, onConnected, cloneBase, addAccount, reachable }: Omit<ConnectRepoDialogProps, "open">) {
   const t = useT();
   const { load, reload } = useAdapterLoad(() => api.listAccounts(), "accounts");
   return (
     <Dialog open onClose={onClose} title={t("repositories.connect.title")} description={t("repositories.connect.description")}>
       <Loaded load={load} title={t("repositories.connect.accountsFailed")} onRetry={reload}>
-        {(accounts) => <ConnectForm api={api} accounts={accounts} onClose={onClose} onConnected={onConnected} cloneBase={cloneBase} addAccount={addAccount} />}
+        {(accounts) => <ConnectForm api={api} accounts={accounts} onClose={onClose} onConnected={onConnected} cloneBase={cloneBase} addAccount={addAccount?.(reload)} reachable={reachable} />}
       </Loaded>
     </Dialog>
   );
 }
 
-export function ConnectForm({ api, accounts, onClose, onConnected, cloneBase, addAccount }: { api: RepositoriesApi; accounts: GitAccount[]; onClose: () => void; onConnected: (repo: ConnectedRepo) => void; cloneBase?: string | undefined; addAccount?: ReactNode }) {
+export function ConnectForm({ api, accounts, onClose, onConnected, cloneBase, addAccount, reachable }: { api: RepositoriesApi; accounts: GitAccount[]; onClose: () => void; onConnected: (repo: ConnectedRepo) => void; cloneBase?: string | undefined; addAccount?: ReactNode; reachable?: ConnectRepoDialogProps["reachable"] }) {
   const t = useT();
   const usable = accounts.filter((a) => a.enabled && a.has_token);
-  const [accountId, setAccountId] = useState(usable[0]?.id ?? "");
+  const [chosenId, setAccountId] = useState("");
+  // Not fixed at first render: the first account may be added while this form is open.
+  const accountId = chosenId || (usable[0]?.id ?? "");
   const [repoText, setRepoText] = useState("");
   const [path, setPath] = useState("");
   const [pathTouched, setPathTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [tried, setTried] = useState(false);
+  const [reach, setReach] = useState<{ account: string; names: readonly string[] }>({ account: "", names: [] });
+
+  useEffect(() => {
+    if (!reachable || !accountId) return;
+    let current = true;
+    reachable(accountId).then(
+      (names) => current && setReach({ account: accountId, names }),
+      () => undefined, // the name can still be typed
+    );
+    return () => {
+      current = false;
+    };
+  }, [reachable, accountId]);
 
   if (usable.length === 0) {
     return (
       <EmptyState compact title={t("repositories.connect.noAccountTitle")} actions={addAccount}>
-        {t("repositories.connect.noAccountBody")}
+        {addAccount ? t("githubAccount.needBody") : t("repositories.connect.noAccountBody")}
       </EmptyState>
     );
   }
 
+  const typed = repoText.trim().toLowerCase();
+  const offered = reach.account === accountId ? reach.names.filter((n) => n.toLowerCase() !== typed && n.toLowerCase().includes(typed)).slice(0, MAX_OFFERED) : [];
   const parsed = parseRepoInput(repoText);
   const shownPath = pathTouched ? path : parsed && cloneBase ? suggestClonePath(cloneBase, parsed.name) : path;
   const repoError = repoText.trim() && !parsed ? t("repositories.connect.repoInvalid") : null;
@@ -86,6 +108,16 @@ export function ConnectForm({ api, accounts, onClose, onConnected, cloneBase, ad
       <Field label={t("repositories.list.repository")} error={repoError ?? (tried && !parsed ? t("repositories.connect.whichRepo") : null)} hint={t("repositories.connect.repoHint")}>
         {(p) => <input {...p} className="input mono" value={repoText} autoFocus spellCheck={false} placeholder={t("repositories.connect.repoPlaceholder")} onChange={(e) => setRepoText(e.currentTarget.value)} />}
       </Field>
+      {offered.length > 0 && (
+        <div className="rp-offered" role="group" aria-label={t("githubAccount.pick")}>
+          <span className="field-hint">{t("githubAccount.pick")}</span>
+          {offered.map((name) => (
+            <Button key={name} size="sm" onClick={() => setRepoText(name)}>
+              {name}
+            </Button>
+          ))}
+        </div>
+      )}
       <Field label={t("repositories.connect.cloneInto")} error={pathError ?? (tried && !shownPath ? t("repositories.connect.chooseFolder") : null)} hint={t("repositories.connect.cloneHint")}>
         {(p) => (
           <input

@@ -1,7 +1,6 @@
 export default {
   use: "Utiliser votre compte {account}",
-  how: "Vous vous connectez sur le site de {vendor}, via {app}, l'application de {vendor}.",
-  password: "AmericanAI ne voit jamais votre mot de passe.",
+  how: "Vous vous connectez sur le site de {vendor}. AmericanAI ne voit jamais votre mot de passe.",
   notInstalled: "{app}, l'application de {vendor}, n'est pas encore sur cet ordinateur. Elle est nécessaire pour utiliser votre compte ici.",
   getApp: "Ouvrir la page de téléchargement",
   checkAgain: "Vérifier à nouveau",
@@ -26,7 +25,7 @@ export default {
   planNote: "Utilisé via {app}, dans les limites de votre forfait.",
   accountNote: "Utilisé via {app}, dans les limites de votre compte.",
   keyNote: "{app} est configuré avec une clé API : facturé à l'usage, pas sur un forfait.",
-  otherNote: "{app} est configuré avec un autre fournisseur, qui facture l'usage.",
+  otherNote: "{app} est configuré avec un autre service d'IA, qui facture l'utilisation.",
   endsAt: "Reconnectez-vous avant le {date}.",
   signOut: "Se déconnecter",
   signOutTitle: "Se déconnecter de {app} ?",
@@ -36,6 +35,8 @@ export default {
   cancelFailed: "Impossible d'annuler la connexion à {app}",
   defaultNew: "Les nouveaux employés l'utilisent",
   defaultHint: "Rien ne change pour vos employés actuels.",
+  employeesNote: "Vos employés n'utilisent pas encore ce compte.",
+  employeesChoose: "Choisir qui peut l'utiliser",
   defaultFailed: "Impossible de changer ce qu'utilisent les nouveaux employés",
   apiTitle: "Utiliser plutôt une clé API {vendor}",
   apiNote: "Facturé à l'usage par {vendor}, séparément de tout forfait.",
@@ -44,4 +45,6 @@ export default {
   terms: "Conditions de {vendor}",
   pageFailed: "Impossible d'ouvrir la page",
   loadFailed: "Impossible de vérifier {app}",
+  through: "Passe par {app}, l'application de {vendor} sur ce PC.",
+  continue: "Continuer avec {account}",
 };

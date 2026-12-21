@@ -19,10 +19,12 @@ import { projectsApi } from "./api-projects";
 import { teamApi } from "./api-team";
 import { AUDIT_PAGE_SIZE, auditQuery, type AuditFilters } from "./audit";
 import { invalidateAllPrefixes, invalidationsFor, queryKeys } from "./events";
+import { createInvalidator } from "./invalidation";
 import { resourcesApi, type FallbackEntry, type SampleTask } from "./api-resources";
 import { searchApi } from "./api-search";
 import { toast } from "./toast";
 import { t } from "@/lib/i18n";
+import { backendLine } from "./backendText";
 
 export const DEFAULT_PREFERENCES: Preferences = { theme: "dark", accent: "orange", pinned: [], nav_collapsed: false, show_all_features: false, auto_check_updates: null };
 
@@ -47,30 +49,24 @@ export function useBackendEvents(): void {
     if (!hasBackend()) return;
     let disposed = false;
     const unlisten: (() => void)[] = [];
+    const stale = createInvalidator(client);
     const track = (p: Promise<() => void>) =>
       void p.then((off) => (disposed ? off() : unlisten.push(off))).catch((e: unknown) => toast("error", t("lib.liveUpdatesUnavailable"), String(e)));
 
-    track(
-      listen<AppEvent>(BACKEND_EVENT, ({ payload }) => {
-        for (const queryKey of invalidationsFor(payload)) void client.invalidateQueries({ queryKey });
-      }),
-    );
+    track(listen<AppEvent>(BACKEND_EVENT, ({ payload }) => stale.add(invalidationsFor(payload))));
     track(listen(SESSION_LOCKED_EVENT, () => void client.invalidateQueries({ queryKey: queryKeys.session })));
-    track(
-      listen<number>(BACKEND_EVENTS_LAGGED, () => {
-        for (const queryKey of invalidateAllPrefixes()) void client.invalidateQueries({ queryKey });
-      }),
-    );
+    track(listen<number>(BACKEND_EVENTS_LAGGED, () => stale.add(invalidateAllPrefixes())));
     track(
       listen<AppNotification>(BACKEND_NOTIFICATION, ({ payload }) => {
         void client.invalidateQueries({ queryKey: queryKeys.notifications });
         // Only what needs the owner interrupts; everything else waits in the bell.
-        if (payload.kind === "approval_needed") toast("info", payload.title, t("lib.approvalNeeded"));
-        else if (payload.severity === "critical") toast("error", payload.title, payload.body);
+        if (payload.kind === "approval_needed") toast("info", backendLine(payload.title), t("lib.approvalNeeded"));
+        else if (payload.severity === "critical") toast("error", backendLine(payload.title), backendLine(payload.body));
       }),
     );
     return () => {
       disposed = true;
+      stale.dispose();
       unlisten.forEach((off) => off());
     };
   }, [client]);

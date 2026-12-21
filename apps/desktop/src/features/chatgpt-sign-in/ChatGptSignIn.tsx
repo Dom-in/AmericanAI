@@ -17,6 +17,8 @@ import { t, useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import { useOpenUsage } from "./ChatGptPlanNote";
 import { chatgptKey, useChatGptAccounts } from "./useChatGptAccounts";
+import { SignInOffer } from "@/features/external-agents/SignInOffer";
+import "@/features/external-agents/vendor-sign-in.css";
 import "./chatgpt-sign-in.css";
 
 export interface ChatGptSignInProps {
@@ -133,13 +135,11 @@ export function ChatGptCard(props: CardProps) {
           )}
           {!current && (
             <>
-              <p>
-                <strong>{t("chatgptSignIn.title")}</strong>
-              </p>
-              <Button className="vendor-signin-main chatgpt-continue" variant="primary" onClick={() => onSignIn(null)} busy={busy}>
-                {t("chatgptSignIn.continue")}
-              </Button>
-              <p className="vendor-signin-note">{t("chatgptSignIn.how")}</p>
+              <SignInOffer title={t("chatgptSignIn.title")} line={t("chatgptSignIn.how")}>
+                <Button className="vendor-signin-main chatgpt-continue" variant="primary" onClick={() => onSignIn(null)} busy={busy}>
+                  {t("chatgptSignIn.continue")}
+                </Button>
+              </SignInOffer>
               <p className="vendor-signin-note">{t("chatgptSignIn.plans")}</p>
             </>
           )}

@@ -49,6 +49,9 @@ pub struct RunSummary {
     /// A background worker is driving this run right now.
     pub executing: bool,
     pub stop_requested: bool,
+    /// The question to the owner the run waits for, if it asked one (its text
+    /// is in `status_reason`; see `questions`).
+    pub question_id: Option<String>,
 }
 
 /// A task as shown in lists outside its own company context.
@@ -200,6 +203,8 @@ pub struct RunDetail {
     pub project_notes: Option<aai_workforce::RunProjectNotes>,
     /// Tokens, time and cost per step, as recorded.
     pub trace: crate::run_trace::RunTrace,
+    /// Steps whose answer stopped at its output limit.
+    pub cut_offs: Vec<aai_runtime::CutOff>,
 }
 
 const WORKING: &[AgentStatus] = &[
@@ -244,6 +249,12 @@ fn summarize(
         finished_at: run.finished_at,
         executing: active.is_some(),
         stop_requested: active.is_some_and(|w| w.stop_requested),
+        question_id: run
+            .state
+            .awaiting_approval
+            .as_ref()
+            .and_then(|a| a.approval_id.strip_prefix(aai_workforce::QUESTION_PREFIX))
+            .map(str::to_string),
     }
 }
 
@@ -792,6 +803,7 @@ impl AppCore {
             objective: run.objective.clone(),
             notes: run.state.notes.clone(),
             result: run.state.result.clone(),
+            cut_offs: run.state.cut_offs.clone(),
             transcript: store.messages(id).await?,
             executions: store.executions(id).await?,
             handovers: store.handovers(id).await?,

@@ -5,6 +5,10 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 
+[features]
+# Off by default and never in a release: see apps/desktop/src-tauri/src/test_profile.rs.
+test-profile = ["aai-extagent/test-profile", "aai-projectkit/test-profile"]
+
 [dependencies]
 aai-core.workspace = true
 aai-storage.workspace = true
@@ -66,14 +70,20 @@ futures.workspace = true
 uuid.workspace = true
 reqwest.workspace = true
 async-trait.workspace = true
+# Attached files cross the webview boundary and reach providers as base64; already in the lockfile (aai-mcp).
+base64 = "0.22"
 # OS CSPRNG for the restore marker secret; already in the lockfile (aai-security, aai-bridge).
 getrandom = "0.4"
 
 [dev-dependencies]
+sqlx.workspace = true
 tempfile.workspace = true
 # MemoryKeyProvider for the grant check tests (src/grant_check.rs).
 aai-security = { workspace = true, features = ["test-support"] }
 futures.workspace = true
+# aai-ownerlink's stand-in for Discord (tests/discord_bot.rs).
+axum = "0.8"
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
 tokio = { workspace = true, features = ["net", "io-util"] }
 
 # Test fixture only: aai-extagent's stand-in for a vendor CLI, built here so

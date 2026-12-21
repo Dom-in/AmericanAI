@@ -25,8 +25,12 @@ pub use aai_extagent::chat::TextSink;
 
 /// Newest part of the conversation handed over, in bytes of text.
 const MAX_HISTORY: usize = 200 * 1024;
-/// Output tokens assumed by the budget check; the real figure is in the answer.
-const OUTPUT_ESTIMATE: u64 = 2_000;
+/// The most output tokens an answer may use when a spending limit applies:
+/// passed to the program with its documented option, and counted.
+pub const CAPPED_OUTPUT_TOKENS: u32 = 8_192;
+/// Output tokens counted when no spending limit applies (then nothing is
+/// checked against them, and the program's own default limit is left alone).
+const UNCAPPED_OUTPUT_ESTIMATE: u64 = 2_000;
 
 /// One earlier message.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -207,11 +211,24 @@ impl AppCore {
             req.instructions.as_deref(),
         );
         let prompt = prompt(&req.conversation, &req.message);
+        // Under a spending limit the answer is held to a number of output
+        // tokens with the program's own option, and that number is counted,
+        // so the check is a ceiling. Claude Code applies it to "most
+        // requests"; with no tools and one turn an answer is one request.
+        let capped = self
+            .budget
+            .caps(company.id)
+            .await
+            .map_err(|e| CoreError::Internal(format!("the budget could not be checked: {e}")))?
+            .iter()
+            .any(|c| c.scope.employee.is_none() || c.scope.employee == Some(employee.id));
+        let max_output_tokens = capped.then_some(CAPPED_OUTPUT_TOKENS);
         // No price: a plan is not charged per message, and it is not free
         // either, so the limit's own rule for unpriced use decides.
         let estimate = Estimate {
             cost_micros: None,
-            tokens: (instructions.len() + prompt.len()) as u64 / 4 + OUTPUT_ESTIMATE,
+            tokens: (instructions.len() + prompt.len()) as u64 / 4
+                + max_output_tokens.map_or(UNCAPPED_OUTPUT_ESTIMATE, u64::from),
         };
         if let Decision::Block {
             reason, resumes_at, ..
@@ -238,6 +255,7 @@ impl AppCore {
                     instructions,
                     prompt,
                     model: req.model,
+                    max_output_tokens,
                     cancel: req.cancel,
                 },
                 on_text,

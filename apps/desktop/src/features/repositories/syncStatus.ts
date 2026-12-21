@@ -2,10 +2,11 @@
 import type { BranchClass, CiState, OpenAgentBranch, Outcome, PrCiStatus, RepoSyncView, StaleBranch, SyncRun } from "./types";
 import { t } from "@/lib/i18n";
 import { type Tone } from "./repoLimits";
+import { isSshFailure } from "./repoSettings";
 
 // ---- CI badges ---------------------------------------------------------------------
 
-export type CiBadgeKind = "passing" | "failing" | "running" | "cancelled" | "infrastructure" | "action_required" | "no_ci" | "not_checked";
+export type CiBadgeKind = "passing" | "failing" | "running" | "cancelled" | "infrastructure" | "action_required" | "partly_read" | "no_ci" | "not_checked";
 
 export interface CiBadge {
   kind: CiBadgeKind;
@@ -30,6 +31,8 @@ export function ciBadge(state: CiState | null | undefined): CiBadge {
       return ciOf("infrastructure", "warn");
     case "action_required":
       return ciOf("action_required", "warn");
+    case "partly_read":
+      return ciOf("partly_read", "warn");
     case "none":
       return ciOf("no_ci", "neutral");
     default:
@@ -63,7 +66,7 @@ export interface AgentBranchRow {
 export function agentBranchRows(branches: readonly OpenAgentBranch[], statuses: readonly PrCiStatus[], workBranch: string): AgentBranchRow[] {
   const byPr = new Map<number, PrCiStatus>();
   for (const s of statuses) if (!s.closed) byPr.set(s.pr_number, s);
-  const rank: Record<CiBadgeKind, number> = { failing: 0, action_required: 1, infrastructure: 2, running: 3, cancelled: 4, not_checked: 5, no_ci: 6, passing: 7 };
+  const rank: Record<CiBadgeKind, number> = { failing: 0, action_required: 1, infrastructure: 2, running: 3, cancelled: 4, partly_read: 5, not_checked: 6, no_ci: 7, passing: 8 };
   const rows = branches.map((b): AgentBranchRow => {
     const ci = b.pr_number !== null ? (byPr.get(b.pr_number) ?? null) : null;
     return { branch: b, ci, badge: b.pr_number !== null ? ciBadge(ci?.state) : null, offBase: b.base_branch !== workBranch };
@@ -178,6 +181,7 @@ export function syncHealth(view: Pick<RepoSyncView, "settings" | "state" | "has_
   const s = view.state;
   if (!view.settings.selected_for_agents) return { label: t("repositories.health.notUsed"), tone: "neutral" };
   if (!view.has_local_clone) return { label: t("repositories.health.noClone"), tone: "warn" };
+  if ((s.stopped_at || s.consecutive_failures > 0) && (isSshFailure(s.last_error) || isSshFailure(s.stopped_reason))) return { label: t("repositories.health.ssh"), tone: s.stopped_at ? "danger" : "warn" };
   if (s.stopped_at) return { label: s.stopped_reason ? t("repositories.health.stoppedBecause", { reason: s.stopped_reason }) : t("repositories.health.stopped"), tone: "danger" };
   if (s.consecutive_failures > 0) return { label: s.last_error ? t("repositories.health.failedBecause", { error: s.last_error }) : t("repositories.health.failed"), tone: "warn" };
   if (!view.settings.keep_up_to_date) return { label: t("repositories.health.notKept"), tone: "neutral" };

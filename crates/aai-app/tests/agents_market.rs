@@ -7,10 +7,10 @@ use aai_app::extensions::skill_market::MarketAdd;
 use aai_app::jobs::market::AgentMarketplace;
 use aai_app::jobs::{HireModelRef, HireOutcome, HiringOrigin, ProfileHire};
 use aai_core::CoreError;
-use aai_core::id::CompanyId;
+use aai_core::id::{CompanyId, EmployeeId};
 use aai_gateway::{NewAccount, ProviderKind};
 use aai_jobs::{ProfileOrigin, WithheldReason};
-use aai_org::NewCompany;
+use aai_org::{EmploymentStatus, NewCompany};
 use aai_security::{
     Actor, AuditQuery, CompanyScope, NewCredential, NewUser, Role as UserRole, Secret,
     SessionAuthority,
@@ -471,6 +471,7 @@ async fn the_model_class_maps_to_connected_models_and_a_hire_gets_the_skills() {
                 name: Some("Rhea".into()),
                 model,
                 stated_purpose: None,
+                accept_unrated: false,
             },
         )
         .await
@@ -541,6 +542,7 @@ fn hire_of(w: &World, profile_id: &str, model: HireModelRef) -> ProfileHire {
         name: Some("Rhea".into()),
         model,
         stated_purpose: None,
+        accept_unrated: false,
     }
 }
 
@@ -907,33 +909,97 @@ async fn a_package_hires_runs_are_confined_to_the_packages_hosts() {
     else {
         panic!("not hired");
     };
-    let mut new = NewTask::new(w.company, "Review the change");
+    let hosts = hosts_of_a_run(&w, w.company, employee_id).await;
+    // No host was granted to the package: an empty list, not "no limit".
+    assert_eq!(hosts["acme.agents"], serde_json::json!([]));
+}
+
+/// Give the employee a task, let it run, and return the recorded network
+/// limit of that run: package -> hosts.
+async fn hosts_of_a_run(w: &World, company: CompanyId, employee: EmployeeId) -> serde_json::Value {
+    let limits = || async {
+        let query = AuditQuery {
+            action: Some("network_scope.recorded".into()),
+            ..Default::default()
+        };
+        let found = w.core.security.audit().query(&query).await.unwrap();
+        found
+            .entries
+            .into_iter()
+            .map(|e| e.details["packages"].clone())
+            .collect::<Vec<_>>()
+    };
+    let before = limits().await.len();
+    let mut new = NewTask::new(company, "Review the change");
     new.status = Some(TaskStatus::Ready);
     let tasks = w.core.owner_tasks();
     let task = tasks.create_task(new).await.unwrap().id;
-    tasks.assign(task, employee_id).await.unwrap();
+    tasks.assign(task, employee).await.unwrap();
     w.core.start_task_work(task).await.unwrap();
     assert!(
         w.core
             .wait_for_idle(std::time::Duration::from_secs(20))
             .await
     );
-    let recorded = w
+    let mut all = limits().await;
+    assert!(all.len() > before, "the run had no network limit");
+    // The trail lists the newest first.
+    all.swap_remove(0)
+}
+
+/// The same limit holds for a copy of the employee in an imported company,
+/// and an employee whose package the file does not name gets no website.
+#[tokio::test]
+async fn an_imported_employee_keeps_the_packages_limit() {
+    let w = world().await;
+    let pkg = package(w.dir.path());
+    approve(&w, &pkg, "1.0.0", &["fs.read"]).await;
+    let opt = w
         .core
-        .security
-        .audit()
-        .query(&AuditQuery {
-            action: Some("network_scope.recorded".into()),
-            ..Default::default()
-        })
+        .agent_add_to_company(&w.owner, REVIEWER, w.company)
         .await
-        .unwrap()
-        .entries;
-    assert!(!recorded.is_empty(), "the run had no network limit");
-    for e in &recorded {
-        // No host was granted to the package: an empty list, not "no limit".
-        assert_eq!(e.details["packages"]["acme.agents"], serde_json::json!([]));
+        .unwrap();
+    let model = mock_model(&w).await;
+    let hired = w
+        .core
+        .job_hire_confirm(&w.owner, &hire_of(&w, &opt.profile.id, model))
+        .await
+        .unwrap();
+    assert!(matches!(hired, HireOutcome::Hired { .. }));
+    let out = w.core.bundle.export_company(w.company).await.unwrap();
+    let full = aai_bundle::to_json(&out.bundle).unwrap();
+    let mut stripped: serde_json::Value = serde_json::from_str(&full).unwrap();
+    stripped["integrity"] = serde_json::Value::Null;
+    for e in stripped["payload"]["employees"].as_array_mut().unwrap() {
+        assert!(e.as_object_mut().unwrap().remove("origin").is_some());
     }
+    let owner = w.owner.human().unwrap();
+    for (file, package) in [
+        (full, "acme.agents"),
+        (
+            stripped.to_string(),
+            "unknown (the employee was imported without it)",
+        ),
+    ] {
+        let plan = w.core.bundle.preview_text(&file).await.unwrap();
+        let company = w.core.bundle.apply(&plan, owner).await.unwrap().company_id;
+        let copy = &w.core.org.list_employees(company, false).await.unwrap()[0];
+        w.core
+            .org
+            .change_status(copy.id, EmploymentStatus::Available)
+            .await
+            .unwrap();
+        let hosts = hosts_of_a_run(&w, company, copy.id).await;
+        assert_eq!(hosts[package], serde_json::json!([]), "{hosts}");
+    }
+}
+
+#[test]
+fn the_backup_import_writes_the_same_mark_for_an_unknown_package() {
+    assert_eq!(
+        aai_backup::export::UNKNOWN_PACKAGE,
+        aai_jobs::UNKNOWN_PACKAGE
+    );
 }
 
 #[tokio::test]

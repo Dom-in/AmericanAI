@@ -4,9 +4,18 @@
 //! Nothing here hires on its own: [`AppCore::job_hire_confirm`] runs only
 //! for a signed-in owner or admin (a real click in the Hire dialog) and is
 //! the only place `Approver::Owner` is passed.
+//!
+//! An unrated model never meets a job's minimum level. The person hiring may
+//! still choose one, knowingly ([`ProfileHire::accept_unrated`]), when the
+//! missing rating is the only thing against it; that choice is audited.
+//! Nothing that chooses on its own may: [`HireModelOption::eligible`] stays
+//! false for it.
 
+use super::tool_check::{CheckCost, ToolsTested, check_cost};
 use super::{OrgJobs, jobs_err};
 use crate::AppCore;
+use crate::change_audit::ChangeRecord;
+use crate::model_probe::tool_checks_of;
 use aai_core::id::{AccountId, CompanyId, DepartmentId, EmployeeId};
 use aai_core::{CoreError, CoreResult};
 use aai_jobs::{AnalysisPurpose, HireProposal, JobProfile, propose_hire};
@@ -39,6 +48,17 @@ pub struct HireModelOption {
     pub vision: bool,
     pub local: bool,
     pub eligible: bool,
+    /// Not eligible only because nobody has rated it yet: the person hiring
+    /// may choose it with [`ProfileHire::accept_unrated`].
+    pub unrated_choice: bool,
+    /// Nobody knows whether it can use tools (or an earlier check failed) and
+    /// nothing but that, and perhaps a missing rating, is against it: the
+    /// person may have it checked ([`AppCore::check_model_tools`]).
+    pub can_check_tools: bool,
+    /// The last check of its tool use, when that is what counts.
+    pub tools_tested: Option<ToolsTested>,
+    /// What a check would cost, when one may be asked for.
+    pub check_cost: Option<CheckCost>,
     pub reason: Option<String>,
 }
 
@@ -70,6 +90,9 @@ pub struct ProfileHire {
     pub model: HireModelRef,
     /// Required when the profile has `requires_authorisation`.
     pub stated_purpose: Option<StatedPurpose>,
+    /// The person was told that `model` is not rated yet and chose it anyway.
+    #[serde(default)]
+    pub accept_unrated: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -222,7 +245,14 @@ impl AppCore {
                     hire.model.model_id
                 ))
             })?;
-        if !chosen.eligible {
+        let unrated = !chosen.eligible && chosen.unrated_choice;
+        if unrated && !hire.accept_unrated {
+            return Err(CoreError::Invalid(format!(
+                "{} is not rated yet, so nobody can say how good it is for this job; confirm that you want it anyway",
+                chosen.display_name
+            )));
+        }
+        if !chosen.eligible && !unrated {
             return Err(CoreError::Invalid(format!(
                 "{} cannot run this job: {}",
                 chosen.display_name,
@@ -269,6 +299,26 @@ impl AppCore {
                 return Err(e);
             }
         }
+        if unrated {
+            self.record_change(
+                actor,
+                ChangeRecord::new("job.hire.unrated_model", "employee")
+                    .id(employee.id)
+                    .company(hire.company_id)
+                    .details(serde_json::json!({
+                        "profile_id": profile.id,
+                        "job": profile.title(),
+                        "needs": profile.spec.min_tier.as_str(),
+                        // What was connected, not what the request called it.
+                        "model": {
+                            "provider": chosen.provider,
+                            "model_id": chosen.model_id,
+                            "account_id": chosen.account_id,
+                        },
+                    })),
+            )
+            .await;
+        }
         if hire.manager_id.is_some() && hire.manager_id != employee.manager_id {
             self.org
                 .change_manager(employee.id, hire.manager_id)
@@ -305,7 +355,14 @@ impl AppCore {
                 employee.id,
                 &chain,
                 None,
-                &format!("hired as {}", profile.title()),
+                &if unrated {
+                    format!(
+                        "hired as {}, on a model that is not rated yet",
+                        profile.title()
+                    )
+                } else {
+                    format!("hired as {}", profile.title())
+                },
                 &pool,
             )
             .await
@@ -339,6 +396,7 @@ pub(super) async fn hire_models(
     let staffing_err = |e: aai_staffing::StaffingError| CoreError::Storage(e.to_string());
     let tiers = core.staffing.tier_book().await.map_err(staffing_err)?;
     let reqs = core.staffing.requirements().await.map_err(staffing_err)?;
+    let checks = tool_checks_of(&core.catalog).await?;
     let min = Tier::parse(spec.min_tier.as_str());
     // A new hire: no overrides apply to it.
     let subject = StaffingSubject {
@@ -367,18 +425,41 @@ pub(super) async fn hire_models(
                         .replace('_', " ")
                 ));
             }
+            // Only while this check is what counts, not the lab's newer probe.
+            let tools_tested = checks
+                .get(&(e.connection_id, e.facts.key.model_id.clone()))
+                .filter(|c| e.facts.probe.and_then(|p| p.tools) == Some(c.passed))
+                .map(|c| ToolsTested {
+                    passed: c.passed,
+                    at: c.checked_at,
+                });
+            let mut tools_open =
+                e.status == ConnectionStatus::Ready && e.facts.capabilities.tools != Support::No;
             if let Eligibility::NotEligible { reasons: r } =
                 aai_staffing::eligible(&subject, &e.facts.key, Some(&e.facts), &tiers, &reqs, &[])
             {
+                tools_open &= matches!(
+                    r.as_slice(),
+                    [only] if only.code == "no_tools"
+                        || (only.code == "failed_tool_probe" && tools_tested.is_some())
+                );
                 reasons.extend(r.into_iter().map(|r| r.message));
+            } else {
+                tools_open = false;
             }
+            // Every other check passed: only the level below is left.
+            let unrated = min.is_some() && tier == Tier::Unrated;
+            let unrated_choice = reasons.is_empty() && unrated;
             match (min.and_then(Tier::rank), tier.rank()) {
                 (Some(need), Some(have)) if have >= need => {}
-                (Some(_), _) => reasons.push(format!(
-                    "this job needs a {} model or better; this one is {}",
-                    spec.min_tier.as_str(),
-                    tier.label()
-                )),
+                (Some(_), _) => {
+                    tools_open &= unrated;
+                    reasons.push(format!(
+                        "this job needs a {} model or better; this one is {}",
+                        spec.min_tier.as_str(),
+                        tier.label()
+                    ))
+                }
                 (None, _) => {}
             }
             HireModelOption {
@@ -391,6 +472,11 @@ pub(super) async fn hire_models(
                 vision: e.facts.capabilities.vision == Support::Yes,
                 local,
                 eligible: reasons.is_empty(),
+                unrated_choice,
+                can_check_tools: tools_open,
+                tools_tested,
+                check_cost: tools_open
+                    .then(|| check_cost(&e.facts.price, local, &e.facts.key.model_id)),
                 reason: (!reasons.is_empty()).then(|| reasons.join("; ")),
             }
         })

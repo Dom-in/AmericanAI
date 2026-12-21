@@ -59,16 +59,15 @@
   align-items: center;
   height: var(--titlebar-h);
 }
-/* As wide as the rail and the people column, so the tabs start where the chat starts. */
 .titlebar-brand {
   display: flex;
   align-items: center;
   gap: var(--s2);
   flex: none;
-  min-width: calc(var(--rail-w) + var(--people-now, 0px));
+  min-width: var(--rail-w);
   padding: 0 var(--s4) 0 18px;
 }
-/* Filled by the open screen (app/titleBarSlot.tsx). */
+/* As much room as the end of the bar takes, so the search stays in the middle. */
 .titlebar-slot {
   display: flex;
   align-items: center;
@@ -94,21 +93,6 @@
   display: flex;
   justify-content: center;
   flex: 0 1 360px;
-}
-/* With tabs in the bar, search is one button. */
-.titlebar-slot:not(:empty) + .titlebar-center {
-  flex: none;
-}
-.titlebar-slot:not(:empty) + .titlebar-center .palette-trigger {
-  justify-content: center;
-  width: 30px;
-  padding: 0;
-  border-color: transparent;
-  background: transparent;
-  color: var(--text-muted);
-}
-.titlebar-slot:not(:empty) + .titlebar-center .palette-trigger > :not(svg) {
-  display: none;
 }
 .palette-trigger {
   display: flex;
@@ -339,7 +323,7 @@
   z-index: var(--z-popover);
   display: flex;
   flex-direction: column;
-  width: min(720px, calc(100% - var(--rail-w) - var(--s6)));
+  width: min(920px, calc(100% - var(--rail-w) - var(--s6)));
   max-height: calc(100% - var(--titlebar-h) - var(--statusbar-h) - var(--s4));
   border: 1px solid var(--border-strong);
   border-radius: var(--r-xl);
@@ -356,7 +340,7 @@
 .more-groups {
   flex: 1;
   min-height: 0;
-  columns: 3;
+  columns: 4 200px;
   column-gap: var(--s3);
   padding: var(--s3);
   overflow-y: auto;
@@ -499,68 +483,6 @@
   .nav-row:hover .count-badge {
     margin-right: 22px;
   }
-}
-
-/* ---- Messenger layout (app/ChatFrame.tsx) ----------------------------------- */
-
-.frame {
-  display: flex;
-  height: 100%;
-  min-width: 0;
-}
-.frame-people {
-  display: flex;
-  flex-direction: column;
-  flex: none;
-  width: var(--people-live, var(--people-w));
-  min-height: 0;
-  background: var(--bg-app);
-}
-.frame-main {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
-}
-.frame-panel {
-  flex: none;
-  width: var(--panel-w);
-  min-height: 0;
-  overflow-y: auto;
-  border-left: 1px solid var(--border);
-  background: var(--bg-app);
-  animation: anim-fade var(--d-base) var(--ease-out);
-}
-/* In a narrow window the panel lies over the conversation instead of squeezing it. */
-@media (max-width: 1160px) {
-  .frame {
-    position: relative;
-  }
-  .frame-panel {
-    position: absolute;
-    inset: 0 0 0 auto;
-    z-index: var(--z-sticky);
-    box-shadow: var(--shadow-pop);
-  }
-}
-.slot-start {
-  display: flex;
-  align-items: center;
-  gap: var(--s1);
-  flex: 1;
-  min-width: 0;
-  height: 100%;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.slot-end {
-  display: flex;
-  align-items: center;
-  flex: none;
-  gap: var(--s1);
-  padding: 0 var(--s2);
 }
 
 /* ---- Status bar ----------------------------------------------------------- */

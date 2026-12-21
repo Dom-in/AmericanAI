@@ -8,3 +8,5 @@ recovery_start
 recovery_reset_layout
 recovery_restore_plan
 recovery_restore_stage
+recovery_unfinished_restore
+recovery_undo_unfinished_restore

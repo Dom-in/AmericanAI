@@ -15,6 +15,7 @@ pub use export::{ExportedBackup, destination_problem};
 pub use startup::StartupReport;
 
 use crate::AppCore;
+use crate::attachments::ATTACHMENTS_DIR_NAME;
 use aai_backup::{
     AppliedRestore, BackupConfig, BackupKind, BackupOptions, BackupRecord, BackupReport,
     BackupService, CancelFlag, CatalogEntry, Control, DataLayout, DataRoot, MIN_PASSPHRASE_CHARS,
@@ -35,14 +36,19 @@ pub const BACKUPS_DIR_NAME: &str = "backups";
 /// Company workspaces: the files employees read and write.
 pub const WORKSPACES_DIR_NAME: &str = "workspaces";
 
-/// What a backup of this installation contains: the database and the company
-/// workspaces. Build output and dependency folders inside workspaces are left
+/// What a backup of this installation contains: the database, the company
+/// workspaces and the files attached to messages. Build output and dependency folders inside workspaces are left
 /// out (they can be rebuilt and are often large). Logs are not backed up.
 pub fn data_layout(data_dir: &Path) -> DataLayout {
-    DataLayout::new(data_dir.join(DB_FILE_NAME)).with_root(
-        DataRoot::new(WORKSPACES_DIR_NAME, data_dir.join(WORKSPACES_DIR_NAME))
-            .exclude(["target", "node_modules"]),
-    )
+    DataLayout::new(data_dir.join(DB_FILE_NAME))
+        .with_root(
+            DataRoot::new(WORKSPACES_DIR_NAME, data_dir.join(WORKSPACES_DIR_NAME))
+                .exclude(["target", "node_modules"]),
+        )
+        .with_root(DataRoot::new(
+            ATTACHMENTS_DIR_NAME,
+            data_dir.join(ATTACHMENTS_DIR_NAME),
+        ))
 }
 
 /// Which folder of the data folder a backup is in.
@@ -216,6 +222,16 @@ impl AppCore {
         })
     }
 
+    /// Whether an undo of `restore_id` from the recovery window finished.
+    pub(crate) fn undone_swap_recorded(&self, restore_id: &str) -> CoreResult<bool> {
+        let config = self.backup_state()?.service.config();
+        Ok(aai_backup::undone_swap_recorded(
+            &config.layout.db_path,
+            &config.marker_key,
+            restore_id,
+        ))
+    }
+
     /// The newest lines of the backup activity log.
     pub(crate) async fn backup_log(
         &self,
@@ -225,7 +241,7 @@ impl AppCore {
     }
 
     /// The restore applied at this start, if any.
-    pub(crate) fn applied_restore(&self) -> Option<AppliedRestore> {
+    pub fn applied_restore(&self) -> Option<AppliedRestore> {
         self.backups
             .as_deref()
             .and_then(|b| b.applied.lock().unwrap_or_else(|p| p.into_inner()).clone())
@@ -391,7 +407,8 @@ impl AppCore {
             .await?;
         let pass = passphrase(passphrase_text);
         let running = b.begin("stage_restore")?;
-        Ok(b.service
+        let staged = b
+            .service
             .stage_restore(
                 confirmation_token,
                 pass.as_ref(),
@@ -400,7 +417,21 @@ impl AppCore {
                 },
                 &running.control,
             )
-            .await?)
+            .await?;
+        if let Err(e) = marker::expect_restore(self.secrets.as_ref(), &staged.restore_id) {
+            if let Err(undo) = b.service.cancel_staged_restore().await {
+                tracing::error!(error = %undo, "the staged restore could not be removed again");
+            }
+            return Err(e);
+        }
+        Ok(staged)
+    }
+
+    /// The restore applied by this process at this start, if any. A result
+    /// file in the data folder without that apply is not trusted for this.
+    pub fn restore_applied_at_this_start(&self) -> Option<AppliedRestore> {
+        let b = self.backups.as_deref()?;
+        b.startup.restore_applied.then(|| self.applied_restore())?
     }
 
     /// Drop a staged restore before it is applied. The live data was never
@@ -416,6 +447,7 @@ impl AppCore {
             )
             .await?;
         b.service.cancel_staged_restore().await?;
+        marker::clear_expected_restore(self.secrets.as_ref())?;
         Ok(())
     }
 

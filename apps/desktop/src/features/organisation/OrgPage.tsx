@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, ChevronRight, Network, UserPlus, Users } from "lucide-react";
+import { ChevronDown, ChevronRight, Network, PenLine, UserPlus, Users } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { Dialog } from "@/components/Dialog";
@@ -7,9 +7,13 @@ import { Disclosure } from "@/components/Disclosure";
 import { Avatar, CompanyGate, CompanyPicker } from "@/components/work";
 import { Button, EmptyState, ErrorState, Field, Page, Panel, Segmented, Skeleton, StatusDot } from "@/components/ui";
 import { api, type Department, type OrgView, type RoleKind } from "@/lib/api";
+import { hireApi } from "@/lib/api-jobs";
 import { queryKeys } from "@/lib/events";
 import { useOrgView } from "@/lib/queries";
 import { toast } from "@/lib/toast";
+import { hireOrg } from "@/features/hire-by-describing/logic";
+import { HireByDescribing } from "@/features/hire-by-describing/HireByDescribing";
+import { SuggestedHiresPanel } from "@/features/hire-from-profile/SuggestedHires";
 import { PeopleList } from "./PeopleList";
 import { TeamMap } from "./TeamMap";
 import { AGENT_STATUS, EMPLOYMENT, ORG_NODE_H, ORG_NODE_W, ROLE_LABEL, layoutOrgChart, orgEdgePath } from "@/lib/work";
@@ -20,6 +24,7 @@ type View = "chart" | "map" | "list";
 export function OrgPage() {
   const [view, setView] = useState<View>("list");
   const [hiring, setHiring] = useState(false);
+  const [describing, setDescribing] = useState(false);
   return (
     <Page
       wide
@@ -38,18 +43,30 @@ export function OrgPage() {
               { value: "map", label: tt("org.map") },
             ]}
           />
+          <Button icon={PenLine} onClick={() => setDescribing(true)}>
+            {tt("hireByDescribing.open")}
+          </Button>
           <Button variant="primary" icon={UserPlus} onClick={() => setHiring(true)}>
             {tt("org.hire")}
           </Button>
         </>
       }
     >
-      <CompanyGate>{(companyId) => <OrgBody companyId={companyId} view={view} hiring={hiring} onHiringChange={setHiring} />}</CompanyGate>
+      <CompanyGate>{(companyId) => <OrgBody companyId={companyId} view={view} hiring={hiring} onHiringChange={setHiring} describing={describing} onDescribingChange={setDescribing} />}</CompanyGate>
     </Page>
   );
 }
 
-function OrgBody({ companyId, view, hiring, onHiringChange }: { companyId: string; view: View; hiring: boolean; onHiringChange: (open: boolean) => void }) {
+interface OrgBodyProps {
+  companyId: string;
+  view: View;
+  hiring: boolean;
+  onHiringChange: (open: boolean) => void;
+  describing: boolean;
+  onDescribingChange: (open: boolean) => void;
+}
+
+function OrgBody({ companyId, view, hiring, onHiringChange, describing, onDescribingChange }: OrgBodyProps) {
   const [includeRetired, setIncludeRetired] = useState(false);
   const org = useOrgView(companyId, includeRetired);
 
@@ -76,9 +93,28 @@ function OrgBody({ companyId, view, hiring, onHiringChange }: { companyId: strin
           </EmptyState>
         </div>
       )}
+      {org.data && <SuggestedHires companyId={companyId} org={org.data} />}
       {org.data && org.data.employees.length > 0 && (view === "chart" ? <OrgChartView org={org.data} /> : view === "map" ? <TeamMap org={org.data} /> : <PeopleList org={org.data} includeRetired={includeRetired} onIncludeRetired={setIncludeRetired} />)}
       {hiring && org.data && <HireDialog companyId={companyId} org={org.data} onClose={() => onHiringChange(false)} />}
+      {describing && org.data && <HireByDescribing companyId={companyId} org={org.data} onClose={() => onDescribingChange(false)} />}
     </>
+  );
+}
+
+/** Colleagues the employees propose to hire, while there are any. */
+function SuggestedHires({ companyId, org }: { companyId: string; org: OrgView }) {
+  const client = useQueryClient();
+  const team = useMemo(() => hireOrg(companyId, org), [companyId, org]);
+  return (
+    <SuggestedHiresPanel
+      key={companyId}
+      hideEmpty
+      api={hireApi}
+      org={team}
+      onDecided={() => {
+        for (const queryKey of [queryKeys.org, queryKeys.companies]) void client.invalidateQueries({ queryKey });
+      }}
+    />
   );
 }
 
@@ -118,7 +154,7 @@ function OrgChartView({ org }: { org: OrgView }) {
             return (
               <div key={e.id} className="org-node" style={{ left: x, top: y, width: ORG_NODE_W, height: ORG_NODE_H }}>
                 <button type="button" className="org-node-main" onClick={() => navigate(`/employees/${e.id}`)} title={`${e.name}, ${e.title}`}>
-                  <Avatar name={e.name} />
+                  <Avatar id={e.id} name={e.name} />
                   <span className="org-node-text">
                     <strong className="truncate">{e.name}</strong>
                     <small className="truncate">{e.title}</small>

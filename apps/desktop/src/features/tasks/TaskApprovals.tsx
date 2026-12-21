@@ -57,7 +57,7 @@ export function TaskApprovals({ task, pending }: { task: Task; pending: readonly
             {rest.map((a) => (
               <li key={a.id}>
                 <span className="truncate">
-                  <span className="mono">{a.tool}</span> <span className="muted selectable">{a.summary}</span>
+                  <span className="selectable">{a.summary}</span>
                 </span>
                 <span className="row-actions">
                   <RiskMark risk={a.risk} />

@@ -9,8 +9,10 @@ import { queryKeys } from "@/lib/events";
 import { formatRelative } from "@/lib/format";
 import { useBriefing, useTasksDoneSince } from "@/lib/queries";
 import { NEED_LABEL, needsYou, startOfToday } from "@/lib/today";
+import { splitWork } from "@/lib/work";
 import { toast } from "@/lib/toast";
 import { t as tt } from "@/lib/i18n";
+import { taskTitle } from "@/lib/backendText";
 
 const OPEN_KEY = "aai.today.open";
 
@@ -83,6 +85,7 @@ function TodayBody() {
       </p>
     );
   const needs = needsYou(b);
+  const { working } = splitWork(b);
 
   return (
     <>
@@ -116,16 +119,16 @@ function TodayBody() {
 
       <section className="today-section" aria-label={tt("home.inProgress")}>
         <h3>
-          {tt("home.inProgress")} <span className="num">· {b.working.length}</span>
+          {tt("home.inProgress")} <span className="num">· {working.length}</span>
         </h3>
-        {b.working.length === 0 ? (
+        {working.length === 0 ? (
           <p className="today-empty">{tt("home.nobodyWorking")}</p>
         ) : (
           <ul className="today-list">
-            {b.working.map((r) => (
+            {working.map((r) => (
               <li key={r.id} className="today-item">
                 <Link to={`/agents/${r.id}`} className="today-link">
-                  <span className="truncate">{r.task_title ?? tt("ui.noTask")}</span>
+                  <span className="truncate">{taskTitle(r.task_title) ?? tt("ui.noTask")}</span>
                   <small className="today-run">
                     <span className="truncate">{r.employee_name}</span>
                     <AgentStatusMark status={r.status} />

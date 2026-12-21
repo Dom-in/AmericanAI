@@ -30,7 +30,16 @@ pub trait DecisionSink: Send + Sync {
 /// deliberately not part of this trait.
 #[async_trait]
 pub trait EmergencyStop: Send + Sync {
-    async fn engage(&self, request: &StopRequest);
+    /// Must stop everything even when nothing can be written, and say
+    /// truthfully whether the stop was saved.
+    async fn engage(&self, request: &StopRequest) -> StopReport;
+}
+
+/// What a phone stop did. Everything is stopped in any case.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StopReport {
+    /// False: the stop holds now but may not survive a restart of the app.
+    pub saved: bool,
 }
 
 /// Mirrors link events into the app's audit trail.

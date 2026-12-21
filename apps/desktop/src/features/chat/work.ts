@@ -21,7 +21,7 @@ const VERBS: readonly (readonly [RegExp, string])[] = [
   [/^(web_fetch|http_|browser)/, "web"],
   [/^git/, "git"],
   [/^(task_|employee_assign)/, "task"],
-  [/^message_/, "message"],
+  [/^(message_|owner_ask)/, "message"],
   [/^memory_/, "memory"],
   [/^(record_progress|plan_|report_)/, "note"],
 ];
@@ -133,9 +133,6 @@ export function questionState(m: ChatMessage, messages: readonly ChatMessage[]):
   if (data.addressed_to && data.addressed_to.type !== "owner") return null;
   return { blocking: data.blocking === true, answered: messages.some((x) => x.seq > m.seq && x.author.type === "owner") };
 }
-
-/** Whether a question still waits for the owner, so their next message is the answer. */
-export const awaitsAnswer = (messages: readonly ChatMessage[]): boolean => messages.some((m) => questionState(m, messages)?.answered === false);
 
 /** The task a message is about, when it names one. */
 export function taskOf(m: ChatMessage): string | null {

@@ -26,6 +26,7 @@ mod org;
 mod pause;
 mod plan_gate;
 mod project_notes;
+mod questions;
 mod run_context;
 mod skill_tools;
 mod tools;
@@ -47,7 +48,9 @@ pub use bridge_work::{
     Offload, OffloadState, REMOTE_TASK_KIND, REMOTE_WORK_EMPLOYEE, RemoteEmployee,
     RemoteTaskExecutor, RemoteTaskPayload, RemoteWork, RemoteWorkConfig,
 };
-pub use budget_models::{BUDGET_BLOCKED, BUDGET_CHECK_FAILED, BudgetedModels, CHECK_RETRY};
+pub use budget_models::{
+    BUDGET_BLOCKED, BUDGET_CHECK_FAILED, BudgetedModels, CALL_LIMITED, CHECK_RETRY, CallLimit,
+};
 pub use company_git::{CompanyGit, WORKTREES_DIR};
 pub use dispatch::{
     Dispatcher, EmployeeDirectory, RunPreparer, WorkOutcome, WorkerProfile, objective,
@@ -89,6 +92,11 @@ pub use plan_gate::{
 pub use project_notes::{
     ProjectNotesPreparer, ProjectNotesStore, RunCheckout, RunCheckouts, RunProjectNotes,
     TaskWorktrees, strip_project_notes, with_project_notes,
+};
+pub use questions::{
+    AnswerOutcome, AskOwnerTool, EmployeeQuestion, MAX_ANSWER_CHARS, NewQuestion, OWNER_ASK,
+    QUESTION_PREFIX, QuestionAnswer, QuestionChoice, QuestionStatus, QuestionStore, QuestionTools,
+    answer_text, hold_id,
 };
 pub use run_context::{RunContextSource, RunGrantContext};
 pub use skill_tools::{

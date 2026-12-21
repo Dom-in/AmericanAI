@@ -7,7 +7,7 @@
 
 use super::{ToolRegistry, Vetted};
 use crate::context::ToolContext;
-use crate::descriptor::ToolDescriptor;
+use crate::descriptor::{ExecEnvironment, ToolDescriptor};
 use crate::error::ToolError;
 use crate::grants::{GrantAction, GrantAnswer, GrantCall, GrantRefusal};
 use aai_core::{ApprovalDecision, RiskLevel};
@@ -22,6 +22,8 @@ pub(super) enum GrantStep {
     /// No grant applies: the approval policy decides. Carries the grant
     /// check's reason, shown on the approval card.
     Policy { note: Option<String> },
+    /// Hold for a person whatever the approval policy allows.
+    Hold { note: String },
 }
 
 /// The question for the grant check, built from the vetted call and the
@@ -39,6 +41,7 @@ pub(super) fn grant_call(
         run: ctx.run_id,
         tool: descriptor.id.clone(),
         action: GrantAction::for_tool(descriptor),
+        goes_online: descriptor.environment == ExecEnvironment::Network,
         risk,
         arguments: args.clone(),
         working_folder: ctx.workspace.root().to_string_lossy().into_owned(),
@@ -79,6 +82,7 @@ impl ToolRegistry {
             }
             Ok(GrantAnswer::Allowed { grant_id }) => GrantStep::Run { grant_id },
             Ok(GrantAnswer::NeedsHuman { reason }) => GrantStep::Policy { note: Some(reason) },
+            Ok(GrantAnswer::MustAsk { reason }) => GrantStep::Hold { note: reason },
             Ok(GrantAnswer::Refused { kind, reason }) => {
                 GrantStep::Refuse(ToolError::PolicyDenied(refusal_text(kind, &reason)))
             }

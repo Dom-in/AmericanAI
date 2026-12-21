@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui";
 import { announce } from "@/lib/announce";
-import type { LocalProbe, ProviderDescriptor } from "@/lib/api";
+import type { Company, LocalProbe, ProviderDescriptor } from "@/lib/api";
 import type { SimpleStarted } from "@/lib/api-simple-start";
 import { focusProgrammatically } from "@/lib/focusReturn";
 import { t } from "@/lib/i18n";
@@ -28,6 +28,10 @@ export interface FirstRunProps {
   models: readonly StartOption[];
   probes: readonly LocalProbe[];
   looking: boolean;
+  /** Companies there are already, for what "Start" changes in one of them. */
+  companies?: readonly Pick<Company, "name" | "policy">[];
+  /** They could not be loaded: tries again. */
+  onCompanies?: () => void;
   catalog: readonly ProviderDescriptor[];
   /** Reads the connected models and local servers again. */
   onRefresh: () => Promise<unknown>;
@@ -107,7 +111,7 @@ export function FirstRun(props: FirstRunProps) {
   const start = (m: StartOption) =>
     void run(
       "start",
-      () => begin(backend, { company_id: null, company_name: company.trim(), employee_name: name.trim(), employee_title: title.trim(), goal: progress.goal.trim(), ai: m.ai }),
+      () => begin(backend, { company_id: null, company_name: company.trim(), employee_name: name.trim(), employee_title: title.trim(), goal: progress.goal.trim(), ai: m.ai }, m.asks_plan ? m.account_id : null),
       (made) => {
         clearProgress();
         props.onStarted(made, { name: name.trim(), title: title.trim(), goal: progress.goal.trim(), demo: m.cost === "test_only" });
@@ -172,6 +176,8 @@ export function FirstRun(props: FirstRunProps) {
           model={model}
           models={models}
           busy={busy === "start"}
+          companies={props.companies}
+          onCompanies={props.onCompanies}
           onChange={update}
           onModel={(m) => update({ pick: { accountId: m.account_id, modelId: m.model_id } })}
           onStart={() => start(model)}

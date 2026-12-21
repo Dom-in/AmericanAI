@@ -115,6 +115,13 @@ employee_review_stats
 lesson_delete
 company_handbook
 company_handbook_save
+outcome_jobs
+outcome_job_create
+outcome_job_start
+outcome_job_pause
+outcome_job_resume
+outcome_job_stop
+outcome_job_limits
 employee_memory
 employee_memory_update
 employee_memory_delete
@@ -131,11 +138,19 @@ task_merge_check
 merge_waits
 project_merge_rule
 project_merge_rule_set
+attachment_add
+attachment_remove
+attachment_open
+conversation_attachments
+attachments_check
 learning_set_enabled
 automation_templates
 automations_list
 automation_create
 automation_create_hook
+schedule_phrase_read
+scheduled_task_preview
+automation_create_scheduled_task
 automation_set_enabled
 automation_delete
 automation_run_now
@@ -154,6 +169,10 @@ mcp_servers
 mcp_server_add
 mcp_approve_launch
 mcp_refresh_tools
+mcp_sign_in_plan
+mcp_sign_in
+mcp_sign_in_cancel
+mcp_sign_out
 mcp_set_tool
 mcp_update_server
 mcp_server_remove
@@ -167,6 +186,12 @@ mcp_set_tool_approval
 skill_review
 skill_versions
 skill_version_restore
+skill_tests
+skill_testers
+skill_test_save
+skill_test_delete
+skill_test_start
+skill_test_judge
 skill_stage
 skill_marketplace
 skill_suggested_sources
@@ -177,6 +202,10 @@ skill_source_refresh
 skill_market_add
 skill_market_remove_builtin
 skill_essentials_add
+skill_add_to
+skill_remove_from
+skill_placements
+skill_official_remove
 skill_approve
 skill_reject
 skill_uninstall
@@ -315,6 +344,8 @@ job_profile_clone
 job_profile_update
 job_profile_delete
 job_known_tools
+job_draft
+job_check_tools
 job_hire_models
 job_hire_preview
 job_hire_confirm
@@ -325,11 +356,19 @@ agent_add_to_company
 agent_remove_from_company
 company_hiring_options
 agent_model_fit
+employee_template_preview
+employee_template_save
 analysis_authorisation_record
 analysis_authorisation_revoke
 analysis_authorisation_get
 # git
 git_accounts_list
+github_connect
+github_access
+github_saved_access
+github_repositories
+github_disconnect
+github_open_page
 git_connect_repository
 # repo sync
 repo_sync_list
@@ -408,6 +447,8 @@ plan_first_get
 plan_first_set
 task_plan_first
 task_plan_edit
+thinking_get
+thinking_set
 # pauses
 org_pause
 org_resume
@@ -432,6 +473,15 @@ automation_cost_limit_set
 github_watches_list
 github_watch_create
 automation_run_options_set
+automation_ask_set
+# updates to Discord channels
+update_posts_list
+update_post_create
+update_post_update
+update_post_set_enabled
+update_post_remove
+update_post_test
+update_post_repository_private
 # skill proposals
 skill_proposals_list
 skill_proposal_get
@@ -453,6 +503,9 @@ assistant_review_company
 assistant_staff_proposals
 assistant_accept_staff_proposal
 assistant_reject_staff_proposal
+# suggested work
+suggested_work
+suggested_work_set
 # checkup
 checkup_run
 checkup_apply_fix
@@ -466,13 +519,18 @@ undo_changes
 undo_restore_run
 undo_restore_file
 undo_set_kept
+file_library_list
+file_library_preview
 # rewind a run to step N
 run_rewind_preview
 run_rewind
 run_rewinds
-# owner notes to a running employee
 context_meter
 context_compact
+# employees' questions to the owner
+questions_open
+question_answer
+# owner notes to a running employee
 note_send
 run_notes
 task_notes
@@ -483,6 +541,8 @@ team_chat_post
 team_chat_mark_read
 team_chat_send_held
 team_chat_allow
+team_chat_edit
+team_chat_remove
 team_chat_stop
 team_chat_run
 team_chat_wakes
@@ -526,3 +586,17 @@ ownerlink_resume
 ownerlink_test
 ownerlink_disable
 ownerlink_events
+# discord_bot
+discord_bot_status
+discord_bot_setup
+discord_bot_add_person
+discord_bot_remove_person
+discord_bot_pair
+discord_bot_cancel_pairing
+discord_bot_add_channel
+discord_bot_set_details
+discord_bot_remove_channel
+discord_bot_pause
+discord_bot_resume
+discord_bot_disable
+discord_bot_events

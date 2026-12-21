@@ -295,6 +295,7 @@ impl AppCore {
             .max_concurrent_working as usize;
         let at_once = self.org.wake_rules(assignee).await?.max_concurrent_runs as usize;
         self.hold_if_paused(&task, assignee).await?;
+        self.admit_outcome(&task, assignee).await?;
         self.hold_if_review_backlog(&task).await?;
         self.apply_scripted_mock().await;
         // Predicted before the gate (it may index the workspace); decided
@@ -443,7 +444,7 @@ impl AppCore {
     /// Returns whether a worker now drives it, and why not when it does not.
     ///
     /// Boxed: it starts a worker, whose worker may call it again.
-    fn continue_if_decided<'a>(
+    pub(crate) fn continue_if_decided<'a>(
         &'a self,
         run: &'a Run,
     ) -> std::pin::Pin<Box<dyn std::future::Future<Output = (bool, Option<String>)> + Send + 'a>>
@@ -705,6 +706,7 @@ impl AppCore {
         let mut report = RecoveryReport::default();
         // Leases of runs that were working when the application stopped.
         self.clear_stale_leases().await?;
+        self.ext_withdraw_stale_questions().await?;
         for company in self.org.list_companies().await? {
             report.readiness_changes += self.tasks.refresh_readiness(company.id).await?.len();
         }

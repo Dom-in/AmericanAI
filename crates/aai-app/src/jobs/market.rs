@@ -23,12 +23,13 @@ use super::jobs_err;
 use crate::AppCore;
 use crate::change_audit::ChangeRecord;
 use crate::extensions::skills::AssignScope;
+use aai_bundle::OriginDef;
 use aai_core::id::{CompanyId, EmployeeId};
 use aai_core::{CoreError, CoreResult};
 use aai_jobs::{
     AgentMeta, HiringOptionRow as OptionRow, HiringOptions, HiringOrigin, JobProfile, JobSpec,
-    JobsError, PACKAGE_SOURCE_PREFIX, PackageAgent, PackageSource, WithheldTool, builtin_meta,
-    builtin_profile, builtin_profiles, parse_package_agent, withhold_for_package,
+    JobsError, PACKAGE_SOURCE_PREFIX, PackageAgent, PackageSource, UNKNOWN_PACKAGE, WithheldTool,
+    builtin_meta, builtin_profile, builtin_profiles, parse_package_agent, withhold_for_package,
 };
 use aai_security::{Action, Actor, Resource};
 use aai_skills::{
@@ -119,16 +120,18 @@ fn package_source(profile: &JobProfile) -> CoreResult<Option<PackageSource>> {
 }
 
 /// Anyone signed in to the app with `company` in scope may read its options.
-fn viewing_human(actor: &Actor, company: CompanyId) -> CoreResult<()> {
-    let human = actor
-        .human()
-        .ok_or_else(|| CoreError::PermissionDenied("sign in to see hiring options".into()))?;
-    if !human.scope().contains(company) {
-        return Err(CoreError::PermissionDenied(
-            "this company is outside your access".into(),
-        ));
+impl AppCore {
+    /// A signed-in person who may view `company`. A refusal by role or
+    /// company scope is audited and names neither.
+    async fn viewing_human(&self, actor: &Actor, company: CompanyId) -> CoreResult<()> {
+        actor
+            .human()
+            .ok_or_else(|| CoreError::PermissionDenied("sign in to see hiring options".into()))?;
+        self.security
+            .require(actor, Action::CompanyView, &Resource::Company(company))
+            .await?;
+        Ok(())
     }
-    Ok(())
 }
 
 fn package_key(package_id: &str, path: &str) -> String {
@@ -192,6 +195,13 @@ impl aai_workforce::EmployeePackages for HiredPackages {
         else {
             return Ok(BTreeMap::new());
         };
+        if id == UNKNOWN_PACKAGE {
+            // Named like this in the message of a refused request.
+            return Ok(BTreeMap::from([(
+                "unknown (the employee was imported without it)".to_string(),
+                Vec::new(),
+            )]));
+        }
         let hosts = match self.skills.package(&id).await {
             Ok(p) if p.enabled => match p.active_version {
                 Some(v) => {
@@ -208,6 +218,50 @@ impl aai_workforce::EmployeePackages for HiredPackages {
             Err(e) => return Err(e.into()),
         };
         Ok(BTreeMap::from([(id, hosts)]))
+    }
+}
+
+/// A company setup file carries each employee's package along.
+#[async_trait::async_trait]
+impl aai_bundle::EmployeeOrigins for HiredPackages {
+    async fn origin_of(&self, employee: EmployeeId) -> CoreResult<Option<OriginDef>> {
+        let source = self.hires.employee_source(employee).await;
+        Ok(match source.map_err(jobs_err)? {
+            None => Some(OriginDef::NoPackage),
+            Some(s) if s.package_id == UNKNOWN_PACKAGE => None,
+            Some(s) => Some(OriginDef::Package {
+                package_id: s.package_id,
+                version: s.version,
+                content_path: s.path,
+                content_hash: s.content_hash,
+            }),
+        })
+    }
+
+    async fn record_origin(
+        &self,
+        employee: EmployeeId,
+        origin: Option<&OriginDef>,
+    ) -> CoreResult<()> {
+        match origin {
+            Some(OriginDef::NoPackage) => Ok(()),
+            Some(OriginDef::Package {
+                package_id,
+                version,
+                content_path,
+                content_hash,
+            }) => {
+                let source = PackageSource {
+                    package_id: package_id.clone(),
+                    version: version.clone(),
+                    path: content_path.clone(),
+                    content_hash: content_hash.clone(),
+                };
+                self.hires.record_employee_source(employee, &source).await
+            }
+            None => self.hires.record_unknown_source(employee).await,
+        }
+        .map_err(jobs_err)
     }
 }
 
@@ -698,7 +752,7 @@ impl AppCore {
         actor: &Actor,
         company: CompanyId,
     ) -> CoreResult<Vec<HiringOption>> {
-        viewing_human(actor, company)?;
+        self.viewing_human(actor, company).await?;
         let mut out = Vec::new();
         for row in self
             .hiring_options()
@@ -745,7 +799,7 @@ impl AppCore {
         key: &str,
         company: CompanyId,
     ) -> CoreResult<Vec<HireModelOption>> {
-        viewing_human(actor, company)?;
+        self.viewing_human(actor, company).await?;
         let spec = if let Some(p) = builtin_profile(key) {
             p.spec
         } else if let Some((package_id, path)) = parse_package_key(key) {
@@ -765,7 +819,8 @@ impl AppCore {
 
     /// After a hire: switch on the hiring option's recommended skills for the
     /// new employee. A package agent's skills come from its own package
-    /// first, then from the built-in skills. Returns what was switched on
+    /// first, then from the built-in skills, then from official skills the
+    /// owner has downloaded. Returns what was switched on
     /// and what was not (with why); a skill that cannot be switched on does
     /// not undo the hire.
     pub(super) async fn assign_recommended_skills(
@@ -791,6 +846,9 @@ impl AppCore {
                 packages.push(package_id.clone());
             }
             packages.push(BUILTIN_PACKAGE_ID.to_string());
+            if self.official_skill_installed(name).await? {
+                packages.push(aai_skills::official_package_id(name));
+            }
             let mut last_err = None;
             let mut done = false;
             for package_id in packages {

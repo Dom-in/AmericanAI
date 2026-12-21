@@ -17,8 +17,11 @@ import { useAgentRuns, useEmergencyStop, useRun } from "@/lib/queries";
 import { toast } from "@/lib/toast";
 import { AGENT_STATUS, handoverReasonText, runFinished } from "@/lib/work";
 import { t } from "@/lib/i18n";
+import { ContextMeter } from "@/features/context-meter/ContextMeter";
+import { RunStatus } from "@/features/run-status/RunStatus";
 import { ProjectNotesPanel } from "@/features/project-notes/ProjectNotesPanel";
 import "./runs.css";
+import { taskTitle } from "@/lib/backendText";
 
 export function AgentsPage() {
   const client = useQueryClient();
@@ -155,7 +158,7 @@ export function RunPage() {
   const d = run.data;
   return (
     <Page
-      title={d ? t("runs.runTitle", { employee: d.run.employee_name, task: d.run.task_title ?? t("runs.runFallback") }) : t("runs.run")}
+      title={d ? t("runs.runTitle", { employee: d.run.employee_name, task: taskTitle(d.run.task_title) ?? t("runs.runFallback") }) : t("runs.run")}
       description={d ? t("runs.started", { time: formatDateTime(d.run.created_at) }) : undefined}
       wide
       actions={
@@ -218,6 +221,7 @@ function RunBody({ detail }: { detail: RunDetail }) {
     <>
       <RunHeader detail={detail} />
       <RunTranscript detail={detail} />
+      <RunStatus runId={r.id} showWorking={false} showFinished={false} />
 
       <div className="profile-grid">
         <Panel title={t("runs.objective")}>
@@ -225,6 +229,8 @@ function RunBody({ detail }: { detail: RunDetail }) {
         </Panel>
         <Panel title={runFinished(r.status) ? t("runs.result") : t("runs.resultSoFar")}>{detail.result ? <p className="prose selectable">{detail.result}</p> : <p className="muted">{t("runs.nothingHandedIn")}</p>}</Panel>
       </div>
+
+      <ContextMeter target={{ run: r.id }} />
 
       <Panel title={t("runs.ownNotes")}>
         {n.completed.length + n.decisions.length + n.findings.length + n.files_modified.length + n.blockers.length + n.pending.length === 0 && !n.next_action ? (

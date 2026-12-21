@@ -53,6 +53,8 @@ import { mergeDraft } from "@/app/paletteUsage";
 import { t } from "@/lib/i18n";
 import { AssistantInbox } from "./AssistantInbox";
 import "./assistant.css";
+import { backendLine, taskTitle } from "@/lib/backendText";
+import { BackendReason } from "@/components/BackendReason";
 
 /**
  * Under the "work" prefix on purpose: every task, run and company event
@@ -182,8 +184,8 @@ function AssistantSidebar({ status, delegations }: { status: ReturnType<typeof a
                 const target = delegationTarget({ ...d, state: look.state });
                 return (
                   <li key={d.id} className="conv-row">
-                    <Link to={target.to} className="conv-item" title={`${d.title}: ${d.status_detail || look.label}`}>
-                      <span className="truncate conv-title">{d.title}</span>
+                    <Link to={target.to} className="conv-item" title={`${taskTitle(d.title)}: ${backendLine(d.status_detail) || look.label}`}>
+                      <span className="truncate conv-title">{taskTitle(d.title)}</span>
                       <span className="conv-meta truncate">
                         <Status tone={look.tone}>
                           {look.label} · {d.company_name}
@@ -213,7 +215,7 @@ function AssistantSidebar({ status, delegations }: { status: ReturnType<typeof a
                   void navigate("/companies");
                 }}
               >
-                <Avatar name={c.name} size="sm" square />
+                <Avatar id={c.id} name={c.name} size="sm" square />
                 <span className="assistant-conv-text">
                   <span className="truncate conv-title">{c.name}</span>
                   <span className="conv-meta truncate">
@@ -480,15 +482,15 @@ function DelegationCard({ delegation: d }: { delegation: DelegationView }) {
   return (
     <div className={cx("assistant-card", `assistant-card-${look.tone}`)}>
       <div className="assistant-card-head">
-        <Avatar name={d.company_name} size="sm" square />
+        <Avatar id={d.company_id} name={d.company_name} size="sm" square />
         <span className="assistant-card-company truncate">
           {rich(t("assistant.sentTo"), { company: <strong>{d.company_name}</strong> })}
           <span className="faint"> · {DELEGATION_KIND_LABEL[d.kind] ?? d.kind}</span>
         </span>
         <Status tone={look.tone}>{look.label}</Status>
       </div>
-      <div className="assistant-card-title">{d.title}</div>
-      {d.status_detail && <div className="assistant-card-detail faint">{d.status_detail}</div>}
+      <div className="assistant-card-title">{taskTitle(d.title)}</div>
+      {d.status_detail && <div className="assistant-card-detail faint"><BackendReason text={d.status_detail} /></div>}
       <div className="assistant-card-foot">
         <span className="faint">{d.closed_at ? t("assistant.closed", { time: formatRelative(d.closed_at) }) : t("assistant.updated", { time: formatRelative(d.updated_at) })}</span>
         <Link to={target.to} className="assistant-link">
@@ -515,7 +517,7 @@ function ProposalCard({ proposal }: { proposal: Proposal }) {
       <ul className="assistant-proposal-list">
         {proposal.actions.map((a, i) => (
           <li key={i} className="assistant-card-head">
-            <Avatar name={a.company_name} size="sm" square />
+            <Avatar id={a.company} name={a.company_name} size="sm" square />
             <span className="assistant-card-company">
               <span className="assistant-card-title">{a.title}</span>
               <span className="faint">

@@ -10,6 +10,7 @@ import { TOOL_APPROVAL, TRUST, nextStep } from "@/lib/extensions";
 import { formatRelative } from "@/lib/format";
 import { toast } from "@/lib/toast";
 import { plural, useT } from "@/lib/i18n";
+import { McpSignIn } from "../mcp-sign-in/McpSignIn";
 import "./extensions.css";
 
 /** One server: where it stands for employees, what is left to do, and its tools. */
@@ -72,6 +73,11 @@ export function McpServerPanel({ view, onApprove }: { view: McpServerView; onApp
             </select>{" "}
             <span className="muted">{TRUST[s.trust].help}</span>
           </dd>
+          <dt>{t("extensions.online")}</dt>
+          <dd>
+            <Switch label={t("extensions.thisPcOnly")} checked={s.this_pc_only} disabled={act.isPending} onChange={(on) => act.mutate({ run: () => extensionsApi.mcpUpdate(s.id, null, null, on), done: t(on ? "extensions.thisPcOnlySet" : "extensions.thisPcOnlyCleared", { name: s.name }), failed: t("extensions.serverNotChanged") })} />{" "}
+            <span className="muted">{t("extensions.thisPcOnlyHelp")}</span>
+          </dd>
           {view.launch.required && (
             <>
               <dt>{t("extensions.launch")}</dt>
@@ -105,6 +111,7 @@ export function McpServerPanel({ view, onApprove }: { view: McpServerView; onApp
             </>
           )}
         </dl>
+        <McpSignIn serverId={s.id} serverName={s.name} signIn={view.sign_in} canSignIn={view.can_sign_in} onChanged={refresh} />
         <div className="server-actions">
           <Button size="sm" icon={RefreshCw} busy={act.isPending} disabled={view.launch.required && !view.launch.approved} onClick={() => act.mutate({ run: () => extensionsApi.mcpRefreshTools(s.id), done: t("extensions.toolListRead"), failed: t("extensions.unreachable") })}>
             {t("extensions.connectRead")}

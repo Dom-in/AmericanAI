@@ -144,6 +144,7 @@ export default {
   noOpen: "Nichts mehr zu tun",
   noOpenBody: "Alle Aufgaben sind erledigt oder abgebrochen.",
   showAll: "Alle Aufgaben anzeigen",
+  showChatAnswers: "Chat-Antworten zeigen ({n})",
   dueOverdue: "Überfällig · {date}",
   dueSoon: "Bald fällig · {date}",
   dueOn: "Fällig {date}",

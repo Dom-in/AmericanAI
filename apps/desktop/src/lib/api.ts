@@ -416,6 +416,10 @@ export interface TurnRequest {
   text: string | null;
   account_id: AccountId;
   model_id: string;
+  /** Ids of stored files that go with the new message (`api-attachments.ts`). */
+  attachments?: string[];
+  /** The owner was shown that files already in the chat go to this account for the first time. */
+  older_files_ok?: boolean;
 }
 
 export type CancelReason = "user" | "emergency_stop";
@@ -482,6 +486,7 @@ export const EVENT_KINDS = [
   "settings_changed",
   "emergency_stop",
   "emergency_resume",
+  "device_stop_incomplete",
   "agent_started",
   "agent_resumed",
   "agent_status_changed",
@@ -1353,6 +1358,8 @@ export interface RunSummary {
   /** A worker in this process is driving the run right now. */
   executing: boolean;
   stop_requested: boolean;
+  /** The question to the owner the run waits for, if it asked one (`api-questions`). */
+  question_id?: string | null;
 }
 
 export interface TaskBrief {
@@ -1476,6 +1483,14 @@ export interface RunDetail {
   project_notes: RunProjectNotes | null;
   /** Tokens, time and cost per step, as recorded (aai-app/src/run_trace.rs). */
   trace: RunTrace;
+  /** Steps whose answer stopped at its output limit (aai-runtime RunState.cut_offs). */
+  cut_offs: CutOff[];
+}
+
+/** A step whose answer was cut off at its output limit. `output_tokens`: as the provider reported, `null` if it did not. */
+export interface CutOff {
+  step: number;
+  output_tokens: number | null;
 }
 
 /** One model request a run step made, as the gateway recorded it. `null`: the provider did not report it. */
@@ -1506,6 +1521,19 @@ export interface CliLaunchUsage {
   duration_ms: number;
   /** About this at the vendor's API list price; never what was billed. `null` without a model, tokens or price. */
   api_list_price_usd: number | null;
+  /** Claude Code's own estimate (`total_cost_usd`); never what was billed. `null` when it gave none, and for other CLIs. */
+  cli_estimate_usd: number | null;
+  /** Tokens per model; empty when the CLI did not report them so. */
+  models: CliModelTokens[];
+}
+
+/** `aai_extagent::ModelTokens`. */
+export interface CliModelTokens {
+  model: string;
+  input_tokens: number | null;
+  output_tokens: number | null;
+  cache_read_tokens: number | null;
+  cache_write_tokens: number | null;
 }
 
 export interface RunTrace {
@@ -1580,6 +1608,8 @@ export interface Preferences {
 
 export interface EmergencyStopState {
   engaged: boolean;
+  /** False: the stop holds now but could not be saved yet, so a restart may lose it. The app keeps trying. */
+  saved: boolean;
   /** Chat turns generating right now. */
   active_turns: number;
 }

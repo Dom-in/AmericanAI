@@ -111,6 +111,10 @@ pub enum HttpAuth {
     None,
     /// `Authorization: Bearer <secret>`.
     Bearer { token: SecretRef },
+    /// The owner signed in with the browser; the tokens are looked up by
+    /// server id (see [`crate::oauth`]).
+    #[serde(rename = "oauth")]
+    OAuth,
 }
 
 /// A remote server reached over Streamable HTTP.
@@ -289,6 +293,10 @@ pub struct McpServer {
     pub trust: TrustLevel,
     /// Policy given to tools when they are first discovered (they still start disabled).
     pub tool_defaults: ToolPolicyDefaults,
+    /// The owner says this server works on this PC only and never goes online.
+    /// Off by default: without it every tool of the server counts as going online.
+    #[serde(default)]
+    pub this_pc_only: bool,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
     pub last_connected_at: Option<DateTime<Utc>>,
@@ -336,6 +344,7 @@ pub struct McpServerPatch {
     pub scope: Option<AccessScope>,
     pub trust: Option<TrustLevel>,
     pub tool_defaults: Option<ToolPolicyDefaults>,
+    pub this_pc_only: Option<bool>,
 }
 
 const MAX_NAME: usize = 100;

@@ -9,7 +9,7 @@ import { rich } from "@/components/RichText";
 import { useT } from "@/lib/i18n";
 
 /**
- * MCP servers and skills the company allows, or (with an employee) the
+ * The agent apps on this PC, MCP servers and skills the company allows, or (with an employee) the
  * employee holds. Both are needed: a grant the company does not allow gives
  * the employee nothing.
  */
@@ -17,12 +17,13 @@ export function ExtensionGrantsPanel({ companyId, employeeId, name }: { companyI
   const t = useT();
   const client = useQueryClient();
   const grants = useExtensionGrants(companyId, employeeId ?? null);
+  const labelOf = (g: ExtensionGrant) => (g.kind === "agent_apps" ? t("extensions.agentApps") : g.label);
   const set = useMutation({
     mutationFn: ({ g, on }: { g: ExtensionGrant; on: boolean }) => extensionsApi.setGrant(companyId, employeeId ?? null, g.tool, on),
     onSuccess: (_r, { g, on }) => {
       void client.invalidateQueries({ queryKey: queryKeys.extensions });
       void client.invalidateQueries({ queryKey: queryKeys.org });
-      toast("success", on ? t("extensions.grantedToast", { label: g.label, name }) : t("extensions.withdrawnToast", { label: g.label, name }));
+      toast("success", on ? t("extensions.grantedToast", { label: labelOf(g), name }) : t("extensions.withdrawnToast", { label: labelOf(g), name }), !on && g.kind === "agent_apps" ? t("extensions.withdrawnApps") : undefined);
     },
     onError: (err) => toast("error", t("extensions.grantFailed"), err.message),
   });
@@ -61,14 +62,14 @@ export function ExtensionGrantsPanel({ companyId, employeeId, name }: { companyI
             return (
               <li key={g.tool}>
                 <span>
-                  {g.label} <Badge>{g.kind === "mcp" ? "MCP" : t("extensions.skillBadge")}</Badge>
+                  {labelOf(g)} {g.kind !== "agent_apps" && <Badge>{g.kind === "mcp" ? "MCP" : t("extensions.skillBadge")}</Badge>}
                   {!g.known && <Badge tone="warn">{t("extensions.noLongerInstalled")}</Badge>}
                   <br />
-                  <span className="mono faint">{g.tool}</span>
+                  {g.kind === "agent_apps" ? <span className="faint">{t("extensions.agentAppsHint")}</span> : <span className="mono faint">{g.tool}</span>}
                   {employeeId && on && !g.company_allows && <span className="tone-warn"> · {t("extensions.companyDisallows")}</span>}
                   {blocked && <span className="faint"> · {t("extensions.allowCompanyFirst")}</span>}
                 </span>
-                <Switch label={t("extensions.switchFor", { label: g.label, name })} compact checked={on} disabled={set.isPending || blocked || (!g.known && !on)} onChange={(v) => set.mutate({ g, on: v })} />
+                <Switch label={t("extensions.switchFor", { label: labelOf(g), name })} compact checked={on} disabled={set.isPending || blocked || (!g.known && !on)} onChange={(v) => set.mutate({ g, on: v })} />
               </li>
             );
           })}

@@ -1,7 +1,6 @@
 export default {
   use: "Använd ditt {account}-konto",
-  how: "Du loggar in på {vendor}s webbplats, via {vendor}s app {app}.",
-  password: "AmericanAI ser aldrig ditt lösenord.",
+  how: "Du loggar in på {vendor}s webbplats. AmericanAI ser aldrig ditt lösenord.",
   notInstalled: "{vendor}s app {app} finns inte på den här datorn än. Den behövs för att använda ditt konto här.",
   getApp: "Öppna nedladdningssidan",
   checkAgain: "Kontrollera igen",
@@ -26,7 +25,7 @@ export default {
   planNote: "Används via {app}, inom din plans gränser.",
   accountNote: "Används via {app}, inom ditt kontos gränser.",
   keyNote: "{app} är inställd med en API-nyckel: betalas per användning, inte från en plan.",
-  otherNote: "{app} är inställd med en annan leverantör, som tar betalt för användningen.",
+  otherNote: "{app} är inställd med en annan AI-tjänst, som tar betalt för användningen.",
   endsAt: "Logga in igen senast {date}.",
   signOut: "Logga ut",
   signOutTitle: "Logga ut från {app}?",
@@ -36,6 +35,8 @@ export default {
   cancelFailed: "Det gick inte att avbryta inloggningen i {app}",
   defaultNew: "Nya medarbetare använder den",
   defaultHint: "De medarbetare du redan har påverkas inte.",
+  employeesNote: "Dina medarbetare använder inte det här kontot än.",
+  employeesChoose: "Välj vem som får använda det",
   defaultFailed: "Det gick inte att ändra vad nya medarbetare använder",
   apiTitle: "Använd en API-nyckel från {vendor} i stället",
   apiNote: "Betalas per användning till {vendor}, separat från alla planer.",
@@ -44,4 +45,6 @@ export default {
   terms: "{vendor}s villkor",
   pageFailed: "Det gick inte att öppna sidan",
   loadFailed: "Det gick inte att kontrollera {app}",
+  through: "Går via {vendor}s app {app} på den här datorn.",
+  continue: "Fortsätt med {account}",
 };

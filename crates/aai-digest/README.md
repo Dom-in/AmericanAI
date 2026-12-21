@@ -28,6 +28,7 @@ selects the owner's comms inbox; every other source is already the owner's.
 | Kind | Source | Listed while |
 |------|--------|--------------|
 | `tool_approval` | `tool_approvals` | status `pending` |
+| `question` | `employee_questions` | status `open`, and its run and task have not ended |
 | `plan_decision` | `planner_sessions` | status `awaiting_approval` or `needs_answers` |
 | `assistant_proposal` | `assistant_proposals` | status `open` |
 | `inbox_message` | `comms_inbox` for `owner` | `handled_at` is NULL |
@@ -41,7 +42,7 @@ selects the owner's comms inbox; every other source is already the owner's.
 Not covered: re-planning proposals (`planner_replans` has no index that
 serves a status filter, and this crate adds no migration), recruitment
 proposals (not stored in a table), and runs `waiting_for_approval` (their
-held call is already listed as a `tool_approval`).
+held call or question is already listed as a `tool_approval` or `question`).
 
 Each item has `kind`, `urgency`, `severity` (0-3), `company` and `employee`
 (id, and name when the record still exists), `title`, an optional recorded
@@ -50,8 +51,8 @@ one exists).
 
 **Urgency rule** (also on `Urgency`):
 
-1. `decide`: held tool calls, plans awaiting approval or answers, inbox
-   approval requests, review requests and escalations.
+1. `decide`: held tool calls, employees' questions, plans awaiting approval
+   or answers, inbox approval requests, review requests and escalations.
 2. `review`: finished work waiting for review.
 3. `broken`: failed, blocked, starved or stalled runs; failed or blocked
    tasks; critical notifications.
@@ -63,13 +64,13 @@ by id. Severity per kind is tabled in `src/attention.rs`.
 
 ### Badges
 
-"Waiting on you" counts decisions only: pending tool calls, reviews, plan
-decisions, unhandled owner inbox messages, open assistant proposals.
+"Waiting on you" counts decisions only: pending tool calls, open questions,
+reviews, plan decisions, unhandled owner inbox messages, open assistant proposals.
 Failures are attention items, not badge counts. Each source is counted over
 a subquery limited to `BadgeOptions::cap` (1000) rows; a source that reaches
 it sets `Count::capped`, and the UI shows "1000+".
 
-Per employee: approvals by `employee_id`, reviews by assignee, inbox
+Per employee: approvals and questions by `employee_id`, reviews by assignee, inbox
 messages by their author.
 
 ### Today

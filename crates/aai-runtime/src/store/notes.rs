@@ -67,6 +67,18 @@ pub struct OwnerNote {
     pub delivered_at: Option<DateTime<Utc>>,
 }
 
+fn check_note_body(body: &str) -> Result<(), RuntimeError> {
+    if body.is_empty() {
+        return Err(RuntimeError::InvalidNote("the note is empty".into()));
+    }
+    if body.chars().count() > MAX_NOTE_CHARS {
+        return Err(RuntimeError::InvalidNote(format!(
+            "the note is longer than {MAX_NOTE_CHARS} characters"
+        )));
+    }
+    Ok(())
+}
+
 /// The columns `note_from` reads, as a literal so queries stay `&'static str`.
 macro_rules! note_cols {
     () => {
@@ -79,61 +91,21 @@ impl RunStore {
     /// Store a note as queued. Refused when it is empty, too long, or names
     /// neither a task nor a run.
     pub async fn add_note(&self, n: &NewNote) -> Result<OwnerNote, RuntimeError> {
-        let body = n.body.trim();
-        if body.is_empty() {
-            return Err(RuntimeError::InvalidNote("the note is empty".into()));
-        }
-        if body.chars().count() > MAX_NOTE_CHARS {
-            return Err(RuntimeError::InvalidNote(format!(
-                "the note is longer than {MAX_NOTE_CHARS} characters"
-            )));
-        }
-        if n.task_id.is_none() && n.run_id.is_none() {
-            return Err(RuntimeError::InvalidNote(
-                "a note needs a task or a run".into(),
-            ));
-        }
-        let note = OwnerNote {
-            id: aai_core::id::EventId::new().to_string(),
-            task_id: n.task_id,
-            run_id: n.run_id,
-            body: body.to_string(),
-            sent_by: n.sent_by.clone(),
-            sender: n.sender.clone(),
-            channel: n.channel,
-            sent_at: aai_core::now(),
-            status: NoteStatus::Queued,
-            delivered_run_id: None,
-            delivered_step: None,
-            delivered_seq: None,
-            delivered_at: None,
-        };
-        sqlx::query(
-            "INSERT INTO owner_notes (id, task_id, run_id, body, sent_by, sender, channel, sent_at, status)
-             VALUES (?,?,?,?,?,?,?,?,'queued')",
-        )
-        .bind(&note.id)
-        .bind(note.task_id.map(|t| t.to_string()))
-        .bind(note.run_id.map(|r| r.to_string()))
-        .bind(&note.body)
-        .bind(&note.sent_by)
-        .bind(&note.sender)
-        .bind(enum_str(&note.channel)?)
-        .bind(ts(note.sent_at))
-        .execute(&self.pool)
-        .await?;
-        Ok(note)
+        let mut conn = self.pool.acquire().await?;
+        add_note_in(&mut conn, n).await
     }
 
-    /// Take back a note no run has read. `false` when one has (or it does
-    /// not exist): it then stays as it is.
-    pub async fn withdraw_note(&self, id: &str) -> Result<bool, RuntimeError> {
-        let gone = sqlx::query("DELETE FROM owner_notes WHERE id=? AND status='queued'")
+    /// Change a note no run has read; it keeps its place. `false` when one has.
+    pub async fn rewrite_note(&self, id: &str, body: &str) -> Result<bool, RuntimeError> {
+        let body = body.trim();
+        check_note_body(body)?;
+        let changed = sqlx::query("UPDATE owner_notes SET body=? WHERE id=? AND status='queued'")
+            .bind(body)
             .bind(id)
             .execute(&self.pool)
             .await?
             .rows_affected();
-        Ok(gone > 0)
+        Ok(changed > 0)
     }
 
     /// Queued notes that `run` may take, oldest first: those for its task,
@@ -155,10 +127,11 @@ impl RunStore {
 
     /// In one transaction: mark `note` delivered to `run` at `step` and
     /// append `message` to the run's transcript. `None` when the note was no
-    /// longer queued (another run took it); nothing is appended then.
+    /// longer queued as it was read (another run took it, or it was changed
+    /// or taken back meanwhile); nothing is appended then.
     pub(crate) async fn deliver_note(
         &self,
-        note: &str,
+        note: &OwnerNote,
         run: RunId,
         step: u32,
         message: &Message,
@@ -167,12 +140,13 @@ impl RunStore {
         let at = ts(aai_core::now());
         let taken = sqlx::query(
             "UPDATE owner_notes SET status='delivered', delivered_run_id=?, delivered_step=?, delivered_at=?
-             WHERE id=? AND status='queued'",
+             WHERE id=? AND status='queued' AND body=?",
         )
         .bind(run.to_string())
         .bind(i64::from(step))
         .bind(&at)
-        .bind(note)
+        .bind(&note.id)
+        .bind(&note.body)
         .execute(&mut *tx)
         .await?
         .rows_affected();
@@ -190,7 +164,7 @@ impl RunStore {
         .await?;
         sqlx::query("UPDATE owner_notes SET delivered_seq=? WHERE id=?")
             .bind(seq)
-            .bind(note)
+            .bind(&note.id)
             .execute(&mut *tx)
             .await?;
         tx.commit().await?;
@@ -276,4 +250,49 @@ fn note_from(r: &sqlx::sqlite::SqliteRow) -> Result<OwnerNote, RuntimeError> {
         delivered_seq: r.get("delivered_seq"),
         delivered_at: opt("delivered_at").map(|s| parse_ts(&s)).transpose()?,
     })
+}
+
+/// [`RunStore::add_note`] on a connection the caller holds, so the note can
+/// be written in the same transaction as what goes with it.
+pub async fn add_note_in(
+    conn: &mut sqlx::SqliteConnection,
+    n: &NewNote,
+) -> Result<OwnerNote, RuntimeError> {
+    let body = n.body.trim();
+    check_note_body(body)?;
+    if n.task_id.is_none() && n.run_id.is_none() {
+        return Err(RuntimeError::InvalidNote(
+            "a note needs a task or a run".into(),
+        ));
+    }
+    let note = OwnerNote {
+        id: aai_core::id::EventId::new().to_string(),
+        task_id: n.task_id,
+        run_id: n.run_id,
+        body: body.to_string(),
+        sent_by: n.sent_by.clone(),
+        sender: n.sender.clone(),
+        channel: n.channel,
+        sent_at: aai_core::now(),
+        status: NoteStatus::Queued,
+        delivered_run_id: None,
+        delivered_step: None,
+        delivered_seq: None,
+        delivered_at: None,
+    };
+    sqlx::query(
+        "INSERT INTO owner_notes (id, task_id, run_id, body, sent_by, sender, channel, sent_at, status)
+         VALUES (?,?,?,?,?,?,?,?,'queued')",
+    )
+    .bind(&note.id)
+    .bind(note.task_id.map(|t| t.to_string()))
+    .bind(note.run_id.map(|r| r.to_string()))
+    .bind(&note.body)
+    .bind(&note.sent_by)
+    .bind(&note.sender)
+    .bind(enum_str(&note.channel)?)
+    .bind(ts(note.sent_at))
+    .execute(&mut *conn)
+    .await?;
+    Ok(note)
 }

@@ -26,6 +26,7 @@ use crate::error::{McpError, McpResult};
 use crate::import::{ImportOptions, ImportedSecret, RequiredSecret, parse_mcp_config};
 use crate::model_view::TokenSettings;
 use crate::namespace::{slugify, unique_slug};
+use crate::oauth::SignIns;
 use crate::protocol::types::ToolLimits;
 use crate::result::ResultLimits;
 use crate::secrets::SecretLookup;
@@ -37,8 +38,8 @@ use connections::Slot;
 use parking_lot::Mutex;
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
-use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 use uuid::Uuid;
 
@@ -119,6 +120,8 @@ pub(crate) struct Inner {
     pub(crate) config: McpConfig,
     pub(crate) slots: Mutex<HashMap<McpServerId, Arc<Slot>>>,
     pub(crate) reaper_started: AtomicBool,
+    /// Set by [`McpManager::with_token_store`].
+    pub(crate) sign_ins: OnceLock<Arc<SignIns>>,
 }
 
 /// Cloneable handle to the MCP subsystem.
@@ -137,6 +140,7 @@ impl McpManager {
                 config,
                 slots: Mutex::new(HashMap::new()),
                 reaper_started: AtomicBool::new(false),
+                sign_ins: OnceLock::new(),
             }),
         }
     }
@@ -168,6 +172,7 @@ impl McpManager {
             scope: new.scope,
             trust: new.trust,
             tool_defaults: new.tool_defaults,
+            this_pc_only: false,
             created_at: now,
             updated_at: now,
             last_connected_at: None,
@@ -216,6 +221,9 @@ impl McpManager {
         if let Some(defaults) = patch.tool_defaults {
             server.tool_defaults = defaults;
         }
+        if let Some(this_pc_only) = patch.this_pc_only {
+            server.this_pc_only = this_pc_only;
+        }
         validate(&server.name, &server.transport)?;
         server.updated_at = aai_core::now();
         self.inner.store.update_server(&server).await?;
@@ -231,14 +239,20 @@ impl McpManager {
                 id,
                 "server_updated",
                 format!("MCP server {} updated", server.name),
-                json!({"transport_changed": transport_changed, "enabled": server.enabled}),
+                json!({
+                    "transport_changed": transport_changed,
+                    "enabled": server.enabled,
+                    "this_pc_only": server.this_pc_only,
+                }),
             )
             .await;
         Ok(server)
     }
 
+    /// Remove a server, signing out of it first.
     pub async fn remove_server(&self, id: McpServerId) -> McpResult<()> {
         let server = self.get_server(id).await?;
+        self.sign_out(id).await?;
         self.disconnect(id).await?;
         self.inner.store.delete_server(id).await?;
         self.inner.slots.lock().remove(&id);
@@ -380,35 +394,46 @@ impl McpManager {
 
 impl Inner {
     /// Write a log entry and publish it on the event bus.
-    ///
-    /// `aai_core::EventKind` has no MCP variants, so events are published as
-    /// `SettingsChanged` with `payload.source == "mcp"` and the specific kind
-    /// in `payload.event`. A failure to persist the entry is logged, not
-    /// propagated: the action it describes has already happened.
     pub(crate) async fn record(
         &self,
         server: McpServerId,
         kind: &str,
         summary: String,
-        mut detail: Value,
+        detail: Value,
     ) {
-        let entry = McpLogEntry {
-            id: Uuid::now_v7(),
-            server_id: server,
-            kind: kind.to_string(),
-            summary: summary.clone(),
-            detail: detail.clone(),
-            at: aai_core::now(),
-        };
-        if let Err(error) = self.store.insert_log(&entry).await {
-            tracing::error!(%error, kind, "failed to persist an MCP log entry");
-        }
-        if let Value::Object(map) = &mut detail {
-            map.insert("source".into(), json!("mcp"));
-            map.insert("event".into(), json!(kind));
-            map.insert("server_id".into(), json!(server));
-        }
-        self.bus
-            .publish(Event::new(EventKind::SettingsChanged, summary, detail));
+        record_event(&self.store, &self.bus, server, kind, summary, detail).await;
     }
+}
+
+/// Write a log entry and publish it on the event bus.
+///
+/// `aai_core::EventKind` has no MCP variants, so events are published as
+/// `SettingsChanged` with `payload.source == "mcp"` and the specific kind
+/// in `payload.event`. A failure to persist the entry is logged, not
+/// propagated: the action it describes has already happened.
+pub(crate) async fn record_event(
+    store: &McpStore,
+    bus: &EventBus,
+    server: McpServerId,
+    kind: &str,
+    summary: String,
+    mut detail: Value,
+) {
+    let entry = McpLogEntry {
+        id: Uuid::now_v7(),
+        server_id: server,
+        kind: kind.to_string(),
+        summary: summary.clone(),
+        detail: detail.clone(),
+        at: aai_core::now(),
+    };
+    if let Err(error) = store.insert_log(&entry).await {
+        tracing::error!(%error, kind, "failed to persist an MCP log entry");
+    }
+    if let Value::Object(map) = &mut detail {
+        map.insert("source".into(), json!("mcp"));
+        map.insert("event".into(), json!(kind));
+        map.insert("server_id".into(), json!(server));
+    }
+    bus.publish(Event::new(EventKind::SettingsChanged, summary, detail));
 }

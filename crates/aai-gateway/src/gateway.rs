@@ -23,11 +23,12 @@ use std::time::Instant;
 mod build;
 mod chatgpt;
 mod connection;
+mod effort;
 mod models;
 mod probe;
 mod requests;
 
-pub use chatgpt::BACKGROUND_USE_NOT_ALLOWED;
+pub use chatgpt::{BACKGROUND_USE_NOT_ALLOWED, PLAN_IS_THE_OWNERS};
 pub use connection::{
     ConnectionTestOptions, ConnectionTestPlan, ConnectionTestReport, PAID_TEST_NEEDS_CONSENT,
     TestBilling,

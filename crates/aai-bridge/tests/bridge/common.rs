@@ -79,6 +79,10 @@ pub async fn next_event<E: Clone, T>(
     }
 }
 
+/// Limits of [`TestHub`]: for a peer to read, and to confirm a stop.
+pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(5);
+pub const HALT_TIMEOUT: Duration = Duration::from_secs(5);
+
 pub struct TestHub {
     pub hub: BridgeHub,
     pub db: Db,
@@ -152,7 +156,8 @@ async fn build_hub(
             heartbeat_interval: Duration::from_secs(10),
             heartbeat_timeout: Duration::from_secs(30),
             handshake_timeout: Duration::from_secs(2),
-            request_timeout: Duration::from_secs(5),
+            request_timeout: REQUEST_TIMEOUT,
+            halt_timeout: HALT_TIMEOUT,
             ..HubConfig::default()
         })
         .event_bus(bus.clone())

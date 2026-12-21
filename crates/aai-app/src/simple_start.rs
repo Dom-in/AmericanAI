@@ -50,6 +50,8 @@ pub enum StartCost {
     Local,
     /// The provider lists this model at no charge. Its limits still apply.
     ListedFree,
+    /// Paid by the owner's own plan with the provider, whose limits apply.
+    Plan,
     /// The provider charges for use, or does not say what it charges.
     Metered,
     /// The built-in test provider: not a real AI.
@@ -148,6 +150,7 @@ fn cost_of(m: &AvailableModel) -> StartCost {
         _ if m.facts.key.provider == MOCK => StartCost::TestOnly,
         Price::Local => StartCost::Local,
         Price::FreeTier => StartCost::ListedFree,
+        Price::Subscription => StartCost::Plan,
         _ => StartCost::Metered,
     }
 }
@@ -535,5 +538,23 @@ mod tests {
         );
         assert_eq!(listed_created(&json!({ "created_at": "soon" })), None);
         assert_eq!(listed_created(&json!({})), None);
+    }
+
+    #[test]
+    fn a_plan_is_paid_by_the_plan_and_an_unknown_price_counts_as_metered() {
+        let priced = |price| AvailableModel {
+            account_id: AccountId::new(),
+            account_name: "a".into(),
+            provider_name: "a".into(),
+            facts: aai_staffing::ModelFacts {
+                price,
+                ..aai_staffing::ModelFacts::bare(aai_staffing::ModelKey {
+                    provider: "chat_gpt_plan".into(),
+                    model_id: "gpt-a".into(),
+                })
+            },
+        };
+        assert_eq!(cost_of(&priced(Price::Subscription)), StartCost::Plan);
+        assert_eq!(cost_of(&priced(Price::Unknown)), StartCost::Metered);
     }
 }

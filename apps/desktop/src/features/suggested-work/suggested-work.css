@@ -1,0 +1,64 @@
+/* Suggested work: the company section and the suggestion card. Tokens only (pnpm lint:tokens). */
+
+.suggested-work,
+.suggested-work-list {
+  display: grid;
+  gap: var(--s3);
+}
+.suggested-work p,
+.suggestion p,
+.suggestion h4 {
+  margin: 0;
+}
+.suggested-work-cost {
+  font-size: var(--t-12);
+}
+.suggested-work-limit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+}
+.suggested-work-limit .select {
+  width: auto;
+}
+.suggested-work-detail {
+  overflow-wrap: anywhere;
+}
+.suggestion {
+  display: grid;
+  gap: var(--s1h);
+  max-width: 640px;
+  padding: var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--bg-surface);
+}
+.suggestion-company {
+  font-size: var(--t-13);
+  font-weight: var(--w-medium);
+  overflow-wrap: anywhere;
+}
+.suggestion-who {
+  font-size: var(--t-12);
+}
+.suggestion-title {
+  font-size: var(--t-14);
+  font-weight: var(--w-medium);
+  overflow-wrap: anywhere;
+}
+.suggestion-text {
+  font-size: var(--t-13);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.suggestion-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+}
+.suggestion-expires {
+  margin-left: auto;
+  font-size: var(--t-12);
+}

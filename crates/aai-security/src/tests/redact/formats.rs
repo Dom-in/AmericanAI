@@ -146,6 +146,14 @@ fn known_credential_formats_are_found_and_removed() {
             ),
         ),
         (
+            "discord_webhook_token",
+            format!(
+                "https://discord.com/api/webhooks/{}/{}",
+                sample("", DIGITS, 18, 58),
+                sample("", &url_safe, 68, 59)
+            ),
+        ),
+        (
             "jwt",
             format!(
                 "{}.{}.{}",
@@ -163,9 +171,13 @@ fn known_credential_formats_are_found_and_removed() {
             format!("({secret})"),
         ] {
             let findings = find_secrets(&text);
+            // The named pattern, not a low-confidence piece next to it: since a
+            // secret next to another finding is hidden too, the rest of a
+            // webhook address can also be found as high entropy.
             let hit = findings.iter().find(|f| {
-                text[f.start..f.end].contains(secret.as_str())
-                    || secret.contains(&text[f.start..f.end])
+                f.confidence == Confidence::High
+                    && (text[f.start..f.end].contains(secret.as_str())
+                        || secret.contains(&text[f.start..f.end]))
             });
             let hit = hit.unwrap_or_else(|| panic!("{kind} not found in {text:?}"));
             assert_eq!(hit.kind, *kind, "{text:?}");
@@ -321,4 +333,39 @@ fn values_named_like_secrets_are_removed_from_text() {
     ] {
         assert_eq!(redact(text), text, "must not be touched");
     }
+}
+
+#[test]
+fn a_secret_next_to_another_finding_is_still_hidden() {
+    // Put together here so that no scanner takes the test for a leaked key.
+    let random = ["aB3xK9mQ", "7zR2vT5w", "Y8pL4nD6", "sF1hJ0gC"].concat();
+    let anthropic = format!("sk-ant-{}", "api03-Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8Qr9St0Uv");
+
+    // An empty token takes the next name as its value; the password follows.
+    for text in [
+        "config:\n  token:\n  password: hunter2".to_string(),
+        "GET https://x.test/cb?token= password: hunter2".to_string(),
+        format!("a=\"token=\" {anthropic} password=hunter2\""),
+        format!("password=\"{anthropic} hunter2\""),
+    ] {
+        let shown = redact(&text);
+        assert!(!shown.contains("hunter2"), "{shown}");
+        assert!(!shown.contains(&anthropic), "{shown}");
+    }
+
+    // A small finding inside a random token does not uncover the rest of it.
+    let shown = redact(&format!("https://x.test/{random}/pin=1"));
+    assert!(!shown.contains(&random), "{shown}");
+    assert!(shown.ends_with("pin=[redacted]"), "{shown}");
+
+    // The name of a random value stays readable.
+    assert_eq!(redact(&format!("api_key={random}")), "api_key=[redacted]");
+}
+
+#[test]
+fn many_names_in_a_row_are_scanned_quickly() {
+    let text = "pin=".repeat(50_000);
+    let started = std::time::Instant::now();
+    assert!(!redact(&text).contains("pin=pin="));
+    assert!(started.elapsed().as_secs() < 20, "{:?}", started.elapsed());
 }

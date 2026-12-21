@@ -12,6 +12,7 @@ import { useWindowedList } from "@/lib/useWindowedList";
 import { SpendChip } from "@/features/tasks/TaskCost";
 import { RunTranscript } from "./RunTranscript";
 import "./run-wall.css";
+import { taskTitle } from "@/lib/backendText";
 
 /** Files listed on a tile before "and N more". */
 const FILES_SHOWN = 3;
@@ -102,7 +103,7 @@ function Tile({ tile, selected, onCompare }: { tile: WallTile; selected: boolean
   return (
     <div className={selected ? "run-tile is-selected" : "run-tile"}>
       <div className="run-tile-head">
-        <Avatar name={r.employee_name} size="sm" />
+        <Avatar id={r.employee_id} name={r.employee_name} size="sm" />
         <div className="run-tile-who">
           <span className="run-tile-name">
             <Link to={`/employees/${r.employee_id}`} className="strong-link truncate">
@@ -112,14 +113,14 @@ function Tile({ tile, selected, onCompare }: { tile: WallTile; selected: boolean
           </span>
           {r.task_id ? (
             <Link to={`/tasks/${r.task_id}`} className="link-btn truncate">
-              {r.task_title ?? t("runWall.task")}
+              {taskTitle(r.task_title) ?? t("runWall.task")}
             </Link>
           ) : (
             <span className="muted">{t("runWall.noTask")}</span>
           )}
         </div>
         {needsYou(tile) && (
-          <Link to="/reviews" className="run-tile-needs" title={t("runWall.needsYouTitle")}>
+          <Link to={r.question_id ? "/questions" : "/reviews"} className="run-tile-needs" title={r.question_id ? t("questions.needTitle", { name: r.employee_name }) : t("runWall.needsYouTitle")}>
             <Badge tone="warn">{t("runWall.needsYou")}</Badge>
           </Link>
         )}
@@ -178,10 +179,10 @@ function ComparePane({ runId, onClose }: { runId: string; onClose: () => void })
   const run = useRun(runId);
   const d = run.data;
   return (
-    <section className="run-compare-pane" aria-label={d ? t("runWall.paneTitle", { employee: d.run.employee_name, task: d.run.task_title ?? t("runWall.noTask") }) : t("runWall.loading")}>
+    <section className="run-compare-pane" aria-label={d ? t("runWall.paneTitle", { employee: d.run.employee_name, task: taskTitle(d.run.task_title) ?? t("runWall.noTask") }) : t("runWall.loading")}>
       <div className="run-compare-head">
         <h2 className="run-compare-title truncate">
-          {d ? t("runWall.paneTitle", { employee: d.run.employee_name, task: d.run.task_title ?? t("runWall.noTask") }) : t("runWall.loading")}
+          {d ? t("runWall.paneTitle", { employee: d.run.employee_name, task: taskTitle(d.run.task_title) ?? t("runWall.noTask") }) : t("runWall.loading")}
         </h2>
         <Button size="sm" variant="ghost" icon={X} onClick={onClose} aria-label={t("runWall.closePane")}>
           {t("runWall.close")}

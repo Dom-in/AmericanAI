@@ -12,7 +12,10 @@
 //! * `{"type":"result","subtype":"success"|"error_*","is_error":bool,
 //!   "result":"...","total_cost_usd":n,"usage":{...}}`: the final result.
 
-use super::{AgentEvent, LimitNotice, Usage, brief, cut, str_field};
+use super::{
+    AgentEvent, LimitNotice, MAX_MODELS, ModelTokens, Usage, brief, cut, merge_models, model_name,
+    sane_estimate, str_field,
+};
 use serde_json::Value;
 
 /// Built-in Claude Code tools that write files, with the input field naming the file.
@@ -99,7 +102,10 @@ fn result(v: &Value) -> Vec<AgentEvent> {
 /// total over the run's results. `None` unless every model has its counts.
 /// <https://code.claude.com/docs/en/agent-sdk/cost-tracking>
 fn model_usage(v: &Value) -> Option<Usage> {
-    let models = v.get("modelUsage")?.as_object().filter(|m| !m.is_empty())?;
+    let models = v
+        .get("modelUsage")?
+        .as_object()
+        .filter(|m| !m.is_empty() && m.len() <= MAX_MODELS)?;
     let sum = |key: &str| {
         models
             .values()
@@ -109,12 +115,49 @@ fn model_usage(v: &Value) -> Option<Usage> {
     Some(Usage {
         input_tokens: Some(sum("inputTokens")?),
         output_tokens: Some(sum("outputTokens")?),
-        cost_usd: v.get("total_cost_usd").and_then(Value::as_f64),
+        cost_usd: own_estimate(v),
         cache_read_tokens: sum("cacheReadInputTokens"),
         cache_write_tokens: sum("cacheCreationInputTokens"),
         model: only_model(v),
         running_total: true,
+        cost_running_total: true,
+        cost_unknown: unpriced(v),
+        models: merge_models(
+            models
+                .iter()
+                .map(|(name, m)| {
+                    let n = |key: &str| m.get(key).and_then(Value::as_u64);
+                    ModelTokens {
+                        model: model_name(name),
+                        input_tokens: n("inputTokens"),
+                        output_tokens: n("outputTokens"),
+                        cache_read_tokens: n("cacheReadInputTokens"),
+                        cache_write_tokens: n("cacheCreationInputTokens"),
+                    }
+                })
+                .collect(),
+        ),
     })
+}
+
+/// Claude Code's own estimate of the run so far. Nothing when it gives
+/// none, when it is zeroed (as after a crash), or when Claude Code says it
+/// knew no price for one of the models: the figure would leave that out.
+fn own_estimate(v: &Value) -> Option<f64> {
+    v.get("total_cost_usd")
+        .and_then(Value::as_f64)
+        .filter(|usd| !unpriced(v) && *usd != 0.0)
+        .and_then(sane_estimate)
+}
+
+/// Claude Code says it knew no price for one of the models.
+fn unpriced(v: &Value) -> bool {
+    v.get("modelUsage")
+        .and_then(Value::as_object)
+        .is_some_and(|m| {
+            m.values()
+                .any(|u| str_field(u, "costBasis") == Some("unknown"))
+        })
 }
 
 /// Without per-model counts: `usage`, which leaves subagents out.
@@ -127,7 +170,7 @@ fn main_loop_usage(v: &Value) -> Usage {
         output_tokens: usage
             .and_then(|u| u.get("output_tokens"))
             .and_then(Value::as_u64),
-        cost_usd: v.get("total_cost_usd").and_then(Value::as_f64),
+        cost_usd: own_estimate(v),
         cache_read_tokens: usage
             .and_then(|u| u.get("cache_read_input_tokens"))
             .and_then(Value::as_u64),
@@ -136,6 +179,9 @@ fn main_loop_usage(v: &Value) -> Usage {
             .and_then(Value::as_u64),
         model: only_model(v),
         running_total: false,
+        cost_running_total: true,
+        cost_unknown: unpriced(v),
+        models: Vec::new(),
     }
 }
 
@@ -143,7 +189,7 @@ fn main_loop_usage(v: &Value) -> Usage {
 fn only_model(v: &Value) -> Option<String> {
     let models = v.get("modelUsage")?.as_object()?;
     match models.keys().collect::<Vec<_>>().as_slice() {
-        [one] => Some(cut(one)),
+        [one] => Some(model_name(one)),
         _ => None,
     }
 }
@@ -270,5 +316,115 @@ mod tests {
         .unwrap();
         assert_eq!((u.input_tokens, u.output_tokens), (Some(30), Some(3)));
         assert_eq!(u.model, None);
+    }
+
+    #[test]
+    fn the_own_estimate_is_the_last_given_one_and_never_a_partial_one() {
+        let result = |cost: Value, basis: &str| {
+            json!({
+                "type": "result", "subtype": "success", "result": "done", "total_cost_usd": cost,
+                "modelUsage": {"a": {"inputTokens": 10, "outputTokens": 1, "costBasis": "list"},
+                               "b": {"inputTokens": 20, "outputTokens": 2, "costBasis": basis,
+                                     "cacheCreationInputTokens": 4}}
+            })
+        };
+        let total = |lines: &[Value]| {
+            let events: Vec<_> = lines.iter().flat_map(parse_line).collect();
+            super::super::total_usage(&events).unwrap()
+        };
+        let u = total(&[result(json!(0.1), "list"), result(json!(0.25), "list")]);
+        assert_eq!(u.cost_usd, Some(0.25), "a running total is not added up");
+        assert_eq!(u.models.len(), 2);
+        assert_eq!(
+            (u.models[1].model.as_str(), u.models[1].cache_write_tokens),
+            ("b", Some(4))
+        );
+        assert_eq!(u.models[0].cache_write_tokens, None, "not reported");
+        for none in [
+            result(json!(0.25), "unknown"),
+            result(json!(0), "list"),
+            result(Value::Null, "list"),
+        ] {
+            assert_eq!(total(&[none]).cost_usd, None);
+        }
+        // Without per-model counts the estimate is still a running total.
+        let old = |cost: f64| {
+            json!({"type": "result", "result": "", "total_cost_usd": cost,
+                   "usage": {"input_tokens": 1, "output_tokens": 1}})
+        };
+        assert_eq!(total(&[old(0.1), old(0.3)]).cost_usd, Some(0.3));
+    }
+
+    #[test]
+    fn a_later_unknown_price_leaves_the_run_without_a_figure() {
+        let result = |cost: f64, basis: &str| {
+            json!({
+                "type": "result", "subtype": "success", "result": "done", "total_cost_usd": cost,
+                "modelUsage": {"a": {"inputTokens": 10, "outputTokens": 1, "costBasis": basis}}
+            })
+        };
+        let total = |lines: &[Value]| {
+            let events: Vec<_> = lines.iter().flat_map(parse_line).collect();
+            super::super::total_usage(&events).unwrap().cost_usd
+        };
+        assert_eq!(
+            total(&[result(0.5, "list"), result(0.9, "unknown")]),
+            None,
+            "not the earlier, lower figure"
+        );
+        // A later complete figure counts again.
+        let back = total(&[
+            result(0.5, "list"),
+            result(0.9, "unknown"),
+            result(1.2, "list"),
+        ]);
+        assert_eq!(back, Some(1.2));
+        // The same without per-model counts.
+        let old = |cost: f64, basis: &str| {
+            json!({"type": "result", "result": "", "total_cost_usd": cost,
+                   "usage": {"input_tokens": 1, "output_tokens": 1},
+                   "modelUsage": {"a": {"costBasis": basis}}})
+        };
+        assert_eq!(total(&[old(0.5, "list"), old(0.9, "unknown")]), None);
+    }
+
+    #[test]
+    fn absurd_costs_are_dropped_and_long_names_cut_and_merged() {
+        let result = |cost: f64| {
+            json!({"type": "result", "result": "", "total_cost_usd": cost,
+                   "modelUsage": {"a": {"inputTokens": 1, "outputTokens": 1, "costBasis": "list"}}})
+        };
+        let total = |lines: &[Value]| {
+            let events: Vec<_> = lines.iter().flat_map(parse_line).collect();
+            super::super::total_usage(&events).unwrap()
+        };
+        for absurd in [1e308, -1.0, super::super::MAX_RUN_ESTIMATE_USD * 2.0] {
+            assert_eq!(total(&[result(absurd)]).cost_usd, None, "{absurd}");
+        }
+        assert_eq!(total(&[result(12.5)]).cost_usd, Some(12.5));
+
+        let long = "m".repeat(super::super::MAX_MODEL_NAME);
+        let v = json!({"type": "result", "result": "", "total_cost_usd": 1.0,
+        "modelUsage": {
+            format!("{long}-one"): {"inputTokens": 10, "outputTokens": 1},
+            format!("{long}-two"): {"inputTokens": 5, "outputTokens": 2, "cacheReadInputTokens": 3},
+            "short": {"inputTokens": 1, "outputTokens": 1}
+        }});
+        let u = total(&[v]);
+        assert_eq!(u.models.len(), 2, "{:?}", u.models);
+        let merged = u.models.iter().find(|m| m.model == long).unwrap();
+        assert_eq!(
+            (
+                merged.input_tokens,
+                merged.output_tokens,
+                merged.cache_read_tokens
+            ),
+            (Some(15), Some(3), Some(3))
+        );
+        assert_eq!(
+            u.input_tokens,
+            Some(16),
+            "the run's totals keep every token"
+        );
     }
 }

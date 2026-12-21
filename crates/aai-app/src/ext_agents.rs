@@ -9,12 +9,15 @@
 //! verified human and is audited.
 
 mod gate;
+mod permission;
 mod service;
 mod sign_in;
 mod staffing;
 mod usage;
 mod work;
 
+pub(crate) use permission::{HidePermissionTool, PermissionTool, Waiting};
+pub use permission::{RunPermissions, TOOL_ID as PERMISSION_TOOL};
 pub use service::ExtAgents;
 pub use sign_in::{SignInResult, SignInRunning, VendorPage, VendorSignInView};
 pub use staffing::ExtAgentRepo;
@@ -28,12 +31,13 @@ use aai_core::id::{CompanyId, EmployeeId};
 use aai_core::{CoreError, CoreResult};
 use aai_extagent::{
     API_KEY_EXPOSURE_WARNING, ApprovalRecord, AuthMode, CUSTOM_CLI_WARNING, ConnectionStatus,
-    Detection, ExternalAgentSpec, RunOutcome, StoredSpec, Worktree, connection_status, detect,
-    open_login_window, presets,
+    Detection, ExternalAgentSpec, PERM_EXTERNAL_AGENT, RunOutcome, StoredSpec, Worktree,
+    connection_status, detect, open_login_window, presets,
 };
 use aai_security::{Action, Actor, Resource};
 use serde::Serialize;
 use serde_json::json;
+use std::sync::Arc;
 
 /// Types the command layer passes through.
 pub use aai_extagent::signin::{AccountState, Billing, SignInOptions, SignInVia};
@@ -91,6 +95,15 @@ pub struct LoginWindow {
     pub instructions: String,
 }
 
+/// Whether `new` runs exactly what `old` runs: only the name and the sign-in
+/// mode may differ.
+fn runs_the_same(old: &ExternalAgentSpec, new: &ExternalAgentSpec) -> bool {
+    let mut same = new.clone();
+    same.display_name.clone_from(&old.display_name);
+    same.auth.mode = old.auth.mode;
+    &same == old
+}
+
 fn require_human(actor: &Actor, what: &str) -> CoreResult<()> {
     if actor.human().is_none() {
         return Err(CoreError::PermissionDenied(format!(
@@ -126,11 +139,38 @@ pub struct ExtRunInput {
     pub prompt: String,
     /// The branch the PR targets, e.g. `origin/dev`.
     pub base_ref: Option<String>,
+    /// How an Agent Client Protocol agent asks the owner for permission.
+    /// `None`: it is told no every time.
+    pub permissions: Option<Arc<RunPermissions>>,
 }
 
 impl AppCore {
+    /// Stop the external work in `company` whose employee may no longer use
+    /// the agent apps: the permission was taken back, the company stopped
+    /// allowing it, or the employee was suspended or retired. Call it after
+    /// such a change is saved: work is listed before the gate reads the
+    /// permission, so work that starts in between is either seen here or
+    /// refused there. Work whose permission cannot be read is stopped too.
+    pub(crate) async fn stop_ext_work_no_longer_allowed(&self, company: CompanyId) {
+        for (employee, cancel) in self.ext_agents.running_in(company) {
+            let allowed = match self.org.effective_tools(employee).await {
+                Ok(tools) => tools.iter().any(|t| t == PERM_EXTERNAL_AGENT),
+                Err(e) => {
+                    tracing::warn!(error = %e, "could not read an employee's permissions; stopping their outside-app work");
+                    false
+                }
+            };
+            if !allowed {
+                cancel.cancel();
+            }
+        }
+    }
+
     /// A saved spec, or else the preset with that id.
-    async fn ext_agent_spec(&self, id: &str) -> CoreResult<(ExternalAgentSpec, bool, bool)> {
+    pub(crate) async fn ext_agent_spec(
+        &self,
+        id: &str,
+    ) -> CoreResult<(ExternalAgentSpec, bool, bool)> {
         if let Some(s) = self.ext_agents.store.get_spec(id).await? {
             return Ok((s.spec, true, s.enabled));
         }
@@ -206,9 +246,11 @@ impl AppCore {
         Ok(())
     }
 
-    /// Add or change an agent. The spec is validated (warnings must have been
-    /// acknowledged) before anything is recorded; a changed spec needs a new
-    /// first-use approval.
+    /// Add an agent, or rename one or change its sign-in mode. Only the owner
+    /// or an admin may (`account.manage`). What a saved agent runs cannot be
+    /// changed in place: remove it and add it again under a new id. The spec
+    /// is validated (warnings must have been acknowledged) before anything is
+    /// recorded; a changed spec needs a new first-use approval.
     pub async fn ext_agent_save(
         &self,
         actor: &Actor,
@@ -216,12 +258,24 @@ impl AppCore {
     ) -> CoreResult<StoredSpec> {
         require_human(actor, "add or change an external agent")?;
         spec.validate()?;
+        let existing = self.ext_agents.store.get_spec(&spec.id).await?;
+        let change = match &existing {
+            None => "save",
+            Some(old) if runs_the_same(&old.spec, &spec) => "save",
+            Some(_) => "save_refused_changes_the_program",
+        };
         self.ext_agent_audit(
             actor,
-            json!({ "external_agent": spec.id, "change": "save",
+            json!({ "external_agent": spec.id, "change": change,
                     "executable": spec.executable, "auth": spec.auth.mode.label() }),
         )
         .await?;
+        if change != "save" {
+            return Err(CoreError::Conflict(format!(
+                "{} is already saved and this would change what it runs; remove it and add it again under a new name",
+                spec.id
+            )));
+        }
         Ok(self.ext_agents.store.save_spec(&spec).await?)
     }
 
@@ -319,8 +373,10 @@ impl AppCore {
         Ok(self.ext_agents.store.pending_approvals().await?)
     }
 
-    /// Approve or reject a launch request. Launching an external agent is a
-    /// medium-risk action, so approving needs the medium approval right.
+    /// Approve or reject a launch request. Launching a known vendor CLI is a
+    /// medium-risk action, so approving needs the medium approval right. Any
+    /// other program (or one no longer saved) needs the critical right: the
+    /// owner or an admin.
     pub async fn ext_agent_decide(
         &self,
         actor: &Actor,
@@ -329,8 +385,14 @@ impl AppCore {
     ) -> CoreResult<ApprovalRecord> {
         require_human(actor, "decide an external agent launch")?;
         let request = self.ext_agents.store.get_approval(id).await?;
-        let action = if approve {
+        let known = match self.ext_agents.store.get_spec(&request.spec_id).await? {
+            Some(s) => aai_extagent::argcheck::is_known_vendor(&s.spec.executable),
+            None => false,
+        };
+        let action = if approve && known {
             Action::ApproveMedium
+        } else if approve {
+            Action::ApproveCritical
         } else {
             Action::ApprovalReject
         };

@@ -62,7 +62,7 @@ pub async fn checkup_apply_fix(
 /// retention previews. Reading it saves a measurement; nothing else changes.
 #[tauri::command]
 pub async fn storage_report(state: State<'_, AppState>) -> ApiResult<StorageReport> {
-    state.owner.current().await?;
+    state.signed_in().await?;
     Ok(state.core.storage_report().await?)
 }
 

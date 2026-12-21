@@ -8,6 +8,7 @@ import { describeRefs, eventRefs, formatSpan, type ActivityNames, type FeedItem 
 import type { AppEvent } from "@/lib/api";
 import { formatClock, formatDateTime, humanize } from "@/lib/format";
 import { t } from "@/lib/i18n";
+import { eventText, taskTitle } from "@/lib/backendText";
 
 /** What every row needs from the page: names, the filters in force and how to open a row or a task. */
 export interface RowContext {
@@ -84,8 +85,8 @@ export function EventRow({ event, context, inGroup }: { event: AppEvent; context
   const showTask = !inGroup && !filters.task && refs.taskId !== null;
   return (
     <Row
-      leading={person && !inGroup && tone === "neutral" ? <Avatar name={person} /> : <Mark icon={eventGroupOf(event.kind)?.icon ?? Activity} tone={tone} />}
-      title={event.summary}
+      leading={person && !inGroup && tone === "neutral" ? <Avatar id={refs.employeeId ?? undefined} name={person} /> : <Mark icon={eventGroupOf(event.kind)?.icon ?? Activity} tone={tone} />}
+      title={eventText(event)}
       at={event.at}
       open={expanded.has(event.id)}
       onToggle={hasDetail ? () => onToggle(event.id) : undefined}
@@ -98,7 +99,7 @@ export function EventRow({ event, context, inGroup }: { event: AppEvent; context
           ))}
           {showTask && (
             <button type="button" className="rec-link" title={t("activity.onlyThisTaskTitle")} onClick={() => onTask(refs.taskId!)}>
-              {names.tasks[refs.taskId!]?.title ?? t("activity.removedTask")}
+              {taskTitle(names.tasks[refs.taskId!]?.title) ?? t("activity.removedTask")}
             </button>
           )}
           {runId && <Link to={`/agents/${runId}`}>{t("activity.viewRun")}</Link>}
@@ -109,6 +110,7 @@ export function EventRow({ event, context, inGroup }: { event: AppEvent; context
         <div className="muted">
           {humanize(event.kind)} · {formatDateTime(event.at)} · <span className="mono">{event.id}</span>
         </div>
+        <div className="selectable">{event.summary}</div>
         <pre className="mono">{JSON.stringify(event.payload, null, 2)}</pre>
       </div>
     </Row>
@@ -122,8 +124,8 @@ export function TaskGroup({ item, context }: { item: Extract<FeedItem, { type: "
   const company = filters.company ? undefined : names.companies[names.tasks[item.taskId]?.company_id ?? ""];
   return (
     <Row
-      leading={who.length === 1 && item.failed === 0 ? <Avatar name={who[0]!} /> : <Mark icon={ListChecks} tone={item.failed > 0 ? "danger" : "neutral"} />}
-      title={<strong>{names.tasks[item.taskId]?.title ?? t("activity.removedTaskTitle")}</strong>}
+      leading={who.length === 1 && item.failed === 0 ? <Avatar id={item.employeeIds[0]} name={who[0]!} /> : <Mark icon={ListChecks} tone={item.failed > 0 ? "danger" : "neutral"} />}
+      title={<strong>{taskTitle(names.tasks[item.taskId]?.title) ?? t("activity.removedTaskTitle")}</strong>}
       at={item.events[0]!.at}
       open={expanded.has(key)}
       onToggle={() => onToggle(key)}

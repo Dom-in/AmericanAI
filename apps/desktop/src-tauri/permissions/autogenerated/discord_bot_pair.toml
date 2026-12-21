@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-discord-bot-pair"
+description = "Enables the discord_bot_pair command without any pre-configured scope."
+commands.allow = ["discord_bot_pair"]
+
+[[permission]]
+identifier = "deny-discord-bot-pair"
+description = "Denies the discord_bot_pair command without any pre-configured scope."
+commands.deny = ["discord_bot_pair"]

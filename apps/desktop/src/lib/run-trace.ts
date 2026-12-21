@@ -132,15 +132,25 @@ export interface CliTotals {
   output: number | null;
   /** Sum of the list-price estimates; `null` when any launch has none (a partial sum would read low). */
   apiListPrice: number | null;
+  /** Sum of Claude Code's own estimates, under the same rule. */
+  ownEstimate: number | null;
 }
+
+/** A sum that is only known while every part is, and never Infinity. */
+const addAll = (sum: number | null, part: number | null) => {
+  if (sum === null || part === null) return null;
+  const total = sum + part;
+  return Number.isFinite(total) ? total : null;
+};
 
 /** What external CLI launches reported, summed. Only reported values add. */
 export function cliTotals(launches: readonly CliLaunchUsage[]): CliTotals {
-  const t: CliTotals = { input: null, output: null, apiListPrice: launches.length > 0 ? 0 : null };
+  const t: CliTotals = { input: null, output: null, apiListPrice: launches.length > 0 ? 0 : null, ownEstimate: launches.length > 0 ? 0 : null };
   for (const l of launches) {
     t.input = add(t.input, l.input_tokens);
     t.output = add(t.output, l.output_tokens);
-    t.apiListPrice = t.apiListPrice === null || l.api_list_price_usd === null ? null : t.apiListPrice + l.api_list_price_usd;
+    t.apiListPrice = addAll(t.apiListPrice, l.api_list_price_usd);
+    t.ownEstimate = addAll(t.ownEstimate, l.cli_estimate_usd);
   }
   return t;
 }

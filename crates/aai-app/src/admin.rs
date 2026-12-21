@@ -34,7 +34,7 @@ fn normalized(policy: &CompanyPolicy) -> CompanyPolicy {
 impl AppCore {
     /// Run `apply` after every one of `checks` was authorised and recorded;
     /// record a failure of `apply` against the first check.
-    async fn audited<T, F>(
+    pub(crate) async fn audited<T, F>(
         &self,
         actor: &Actor,
         checks: &[(Action, Resource, Value)],
@@ -86,8 +86,13 @@ impl AppCore {
     {
         let company = self.org.get_employee(id).await?.company_id;
         let resource = Self::employee_resource(company, Some(id));
-        self.audited(actor, &[(action, resource, details)], apply)
-            .await
+        let changed = self
+            .audited(actor, &[(action, resource, details)], apply)
+            .await?;
+        // A suspended or retired employee may no longer use the agent apps;
+        // the gate reads that only when an app starts.
+        self.stop_ext_work_no_longer_allowed(company).await;
+        Ok(changed)
     }
 
     // ---- companies --------------------------------------------------------
@@ -123,11 +128,21 @@ impl AppCore {
         template_id: &str,
         options: TemplateOptions,
     ) -> CoreResult<InstantiatedCompany> {
-        let checks = [(
+        let mut checks = vec![(
             Action::CompanyCreate,
             Resource::App,
             json!({ "template": template_id }),
         )];
+        let default = CompanyPolicy::default();
+        if let Some(policy) = &options.policy
+            && normalized(policy) != normalized(&default)
+        {
+            checks.push((
+                Action::PolicyChange,
+                Resource::Policy,
+                json!({ "change": "company_policy", "before": default, "after": policy }),
+            ));
+        }
         self.audited(actor, &checks, async {
             Ok(self
                 .org
@@ -198,10 +213,17 @@ impl AppCore {
         }
         // The policy change first: a failure is recorded against it.
         checks.reverse();
-        self.audited(actor, &checks, async {
-            Ok(self.org.update_company(id, patch).await?)
-        })
-        .await
+        let narrows = patch.policy.is_some();
+        let company = self
+            .audited(actor, &checks, async {
+                Ok(self.org.update_company(id, patch).await?)
+            })
+            .await?;
+        if narrows {
+            // The gate reads the company's allowed tools only when an app starts.
+            self.stop_ext_work_no_longer_allowed(id).await;
+        }
+        Ok(company)
     }
 
     pub async fn admin_create_department(

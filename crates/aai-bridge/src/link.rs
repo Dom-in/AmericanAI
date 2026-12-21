@@ -18,7 +18,9 @@ use crate::error::{BridgeError, BridgeResult};
 use crate::files::{FileReceipt, IncomingFile, hash_file};
 use crate::grants::{Capability, GrantSet};
 use crate::peers::{PeerRepo, PeerStatus};
-use crate::protocol::{CloseReason, FILE_CHUNK_BYTES, Message};
+use crate::protocol::{
+    CloseReason, FILE_CHUNK_BYTES, HALT_ACK_VERSION, LeaseId, Message, RevokeReason,
+};
 use crate::transport::{FrameSink, FrameSource};
 use aai_core::id::DeviceId;
 use async_trait::async_trait;
@@ -31,7 +33,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncSeekExt};
-use tokio::sync::{mpsc, oneshot, watch};
+use tokio::sync::{Semaphore, mpsc, oneshot, watch};
 use uuid::Uuid;
 
 /// Outbound messages buffered per session before senders wait.
@@ -39,6 +41,10 @@ const OUTBOUND_QUEUE: usize = 256;
 /// Inference events buffered for a slow consumer before the call is dropped.
 const INFERENCE_BUFFER: usize = 256;
 const MAX_SERVING_INFERENCE: usize = 8;
+/// Task offers being written at once per session. Each holds room in the
+/// outbound queue while it waits for the database; together they must never
+/// fill it, or a healthy session would look like one that is not reading.
+const MAX_OFFERS_UNDER_WAY: usize = 16;
 /// After a failed write, how long the reader keeps taking what the peer had
 /// already sent. A peer that closes right after its last words (a revocation,
 /// a goodbye) must still be heard even if we were mid-send at that moment.
@@ -54,6 +60,15 @@ const MAX_LOG_BYTES: usize = 512 * 1024;
 enum Outbound {
     Message(Box<Message>),
     Close,
+}
+
+/// Room for one message in a session's outbound queue.
+pub(crate) struct SendSlot<'a>(mpsc::Permit<'a, Outbound>);
+
+impl SendSlot<'_> {
+    pub(crate) fn send(self, message: Message) {
+        self.0.send(Outbound::Message(Box::new(message)));
+    }
 }
 
 /// What a role does with the messages of one session.
@@ -76,6 +91,18 @@ struct InferenceCall {
     events: mpsc::Sender<InferenceEvent>,
 }
 
+/// What became of a [`Message::Halt`] within its time limit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum HaltAnswer {
+    Confirmed,
+    /// Sent; the peer's version has no way to confirm.
+    Sent,
+    /// Sent, no answer in time.
+    NoAnswer,
+    /// Not even sent in time: the session ended or the peer is not reading.
+    NotSent,
+}
+
 pub(crate) struct Link {
     pub(crate) peer: DeviceId,
     pub(crate) peer_name: String,
@@ -94,6 +121,11 @@ pub(crate) struct Link {
     file_waiters: Mutex<HashMap<Uuid, mpsc::UnboundedSender<FileSignal>>>,
     incoming_files: tokio::sync::Mutex<HashMap<Uuid, IncomingFile>>,
     log_waiters: Mutex<HashMap<Uuid, LogWaiter>>,
+    /// Limits offers under way, see [`MAX_OFFERS_UNDER_WAY`].
+    pub(crate) offers: Semaphore,
+    /// Halts sent and answered. The peer answers each in order.
+    halts_sent: Mutex<u64>,
+    halts_answered: watch::Sender<u64>,
 }
 
 /// Resolves one pending log request: the lines, or the peer's error text.
@@ -135,6 +167,9 @@ impl Link {
             file_waiters: Mutex::new(HashMap::new()),
             incoming_files: tokio::sync::Mutex::new(HashMap::new()),
             log_waiters: Mutex::new(HashMap::new()),
+            offers: Semaphore::new(MAX_OFFERS_UNDER_WAY),
+            halts_sent: Mutex::new(0),
+            halts_answered: watch::channel(0).0,
         });
 
         let writer_link = link.clone();
@@ -244,17 +279,21 @@ impl Link {
     /// Queue a message. Waits while the queue is full; a peer that stays
     /// unresponsive for `send_timeout` loses the session.
     pub(crate) async fn send(&self, message: Message) -> BridgeResult<()> {
+        self.reserve().await?.send(message);
+        Ok(())
+    }
+
+    /// Wait for room in the queue, like [`Self::send`], without sending yet.
+    /// Sending into the slot then never waits for the peer, so it can be done
+    /// while holding a lock the emergency stop needs.
+    pub(crate) async fn reserve(&self) -> BridgeResult<SendSlot<'_>> {
         if self.is_closed() {
             return Err(BridgeError::Closed);
         }
-        match self
-            .out
-            .send_timeout(Outbound::Message(Box::new(message)), self.send_timeout)
-            .await
-        {
-            Ok(()) => Ok(()),
-            Err(mpsc::error::SendTimeoutError::Closed(_)) => Err(BridgeError::Closed),
-            Err(mpsc::error::SendTimeoutError::Timeout(_)) => {
+        match tokio::time::timeout(self.send_timeout, self.out.reserve()).await {
+            Ok(Ok(permit)) => Ok(SendSlot(permit)),
+            Ok(Err(_)) => Err(BridgeError::Closed),
+            Err(_) => {
                 self.closed_locally.store(true, Ordering::SeqCst);
                 self.mark_closed();
                 Err(BridgeError::Timeout("peer is not reading"))
@@ -283,6 +322,73 @@ impl Link {
         }
         self.closed_locally.store(true, Ordering::SeqCst);
         self.mark_closed();
+    }
+
+    /// Send the emergency stop; returns its number on this session.
+    pub(crate) async fn send_halt(&self, reason: String) -> BridgeResult<u64> {
+        let slot = self.reserve().await?;
+        let mut sent = self.halts_sent.lock();
+        *sent += 1;
+        slot.send(Message::Halt { reason });
+        Ok(*sent)
+    }
+
+    /// Revoke leases for the emergency stop, for at most `limit`.
+    pub(crate) async fn revoke(self: Arc<Self>, leases: Vec<LeaseId>, limit: Duration) {
+        let sending = tokio::spawn(async move {
+            for lease_id in leases {
+                let reason = RevokeReason::Cancelled;
+                if let Err(e) = self.send(Message::LeaseRevoke { lease_id, reason }).await {
+                    tracing::debug!(peer = %self.peer, error = %e, "lease revocation not delivered");
+                    return;
+                }
+            }
+        });
+        // Past the limit it goes on by itself.
+        if tokio::time::timeout(limit, sending).await.is_err() {
+            tracing::debug!("a device is slow to take its lease revocations");
+        }
+    }
+
+    /// Count the peer's answer to a halt. An answer to a halt that was never
+    /// sent is not counted (returns false): sent in advance, it would make
+    /// a later halt look confirmed.
+    pub(crate) fn halt_answered(&self) -> bool {
+        let sent = *self.halts_sent.lock();
+        self.halts_answered.send_if_modified(|answered| {
+            let expected = *answered < sent;
+            if expected {
+                *answered += 1;
+            }
+            expected
+        })
+    }
+
+    /// Send the emergency stop and wait up to `limit` for the answer. When
+    /// the peer is slow to read, sending goes on after the limit.
+    pub(crate) async fn halt(self: Arc<Self>, reason: String, limit: Duration) -> HaltAnswer {
+        let deadline = tokio::time::Instant::now() + limit;
+        let link = self.clone();
+        let sending = tokio::spawn(async move { link.send_halt(reason).await });
+        let number = match tokio::time::timeout_at(deadline, sending).await {
+            Ok(Ok(Ok(number))) => number,
+            _ => return HaltAnswer::NotSent,
+        };
+        if self.version < HALT_ACK_VERSION {
+            return HaltAnswer::Sent;
+        }
+        let mut answered = self.halts_answered.subscribe();
+        let confirmed = tokio::select! {
+            biased;
+            answer = answered.wait_for(|n| *n >= number) => answer.is_ok(),
+            () = self.closed() => false,
+            () = tokio::time::sleep_until(deadline) => false,
+        };
+        if confirmed {
+            HaltAnswer::Confirmed
+        } else {
+            HaltAnswer::NoAnswer
+        }
     }
 
     /// Stop all inference on this session, in both directions: calls this
@@ -315,6 +421,15 @@ impl Link {
             cancel.cancel();
         }
         stopped
+    }
+
+    /// Cancel one request this side is serving. False if it is not running.
+    pub(crate) fn cancel_serving(&self, request_id: Uuid) -> bool {
+        let Some(cancel) = self.inference_serving.lock().remove(&request_id) else {
+            return false;
+        };
+        cancel.cancel();
+        true
     }
 
     /// Fail everything that was waiting for the peer.
@@ -562,8 +677,8 @@ impl Services {
                 payload,
             } => self.serve_inference(link, request_id, model, payload).await,
             Message::InferenceCancel { request_id } => {
-                if let Some(cancel) = link.inference_serving.lock().remove(&request_id) {
-                    cancel.cancel();
+                if !link.cancel_serving(request_id) {
+                    tracing::trace!(%request_id, "cancel for a request that already ended");
                 }
                 Ok(CommonOutcome::Handled)
             }
@@ -955,6 +1070,18 @@ impl Services {
         model: &str,
         payload: Value,
     ) -> BridgeResult<InferenceStream> {
+        let slot = link.reserve().await?;
+        Self::start_inference(link, slot, model, payload)
+    }
+
+    /// Register an inference call and send its request into `slot`. Does not
+    /// wait: the call is visible to [`Link::stop_inference`] before it is sent.
+    pub(crate) fn start_inference(
+        link: &Arc<Link>,
+        slot: SendSlot<'_>,
+        model: &str,
+        payload: Value,
+    ) -> BridgeResult<InferenceStream> {
         let request_id = Uuid::now_v7();
         let (events, rx) = mpsc::channel(INFERENCE_BUFFER);
         link.inference_calls.lock().insert(
@@ -970,13 +1097,17 @@ impl Services {
             link: link.clone(),
             finished: false,
         };
-        // On failure the stream's Drop removes the registration again.
-        link.send(Message::InferenceRequest {
+        // Checked after registering: a session that closed while the caller
+        // held the slot may already have failed its pending calls, and nobody
+        // would end this one. The stream's Drop removes the registration.
+        if link.is_closed() {
+            return Err(BridgeError::Closed);
+        }
+        slot.send(Message::InferenceRequest {
             request_id,
             model: model.to_string(),
             payload,
-        })
-        .await?;
+        });
         Ok(stream)
     }
 

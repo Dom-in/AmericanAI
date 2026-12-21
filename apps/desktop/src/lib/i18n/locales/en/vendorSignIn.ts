@@ -1,7 +1,6 @@
 export default {
   use: "Use your {account} account",
-  how: "You sign in on {vendor}'s website, through {vendor}'s {app} app.",
-  password: "AmericanAI never sees your password.",
+  how: "You sign in on {vendor}'s website. AmericanAI never sees your password.",
   notInstalled: "{vendor}'s {app} app is not on this computer yet. You need it to use your account here.",
   getApp: "Open the download page",
   checkAgain: "Check again",
@@ -26,7 +25,7 @@ export default {
   planNote: "Used through {app}, with your plan's limits.",
   accountNote: "Used through {app}, with your account's limits.",
   keyNote: "{app} is set up with an API key: billed per use, not from a plan.",
-  otherNote: "{app} is set up with another provider, which bills its use.",
+  otherNote: "{app} is set up with another AI service, which bills its use.",
   endsAt: "Sign in again by {date}.",
   signOut: "Sign out",
   signOutTitle: "Sign out of {app}?",
@@ -36,6 +35,8 @@ export default {
   cancelFailed: "Could not cancel the sign-in to {app}",
   defaultNew: "New employees use it",
   defaultHint: "Employees you already have stay as they are.",
+  employeesNote: "Your employees don't use this account yet.",
+  employeesChoose: "Choose who may use it",
   defaultFailed: "Could not change what new employees use",
   apiTitle: "Use an {vendor} API key instead",
   apiNote: "Billed per use by {vendor}, separately from any plan.",
@@ -44,4 +45,6 @@ export default {
   terms: "{vendor}'s terms",
   pageFailed: "Could not open the page",
   loadFailed: "Could not check {app}",
+  through: "Works through {vendor}'s {app} app on this PC.",
+  continue: "Continue with {account}",
 };

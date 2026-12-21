@@ -23,4 +23,5 @@ export default {
   "provenanceHint.community": "Feito por alguém que não é a empresa responsável pelo serviço. Verifique antes de usar.",
   "provenanceHint.unverified": "Listado por terceiros; ninguém verificou quem publicou.",
   "provenanceHint.builtin": "Parte do AmericanAI.",
+  detailsInEnglish: "Só o resumo curto está traduzido. Os detalhes abaixo estão em inglês.",
 };

@@ -56,11 +56,11 @@ describe("TaskPlanBody", () => {
 describe("PlanFirstForm", () => {
   it("offers inheriting except at company level, and the threshold for large tasks", () => {
     const company = renderToStaticMarkup(createElement(PlanFirstForm, { current: { mode: "large", min_effort: 5 }, canInherit: false, onSave: noop }));
-    expect(company).not.toContain("Use the wider setting");
+    expect(company).not.toContain("As usual");
     expect(company).toContain("Effort threshold");
     expect(company).toContain('value="5"');
     const task = renderToStaticMarkup(createElement(PlanFirstForm, { current: null, canInherit: true, onSave: noop }));
-    expect(task).toContain("Use the wider setting");
+    expect(task).toContain("As usual");
     expect(task).not.toContain("Effort threshold");
   });
 });

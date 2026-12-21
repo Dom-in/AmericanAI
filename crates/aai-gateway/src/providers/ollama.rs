@@ -50,6 +50,13 @@ impl OllamaProvider {
                 .and_then(|(_, v)| v.as_u64())
                 .map(|n| n as u32);
         }
+        // The thinking levels this model takes (see `crate::effort`).
+        if let Some(t) = show.get("thinking").filter(|t| t.is_object()) {
+            if !info.details.is_object() {
+                info.details = json!({});
+            }
+            info.details["thinking"] = t.clone();
+        }
     }
 
     /// Generic `/api/tags` reading, used when no profile parser applies.
@@ -160,5 +167,9 @@ mod tests {
         assert_eq!(info.capabilities.tools, Support::Yes);
         assert_eq!(info.capabilities.vision, Support::No);
         assert_eq!(info.context_window, Some(40960));
+        assert!(info.details.get("thinking").is_none());
+        let thinking = json!({"values": ["low", "high"], "default": "low"});
+        OllamaProvider::apply_show(&mut info, &json!({"thinking": thinking}));
+        assert_eq!(info.details["thinking"], thinking);
     }
 }

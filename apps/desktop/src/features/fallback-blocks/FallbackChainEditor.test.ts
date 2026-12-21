@@ -75,7 +75,7 @@ describe("ChainEditorBody", () => {
 
   it("starts empty when the employee has no chain, with the palette grouped by provider", () => {
     const html = body([], null);
-    expect(html).toContain("No fallback chain yet.");
+    expect(html).toContain("No backup models yet.");
     const order = ["Anthropic", "OpenAI", "Ollama"].map((p) => html.indexOf(`>${p}`));
     expect(order.every((i) => i >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
@@ -125,7 +125,7 @@ describe("accessibility", () => {
   it("explains the failure conditions in visible text", () => {
     const html = body(CHAIN, ELIGIBLE);
     expect(html).toContain("What the failure conditions mean");
-    expect(html).toContain("The provider asks us to slow down for a while.");
+    expect(html).toContain("The AI service asks us to slow down for a while.");
   });
 });
 

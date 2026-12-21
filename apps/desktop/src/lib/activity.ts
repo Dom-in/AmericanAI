@@ -1,6 +1,7 @@
 /** The Activity screen's model: references inside events, names, time ranges and grouping by task. */
 import type { AppEvent } from "./api";
 import { formatDate, formatRelativeDay, localizeFields, t } from "@/lib/i18n";
+import { taskTitle } from "./backendText";
 
 export interface EmployeeName {
   name: string;
@@ -178,7 +179,7 @@ export function splitByDay(items: readonly FeedItem[], now: Date = new Date()): 
 export function describeRefs(refs: EventRefs, names: ActivityNames, show: { company: boolean; employee: boolean; task: boolean }): string[] {
   const parts: string[] = [];
   if (show.employee && refs.employeeId) parts.push(names.employees[refs.employeeId]?.name ?? t("activity.removedEmployee"));
-  if (show.task && refs.taskId) parts.push(names.tasks[refs.taskId]?.title ?? t("activity.removedTask"));
+  if (show.task && refs.taskId) parts.push(taskTitle(names.tasks[refs.taskId]?.title) ?? t("activity.removedTask"));
   if (show.company && refs.companyId) parts.push(names.companies[refs.companyId] ?? t("records.activity.removedCompany"));
   return parts;
 }

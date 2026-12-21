@@ -24,4 +24,9 @@ export default {
   wallTime: "Total tid",
   apiPrice: "Till API-listpris",
   apiEstimate: "ungefär {amount} till API-listpris, inte vad du debiterades",
+  ownEstimate: "Claude Codes egen uppskattning",
+  ownEstimateValue: "ungefär {amount}, en uppskattning och ingen räkning",
+  ownEstimateNote: "Claude Code har räknat ut detta själv. Ett abonnemang debiteras inte per körning.",
+  ownEstimateShort: "ungefär {amount}, Claude Codes egen uppskattning, ingen räkning",
+  perModel: "Tokens per modell",
 };

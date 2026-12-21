@@ -182,7 +182,8 @@ const BY_KIND: Partial<Record<EventKind, QueryKeyPrefix[]>> = {
   model_request_completed: [K.usage, K.accounts, K.models],
   model_fallback: [K.usage, K.accounts],
   // MCP configuration changes are announced as settings changes.
-  settings_changed: [K.settings, K.extensions],
+  // So is an emergency stop that could not be saved at first.
+  settings_changed: [K.settings, K.extensions, K.emergencyStop],
   // Automations create tasks and notifications; their runs show on the Automations screen.
   workflow_triggered: [K.automations],
   workflow_completed: [K.automations, K.tasks, K.notifications],
@@ -193,6 +194,8 @@ const BY_KIND: Partial<Record<EventKind, QueryKeyPrefix[]>> = {
   // Stopping pauses runs in flight; releasing lets waiting ones continue.
   emergency_stop: [K.emergencyStop, K.work, K.tasks],
   emergency_resume: [K.emergencyStop, K.work, K.tasks],
+  // Arrives as a notification as well.
+  device_stop_incomplete: [K.notifications],
   // Integration kinds (INTEGRATION_PLAN.md §4). "home" is the digest and the
   // briefing (under work); "agents" is the runs screen (work); "employees" and
   // "team" are org; "reviews" are approvals.

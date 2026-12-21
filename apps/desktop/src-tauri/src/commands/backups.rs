@@ -7,17 +7,24 @@ use crate::state::AppState;
 use aai_app::{BackupEntry, BackupStatus, ExportedBackup};
 use aai_backup::{BackupRecord, BackupReport, RestorePlan, StagedRestore};
 use aai_core::CoreError;
+use aai_security::Action;
 use std::path::PathBuf;
 use tauri::State;
 
 #[tauri::command]
 pub async fn backup_status(state: State<'_, AppState>) -> ApiResult<BackupStatus> {
-    Ok(state.core.backup_status()?)
+    Ok(state
+        .app_action(Action::BackupCreate)
+        .await?
+        .backup_status()?)
 }
 
 #[tauri::command]
 pub async fn backups_list(state: State<'_, AppState>) -> ApiResult<Vec<BackupEntry>> {
-    Ok(state.core.backups_list()?)
+    Ok(state
+        .app_action(Action::BackupCreate)
+        .await?
+        .backups_list()?)
 }
 
 /// Recent attempts, including failed and cancelled ones.
@@ -26,7 +33,11 @@ pub async fn backup_history(
     state: State<'_, AppState>,
     limit: i64,
 ) -> ApiResult<Vec<BackupRecord>> {
-    Ok(state.core.backup_history(limit).await?)
+    Ok(state
+        .app_action(Action::BackupCreate)
+        .await?
+        .backup_history(limit)
+        .await?)
 }
 
 /// Back up now. `passphrase` (optional) encrypts the archive; it is used for
@@ -67,7 +78,11 @@ pub async fn restore_plan(
     path: PathBuf,
     passphrase: Option<String>,
 ) -> ApiResult<RestorePlan> {
-    Ok(state.core.restore_plan(&path, passphrase).await?)
+    Ok(state
+        .app_action(Action::BackupCreate)
+        .await?
+        .restore_plan(&path, passphrase)
+        .await?)
 }
 
 /// Restore step 2: with the plan's token, keep a safety backup and stage the restore.
@@ -107,7 +122,9 @@ pub async fn restore_discard_previous(state: State<'_, AppState>) -> ApiResult<(
 /// database opens. Refused when nothing is staged.
 #[tauri::command]
 pub async fn restore_restart(app: tauri::AppHandle, state: State<'_, AppState>) -> ApiResult<()> {
-    if !state.core.restore_pending()? {
+    // The same authority as staging the restore.
+    let core = state.app_action(Action::BackupRestore).await?;
+    if !core.restore_pending()? {
         return Err(ApiError::from(CoreError::Invalid(
             "no restore is staged; there is nothing to apply".into(),
         )));

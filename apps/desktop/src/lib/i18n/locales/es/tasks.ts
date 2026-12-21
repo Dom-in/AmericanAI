@@ -144,6 +144,7 @@ export default {
   noOpen: "No queda nada por hacer",
   noOpenBody: "Todas las tareas están terminadas o canceladas.",
   showAll: "Mostrar todas las tareas",
+  showChatAnswers: "Mostrar respuestas del chat ({n})",
   dueOverdue: "Vencida · {date}",
   dueSoon: "Vence pronto · {date}",
   dueOn: "Vence {date}",

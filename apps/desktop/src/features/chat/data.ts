@@ -4,6 +4,9 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tansta
 import { useCallback, useEffect, useRef, useState } from "react";
 import { hasBackend } from "@/lib/api";
 import { CHAT_DELTA_EVENT, chatApi, type ChatDelta, type ChatPage, type ChatReply } from "@/lib/api-chat";
+import { chatToolsApi, type ChatQuote } from "@/lib/api-chat-tools";
+import { quotes } from "@/features/chat-tools";
+import { extAgentsApi } from "@/lib/api-ext-agents";
 import { fallbackChainApi } from "@/lib/api-staffing";
 import { queryKeys } from "@/lib/events";
 import { t } from "@/lib/i18n";
@@ -52,15 +55,20 @@ export function useLiveText(employeeId: string, reply: ChatReply, fresh: boolean
 export interface Outgoing {
   key: number;
   text: string;
+  /** The passage it answers. */
+  quote: ChatQuote | null;
   error: Error | null;
 }
+
+/** Posts a message, with the passage it answers if there is one. */
+export const postMessage = (employeeId: string, text: string, quote: ChatQuote | null) => (quote ? chatToolsApi.reply(employeeId, text, quote) : chatApi.post(employeeId, text));
 
 let outgoingKey = 0;
 /** Messages on their way, shown at once. A failed one stays until it is sent again or put back. */
 export function useSendMessage(employeeId: string) {
   const client = useQueryClient();
   const [outgoing, setOutgoing] = useState<Outgoing[]>([]);
-  const post = useMutation({ mutationFn: (text: string) => chatApi.post(employeeId, text) });
+  const post = useMutation({ mutationFn: (m: { text: string; quote: ChatQuote | null }) => postMessage(employeeId, m.text, m.quote) });
   const { mutateAsync } = post;
   const open = useRef(true);
   useEffect(() => {
@@ -71,11 +79,11 @@ export function useSendMessage(employeeId: string) {
   }, []);
   const drop = useCallback((key: number) => setOutgoing((all) => all.filter((o) => o.key !== key)), []);
   const send = useCallback(
-    async (text: string) => {
+    async (text: string, quote: ChatQuote | null = null) => {
       const key = ++outgoingKey;
-      setOutgoing((all) => [...all, { key, text, error: null }]);
+      setOutgoing((all) => [...all, { key, text, quote, error: null }]);
       try {
-        await mutateAsync(text);
+        await mutateAsync({ text, quote });
         // The sent bubble is replaced by the stored message, not shown twice or missing in between.
         await client.invalidateQueries({ queryKey: queryKeys.teamChat });
         drop(key);
@@ -85,6 +93,7 @@ export function useSendMessage(employeeId: string) {
         else {
           // The owner has moved to another conversation: the text goes back to this one's message box.
           drafts.set((d) => withDraft(d, employeeId, [text, d[employeeId]].filter(Boolean).join("\n\n")));
+          if (quote && !quotes.get(employeeId)) quotes.set(employeeId, quote);
           toast("error", t("chat.notSentDraftKept"), error.message);
         }
       }
@@ -106,4 +115,18 @@ export function useFirstModel(employeeId: string): { name: string } | "automatic
   if (!first) return "automatic";
   const id = first.target.model_id;
   return { name: models.data?.find((m) => m.info.model_id === id)?.info.display_name ?? id };
+}
+
+/**
+ * The agent app this employee answers through ("Claude Code"), as chosen under AI apps on this PC.
+ * `null`: none, they answer with a model. `undefined` while it is not known.
+ */
+export function useAnswersThrough(employeeId: string): string | null | undefined {
+  const staffing = useQuery({ queryKey: [...queryKeys.extAgents, "staffing", employeeId], queryFn: () => extAgentsApi.staffing(employeeId), enabled: hasBackend() });
+  const id = staffing.data ?? null;
+  // Looks for the app on this computer, so it is asked once, only for its name.
+  const app = useQuery({ queryKey: [...queryKeys.extAgents, "name", id], queryFn: async () => (await extAgentsApi.status(id as string)).spec.display_name, enabled: id !== null, staleTime: Infinity });
+  if (staffing.isError) return null;
+  if (staffing.data === undefined) return undefined;
+  return id === null ? null : (app.data ?? (app.isError ? id : undefined));
 }

@@ -156,7 +156,7 @@ pub fn eligible(
             IneligibleReason::new(
                 "failed_tool_probe",
                 format!(
-                    "{} uses tools, and {key} failed the tool-use probe on this computer",
+                    "{} uses tools, and {key} failed the tool-use probe",
                     subject.name
                 ),
             )

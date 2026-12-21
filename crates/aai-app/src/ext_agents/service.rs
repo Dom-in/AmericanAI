@@ -2,12 +2,14 @@
 //! the per-login concurrency counts), the sign-in windows opened here, and
 //! the cancellation of external runs in flight.
 
-use super::{ExtRunInput, gate};
+use super::{ExtRunInput, Waiting, gate};
+use crate::thinking::{ThinkingScope, ThinkingStore};
+use aai_core::id::{CompanyId, EmployeeId};
 use aai_core::{CoreError, CoreResult};
 use aai_extagent::chat::{ChatOutcome, ChatRequest, TextSink};
 use aai_extagent::{
     CancellationToken, ExtAgentError, ExtAgentStore, ExtResult, ExternalAgentRunner, LaunchContext,
-    RunOutcome, RunRequest, TerminalHandle,
+    PermissionBroker, RunOutcome, RunRequest, TerminalHandle,
 };
 use aai_gateway::SecretStore;
 use aai_org::OrgService;
@@ -16,16 +18,25 @@ use std::collections::HashMap;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 
+/// One external run or chat answer in flight.
+struct InFlight {
+    company: CompanyId,
+    employee: EmployeeId,
+    cancel: CancellationToken,
+}
+
 /// The external-agent services kept for the app's lifetime.
 #[derive(Clone)]
 pub struct ExtAgents {
     pub store: ExtAgentStore,
     db: Db,
+    /// Agents waiting for the owner's answer (shared with the permission tool).
+    pub(super) waiting: Waiting,
     /// One runner: it holds the per-login concurrency counts.
     pub runner: Arc<ExternalAgentRunner>,
     terminals: Arc<Mutex<Vec<TerminalHandle>>>,
-    /// Cancellation of external runs in flight, by launch ref.
-    runs: Arc<Mutex<HashMap<String, CancellationToken>>>,
+    /// External runs in flight, by launch ref.
+    runs: Arc<Mutex<HashMap<String, InFlight>>>,
     pub(super) sign_ins: super::sign_in::SignIns,
 }
 
@@ -35,6 +46,7 @@ impl ExtAgents {
         org: OrgService,
         emergency_stop: Arc<AtomicBool>,
         secrets: Arc<dyn SecretStore>,
+        waiting: Waiting,
     ) -> Self {
         let store = ExtAgentStore::new(db.clone());
         let gate = gate::AppLaunchGate {
@@ -50,6 +62,7 @@ impl ExtAgents {
             )),
             store,
             db: db.clone(),
+            waiting,
             terminals: Arc::default(),
             runs: Arc::default(),
             sign_ins: Default::default(),
@@ -60,7 +73,7 @@ impl ExtAgents {
     pub fn stop_all(&self) {
         self.sign_ins.halt_all();
         match self.runs.lock() {
-            Ok(runs) => runs.values().for_each(CancellationToken::cancel),
+            Ok(runs) => runs.values().for_each(|r| r.cancel.cancel()),
             Err(_) => tracing::error!("external run list poisoned; runs not cancelled"),
         }
         match self.terminals.lock() {
@@ -69,6 +82,22 @@ impl ExtAgents {
                 t.clear();
             }
             Err(_) => tracing::error!("terminal list poisoned; windows not closed"),
+        }
+    }
+
+    /// The employees with external work in flight in `company`, each with
+    /// the cancellation of that work.
+    pub(crate) fn running_in(&self, company: CompanyId) -> Vec<(EmployeeId, CancellationToken)> {
+        match self.runs.lock() {
+            Ok(runs) => runs
+                .values()
+                .filter(|r| r.company == company)
+                .map(|r| (r.employee, r.cancel.clone()))
+                .collect(),
+            Err(_) => {
+                tracing::error!("external run list poisoned; runs not checked");
+                Vec::new()
+            }
         }
     }
 
@@ -98,9 +127,13 @@ impl ExtAgents {
             });
         }
         let cancel = CancellationToken::new();
-        self.track_run(&input.launch_ref, &cancel)?;
+        self.track_run(&input.launch_ref, input.company, input.employee, &cancel)?;
         let launch_ref = input.launch_ref.clone();
         let agent = input.spec_id.clone();
+        let effort = ThinkingStore::new(self.db.pool().clone())
+            .get(ThinkingScope::Employee(input.employee))
+            .await?;
+        let permissions = input.permissions;
         let outcome = self
             .runner
             .run(RunRequest {
@@ -114,10 +147,15 @@ impl ExtAgents {
                 worktree: input.worktree,
                 prompt: input.prompt,
                 model: None,
+                effort,
                 base_ref: input.base_ref,
                 cancel,
+                permissions: permissions.clone().map(|p| p as Arc<dyn PermissionBroker>),
             })
             .await;
+        if let Some(p) = &permissions {
+            p.close().await;
+        }
         self.untrack_run(&launch_ref);
         let outcome = outcome?;
         if let RunOutcome::Finished(report) = &outcome
@@ -142,7 +180,7 @@ impl ExtAgents {
         // Listed before the gate is asked: a stop engaged in between is seen
         // by one of the two.
         let run = format!("chat-{}", uuid::Uuid::now_v7());
-        self.track_run(&run, &cancel)
+        self.track_run(&run, req.company, req.employee, &cancel)
             .map_err(|e| ExtAgentError::ProcessControl(e.to_string()))?;
         let outcome = self.runner.chat(req, on_text).await;
         self.untrack_run(&run);
@@ -156,11 +194,24 @@ impl ExtAgents {
         Ok(outcome)
     }
 
-    fn track_run(&self, launch_ref: &str, cancel: &CancellationToken) -> CoreResult<()> {
+    fn track_run(
+        &self,
+        launch_ref: &str,
+        company: CompanyId,
+        employee: EmployeeId,
+        cancel: &CancellationToken,
+    ) -> CoreResult<()> {
         self.runs
             .lock()
             .map_err(|_| CoreError::Internal("external run list poisoned".into()))?
-            .insert(launch_ref.to_string(), cancel.clone());
+            .insert(
+                launch_ref.to_string(),
+                InFlight {
+                    company,
+                    employee,
+                    cancel: cancel.clone(),
+                },
+            );
         Ok(())
     }
 

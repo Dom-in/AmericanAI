@@ -44,4 +44,13 @@ export default {
   bringBackFailed: "Não foi possível recuperar o backup",
   noCopy: "Não foi possível copiar seus dados atuais antes",
   noCopyHint: "Você pode continuar sem essa cópia. Os arquivos atuais ainda são separados e mantidos neste computador.",
+  unfinishedTitle: "Uma recuperação inacabada impede a inicialização",
+  unfinishedBody: "Um backup de {date} estava sendo colocado no lugar, mas não é o que você escolheu por último. Alguém pode ter colocado um antigo de volta. Você pode desfazer, e os dados que havia antes voltam.",
+  unfinishedKept: "Nada é apagado. Os dados copiados em parte e uma nota sobre eles ficam na pasta de dados.",
+  undoUnfinished: "Desfazer",
+  undoTitle: "Desfazer a recuperação inacabada?",
+  undoBody: "Os dados de antes do início desta recuperação são colocados de volta. O registro de segurança anota isso na próxima inicialização.",
+  undoDone: "Desfeito. Seus dados anteriores voltaram. Inicie o app de novo.",
+  undoFailed: "Não foi possível desfazer a recuperação",
+  unfinishedFailed: "Esta janela não conseguiu verificar se há uma recuperação inacabada",
 };

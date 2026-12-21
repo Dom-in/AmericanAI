@@ -18,6 +18,7 @@ mod actions;
 mod approvals;
 mod connect;
 mod events;
+mod github_account;
 mod guard;
 mod pr_comments;
 mod template;
@@ -29,6 +30,7 @@ pub use actions::RepoApprovalOutcome;
 pub use approvals::{RepoApproval, RepoApprovalKind, RepoApprovalStatus};
 pub use connect::{ConnectRepositoryInput, ConnectedRepository};
 pub use events::{ci_failed_event, pr_opened_signal};
+pub use github_account::{GithubConnection, GithubPage, GithubRefusal};
 pub use template::{TemplateExtrasReport, defaults_for_repository, settings_patch};
 
 use crate::AppCore;
@@ -56,6 +58,8 @@ pub struct RepoServices {
     pub ci: Arc<CiWatcher>,
     /// Automations started by GitHub (see `automations::github`).
     pub(crate) github: crate::automations::github::GitHubWatches,
+    /// Updates posted to Discord channels (see `update_posts`).
+    pub(crate) posts: crate::update_posts::UpdatePostState,
     approvals: approvals::ApprovalStore,
 }
 
@@ -92,6 +96,7 @@ impl RepoServices {
         ));
         let clients = Arc::new(StoredAccountClients::new(pool.clone(), p.tokens));
         let github = crate::automations::github::GitHubWatches::new(pool.clone(), clients.clone());
+        let posts = crate::update_posts::UpdatePostState::new(pool.clone(), clients.clone());
         let ci = Arc::new(CiWatcher::new(
             pool.clone(),
             clients,
@@ -104,6 +109,7 @@ impl RepoServices {
             sync,
             ci,
             github,
+            posts,
             approvals,
         }
     }

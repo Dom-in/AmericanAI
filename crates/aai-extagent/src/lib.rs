@@ -11,6 +11,8 @@
 //! * [`launch`]: no shell, cleared environment, prompt in a file, stdin
 //!   closed or the prompt file, bounded output, timeout, and on Windows a Job
 //!   Object so cancel / emergency stop kills the whole process tree.
+//! * [`acp`]: agents that speak the open Agent Client Protocol; their
+//!   permission requests go to a person and are never accepted automatically.
 //! * [`parse`]: output into neutral [`AgentEvent`]s; untrusted, fenced before
 //!   any model sees it, never executed.
 //! * [`policy`]: permission, first-use owner approval, company approval
@@ -27,11 +29,18 @@
 //! boundaries are the worktree as working directory, the owner's approval to
 //! launch, the Job Object, and review of the resulting diff. See README.md.
 
+// A test-profile build changes where secrets go and what the app may find;
+// it is for debug builds only and must never reach a release.
+#[cfg(all(feature = "test-profile", not(debug_assertions)))]
+compile_error!("test-profile is for debug builds only; a release must never contain it");
+
+pub mod acp;
 pub mod argcheck;
 pub mod auth;
 pub mod chat;
 pub mod connect;
 pub mod diff;
+pub mod effort;
 pub mod env;
 pub mod error;
 mod job;
@@ -47,6 +56,7 @@ pub mod spec;
 pub mod store;
 pub mod terminal;
 
+pub use acp::{PermissionAnswer, PermissionAsk, PermissionBroker};
 pub use auth::{Allowance, ApiKeyConfig, AuthConfig, AuthMode, LoginCommand, StatusCheck};
 pub use connect::{ConnectionStatus, Detection, connection_status, detect, interpret_status};
 pub use diff::{ChangeSet, ChangedFile, REPO_CONFIG_PATHS, change_set, is_repo_config_path};
@@ -56,7 +66,8 @@ pub use launch::{
     ExitKind, LaunchOutcome, LaunchPlan, LineWatch, StdinSource, launch, launch_watched,
 };
 pub use parse::{
-    AgentEvent, LimitNotice, Usage, UsageWindow, fence_for_model, parse_output, usage_windows,
+    AgentEvent, LimitNotice, MAX_MODEL_NAME, MAX_RUN_ESTIMATE_USD, ModelTokens, Usage, UsageWindow,
+    fence_for_model, merge_models, parse_output, sane_estimate, usage_windows,
 };
 pub use paths::{PRIVATE_DIR, PromptFile, Worktree, locate_cli, resolve_executable};
 pub use policy::{

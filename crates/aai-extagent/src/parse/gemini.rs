@@ -10,7 +10,9 @@
 //! The result event carries no text, so [`synthesise_final`] turns the
 //! streamed assistant text into the final result.
 
-use super::{AgentEvent, Usage, brief, cut, str_field};
+use super::{
+    AgentEvent, MAX_MODELS, ModelTokens, Usage, brief, cut, merge_models, model_name, str_field,
+};
 use serde_json::Value;
 
 /// Gemini CLI built-in tools that write files, with the parameter naming the file.
@@ -82,7 +84,7 @@ fn usage(stats: &Value) -> Usage {
     let counted = input.unwrap_or(0).saturating_add(output.unwrap_or(0));
     let model = match stats.get("models").and_then(Value::as_object) {
         Some(m) if m.len() == 1 && n("total_tokens").is_some_and(|t| t <= counted) => {
-            m.keys().next().map(|name| cut(name))
+            m.keys().next().map(|name| model_name(name))
         }
         _ => None,
     };
@@ -91,8 +93,32 @@ fn usage(stats: &Value) -> Usage {
         output_tokens: output,
         cache_read_tokens: cached,
         model,
+        models: per_model(stats).map(merge_models).unwrap_or_default(),
         ..Usage::default()
     }
+}
+
+/// The tokens of each model, under the same rule: only when every token of
+/// every model is accounted for.
+fn per_model(stats: &Value) -> Option<Vec<ModelTokens>> {
+    stats
+        .get("models")?
+        .as_object()
+        .filter(|m| m.len() <= MAX_MODELS)?
+        .iter()
+        .map(|(name, m)| {
+            let n = |key: &str| m.get(key).and_then(Value::as_u64);
+            let (input, output) = (n("input_tokens")?, n("output_tokens")?);
+            let cached = n("cached");
+            (n("total_tokens")? <= input.saturating_add(output)).then(|| ModelTokens {
+                model: model_name(name),
+                input_tokens: Some(input.saturating_sub(cached.unwrap_or(0))),
+                output_tokens: Some(output),
+                cache_read_tokens: cached,
+                cache_write_tokens: None,
+            })
+        })
+        .collect()
 }
 
 /// Without an explicit final result, the joined assistant text becomes one.
@@ -143,5 +169,20 @@ mod tests {
         assert_eq!(usage_for(150, json!({"gemini-x": {}})).model, None);
         assert_eq!(usage_for(120, json!({"a": {}, "b": {}})).model, None);
         assert_eq!(usage(&json!({"input_tokens": 1})).model, None);
+    }
+
+    #[test]
+    fn each_model_is_kept_only_when_all_are_fully_counted() {
+        let models = |total: u64| {
+            json!({"a": {"total_tokens": 12, "input_tokens": 10, "output_tokens": 2, "cached": 4},
+                   "b": {"total_tokens": total, "input_tokens": 5, "output_tokens": 1}})
+        };
+        let u = usage_for(18, models(6));
+        assert_eq!(u.models.len(), 2);
+        assert_eq!(
+            (u.models[0].input_tokens, u.models[0].cache_read_tokens),
+            (Some(6), Some(4))
+        );
+        assert!(usage_for(18, models(9)).models.is_empty());
     }
 }

@@ -1,7 +1,7 @@
 export default {
   title: "Handbook",
   lede: "Standing instructions for every current and future employee of {company}. They go into every run as instructions from you.",
-  noPermissions: "The handbook guides how employees work. It cannot grant permissions: tools, approvals and spending limits are set on their own screens, and nothing written here changes them.",
+  noPermissions: "The handbook guides how employees work. It cannot give permissions: tools, approvals and spending limits are set on their own screens, and nothing written here changes them.",
   loadFailed: "Could not load the handbook",
   emptyTitle: "No handbook yet",
   emptyBody: "Write down what you would otherwise repeat in every job profile: house style, how to report, what to check before handing work in.",

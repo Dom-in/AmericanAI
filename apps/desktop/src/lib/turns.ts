@@ -9,6 +9,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 import { api, toAppError, type AppError, type ConversationThread, type TurnEvent } from "./api";
+import type { DraftFile } from "./attachments";
 import { queryKeys } from "./events";
 
 export interface ActiveTurn {
@@ -30,6 +31,8 @@ export interface TurnStartFailure {
   error: AppError;
   /** The text the user tried to send, so it is not lost. */
   text: string | null;
+  /** The files that were to go with it; they are still stored, unsent. */
+  files: readonly DraftFile[];
 }
 
 let turns: ReadonlyMap<string, ActiveTurn> = new Map();
@@ -126,11 +129,14 @@ export interface StartTurnInput {
   accountId: string;
   accountName: string;
   modelId: string;
+  files?: readonly DraftFile[];
+  /** The owner was shown that files already in the chat go to this account for the first time. */
+  olderFilesOk?: boolean;
 }
 
 /** Start a turn and stream it into the store. Resolves when the turn has ended. */
 export async function startTurn(client: QueryClient, input: StartTurnInput): Promise<void> {
-  const { conversationId } = input;
+  const { conversationId, files = [] } = input;
   if (turns.has(conversationId)) return;
   const requestId = crypto.randomUUID();
   const threadKey = queryKeys.conversationThread(conversationId);
@@ -156,6 +162,7 @@ export async function startTurn(client: QueryClient, input: StartTurnInput): Pro
     const current = turns.get(conversationId);
     client.setQueryData<ConversationThread>(threadKey, (thread) => applyTurnEvent(thread, event));
     if (event.type === "started") {
+      if (files.length > 0) void client.invalidateQueries({ queryKey: ["attachments", "conversation", conversationId] });
       if (current) setTurn(conversationId, { ...current, pendingUserText: null });
     } else {
       setTurn(conversationId, null);
@@ -164,16 +171,17 @@ export async function startTurn(client: QueryClient, input: StartTurnInput): Pro
 
   try {
     await api.chatSend(
-      { request_id: requestId, conversation_id: conversationId, text: input.text, account_id: input.accountId, model_id: input.modelId },
+      { request_id: requestId, conversation_id: conversationId, text: input.text, account_id: input.accountId, model_id: input.modelId, attachments: files.flatMap((f) => (f.attachment ? [f.attachment.id] : [])), older_files_ok: input.olderFilesOk ?? false },
       onEvent,
     );
   } catch (e) {
-    setStartFailure(conversationId, { conversationId, error: toAppError(e), text: input.text });
+    setStartFailure(conversationId, { conversationId, error: toAppError(e), text: input.text, files });
   } finally {
     setTurn(conversationId, null);
     // Reconcile with what was actually stored, and refresh list order and titles.
     void client.invalidateQueries({ queryKey: threadKey });
     void client.invalidateQueries({ queryKey: queryKeys.conversationList });
+    void client.invalidateQueries({ queryKey: ["attachments"], predicate: (q) => q.queryKey[1] !== "content" });
   }
 }
 

@@ -6,7 +6,7 @@
 import { call, type AccountId, type CompanyId, type EmployeeId } from "./api";
 
 /** `StartCost`: what using a model costs, as far as it is known. */
-export type StartCost = "local" | "listed_free" | "metered" | "test_only";
+export type StartCost = "local" | "listed_free" | "plan" | "metered" | "test_only";
 
 /** `StartAi`: a model of a connected account, or a vendor app on the owner's own account. */
 export type StartAi = { kind: "model"; account_id: AccountId; model_id: string } | { kind: "agent"; agent_id: string };

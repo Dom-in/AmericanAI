@@ -1,6 +1,7 @@
 /** The guided start's rules: steps, what is remembered, what is offered. Pure apart from local storage. */
 import type { LocalProbe, ProviderDescriptor } from "@/lib/api";
 import type { StartAi, StartModel } from "@/lib/api-simple-start";
+import type { ChatGptPlanAccount } from "@/lib/api-chatgpt";
 import type { VendorSignInView } from "@/lib/api-vendor-sign-in";
 import type { Chosen, Progress, Step } from "./types";
 
@@ -61,9 +62,10 @@ export function clearProgress(): void {
 }
 
 /** An AI an employee can answer with: a connected model, or the owner's own account in a vendor's app. */
-export interface StartOption extends Omit<StartModel, "cost"> {
-  cost: StartModel["cost"] | "plan";
+export interface StartOption extends StartModel {
   ai: StartAi;
+  /** The owner's ChatGPT account, whose plan employees may not use yet: "Start" asks for that. */
+  asks_plan?: boolean;
 }
 
 export const modelOption = (m: StartModel): StartOption => ({ ...m, ai: { kind: "model", account_id: m.account_id, model_id: m.model_id } });
@@ -76,6 +78,21 @@ export function accountOption(v: VendorSignInView | undefined, accountLabel: str
   if (!v?.in_use || v.running || v.account?.state !== "signed_in") return null;
   if (v.account.billing !== "plan" && v.account.billing !== "not_reported") return null;
   return { account_id: `agent:${v.agent_id}`, account_name: accountLabel, provider: v.agent_id, provider_name: v.app, model_id: v.agent_id, display_name: v.account_name, cost: "plan", ai: { kind: "agent", agent_id: v.agent_id } };
+}
+
+/** The connected models. Of the owner's ChatGPT accounts only the one in use stays. */
+export function withPlans(models: readonly StartModel[], plans: readonly ChatGptPlanAccount[]): StartOption[] {
+  return models.flatMap((m) => {
+    const plan = plans.find((p) => p.account_id === m.account_id);
+    if (!plan) return [modelOption(m)];
+    return plan.active ? [{ ...modelOption(m), asks_plan: !plan.background_use }] : [];
+  });
+}
+
+/** The ChatGPT plan as a way to connect, once it works here. */
+export function planOption(models: readonly StartOption[], plans: readonly ChatGptPlanAccount[]): StartOption | null {
+  const plan = plans.find((p) => p.active && p.state === "ready");
+  return models.find((m) => m.account_id === plan?.account_id) ?? null;
 }
 
 /** The best model of each connected account, real AIs only, in the backend's order. */

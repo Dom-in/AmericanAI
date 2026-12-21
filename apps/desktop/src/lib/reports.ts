@@ -2,10 +2,11 @@
 import type { Cell, RangePreset, ReportKind } from "./api-reports";
 import { UNKNOWN, formatDateTime, formatInt, formatUsd, humanize } from "./format";
 import { t, formatNumber, localizeTable, localizeFields } from "@/lib/i18n";
+import { columnText } from "./reportText";
 
 export const REPORT_KIND: Record<ReportKind, { label: string; description: string }> = {
   cost: { label: "Cost", description: "AI requests, tokens and cost by account and model, and spend against the monthly limits you set." },
-  performance: { label: "Performance", description: "Failures, latency and fallbacks per provider account, recovery after outages, and incidents." },
+  performance: { label: "Performance", description: "Failures, waiting times and switches to a backup for each AI account, recovery after outages, and incidents." },
   workforce: { label: "Workforce", description: "What each employee and department finished, failed, reworked and spent." },
 };
 
@@ -64,6 +65,8 @@ export function isNumericCell(cell: Cell): boolean {
 
 /** "known_cost_usd" -> "Known cost ($)", "p50_latency_ms" -> "P50 latency (ms)". */
 export function columnLabel(name: string): string {
+  const known = columnText(name);
+  if (known !== null) return known;
   const unit = name.match(/_(usd|ms|secs|seconds)$/);
   const base = unit ? name.slice(0, -unit[0].length) : name;
   const suffix = unit ? ` (${unit[1] === "usd" ? "$" : unit[1] === "ms" ? "ms" : "s"})` : "";

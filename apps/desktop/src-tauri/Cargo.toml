@@ -18,6 +18,11 @@ path = "src/lib.rs"
 name = "americanai"
 path = "src/main.rs"
 
+[features]
+# A build for trying the app without touching the installed one. Off by default; a release build
+# with it does not compile. See src/test_profile.rs.
+test-profile = ["aai-app/test-profile", "aai-presence/test-profile"]
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
@@ -57,6 +62,8 @@ aai-presence = { path = "../../../crates/aai-presence" }
 aai-notify = { path = "../../../crates/aai-notify" }
 # v0.1.1: the owner's phone link.
 aai-ownerlink = { path = "../../../crates/aai-ownerlink" }
+# Web links open in the system browser (src/external_links.rs).
+aai-oauth = { path = "../../../crates/aai-oauth" }
 
 # "tray-icon": Tauri's own tray support, for working in the background (src/lifecycle/tray.rs).
 tauri = { version = "2", features = ["tray-icon"] }

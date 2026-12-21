@@ -5,6 +5,7 @@ import { formatRelative } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { useAgentRuns } from "@/lib/queries";
 import { runFinished } from "@/lib/work";
+import { taskTitle } from "@/lib/backendText";
 
 /** Runs beside the open one: Running, Waiting, Finished. Same data as the Runs page. */
 export function RunSideList({ current }: { current: string | null }) {
@@ -29,7 +30,7 @@ export function RunSideList({ current }: { current: string | null }) {
                 <li key={r.id}>
                   <Link to={`/agents/${r.id}`} className={r.id === current ? "run-side-item is-current" : "run-side-item"} aria-current={r.id === current ? "page" : undefined}>
                     <span className="run-side-name truncate">{r.employee_name}</span>
-                    <span className="muted truncate">{r.task_title ?? t("runs.runFallback")}</span>
+                    <span className="muted truncate">{taskTitle(r.task_title) ?? t("runs.runFallback")}</span>
                     <span className="run-side-line">
                       <AgentStatusMark status={r.status} />
                       <span className="faint">{formatRelative(r.updated_at)}</span>

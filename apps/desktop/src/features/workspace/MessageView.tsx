@@ -2,13 +2,18 @@ import { AlertTriangle, ArrowRightLeft, Copy, RotateCcw } from "lucide-react";
 import { memo } from "react";
 import { Link } from "react-router";
 import { Badge, Button, ErrorReference, IconButton } from "@/components/ui";
+import { MessageFiles } from "@/features/attachments/MessageFiles";
 import type { ConversationMessage, ReplyMeta } from "@/lib/api";
+import type { Attachment } from "@/lib/api-attachments";
 import { copyText } from "@/lib/clipboard";
 import { FAILURE_CLASS_LABEL, errorReference, failureCopy, isRetryable } from "@/lib/failures";
 import { PRICING_SOURCE_LABEL, formatClock, formatDateTime, formatInt, formatLatency, formatUsd } from "@/lib/format";
 import { t, useT } from "@/lib/i18n";
 import { RichReply } from "@/features/chat/rich/RichReply";
 import { rich } from "@/components/RichText";
+import { RawDetail } from "@/components/BackendReason";
+
+const NO_FILES: readonly Attachment[] = [];
 
 export function messageText(message: ConversationMessage): string {
   return message.content.map((p) => (p.type === "text" ? p.text : "")).join("");
@@ -36,6 +41,8 @@ export function replyFacts(reply: ReplyMeta): string[] {
 
 interface Props {
   message: ConversationMessage;
+  /** Files sent with it. */
+  files?: readonly Attachment[];
   /** The model answering changed since the previous reply. */
   switchedFrom: ReplyMeta | null;
   /** Offer to generate this reply again (only on the last message, when idle). */
@@ -47,7 +54,7 @@ interface Props {
  * every frame, and messages already in the thread (stable objects from the query
  * cache) are not rendered again.
  */
-export const MessageView = memo(function MessageView({ message, switchedFrom, onRegenerate }: Props) {
+export const MessageView = memo(function MessageView({ message, files = NO_FILES, switchedFrom, onRegenerate }: Props) {
   const t = useT();
   const text = messageText(message);
 
@@ -60,7 +67,8 @@ export const MessageView = memo(function MessageView({ message, switchedFrom, on
             {formatClock(message.created_at)}
           </time>
         </header>
-        <div className="msg-body msg-plain selectable">{text}</div>
+        <MessageFiles files={files} />
+        {text && <div className="msg-body msg-plain selectable">{text}</div>}
       </article>
     );
   }
@@ -141,7 +149,9 @@ function FailureBlock({ message, onRetry }: { message: ConversationMessage; onRe
           {error.retry_after_secs != null && <span className="muted">{t("workspace.waitSecs", { seconds: error.retry_after_secs })}</span>}
         </div>
         <p>{copy.advice}</p>
-        <p className="msg-failure-raw selectable">{error.message}</p>
+        <p className="msg-failure-raw">
+          <RawDetail detail={error.message} />
+        </p>
         <ErrorReference reference={errorReference("provider", error.kind)} message={error.message} />
         <div className="msg-failure-actions">
           {onRetry && (

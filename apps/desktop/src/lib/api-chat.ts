@@ -150,7 +150,43 @@ export interface ChatPage {
   deliveries: ChatDelivery[];
   /** The replies they led to, oldest first, and any in progress. */
   replies: ChatReply[];
+  /** The person's messages not read yet, in the order they go out, also those outside this page. */
+  queue: ChatQueued[];
 }
+
+/** aai-app `QueuedMessage`: may still be changed or removed. */
+export interface ChatQueued {
+  message_id: MessageId;
+  body: string;
+  state: "waiting" | "held" | "next_step";
+  reason: string | null;
+  cause: ChatHoldCause | null;
+}
+
+/**
+ * aai-app `HoldCause`: why a message waits or is held, for the screen to put into words.
+ * `reason` beside it is the app's English text; older messages have only that.
+ */
+export type ChatHoldCause =
+  | "emergency_stop"
+  | "paused"
+  | "company_stopped"
+  | "left"
+  | "wakes_off"
+  | "busy"
+  | "company_limit"
+  | "budget"
+  | "usage_limit"
+  | "no_model"
+  | "approval"
+  | "question"
+  | "allow"
+  | "sign_in"
+  | "install"
+  | "not_allowed"
+  | "stopped_by_you"
+  | "app_closed"
+  | "failed";
 
 /**
  * aai-app `MessageDelivery`. `waiting` goes out by itself, `held` only when the
@@ -163,8 +199,10 @@ export type ChatDeliveryState = "waiting" | "held" | "next_step" | "read";
 export interface ChatDelivery {
   message_id: MessageId;
   state: ChatDeliveryState;
-  /** Why it waits or is held. */
+  /** Why it waits or is held, in the app's English words (detail, and for older messages). */
   reason: string | null;
+  /** Why, as a code; null for older messages. */
+  cause: ChatHoldCause | null;
   /**
    * What the owner has to do before it can be sent: allow the employee's
    * program to answer in the chat (`chatApi.allow`), sign in to it, install it.
@@ -202,6 +240,8 @@ export interface ChatReply {
   state: ChatReplyState;
   /** What it waits for, or why it stopped. */
   reason: string | null;
+  /** While it waits: for what, as a code; `reason` says it in the app's English words. */
+  waits_for: ChatHoldCause | null;
   /** The text so far while an agent program writes it; `CHAT_DELTA_EVENT` adds to it. */
   draft: string | null;
   /** The message with the answer. */
@@ -279,6 +319,11 @@ export const chatApi = {
    * held for it. Only from a button that says so. Returns how many were sent.
    */
   allow: (employeeId: EmployeeId) => call<number>("team_chat_allow", { employeeId }),
+  /** Change a message that is not read yet; it keeps its place. Fails once it was read. */
+  edit: (employeeId: EmployeeId, messageId: MessageId, body: string) =>
+    call<ChatMessage>("team_chat_edit", { employeeId, messageId, body }),
+  /** Remove a message that is not read yet. */
+  remove: (employeeId: EmployeeId, messageId: MessageId) => call<void>("team_chat_remove", { employeeId, messageId }),
   /** Stop the reply in progress; messages not read yet go on hold. */
   stop: (employeeId: EmployeeId) => call<void>("team_chat_stop", { employeeId }),
   run: (runId: RunId) => call<ChatRun>("team_chat_run", { runId }),

@@ -29,6 +29,7 @@ import { AGENT_STATUS, EMPLOYMENT, PRIORITY, RISK, TASK_STATUS } from "@/lib/wor
 import { CompanyAvatar, EmployeeAvatar, UnknownAvatar } from "./avatar";
 import { Badge, Button, EmptyState, ErrorState, Skeleton, Status, cx } from "./ui";
 import { t } from "@/lib/i18n";
+import { backendLine, backendText, taskTitle } from "@/lib/backendText";
 
 const AGENT_ICON: Record<string, LucideIcon> = {
   idle: Moon,
@@ -52,7 +53,7 @@ const AGENT_ICON: Record<string, LucideIcon> = {
 
 /**
  * The picture beside a person's or company's written name: a bird, or with `square` a birdhouse.
- * Pass `id` where the screen has it, so the picture survives a rename; until then the name decides.
+ * Pass `id`: the same person then has the same picture on every screen, also after a rename. Without it the name decides.
  */
 export function Avatar({ name, id, size = "md", square }: { name: string; id?: string; size?: "sm" | "md" | "lg"; square?: boolean }) {
   const seed = id ?? name.trim();
@@ -154,7 +155,7 @@ export function CompanyGate({ children }: { children: (companyId: string, compan
 export function RunRow({ run, onStop, stopping }: { run: RunSummary; onStop?: (run: RunSummary) => void; stopping?: boolean }) {
   return (
     <li className="run-row">
-      <Avatar name={run.employee_name} />
+      <Avatar id={run.employee_id} name={run.employee_name} />
       <div className="run-row-main">
         <div className="run-row-title">
           <Link to={`/employees/${run.employee_id}`} className="strong-link truncate">
@@ -165,12 +166,12 @@ export function RunRow({ run, onStop, stopping }: { run: RunSummary; onStop?: (r
         <div className="run-row-sub">
           {run.task_id ? (
             <Link to={`/tasks/${run.task_id}`} className="link-btn truncate">
-              {run.task_title ?? t("ui.task")}
+              {taskTitle(run.task_title) ?? t("ui.task")}
             </Link>
           ) : (
             <span className="muted">{t("ui.noTask")}</span>
           )}
-          {run.status_reason && <span className="muted truncate selectable">· {run.status_reason}</span>}
+          {run.status_reason && <span className="muted truncate selectable" title={backendText(run.status_reason).detail ?? undefined}>· {backendLine(run.status_reason)}</span>}
         </div>
       </div>
       <div className="run-row-facts">

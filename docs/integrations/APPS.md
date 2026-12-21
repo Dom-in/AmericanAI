@@ -12,7 +12,7 @@ For hosted servers the address was called once without any key: it answered as
 an MCP server, or asked for a sign-in. For local programs the pinned version
 was looked up in the npm or PyPI registry; the programs were not started.
 
-## Can be connected now (72)
+## Can be connected now (73)
 
 | Id | Name | What it needs | Read on |
 |---|---|---|---|
@@ -25,6 +25,8 @@ was looked up in the npm or PyPI registry; the programs were not started.
 | `grafana` | Grafana | Runs here with uvx; Grafana address and Grafana service account token | https://github.com/grafana/mcp-grafana#readme |
 | `playwright` | Playwright browser | Runs here with npx; no key | https://github.com/microsoft/playwright-mcp#readme |
 | `telegram` | Telegram (phone link) | Built in | https://github.com/Dom-in/AmericanAI/tree/main/crates/aai-ownerlink |
+| `discord-updates` | GitHub updates in Discord | Built in; webhook address of a channel | https://docs.discord.com/developers/resources/webhook |
+| `discord-bot` | Discord bot | Built in; a bot token from your own Discord app | https://docs.discord.com/developers/quick-start/getting-started |
 | `microsoft-learn` | Microsoft Learn docs | No key | https://github.com/MicrosoftDocs/mcp |
 | `deepwiki` | DeepWiki | No key | https://docs.devin.ai/work-with-devin/deepwiki-mcp |
 | `cloudflare-docs` | Cloudflare docs | No key | https://github.com/cloudflare/mcp-server-cloudflare |

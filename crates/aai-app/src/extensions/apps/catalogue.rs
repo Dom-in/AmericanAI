@@ -15,6 +15,12 @@ use std::sync::OnceLock;
 /// The shipped list.
 pub const BUILTIN_CATALOGUE: &str = include_str!("../../../data/apps.json");
 
+/// The languages besides English that a summary may be given in (the app's locales).
+pub const SUMMARY_LOCALES: [&str; 7] = ["pl", "sv", "de", "es", "fr", "uk", "pt-BR"];
+
+/// Longest translated summary, in characters: a card shows one or two lines.
+const MAX_SUMMARY_CHARS: usize = 300;
+
 /// The only catalogue format this build reads.
 pub const CATALOGUE_FORMAT: u32 = 1;
 
@@ -159,6 +165,11 @@ pub struct AppEntry {
     /// A pinned version, or "hosted" / "built in".
     pub version: String,
     pub summary: String,
+    /// `summary` in the other languages of the app, keyed by locale code
+    /// ([`SUMMARY_LOCALES`]). Optional: an entry without one shows English.
+    /// `description` stays English.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub summaries: BTreeMap<String, String>,
     pub description: String,
     pub website: String,
     pub privacy_url: Option<String>,
@@ -268,6 +279,18 @@ fn validate(app: &AppEntry) -> Result<(), String> {
     ] {
         if value.trim().is_empty() {
             return Err(format!("{field} is empty"));
+        }
+    }
+    for (locale, text) in &app.summaries {
+        if !SUMMARY_LOCALES.contains(&locale.as_str()) {
+            return Err(format!(
+                "summaries: {locale:?} is not a language of the app"
+            ));
+        }
+        if text.trim().is_empty() || text.chars().count() > MAX_SUMMARY_CHARS {
+            return Err(format!(
+                "summaries.{locale} is empty or longer than {MAX_SUMMARY_CHARS} characters"
+            ));
         }
     }
     https(&app.source_url).map_err(|e| format!("source_url: {e}"))?;

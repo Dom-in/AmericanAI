@@ -24,4 +24,9 @@ export default {
   wallTime: "Laufzeit",
   apiPrice: "Zum API-Listenpreis",
   apiEstimate: "etwa {amount} zum API-Listenpreis, nicht der berechnete Betrag",
+  ownEstimate: "Eigene Schätzung von Claude Code",
+  ownEstimateValue: "etwa {amount}, eine Schätzung und keine Rechnung",
+  ownEstimateNote: "Claude Code hat das selbst berechnet. Ein Abo wird nicht pro Lauf abgerechnet.",
+  ownEstimateShort: "etwa {amount}, eigene Schätzung von Claude Code, keine Rechnung",
+  perModel: "Token pro Modell",
 };

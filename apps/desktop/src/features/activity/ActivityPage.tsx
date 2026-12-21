@@ -10,6 +10,7 @@ import { useActivity } from "@/lib/queries";
 import { ActivityFilters, FILTER_GROUPS } from "./ActivityFilters";
 import { EventRow, TaskGroup, type RowContext } from "./ActivityRows";
 import "../records/records.css";
+import { taskTitle } from "@/lib/backendText";
 
 const PAGE_SIZE = 50;
 
@@ -75,7 +76,7 @@ export function ActivityPage() {
 
   return (
     <Page title={t("activity.title")} description={t("records.activity.description")}>
-      <ActivityFilters company={company} employee={employee} task={task} taskTitle={task ? names.tasks[task]?.title : undefined} range={range} groups={groups} grouped={grouped} onGrouped={setGrouped} onParam={setParam} onClear={clear} />
+      <ActivityFilters company={company} employee={employee} task={task} taskTitle={task ? (taskTitle(names.tasks[task]?.title) ?? undefined) : undefined} range={range} groups={groups} grouped={grouped} onGrouped={setGrouped} onParam={setParam} onClear={clear} />
 
       {activity.error && <ErrorState error={activity.error} title={t("activity.loadFailed")} onRetry={() => void activity.refetch()} />}
 
@@ -99,7 +100,7 @@ export function ActivityPage() {
               filtered ? (
                 <Button onClick={clear}>{t("activity.clearFilters")}</Button>
               ) : (
-                <Link to="/workspace" className="btn btn-primary">
+                <Link to="/chat" className="btn btn-primary">
                   <span>{t("records.activity.startChat")}</span>
                 </Link>
               )

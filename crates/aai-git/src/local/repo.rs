@@ -1,6 +1,6 @@
 //! Typed operations on one working directory (a repository or one of its worktrees).
 
-use super::cli::{Cmd, GitAuth, GitCli, check_ref, validate_remote_url};
+use super::cli::{Cmd, GitAuth, GitCli, check_ref, refuse_ssh_remote, validate_remote_url};
 use super::diff::{ChangedFile, Diff, DiffOptions, DiffTarget, parse_name_status, parse_numstat};
 use super::status::{Status, parse_porcelain_v2};
 use crate::error::{GitError, GitResult};
@@ -197,6 +197,7 @@ impl GitCli {
     /// Clone `url` into `dest`. Credentials go in `opts.auth`, never in the URL.
     pub async fn clone_repo(&self, url: &str, dest: &Path, opts: &CloneOptions) -> GitResult<Repo> {
         validate_remote_url(url)?;
+        refuse_ssh_remote(url)?;
         let mut cmd = Cmd::new(["clone", "--quiet"]);
         if let Some(b) = &opts.branch {
             check_ref(b, "branch")?;
@@ -631,6 +632,7 @@ impl Repo {
     pub async fn add_remote(&self, name: &str, url: &str) -> GitResult<()> {
         check_ref(name, "remote")?;
         validate_remote_url(url)?;
+        refuse_ssh_remote(url)?;
         self.git(["remote", "add", name, url]).await?;
         Ok(())
     }

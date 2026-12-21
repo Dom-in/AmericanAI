@@ -26,6 +26,17 @@ describe("today panel", () => {
     expect(items.map((i) => i.kind)).toEqual(["approval", "review", "error", "blocked", "failed", "waiting", "interrupted"]);
     expect(items.map((i) => i.to)).toEqual(["/reviews", "/reviews", "/tasks/t1", "/tasks/b", "/tasks/f", "/agents/w2", "/agents/i"]);
     expect(items[2]!.dismissTask).toBe("t1");
+    expect(items[0]!.title).toBe("Bo wants to change files");
+  });
+
+  it("lists an employee's question with the decisions, linked to where it is answered", () => {
+    const asked = { ...run("w1", "waiting_for_approval"), question_id: "q1" };
+    const items = needsYou({ ...empty, waiting_runs: [asked], reviewing_tasks: [task("r", "reviewing")] } as unknown as Briefing);
+    expect(items.map((i) => [i.key, i.to])).toEqual([
+      ["q-q1", "/questions"],
+      ["r-r", "/reviews"],
+    ]);
+    expect(items[0]).toMatchObject({ title: "Bo has a question for you", detail: "x" });
   });
 
   it("starts today at local midnight", () => {

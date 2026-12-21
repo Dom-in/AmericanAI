@@ -6,7 +6,7 @@ import { ErrorState, IconButton, Kbd, Page, Panel, Segmented, Skeleton, Status, 
 import { ACCENTS, hasBackend, type Accent, type Theme } from "@/lib/api";
 import { copyText } from "@/lib/clipboard";
 import { toast } from "@/lib/toast";
-import { formatBytes, humanize } from "@/lib/format";
+import { formatBytes } from "@/lib/format";
 import { useEmergencyStop, usePreferenceState, useSystemInfo } from "@/lib/queries";
 import { useRoving } from "@/lib/roving";
 import { UI_SIZES, setDisplay, useDisplay, type UiSize } from "@/app/display";
@@ -15,6 +15,7 @@ import { GettingStartedPanel } from "@/features/onboarding/GuideEntry";
 import { BackgroundPanel } from "@/features/lifecycle/BackgroundPanel";
 import { HelperAppUpdates } from "@/features/helper-apps/HelperAppUpdates";
 import { UpdatesPanel } from "@/features/updates/UpdatesPanel";
+import { AboutPanel } from "@/features/about/AboutPanel";
 import { DiscordPresenceSettings } from "@/features/discord-presence/DiscordPresenceSettings";
 import { presenceApi } from "@/lib/api-presence";
 import { AppLockPanel } from "./AppLockPanel";
@@ -101,9 +102,9 @@ export function SettingsPage() {
                   <dd>
                     <div className="swatches" role="radiogroup" aria-label={t("settings.accent")}>
                       {ACCENTS.map((accent: Accent, i) => (
-                        <button key={accent} {...swatch(i)} type="button" role="radio" aria-checked={preferences.accent === accent} className={cx("swatch", preferences.accent === accent && "is-selected")} data-accent={accent} onClick={() => update({ accent })} title={humanize(accent)}>
+                        <button key={accent} {...swatch(i)} type="button" role="radio" aria-checked={preferences.accent === accent} className={cx("swatch", preferences.accent === accent && "is-selected")} data-accent={accent} onClick={() => update({ accent })} title={t(`settings.accentName.${accent}`)}>
                           <span className="swatch-dot" aria-hidden />
-                          {humanize(accent)}
+                          {t(`settings.accentName.${accent}`)}
                         </button>
                       ))}
                     </div>
@@ -235,27 +236,7 @@ export function SettingsPage() {
           </Section>
 
           <Section id="settings-sec-about">
-            <Panel title={t("settings.about")}>
-              {system.data ? (
-                <dl className="dl settings-dl">
-                  <dt>AmericanAI</dt>
-                  <dd className="num">
-                    {t("settings.version", { version: system.data.app_version })}
-                    {system.data.debug_build ? ` ${t("settings.devBuild")}` : ""}
-                  </dd>
-                  <dt>{t("settings.runtime")}</dt>
-                  <dd className="num">
-                    Tauri {system.data.tauri_version} · {system.data.os} {system.data.arch}
-                  </dd>
-                  <dt>{t("settings.inThisBuild")}</dt>
-                  <dd>{NAV_AREAS.filter((a) => a.status === "live").map((a) => a.label).join(", ")}</dd>
-                  <dt>{t("settings.planned")}</dt>
-                  <dd className="muted">{NAV_AREAS.filter((a) => a.status === "planned").map((a) => a.label).join(", ")}</dd>
-                </dl>
-              ) : (
-                <Skeleton lines={2} />
-              )}
-            </Panel>
+            <AboutPanel system={system.data} />
           </Section>
         </div>
       </div>

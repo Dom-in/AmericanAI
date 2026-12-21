@@ -3,6 +3,7 @@ import { History } from "lucide-react";
 import { useMemo, useState } from "react";
 import { LoadProblem } from "@/components/LoadProblem";
 import { Badge, Button, Panel, Segmented } from "@/components/ui";
+import { CutOffNote } from "@/features/capped-output/CutOffNote";
 import type { ContentPart, RunDetail } from "@/lib/api";
 import { rewindApi, type ArchivedMessage } from "@/lib/api-rewind";
 import { formatRelative } from "@/lib/format";
@@ -58,6 +59,7 @@ export function RunTranscript({ detail }: RunTranscriptProps) {
       {s.parts.map((part, j) => (
         <PartView key={j} part={part} />
       ))}
+      <CutOffNote detail={detail} step={s.step} />
       {s.tools.length > 0 &&
         (density === "summary" ? (
           <p className="faint flow-calls">{plural("runView.calls", s.tools.length)}</p>

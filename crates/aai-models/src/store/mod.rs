@@ -12,12 +12,14 @@ mod probes;
 mod row;
 mod settings;
 mod sync;
+mod tool_checks;
 
 pub use listing::{ListingStatus, MAX_LISTING_ROWS, ScopeListingStatus};
 pub use manual::{ManualModel, ManualPatch};
 pub use probes::{KEEP_PER_MODEL, ProbeReport};
 pub use settings::{PriceInput, SettingsPatch, TierInput};
 pub use sync::{SkippedModel, SyncOutcome, SyncReport};
+pub use tool_checks::ToolCheck;
 
 use crate::codec::enum_str;
 use crate::error::{CatalogError, Result};

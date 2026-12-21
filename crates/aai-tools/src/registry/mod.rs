@@ -257,7 +257,7 @@ impl ToolRegistry {
         // Standing and run grants: checked in code, after vetting, never
         // when the policy or the emergency stop denies.
 
-        let note = match self
+        let (note, decision) = match self
             .consult_grants(ctx, &vetted, risk, &args, decision)
             .await
         {
@@ -276,7 +276,8 @@ impl ToolRegistry {
                     .refuse(attempt, AuditDecision::DeniedPolicy, error)
                     .await;
             }
-            GrantStep::Policy { note } => note,
+            GrantStep::Policy { note } => (note, decision),
+            GrantStep::Hold { note } => (Some(note), ApprovalDecision::RequireApproval),
         };
 
         if matches!(decision, ApprovalDecision::RequireApproval) {

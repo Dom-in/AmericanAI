@@ -4,7 +4,7 @@ import { useCallback, useId, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { Avatar, CompanyGate, CompanyPicker, PriorityMark, TaskStatusMark } from "@/components/work";
 import { GapRow } from "@/components/GapRow";
-import { Button, EmptyState, ErrorState, Page, Section, Segmented, Skeleton } from "@/components/ui";
+import { Button, EmptyState, ErrorState, Page, Section, Segmented, Skeleton, Switch } from "@/components/ui";
 import { PRIORITIES, TASK_STATUSES, api, type Priority, type ProposedAssignment, type Task, type TaskStatus } from "@/lib/api";
 import { useCurrentCompany } from "@/lib/company";
 import { queryKeys } from "@/lib/events";
@@ -17,7 +17,7 @@ import { GuideLink } from "@/features/onboarding/GuideEntry";
 import { TaskDialog } from "./TaskDialog";
 import { TaskViewSwitch, useCreateKey } from "./TaskViews";
 import { DueMark } from "./DueMark";
-import { matchesAssignee, matchesScope, matchesText, type TaskScope } from "./due";
+import { isChatAnswer, matchesAssignee, matchesScope, matchesText, type TaskScope } from "./due";
 import { t as tt, localizeFields } from "@/lib/i18n";
 
 export function TasksPage() {
@@ -73,18 +73,22 @@ function TasksBody({ companyId, creating, onCreatingChange }: { companyId: strin
   const [priority, setPriority] = useState<Priority | "">("");
   const [assignee, setAssignee] = useState("");
   const [sort, setSort] = useState<TaskSort>({ key: "updated", dir: "desc" });
+  const [chats, setChats] = useState(false);
+  const all = useMemo(() => tasks.data ?? [], [tasks.data]);
+  const chatAnswers = useMemo(() => all.filter(isChatAnswer).length, [all]);
+  const listed = useMemo(() => (chats ? all : all.filter((t) => !isChatAnswer(t))), [all, chats]);
 
   const names = useMemo(() => new Map((org.data?.employees ?? []).map((r) => [r.employee.id, r.employee.name])), [org.data]);
   const nameOf = (id: string | null) => (id ? (names.get(id) ?? tt("tasks.unknown")) : "");
 
   const shown = useMemo(() => {
-    const filtered = (tasks.data ?? []).filter((t) => {
+    const filtered = listed.filter((t) => {
       if (!matchesScope(t.status, scope) || (status && t.status !== status)) return false;
       if (priority && t.priority !== priority) return false;
       return matchesAssignee(t.assignee, assignee) && matchesText(t, text);
     });
     return sortTasks(filtered, sort, (id) => (id ? (names.get(id) ?? "") : ""));
-  }, [tasks.data, text, scope, status, priority, assignee, sort, names]);
+  }, [listed, text, scope, status, priority, assignee, sort, names]);
   // The backend has no paging for tasks (TaskFilter has no limit), so long lists are windowed here.
   const win = useWindowedList({ count: shown.length, estimatedRowHeight: 48 });
 
@@ -105,7 +109,7 @@ function TasksBody({ companyId, creating, onCreatingChange }: { companyId: strin
       {tasks.error && <ErrorState error={tasks.error} title={tt("tasks.loadFailed")} onRetry={() => void tasks.refetch()} />}
       <Proposals companyId={companyId} tasks={tasks.data ?? []} nameOf={nameOf} />
       <section className="task-list" aria-label={tt("tasks.title")}>
-        {(tasks.data ?? []).length > 0 && (
+        {all.length > 0 && (
           <div className="task-tools">
             <div className="toolbar">
               <label className="search">
@@ -130,6 +134,7 @@ function TasksBody({ companyId, creating, onCreatingChange }: { companyId: strin
               <Button variant="ghost" icon={SlidersHorizontal} onClick={() => setFiltersOpen((o) => !o)} aria-expanded={filtersOpen} aria-controls={filtersId}>
                 {extraFilters > 0 ? tt("tasks.filtersOn", { n: extraFilters }) : tt("tasks.filters")}
               </Button>
+              {chatAnswers > 0 && <Switch label={tt("tasks.showChatAnswers", { n: chatAnswers })} checked={chats} onChange={setChats} />}
               {filtered && (
                 <Button variant="ghost" onClick={clearFilters}>
                   {tt("tasks.clearFilters")}
@@ -177,7 +182,7 @@ function TasksBody({ companyId, creating, onCreatingChange }: { companyId: strin
         <div className="task-list-body">
           {tasks.isPending ? (
             <Skeleton lines={5} />
-          ) : tasks.error ? null : (tasks.data ?? []).length === 0 ? (
+          ) : tasks.error ? null : listed.length === 0 ? (
             <EmptyState
               icon={ListChecks}
               title={tt("tasks.noTasks")}
@@ -240,7 +245,7 @@ function TasksBody({ companyId, creating, onCreatingChange }: { companyId: strin
                       <td>
                         {t.assignee ? (
                           <span className="person-cell">
-                            <Avatar name={nameOf(t.assignee)} size="sm" />
+                            <Avatar id={t.assignee} name={nameOf(t.assignee)} size="sm" />
                             <span className="truncate">{nameOf(t.assignee)}</span>
                           </span>
                         ) : (
@@ -260,9 +265,9 @@ function TasksBody({ companyId, creating, onCreatingChange }: { companyId: strin
             </div>
           )}
         </div>
-        {(tasks.data ?? []).length > 0 && (
+        {listed.length > 0 && (
           <footer className="task-list-foot faint">
-            {tt("tasks.shownOf", { shown: shown.length, count: (tasks.data ?? []).length })}
+            {tt("tasks.shownOf", { shown: shown.length, count: listed.length })}
           </footer>
         )}
       </section>

@@ -5,7 +5,7 @@ import { Button, Field, Panel, Segmented, Switch } from "@/components/ui";
 import { MoreOptions } from "@/features/tasks/MoreOptions";
 import { toast } from "@/lib/toast";
 import { BranchName, Loaded, useAdapterLoad } from "./common";
-import { DEFAULT_BRANCH_PATTERN, INTERVAL_OPTIONS, SAMPLE_VARS, MAX_CI_FIX_ATTEMPTS, MIN_CI_FIX_ATTEMPTS, diffSettings, formatInterval, isEmptyPatch, patternPreview, validateFixAttempts, validateInterval, validateMode } from "./logic";
+import { DEFAULT_BRANCH_PATTERN, INTERVAL_OPTIONS, SAMPLE_VARS, MAX_CI_FIX_ATTEMPTS, MIN_CI_FIX_ATTEMPTS, diffSettings, formatInterval, isEmptyPatch, patternPreview, validateFixAttempts, validateInterval, validateMode, validateUpstreamRemote } from "./logic";
 import type { CiWatchSettings, RemoteMode, RepoSyncSettings, RepoSyncView, RepositoriesApi, UpdateStrategy } from "./types";
 import { PrCommentsPanel } from "../pr-comments/PrCommentsPanel";
 import { WorkBranchPicker } from "./WorkBranchPicker";
@@ -125,10 +125,10 @@ export function SettingsTab({ api, view, employees, onChanged }: SettingsTabProp
             {fork ? (
               <>
                 <p className="muted">{t("repositories.settings.forkBody", { branch: view.work_branch })}</p>
-                <Field label={t("repositories.settings.upstreamName")} error={modeError}>
+                <Field label={t("repositories.settings.upstreamName")} error={validateUpstreamRemote(fork.upstream_remote)}>
                   {(p) => <input {...p} className="input mono" value={fork.upstream_remote} spellCheck={false} onChange={(e) => set({ mode: { ...fork, upstream_remote: e.currentTarget.value } })} />}
                 </Field>
-                <Field label={t("repositories.settings.upstreamUrl")} optional hint={t("repositories.settings.upstreamUrlHint")}>
+                <Field label={t("repositories.settings.upstreamUrl")} optional hint={t("repositories.settings.upstreamUrlHint")} error={validateUpstreamRemote(fork.upstream_remote) ? null : modeError}>
                   {(p) => <input {...p} className="input mono" value={fork.upstream_url ?? ""} placeholder="https://github.com/owner/name.git" spellCheck={false} onChange={(e) => set({ mode: { ...fork, upstream_url: e.currentTarget.value || null } })} />}
                 </Field>
               </>

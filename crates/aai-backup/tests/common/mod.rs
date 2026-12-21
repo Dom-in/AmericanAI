@@ -2,6 +2,8 @@
 //! temporary directory; nothing touches real application data.
 #![allow(dead_code)]
 
+pub mod deflate;
+
 use aai_backup::{BackupConfig, BackupService, Clock, DataLayout, DataRoot};
 use aai_storage::Db;
 use chrono::{DateTime, Utc};
@@ -460,4 +462,15 @@ pub fn edit_manifest(entries: &mut [RawEntry], edit: impl FnOnce(&mut serde_json
 /// would derive it from its key provider).
 pub fn marker_key() -> aai_backup::MarkerKey {
     aai_backup::MarkerKey::derive(b"test restore marker secret").unwrap()
+}
+
+/// Apply the staged restore as the application does for the one it staged
+/// last: the expected id is the pending marker's own.
+pub async fn apply_pending(db_path: &Path) -> aai_backup::BackupResult<aai_backup::ApplyOutcome> {
+    let key = marker_key();
+    let expected = aai_backup::read_pending(db_path, &key)
+        .ok()
+        .flatten()
+        .map(|m| m.restore_id);
+    aai_backup::apply_staged_at_startup(db_path, &key, expected.as_deref()).await
 }

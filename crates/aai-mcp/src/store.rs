@@ -16,8 +16,10 @@ use uuid::Uuid;
 
 mod audit;
 mod rows;
+mod sign_in;
 mod tools;
 use rows::*;
+pub(crate) use sign_in::SignInRecord;
 
 fn enum_str<T: Serialize>(value: &T) -> Result<String, StorageError> {
     match serde_json::to_value(value)? {
@@ -162,7 +164,7 @@ pub struct McpStore {
     pool: SqlitePool,
 }
 
-const SERVER_COLS: &str = "id, name, slug, transport, enabled, scope, trust, tool_defaults, created_at, updated_at, last_connected_at, last_error, last_error_at";
+const SERVER_COLS: &str = "id, name, slug, transport, enabled, scope, trust, tool_defaults, this_pc_only, created_at, updated_at, last_connected_at, last_error, last_error_at";
 const TOOL_COLS: &str = "server_id, name, exposed_name, title, description, input_schema, output_schema, annotations, definition_hash, approved_hash, \
      approved_definition, approved_by, approved_at, enabled, risk, side_effect, requires_approval, present, first_seen_at, last_seen_at, changed_at";
 const CALL_COLS: &str = "id, server_id, tool, exposed_name, company_id, employee_id, task_ref, args_digest, approved_by, outcome, error, duration_ms, result_bytes, truncated, at";
@@ -176,7 +178,7 @@ impl McpStore {
 
     pub async fn insert_server(&self, s: &McpServer) -> McpResult<()> {
         sqlx::query(sqlx::AssertSqlSafe(format!(
-            "INSERT INTO mcp_servers ({SERVER_COLS}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)"
+            "INSERT INTO mcp_servers ({SERVER_COLS}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
         )))
         .bind(s.id.to_string())
         .bind(&s.name)
@@ -186,6 +188,7 @@ impl McpStore {
         .bind(serde_json::to_string(&s.scope).map_err(StorageError::from)?)
         .bind(enum_str(&s.trust)?)
         .bind(serde_json::to_string(&s.tool_defaults).map_err(StorageError::from)?)
+        .bind(s.this_pc_only)
         .bind(ts(s.created_at))
         .bind(ts(s.updated_at))
         .bind(s.last_connected_at.map(ts))
@@ -198,13 +201,14 @@ impl McpStore {
 
     /// Persist the user-editable fields of a server.
     pub async fn update_server(&self, s: &McpServer) -> McpResult<()> {
-        sqlx::query("UPDATE mcp_servers SET name=?, transport=?, enabled=?, scope=?, trust=?, tool_defaults=?, updated_at=? WHERE id=?")
+        sqlx::query("UPDATE mcp_servers SET name=?, transport=?, enabled=?, scope=?, trust=?, tool_defaults=?, this_pc_only=?, updated_at=? WHERE id=?")
             .bind(&s.name)
             .bind(serde_json::to_string(&s.transport).map_err(StorageError::from)?)
             .bind(s.enabled)
             .bind(serde_json::to_string(&s.scope).map_err(StorageError::from)?)
             .bind(enum_str(&s.trust)?)
             .bind(serde_json::to_string(&s.tool_defaults).map_err(StorageError::from)?)
+            .bind(s.this_pc_only)
             .bind(ts(s.updated_at))
             .bind(s.id.to_string())
             .execute(&self.pool)

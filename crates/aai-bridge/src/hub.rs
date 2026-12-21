@@ -12,7 +12,9 @@ use crate::files::FileReceipt;
 use crate::grants::{Capability, GrantSet};
 use crate::identity::DeviceIdentity;
 use crate::lease::{BridgeTask, Lease, LeaseRepo, LeaseState, ResultDecision, TaskSpec};
-use crate::link::{CommonOutcome, InferenceStream, Link, LinkHandler, LinkParams, Services};
+use crate::link::{
+    CommonOutcome, HaltAnswer, InferenceStream, Link, LinkHandler, LinkParams, Services,
+};
 use crate::pairing::{PairingConfig, PairingManager, PairingTicket};
 use crate::peers::{PeerRecord, PeerRepo, PeerRole, PeerStatus};
 use crate::protocol::{
@@ -29,7 +31,7 @@ use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use parking_lot::Mutex;
 use serde_json::{Value, json};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -52,6 +54,8 @@ pub struct HubConfig {
     pub handshake_timeout: Duration,
     /// Time allowed for a peer to answer a request or drain our send queue.
     pub request_timeout: Duration,
+    /// Time each device has to confirm the emergency stop.
+    pub halt_timeout: Duration,
     pub pairing: PairingConfig,
     /// Resource snapshots kept per device.
     pub resource_history: u32,
@@ -64,6 +68,7 @@ impl Default for HubConfig {
             heartbeat_timeout: Duration::from_secs(35),
             handshake_timeout: Duration::from_secs(10),
             request_timeout: Duration::from_secs(30),
+            halt_timeout: Duration::from_secs(10),
             pairing: PairingConfig::default(),
             resource_history: 60,
         }
@@ -174,6 +179,9 @@ pub enum HubEvent {
 pub struct HaltReport {
     /// Live leases taken back from devices (their tasks are pending again).
     pub leases_revoked: usize,
+    /// Leases still on record because the database failed. Their devices were
+    /// told to stop; the next sweep takes them back.
+    pub leases_left: usize,
     /// Connected devices sent a [`Message::Halt`] (protocol version 2 and later).
     pub devices_told: usize,
     /// Connected devices on protocol version 1. They are stopped through the
@@ -181,6 +189,51 @@ pub struct HaltReport {
     pub devices_without_halt: usize,
     /// Inference requests stopped, in either direction.
     pub inference_stopped: usize,
+    /// Devices that may still be working: connected ones that did not confirm
+    /// the stop in time, and offline ones that held work. An offline device
+    /// is stopped when it connects.
+    pub unconfirmed: Vec<UnconfirmedDevice>,
+    /// What could not be read or written. The stop holds all the same;
+    /// calling [`BridgeHub::halt`] again repeats the sweep.
+    pub not_recorded: Vec<String>,
+}
+
+impl HaltReport {
+    fn not_recorded(&mut self, what: &str, error: &BridgeError) {
+        tracing::error!(%error, what, "emergency stop: part of it could not be recorded");
+        self.not_recorded.push(format!("{what}: {error}"));
+    }
+}
+
+/// A device that did not confirm the emergency stop.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UnconfirmedDevice {
+    pub device: DeviceId,
+    pub name: String,
+    pub why: WhyUnconfirmed,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WhyUnconfirmed {
+    /// Not connected, and it held work for this hub.
+    Offline,
+    /// The stop could not be sent: it is not reading, or went away.
+    NotReached,
+    /// It was sent the stop but did not answer in time.
+    NoAnswer,
+    /// Its version cannot confirm; it was told to stop.
+    OldVersion,
+}
+
+impl WhyUnconfirmed {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Offline => "offline",
+            Self::NotReached => "not_reached",
+            Self::NoAnswer => "no_answer",
+            Self::OldVersion => "old_version",
+        }
+    }
 }
 
 pub struct BridgeHubBuilder {
@@ -246,6 +299,9 @@ impl BridgeHubBuilder {
             sessions: Mutex::new(HashMap::new()),
             halted: AtomicBool::new(false),
             halt_reason: Mutex::new(None),
+            dispatch_gate: tokio::sync::RwLock::new(()),
+            late: Mutex::default(),
+            sweep: tokio::sync::Mutex::new(()),
             events,
             bus: self.bus,
             event_log: self.db.events(),
@@ -266,6 +322,23 @@ struct HubInner {
     /// to devices, no remote model is called, and nodes are not served inference.
     halted: AtomicBool,
     halt_reason: Mutex<Option<String>>,
+    /// Orders new remote work against the emergency stop. Offers and inference
+    /// calls hold it shared from their halt check until their message is
+    /// queued; [`BridgeHub::halt`] takes it exclusively after setting `halted`
+    /// and before its sweep. So work that passed the check before the stop is
+    /// visible to the sweep, which takes it back, and its message is queued
+    /// before the revocation. Later work sees the flag and is refused.
+    ///
+    /// Never wait for a peer while holding it (reserve a [`Link`] slot first),
+    /// or one stuck device would delay the stop. Never take it twice in one
+    /// call chain: a waiting stop in between would deadlock.
+    dispatch_gate: tokio::sync::RwLock<()>,
+    /// Devices that were sent work after the flag was set (it was past its
+    /// check): the stop tells them again.
+    late: Mutex<HashSet<DeviceId>>,
+    /// Held by the stop. A device gives its leases back as soon as it is
+    /// told; meanwhile that is left to the sweep, which ends and counts them.
+    sweep: tokio::sync::Mutex<()>,
     events: broadcast::Sender<HubEvent>,
     bus: Option<EventBus>,
     event_log: EventLog,
@@ -509,7 +582,11 @@ impl BridgeHub {
     ///
     /// The flag lives in memory. An application that persists its emergency
     /// stop calls this again after a restart, before devices reconnect.
-    pub async fn halt(&self, reason: &str) -> BridgeResult<HaltReport> {
+    ///
+    /// Nothing here waits for the database before devices are told, and an
+    /// error does not end the stop: the report says what could not be written
+    /// and which devices did not confirm.
+    pub async fn halt(&self, reason: &str) -> HaltReport {
         let reason: String = reason
             .chars()
             .filter(|c| !c.is_control())
@@ -520,50 +597,98 @@ impl BridgeHub {
         } else {
             reason
         };
-        self.inner.halted.store(true, Ordering::SeqCst);
-        *self.inner.halt_reason.lock() = Some(reason.clone());
+        let inner = &self.inner;
+        inner.halted.store(true, Ordering::SeqCst);
+        *inner.halt_reason.lock() = Some(reason.clone());
+        // Taken before devices are told, so that leases they give back are
+        // accounted for by this sweep. A stop already under way is not waited
+        // for until they are told.
+        let sweeping = inner.sweep.try_lock().ok();
         let mut report = HaltReport::default();
-        for peer in self.devices().await? {
-            for lease in self
-                .inner
-                .leases
-                .live_leases_for_device(peer.device_id)
-                .await?
-            {
-                if self
-                    .inner
-                    .end_lease(
-                        &lease,
-                        LeaseState::Revoked,
-                        "emergency stop",
-                        Some(RevokeReason::Cancelled),
-                    )
-                    .await?
-                {
-                    report.leases_revoked += 1;
-                }
-            }
-        }
-        let links: Vec<Arc<Link>> = self.inner.sessions.lock().values().cloned().collect();
-        for link in links {
+
+        // 1. Tell every connected device, all at once.
+        let links: Vec<Arc<Link>> = inner.sessions.lock().values().cloned().collect();
+        let mut answers = HashMap::new();
+        for link in &links {
             report.inference_stopped += link.stop_inference("stopped: emergency stop");
-            if link.version < HALT_VERSION {
-                report.devices_without_halt += 1;
-                continue;
-            }
-            match link
-                .send(Message::Halt {
-                    reason: reason.clone(),
-                })
-                .await
-            {
-                Ok(()) => report.devices_told += 1,
-                Err(e) => {
-                    tracing::debug!(device = %link.peer, error = %e, "halt not delivered; the device's leases are revoked regardless")
+            answers.insert(link.peer, inner.send_halt(link, &reason));
+        }
+        let _sweeping = match sweeping {
+            Some(sweeping) => sweeping,
+            None => inner.sweep.lock().await,
+        };
+
+        // 2. Work that was already past its halt check (see `dispatch_gate`)
+        // may have reached a device after that: stop it there once more.
+        drop(inner.dispatch_gate.write().await);
+        let late = std::mem::take(&mut *inner.late.lock());
+        for link in links.iter().filter(|l| late.contains(&l.peer)) {
+            report.inference_stopped += link.stop_inference("stopped: emergency stop");
+            answers.insert(link.peer, inner.send_halt(link, &reason));
+        }
+
+        // 3. Take every lease back.
+        let mut names: HashMap<DeviceId, String> = links
+            .iter()
+            .map(|l| (l.peer, l.peer_name.clone()))
+            .collect();
+        match self.devices().await {
+            Ok(devices) => names.extend(devices.into_iter().map(|d| (d.device_id, d.name))),
+            Err(e) => report.not_recorded("the devices could not be read", &e),
+        }
+        let mut offline = Vec::new();
+        let mut revoking = tokio::task::JoinSet::new();
+        for device in names.keys().copied() {
+            let leases = inner.sweep_device(device, &mut report).await;
+            match links.iter().find(|l| l.peer == device) {
+                Some(link) => {
+                    let (link, limit) = (link.clone(), inner.config.halt_timeout);
+                    revoking.spawn(async move { link.revoke(leases, limit).await });
                 }
+                None if !leases.is_empty() => offline.push(device),
+                None => {}
             }
         }
-        self.audit()
+        while revoking.join_next().await.is_some() {}
+
+        // 4. Who confirmed.
+        let mut unconfirmed: Vec<(DeviceId, WhyUnconfirmed)> = offline
+            .into_iter()
+            .map(|d| (d, WhyUnconfirmed::Offline))
+            .collect();
+        for (device, answer) in answers {
+            let why = match answer {
+                None => {
+                    report.devices_without_halt += 1;
+                    WhyUnconfirmed::OldVersion
+                }
+                Some(answer) => {
+                    let answer = answer.await.unwrap_or(HaltAnswer::NotSent);
+                    if answer != HaltAnswer::NotSent {
+                        report.devices_told += 1;
+                    }
+                    match answer {
+                        HaltAnswer::Confirmed => continue,
+                        HaltAnswer::Sent => WhyUnconfirmed::OldVersion,
+                        HaltAnswer::NoAnswer => WhyUnconfirmed::NoAnswer,
+                        HaltAnswer::NotSent => WhyUnconfirmed::NotReached,
+                    }
+                }
+            };
+            unconfirmed.push((device, why));
+        }
+        report.unconfirmed = unconfirmed
+            .into_iter()
+            .map(|(device, why)| UnconfirmedDevice {
+                device,
+                name: names.remove(&device).unwrap_or_default(),
+                why,
+            })
+            .collect();
+        report.unconfirmed.sort_by_key(|d| d.device);
+
+        let recorded = self
+            .audit()
             .record(
                 None,
                 "emergency_stop",
@@ -574,14 +699,19 @@ impl BridgeHub {
                     "devices_told": report.devices_told,
                     "devices_without_halt": report.devices_without_halt,
                     "inference_stopped": report.inference_stopped,
+                    "unconfirmed": report.unconfirmed.iter().map(|d| json!({ "device_id": d.device, "why": d.why.as_str() })).collect::<Vec<_>>(),
+                    "not_recorded": report.not_recorded,
                 }),
             )
-            .await?;
-        self.inner.emit(HubEvent::Halted {
+            .await;
+        if let Err(e) = recorded {
+            report.not_recorded("the stop is missing in the audit trail", &e);
+        }
+        inner.emit(HubEvent::Halted {
             reason,
             report: report.clone(),
         });
-        Ok(report)
+        report
     }
 
     /// Release the emergency stop: dispatch and remote models work again.
@@ -734,7 +864,14 @@ impl BridgeHub {
             .inner
             .usable(device, Capability::ServeInference)
             .await?;
-        self.inner.services.infer(&link, model, payload).await
+        let slot = link.reserve().await?;
+        let _gate = self.inner.dispatch_gate.read().await;
+        if self.inner.is_halted() {
+            return Err(BridgeError::Halted);
+        }
+        let stream = Services::start_inference(&link, slot, model, payload)?;
+        self.inner.work_queued(device);
+        Ok(stream)
     }
 
     /// Models advertised by online nodes the hub may use for inference.
@@ -1140,9 +1277,7 @@ impl HubInner {
             && let Some(link) = self.session(device)
             && link.version >= HALT_VERSION
             && let Err(e) = link
-                .send(Message::Halt {
-                    reason: halt_reason.unwrap_or_else(|| "emergency stop".into()),
-                })
+                .send_halt(halt_reason.unwrap_or_else(|| "emergency stop".into()))
                 .await
         {
             tracing::debug!(%device, error = %e, "halt not delivered to a device that just connected");
@@ -1236,6 +1371,72 @@ impl HubInner {
         Ok(())
     }
 
+    /// Call right after queuing work for `device`, behind the gate. A stop
+    /// engaged by now may have told the device already.
+    fn work_queued(&self, device: DeviceId) {
+        if self.is_halted() {
+            self.late.lock().insert(device);
+        }
+    }
+
+    /// Send the stop without waiting; `None` for a version that lacks it.
+    fn send_halt(
+        &self,
+        link: &Arc<Link>,
+        reason: &str,
+    ) -> Option<tokio::task::JoinHandle<HaltAnswer>> {
+        (link.version >= HALT_VERSION).then(|| {
+            let halt = link
+                .clone()
+                .halt(reason.to_string(), self.config.halt_timeout);
+            tokio::spawn(halt)
+        })
+    }
+
+    /// The stop takes back what `device` holds. Returns those leases, also
+    /// the ones whose end could not be written: the device is told anyway.
+    async fn sweep_device(&self, device: DeviceId, report: &mut HaltReport) -> Vec<LeaseId> {
+        let leases = match self.leases.live_leases_for_device(device).await {
+            Ok(leases) => leases,
+            Err(e) => {
+                report.not_recorded("a device's work could not be read", &e);
+                return Vec::new();
+            }
+        };
+        for lease in &leases {
+            // With the database locked every write waits for seconds: after a
+            // failure the rest is left to the next sweep.
+            if !report.not_recorded.is_empty() {
+                report.leases_left += 1;
+                continue;
+            }
+            let ended = self
+                .leases
+                .end_live(
+                    lease.lease_id,
+                    None,
+                    LeaseState::Revoked,
+                    "emergency stop",
+                    self.clock.now(),
+                )
+                .await;
+            match ended {
+                Ok(None) => {}
+                Ok(Some(ended)) => {
+                    report.leases_revoked += 1;
+                    if let Err(e) = self.lease_ended(&ended, "emergency stop", None).await {
+                        report.not_recorded("a task taken back is missing in the records", &e);
+                    }
+                }
+                Err(e) => {
+                    report.leases_left += 1;
+                    report.not_recorded("a task could not be taken back", &e);
+                }
+            }
+        }
+        leases.into_iter().map(|l| l.lease_id).collect()
+    }
+
     async fn take_back_leases(
         &self,
         device: DeviceId,
@@ -1252,28 +1453,29 @@ impl HubInner {
     /// Grant and send a lease. `automatic`: placed by the hub, which never
     /// asks a node again that declined the task (the owner still may).
     async fn offer(&self, task: TaskId, device: DeviceId, automatic: bool) -> BridgeResult<Lease> {
+        // Room for the offer first: nothing may wait for a device behind the gate.
+        let link = self.session(device);
+        let (_turn, slot) = match &link {
+            Some(link) => (link.offers.acquire().await.ok(), link.reserve().await.ok()),
+            None => (None, None),
+        };
+        // Held until the offer is queued; see `dispatch_gate`.
+        let _gate = self.dispatch_gate.read().await;
         if self.is_halted() {
             return Err(BridgeError::Halted);
         }
-        let link = self.usable(device, Capability::RunTasks).await?;
+        let current = self.usable(device, Capability::RunTasks).await?;
+        let slot = match (slot, &link) {
+            (Some(slot), Some(link)) if link.session_id == current.session_id => slot,
+            // The session ended or was replaced meanwhile.
+            _ => return Err(BridgeError::Offline(device)),
+        };
         let now = self.clock.now();
         let (lease, spec) = if automatic {
             self.leases.grant_unless_declined(task, device, now).await?
         } else {
             self.leases.grant(task, device, now).await?
         };
-        if self.is_halted() {
-            // The stop was engaged while this grant was being written, after its
-            // sweep had read the live leases: take this one back too.
-            self.end_lease(
-                &lease,
-                LeaseState::Revoked,
-                "emergency stop",
-                Some(RevokeReason::Cancelled),
-            )
-            .await?;
-            return Err(BridgeError::Halted);
-        }
         self.services
             .audit
             .record(
@@ -1295,12 +1497,29 @@ impl HubInner {
             device,
             fencing_token: lease.fencing_token,
         });
-        let offer = Self::offer_message(&lease, &spec);
-        if let Err(e) = link.send(offer).await {
-            // The lease stays `offered`: it is re-sent on reconnect or expires.
-            tracing::debug!(%device, error = %e, "lease offer not delivered yet");
-        }
+        // If the session ends before this is delivered the lease stays
+        // `offered`: it is re-sent on reconnect or expires.
+        slot.send(Self::offer_message(&lease, &spec));
+        self.work_queued(device);
         Ok(lease)
+    }
+
+    /// Send an offer again to a device that reconnected without having seen
+    /// it, unless the lease ended or the emergency stop was engaged meanwhile.
+    async fn resend_offer(&self, link: &Link, lease: LeaseId) -> BridgeResult<()> {
+        let slot = link.reserve().await?;
+        let _gate = self.dispatch_gate.read().await;
+        if self.is_halted() {
+            return Ok(());
+        }
+        if let Some(lease) = self.leases.lease(lease).await?
+            && lease.state == LeaseState::Offered
+            && let Some(task) = self.leases.task(lease.task_id).await?
+        {
+            slot.send(Self::offer_message(&lease, &task));
+            self.work_queued(link.peer);
+        }
+        Ok(())
     }
 
     fn offer_message(lease: &Lease, task: &BridgeTask) -> Message {
@@ -1512,11 +1731,7 @@ impl HubInner {
                 continue;
             }
             match lease.state {
-                LeaseState::Offered => {
-                    if let Some(task) = self.leases.task(lease.task_id).await? {
-                        link.send(Self::offer_message(&lease, &task)).await?;
-                    }
-                }
+                LeaseState::Offered => self.resend_offer(link, lease.lease_id).await?,
                 _ => {
                     self.end_lease(
                         &lease,
@@ -1629,9 +1844,8 @@ impl HubInner {
     }
 }
 
-#[async_trait]
-impl LinkHandler for HubInner {
-    async fn on_message(&self, link: &Arc<Link>, message: Message) -> BridgeResult<()> {
+impl HubInner {
+    async fn handle_message(&self, link: &Arc<Link>, message: Message) -> BridgeResult<()> {
         let device = link.peer;
         // While stopped the hub's models do no work for nodes either.
         if let Message::InferenceRequest { request_id, .. } = &message
@@ -1646,7 +1860,20 @@ impl LinkHandler for HubInner {
                 })
                 .await;
         }
-        let message = match self.services.handle_common(link, message).await? {
+        let asked = match &message {
+            Message::InferenceRequest { request_id, .. } => Some(*request_id),
+            _ => None,
+        };
+        let outcome = self.services.handle_common(link, message).await?;
+        // A stop engaged since the check above may have swept this session
+        // before the request was registered: then it is cancelled here.
+        if let Some(request_id) = asked
+            && self.is_halted()
+            && link.cancel_serving(request_id)
+        {
+            tracing::info!(%device, %request_id, "inference for a device cancelled by the emergency stop");
+        }
+        let message = match outcome {
             CommonOutcome::NotCommon(message) => message,
             CommonOutcome::Handled | CommonOutcome::Goodbye(_) => return Ok(()),
             CommonOutcome::Refused { capability, what } => {
@@ -1738,7 +1965,18 @@ impl LinkHandler for HubInner {
                 }
                 Ok(())
             }
+            Message::HaltAck => {
+                if !link.halt_answered() {
+                    tracing::warn!(%device, "ignored an answer to a halt that was not sent");
+                }
+                Ok(())
+            }
             Message::LeaseRelease { lease_id, reason } => {
+                // A stop under way takes this lease back itself. Not waited
+                // for: the peer's answer to the stop comes on this session.
+                if self.is_halted() && self.sweep.try_lock().is_err() {
+                    return Ok(());
+                }
                 let reason: String = reason.chars().take(500).collect();
                 if let Some(ended) = self
                     .leases
@@ -1845,6 +2083,23 @@ impl LinkHandler for HubInner {
                 "unexpected {} from a node",
                 other.name()
             ))),
+        }
+    }
+}
+
+#[async_trait]
+impl LinkHandler for HubInner {
+    async fn on_message(&self, link: &Arc<Link>, message: Message) -> BridgeResult<()> {
+        let name = message.name();
+        match self.handle_message(link, message).await {
+            // While stopped, a database error must not end a session: the
+            // device's answer to the stop comes on it. Its work is taken
+            // back by the sweep.
+            Err(BridgeError::Storage(error)) if self.is_halted() => {
+                tracing::error!(peer = %link.peer, message = name, %error, "bridge message not recorded during the emergency stop");
+                Ok(())
+            }
+            other => other,
         }
     }
 

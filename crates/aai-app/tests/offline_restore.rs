@@ -41,7 +41,7 @@ async fn a_backup_replaces_a_database_that_cannot_be_opened() {
     let backup = damaged(dir.path(), &secrets).await;
     assert!(open(dir.path(), &secrets).await.is_err());
 
-    let restore = OfflineRestore::open(dir.path(), secrets.as_ref()).unwrap();
+    let restore = OfflineRestore::open(dir.path(), secrets.clone()).unwrap();
     // The damaged file cannot be copied, so the first attempt stops and changes nothing.
     let plan = restore.plan(&backup, None).await.unwrap();
     assert!(
@@ -105,10 +105,60 @@ async fn only_listed_backups_are_read() {
     let elsewhere = tempfile::tempdir().unwrap();
     let copy = elsewhere.path().join(backup.file_name().unwrap());
     std::fs::copy(&backup, &copy).unwrap();
-    let restore = OfflineRestore::open(dir.path(), secrets.as_ref()).unwrap();
+    let restore = OfflineRestore::open(dir.path(), secrets.clone()).unwrap();
     let refused = restore.plan(&copy, None).await;
     assert!(
         matches!(refused, Err(CoreError::NotFound { .. })),
         "{refused:?}"
     );
+}
+
+#[tokio::test]
+async fn an_undone_restore_is_recorded_and_a_clean_folder_has_none() {
+    let dir = tempfile::tempdir().unwrap();
+    let secrets = Arc::new(MemorySecretStore::default());
+    let core = open(dir.path(), &secrets).await.unwrap();
+    let restore = OfflineRestore::open(dir.path(), secrets.clone()).unwrap();
+    assert!(restore.unfinished_restore().unwrap().is_none());
+    // A refused undo never notes anything for the audit trail.
+    let noted = std::cell::Cell::new(false);
+    for token in ["", "made-up"] {
+        let refused = restore.undo_unfinished_restore(token, |_| {
+            noted.set(true);
+            Ok(())
+        });
+        assert!(refused.is_err(), "nothing was shown, nothing to undo");
+    }
+    assert!(!noted.get());
+
+    // A note whose undo did not finish is not reported as an undo.
+
+    core.audit_offline_undo("r9").await.unwrap();
+    let authority = core.security.take_session_authority().unwrap();
+    authority.bootstrap_owner("Owner", None).await.unwrap();
+    let actor = authority.start_unlocked_session().await.unwrap().0.actor();
+    let page = core
+        .audit_page(
+            &actor,
+            &AuditQuery {
+                action: Some("backup.restore".into()),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(page.entries.len(), 1, "{:?}", page.entries);
+    let entry = &page.entries[0];
+    assert_eq!(entry.details["undo_of_unexpected_restore"], "r9");
+    assert_eq!(entry.details["undo_finished"], false);
+    assert_eq!(entry.outcome, aai_security::AuditOutcome::Failed);
+    assert!(
+        entry
+            .reason
+            .as_deref()
+            .unwrap()
+            .contains("no record that it finished")
+    );
+    assert!(core.verify_audit_trail().await.problems.is_empty());
+    core.db.close().await;
 }

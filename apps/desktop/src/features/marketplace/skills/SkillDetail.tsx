@@ -6,20 +6,24 @@
  */
 import { useMutation } from "@tanstack/react-query";
 import { BookOpen } from "lucide-react";
+import { useState } from "react";
 import { Link } from "react-router";
+import { ConfirmDialog } from "@/components/Dialog";
 import { Badge, Button, EmptyState, ErrorState, Skeleton } from "@/components/ui";
 import { formatDateTime } from "@/lib/format";
 import { permissionItems } from "@/lib/extensions";
 import { useT } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import { DetailHeader, DetailLayout, DetailSection, InfoBlock, type InfoRow } from "../components";
+import { detailsAreForeign, localSummary } from "../localized";
 import { marketplacePath, type MarketplaceDetailProps } from "../registry";
 import { skillMarketApi, type MarketItem, type Marketplace, type TrustState } from "./api";
 import { appCardLink, appName, useAppConnected } from "./appLinks";
 import { AddButton, EssentialsButton, useRefreshSkills, useReviewDialog } from "./actions";
-import { ESSENTIALS_ID, essentialsItems, findItem, isEmptyPermissions, provenanceOf, widens } from "./logic";
+import { ESSENTIALS_ID, essentialsItems, findItem, isEmptyPermissions, isOfficialDownload, provenanceOf, widens } from "./logic";
 import { EssentialsIcon, SkillIcon } from "./SkillIcon";
 import { useMarketplace } from "./SkillsList";
+import { WhoHasIt } from "./WhoHasIt";
 import "./skills.css";
 
 export function SkillDetail({ itemId }: MarketplaceDetailProps) {
@@ -60,15 +64,18 @@ function ItemDetail({ item }: { item: MarketItem }) {
     onError: (err) => toast("error", t("marketplaceSkills.notRemoved", { name: item.name }), err.message),
   });
   const builtIn = item.origin.kind === "built_in";
+  const download = isOfficialDownload(item);
+  const downloaded = download && item.state.state === "added";
   const perms = item.permissions ? permissionItems(item.permissions) : null;
   const rows: InfoRow[] = [
     { label: t("marketplaceSkills.info.publisher"), value: item.publisher || null },
-    { label: t("marketplaceSkills.info.trust"), value: trustText(item.trust, t) },
+    { label: t("marketplaceSkills.info.trust"), value: download ? t("officialSkills.trust") : trustText(item.trust, t) },
     { label: t("marketplaceSkills.info.version"), value: item.version },
     { label: t("marketplaceSkills.info.updated"), value: item.updated ? formatUpdated(item.updated) : null },
     {
       label: t("marketplaceSkills.info.source"),
-      value: item.origin.kind === "built_in" ? t("marketplaceSkills.builtInSource") : `${item.origin.name} (${item.origin.location})`,
+      value: item.origin.kind === "built_in" ? t("marketplaceSkills.builtInSource") : item.origin.kind === "official" ? t("officialSkills.source") : `${item.origin.name} (${item.origin.location})`,
+      href: item.origin.kind === "official" ? item.origin.url : null,
     },
     { label: t("marketplaceSkills.info.package"), value: item.package_id },
   ];
@@ -81,16 +88,18 @@ function ItemDetail({ item }: { item: MarketItem }) {
           publisher={item.publisher || t("marketplaceSkills.unknownPublisher")}
           provenance={provenanceOf(item)}
           version={item.version}
-          summary={item.summary}
+          summary={localSummary(item)}
           icon={<SkillIcon item={item} />}
           actions={
             <>
-              <AddButton item={item} onReview={review.open} onShowReview={review.show} />
+              <AddButton item={item} onReview={review.open} onShowReview={review.show} onAddTo={review.addTo} />
               {builtIn && item.state.state === "added" && (
                 <Button size="sm" busy={remove.isPending} onClick={() => remove.mutate()}>
                   {t("marketplaceSkills.remove")}
                 </Button>
               )}
+              {downloaded && <Badge tone="ok">{t("officialSkills.downloaded")}</Badge>}
+              {downloaded && <RemoveDownload item={item} />}
             </>
           }
         />
@@ -103,9 +112,12 @@ function ItemDetail({ item }: { item: MarketItem }) {
         </DetailSection>
       )}
       <DetailSection title={t("marketplaceSkills.about")}>
+        {item.summaries && detailsAreForeign() && <p className="muted">{t("marketplace.detailsInEnglish")}</p>}
         <p className="selectable">{item.description}</p>
-        {!builtIn && <p className="muted">{t("marketplaceSkills.claimNote")}</p>}
+        {!builtIn && !download && <p className="muted">{t("marketplaceSkills.claimNote")}</p>}
+        {download && item.state.state === "available" && <p className="muted">{t("officialSkills.howItWorks")}</p>}
       </DetailSection>
+      {downloaded && <WhoHasIt item={item} />}
       <DetailSection title={t("marketplaceSkills.never")}>
         {item.never ? <p className="selectable">{item.never}</p> : <p className="muted">{t("marketplaceSkills.neverMissing")}</p>}
       </DetailSection>
@@ -135,7 +147,8 @@ function ItemDetail({ item }: { item: MarketItem }) {
             ))}
           </ul>
         )}
-        <h3 className="skill-subhead">{t("marketplaceSkills.hosts")}</h3>
+        <h3 className="skill-subhead">{t(download ? "officialSkills.hosts" : "marketplaceSkills.hosts")}</h3>
+        {download && item.network_hosts.length > 0 && <p className="muted">{t("officialSkills.hostsNote")}</p>}
         {item.network_hosts.length === 0 ? (
           <p className="muted">{t("marketplaceSkills.hostsNone")}</p>
         ) : (
@@ -158,6 +171,32 @@ function ItemDetail({ item }: { item: MarketItem }) {
       {(item.update || item.pending_diff) && <UpdateSection item={item} onReview={review.open} />}
       {review.dialog}
     </DetailLayout>
+  );
+}
+
+/** Delete the download, after saying that everybody loses it. */
+function RemoveDownload({ item }: { item: MarketItem }) {
+  const t = useT();
+  const refresh = useRefreshSkills();
+  const [asking, setAsking] = useState(false);
+  const remove = useMutation({
+    mutationFn: () => skillMarketApi.removeOfficial(item.skill ?? ""),
+    onSuccess: () => toast("success", t("officialSkills.removed", { name: item.name })),
+    onError: (err) => toast("error", t("officialSkills.notRemoved", { name: item.name }), err.message),
+    onSettled: () => {
+      setAsking(false);
+      refresh();
+    },
+  });
+  return (
+    <>
+      <Button size="sm" onClick={() => setAsking(true)}>
+        {t("officialSkills.remove")}
+      </Button>
+      <ConfirmDialog open={asking} onClose={() => setAsking(false)} onConfirm={() => remove.mutate()} title={t("officialSkills.removeTitle", { name: item.name })} confirmLabel={t("officialSkills.remove")} danger busy={remove.isPending}>
+        <p>{t("officialSkills.removeBody")}</p>
+      </ConfirmDialog>
+    </>
   );
 }
 
@@ -230,7 +269,7 @@ function EssentialsDetail({ market }: { market: Marketplace }) {
         <ul className="skill-list">
           {items.map((i) => (
             <li key={i.key}>
-              <Link to={marketplacePath("skills", i.key)}>{i.name}</Link> <span className="muted">{i.summary}</span>{" "}
+              <Link to={marketplacePath("skills", i.key)}>{i.name}</Link> <span className="muted">{localSummary(i)}</span>{" "}
               {i.state.state === "added" && <Badge tone="ok">{t("marketplaceSkills.addedShort")}</Badge>}
             </li>
           ))}

@@ -11,7 +11,7 @@ use tauri::State;
 
 #[tauri::command]
 pub async fn apps_list(state: State<'_, AppState>) -> ApiResult<AppsOverview> {
-    Ok(state.core.apps().await?)
+    Ok(state.signed_in().await?.apps().await?)
 }
 
 #[tauri::command]

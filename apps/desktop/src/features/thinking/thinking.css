@@ -1,0 +1,30 @@
+.thinking {
+  display: grid;
+  gap: var(--space-2, 8px);
+  justify-items: start;
+}
+
+.thinking .thinking-select {
+  width: auto;
+  max-width: 100%;
+}
+
+.thinking-note {
+  display: block;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.thinking-compact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.thinking-label {
+  color: var(--text-muted);
+}
+
+.thinking-compact .thinking-note {
+  flex-basis: 100%;
+}

@@ -1,7 +1,7 @@
 export default {
   title: "Handbok",
   lede: "Stående instruktioner för alla nuvarande och framtida anställda i {company}. De går in i varje körning som instruktioner från dig.",
-  noPermissions: "Handboken styr hur de anställda arbetar. Den kan inte ge behörigheter: verktyg, godkännanden och utgiftsgränser ställs in på egna skärmar, och inget som står här ändrar dem.",
+  noPermissions: "Handboken vägleder hur medarbetare arbetar. Den kan inte ge tillstånd: verktyg, godkännanden och utgiftsgränser ställs in på egna skärmar, och inget du skriver här ändrar dem.",
   loadFailed: "Det gick inte att läsa in handboken",
   emptyTitle: "Ingen handbok än",
   emptyBody: "Skriv ner det du annars skulle upprepa i varje befattningsprofil: husstil, hur man rapporterar, vad som ska kontrolleras innan arbete lämnas in.",

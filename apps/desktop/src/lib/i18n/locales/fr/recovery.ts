@@ -44,4 +44,13 @@ export default {
   bringBackFailed: "La sauvegarde n’a pas pu être restaurée",
   noCopy: "Vos données actuelles n’ont pas pu être copiées avant",
   noCopyHint: "Vous pouvez continuer sans cette copie. Les fichiers actuels sont tout de même mis de côté et conservés sur cet ordinateur.",
+  unfinishedTitle: "Une restauration inachevée empêche le démarrage",
+  unfinishedBody: "Une sauvegarde du {date} était en train d'être mise en place, mais ce n'est pas celle que vous avez choisie en dernier. Quelqu'un a peut-être remis une ancienne. Vous pouvez l'annuler, et les données d'avant reviennent.",
+  unfinishedKept: "Rien n'est supprimé. Les données copiées en partie et une note à leur sujet restent dans le dossier de données.",
+  undoUnfinished: "Annuler",
+  undoTitle: "Annuler la restauration inachevée ?",
+  undoBody: "Les données d'avant le début de cette restauration sont remises en place. Le journal de sécurité le note au prochain démarrage.",
+  undoDone: "Annulé. Vos données d'avant sont de retour. Redémarrez l'app.",
+  undoFailed: "La restauration n'a pas pu être annulée",
+  unfinishedFailed: "Cette fenêtre n'a pas pu vérifier s'il reste une restauration inachevée",
 };

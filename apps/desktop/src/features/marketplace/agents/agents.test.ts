@@ -13,6 +13,7 @@ import { filterItems } from "../skills/logic";
 import type { AgentMarketplace, AgentPackage, BuiltinAgent, PackageAgent } from "./api";
 import { AgentDetailView, ModelFitList } from "./AgentDetail";
 import { AgentsListView } from "./AgentsList";
+import { TemplatePreview } from "./ShareEmployeeDialog";
 import { byCategory, entries, featuredEntries, filterEntries, modelFitSummary, packageCategory, provenanceOfEntry, skillCardKey, toolsGiven, withheldKey } from "./logic";
 import { tab } from "./tab";
 
@@ -135,7 +136,7 @@ describe("Agents tab helpers", () => {
   });
 
   it("says plainly when no model is connected or none fits", () => {
-    const m = (eligible: boolean): EligibleModel => ({ provider: "mock", model_id: "m", account_id: "a", display_name: "Mock", source_label: "Mock, demo", tier: "strong", vision: false, local: false, eligible, reason: eligible ? null : "too weak" });
+    const m = (eligible: boolean): EligibleModel => ({ provider: "mock", model_id: "m", account_id: "a", display_name: "Mock", source_label: "Mock, demo", tier: "strong", vision: false, local: false, eligible, unrated_choice: false, can_check_tools: false, tools_tested: null, reason: eligible ? null : "too weak" });
     expect(modelFitSummary([]).state).toBe("none_connected");
     expect(modelFitSummary([m(false)])).toEqual({ state: "none_fits", total: 1 });
     const fits = modelFitSummary([m(true), m(false)]);
@@ -145,6 +146,13 @@ describe("Agents tab helpers", () => {
     const some = text(createElement(ModelFitList, { models: [m(true), m(false)] }));
     expect(some).toContain("1 of your 2 connected models fit");
     expect(some.toLowerCase()).not.toContain("free");
+    // Not sure to fit, but the hire step lets the person take it.
+    const unrated = { ...m(false), tier: "unrated" as const, unrated_choice: true };
+    const unknownTools = { ...m(false), tier: "unrated" as const, can_check_tools: true };
+    const may = text(createElement(ModelFitList, { models: [unrated, unknownTools, m(false)] }));
+    expect(may).toContain("None of your 3 connected models is sure to fit this class, but you can still choose one of these");
+    expect(may.match(/Its tool use can be checked when you hire/g)).toHaveLength(1);
+    expect(modelFitSummary([m(true), unrated]).state).toBe("fits");
   });
 
   it("links built-in recommended skills to their cards only", () => {
@@ -232,5 +240,19 @@ describe("Agents tab", () => {
 
   it("an unknown key shows a not-found page", () => {
     expect(text(createElement(AgentDetailView, { market: market([]), itemId: "builtin:nope" }))).toContain("This agent is not listed");
+  });
+});
+
+describe("sharing an employee as a template", () => {
+  it("shows what was taken out, the exact files and that the owner must read it", () => {
+    const out = text(createElement(TemplatePreview, { preview: { title: "Baker", summary: "Bakes.", folder_name: "baker-template", files: [{ path: "agents/baker.json", text: "{ the file }" }], removed: [{ place: "instructions", kind: "address", text: "crm.acme.local" }, { place: "duties", kind: "secret", text: "" }], kept: [{ place: "title", kind: "file_name", text: "Nowak.docx" }], notes: ["skills: none were listed"], license: "AGPL-3.0-only" } }));
+    expect(out).toContain("Read everything before you share it");
+    expect(out).toContain("crm.acme.local address, in the instructions");
+    expect(out).toContain("A key or password, not shown here");
+    expect(out).toContain("Nowak.docx file name, in the title");
+    expect(out).toContain("skills: none were listed");
+    expect(out).toContain("AGPL-3.0-only");
+    expect(out).toContain("agents/baker.json");
+    expect(out).toContain("{ the file }");
   });
 });

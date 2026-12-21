@@ -159,6 +159,8 @@ pub struct Recorder {
     pub audit: Mutex<Vec<LinkEvent>>,
     /// Answer like the app does while the desktop is locked.
     pub locked: std::sync::atomic::AtomicBool,
+    /// Answer like the app does when it cannot save a stop.
+    pub stop_unsaved: std::sync::atomic::AtomicBool,
 }
 
 #[async_trait]
@@ -173,8 +175,11 @@ impl DecisionSink for Recorder {
 }
 #[async_trait]
 impl EmergencyStop for Recorder {
-    async fn engage(&self, r: &StopRequest) {
+    async fn engage(&self, r: &StopRequest) -> StopReport {
         self.stops.lock().unwrap().push(r.clone());
+        StopReport {
+            saved: !self.stop_unsaved.load(std::sync::atomic::Ordering::SeqCst),
+        }
     }
 }
 #[async_trait]
@@ -328,4 +333,50 @@ pub async fn owner_session(db: &aai_storage::Db) -> aai_security::Actor {
     let authority = security.take_session_authority().unwrap();
     authority.bootstrap_owner("Owner", None).await.unwrap();
     authority.start_unlocked_session().await.unwrap().0.actor()
+}
+
+/// Signed-in desk sessions of an owner and of an Admin, a Manager, a Member
+/// and a Viewer, made the way the app makes them (password sign-in).
+pub async fn desk_people() -> Vec<(aai_security::Role, aai_security::Actor)> {
+    use aai_security::{CompanyScope, NewCredential, NewUser, Role, Secret};
+    let db = aai_storage::Db::open_in_memory().await.unwrap();
+    let security = aai_security::SecurityService::new(
+        db,
+        aai_core::EventBus::default(),
+        Arc::new(aai_security::MemoryKeyProvider::new()),
+    );
+    let authority = security.take_session_authority().unwrap();
+    let owner_pw = "owner-Passw0rd-long";
+    let boot = authority
+        .bootstrap_owner("Owner", Some(NewCredential::password(owner_pw)))
+        .await
+        .unwrap();
+    let login = |id, pw: &str| {
+        let pw = Secret::new(pw.to_string());
+        let authority = &authority;
+        async move { authority.login(id, &pw).await.unwrap().0.actor() }
+    };
+    let owner = login(boot.owner.id, owner_pw).await;
+    let mut people = vec![(Role::Owner, owner.clone())];
+    for role in [Role::Admin, Role::Manager, Role::Member, Role::Viewer] {
+        let pw = format!("{role:?}-Passw0rd-long");
+        let user = security
+            .create_user(
+                &owner,
+                NewUser {
+                    display_name: format!("{role:?}"),
+                    role,
+                    // A manager covers listed companies only.
+                    scope: match role {
+                        Role::Manager => CompanyScope::only([aai_core::id::CompanyId::new()]),
+                        _ => CompanyScope::All,
+                    },
+                    credential: NewCredential::password(pw.clone()),
+                },
+            )
+            .await
+            .unwrap();
+        people.push((role, login(user.id, &pw).await));
+    }
+    people
 }

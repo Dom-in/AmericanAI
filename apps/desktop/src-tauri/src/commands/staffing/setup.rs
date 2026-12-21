@@ -74,7 +74,7 @@ fn status_message(status: ConnectionStatus) -> Option<String> {
 /// Everything connected in the Agents tab, with tier and status.
 #[tauri::command]
 pub async fn staffing_connected_pool(state: State<'_, AppState>) -> ApiResult<PoolView> {
-    let pool = state.core.connected_pool().await?;
+    let pool = state.signed_in().await?.connected_pool().await?;
     let items = pool
         .entries
         .into_iter()
@@ -111,7 +111,11 @@ pub async fn staffing_check_draft_chain(
     position: Position,
     chain: Chain,
 ) -> ApiResult<EligibilityReport> {
-    Ok(state.core.staffing_draft_report(position, &chain).await?)
+    Ok(state
+        .signed_in()
+        .await?
+        .staffing_draft_report(position, &chain)
+        .await?)
 }
 
 #[tauri::command]
@@ -120,7 +124,11 @@ pub async fn staffing_propose_draft_chain(
     position: Position,
     boss: BossChoice,
 ) -> ApiResult<ChainProposal> {
-    Ok(state.core.staffing_draft_proposal(position, &boss).await?)
+    Ok(state
+        .signed_in()
+        .await?
+        .staffing_draft_proposal(position, &boss)
+        .await?)
 }
 
 /// The "New company" wizard's Create.

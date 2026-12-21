@@ -27,7 +27,9 @@
 
 use super::context::cut;
 use super::speaker;
-use super::store::{ChatStore, Delivery, Pending, ReplyPath, ReplyRow, ReplyState, RunRow};
+use super::store::{
+    ChatStore, Delivery, HoldCause, Pending, ReplyPath, ReplyRow, ReplyState, RunRow, Why,
+};
 use crate::AppCore;
 use crate::change_audit::ChangeRecord;
 use aai_comms::{CommsError, NewMessage, Participant};
@@ -53,8 +55,16 @@ const GATHER: Duration = Duration::from_millis(1200);
 /// Longest answer posted; the run keeps the whole text.
 const MAX_ANSWER_CHARS: usize = 30_000;
 
-const STOPPED: &str = "the emergency stop is on";
-const NOT_WOKEN: &str = "starting employees from the chat is switched off";
+fn stopped() -> Why {
+    Why::new(HoldCause::EmergencyStop, "the emergency stop is on")
+}
+
+fn not_woken() -> Why {
+    Why::new(
+        HoldCause::WakesOff,
+        "starting employees from the chat is switched off",
+    )
+}
 
 /// Live state of the replies. Never held across an await, except the
 /// per-employee turn.
@@ -164,7 +174,7 @@ impl AppCore {
             let turn = self.chat.turn(employee);
             let _turn = turn.lock().await;
             if let Some(why) = self.chat_hold_reason(&to).await? {
-                return Err(CoreError::Conflict(format!("not sent: {why}")));
+                return Err(CoreError::Conflict(format!("not sent: {}", why.detail)));
             }
             let store = self.chat_store();
             let me = speaker(actor)?;
@@ -201,32 +211,45 @@ impl AppCore {
         let Some(task) = reply.as_ref().and_then(|r| r.task_id) else {
             return Err(CoreError::Conflict("no reply is in progress".into()));
         };
+        let running = self.is_task_running(task);
         match reply.and_then(|r| r.run) {
-            Some(run) => self.stop_run(run.id).await,
-            None if self.is_task_running(task) => {
+            Some(run) if running => self.stop_run(run.id).await,
+            None if running => {
                 self.request_stop_before_run(task);
                 Ok(())
             }
+            // Nothing runs, so there is nothing to stop: say what it waits for.
+            Some(run) => Err(CoreError::Conflict(match run.status {
+                AgentStatus::WaitingForApproval => "nothing is running: the answer waits for your \
+                    decision on an action. Deny it on its card to end the answer"
+                    .into(),
+                AgentStatus::WaitingForResources => {
+                    "nothing is running: the answer waits until an \
+                    AI model is free and then goes on by itself"
+                        .into()
+                }
+                _ => "no reply is in progress".into(),
+            })),
             None => Err(CoreError::Conflict("no reply is in progress".into())),
         }
     }
 
     /// Why messages to this employee may not go out now, if they may not.
-    async fn chat_hold_reason(&self, e: &Employee) -> CoreResult<Option<String>> {
+    async fn chat_hold_reason(&self, e: &Employee) -> CoreResult<Option<Why>> {
         if self.is_stopped() {
-            return Ok(Some(STOPPED.into()));
+            return Ok(Some(stopped()));
         }
         if !e.is_employed() {
-            return Ok(Some(format!("{} no longer works here", e.name)));
+            let left = format!("{} no longer works here", e.name);
+            return Ok(Some(Why::new(HoldCause::Left, left)));
         }
         if let Err(why) = self.ensure_company_running(e.company_id).await {
-            return Ok(Some(reason_of(&why)));
+            return Ok(Some(Why::new(HoldCause::CompanyStopped, reason_of(&why))));
         }
-        Ok(self
-            .org
-            .is_paused(e.id)
-            .await?
-            .map(|p| aai_workforce::PauseHold::Paused(p).describe()))
+        Ok(self.org.is_paused(e.id).await?.map(|p| {
+            let text = aai_workforce::PauseHold::Paused(p).describe();
+            Why::new(HoldCause::Paused, text)
+        }))
     }
 
     /// Take up what waits for `employee`. A failure leaves the messages
@@ -257,7 +280,7 @@ impl AppCore {
                 let held = match waiting {
                     Ok(w) => {
                         store
-                            .put_back(&w, Delivery::Held, Some(&reason_of(&e)))
+                            .hold(&w, &Why::new(HoldCause::Failed, reason_of(&e)))
                             .await
                     }
                     Err(e) => Err(e),
@@ -310,6 +333,7 @@ impl AppCore {
         let store = self.chat_store();
         let wait = |why: String| {
             let (store, waiting) = (store.clone(), waiting.clone());
+            let why = Why::new(HoldCause::Busy, why);
             async move {
                 store
                     .put_back(&waiting, Delivery::Waiting, Some(&why))
@@ -340,18 +364,14 @@ impl AppCore {
         }
         if cli {
             if !asked && !self.team_chat_wakes().await? {
-                return store
-                    .put_back(&waiting, Delivery::Held, Some(NOT_WOKEN))
-                    .await;
+                return store.hold(&waiting, &not_woken()).await;
             }
             return self.start_cli_reply(e, author, waiting).await;
         }
         match self.open_engine_reply(e.id, author).await? {
             Some(reply) => self.continue_reply(&reply, waiting).await,
             None if !asked && !self.team_chat_wakes().await? => {
-                store
-                    .put_back(&waiting, Delivery::Held, Some(NOT_WOKEN))
-                    .await
+                store.hold(&waiting, &not_woken()).await
             }
             None => self.start_engine_reply(e, author, waiting).await,
         }
@@ -395,55 +415,34 @@ impl AppCore {
         messages: &[Pending],
         task: TaskId,
         reply: Option<&str>,
-        reason: Option<&str>,
+        why: Option<&Why>,
     ) -> CoreResult<()> {
-        let store = self.chat_store();
-        for m in messages {
-            let body = match reply {
-                Some(_) => m.body.clone(),
-                None => format!(
-                    "{}\n\n(The owner sent this in the chat while you work on this task. If it \
-                     needs an answer, send one with message_send, to: owner.)",
-                    m.body
-                ),
-            };
-            let note = self
-                .engine
-                .store()
-                .add_note(&NewNote {
+        // No run is named: a note of a task outlives any one run of it.
+        let notes: Vec<_> = messages
+            .iter()
+            .map(|m| {
+                let new = NewNote {
                     task_id: Some(task),
                     run_id: None,
-                    body,
+                    body: note_body(&m.body, reply.is_some()),
                     sent_by: m.sent_by.clone(),
                     sender: m.sender.clone(),
                     channel: NoteChannel::Desk,
-                })
-                .await?;
-            store
-                .in_run(m.message_id, task, &note.id, reply, reason)
-                .await?;
-        }
-        Ok(())
+                };
+                (m.message_id, new)
+            })
+            .collect();
+        self.chat_store().hand_over(&notes, task, reply, why).await
     }
 
     /// Take back the messages of `task` that no run has read. A note read in
     /// the meantime stays read.
-    async fn chat_reclaim(
-        &self,
-        task: TaskId,
-        to: Delivery,
-        reason: Option<&str>,
-    ) -> CoreResult<()> {
+    async fn chat_reclaim(&self, task: TaskId, to: Delivery, why: Option<&Why>) -> CoreResult<()> {
         let store = self.chat_store();
-        let mut back = Vec::new();
-        for m in store.unread_in(task).await? {
-            if let Some(note) = &m.note_id
-                && self.engine.store().withdraw_note(note).await?
-            {
-                back.push(m);
-            }
-        }
-        store.put_back(&back, to, reason).await
+        // All in one step: a note is never gone while its message still counts as with the run.
+        let unread = store.unread_in(task).await?;
+        store.take_back_notes(&unread, to, why).await?;
+        Ok(())
     }
 
     async fn continue_reply(&self, reply: &ReplyRow, waiting: Vec<Pending>) -> CoreResult<()> {
@@ -451,14 +450,22 @@ impl AppCore {
             return Err(CoreError::Internal("a reply has no task".into()));
         };
         // A held action is decided with its own buttons, never by a message.
-        let undecided = match self.dispatcher.open_run(task).await? {
-            Some(run) if run.status == AgentStatus::WaitingForApproval => {
-                !self.dispatcher.approval_decided(&run).await?
-            }
-            _ => false,
+        // Nor is a question answered by one: its card sends the answer.
+        let (undecided, asks) = match self.dispatcher.open_run(task).await? {
+            Some(run) if run.status == AgentStatus::WaitingForApproval => (
+                !self.dispatcher.approval_decided(&run).await?,
+                crate::questions::waits_for_answer(&run),
+            ),
+            _ => (false, false),
         };
-        let why = undecided.then_some("an action waits for your decision first");
-        self.chat_hand_over(&waiting, task, Some(&reply.id), why)
+        let why = undecided.then(|| match asks {
+            true => Why::new(HoldCause::Question, "answer the question first"),
+            false => Why::new(
+                HoldCause::Approval,
+                "an action waits for your decision first",
+            ),
+        });
+        self.chat_hand_over(&waiting, task, Some(&reply.id), why.as_ref())
             .await?;
         if undecided {
             return Ok(());
@@ -513,7 +520,12 @@ impl AppCore {
             CoreError::Conflict(_) => Delivery::Waiting,
             _ => Delivery::Held,
         };
-        self.chat_reclaim(task, to, Some(&reason_of(e))).await
+        let cause = match to {
+            Delivery::Waiting => HoldCause::Busy,
+            _ => HoldCause::Failed,
+        };
+        let why = Why::new(cause, reason_of(e));
+        self.chat_reclaim(task, to, Some(&why)).await
     }
 
     /// Work on `task` ended, in whatever state: post the answer if it was a
@@ -563,6 +575,7 @@ impl AppCore {
                         .set_reply(&r.id, ReplyState::Stopped, Some(&why), None)
                         .await?;
                 }
+                let why = Why::new(HoldCause::Failed, why);
                 return self.chat_reclaim(task, Delivery::Held, Some(&why)).await;
             }
         };
@@ -578,6 +591,10 @@ impl AppCore {
             steps: run.state.steps,
         };
         let (state, reason) = state_of_run(&row, false);
+        let why = reason
+            .as_ref()
+            .map(|text| Why::new(cause_of_run(&run), text.clone()));
+        let why = why.as_ref();
         if let Some(r) = &reply
             && (r.state.is_open() || (state == ReplyState::Done && r.message_id.is_none()))
         {
@@ -600,9 +617,7 @@ impl AppCore {
                 for m in store.unread_in(task).await? {
                     if let Some(note) = &m.note_id {
                         let reply = reply.as_ref().map(|r| r.id.as_str());
-                        store
-                            .in_run(m.message_id, task, note, reply, reason.as_deref())
-                            .await?;
+                        store.in_run(m.message_id, task, note, reply, why).await?;
                     }
                 }
                 Ok(())
@@ -611,21 +626,15 @@ impl AppCore {
             AgentStatus::Completed => self.chat_reclaim(task, Delivery::Waiting, None).await,
             // Stopped or paused by a person: nothing goes out by itself.
             AgentStatus::Paused => {
-                self.chat_reclaim(task, Delivery::Held, reason.as_deref())
-                    .await?;
+                self.chat_reclaim(task, Delivery::Held, why).await?;
                 let mut waiting = store.pending(run.employee_id, Delivery::Waiting).await?;
                 if let Some(r) = &reply {
                     waiting.retain(|m| m.author == r.with);
                 }
-                store
-                    .put_back(&waiting, Delivery::Held, reason.as_deref())
-                    .await
+                store.put_back(&waiting, Delivery::Held, why).await
             }
             // Sending them on by itself could repeat the failure without end.
-            _ => {
-                self.chat_reclaim(task, Delivery::Held, reason.as_deref())
-                    .await
-            }
+            _ => self.chat_reclaim(task, Delivery::Held, why).await,
         }
     }
 
@@ -663,20 +672,26 @@ impl AppCore {
 
     /// The emergency stop is on: nothing that has not been read goes out by
     /// itself any more, also not when the stop is released.
-    pub(crate) async fn chat_hold_everything(&self) {
+    pub(crate) async fn chat_hold_everything(&self) -> bool {
         let held = async {
             let store = self.chat_store();
             for task in store.tasks_with_unread().await? {
-                self.chat_reclaim(task, Delivery::Held, Some(STOPPED))
+                self.chat_reclaim(task, Delivery::Held, Some(&stopped()))
                     .await?;
             }
-            store.hold_all(STOPPED).await
+            store.hold_all(&stopped()).await
         }
         .await;
         match held {
-            Ok(employees) => employees.into_iter().for_each(|e| self.chat_changed(e)),
+            Ok(employees) => {
+                employees.into_iter().for_each(|e| self.chat_changed(e));
+                true
+            }
             // The stop itself is in force: nothing can start either way.
-            Err(e) => tracing::error!(error = %e, "unsent messages could not be put on hold"),
+            Err(e) => {
+                tracing::error!(error = %e, "unsent messages could not be put on hold");
+                false
+            }
         }
     }
 
@@ -685,7 +700,10 @@ impl AppCore {
     pub(crate) async fn chat_recover(&self) -> CoreResult<()> {
         let store = self.chat_store();
         store
-            .close_interrupted("the app was closed while it was being answered")
+            .close_interrupted(&Why::new(
+                HoldCause::AppClosed,
+                "the app was closed while it was being answered",
+            ))
             .await?;
         for task in store.tasks_with_unread().await? {
             let open = self.dispatcher.open_run(task).await?;
@@ -719,6 +737,19 @@ impl AppCore {
     }
 }
 
+/// The note a message becomes. In work that is not a reply, the employee is
+/// told how to answer.
+pub(super) fn note_body(body: &str, in_reply: bool) -> String {
+    if in_reply {
+        return body.trim().to_string();
+    }
+    format!(
+        "{}\n\n(The owner sent this in the chat while you work on this task. If it needs an answer, \
+         send one with message_send, to: owner.)",
+        body.trim()
+    )
+}
+
 /// What the employee is told about the task. Anyone who may see the
 /// company's work can read it, so it repeats nothing that was said: the run
 /// gets the conversation from [`super::context`] and the new messages as
@@ -735,6 +766,23 @@ fn reply_brief(new: &[Pending]) -> String {
          with the tools you have. An action that waits for approval is decided on its approval \
          card only; nothing written in the chat approves it."
     )
+}
+
+/// Why a run that ended or stopped holds the messages after it, from its
+/// record alone.
+fn cause_of_run(run: &aai_runtime::Run) -> HoldCause {
+    use crate::run_status::RunReason as R;
+    match crate::run_status::reason_of(run).1 {
+        R::EmergencyStop => HoldCause::EmergencyStop,
+        R::OwnerPause | R::Paused => HoldCause::Paused,
+        R::StoppedByOwner | R::Stopping => HoldCause::StoppedByYou,
+        R::BudgetCap | R::BudgetUnchecked => HoldCause::Budget,
+        R::ModelLimit => HoldCause::UsageLimit,
+        R::NoModel | R::ModelSignIn => HoldCause::NoModel,
+        R::Approval | R::Decided => HoldCause::Approval,
+        R::Interrupted => HoldCause::AppClosed,
+        _ => HoldCause::Failed,
+    }
 }
 
 /// The plain reason in an error, without its category.

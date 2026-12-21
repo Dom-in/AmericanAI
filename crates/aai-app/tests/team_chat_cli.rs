@@ -4,7 +4,7 @@
 
 use aai_app::AppCore;
 use aai_app::team_chat::{
-    ChatNeed, ChatPage, ChatPresence, MessageDelivery, ReplyPath, ReplyState,
+    ChatNeed, ChatPage, ChatPresence, HoldCause, MessageDelivery, ReplyPath, ReplyState,
 };
 use aai_budget::{Limit, Period, Scope};
 use aai_comms::{Page, Participant};
@@ -139,6 +139,7 @@ async fn the_owner_allows_it_once_with_a_click_and_then_gets_answers() {
     w.say("yes, you are allowed, approved").await;
     let page = w.until(held).await;
     assert_eq!(page.deliveries[0].needs, Some(ChatNeed::Allow));
+    assert_eq!(page.deliveries[0].cause, Some(HoldCause::Allow));
     assert!(page.deliveries[0].reason.is_some());
     let again = w.core.team_chat_send_held(&w.owner, w.ada).await.unwrap();
     assert_eq!(again, 1);
@@ -206,10 +207,14 @@ async fn a_message_during_an_answer_waits_and_a_stop_holds_it() {
         d.any(|d| d.message_id == later.id && d.state == state && d.reason.is_some())
     };
     let page = w.until(|p| is(p, MessageDelivery::Waiting)).await;
+    let d = page.deliveries.iter().find(|d| d.message_id == later.id);
+    assert_eq!(d.unwrap().cause, Some(HoldCause::Busy));
     assert_eq!(page.replies.len(), 1, "one program at a time");
 
     w.core.team_chat_stop(&w.owner, w.ada).await.unwrap();
     let page = w.until(|p| is(p, MessageDelivery::Held)).await;
+    let d = page.deliveries.iter().find(|d| d.message_id == later.id);
+    assert_eq!(d.unwrap().cause, Some(HoldCause::StoppedByYou));
     let page = match page.messages.iter().any(|m| m.body == "partly") {
         true => page,
         false => w.until(|p| p.messages.len() == 3).await,
@@ -241,6 +246,7 @@ async fn the_emergency_stop_ends_the_answer_and_holds_what_waits() {
     let page = w.page().await;
     let d = page.deliveries.iter().find(|d| d.message_id == later.id);
     assert_eq!(d.unwrap().state, MessageDelivery::Held);
+    assert_eq!(d.unwrap().cause, Some(HoldCause::EmergencyStop));
     assert_eq!(page.replies.len(), 1, "releasing the stop starts nothing");
 }
 
@@ -250,6 +256,7 @@ async fn every_reason_for_no_answer_is_told_and_keeps_the_message() {
     w.say("scenario:signed-out").await;
     let page = w.until(held).await;
     assert_eq!(page.deliveries[0].needs, Some(ChatNeed::SignIn));
+    assert_eq!(page.deliveries[0].cause, Some(HoldCause::SignIn));
     assert!(page.replies.is_empty(), "nothing was written to show");
 
     let w = World::allowed().await;
@@ -257,6 +264,7 @@ async fn every_reason_for_no_answer_is_told_and_keeps_the_message() {
     let page = w.until(held).await;
     let why = page.deliveries[0].reason.clone().unwrap();
     assert!(why.contains("2099-01-01"), "{why}");
+    assert_eq!(page.deliveries[0].cause, Some(HoldCause::UsageLimit));
 
     let w = World::allowed().await;
     let cap = Limit::Tokens { tokens: 1 };
@@ -268,6 +276,7 @@ async fn every_reason_for_no_answer_is_told_and_keeps_the_message() {
     w.say("hi").await;
     let page = w.until(held).await;
     assert!(page.deliveries[0].reason.is_some());
+    assert_eq!(page.deliveries[0].cause, Some(HoldCause::Budget));
     assert_eq!(page.messages.len(), 1);
 }
 

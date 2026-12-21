@@ -6,8 +6,8 @@
 //! [`stage_available`](SkillService::stage_available), which ends in the
 //! usual human review. Nothing here installs, approves or assigns anything.
 //!
-//! "Official" means one thing: the package is first-party, which only the
-//! built-in installer can make it. No listing, manifest or publisher name can
+//! "Official" means one thing: the skill is built in, or its content matches
+//! the index of official downloads inside this app. No source listing, manifest or publisher name can
 //! earn it, and a third-party package that uses the AmericanAI name is
 //! marked as an impersonation instead (see also the scan).
 
@@ -15,10 +15,10 @@ use super::SkillService;
 use super::builtin::{BUILTIN_FEATURED, BUILTIN_PACKAGE_ID};
 use crate::error::SkillResult;
 use crate::fetch::{AvailablePackage, Source};
-use crate::manifest::Permissions;
+use crate::manifest::{FIRST_PARTY_PREFIX, Permissions};
 use crate::market::{
-    OTHER_CATEGORY, category_of, claims_first_party, display_name, skill_network_hosts,
-    skill_never, skill_required_apps, use_when,
+    OTHER_CATEGORY, category_of, claims_first_party, display_name, first_party_summaries,
+    skill_network_hosts, skill_never, skill_required_apps, use_when,
 };
 use crate::model::{PackageDiff, PackageVersion, Scope, SourceId, VersionState};
 use crate::signature::{
@@ -36,7 +36,7 @@ pub const OFFICIAL_PUBLISHER: &str = "AmericanAI";
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "state", rename_all = "snake_case")]
 pub enum TrustState {
-    /// Built into AmericanAI. Only built-ins are official.
+    /// Built into AmericanAI, or matching its list of official downloads.
     Official,
     /// A valid signature from a key the owner trusts; `publisher` is the owner's name for the key.
     Trusted {
@@ -62,6 +62,10 @@ pub enum TrustState {
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum MarketOrigin {
     BuiltIn,
+    /// An official skill, downloaded on request. `url`: where its files can be read.
+    Official {
+        url: String,
+    },
     Source {
         source_id: SourceId,
         name: String,
@@ -96,7 +100,7 @@ pub struct MarketUpdate {
 /// One card.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MarketItem {
-    /// Stable key: `builtin:<skill>` or `<source id>:<package id>`.
+    /// Stable key: `builtin:<skill>`, `official:<skill>` or `<source id>:<package id>`.
     pub key: String,
     pub package_id: String,
     /// The skill, for built-in cards (one card per built-in skill).
@@ -104,6 +108,10 @@ pub struct MarketItem {
     pub name: String,
     /// The one-line "Use when…".
     pub summary: String,
+    /// `summary` in the app's other languages, keyed by locale. Only AmericanAI's
+    /// own skills (built in or official) have them; the screen falls back to `summary`.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub summaries: BTreeMap<String, String>,
     pub description: String,
     pub category: String,
     pub publisher: String,
@@ -161,6 +169,7 @@ impl SkillService {
                 .filter(|i| i.state == MarketState::Added)
                 .count(),
         };
+        items.extend(self.official_items().await?);
         let sources = self.sources().await?;
         let trusted = self.store.publishers().await?;
         for source in sources.iter().filter(|s| s.enabled) {
@@ -203,6 +212,7 @@ impl SkillService {
                 skill: Some(name.clone()),
                 name: display_name(&name, &info.metadata),
                 summary: use_when(&info.description),
+                summaries: first_party_summaries(&name, &use_when(&info.description)),
                 description: info.description.clone(),
                 category: category_of(info.metadata.get("category").map(String::as_str))
                     .to_string(),
@@ -239,8 +249,8 @@ impl SkillService {
         trusted: &[TrustedPublisher],
     ) -> SkillResult<MarketItem> {
         let installed = self.store.package(&listing.package_id).await?;
-        // A first-party id can only come from the binary; a source offering one is not it.
-        let ours = installed.filter(|p| !p.first_party);
+        // A reserved id never comes from a source; one that offers it is not it.
+        let ours = installed.filter(|p| !p.first_party && !p.id.starts_with(FIRST_PARTY_PREFIX));
         let versions: Vec<PackageVersion> = match &ours {
             Some(p) => self.versions(&p.id).await?,
             None => Vec::new(),
@@ -283,6 +293,7 @@ impl SkillService {
             skill: None,
             name: listing.name.clone(),
             summary: use_when(&listing.description),
+            summaries: BTreeMap::new(),
             description: listing.description.clone(),
             category: if d.category.is_empty() {
                 OTHER_CATEGORY.to_string()

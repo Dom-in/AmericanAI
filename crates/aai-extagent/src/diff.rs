@@ -68,6 +68,9 @@ async fn git(worktree: &Worktree, args: &[&str], cap: usize) -> ExtResult<(Strin
     let mut full: Vec<OsString> = [
         "-c",
         "core.fsmonitor=false",
+        // Never a stored login (see aai-git's hardening): this git is local only.
+        "-c",
+        "credential.helper=",
         "-c",
         "core.quotepath=false",
         "-c",
@@ -100,9 +103,9 @@ async fn git(worktree: &Worktree, args: &[&str], cap: usize) -> ExtResult<(Strin
     let out = launch(&plan, &CancellationToken::new()).await?;
     match out.exit {
         ExitKind::Exited(Some(0)) => Ok((out.stdout, out.stdout_truncated)),
-        ExitKind::TimedOut | ExitKind::Stopped { .. } => Err(ExtAgentError::ProcessControl(
-            format!("git {} timed out", args.join(" ")),
-        )),
+        ExitKind::TimedOut | ExitKind::Stopped { .. } | ExitKind::TurnEnded => Err(
+            ExtAgentError::ProcessControl(format!("git {} timed out", args.join(" "))),
+        ),
         ExitKind::Exited(code) => Err(ExtAgentError::ProcessControl(format!(
             "git {} failed ({code:?}): {}",
             args.join(" "),

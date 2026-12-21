@@ -6,6 +6,7 @@
 import { UserRound } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { VendorSignIn } from "@/features/external-agents/VendorSignIn";
+import { HelperAppCard } from "@/features/helper-apps/HelperAppCard";
 import { t } from "@/lib/i18n";
 import type { StartOption } from "./flow";
 import { Way } from "./parts";
@@ -33,8 +34,7 @@ export function OwnAccount({ agentId, title, option, onUse }: OwnAccountProps) {
   return (
     <div className="start-account">
       {title && <strong>{title}</strong>}
-      <VendorSignIn agentId={agentId} />
-      <p className="start-note">{t("firstRun.cost.plan")}</p>
+      <VendorSignIn agentId={agentId} note={t("firstRun.cost.plan")} renderInstall={agentId === "claude-code" ? (recheck) => <HelperAppCard appId="claude-code" onReady={recheck} /> : undefined} />
     </div>
   );
 }

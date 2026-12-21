@@ -21,8 +21,8 @@ use aai_core::EventKind;
 use aai_core::RiskLevel;
 use aai_ownerlink::{
     AuditSink, ChannelDecision, ChannelFactory, DecisionOutcome, DecisionSink, EmergencyStop,
-    Hooks, LinkConfig, LinkEvent, Notice, OwnerLink, PhoneVerdict, RunnerHandle, StopRequest,
-    TelegramFactory,
+    Hooks, LinkConfig, LinkEvent, Notice, OwnerLink, PhoneVerdict, RunnerHandle, StopReport,
+    StopRequest, TelegramFactory,
 };
 use aai_security::{Actor, ActorRef, AuditEntry, AuditOutcome, Clock, SystemClock};
 use aai_tools::{ApprovalId, ApprovalStatus, Effect};
@@ -44,6 +44,16 @@ pub type ActorFuture<'a, T> = std::pin::Pin<Box<dyn std::future::Future<Output =
 pub trait ChannelActors: Send + Sync {
     fn actor(&self, channel: String, sender_hash: String)
     -> ActorFuture<'_, Result<Actor, String>>;
+    /// The owner's actor for one command from a chat service (the Discord
+    /// bot). The desktop implements it over
+    /// `SessionAuthority::owner_chat_actor`; by default there is none.
+    fn chat_actor(
+        &self,
+        _chat: String,
+        _sender_hash: String,
+    ) -> ActorFuture<'_, Result<Actor, String>> {
+        Box::pin(async { Err("commands from a chat service are not available".into()) })
+    }
     /// End the session behind `actor` once the decision is applied.
     fn end(&self, actor: Actor) -> ActorFuture<'_, ()>;
     /// Whether the desktop app is locked now. While it is, no approval or
@@ -235,24 +245,15 @@ impl CoreStop {
 
 #[async_trait]
 impl EmergencyStop for CoreStop {
-    async fn engage(&self, r: &StopRequest) {
-        if let Err(e) = self.core.set_emergency_stop(true).await {
-            tracing::error!(error = %e, "the emergency stop from the phone could not be engaged");
-            return;
-        }
+    async fn engage(&self, r: &StopRequest) -> StopReport {
+        let stop = self.core.engage_emergency_stop().await;
         let reason = format!(
             "engaged from paired {} sender {}",
             r.channel.as_str(),
             r.sender_hash
         );
-        let receipt = self
-            .core
-            .security
-            .record_emergency_stop(None, &reason)
-            .await;
-        if let Some(e) = receipt.audit_error {
-            tracing::error!(error = %e, "the phone emergency stop is engaged but not on record");
-        }
+        self.core.record_emergency_stop(None, reason).await;
+        StopReport { saved: stop.saved }
     }
 }
 
@@ -271,7 +272,9 @@ impl CoreAudit {
 impl AuditSink for CoreAudit {
     async fn record(&self, e: &LinkEvent) {
         let outcome = match e.kind {
-            "ownerlink.rejected_sender" | "ownerlink.decision_refused" => AuditOutcome::Denied,
+            "ownerlink.rejected_sender"
+            | "ownerlink.decision_refused"
+            | "ownerlink.command_refused" => AuditOutcome::Denied,
             _ => AuditOutcome::Allowed,
         };
         let entry = AuditEntry::custom(ActorRef::system(), e.kind, "owner_link", outcome)

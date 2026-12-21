@@ -2,15 +2,20 @@
 
 .goal-reason {
   display: inline-flex;
-  align-items: baseline;
+  align-items: flex-start;
   gap: var(--s1);
   min-width: 0;
   font-size: var(--t-12);
+  line-height: var(--lh-18);
   color: var(--text-muted);
 }
 .goal-reason svg {
   flex: none;
-  align-self: center;
+  height: var(--lh-18);
+}
+/* On the task page, above the task's facts. */
+.goal-reason + .dl {
+  margin-top: var(--s3);
 }
 .goal-why {
   display: block;

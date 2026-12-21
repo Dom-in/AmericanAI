@@ -70,9 +70,22 @@ impl Assistant {
             apply_result: None,
             apply_note: None,
         };
+        let suggestion = p.kind == StaffProposalKind::AddTask;
+        let (max_pending, max_today) = if suggestion {
+            (
+                limits.max_waiting_suggestions_per_company,
+                limits.max_suggestions_per_company_per_day,
+            )
+        } else {
+            (
+                limits.max_pending_per_company,
+                limits.max_drafts_per_company_per_day,
+            )
+        };
         let draft_limits = DraftLimits {
-            max_pending: i64::from(limits.max_pending_per_company),
-            max_today: i64::from(limits.max_drafts_per_company_per_day),
+            suggestion,
+            max_pending: i64::from(max_pending),
+            max_today: i64::from(max_today),
             day_ago: now - TimeDelta::days(1),
         };
         match self
@@ -98,9 +111,22 @@ impl Assistant {
     }
 
     /// Proposals newest first. Stale pending ones are marked expired first.
+    /// Asks nobody's permission: what a person sees goes through the app's
+    /// `assistant_staff_proposals`.
     pub async fn staff_proposals(&self, filter: StaffFilter) -> CoreResult<Vec<StaffProposal>> {
         self.inner.staff.expire(None, self.now()).await?;
-        self.inner.staff.list(&filter).await
+        self.inner.staff.list(&filter, None).await
+    }
+
+    /// [`Assistant::staff_proposals`] of these companies only. The others do
+    /// not count towards the limit.
+    pub async fn staff_proposals_of(
+        &self,
+        filter: StaffFilter,
+        companies: &[CompanyId],
+    ) -> CoreResult<Vec<StaffProposal>> {
+        self.inner.staff.expire(None, self.now()).await?;
+        self.inner.staff.list(&filter, Some(companies)).await
     }
 
     pub async fn staff_proposal(&self, id: StaffProposalId) -> CoreResult<StaffProposal> {

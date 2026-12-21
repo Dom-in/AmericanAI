@@ -22,6 +22,11 @@ chrono.workspace = true
 async-trait.workspace = true
 # The workspace HTTP stack (rustls); no other HTTP client.
 reqwest.workspace = true
+# Discord's Gateway is a WebSocket. The connection (TLS, upgrade) is reqwest's;
+# this only reads and writes frames, so no TLS, handshake or connect feature.
+tokio-tungstenite = { version = "0.30", default-features = false }
+futures.workspace = true
+sha1 = "0.11"
 # Same versions as aai-security: token / code / sender digests, CSPRNG, encodings, constant-time compare.
 sha2 = "0.11"
 getrandom = "0.4"
@@ -31,4 +36,6 @@ subtle = "2.6"
 [dev-dependencies]
 aai-security = { workspace = true, features = ["test-support"] }
 axum = "0.8"
+# The stand-in for Discord's Gateway accepts WebSockets.
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "net"] }

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-update-post-create"
+description = "Enables the update_post_create command without any pre-configured scope."
+commands.allow = ["update_post_create"]
+
+[[permission]]
+identifier = "deny-update-post-create"
+description = "Denies the update_post_create command without any pre-configured scope."
+commands.deny = ["update_post_create"]

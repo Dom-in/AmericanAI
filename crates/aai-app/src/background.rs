@@ -23,6 +23,11 @@ pub struct BackgroundConfig {
     /// Employees whose wake timer is on are checked this often (the timer's
     /// own interval is at least five minutes).
     pub wake_timer: Duration,
+    /// Employees of companies that switched it on are asked for a next task
+    /// after finishing one (see [`crate::suggested_work`]).
+    pub suggested_work: Duration,
+    /// Check-ins and deadlines of "own this result" jobs.
+    pub outcome_checks: Duration,
     /// Retention and expiry: undo snapshots, staff proposals.
     pub housekeeping: Duration,
     /// How long undo snapshots are kept, and how much space they may take.
@@ -34,6 +39,8 @@ impl Default for BackgroundConfig {
         Self {
             resource_watch: Duration::from_secs(30),
             wake_timer: Duration::from_secs(60),
+            suggested_work: Duration::from_secs(2 * 60),
+            outcome_checks: Duration::from_secs(60),
             housekeeping: Duration::from_secs(60 * 60),
             undo_retention: aai_undo::Retention {
                 max_age_days: Some(30),
@@ -54,9 +61,13 @@ impl AppCore {
     pub fn spawn_background(&self, config: BackgroundConfig) {
         self.spawn_resource_watch(config.resource_watch);
         self.spawn_wake_timer(config.wake_timer);
+        self.spawn_suggested_work(config.suggested_work);
+        self.spawn_outcome_checks(config.outcome_checks);
         self.spawn_housekeeping(config.housekeeping, config.undo_retention);
         // Repository sync and CI watch (see `repos`).
         self.spawn_repo_ticks(crate::repos::REPO_TICK_INTERVAL);
+        // Updates to Discord channels (see `update_posts`).
+        self.spawn_update_posts(crate::repos::REPO_TICK_INTERVAL);
     }
 
     /// The hourly housekeeping tick. The first pass runs at once (startup).

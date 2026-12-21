@@ -37,6 +37,7 @@ fn answers_in_chat(p: &Payload<'_>) -> bool {
 /// | `AccountHealthChanged` to unavailable, or degraded by a rate limit | `UsageLimitReached` or `CriticalIssue` |
 /// | `ProjectUpdated` to completed | `MilestoneReached` |
 /// | `EmergencyStop` / `EmergencyResume` | `CriticalIssue` / `SystemNotice` |
+/// | `DeviceStopIncomplete` | `CriticalIssue` |
 /// | `ManagerReassigned` | `SystemNotice` |
 /// | `WorkflowNeedsApproval` | `ApprovalNeeded` |
 ///
@@ -336,6 +337,12 @@ pub fn notification_for_event(event: &Event) -> Option<NewNotification> {
             "Emergency stop activated".into(),
             detail(),
         ),
+        EventKind::DeviceStopIncomplete => make(
+            NotificationKind::CriticalIssue,
+            Severity::Critical,
+            "Check your paired devices after the emergency stop".into(),
+            summary.to_string(),
+        ),
         EventKind::EmergencyResume => make(
             NotificationKind::SystemNotice,
             Severity::Info,
@@ -348,17 +355,31 @@ pub fn notification_for_event(event: &Event) -> Option<NewNotification> {
             titled("Manager reassigned", p.employee_name()),
             summary.to_string(),
         ),
-        EventKind::WorkflowNeedsApproval => keyed(
-            make(
-                NotificationKind::ApprovalNeeded,
-                Severity::Warning,
-                titled("Automation needs your answer", p.text(&["workflow_name"])),
-                p.text(&["prompt"]).unwrap_or_else(detail),
-            ),
-            "automation_approval",
-            p.text(&["workflow_run_id"])
-                .map(|run| format!("{run}:{}", p.text(&["step_id"]).unwrap_or_default())),
-        ),
+        EventKind::WorkflowNeedsApproval => {
+            // Each reminder is news of its own, so it gets its own key.
+            let reminder = p.text(&["reminders"]).filter(|n| n != "0");
+            let title = match reminder {
+                Some(_) => "Automation still waiting for your answer",
+                None => "Automation needs your answer",
+            };
+            let key = p.text(&["workflow_run_id"]).map(|run| {
+                let step = p.text(&["step_id"]).unwrap_or_default();
+                match &reminder {
+                    Some(n) => format!("{run}:{step}:{n}"),
+                    None => format!("{run}:{step}"),
+                }
+            });
+            keyed(
+                make(
+                    NotificationKind::ApprovalNeeded,
+                    Severity::Warning,
+                    titled(title, p.text(&["workflow_name"])),
+                    p.text(&["prompt"]).unwrap_or_else(detail),
+                ),
+                "automation_approval",
+                key,
+            )
+        }
         EventKind::CompanyCreated
         | EventKind::CompanyUpdated
         | EventKind::CompanyDeleted

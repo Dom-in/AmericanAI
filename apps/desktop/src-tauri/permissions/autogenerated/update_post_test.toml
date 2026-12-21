@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-update-post-test"
+description = "Enables the update_post_test command without any pre-configured scope."
+commands.allow = ["update_post_test"]
+
+[[permission]]
+identifier = "deny-update-post-test"
+description = "Denies the update_post_test command without any pre-configured scope."
+commands.deny = ["update_post_test"]

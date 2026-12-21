@@ -10,8 +10,8 @@ import { LOCALES, setLocale, t } from "@/lib/i18n";
 import type { StartBackend } from "./actions";
 import { FIRST_JOBS, FirstJobs, jobText } from "./FirstJobs";
 import { FirstRun, type FirstRunProps } from "./FirstRun";
-import { option as model, probe, service, signIn } from "./fixtures.test-data";
-import { EMPTY_PROGRESS, SHOWN_CHOICES, accountOption } from "./flow";
+import { model as raw, option as model, plan, probe, service, signIn } from "./fixtures.test-data";
+import { EMPTY_PROGRESS, SHOWN_CHOICES, accountOption, withPlans } from "./flow";
 import { appLocaleAdapter } from "./locale";
 import { OwnAccount } from "./OwnAccount";
 import type { Progress } from "./types";
@@ -19,7 +19,7 @@ import type { Progress } from "./types";
 const never = () => {
   throw new Error("rendering must call nothing");
 };
-const backend: StartBackend = { addAccount: never, removeAccount: never, discover: never, models: never, begin: never };
+const backend: StartBackend = { addAccount: never, removeAccount: never, discover: never, models: never, begin: never, allowPlan: never };
 const render = (patch: Partial<FirstRunProps> = {}) =>
   renderToStaticMarkup(
     createElement(
@@ -122,6 +122,41 @@ describe("the owner's own Claude account", () => {
     expect(text).toContain("Answers with Claude (your account)");
     expect(text).toContain("With Start you let the Claude Code app write Alex's answers in this chat");
     expect(textOf(render({ models: [model("m", "a")], initialProgress: at("hire") }))).not.toContain("With Start you let");
+  });
+});
+
+describe("what Start says it allows", () => {
+  const own = accountOption(signIn(), "your account")!;
+  const atHire = (m: typeof own, companies: FirstRunProps["companies"] = []) => textOf(render({ models: [m], companies, initialProgress: at("hire", { pick: { accountId: m.account_id, modelId: m.model_id }, goal: "Plan my week", company: "Northwind" }) }));
+  const company = (name: string, allowed_tools: string[]) => ({ name, policy: { allowed_tools } }) as NonNullable<FirstRunProps["companies"]>[number];
+
+  it("names the change to a company that is already there, and only then", () => {
+    expect(atHire(own, [company("Northwind", [])])).toContain("Start also lets its employees use outside apps like Claude Code");
+    expect(atHire(own, [company("Northwind", ["external_agent.run"]), company("Other", [])])).not.toContain("outside apps");
+    expect(atHire(model("m", "a"), [company("Northwind", [])])).not.toContain("outside apps");
+  });
+
+  it("waits with Start while the companies are not known, where it could change their rules", () => {
+    const start = (m: typeof own, props: Partial<FirstRunProps>) => {
+      const html = render({ models: [m], initialProgress: at("hire", { pick: { accountId: m.account_id, modelId: m.model_id }, goal: "Plan my week" }), ...props });
+      return { off: /<button[^>]*type="submit"[^>]*>/.exec(html)![0].includes("disabled"), text: textOf(html) };
+    };
+    const loading = start(own, {});
+    expect(loading.off).toBe(true);
+    expect(loading.text).toContain("Checking which companies you already have");
+    const failed = start(own, { onCompanies: () => {} });
+    expect(failed.off).toBe(true);
+    expect(failed.text).toContain("Your companies could not be loaded");
+    expect(start(own, { companies: [] }).off).toBe(false);
+    expect(start(model("m", "a"), {}).off).toBe(false);
+  });
+
+  it("asks for the ChatGPT plan where employees may not use it yet", () => {
+    const [asks] = withPlans([raw("gpt", "chatgpt")], [plan("chatgpt")]);
+    expect(atHire(asks!)).toContain("With Start you let your employees use your ChatGPT plan");
+    expect(atHire(asks!), "that is about a vendor's app").not.toContain("app write");
+    const [allowed] = withPlans([raw("gpt", "chatgpt")], [plan("chatgpt", { background_use: true })]);
+    expect(atHire(allowed!)).not.toContain("With Start");
   });
 });
 

@@ -4,7 +4,10 @@
 
 use crate::AppCore;
 use aai_core::CoreResult;
-use aai_security::{Actor, AnchorStatus, AuditPage, AuditQuery, BreakKind, ChainReport};
+use aai_security::{
+    Action, Actor, AnchorStatus, AuditEntry, AuditOutcome, AuditPage, AuditQuery, BreakKind,
+    ChainReport, Resource,
+};
 use chrono::{DateTime, Utc};
 use serde::Serialize;
 
@@ -18,9 +21,23 @@ pub struct AuditIntegrity {
     /// Plain statements of everything that needs the owner's attention, most
     /// serious first. Empty when the trail is intact and complete.
     pub problems: Vec<String>,
+    /// When the finding is explained by a restore at this start: when the
+    /// restored backup was made (the last of `problems` says so in English).
+    /// Lets the UI say it in the owner's language.
+    pub restored_backup_made_at: Option<DateTime<Utc>>,
 }
 
 impl AuditIntegrity {
+    fn not_verified(checked_at: DateTime<Utc>, why: &str) -> Self {
+        Self {
+            checked_at,
+            report: None,
+            error: Some(why.to_string()),
+            problems: vec![format!("The audit trail could not be verified: {why}")],
+            restored_backup_made_at: None,
+        }
+    }
+
     pub fn needs_attention(&self) -> bool {
         !self.problems.is_empty()
     }
@@ -75,39 +92,128 @@ pub fn restore_explanation(
     })
 }
 
+/// Run a verification so that its failure, also a panic, is a reason to show.
+async fn outcome<E: std::fmt::Display + Send + 'static>(
+    check: impl Future<Output = Result<ChainReport, E>> + Send + 'static,
+) -> Result<ChainReport, String> {
+    match tokio::spawn(check).await {
+        Ok(result) => result.map_err(|e| e.to_string()),
+        Err(e) => {
+            tracing::error!(error = %e, "the audit trail check died");
+            Err("the check stopped unexpectedly".to_string())
+        }
+    }
+}
+
+/// Said first in a test-profile build, so the banner shows it.
+pub const TEST_PROFILE_EXPLANATION: &str = "This is expected in the test build: it keeps no keys between starts, so after a restart the audit trail from earlier starts cannot be checked and reads as damaged. It does not mean tampering.";
+
+/// A test-profile build keeps secrets in memory only (see
+/// [`crate::credential_store`]): every start makes a new audit key and anchor,
+/// so a trail written by an earlier start cannot be authenticated. Keys are
+/// never written to disk to avoid this; the finding is explained instead.
+fn explain_test_profile(problems: &mut Vec<String>, test_profile: bool) {
+    if test_profile && !problems.is_empty() {
+        problems.insert(0, TEST_PROFILE_EXPLANATION.to_string());
+    }
+}
+
 impl AppCore {
     /// Verify the whole chain now and keep the result for [`AppCore::audit_integrity`].
     /// Never fails: a verification that cannot run is itself reported as a problem.
     pub async fn verify_audit_trail(&self) -> AuditIntegrity {
         let checked_at = aai_core::now();
-        let integrity = match self.security.audit().verify_chain().await {
+        let audit = self.security.audit().clone();
+        let mut integrity = match outcome(async move { audit.verify_chain().await }).await {
             Ok(report) => {
                 let mut problems = integrity_problems(&report);
-                if let Some(note) = self
-                    .applied_restore()
-                    .and_then(|a| restore_explanation(&report, a.backup_created_at))
-                {
+                let mut restored_backup_made_at = None;
+                if let Some((note, made_at)) = self.restore_applied_at_this_start().and_then(|a| {
+                    restore_explanation(&report, a.backup_created_at)
+                        .map(|note| (note, a.backup_created_at))
+                }) {
                     problems.push(note);
+                    restored_backup_made_at = Some(made_at);
                 }
                 AuditIntegrity {
                     checked_at,
                     problems,
                     report: Some(report),
                     error: None,
+                    restored_backup_made_at,
                 }
             }
-            Err(e) => AuditIntegrity {
-                checked_at,
-                report: None,
-                problems: vec![format!("The audit trail could not be verified: {e}")],
-                error: Some(e.to_string()),
-            },
+            Err(why) => AuditIntegrity::not_verified(checked_at, &why),
         };
+        explain_test_profile(&mut integrity.problems, cfg!(feature = "test-profile"));
+        self.keep_integrity(integrity.clone());
+        integrity
+    }
+
+    /// The check begun at the start ended without a result: say so, unless
+    /// there is one by now.
+    pub fn audit_check_died(&self) {
+        if self.audit_integrity().is_none() {
+            self.keep_integrity(AuditIntegrity::not_verified(
+                aai_core::now(),
+                "the check at startup stopped unexpectedly",
+            ));
+        }
+    }
+
+    /// The check at a start that applied a restore. Call it before anything
+    /// can write to the trail: the first entry would find the newer entries
+    /// gone and record tampering.
+    ///
+    /// The result explains the shorter trail. If the restore is all there is
+    /// to find, an entry about it continues the trail; with any other damage,
+    /// or without a restore applied at this start, nothing is written and the
+    /// next entry raises the alert as always.
+    pub async fn verify_audit_trail_after_restore(&self) -> AuditIntegrity {
+        let mut integrity = self.verify_audit_trail().await;
+        let Some(applied) = self.restore_applied_at_this_start() else {
+            return integrity;
+        };
+        let entry = AuditEntry::new(
+            &Actor::System,
+            Action::BackupRestore,
+            &Resource::App,
+            AuditOutcome::Allowed,
+        )
+        .with_reason(
+            "A restored backup was put in place at this start. Entries recorded after that backup are not in this trail.",
+        )
+        .with_details(serde_json::json!({
+            "applied_at_start": true,
+            "restore_id": applied.restore_id,
+            "applied_at": applied.applied_at,
+            "backup_id": applied.backup_id,
+            "backup_created_at": applied.backup_created_at,
+            "archive_sha256": applied.archive_sha256,
+        }));
+        match self.security.audit().record_after_restore(entry).await {
+            Ok(Some(_)) => {}
+            Ok(None) => {
+                tracing::warn!(
+                    "the audit trail was not continued after the restore: there was nothing to explain, or more than the restore to find"
+                );
+            }
+            Err(e) => {
+                tracing::error!(error = %e, "the restore could not be recorded in the audit trail");
+                integrity.problems.push(format!(
+                    "The restore could not be recorded in the audit trail: {e}"
+                ));
+                self.keep_integrity(integrity.clone());
+            }
+        }
+        integrity
+    }
+
+    fn keep_integrity(&self, integrity: AuditIntegrity) {
         if integrity.needs_attention() {
             tracing::error!(problems = ?integrity.problems, "the security audit trail needs attention");
         }
-        *self.integrity.lock().unwrap_or_else(|p| p.into_inner()) = Some(integrity.clone());
-        integrity
+        *self.integrity.lock().unwrap_or_else(|p| p.into_inner()) = Some(integrity);
     }
 
     /// The last verification result, if the trail has been verified in this process.
@@ -215,6 +321,62 @@ mod tests {
             "edits are never explained away"
         );
         assert!(restore_explanation(&clean(), at).is_none());
+    }
+
+    #[test]
+    fn a_test_profile_says_first_that_a_damaged_trail_is_expected() {
+        let mut problems = vec!["The audit trail is damaged at entry 1: x".to_string()];
+        explain_test_profile(&mut problems, false);
+        assert_eq!(problems.len(), 1, "the installed app explains nothing away");
+        explain_test_profile(&mut problems, true);
+        assert_eq!(problems[0], TEST_PROFILE_EXPLANATION);
+        assert_eq!(problems.len(), 2, "the finding itself is still shown");
+
+        let mut none = Vec::new();
+        explain_test_profile(&mut none, true);
+        assert!(none.is_empty(), "an intact trail shows no banner");
+    }
+
+    #[tokio::test]
+    async fn a_check_that_panics_is_a_reason_not_a_crash() {
+        async fn dies() -> Result<ChainReport, String> {
+            panic!("a row that cannot be read")
+        }
+        assert!(outcome(dies()).await.unwrap_err().contains("unexpectedly"));
+        assert!(outcome(async { Ok::<_, String>(clean()) }).await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn a_startup_check_without_a_result_is_a_problem() {
+        let core = AppCore::open_in_memory().await.unwrap();
+        core.audit_check_died();
+        let shown = core.audit_integrity().unwrap();
+        assert!(shown.problems[0].contains("could not be verified"));
+        let checked = core.verify_audit_trail().await;
+        core.audit_check_died();
+        assert_eq!(core.audit_integrity(), Some(checked), "a result stays");
+    }
+
+    #[tokio::test]
+    async fn a_row_of_the_wrong_type_is_a_problem() {
+        let core = AppCore::open_in_memory().await.unwrap();
+        let authority = core.security.take_session_authority().unwrap();
+        authority.bootstrap_owner("Owner", None).await.unwrap();
+        for sql in [
+            "DROP TRIGGER security_audit_no_update",
+            "UPDATE security_audit SET reason = X'00FF' WHERE seq = 1",
+        ] {
+            aai_storage::sqlx::query(sql)
+                .execute(core.db.pool())
+                .await
+                .unwrap();
+        }
+        let shown = core.verify_audit_trail().await;
+        assert!(
+            shown.problems[0].contains("damaged at entry 1: the row could not be read"),
+            "{shown:?}"
+        );
+        assert_eq!(core.audit_integrity(), Some(shown));
     }
 
     #[tokio::test]
