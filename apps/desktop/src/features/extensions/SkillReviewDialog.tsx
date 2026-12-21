@@ -81,7 +81,7 @@ export function SkillReviewDialog({ review, onClose, onApproved }: { review: Ski
               <Button variant="ghost" onClick={() => setRejecting(true)} disabled={busy}>
                 {t("extensions.reject")}
               </Button>
-              <Button variant="primary" busy={approve.isPending} disabled={busy || (review.serious_findings > 0 && !acknowledged)} onClick={() => approve.mutate(review)}>
+              <Button variant="primary" busy={approve.isPending} why={review.serious_findings > 0 && !acknowledged && t("whyOff.readWarnings")} disabled={busy} onClick={() => approve.mutate(review)}>
                 {t("extensions.approveInstall")}
               </Button>
             </>

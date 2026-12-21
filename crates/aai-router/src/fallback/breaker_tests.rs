@@ -175,3 +175,28 @@ fn names_and_keys() {
         DateTime::<Utc>::MAX_UTC
     );
 }
+
+#[test]
+fn a_trial_that_never_reported_back_lapses() {
+    let cfg = BreakerConfig::default();
+    let mut half = breaker(
+        BreakerScope::Account,
+        true,
+        Some("2026-12-18T12:00:00Z"),
+        false,
+    );
+    half.trials = cfg.half_open_trials;
+    assert!(!half.admits(at("2026-12-18T12:14:59Z"), &cfg));
+    assert!(half.admits(at("2026-12-18T12:15:00Z"), &cfg));
+}
+
+#[test]
+fn a_success_on_the_account_says_nothing_about_a_model_and_only_hints_at_credit() {
+    let mut b = breaker(BreakerScope::Account, true, None, true);
+    b.reason = FailureKind::Auth;
+    assert_eq!(b.after_account_success(), AfterSuccess::Close);
+    b.reason = FailureKind::UsageLimit;
+    assert_eq!(b.after_account_success(), AfterSuccess::OneTrial);
+    b.scope = BreakerScope::Model;
+    assert_eq!(b.after_account_success(), AfterSuccess::Keep);
+}

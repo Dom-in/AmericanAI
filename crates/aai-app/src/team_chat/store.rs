@@ -139,6 +139,8 @@ pub enum HoldCause {
     CompanyStopped,
     /// The employee no longer works here.
     Left,
+    /// The employee is suspended.
+    Suspended,
     /// Starting employees from the chat is switched off.
     WakesOff,
     /// Waits until other work or another answer ends.
@@ -179,6 +181,7 @@ impl HoldCause {
             Self::Paused => "paused",
             Self::CompanyStopped => "company_stopped",
             Self::Left => "left",
+            Self::Suspended => "suspended",
             Self::WakesOff => "wakes_off",
             Self::Busy => "busy",
             Self::CompanyLimit => "company_limit",

@@ -104,4 +104,5 @@ export default {
   startNoneHost: "Read from the repository's host when the first work folder is made.",
   startSubject: "Commit message: \"{subject}\"",
   startNoHost: "This repository has no host account in the app, so its first start point was taken from this computer as it was then. Check that the commit above is the one you expect.",
+  folderNotUsable: "Actions cannot run in this task's folder now.",
 };

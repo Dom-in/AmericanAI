@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-communication-search"
+description = "Enables the communication_search command without any pre-configured scope."
+commands.allow = ["communication_search"]
+
+[[permission]]
+identifier = "deny-communication-search"
+description = "Denies the communication_search command without any pre-configured scope."
+commands.deny = ["communication_search"]

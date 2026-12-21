@@ -209,6 +209,7 @@ pub fn draft(
     let how = match origin {
         ProposalOrigin::ReviewedTask => "work that passed review",
         ProposalOrigin::SavedRun => "a run the owner saved as a skill",
+        ProposalOrigin::RepeatedWork => "the latest run of work that was done several times",
     };
     let mut body = format!(
         "# {title}\n\nDrafted by AmericanAI from {how}. The owner reviews and edits this text before any employee can use it.\n\n## Procedure\n\n"

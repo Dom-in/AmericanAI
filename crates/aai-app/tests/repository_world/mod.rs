@@ -66,6 +66,8 @@ pub fn spec() -> ExternalAgentSpec {
         custom_cli_acknowledged: true,
         api_key_exposure_acknowledged: false,
         sandbox_notes: String::new(),
+        account_dir: None,
+        account_of: None,
     }
 }
 

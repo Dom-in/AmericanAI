@@ -201,4 +201,5 @@ export default {
   "place.state.task": "Os arquivos estão na pasta própria desta tarefa. Quando você aceitar o trabalho, eles vão para a pasta do projeto.",
   "place.state.kept": "Os arquivos estão na pasta do projeto. As próximas tarefas partem deles.",
   "place.state.apart": "Estes arquivos também mudaram na pasta do projeto, então nada foi substituído lá. Os arquivos desta tarefa continuam na pasta dela.",
+  "place.leftOut": "Estes não foram adicionados, porque levam a outro lugar neste computador ou têm nomes não permitidos:",
 };

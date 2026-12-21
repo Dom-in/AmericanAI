@@ -8,7 +8,7 @@ import { FolderCard, PlaceQuestion } from "./WorkPlaceCard";
 const noop = () => {};
 const question = (repositories: PlaceRepo[]) =>
   renderToStaticMarkup(createElement(MemoryRouter, null, createElement(PlaceQuestion, { repositories, busy: false, onChoose: noop })));
-const card = (state: TaskFolder["state"]) => renderToStaticMarkup(createElement(FolderCard, { folder: { path: "D:/x", state }, onOpen: noop }));
+const card = (state: TaskFolder["state"], left_out: string[] = []) => renderToStaticMarkup(createElement(FolderCard, { folder: { path: "D:/x", state, left_out }, onOpen: noop }));
 
 describe("where a task works", () => {
   it("offers every repository, a download for one that is not here, and no repository at all", () => {
@@ -36,5 +36,7 @@ describe("where a task works", () => {
     expect(apart).toContain("menu.md");
     expect(apart).toContain("nothing there was overwritten");
     expect(apart).toContain("Open the folder");
+    expect(apart).not.toContain("not added");
+    expect(card({ kind: "kept" }, ["linked"])).toMatch(/not added.*linked/s);
   });
 });

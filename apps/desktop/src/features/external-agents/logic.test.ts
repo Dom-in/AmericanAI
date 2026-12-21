@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ExtAgentView } from "@/lib/api-ext-agents";
-import { canSignIn, connectionText, ownersAppText, staffingOptions } from "./logic";
+import { setLocale } from "@/lib/i18n";
+import { appName, canSignIn, connectionText, ownersAppText, staffingOptions } from "./logic";
 
 const agent = (over: Partial<ExtAgentView> = {}): ExtAgentView => ({
   spec: {
@@ -17,6 +18,7 @@ const agent = (over: Partial<ExtAgentView> = {}): ExtAgentView => ({
   access: "account",
   owners_sign_in: true,
   file_work: "limited",
+  one_account: false,
   detection: { agent_id: "claude-code", installed: true, path: "C:\\bin\\claude.exe", version: "2.1.0", problem: null },
   connection: { state: "signed_in" },
   usage: null,
@@ -52,6 +54,7 @@ describe("external agents", () => {
     const a = agent();
     expect(canSignIn({ ...a, spec: { ...a.spec, auth: { ...a.spec.auth, vendor_login: { status: "not_allowed", reason: "no" } } } })).toBe(false);
     expect(canSignIn({ ...a, spec: { ...a.spec, auth: { ...a.spec.auth, mode: "api_key" } } })).toBe(false);
+    expect(canSignIn({ ...a, spec: { ...a.spec, id: "claude-code-account-1", account_of: "claude-code" } })).toBe(false);
   });
 });
 
@@ -64,5 +67,18 @@ describe("staffingOptions", () => {
     const kept = staffingOptions([on, off, preset], "codex");
     expect(kept.map((o) => o.id)).toEqual(["claude-code", "codex"]);
     expect(kept[1]?.label).toContain("Codex");
+  });
+});
+
+describe("appName", () => {
+  it("says how the built-in apps are paid for in the owner's language, and leaves other names alone", async () => {
+    await setLocale("pl");
+    try {
+      expect(appName("Claude Code (your subscription)")).toBe("Claude Code (twoja subskrypcja)");
+      expect(appName("Gemini CLI (API key)")).toBe("Gemini CLI (klucz API)");
+      expect(appName("Moja aplikacja (test)")).toBe("Moja aplikacja (test)");
+    } finally {
+      await setLocale("en");
+    }
   });
 });

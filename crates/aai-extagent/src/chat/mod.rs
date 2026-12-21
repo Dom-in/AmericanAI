@@ -402,7 +402,7 @@ impl ExternalAgentRunner {
             args.push(m.into());
         }
         let source = self.env.clone();
-        let mut env = build_env(spec, &move |n| source(n), None);
+        let mut env = build_env(spec, &move |n| source(n), None)?;
         env.retain(|(k, _)| !CHAT_ENV.iter().any(|(n, _)| k.eq_ignore_ascii_case(n)));
         env.extend(CHAT_ENV.iter().map(|(k, v)| ((*k).into(), (*v).into())));
         if let Some(limit) = max_output_tokens {

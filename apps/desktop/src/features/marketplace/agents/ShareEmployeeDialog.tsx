@@ -55,7 +55,7 @@ export function ShareEmployeeDialog({ onClose }: { onClose: () => void }) {
           <Button variant="ghost" onClick={onClose}>
             {t("common.cancel")}
           </Button>
-          <Button variant="primary" type="submit" form="share-employee" busy={save.isPending} disabled={!ready}>
+          <Button variant="primary" type="submit" form="share-employee" busy={save.isPending} why={!ready && t("whyOff.missing")}>
             {t("marketplaceAgents.share.save")}
           </Button>
         </>

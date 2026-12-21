@@ -52,6 +52,7 @@ const CAUSES: ReadonlySet<string> = new Set<ChatHoldCause>([
   "paused",
   "company_stopped",
   "left",
+  "suspended",
   "wakes_off",
   "busy",
   "company_limit",

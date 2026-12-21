@@ -5,7 +5,7 @@ use crate::db;
 use crate::error::{UndoError, UndoResult};
 use crate::store::{DiskState, read_state, write_atomic};
 use crate::types::{
-    AfterState, FileRecord, RestoreOptions, RestoreOutcome, RestoreRecord, RunInfo,
+    AfterState, FileRecord, RestoreOptions, RestoreOutcome, RestoreRecord, RunInfo, SeenFile,
 };
 
 /// What a file is put back to.
@@ -71,11 +71,47 @@ impl Undo {
     ) -> UndoResult<Vec<RestoreRecord>> {
         require_human(actor)?;
         let run = self.run(run_id).await?;
+        let files = self.files(run_id).await?;
+        self.restore_files(&run, files, actor, options).await
+    }
+
+    /// Restore every file of the run, but only when the run's files are
+    /// still exactly the ones in `seen` (same paths, each left the same way).
+    /// Otherwise nothing is touched and the answer is `FilesChanged`. The
+    /// files that were compared are the ones restored: a write that lands in
+    /// between is found as a conflict on that file.
+    pub async fn restore_seen_run(
+        &self,
+        run_id: RunId,
+        seen: &[SeenFile],
+        actor: &Actor,
+        options: RestoreOptions,
+    ) -> UndoResult<Vec<RestoreRecord>> {
+        require_human(actor)?;
+        let run = self.run(run_id).await?;
+        let files = self.files(run_id).await?;
+        let same = files.len() == seen.len()
+            && files
+                .iter()
+                .all(|f| seen.iter().any(|s| s.path == f.path && s.after == f.after));
+        if !same {
+            return Err(UndoError::FilesChanged);
+        }
+        self.restore_files(&run, files, actor, options).await
+    }
+
+    async fn restore_files(
+        &self,
+        run: &RunInfo,
+        files: Vec<FileRecord>,
+        actor: &Actor,
+        options: RestoreOptions,
+    ) -> UndoResult<Vec<RestoreRecord>> {
         let mut out = Vec::new();
-        for file in self.files(run_id).await? {
+        for file in files {
             let target = Target::before(&file);
             out.push(
-                self.restore_one(&run, file, target, Mode::Undo, actor, options)
+                self.restore_one(run, file, target, Mode::Undo, actor, options)
                     .await?,
             );
         }

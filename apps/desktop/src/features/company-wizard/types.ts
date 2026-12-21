@@ -144,6 +144,8 @@ export interface CompanyWizardApi {
    * CEO seat, with one Try step per item whose id is the pool item id.
    */
   checkEligibility(position: Position, chain: FallbackChain): Promise<EligibilityReport>;
+  /** Save the owner's own rating of a model. It counts for every employee, not only for this boss. */
+  rateModel(provider: string, modelId: string, tier: Tier): Promise<void>;
   /** "Auto set up" for the boss's chain, from connected models only. Never saved by itself. */
   proposeChain(position: Position, boss: BossChoice): Promise<ChainProposal>;
   createCompany(request: CreateCompanyRequest): Promise<CreatedCompany>;

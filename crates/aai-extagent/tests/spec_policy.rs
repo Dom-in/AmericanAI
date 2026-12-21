@@ -117,7 +117,7 @@ fn build_env_strips_vendor_keys() {
         "ANTHROPIC_API_KEY" | "GEMINI_API_KEY" => Some("sk-x".into()),
         _ => None,
     };
-    let env = build_env(&s, &parent, Some("ignored-in-subscription-mode"));
+    let env = build_env(&s, &parent, Some("ignored-in-subscription-mode")).unwrap();
     let names: Vec<String> = env
         .iter()
         .map(|(k, _)| k.to_string_lossy().into_owned())

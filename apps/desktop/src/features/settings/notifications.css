@@ -29,3 +29,10 @@ fieldset.notify-group {
   display: grid;
   gap: var(--s1);
 }
+
+.notify-test {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  flex-wrap: wrap;
+}

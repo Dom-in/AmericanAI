@@ -5,7 +5,7 @@
  *
  * All data comes through the `api` prop (see types.ts and README.md).
  */
-import { ArrowRight, Search, UserPlus } from "lucide-react";
+import { ArrowRight, Search, Settings2, UserPlus } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useAnnounce } from "@/components/Announcer";
 import { Dialog } from "@/components/Dialog";
@@ -43,6 +43,7 @@ import {
   type HireStep,
   type ModelChoice,
 } from "./logic";
+import { JobProfilesDialog } from "./JobProfilesManager";
 import { ProfileCard, ProfilePreview, PurposeForm, ReverseEngineerRules, TierBadge } from "./ProfileViews";
 import type { EligibleModel, HireApi, HireOrg, HireOutcome, JobProfile, ModelRef } from "./types";
 import "./hire-from-profile.css";
@@ -100,7 +101,10 @@ export function HireDialog({ api, org, open, onClose, initial, onHired }: HireDi
       </Dialog>
     );
   }
-  return <HireFlow api={api} org={org} profiles={load.profiles} initial={initial} onClose={onClose} onHired={onHired} />;
+  // A job added or changed in the manager shows at once, without starting the hire over. If the list
+  // cannot be read again, the one on screen stays: the manager shows its own error.
+  const refresh = () => void api.listProfiles().then((profiles) => setLoad({ status: "ready", profiles: orderProfiles(profiles) }), () => {});
+  return <HireFlow api={api} org={org} profiles={load.profiles} initial={initial} onClose={onClose} onHired={onHired} onProfilesChanged={refresh} />;
 }
 
 type Models = { status: "idle" } | { status: "loading" } | { status: "error"; error: unknown } | { status: "ready"; key: string; models: EligibleModel[] };
@@ -115,14 +119,17 @@ export interface HireFlowProps {
   initialModels?: EligibleModel[];
   onClose: () => void;
   onHired?: ((outcome: HireOutcome) => void) | undefined;
+  /** A job was added, changed or deleted in "Manage jobs": load the list again. */
+  onProfilesChanged?: () => void;
 }
 
 /** The dialog once profiles have arrived. Exported for tests. */
-export function HireFlow({ api, org, profiles, initial, initialModels, onClose, onHired }: HireFlowProps) {
+export function HireFlow({ api, org, profiles, initial, initialModels, onClose, onHired, onProfilesChanged }: HireFlowProps) {
   const t = useT();
   const startProfile = profiles.find((p) => p.id === initial?.profileId) ?? null;
   const [step, setStep] = useState<HireStep>(startProfile ? (initial?.step ?? "details") : "profile");
   const [query, setQuery] = useState("");
+  const [managing, setManaging] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(startProfile?.id ?? profiles[0]?.id ?? null);
   const [draft, setDraft] = useState<HireDraft>({
     name: initial?.name ?? "",
@@ -325,9 +332,17 @@ export function HireFlow({ api, org, profiles, initial, initialModels, onClose, 
 
   return (
     <Dialog open onClose={onClose} title={title} description={org.company_name} size="lg" footer={footer}>
-      <h3 ref={headingRef} className="hfp-step-title">
-        {stepInfo.title}
-      </h3>
+      <div className="hfp-step-head">
+        <h3 ref={headingRef} className="hfp-step-title">
+          {stepInfo.title}
+        </h3>
+        {step === "profile" && (
+          <Button size="sm" variant="ghost" icon={Settings2} onClick={() => setManaging(true)}>
+            {t("hireFromProfile.manageJobs")}
+          </Button>
+        )}
+      </div>
+      {managing && <JobProfilesDialog api={api} onChanged={onProfilesChanged} onClose={() => setManaging(false)} />}
       {step === "profile" && (
         <div className="hfp-gallery">
           <div className="hfp-gallery-list">
@@ -336,7 +351,15 @@ export function HireFlow({ api, org, profiles, initial, initialModels, onClose, 
               <input className="input" type="search" placeholder={t("hireFromProfile.searchPlaceholder")} aria-label={t("hireFromProfile.searchLabel")} value={query} onChange={(e) => setQuery(e.target.value)} autoFocus />
             </div>
             {visible.length === 0 ? (
-              <EmptyState compact title={t("hireFromProfile.noMatch")}>
+              <EmptyState
+                compact
+                title={t("hireFromProfile.noMatch")}
+                actions={
+                  <Button size="sm" onClick={() => setManaging(true)}>
+                    {t("hireFromProfile.manageJobs")}
+                  </Button>
+                }
+              >
                 {t("hireFromProfile.noMatchBody")}
               </EmptyState>
             ) : (

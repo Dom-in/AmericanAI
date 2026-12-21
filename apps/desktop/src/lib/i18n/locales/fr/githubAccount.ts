@@ -4,7 +4,7 @@ export default {
   connectAnother: "En connecter un autre",
   connectDesc: "Pour que les employés puissent copier votre code, travailler dans leurs propres branches et ouvrir des pull requests.",
   about: "Pour le travail sur le code : avec ce compte, les employés copient vos dépôts, envoient des branches et ouvrent des pull requests.",
-  needBody: "Connectez d'abord GitHub. Choisissez ensuite le dépôt sur lequel les employés travailleront.",
+  needBody: "Les employés travaillent aussi sans dépôt ; il n'en faut un que pour le code. Connectez d'abord GitHub. Choisissez ensuite le dépôt sur lequel les employés travailleront.",
   step1: "1. Créez un jeton sur GitHub",
   step1Body: "Un jeton est un mot de passe réservé à cette application. GitHub s'ouvre avec les bons réglages. Sous « Repository access », choisissez les dépôts, cliquez sur « Generate token » et copiez-le.",
   openNew: "Ouvrir GitHub",

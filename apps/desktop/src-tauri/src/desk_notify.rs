@@ -76,14 +76,25 @@ impl TauriSink {
     }
 }
 
+/// The system's own notification sound, or none. On Windows a toast without a
+/// sound name is shown silently; "Default" is the sound set in Windows.
+fn sound_name(sound: bool) -> Option<&'static str> {
+    sound.then_some("Default")
+}
+
 impl NotificationSink for TauriSink {
     fn show(&self, toast: &Toast) -> NotifyResult<()> {
         use tauri_plugin_notification::NotificationExt;
-        self.app
+        let mut notification = self
+            .app
             .notification()
             .builder()
             .title(&toast.title)
-            .body(&toast.body)
+            .body(&toast.body);
+        if let Some(name) = sound_name(toast.sound) {
+            notification = notification.sound(name);
+        }
+        notification
             .show()
             .map_err(|e| NotifyError::Sink(e.to_string()))?;
         if let Some(route) = toast.link.route() {
@@ -180,6 +191,12 @@ pub(crate) fn badge_pixels(text: &str, critical: bool) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_toast_with_a_sound_names_one() {
+        assert_eq!(sound_name(true), Some("Default"));
+        assert_eq!(sound_name(false), None);
+    }
 
     #[test]
     fn the_badge_is_a_disc_with_white_text() {

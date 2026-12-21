@@ -11,8 +11,8 @@ import { errorText } from "@/lib/i18n/errors";
 import { useWorkCounts } from "@/lib/queries";
 import { useActiveTurnCount } from "@/lib/turns";
 import { AsksWindows } from "./AsksWindows";
-import { updatable } from "./logic";
-import { isRunning, useCheckHelperApps, useHelperApps, useHelperJob, useUpdateAll } from "./useHelperApp";
+import { isRunning, updatable } from "./logic";
+import { useCheckHelperApps, useHelperApps, useHelperJob, useUpdateAll } from "./useHelperApp";
 import "./helper-apps.css";
 
 export function HelperAppUpdates() {
@@ -126,13 +126,13 @@ export function HelperAppRow({ app, busy, blocked = false, waiting = false, erro
   const route = installed.update_route;
   const offered = app.offer?.action === "update";
   // Also after a failed update: the publisher's page is the other way to get it.
-  const showPage = available && !running && (route === "needs_admin" || route === "elsewhere" || ended?.state === "failed" || (!app.winget_available && route !== "itself"));
+  const showPage = available && !running && (route === "needs_admin" || route === "start_normally" || route === "elsewhere" || ended?.state === "failed" || (!app.winget_available && route !== "itself"));
   return (
     <li className="helper-app-row">
       <div className="helper-app-row-text">
         <strong>{app.name}</strong> <span className="num muted">{installed.version ?? t("helperApps.unknown")}</span>{" "}
         {running ? (
-          <span role="status">{t(job.state === "checking" ? "helperApps.checking" : "helperApps.updating", { app: app.name })}</span>
+          <span role="status">{t(job.state === "checking" ? "helperApps.checking" : job.state === "finishing" ? "helperApps.finishing" : "helperApps.updating", { app: app.name })}</span>
         ) : waiting ? (
           <Status tone="neutral">{t("helperApps.waitingTurn")}</Status>
         ) : available ? (
@@ -146,7 +146,7 @@ export function HelperAppRow({ app, busy, blocked = false, waiting = false, erro
         {update.state === "unknown" && update.problem && <p className="field-hint">{update.problem}</p>}
         {running && job.state === "running" && job.scope === "everyone" && <p role="status">{t("helperApps.lookForQuestion")}</p>}
         {!running && route === "itself" && <p className="field-hint">{t("helperApps.route.itself", { app: app.name })}</p>}
-        {!running && available && (route === "needs_admin" || route === "elsewhere") && <p className="field-hint">{t(`helperApps.route.${route}`, { app: app.name })}</p>}
+        {!running && available && (route === "needs_admin" || route === "start_normally" || route === "elsewhere") && <p className="field-hint">{t(`helperApps.route.${route}`, { app: app.name })}</p>}
         {!running && available && route === "here_asking_windows" && <AsksWindows app={app} />}
         {!running && offered && <p className="field-hint">{t("helperApps.termsNoteUpdate", { publisher: app.publisher })}</p>}
         {ended?.action === "update" && <RowResult app={app} job={ended} />}
@@ -181,7 +181,8 @@ export function HelperAppRow({ app, busy, blocked = false, waiting = false, erro
 function RowResult({ app, job }: { app: HelperApp; job: HelperJob }) {
   const t = useT();
   const goesOn = job.scope === "everyone" ? ` ${t("helperApps.mayContinue")}` : "";
-  if (job.state === "done") {
+  // Stopped, but the installer finished all the same.
+  if (job.state === "done" || (job.state === "cancelled" && job.version)) {
     return (
       <p role="status">
         <Status tone="ok">{t("helperApps.done", { app: app.name, version: job.version ?? "" })}</Status>

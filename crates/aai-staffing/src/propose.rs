@@ -89,6 +89,9 @@ impl ChainProposal {
     }
 }
 
+/// The built-in practice mode's provider id (`ProviderKind::Mock`).
+const PRACTICE_PROVIDER: &str = "mock";
+
 struct Opt<'a> {
     key: ModelKey,
     facts: &'a ModelFacts,
@@ -178,6 +181,20 @@ pub fn propose_chain(
                 reasons: reasons.into_iter().map(|r| r.message).collect(),
             }),
         }
+    }
+    // Practice mode always answers, with nothing real: behind a real model it
+    // would finish the work that model could not do.
+    if options.iter().any(|o| o.key.provider != PRACTICE_PROVIDER) {
+        options.retain(|o| {
+            let real = o.key.provider != PRACTICE_PROVIDER;
+            if !real {
+                excluded.push(ExcludedModel {
+                    model: o.key.clone(),
+                    reasons: vec!["practice mode is not a real AI".into()],
+                });
+            }
+            real
+        });
     }
     options.sort_by(|a, b| compare(prefs.preference, a, b));
     // Spread providers: n-th model of a provider after every provider's (n-1)-th.

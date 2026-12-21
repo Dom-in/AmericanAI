@@ -201,4 +201,5 @@ export default {
   "place.state.task": "Filerna ligger i uppgiftens egen mapp. När du godkänner arbetet läggs de till i projektets mapp.",
   "place.state.kept": "Filerna ligger i projektets mapp. Nästa uppgifter utgår från dem.",
   "place.state.apart": "De här filerna har ändrats i projektets mapp också, så inget skrevs över där. Uppgiftens filer ligger kvar i dess egen mapp.",
+  "place.leftOut": "De här lades inte till, eftersom de leder till en annan plats på datorn eller har namn som inte är tillåtna:",
 };

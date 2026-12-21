@@ -1,4 +1,6 @@
 export default {
+  ownPlanApp: "{app} (your subscription)",
+  apiKeyApp: "{app} (API key)",
   title: "AI apps on this PC",
   description: "AI apps such as Claude Code that your employees can work through. You sign in to the app yourself, or use a key you stored.",
   checkAgain: "Check again",
@@ -58,7 +60,6 @@ export default {
   notEnabled: "{name} (not enabled)",
   repos: "Trusted repositories",
   reposNote: "Some apps read settings from a repository. They only work in a repository you trust here, and never when a branch changed those settings.",
-  noRepos: "This company has no connected repositories.",
   noClone: "No local clone",
   trustConfig: "Trust its configuration",
   trustFailed: "Could not change trust for {name}",
@@ -69,4 +70,7 @@ export default {
   usageSeen: "reported {when}",
   companyStays: "Your company's rules were already changed and could not be changed back: {reason}",
   quotaNotReported: "Not available: this app has not reported its usage during a run yet. AmericanAI shows only what the app itself reports and never estimates.",
+  "keyExposure": "With an API key, the app gets the key on this computer, so the AI working in it could read it. AmericanAI looks for the key in the output and the changes, but cannot stop it being sent elsewhere. Use a key with a spending limit, only for this app, and replace it if a report says it leaked.",
+  oneAccount: "One account at a time: the maker of this app describes no way for other programs to keep several apart.",
+  manageAccount: "Manage this account",
 };

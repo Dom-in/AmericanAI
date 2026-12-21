@@ -27,6 +27,8 @@ export interface ExtAgentSpec {
   };
   run_style: "headless" | "visible_terminal_only";
   sandbox_notes: string;
+  /** A further account of the app with this id; managed under Connect an AI. */
+  account_of?: string;
   [key: string]: unknown;
 }
 
@@ -61,6 +63,8 @@ export interface ExtAgentView {
   owners_sign_in: boolean;
   /** Whether it can change files in a task, and who limits it (aai-extagent `FileWork`). */
   file_work: "limited" | "own_rules" | "refused" | "unknown";
+  /** You sign in to it, and its maker documents no way to keep several accounts apart. */
+  one_account: boolean;
   detection: Detection;
   connection: ConnectionStatus;
   /** What the CLI last reported about its usage windows; null when it never did. */

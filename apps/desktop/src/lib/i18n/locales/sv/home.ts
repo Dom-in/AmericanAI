@@ -50,7 +50,7 @@ export default {
   dismissFailed: "Kunde inte avfärda",
   todayLoadFailed: "Dagens översikt kunde inte läsas in",
   noCompanyYet: "Inget företag än.",
-  noCompanyYetRest: "för att ge AI-medarbetare arbete; det som behöver dig listas här.",
+  noCompanyYetRest: " för att ge AI-medarbetare arbete; det som behöver dig listas här.",
   needsYou: "Behöver dig",
   nothingWaiting: "Inget väntar på dig",
   inProgress: "Pågår",

@@ -680,14 +680,24 @@ impl Tool for GitBranch {
                 })
                 .await
                 .map_err(git_error)?;
-            return Ok(ToolOutput::text(format!(
-                "Created your worktree for this task on new branch {} (from {}) at {}. Edit files there, then git_commit.",
-                w.branch,
-                w.base_ref,
-                location(ctx, &w)
-            ))
-            .with_data(json!({"branch": w.branch, "created": true}))
-            .with_files_modified(Vec::new()));
+            // A folder that was cleaned up is made again from its kept branch.
+            let text = if w.updated_at > w.created_at {
+                format!(
+                    "Your worktree for this task was cleaned up earlier and is back on its branch {} at {}, with the commits already made there. Look at git_log before you go on.",
+                    w.branch,
+                    location(ctx, &w)
+                )
+            } else {
+                format!(
+                    "Created your worktree for this task on new branch {} (from {}) at {}. Edit files there, then git_commit.",
+                    w.branch,
+                    w.base_ref,
+                    location(ctx, &w)
+                )
+            };
+            return Ok(ToolOutput::text(text)
+                .with_data(json!({"branch": w.branch, "created": true}))
+                .with_files_modified(Vec::new()));
         }
 
         let w = self.s.require_worktree(&run, &repo).await?;
