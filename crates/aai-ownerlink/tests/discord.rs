@@ -781,3 +781,28 @@ async fn only_the_owner_changes_who_is_heard_or_where_answers_go() {
     w.link.remove_channel(owner, ROOM).await.unwrap();
     assert!(w.link.status().await.unwrap().channels.is_empty());
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn few_connections_left_do_not_hold_up_answers() {
+    let w = World::paired().await;
+    w.dm("ask Ada when do we ship?");
+    w.fake.until_posted(OWNER_DM, "Sent to Ada").await;
+    let ask = w.link.asks().await.unwrap().remove(0);
+
+    // The day's connections are nearly used up: the bot stays off the
+    // Gateway until they reset...
+    w.fake.lock().starts_left = 5;
+    let asked = |s: &Inner| s.requests.iter().filter(|r| *r == "gateway").count();
+    let before = asked(&w.fake.lock());
+    w.fake.push(Push::Raw(json!({ "op": 9, "d": false })));
+    w.fake.until("it asks", |s| asked(s) > before).await;
+    // Time to read Discord's answer, so the answer below comes after it.
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    // ...but sending is another limit: an answer still goes out at once.
+    w.link
+        .answer(&ask, "**Ada:** on Friday", false, false)
+        .await
+        .unwrap();
+    w.fake.until_posted(OWNER_DM, "on Friday").await;
+    assert_eq!(w.fake.lock().identifies.len(), 1);
+}
