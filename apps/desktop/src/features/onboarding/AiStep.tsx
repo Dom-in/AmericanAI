@@ -67,6 +67,8 @@ export function AiStep({ progress: p }: { progress: OnboardingProgress }) {
         <p className={p.ai.mockOnly ? "onboard-note tone-warn" : "onboard-note"}>
           {p.ai.mockOnly
             ? t("onboarding.ai.mockOnly", { name: MOCK_ACCOUNT_NAME })
+            : p.ai.apps.length > 0
+              ? t("onboarding.ai.signedInApp", { apps: p.ai.apps.join(", ") })
             : t("onboarding.ai.ready", {
                 models: plural("onboarding.nModels", p.ai.usableModels),
                 kinds: [p.ai.localModels > 0 && plural("onboarding.ai.nLocal", p.ai.localModels), p.ai.cloudModels > 0 && plural("onboarding.ai.nCloud", p.ai.cloudModels)].filter(Boolean).join(", "),

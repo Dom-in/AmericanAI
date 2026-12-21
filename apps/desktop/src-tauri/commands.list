@@ -154,6 +154,9 @@ attachment_open
 conversation_attachments
 attachments_check
 learning_set_enabled
+company_learning
+task_learned
+learned_decide
 automation_templates
 automations_list
 automation_create

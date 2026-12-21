@@ -4,8 +4,8 @@
 use super::version::{installed_version, installed_via, published_version, sdk_version};
 use super::{
     HELPER_APPS, HelperAction, HelperApp, HelperAppView, HelperFailure, HelperHost, HelperJob,
-    HelperJobState, HelperOffer, HostRun, InstalledApp, InstalledVia, Known, Scope, UpdateState,
-    helper_app, update_route,
+    HelperJobState, HelperOffer, HostRun, InstalledApp, InstalledVia, Known, Scope, UpdateRoute,
+    UpdateState, helper_app, update_route,
 };
 use crate::error::{KitResult, ProjectKitError};
 use crate::prereq::at_least;
@@ -22,6 +22,9 @@ const VERSION_TIMEOUT: Duration = Duration::from_secs(20);
 const PUBLISHED_TIMEOUT: Duration = Duration::from_secs(60);
 const JOB_TIMEOUT: Duration = Duration::from_secs(30 * 60);
 const DETAILS_CHARS: usize = 4_000;
+const INSTALLER_POLL: Duration = Duration::from_millis(500);
+/// An installer hands over to its unpacked copy, so one look is not enough.
+const LOOKS_WITHOUT_INSTALLER: u32 = 4;
 /// winget: "no installed package found matching input criteria".
 const NOT_INSTALLED: u32 = 0x8A15_0014;
 
@@ -194,6 +197,12 @@ impl HelperService {
         if let (Some(i), Some(Ok(checked))) = (&mut installed, &published) {
             i.update_route = update_route(app, i.via, checked.winget);
         }
+        if let Some(i) = &mut installed
+            && i.update_route == UpdateRoute::HereAskingWindows
+            && self.host.elevated()
+        {
+            i.update_route = UpdateRoute::StartNormally;
+        }
         let update = update_state(installed.as_ref(), published);
         let action = match (&installed, &update) {
             (None, _) if app.install_here => Some((HelperAction::Install, Scope::User)),
@@ -355,9 +364,20 @@ impl HelperService {
             }
             None => HostRun::Failed("winget is no longer available".into()),
         };
+        let ended_from_here = matches!(run, HostRun::Cancelled | HostRun::TimedOut);
+        let came_after_all = if ended_from_here && pending.job.scope == Scope::Everyone {
+            lock(&self.shared).change(&pending, |j| j.state = HelperJobState::Finishing);
+            self.installer_gone(pending.app.package).await;
+            self.changed_version(&pending).await
+        } else {
+            None
+        };
         let end = match run {
-            HostRun::Cancelled => End::Cancelled,
-            HostRun::TimedOut => End::failed(HelperFailure::TimedOut, describe(&run)),
+            HostRun::Cancelled => End::Cancelled(came_after_all),
+            HostRun::TimedOut => match came_after_all {
+                Some(version) => End::Done(version),
+                None => End::failed(HelperFailure::TimedOut, describe(&run)),
+            },
             HostRun::Exited { code: Some(0), .. } => {
                 lock(&self.shared).change(&pending, |j| j.state = HelperJobState::Checking);
                 self.host.refresh_path().await;
@@ -391,12 +411,47 @@ impl HelperService {
                 job.failure = Some(HelperFailure::DeclinedInInstaller);
                 job.details = Some(details);
             }
-            End::Cancelled => job.state = HelperJobState::Cancelled,
+            End::Cancelled(version) => {
+                job.state = HelperJobState::Cancelled;
+                job.version = version;
+            }
         }
         job.finished_at = Some(Utc::now());
         let done = pending.job.clone();
         lock(&self.shared).change(&pending, |j| *j = done.clone());
         done
+    }
+
+    /// Returns once no installer of the package runs any more, or after a
+    /// fixed time when none was ever seen.
+    async fn installer_gone(&self, package: &str) {
+        let start = tokio::time::Instant::now();
+        let mut not_seen_since = None;
+        loop {
+            if self.host.installer_running(package) {
+                not_seen_since = Some(0);
+                // It hangs, or waits for an answer nobody gives.
+                if start.elapsed() >= JOB_TIMEOUT {
+                    tracing::warn!(package, "an installer still runs; no longer waiting for it");
+                    return;
+                }
+            } else if let Some(looks) = &mut not_seen_since {
+                *looks += 1;
+                if *looks >= LOOKS_WITHOUT_INSTALLER {
+                    return;
+                }
+            } else if start.elapsed() >= self.host.unseen_installer_wait() {
+                return;
+            }
+            tokio::time::sleep(INSTALLER_POLL).await;
+        }
+    }
+
+    /// The version that is there now, if it is another one than before.
+    async fn changed_version(&self, pending: &PendingJob) -> Option<String> {
+        self.host.refresh_path().await;
+        let now = self.installed(pending.app).await?.version?;
+        (pending.before.as_ref() != Some(&now)).then_some(now)
     }
 
     async fn verify(&self, pending: &PendingJob) -> End {
@@ -433,8 +488,9 @@ impl HelperService {
         Ok(lock(&self.shared).jobs.get(app.id).cloned())
     }
 
-    /// Stop the running job. winget and what it started are ended; anything
-    /// already installed stays.
+    /// Stop the running job. winget and what it started are ended, except an
+    /// installer with administrator rights: the job then goes on until that is
+    /// gone. Anything already installed stays.
     pub fn cancel(&self, job: uuid::Uuid) -> KitResult<()> {
         match &lock(&self.shared).running {
             Some((id, cancel)) if *id == job => {
@@ -460,7 +516,8 @@ enum End {
     Failed(HelperFailure, String),
     /// The owner said no to Windows, or closed the installer.
     Declined(String),
-    Cancelled,
+    /// With the new version when the installer finished all the same.
+    Cancelled(Option<String>),
 }
 
 impl End {

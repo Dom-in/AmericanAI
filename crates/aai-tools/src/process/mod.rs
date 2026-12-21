@@ -247,5 +247,13 @@ mod tree;
 #[path = "tree_other.rs"]
 mod tree;
 
+#[cfg(windows)]
+#[path = "system_windows.rs"]
+pub mod system;
+
+#[cfg(not(windows))]
+#[path = "system_other.rs"]
+pub mod system;
+
 #[cfg(test)]
 mod tests;

@@ -12,13 +12,13 @@ import { mayManageAgents } from "./acp-spec";
 import { AddAcpAgent } from "./AddAcpAgent";
 import { CompanyPanels } from "./CompanyPanels";
 import { Link } from "react-router";
-import { canSignIn, connectionText } from "./logic";
+import { appName, canSignIn, connectionText } from "./logic";
 import "./external-agents.css";
 
 function AgentRow({ agent, canManage }: { agent: ExtAgentView; canManage: boolean }) {
   const client = useQueryClient();
   const refresh = () => void client.invalidateQueries({ queryKey: queryKeys.extAgents });
-  const name = agent.spec.display_name;
+  const name = appName(agent.spec.display_name);
   const fail = (title: string) => (e: Error) => toast("error", title, e.message);
   const add = useMutation({ mutationFn: () => extAgentsApi.save(agent.spec), onSuccess: refresh, onError: fail(t("externalAgents.addFailed", { name })) });
   const enable = useMutation({ mutationFn: (on: boolean) => extAgentsApi.setEnabled(agent.spec.id, on), onSuccess: refresh, onError: fail(t("externalAgents.changeFailed", { name })) });

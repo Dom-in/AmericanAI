@@ -503,6 +503,7 @@ export const EVENT_KINDS = [
   "agent_model_switched",
   "agent_recovered",
   "agent_loop_detected",
+  "orders_in_content",
   "manager_reassigned",
   "task_updated",
   "task_commented",
@@ -1478,6 +1479,8 @@ export interface TaskView {
   approvals: ApprovalRequest[];
   executing: boolean;
   last_error: WorkError | null;
+  /** aai-app `LeftAssignee`: its employee is retired or suspended, so the task does not start. */
+  left_assignee?: "task_employee_retired" | "task_employee_suspended" | null;
 }
 
 export interface RunDetail {

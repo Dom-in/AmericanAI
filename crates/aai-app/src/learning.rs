@@ -1,5 +1,5 @@
 //! Learning from reviews: what an employee was told when its work was sent
-//! back, accepted with verified criteria, or failed repeatedly becomes a
+//! back, accepted with verified criteria, or went wrong becomes a
 //! lesson that later runs of the same employee are given.
 //!
 //! Recording happens as a side effect of the review decisions (see
@@ -36,6 +36,15 @@ impl AppCore {
             Err(e) => {
                 tracing::warn!(task = %task, error = %e, "could not record a lesson from the review");
             }
+        }
+        self.remeasure_lessons(task).await;
+    }
+
+    /// Work on `task` can now show whether the lessons it was given helped.
+    /// Best effort, like learning itself.
+    pub(crate) async fn remeasure_lessons(&self, task: TaskId) {
+        if let Err(e) = self.learning.remeasure(task).await {
+            tracing::warn!(task = %task, error = %e, "could not measure the lessons this work was given");
         }
     }
 

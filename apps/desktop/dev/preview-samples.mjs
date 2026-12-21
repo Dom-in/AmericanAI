@@ -59,6 +59,9 @@ export const SAMPLES = {
 export const HEAVY = [
   { name: "wide-grid", lang: "html", code: `<p>grid</p><div style="display:grid;grid-template:repeat(9999999,1px)/repeat(9999999,1px)"><i style="grid-area:9999999/9999999">x</i></div>` },
   { name: "blur", lang: "html", code: `<p>blur</p>${Array.from({ length: 400 }, () => `<div style="position:absolute;inset:0;backdrop-filter:blur(90px);filter:blur(80px)">x</div>`).join("")}` },
+  { name: "style-digits", lang: "html", code: `<p>digits</p><style>${"1".repeat(58_000)}</style>` },
+  { name: "style-address", lang: "html", code: `<p>address</p><style>a{background:url(${" ".repeat(58_000)}</style>` },
+  { name: "style-open", lang: "html", code: `<p>open</p><div style="${"url(".repeat(14_000)}">x</div>` },
   { name: "nested", lang: "html", code: "<div>".repeat(5000) + "deep" },
   { name: "many", lang: "html", code: "<b>x</b>".repeat(7000) },
   { name: "tall", lang: "html", code: `<p>tall</p><div style="height:99999999px;background:linear-gradient(red,blue)"></div>` },
