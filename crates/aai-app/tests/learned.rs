@@ -539,7 +539,10 @@ async fn work_done_three_times_is_offered_as_a_skill_once_and_used_by_nobody_bef
         w.work(ada, &title, &[], with_tools()).await;
     }
     w.work(ada, "Another thing", &[], with_tools()).await;
-    assert!(page().await.repeated.is_empty(), "twice is not yet repeated");
+    assert!(
+        page().await.repeated.is_empty(),
+        "twice is not yet repeated"
+    );
 
     let t = w.work(ada, "Weekly report 3", &[], with_tools()).await;
     let repeated = page().await.repeated;
@@ -582,4 +585,61 @@ async fn work_done_three_times_is_offered_as_a_skill_once_and_used_by_nobody_bef
     assert_eq!(w.core.skills.skill_proposals(None).await.unwrap().len(), 1);
     // The model was asked for the work only.
     assert_eq!(w.mock.requests().len(), 9 * 4);
+}
+
+#[tokio::test]
+async fn who_does_work_best_is_said_only_from_enough_comparable_work() {
+    use aai_workforce::{Best, Compared, ENOUGH_TASKS};
+    let w = world().await;
+    let ada = w.hire(w.company, "Ada").await;
+    let bob = w.hire(w.company, "Bob").await;
+    let bug = async |who: EmployeeId, n: u32, steps: Vec<MockStep>| {
+        let mut new = NewTask::new(w.company, format!("Fix it {n}"));
+        new.status = Some(TaskStatus::Ready);
+        new.category = aai_tasks::TaskCategory::Bug;
+        let t = w.core.owner_tasks().create_task(new).await.unwrap().id;
+        w.core.owner_tasks().assign(t, who).await.unwrap();
+        for s in steps {
+            w.mock.push(s);
+        }
+        w.core.start_task_work(t).await.unwrap();
+        w.idle().await;
+    };
+    let best = || async {
+        let page = w.core.company_learning(&w.owner, w.company).await.unwrap();
+        page.best
+    };
+    for n in 0..ENOUGH_TASKS {
+        bug(ada, n, done()).await;
+        // Work of no particular kind is not comparable and never counted.
+        if n < 2 {
+            w.work(bob, "Something", &[], done()).await;
+        }
+        if n + 1 < ENOUGH_TASKS {
+            bug(bob, n, if n % 2 == 0 { looping() } else { done() }).await;
+        }
+    }
+    let early = best().await;
+    assert_eq!(early.len(), 1, "one model only: nothing to compare there");
+    assert_eq!(early[0].compared, Compared::Employees);
+    assert_eq!(early[0].work_kind, "bug");
+    assert_eq!(early[0].verdict, Best::NotEnoughData);
+
+    bug(bob, ENOUGH_TASKS, looping()).await;
+    let now = &best().await[0];
+    assert_eq!(now.verdict, Best::First);
+    assert_eq!(now.options[0].id, ada.to_string());
+    assert_eq!(
+        (now.options[0].tally, now.options[1].tally),
+        (
+            Tally {
+                with_problem: 0,
+                tasks: 10
+            },
+            Tally {
+                with_problem: 6,
+                tasks: 10
+            }
+        )
+    );
 }

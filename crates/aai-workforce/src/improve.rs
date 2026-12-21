@@ -15,6 +15,8 @@
 //! Work done again and again (`repeat`) becomes a drafted skill that waits
 //! for the owner.
 //!
+//! `best` sets employees and models side by side per kind of work.
+//!
 //! What an improvement can be is narrow on purpose. A *lesson* is reference
 //! text for one employee's later runs, in the fenced block of
 //! [`crate::LearningPreparer`]. *Advice* is a line on the owner's screen; the
@@ -26,6 +28,7 @@
 //! or kept here. A lesson from a failure is always the application's own
 //! wording; the only outside value in it is a tool's name, and only a plain one.
 
+mod best;
 pub mod cause;
 pub mod measure;
 mod model;
@@ -37,6 +40,7 @@ mod service;
 mod share;
 mod store;
 
+pub use best::{Best, BestFor, Candidate, Compared, ENOUGH_TASKS};
 pub use cause::{FailureFacts, FailureRule};
 pub use measure::{Measure, Tally, Verdict};
 pub use model::{

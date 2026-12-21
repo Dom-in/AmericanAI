@@ -163,6 +163,12 @@ model. AmericanAI never changes a model, a permission, a budget or an account
 because of a lesson. **What went wrong** lists the latest failed work with the
 likely reason, or says that the reason is not known.
 
+**Who does what best** puts employees, and AI models, side by side for the same
+kind of work: how many finished tasks had no problems. Someone is named only
+when each has done at least 10 such tasks and the difference is clear; before
+that it says "Not enough data yet". Tasks of the kind "Other" are left out,
+because they cannot be compared. Who gets the work stays your choice.
+
 On an employee's profile, the **Lessons** panel shows:
 
 - the acceptance rate and number of send-backs;

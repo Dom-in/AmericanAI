@@ -1,5 +1,6 @@
 //! What the learning loop keeps, as the screens see it.
 
+use super::best::BestFor;
 use super::cause::FailureFacts;
 use super::measure::Measure;
 use super::repeat::RepeatedWork;
@@ -185,6 +186,8 @@ pub struct CompanyLearning {
     pub failures: Vec<FailureItem>,
     /// Repeated work with a drafted skill that waits for the owner.
     pub repeated: Vec<RepeatedWork>,
+    /// Who, or which model, did each kind of work best.
+    pub best: Vec<BestFor>,
     /// Names of employees whose learning is switched off.
     pub switched_off: Vec<String>,
 }
