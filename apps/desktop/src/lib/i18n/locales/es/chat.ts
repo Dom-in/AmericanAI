@@ -28,6 +28,8 @@ export default {
   formerEmployees: "Ya no están",
   noMessages: "Aún no hay mensajes",
   youSaid: "Tú: {text}",
+  trialReply: "Modo de práctica: esto no es una IA real, así que nadie leyó tu mensaje y esto no es una respuesta. Conecta una IA para recibir respuestas reales.",
+  practiceMode: "Modo de práctica (no es una IA real)",
   "presence.idle": "Libre",
   "presence.on_hold": "En pausa",
   "presence.working": "Trabajando",

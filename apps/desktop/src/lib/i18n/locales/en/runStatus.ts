@@ -52,4 +52,7 @@ export default {
   startAgain: "Start again",
   failed: "The work could not continue",
   loadFailed: "The current status could not be read",
+  "line.no_ai": "Waiting: {name} has no AI yet.",
+  "hint.no_ai": "Connect an AI and {name} starts on this.",
+  "link.connectAi": "Connect an AI",
 };

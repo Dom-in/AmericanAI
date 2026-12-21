@@ -175,6 +175,7 @@ export default {
   workStoppedError: "El trabajo en una tarea se detuvo con un error",
   interruptedOnClose: "{name}: interrumpido al cerrarse la aplicación",
   notContinued: "no reanudado",
+  waitsForAi: "Espera hasta que una IA pueda hacer este trabajo. Conecta una o revisa tus cuentas de IA.",
   "mapGroup.working.label": "Trabajando",
   "mapGroup.working.meaning": "Hay una ejecución en marcha: planificando, haciendo, comprobando o traspasando.",
   "mapGroup.needs_you.label": "Esperando tu visto bueno",

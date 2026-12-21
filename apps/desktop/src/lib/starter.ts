@@ -13,6 +13,8 @@ export interface Starter {
   goal: string;
   /** The test provider answers: not a real AI. */
   demo: boolean;
+  /** Made without an AI: nothing can answer until one is connected. */
+  noAi: boolean;
 }
 
 function store(): Storage | null {
@@ -35,7 +37,7 @@ export function starterFor(employeeId: string): Starter | null {
   try {
     const v = JSON.parse(store()?.getItem(KEY) ?? "null") as Partial<Starter> | null;
     if (v?.employeeId !== employeeId || typeof v.employee !== "string" || typeof v.title !== "string" || typeof v.goal !== "string") return null;
-    return { employeeId, employee: v.employee, title: v.title, goal: v.goal, demo: v.demo === true };
+    return { employeeId, employee: v.employee, title: v.title, goal: v.goal, demo: v.demo === true, noAi: v.noAi === true };
   } catch {
     return null;
   }

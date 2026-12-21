@@ -28,6 +28,8 @@ export default {
   formerEmployees: "Nicht mehr dabei",
   noMessages: "Noch keine Nachrichten",
   youSaid: "Sie: {text}",
+  trialReply: "Übungsmodus: Das ist keine echte KI. Niemand hat Ihre Nachricht gelesen, also ist das keine Antwort. Verbinden Sie eine KI, um echte Antworten zu bekommen.",
+  practiceMode: "Übungsmodus (keine echte KI)",
   "presence.idle": "Frei",
   "presence.on_hold": "Angehalten",
   "presence.working": "Arbeitet",

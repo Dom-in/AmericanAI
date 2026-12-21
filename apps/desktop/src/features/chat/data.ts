@@ -2,7 +2,7 @@
 import { listen } from "@tauri-apps/api/event";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { hasBackend } from "@/lib/api";
+import { hasBackend, type ModelEntry } from "@/lib/api";
 import { CHAT_DELTA_EVENT, chatApi, type ChatDelta, type ChatPage, type ChatReply } from "@/lib/api-chat";
 import { chatToolsApi, type ChatQuote } from "@/lib/api-chat-tools";
 import { quotes } from "@/features/chat-tools";
@@ -113,8 +113,18 @@ export function useFirstModel(employeeId: string): { name: string } | "automatic
   if (!chain.data) return null;
   const first = chain.data.chain?.steps.find((s) => s.type === "try");
   if (!first) return "automatic";
-  const id = first.target.model_id;
-  return { name: models.data?.find((m) => m.info.model_id === id)?.info.display_name ?? id };
+  const t = first.target;
+  return { name: modelName(models.data, t.model_id, t.kind === "provider" ? null : t.account_id, t.kind === "provider" ? t.provider : null) };
+}
+
+/**
+ * What the owner reads for a model: its listed name, and the built-in practice
+ * mode by that name, never by its model ids ("mock-fast").
+ */
+export function modelName(models: readonly ModelEntry[] | undefined, modelId: string, accountId: string | null = null, provider: string | null = null): string {
+  const m = models?.find((x) => x.info.model_id === modelId && (accountId === null || x.account_id === accountId)) ?? models?.find((x) => x.info.model_id === modelId);
+  if ((m?.provider ?? provider) === "mock") return t("chat.practiceMode");
+  return m?.info.display_name ?? modelId;
 }
 
 /**

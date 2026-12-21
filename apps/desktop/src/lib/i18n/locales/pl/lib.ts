@@ -175,6 +175,7 @@ export default {
   workStoppedError: "Praca nad zadaniem zatrzymała się z błędem",
   interruptedOnClose: "{name}: przerwano przy zamknięciu aplikacji",
   notContinued: "nie wznowiono",
+  waitsForAi: "Czeka, aż jakaś AI będzie mogła wziąć tę pracę. Podłącz AI albo sprawdź swoje konta AI.",
   "mapGroup.working.label": "Pracuje",
   "mapGroup.working.meaning": "Praca trwa: planowanie, wykonywanie, sprawdzanie lub przekazanie.",
   "mapGroup.needs_you.label": "Czeka na twoją zgodę",

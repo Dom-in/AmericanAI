@@ -5,7 +5,8 @@
  */
 import type { DiscoveryReport, LocalProbe, NewAccount, ProviderAccount, ProviderDescriptor } from "@/lib/api";
 import { toAppError } from "@/lib/api";
-import type { SimpleStarted, SimpleStartRequest, StartModel } from "@/lib/api-simple-start";
+import type { RunReason, RunStatusLine } from "@/lib/api-run-status";
+import type { SimpleStarted, SimpleStartRequest, StartAi, StartModel } from "@/lib/api-simple-start";
 import { failureCopy } from "@/lib/failures";
 import { t } from "@/lib/i18n";
 import type { StartOption } from "./flow";
@@ -18,6 +19,8 @@ export interface StartBackend {
   discover: (id: string) => Promise<DiscoveryReport>;
   models: () => Promise<StartModel[]>;
   begin: (r: SimpleStartRequest) => Promise<SimpleStarted>;
+  /** Gives an employee made without an AI the one connected since. */
+  connect: (employeeId: string, ai: StartAi) => Promise<unknown>;
   /** Lets employees use the owner's ChatGPT plan, or takes that back. */
   allowPlan: (accountId: string, allowed: boolean) => Promise<unknown>;
 }
@@ -97,5 +100,61 @@ export async function begin(b: StartBackend, request: SimpleStartRequest, plan: 
     }
     // Refused before anything was made, usually because the AI went away.
     return no(t("firstRun.problem.begin"), detail, err.code === "invalid" ? "other_ai" : "retry");
+  }
+}
+
+/**
+ * "Connect to <name>": the employee made without an AI answers with this one from now on.
+ * `plan` as for `begin`.
+ */
+export async function attach(b: StartBackend, employeeId: string, ai: StartAi, plan: string | null = null): Promise<Outcome<null>> {
+  let allowed = false;
+  try {
+    if (plan) {
+      await b.allowPlan(plan, true);
+      allowed = true;
+    }
+    await b.connect(employeeId, ai);
+    return ok(null);
+  } catch (e) {
+    const err = toAppError(e);
+    let detail = err.message;
+    if (plan && allowed) {
+      try {
+        await b.allowPlan(plan, false);
+      } catch (undo) {
+        detail += ` ${t("firstRun.problem.planLeft", { reason: toAppError(undo).message })}`;
+      }
+    }
+    return no(t("firstRun.problem.attach"), detail, err.code === "invalid" ? "other_ai" : "retry");
+  }
+}
+
+/** What became of the waiting work once the employee has an AI. */
+export type CarriedOn = "continued" | "not_yet" | "nothing";
+
+/** Reasons the newest run stood still that a connected AI can end. */
+const FOR_AN_AI: readonly RunReason[] = ["no_model", "model_limit", "model_sign_in", "model_error"];
+
+/**
+ * After "Connect to <name>": the work that waited for an AI goes on with "Keep going" where
+ * that is offered. `not_yet`: it still waits for something else, which the chat names.
+ * `nothing`: no work waited. Never sends a held message: that stays the owner's click.
+ */
+export async function carryOn(b: { employee: (id: string) => Promise<RunStatusLine | null>; keepGoing: (runId: string) => Promise<unknown> }, employeeId: string): Promise<CarriedOn> {
+  let line: RunStatusLine | null;
+  try {
+    line = await b.employee(employeeId);
+  } catch {
+    return "not_yet";
+  }
+  const waited = line !== null && (line.phase === "waiting" || FOR_AN_AI.includes(line.reason)) && line.phase !== "done" && line.phase !== "working";
+  if (!line || !waited) return "nothing";
+  if (!line.keep_going) return "not_yet";
+  try {
+    await b.keepGoing(line.run_id);
+    return "continued";
+  } catch {
+    return "not_yet";
   }
 }

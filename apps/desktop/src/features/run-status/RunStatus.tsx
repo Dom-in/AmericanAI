@@ -13,11 +13,12 @@
  * events, and takes the full width it is given.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Play } from "lucide-react";
+import { Play, Plug } from "lucide-react";
 import { Link } from "react-router";
 import { LoadProblem, failText } from "@/components/LoadProblem";
 import { Button, Status } from "@/components/ui";
 import { runStatusApi, runStatusKey, type RunStatusLine } from "@/lib/api-run-status";
+import { simpleStartApi } from "@/lib/api-simple-start";
 import { queryKeys } from "@/lib/events";
 import { useT } from "@/lib/i18n";
 import { hints, nextLink, sentence, toneOf } from "./logic";
@@ -39,6 +40,9 @@ export function RunStatus({ runId, employeeId, showWorking = true, showFinished 
     // A raised spending limit is no run event: read again whenever the line comes back on screen.
     staleTime: 0,
   });
+  // Waiting for a model while none is connected at all: connecting one is the only thing that helps.
+  const noModel = status.data?.reason === "no_model";
+  const models = useQuery({ queryKey: [...queryKeys.models, "simple-start"], queryFn: simpleStartApi.models, enabled: noModel });
   const keepGoing = useMutation({
     mutationFn: (id: string) => runStatusApi.keepGoing(id),
     onSettled: () => {
@@ -51,12 +55,34 @@ export function RunStatus({ runId, employeeId, showWorking = true, showFinished 
   if (!line || (line.phase === "working" && !showWorking) || (line.reason === "finished" && !line.keep_going && !showFinished)) return null;
   // A refusal belongs to the run it was about, and ends when that run works again.
   const error = keepGoing.variables === line.run_id && line.phase !== "working" ? keepGoing.error : null;
-  return <RunStatusView line={line} busy={keepGoing.isPending} error={error} onKeepGoing={() => keepGoing.mutate(line.run_id)} />;
+  return <RunStatusView line={line} noAi={noModel && models.data?.length === 0} busy={keepGoing.isPending} error={error} onKeepGoing={() => keepGoing.mutate(line.run_id)} />;
+}
+
+/** No AI is connected: one line that says so and one button to connect one for this employee. */
+function NoAiLine({ line }: { line: RunStatusLine }) {
+  const t = useT();
+  return (
+    <div className="run-status">
+      <div className="run-status-text">
+        <div role="status">
+          <Status tone="warn">{t("runStatus.line.no_ai", { name: line.employee_name })}</Status>
+        </div>
+        <p className="run-status-note">{t("runStatus.hint.no_ai", { name: line.employee_name })}</p>
+      </div>
+      <div className="run-status-actions">
+        <Link to={`/connect-ai/${line.employee_id}`} className="btn btn-primary btn-sm">
+          <Plug size={16} aria-hidden />
+          <span>{t("runStatus.link.connectAi")}</span>
+        </Link>
+      </div>
+    </div>
+  );
 }
 
 /** The line itself, from data. Exported for tests. */
-export function RunStatusView({ line, busy = false, error = null, onKeepGoing }: { line: RunStatusLine; busy?: boolean; error?: Error | null; onKeepGoing: () => void }) {
+export function RunStatusView({ line, noAi = false, busy = false, error = null, onKeepGoing }: { line: RunStatusLine; noAi?: boolean; busy?: boolean; error?: Error | null; onKeepGoing: () => void }) {
   const t = useT();
+  if (noAi && line.reason === "no_model") return <NoAiLine line={line} />;
   const link = nextLink(line);
   return (
     <div className="run-status">

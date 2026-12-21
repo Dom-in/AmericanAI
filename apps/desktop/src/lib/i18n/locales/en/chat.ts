@@ -28,6 +28,8 @@ export default {
   formerEmployees: "No longer here",
   noMessages: "No messages yet",
   youSaid: "You: {text}",
+  trialReply: "Practice mode: this is not a real AI, so nothing read your message and this is not an answer. Connect an AI to get real answers.",
+  practiceMode: "Practice mode (not a real AI)",
   "presence.idle": "Free",
   "presence.on_hold": "On hold",
   "presence.working": "Working",

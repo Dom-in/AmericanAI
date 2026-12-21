@@ -427,7 +427,7 @@ impl AppCore {
                     body: note_body(&m.body, reply.is_some()),
                     sent_by: m.sent_by.clone(),
                     sender: m.sender.clone(),
-                    channel: NoteChannel::Desk,
+                    channel: NoteChannel::Chat,
                 };
                 (m.message_id, new)
             })

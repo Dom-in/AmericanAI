@@ -52,4 +52,7 @@ export default {
   startAgain: "Börja om",
   failed: "Arbetet kunde inte fortsätta",
   loadFailed: "Det aktuella läget kunde inte läsas",
+  "line.no_ai": "Väntar: {name} har ingen AI än.",
+  "hint.no_ai": "Anslut en AI så börjar {name} med det här.",
+  "link.connectAi": "Anslut en AI",
 };

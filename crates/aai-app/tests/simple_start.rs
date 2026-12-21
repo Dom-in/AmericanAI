@@ -414,3 +414,110 @@ async fn an_app_that_is_signed_out_on_an_api_key_or_unable_to_chat_creates_nothi
     refused(&other).await;
     assert!(core.org.list_companies().await.unwrap().is_empty());
 }
+
+fn later() -> SimpleStartRequest {
+    SimpleStartRequest {
+        ai: StartAi::Later,
+        ..request(AccountId::new(), "")
+    }
+}
+
+#[tokio::test]
+async fn without_an_ai_the_company_and_employee_are_made_and_their_work_waits() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = AppCore::open_in_memory_at(dir.path()).await.unwrap();
+    let owner = owner(&core).await;
+
+    let made = core.simple_start_begin(&owner, &later()).await.unwrap();
+    let again = core.simple_start_begin(&owner, &later()).await.unwrap();
+    assert_eq!(made, again, "a second try makes no second employee");
+    let company = core.org.get_company(made.company_id).await.unwrap();
+    assert_eq!(company.mission, "Odpisywanie na maile klientów");
+    let e = core.org.get_employee(made.employee_id).await.unwrap();
+    assert!(e.profile.tool_permissions.is_empty());
+    assert!(core.staffing.chain(e.id).await.unwrap().is_none());
+
+    core.team_chat_post(&owner, made.employee_id, "Hello")
+        .await
+        .unwrap();
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(60);
+    loop {
+        let p = core
+            .team_chat_page(&owner, made.employee_id, Page::default())
+            .await
+            .unwrap();
+        assert_eq!(p.messages.len(), 1, "nothing answers: {p:#?}");
+        if p.replies.iter().any(|r| r.waits_for.is_some()) {
+            break;
+        }
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "not waiting: {p:#?}"
+        );
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+}
+
+#[tokio::test]
+async fn an_ai_connected_later_answers_and_is_not_replaced_after() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = AppCore::open_in_memory_at(dir.path()).await.unwrap();
+    let owner = owner(&core).await;
+    let made = core.simple_start_begin(&owner, &later()).await.unwrap();
+    let (acc, mock) = account(&core, ProviderKind::OpenAi, vec![listed("gpt", 1)]).await;
+    let gpt = StartAi::Model {
+        account_id: acc,
+        model_id: "gpt".into(),
+    };
+
+    assert!(
+        core.simple_start_connect(&Actor::System, made.employee_id, &gpt)
+            .await
+            .is_err()
+    );
+    assert!(
+        core.simple_start_connect(&owner, made.employee_id, &StartAi::Later)
+            .await
+            .is_err()
+    );
+    core.simple_start_connect(&owner, made.employee_id, &gpt)
+        .await
+        .unwrap();
+    assert!(
+        core.staffing
+            .chain(made.employee_id)
+            .await
+            .unwrap()
+            .is_some()
+    );
+    let twice = core
+        .simple_start_connect(&owner, made.employee_id, &gpt)
+        .await
+        .unwrap_err();
+    assert!(matches!(twice, CoreError::Invalid(_)), "{twice:?}");
+    assert!(mock.requests().is_empty(), "connecting calls no model");
+
+    mock.push(MockStep::Text("Good morning.".into()));
+    answered(&core, &owner, made.employee_id).await;
+}
+
+#[tokio::test]
+async fn the_owners_claude_account_connected_later_answers_in_the_chat() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = AppCore::open_in_memory_at(&dir.path().join("ws"))
+        .await
+        .unwrap();
+    let owner = owner(&core).await;
+    let made = core.simple_start_begin(&owner, &later()).await.unwrap();
+    let req = claude(&core, &owner, dir.path()).await;
+
+    core.simple_start_connect(&owner, made.employee_id, &req.ai)
+        .await
+        .unwrap();
+    let e = core.org.get_employee(made.employee_id).await.unwrap();
+    assert_eq!(e.profile.tool_permissions, [PERM_EXTERNAL_AGENT]);
+    let company = core.org.get_company(made.company_id).await.unwrap();
+    assert!(company.policy.allows_tool(PERM_EXTERNAL_AGENT));
+
+    answered(&core, &owner, made.employee_id).await;
+}

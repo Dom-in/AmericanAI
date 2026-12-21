@@ -28,6 +28,8 @@ export default {
   formerEmployees: "Har slutat",
   noMessages: "Inga meddelanden än",
   youSaid: "Du: {text}",
+  trialReply: "Övningsläge: det här är ingen riktig AI, så ingen har läst ditt meddelande och det här är inget svar. Anslut en AI för att få riktiga svar.",
+  practiceMode: "Övningsläge (ingen riktig AI)",
   "presence.idle": "Ledig",
   "presence.on_hold": "Pausad",
   "presence.working": "Arbetar",
