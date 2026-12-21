@@ -36,7 +36,13 @@ export default {
   enterKey: "Ange nyckeln",
   moreOptions: "Fler alternativ",
   notListed: "{model} (finns inte i den aktuella listan)",
+  claudeAgainTitle: "Ett till Claude-konto",
+  claudeAgainBody: "Till exempel ett för jobbet och ett privat. Vart och ett har egen inloggning, plan och egna gränser.",
   chatgptAgainTitle: "Ett till ChatGPT-konto",
   chatgptAgainBody: "AmericanAI använder ett i taget. Du kan växla mellan dem när du vill.",
   anotherAction: "Lägg till konto",
+  addAndSignIn: "Lägg till och logga in",
+  accountName: "Namn",
+  accountNameHint: "Syns bara i AmericanAI, till exempel ”Jobb”.",
+  accountsApart: "Konton är till för att hålla saker isär. AmericanAI flyttar aldrig arbete till ett annat konto för att ett har nått sin gräns.",
 };

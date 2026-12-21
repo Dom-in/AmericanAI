@@ -7,7 +7,7 @@ import { ConfirmDialog } from "@/components/Dialog";
 import { Button, ErrorState, Page, Section, Skeleton } from "@/components/ui";
 import { ChatGptSignIn } from "@/features/chatgpt-sign-in";
 import { useChatGptAccounts } from "@/features/chatgpt-sign-in/useChatGptAccounts";
-import { stageOf } from "@/features/external-agents/vendorSignInLogic";
+import { isListed, stageOf } from "@/features/external-agents/vendorSignInLogic";
 import { api, toAppError, type AccountPatch, type ModelEntry, type ProviderAccount } from "@/lib/api";
 import { connectionApi, needsPaidConsent, testBillingText } from "@/lib/api-connection";
 import { queryKeys } from "@/lib/events";
@@ -19,7 +19,7 @@ import { AccountDialog } from "./AccountDialog";
 import { AccountItem } from "./AccountItem";
 import { ConnectWays } from "./ConnectWays";
 import { FreeKeyDialog } from "./FreeKeyDialog";
-import { ConnectedSignIns, useClaudeSignIn } from "./SignInCards";
+import { ConnectedSignIns, useClaudeAccounts } from "./SignInCards";
 import { t as tt } from "@/lib/i18n";
 import "./accounts.css";
 
@@ -123,15 +123,15 @@ export function AccountsPage() {
     return (catalog.data ?? []).flatMap((descriptor) => list.filter((a) => a.provider === descriptor.kind).map((account) => ({ account, descriptor })));
   }, [catalog.data, accounts.data]);
 
-  // The owner's own Claude account counts as connected, like keys do. ChatGPT accounts are among the rows.
-  const signIn = useClaudeSignIn();
-  const claude = signIn.data !== undefined && stageOf(signIn.data) === "connected";
+  // The owner's own Claude accounts count as connected, like keys do. ChatGPT accounts are among the rows.
+  const claude = useClaudeAccounts();
+  const claudeListed = (claude.data ?? []).filter(isListed);
   const plans = useChatGptAccounts();
   const chatgpt = (plans.data?.length ?? 0) > 0;
-  const listed = rows.length > 0 || claude || chatgpt;
-  // A ChatGPT account that OpenAI does not let us use is listed, but not counted.
+  const listed = rows.length > 0 || claudeListed.length > 0 || chatgpt;
+  // An account that waits for its sign-in, or that OpenAI does not let us use, is listed but not counted.
   const unusable = new Set((plans.data ?? []).filter((a) => a.state !== "ready" && a.state !== "limit_reached" && a.state !== "problem").map((a) => a.account_id));
-  const connected = rows.filter((r) => !unusable.has(r.account.id)).length + (claude ? 1 : 0);
+  const connected = rows.filter((r) => !unusable.has(r.account.id)).length + claudeListed.filter((v) => stageOf(v) === "connected").length;
   const ways = useRef<HTMLDivElement>(null);
 
   const loading = accounts.isPending || catalog.isPending;
@@ -163,7 +163,7 @@ export function AccountsPage() {
 
       {!loading && !error && listed && (
         <Section title={tt("connectAi.connected")} count={connected}>
-          <ConnectedSignIns claude={claude} chatgpt={chatgpt} otherWays={{ onFreeKey: () => setFreeKey(true), onLocal: () => navigate("/local") }} />
+          <ConnectedSignIns claude={claudeListed} chatgpt={chatgpt} otherWays={{ onFreeKey: () => setFreeKey(true), onLocal: () => navigate("/local") }} />
           {rows.length > 0 && (
             <ul className="account-list">
               {rows.map(({ account: a, descriptor }) => (
@@ -189,7 +189,8 @@ export function AccountsPage() {
         <div ref={ways} tabIndex={-1} className="connect-ways-anchor">
           <ConnectWays
             connected={connected > 0}
-            claude={claude}
+            claude={claudeListed.some((v) => v.account_of === null)}
+            anotherClaude={claudeListed.length > 0}
             chatgpt={chatgpt}
             onEnterKey={() => setAdding(true)}
             onFreeKey={() => setFreeKey(true)}

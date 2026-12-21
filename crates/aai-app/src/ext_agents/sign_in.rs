@@ -10,6 +10,8 @@ use super::{require_human, require_owner, staffing};
 use crate::AppCore;
 use aai_core::event::{Event, EventKind};
 use aai_core::{CoreError, CoreResult};
+use aai_extagent::ExternalAgentSpec;
+use aai_extagent::accounts::{create_folder, name_of, profile_of};
 use aai_extagent::signin::{
     AccountState, PROFILES, SignInControl, SignInEnd, SignInOptions, SignInProfile, SignInVia,
     account_state, profile_for, sign_in, sign_out,
@@ -27,9 +29,13 @@ use std::sync::{Arc, Mutex, MutexGuard};
 struct Flow {
     running: Option<Running>,
     last: Option<SignInResult>,
+    /// The account is being removed: no sign-in starts.
+    held: bool,
 }
 
 struct Running {
+    /// The app, shared by its accounts.
+    app: &'static str,
     via: SignInVia,
     until: DateTime<Utc>,
     control: SignInControl,
@@ -85,6 +91,23 @@ impl SignIns {
         }
     }
 
+    /// Keep sign-ins of `id` from starting until the result is dropped.
+    /// Refused while one runs.
+    pub(super) fn hold(&self, id: &str) -> CoreResult<Hold> {
+        let mut flows = self.lock()?;
+        let flow = flows.entry(id.to_string()).or_default();
+        if flow.running.is_some() || flow.held {
+            return Err(CoreError::Conflict(
+                "a sign-in to this account is running; cancel it first".into(),
+            ));
+        }
+        flow.held = true;
+        Ok(Hold {
+            sign_ins: self.clone(),
+            id: id.to_string(),
+        })
+    }
+
     fn finish(&self, id: &str, result: SignInResult) {
         match self.lock() {
             Ok(mut flows) => {
@@ -93,6 +116,23 @@ impl SignIns {
                 flow.last = Some(result);
             }
             Err(e) => tracing::error!(error = %e, "the end of a sign-in was not recorded"),
+        }
+    }
+}
+
+/// See [`SignIns::hold`].
+pub(super) struct Hold {
+    sign_ins: SignIns,
+    id: String,
+}
+
+impl Drop for Hold {
+    fn drop(&mut self) {
+        match self.sign_ins.lock() {
+            Ok(mut flows) => {
+                flows.remove(&self.id);
+            }
+            Err(e) => tracing::error!(error = %e, "an account stays held"),
         }
     }
 }
@@ -129,6 +169,12 @@ pub struct VendorSignInView {
     /// Some company lets employees run agent apps; otherwise the default
     /// would have no effect, and the screen says so.
     pub employees_allowed: bool,
+    /// For a further account: the agent id of the app's first one.
+    pub account_of: Option<String>,
+    /// For a further account: what the owner called it.
+    pub name: Option<String>,
+    /// For a further account: the employees who work through it.
+    pub used_by: Vec<String>,
 }
 
 /// A page of the vendor the screen may open. The address comes from the
@@ -146,6 +192,22 @@ fn known(id: &str) -> CoreResult<&'static SignInProfile> {
 }
 
 impl AppCore {
+    /// The app behind an account, its saved spec (or preset) and whether it
+    /// is on. `id` is the app's own id or that of a further account.
+    pub(super) async fn vendor_app(
+        &self,
+        id: &str,
+    ) -> CoreResult<(&'static SignInProfile, ExternalAgentSpec, bool)> {
+        let Some(s) = self.ext_agents.store.get_spec(id).await? else {
+            let profile = known(id)?;
+            let (spec, _, _) = self.ext_agent_spec(id).await?;
+            return Ok((profile, spec, false));
+        };
+        let profile =
+            profile_of(&s.spec).ok_or_else(|| CoreError::not_found("vendor sign-in", id))?;
+        Ok((profile, s.spec, s.enabled))
+    }
+
     /// Every vendor the owner can use their own account of.
     pub async fn vendor_sign_ins(&self) -> CoreResult<Vec<VendorSignInView>> {
         futures::future::join_all(PROFILES.iter().map(|p| self.vendor_sign_in(p.agent_id)))
@@ -156,8 +218,7 @@ impl AppCore {
 
     /// One vendor's card: installed, signed in, in progress, how it ended.
     pub async fn vendor_sign_in(&self, id: &str) -> CoreResult<VendorSignInView> {
-        let profile = known(id)?;
-        let (spec, saved, enabled) = self.ext_agent_spec(id).await?;
+        let (profile, spec, in_use) = self.vendor_app(id).await?;
         let (running, last) = {
             let flows = self.ext_agents.sign_ins.lock()?;
             let flow = flows.get(id);
@@ -191,13 +252,19 @@ impl AppCore {
             account,
             running,
             last,
-            in_use: saved && enabled,
+            in_use,
             can_sign_out: profile.logout.is_some(),
             has_api_key_page: profile.api_key_page.is_some(),
             default_for_new: staffing::default_agent(&self.db)
                 .await?
                 .is_some_and(|d| d.agent == id),
             employees_allowed: self.any_company_allows_agents().await?,
+            name: name_of(&spec).map(str::to_string),
+            used_by: match spec.account_of {
+                Some(_) => self.employees_on(id).await?,
+                None => Vec::new(),
+            },
+            account_of: spec.account_of,
         })
     }
 
@@ -218,7 +285,7 @@ impl AppCore {
         id: &str,
         via: SignInVia,
     ) -> CoreResult<VendorSignInView> {
-        let options = SignInOptions::new(known(id)?, via);
+        let options = SignInOptions::new(self.vendor_app(id).await?.0, via);
         self.vendor_sign_in_start_with(actor, id, options).await
     }
 
@@ -233,13 +300,12 @@ impl AppCore {
         require_human(actor, "sign in to an agent app")?;
         // The app then works on this account and plan: the owner's own.
         require_owner(actor)?;
-        let profile = known(id)?;
         if self.is_stopped() {
             return Err(CoreError::PermissionDenied(
                 "the emergency stop is engaged".into(),
             ));
         }
-        let (spec, _, _) = self.ext_agent_spec(id).await?;
+        let (profile, spec, _) = self.vendor_app(id).await?;
         spec.auth
             .ensure_allowed(AuthMode::VendorLogin, &spec.display_name)?;
         self.ext_agent_audit(actor, json!({ "external_agent": id, "change": "sign_in" }))
@@ -247,8 +313,17 @@ impl AppCore {
         let control = SignInControl::default();
         {
             let mut flows = self.ext_agents.sign_ins.lock()?;
+            // One at a time for all accounts of an app: the browser would
+            // show two of the vendor's pages that look the same.
+            let busy = flows
+                .values()
+                .filter_map(|f| f.running.as_ref())
+                .any(|r| r.app == profile.app);
             let flow = flows.entry(id.to_string()).or_default();
-            if flow.running.is_some() {
+            if flow.held {
+                return Err(CoreError::Conflict("this account is being removed".into()));
+            }
+            if busy {
                 return Err(CoreError::Conflict(format!(
                     "a sign-in to {} is already running",
                     profile.app
@@ -256,6 +331,7 @@ impl AppCore {
             }
             flow.last = None;
             flow.running = Some(Running {
+                app: profile.app,
                 via: options.via,
                 until: Utc::now()
                     + chrono::Duration::from_std(options.time_limit)
@@ -272,12 +348,12 @@ impl AppCore {
             {
                 Ok(end) => end.into(),
                 Err(e) => {
-                    tracing::warn!(agent = %profile.agent_id, error = %e, "the sign-in did not run");
+                    tracing::warn!(agent = %spec.id, error = %e, "the sign-in did not run");
                     SignInResult::Failed
                 }
             };
-            core.ext_agents.sign_ins.finish(profile.agent_id, result);
-            core.sign_in_changed(profile);
+            core.ext_agents.sign_ins.finish(&spec.id, result);
+            core.sign_in_changed(profile, &spec.id);
         });
         self.vendor_sign_in(id).await
     }
@@ -293,24 +369,27 @@ impl AppCore {
         let owner = actor.human().ok_or_else(|| {
             CoreError::PermissionDenied("only the signed-in owner can sign in".into())
         })?;
+        if spec.account_of.is_some() {
+            // Not there after a backup was restored: backups leave it out.
+            create_folder(spec)?;
+        }
         let end = sign_in(spec, profile, owner, self.is_stopped(), options, control).await?;
         if matches!(end, SignInEnd::SignedIn | SignInEnd::Unconfirmed) {
-            let (spec, saved, enabled) = self.ext_agent_spec(profile.agent_id).await?;
+            let (spec, saved, enabled) = self.ext_agent_spec(&spec.id).await?;
             if !saved {
                 self.ext_agent_save(actor, spec).await?;
             } else if !enabled {
-                self.ext_agent_set_enabled(actor, profile.agent_id, true)
-                    .await?;
+                self.ext_agent_set_enabled(actor, &spec.id, true).await?;
             }
         }
         Ok(end)
     }
 
-    fn sign_in_changed(&self, profile: &SignInProfile) {
+    fn sign_in_changed(&self, profile: &SignInProfile, id: &str) {
         self.bus.publish(Event::new(
             EventKind::ExternalAgentStatusChanged,
             format!("{}: sign-in status changed", profile.app),
-            json!({ "external_agent": profile.agent_id }),
+            json!({ "external_agent": id }),
         ));
     }
 
@@ -321,7 +400,7 @@ impl AppCore {
         id: &str,
     ) -> CoreResult<VendorSignInView> {
         require_human(actor, "cancel a sign-in")?;
-        known(id)?;
+        self.vendor_app(id).await?;
         if let Some(r) = self
             .ext_agents
             .sign_ins
@@ -334,21 +413,21 @@ impl AppCore {
         self.vendor_sign_in(id).await
     }
 
-    /// Sign the vendor's app out, everywhere on this computer. The screen
-    /// has told the owner so and they confirmed.
+    /// Sign the vendor's app out: everywhere on this computer, or for a
+    /// further account just that one. The screen has told the owner so and
+    /// they confirmed.
     pub async fn vendor_sign_out(&self, actor: &Actor, id: &str) -> CoreResult<VendorSignInView> {
         let owner = actor.human().ok_or_else(|| {
             CoreError::PermissionDenied("only the signed-in owner can sign out".into())
         })?;
-        let profile = known(id)?;
-        let (spec, _, _) = self.ext_agent_spec(id).await?;
+        let (profile, spec, _) = self.vendor_app(id).await?;
         self.ext_agent_audit(actor, json!({ "external_agent": id, "change": "sign_out" }))
             .await?;
         sign_out(&spec, profile, owner).await?;
         if let Some(flow) = self.ext_agents.sign_ins.lock()?.get_mut(id) {
             flow.last = None;
         }
-        self.sign_in_changed(profile);
+        self.sign_in_changed(profile, id);
         self.vendor_sign_in(id).await
     }
 
@@ -360,9 +439,7 @@ impl AppCore {
         if let Some(id) = id {
             // New hires would then work on the owner's own account.
             require_owner(actor)?;
-            known(id)?;
-            let (_, saved, enabled) = self.ext_agent_spec(id).await?;
-            if !(saved && enabled) {
+            if !self.vendor_app(id).await?.2 {
                 return Err(CoreError::Invalid(format!(
                     "{id} is not in use yet; sign in first"
                 )));

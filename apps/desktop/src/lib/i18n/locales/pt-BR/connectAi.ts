@@ -36,7 +36,13 @@ export default {
   enterKey: "Inserir a chave",
   moreOptions: "Mais opções",
   notListed: "{model} (não está na lista atual)",
+  claudeAgainTitle: "Outra conta do Claude",
+  claudeAgainBody: "Por exemplo, uma do trabalho e uma pessoal. Cada uma tem seu próprio login, plano e limites.",
   chatgptAgainTitle: "Outra conta do ChatGPT",
   chatgptAgainBody: "O AmericanAI usa uma por vez. Você pode alternar entre elas quando quiser.",
   anotherAction: "Adicionar conta",
+  addAndSignIn: "Adicionar e entrar",
+  accountName: "Nome",
+  accountNameHint: "Aparece só no AmericanAI, por exemplo \"Trabalho\".",
+  accountsApart: "As contas servem para separar as coisas. O AmericanAI nunca passa trabalho para outra conta porque uma chegou ao limite.",
 };

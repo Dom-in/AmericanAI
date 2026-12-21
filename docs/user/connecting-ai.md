@@ -61,8 +61,23 @@ Always check the provider's own pricing page. Prices and free tiers change.
 connected is listed at the top of the page; **Add account** shows every way to
 add one more.
 
-You can save several ChatGPT accounts. One is used at a time, and you choose
-which.
+### More than one Claude account
+
+You can keep, say, a work and a private Claude account side by side:
+
+1. Under **Another Claude account**, choose **Add account** and give it a name.
+2. Sign in on Anthropic's page. Your browser may still be signed in to your
+   other account, so check which one the page shows.
+3. Choose which employees use which account.
+
+Each account has its own sign-in, sign-out and limits. AmericanAI never moves
+work to another account because one has reached its limit; that work waits.
+**Remove** signs the account out and deletes the folder AmericanAI made for it.
+These sign-ins are not in your backups.
+
+You can also save several ChatGPT accounts. One is used at a time, and you
+choose which. Google Antigravity and GitHub Copilot keep one account each,
+because their makers describe no way for other programs to keep several apart.
 
 ### How it works
 

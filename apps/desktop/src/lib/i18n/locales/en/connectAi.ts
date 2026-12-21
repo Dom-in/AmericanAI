@@ -36,7 +36,13 @@ export default {
   enterKey: "Enter the key",
   moreOptions: "More options",
   notListed: "{model} (not in the current list)",
+  claudeAgainTitle: "Another Claude account",
+  claudeAgainBody: "For example one for work and one for private use. Each has its own sign-in, plan and limits.",
   chatgptAgainTitle: "Another ChatGPT account",
   chatgptAgainBody: "AmericanAI uses one at a time. You can switch between them at any time.",
   anotherAction: "Add account",
+  addAndSignIn: "Add and sign in",
+  accountName: "Name",
+  accountNameHint: "Only shown in AmericanAI, for example \"Work\".",
+  accountsApart: "Accounts are for keeping things apart. AmericanAI never moves work to another account because one has reached its limit.",
 };

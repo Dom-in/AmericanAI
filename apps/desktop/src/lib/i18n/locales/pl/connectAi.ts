@@ -36,7 +36,13 @@ export default {
   enterKey: "Wpisz klucz",
   moreOptions: "Więcej opcji",
   notListed: "{model} (brak na obecnej liście)",
+  claudeAgainTitle: "Kolejne konto Claude",
+  claudeAgainBody: "Na przykład jedno do pracy, a drugie prywatne. Każde ma własne logowanie, plan i limity.",
   chatgptAgainTitle: "Kolejne konto ChatGPT",
   chatgptAgainBody: "AmericanAI używa jednego naraz. Możesz przełączać się między nimi w każdej chwili.",
   anotherAction: "Dodaj konto",
+  addAndSignIn: "Dodaj i zaloguj się",
+  accountName: "Nazwa",
+  accountNameHint: "Widoczna tylko w AmericanAI, na przykład „Praca”.",
+  accountsApart: "Konta służą do rozdzielania spraw. AmericanAI nigdy nie przenosi pracy na inne konto dlatego, że któreś osiągnęło swój limit.",
 };

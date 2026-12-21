@@ -2,15 +2,17 @@ import { Gift, KeyRound, Monitor } from "lucide-react";
 import { useNavigate } from "react-router";
 import { Button, Section } from "@/components/ui";
 import { t } from "@/lib/i18n";
-import { AnotherChatGpt } from "./AnotherAccount";
+import { AnotherChatGpt, AnotherClaude } from "./AnotherAccount";
 import { SignInCards } from "./SignInCards";
 import { Way } from "./Way";
 
 interface WaysProps {
   /** The owner already has at least one account, so these are further ways, not the first step. */
   connected: boolean;
-  /** The Claude account is listed above, so its sign-in is left out. */
+  /** The Claude account of this computer is listed above, so its first sign-in is left out. */
   claude?: boolean;
+  /** Any Claude account is listed above: offer one more. */
+  anotherClaude?: boolean;
   /** A ChatGPT account is listed above: offer another one instead of the first. */
   chatgpt?: boolean;
   onEnterKey: () => void;
@@ -19,12 +21,13 @@ interface WaysProps {
 }
 
 /** The ways to connect an AI, easiest first, each with what it costs and one button. */
-export function ConnectWays({ connected, claude = false, chatgpt = false, onEnterKey, onFreeKey, onPractice }: WaysProps) {
+export function ConnectWays({ connected, claude = false, anotherClaude = false, chatgpt = false, onEnterKey, onFreeKey, onPractice }: WaysProps) {
   const navigate = useNavigate();
   return (
     <Section title={connected ? t("connectAi.waysMore") : t("connectAi.ways")}>
       <ul className="connect-ways">
         <SignInCards claude={claude} chatgpt={chatgpt} />
+        {anotherClaude && <AnotherClaude />}
         {chatgpt && <AnotherChatGpt />}
         <Way icon={Monitor} title={t("connectAi.localTitle")} action={<Button onClick={() => navigate("/local")}>{t("connectAi.localAction")}</Button>}>
           {t("connectAi.localBody")}

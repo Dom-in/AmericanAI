@@ -36,7 +36,13 @@ export default {
   enterKey: "Ввести ключ",
   moreOptions: "Більше параметрів",
   notListed: "{model} (немає в поточному списку)",
+  claudeAgainTitle: "Ще один обліковий запис Claude",
+  claudeAgainBody: "Наприклад, один для роботи, а інший особистий. Кожен має власний вхід, план і ліміти.",
   chatgptAgainTitle: "Ще один обліковий запис ChatGPT",
   chatgptAgainBody: "AmericanAI використовує один за раз. Ви можете перемикатися між ними будь-коли.",
   anotherAction: "Додати обліковий запис",
+  addAndSignIn: "Додати й увійти",
+  accountName: "Назва",
+  accountNameHint: "Видно лише в AmericanAI, наприклад «Робота».",
+  accountsApart: "Облікові записи потрібні, щоб розділяти справи. AmericanAI ніколи не переносить роботу на інший запис через те, що один досяг свого ліміту.",
 };

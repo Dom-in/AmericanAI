@@ -235,7 +235,8 @@ Not blocked:
   download and run tools (`network_scope` limits AmericanAI's own network
   tools, not processes a command starts);
 - AmericanAI's own data folder (`%APPDATA%\com.americanai.desktop`: the
-  database, logs, backups) and the home folders of other employees, all
+  database, logs, backups, and the sign-ins agent apps keep for further
+  accounts in `agent-accounts`) and the home folders of other employees, all
   owned by the same user.
 
 On Linux and macOS the same holds: commands run as the owner's account, so

@@ -32,6 +32,9 @@ export const signIn = (patch: Partial<VendorSignInView> = {}): VendorSignInView 
   has_api_key_page: true,
   default_for_new: false,
   employees_allowed: false,
+  account_of: null,
+  name: null,
+  used_by: [],
   ...patch,
 });
 

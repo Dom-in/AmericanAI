@@ -60,4 +60,6 @@ export default {
   usageSeen: "informado {when}",
   companyStays: "Las reglas de tu empresa ya se habían cambiado y no se pudieron restaurar: {reason}",
   quotaNotReported: "No disponible: esta aplicación aún no ha informado de su uso durante una ejecución. AmericanAI solo muestra lo que informa la propia aplicación y nunca hace estimaciones.",
+  oneAccount: "Una cuenta a la vez: quien hace esta aplicación no describe ninguna forma de que otros programas mantengan varias separadas.",
+  manageAccount: "Gestionar esta cuenta",
 };
