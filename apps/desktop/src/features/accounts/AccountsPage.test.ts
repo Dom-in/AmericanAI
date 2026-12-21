@@ -17,14 +17,14 @@ const first = signIn({ account: PLAN, in_use: true });
 const work = signIn({ agent_id: "claude-code-account-1", account_of: "claude-code", name: "Work", account: PLAN, in_use: true });
 const plan: ChatGptPlanAccount = { account_id: "p1", email: "a@example.com", active: true, state: "ready", background_use: false, show_welcome: false, connected_at: "2026-12-20T10:00:00Z" };
 
-function page(claude: VendorSignInView[], plans: ChatGptPlanAccount[] = [], rows: ProviderAccount[] = [], catalog: ProviderDescriptor[] = []) {
+function page(claude: VendorSignInView[], plans: ChatGptPlanAccount[] | null = [], rows: ProviderAccount[] = [], catalog: ProviderDescriptor[] = []) {
   const client = new QueryClient();
   client.setQueryData(queryKeys.accounts, rows);
   client.setQueryData(queryKeys.catalog, catalog);
   client.setQueryData(queryKeys.models, []);
   client.setQueryData([...queryKeys.extAgents, "vendor-accounts", "claude-code"], claude);
   for (const v of claude) client.setQueryData([...queryKeys.extAgents, "vendor-sign-in", v.agent_id], v);
-  client.setQueryData(chatgptKey, plans);
+  if (plans) client.setQueryData(chatgptKey, plans);
   return renderToStaticMarkup(createElement(QueryClientProvider, { client }, createElement(MemoryRouter, null, createElement(AccountsPage))));
 }
 const count = (html: string) => /section-count num">(\d+)</.exec(html)?.[1];
@@ -72,6 +72,24 @@ describe("AccountsPage", () => {
     expect(html).toContain("OpenAI does not let this ChatGPT account be used here");
     expect(html).not.toContain("Enter the key");
     expect(html).toContain("Choose how to connect");
+  });
+
+  it("does not count a ChatGPT account whose state could not be loaded", () => {
+    const row = { id: "p1", provider: "chat_gpt_plan", display_name: "ChatGPT plan", enabled: true, health: { status: "healthy" } } as unknown as ProviderAccount;
+    const descriptor = { kind: "chat_gpt_plan", name: "ChatGPT plan" } as unknown as ProviderDescriptor;
+    expect(count(page([signIn({ in_use: false, account: { state: "signed_out" } })], null, [row], [descriptor]))).toBe("0");
+    expect(count(page([signIn({ in_use: false, account: { state: "signed_out" } })], [plan], [row], [descriptor]))).toBe("1");
+  });
+
+  it("offers no way to another ChatGPT account while a plan is at its limit", () => {
+    const row = (id: string, enabled: boolean) => ({ id, provider: "chat_gpt_plan", display_name: id, enabled, health: { status: "healthy" } }) as unknown as ProviderAccount;
+    const descriptor = { kind: "chat_gpt_plan", name: "ChatGPT plan" } as unknown as ProviderDescriptor;
+    const plans: ChatGptPlanAccount[] = [{ ...plan, state: "limit_reached" }, { ...plan, account_id: "p2", active: false }];
+    const html = page([signIn({ in_use: false, account: { state: "signed_out" } })], plans, [row("p1", true), row("p2", false)], [descriptor]);
+    expect(html).not.toContain("Another ChatGPT account");
+    expect(html).not.toContain("Continue with ChatGPT");
+    // The switch of the account that is off, and only that one.
+    expect(html.match(/<button[^>]*role="switch"[^>]*disabled=""/g)).toHaveLength(1);
   });
 
   it("starts with the ways to connect while nothing is connected", () => {

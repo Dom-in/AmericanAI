@@ -39,10 +39,10 @@ export default {
   claudeAgainTitle: "Outra conta do Claude",
   claudeAgainBody: "Por exemplo, uma do trabalho e uma pessoal. Cada uma tem seu próprio login, plano e limites.",
   chatgptAgainTitle: "Outra conta do ChatGPT",
-  chatgptAgainBody: "O AmericanAI usa uma por vez. Você pode alternar entre elas quando quiser.",
+  chatgptAgainBody: "O AmericanAI usa uma por vez. Elas servem para usos separados, por exemplo trabalho e vida pessoal.",
   anotherAction: "Adicionar conta",
   addAndSignIn: "Adicionar e entrar",
   accountName: "Nome",
   accountNameHint: "Aparece só no AmericanAI, por exemplo \"Trabalho\".",
-  accountsApart: "As contas servem para separar as coisas. O AmericanAI nunca passa trabalho para outra conta porque uma chegou ao limite.",
+  accountsApart: "As contas servem para separar as coisas, por exemplo trabalho e vida pessoal, não para contornar os limites de um plano. O AmericanAI nunca passa trabalho para outra conta porque uma chegou ao limite.",
 };

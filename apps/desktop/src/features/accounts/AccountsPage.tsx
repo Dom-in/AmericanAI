@@ -6,6 +6,7 @@ import { useAppActions } from "@/app/actions";
 import { ConfirmDialog } from "@/components/Dialog";
 import { Button, ErrorState, Page, Section, Skeleton } from "@/components/ui";
 import { ChatGptSignIn } from "@/features/chatgpt-sign-in";
+import { atLimit, isLocked, isUsable } from "@/features/chatgpt-sign-in/planAccount";
 import { useChatGptAccounts } from "@/features/chatgpt-sign-in/useChatGptAccounts";
 import { isListed, stageOf } from "@/features/external-agents/vendorSignInLogic";
 import { api, toAppError, type AccountPatch, type ModelEntry, type ProviderAccount } from "@/lib/api";
@@ -129,9 +130,11 @@ export function AccountsPage() {
   const plans = useChatGptAccounts();
   const chatgpt = (plans.data?.length ?? 0) > 0;
   const listed = rows.length > 0 || claudeListed.length > 0 || chatgpt;
-  // An account that waits for its sign-in, or that OpenAI does not let us use, is listed but not counted.
-  const unusable = new Set((plans.data ?? []).filter((a) => a.state !== "ready" && a.state !== "limit_reached" && a.state !== "problem").map((a) => a.account_id));
-  const connected = rows.filter((r) => !unusable.has(r.account.id)).length + claudeListed.filter((v) => stageOf(v) === "connected").length;
+  // An account that waits for its sign-in, that OpenAI does not let us use, or whose state is not known is listed but not counted.
+  const usablePlans = new Set((plans.data ?? []).filter(isUsable).map((a) => a.account_id));
+  const isPlan = (a: ProviderAccount) => a.provider === "chat_gpt_plan";
+  const planLimited = atLimit(plans.data ?? []);
+  const connected = rows.filter((r) => !isPlan(r.account) || usablePlans.has(r.account.id)).length + claudeListed.filter((v) => stageOf(v) === "connected").length;
   const ways = useRef<HTMLDivElement>(null);
 
   const loading = accounts.isPending || catalog.isPending;
@@ -177,6 +180,8 @@ export function AccountsPage() {
                   onEdit={() => setEditing(a)}
                   onRemove={() => setRemoving(a)}
                   onReset={() => resetHealth.mutate(a.id)}
+                  // Switching one ChatGPT account on switches the other off: not a way around a limit.
+                  locked={(plans.data ?? []).some((p) => p.account_id === a.id && isLocked(p, plans.data ?? []))}
                   onToggle={(enabled) => update.mutate({ id: a.id, patch: { enabled } })}
                 />
               ))}
@@ -192,6 +197,7 @@ export function AccountsPage() {
             claude={claudeListed.some((v) => v.account_of === null)}
             anotherClaude={claudeListed.length > 0}
             chatgpt={chatgpt}
+            anotherChatgpt={chatgpt && !planLimited}
             onEnterKey={() => setAdding(true)}
             onFreeKey={() => setFreeKey(true)}
             onPractice={() => void actions.addMockAccount()}

@@ -39,10 +39,10 @@ export default {
   claudeAgainTitle: "Ett till Claude-konto",
   claudeAgainBody: "Till exempel ett för jobbet och ett privat. Vart och ett har egen inloggning, plan och egna gränser.",
   chatgptAgainTitle: "Ett till ChatGPT-konto",
-  chatgptAgainBody: "AmericanAI använder ett i taget. Du kan växla mellan dem när du vill.",
+  chatgptAgainBody: "AmericanAI använder ett i taget. De är till för olika ändamål, till exempel arbete och privat.",
   anotherAction: "Lägg till konto",
   addAndSignIn: "Lägg till och logga in",
   accountName: "Namn",
   accountNameHint: "Syns bara i AmericanAI, till exempel ”Jobb”.",
-  accountsApart: "Konton är till för att hålla saker isär. AmericanAI flyttar aldrig arbete till ett annat konto för att ett har nått sin gräns.",
+  accountsApart: "Konton är till för att hålla saker isär, till exempel arbete och privat, inte för att komma runt gränserna i ett abonnemang. AmericanAI flyttar aldrig arbete till ett annat konto för att ett har nått sin gräns.",
 };

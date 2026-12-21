@@ -80,7 +80,21 @@ Checked again on 2026-12-20:
 ### Several accounts of one vendor
 
 Checked 2026-12-21. This is for keeping things apart, such as work and private.
-It is never a way around a plan's limits.
+It is never a way around a plan's limits, and nothing switches by itself.
+
+- **OpenAI** forbids it by name. Apps must not "enable or encourage": "Creating
+  multiple accounts, splitting usage, rotating accounts, or otherwise bypassing
+  usage limits" ([SIWC terms](https://openai.com/policies/sign-in-with-chatgpt-terms/),
+  3.1, effective 2026-11-04). So while a ChatGPT plan is at its limit the
+  screen offers no other ChatGPT account and says why.
+- **Anthropic** documents several accounts (below) and names no maximum. Its
+  limits still hold: "Advertised usage limits for Pro, Max, and Ultra plans
+  assume ordinary, individual usage"
+  ([Legal and compliance](https://code.claude.com/docs/en/legal-and-compliance)),
+  and users may not "Intentionally bypass or interfere with capabilities,
+  restrictions, or guardrails established within our products"
+  ([Usage Policy](https://www.anthropic.com/legal/aup)).
+
 
 - **Claude Code: yes.** "To stay signed in to multiple accounts at once, such as
   work and personal accounts, give each account its own configuration

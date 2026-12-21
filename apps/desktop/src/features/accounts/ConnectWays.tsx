@@ -13,22 +13,24 @@ interface WaysProps {
   claude?: boolean;
   /** Any Claude account is listed above: offer one more. */
   anotherClaude?: boolean;
-  /** A ChatGPT account is listed above: offer another one instead of the first. */
+  /** A ChatGPT account is listed above, so the first sign-in is left out. */
   chatgpt?: boolean;
+  /** Offer one more ChatGPT account. Not while a plan is at its limit. */
+  anotherChatgpt?: boolean;
   onEnterKey: () => void;
   onFreeKey: () => void;
   onPractice: () => void;
 }
 
 /** The ways to connect an AI, easiest first, each with what it costs and one button. */
-export function ConnectWays({ connected, claude = false, anotherClaude = false, chatgpt = false, onEnterKey, onFreeKey, onPractice }: WaysProps) {
+export function ConnectWays({ connected, claude = false, anotherClaude = false, chatgpt = false, anotherChatgpt = false, onEnterKey, onFreeKey, onPractice }: WaysProps) {
   const navigate = useNavigate();
   return (
     <Section title={connected ? t("connectAi.waysMore") : t("connectAi.ways")}>
       <ul className="connect-ways">
         <SignInCards claude={claude} chatgpt={chatgpt} />
         {anotherClaude && <AnotherClaude />}
-        {chatgpt && <AnotherChatGpt />}
+        {anotherChatgpt && <AnotherChatGpt />}
         <Way icon={Monitor} title={t("connectAi.localTitle")} action={<Button onClick={() => navigate("/local")}>{t("connectAi.localAction")}</Button>}>
           {t("connectAi.localBody")}
         </Way>

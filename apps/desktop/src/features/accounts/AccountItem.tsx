@@ -18,12 +18,14 @@ export interface AccountItemProps {
   onRemove: () => void;
   onReset: () => void;
   onToggle: (enabled: boolean) => void;
+  /** It cannot be switched on now. */
+  locked?: boolean;
   /** Rendering tests: start with the details open. */
   initiallyOpen?: boolean;
 }
 
 /** One connected AI: what it is and whether it works; everything else is under Details. */
-export function AccountItem({ account: a, descriptor, modelCount, testing, onTest, onEdit, onRemove, onReset, onToggle, initiallyOpen = false }: AccountItemProps) {
+export function AccountItem({ account: a, descriptor, modelCount, testing, onTest, onEdit, onRemove, onReset, onToggle, locked = false, initiallyOpen = false }: AccountItemProps) {
   const [open, setOpen] = useState(initiallyOpen);
   const id = useId();
   const state = accountState(a, descriptor);
@@ -63,7 +65,7 @@ export function AccountItem({ account: a, descriptor, modelCount, testing, onTes
           </span>
         </div>
         <Status tone={stateTone(state)}>{t(`connectAi.state.${state}`)}</Status>
-        <Switch compact checked={a.enabled} onChange={onToggle} label={a.enabled ? t("accounts.disableName", { name: a.display_name }) : t("accounts.enableName", { name: a.display_name })} />
+        <Switch compact checked={a.enabled} disabled={locked} onChange={onToggle} label={a.enabled ? t("accounts.disableName", { name: a.display_name }) : t("accounts.enableName", { name: a.display_name })} />
         <button type="button" className="btn btn-ghost btn-sm account-more" aria-expanded={open} aria-controls={`${id}-details`} onClick={() => setOpen(!open)}>
           <span>
             {t("connectAi.details")}
