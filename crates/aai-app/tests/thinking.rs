@@ -291,15 +291,16 @@ async fn the_budget_counts_the_output_a_thinking_level_allows() {
         .await
         .unwrap();
 
-    // Without a level the run fits: its request has no output limit of its own.
+    // Without a level the run fits: under the cap it is sent, and counted,
+    // 8,192 output tokens.
     w.task_run(ada).await;
     let first = w.mock.requests();
     assert_eq!(
         first.len(),
         1,
-        "a call that 1,024 output tokens fit is made"
+        "a call that 8,192 output tokens fit is made"
     );
-    assert_eq!((first[0].max_tokens, first[0].effort), (None, None));
+    assert_eq!((first[0].max_tokens, first[0].effort), (Some(8192), None));
 
     // At `max` the same call may write 64,000 tokens, more than the cap.
     w.core

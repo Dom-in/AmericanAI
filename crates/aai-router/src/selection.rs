@@ -106,6 +106,7 @@ pub fn select_candidates(
                         &requirements,
                         request,
                         account.provider,
+                        model.info.max_output_tokens,
                     ),
                     confirmed_capabilities: requirements
                         .capabilities
@@ -160,9 +161,15 @@ fn estimate_cost(
     requirements: &Requirements,
     request: &RoutingRequest,
     kind: ProviderKind,
+    model_max: Option<u32>,
 ) -> Option<f64> {
     let reserve = requirements.reserved_output_tokens;
-    let output_tokens = counted_output(kind, &request.chat, reserve).max(reserve);
+    // Under a cost ceiling the limit set on the request is what is sent, so
+    // it is what is counted.
+    let output_tokens = match crate::cost_ceiling::capped_limit(request, model_max) {
+        Some(limit) => limit,
+        None => counted_output(kind, &request.chat, reserve).max(reserve),
+    };
     pricing.map(|p| {
         (f64::from(requirements.estimated_input_tokens) * p.input_per_mtok
             + f64::from(output_tokens) * p.output_per_mtok)

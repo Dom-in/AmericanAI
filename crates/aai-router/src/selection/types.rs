@@ -58,6 +58,10 @@ pub struct Candidate {
     /// Runs on the user's own hardware.
     pub local: bool,
     pub context_window: Option<u32>,
+    /// The most output the model gives in one answer, when known. A limit
+    /// set under a routing cost ceiling is never above it.
+    #[serde(default)]
+    pub max_output_tokens: Option<u32>,
     pub pricing: Option<Pricing>,
     /// Estimated cost of this request (prompt estimate plus the full output
     /// reserve). `None` when pricing is unknown; never assumed to be zero.

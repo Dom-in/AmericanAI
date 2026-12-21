@@ -83,6 +83,7 @@ pub(super) fn check(
             requirements,
             request,
             account.provider,
+            info.max_output_tokens,
         ),
         prefs.max_cost_per_request_usd,
     ) {
@@ -192,6 +193,7 @@ pub(super) fn score(
                 provider: e.account.provider,
                 local: e.account.provider.descriptor().local,
                 context_window: info.context_window,
+                max_output_tokens: info.max_output_tokens,
                 pricing: info.pricing.clone(),
                 estimated_cost_usd: e.estimated_cost_usd,
                 tier,
