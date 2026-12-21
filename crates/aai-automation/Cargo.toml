@@ -8,6 +8,8 @@ license.workspace = true
 [dependencies]
 aai-core.workspace = true
 aai-storage.workspace = true
+# Errors are redacted before they are stored or shown: a provider error can echo part of a key.
+aai-security.workspace = true
 sqlx.workspace = true
 tokio.workspace = true
 serde.workspace = true

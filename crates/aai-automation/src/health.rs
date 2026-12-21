@@ -69,7 +69,7 @@ pub struct Incident {
     /// The normalised error the occurrences share.
     pub signature: String,
     pub failed_step: Option<String>,
-    /// The latest occurrence's error, as it was.
+    /// The latest occurrence's error, with secret-looking values redacted.
     pub last_error: String,
     pub occurrences: u32,
     pub first_seen_at: DateTime<Utc>,

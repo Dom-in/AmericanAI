@@ -294,3 +294,74 @@ async fn imports_and_templates_start_paused() {
         HealthStatus::Paused
     );
 }
+
+/// A planted key that the shared redactor recognises (an Anthropic-style
+/// key: prefix, version and a long tail). Not a real key.
+const PLANTED_KEY: &str = "sk-ant-api03-PLANTEDtestKEYnotREAL0123456789abcdef";
+
+#[tokio::test]
+async fn errors_are_redacted_when_stored_and_when_read_back() {
+    let f = Fx::new().await;
+    let wf = f
+        .create(manual("Fetch", vec![echo("fetch", json!({}))]))
+        .await;
+    f.exec.script(
+        "fetch",
+        vec![fail(
+            &format!("provider said: invalid x-api-key {PLANTED_KEY} (401)"),
+            false,
+        )],
+    );
+    run_once(&f, &wf).await;
+
+    // Shown redacted, on the card and in the incident.
+    let health = f.svc.health(wf.id).await.unwrap();
+    let shown = health.last_error.clone().unwrap();
+    assert!(!shown.contains("PLANTED"), "{shown}");
+    assert!(shown.contains("[redacted]"), "{shown}");
+    let incident = &health.open_incidents[0];
+    assert!(
+        !incident.last_error.contains("PLANTED"),
+        "{}",
+        incident.last_error
+    );
+    assert!(
+        !incident.signature.contains("PLANTED"),
+        "{}",
+        incident.signature
+    );
+    let summary = serde_json::to_string(&f.svc.health_summary(None).await.unwrap()).unwrap();
+    assert!(!summary.contains("PLANTED"), "{summary}");
+
+    // Never stored in the clear.
+    let stored: Vec<(Option<String>,)> =
+        sqlx::query_as("SELECT last_error FROM automation_health UNION ALL SELECT last_error FROM automation_incidents")
+            .fetch_all(f.db.pool())
+            .await
+            .unwrap();
+    assert!(!stored.is_empty());
+    assert!(
+        stored
+            .iter()
+            .all(|(e,)| !e.as_deref().unwrap_or("").contains("PLANTED"))
+    );
+
+    // A row written before errors were redacted is redacted when read.
+    sqlx::query("UPDATE automation_health SET last_error = ?")
+        .bind(format!("old error with {PLANTED_KEY}"))
+        .execute(f.db.pool())
+        .await
+        .unwrap();
+    sqlx::query("UPDATE automation_incidents SET last_error = ?, signature = ?")
+        .bind(format!("old error with {PLANTED_KEY}"))
+        .bind(format!("old error with {PLANTED_KEY}"))
+        .execute(f.db.pool())
+        .await
+        .unwrap();
+    let health = f.svc.health(wf.id).await.unwrap();
+    assert!(!health.last_error.unwrap().contains("PLANTED"));
+    assert!(!health.open_incidents[0].last_error.contains("PLANTED"));
+    assert!(!health.open_incidents[0].signature.contains("PLANTED"));
+    let summary = serde_json::to_string(&f.svc.health_summary(None).await.unwrap()).unwrap();
+    assert!(!summary.contains("PLANTED"), "{summary}");
+}

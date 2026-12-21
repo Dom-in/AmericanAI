@@ -109,6 +109,7 @@ name = "aai-automation"
 version = "0.1.1"
 dependencies = [
  "aai-core",
+ "aai-security",
  "aai-storage",
  "async-trait",
  "chrono",
