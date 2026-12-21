@@ -141,3 +141,11 @@
   background: var(--bg-sunken);
   font-size: var(--t-12);
 }
+.ra-files {
+  max-height: 160px;
+  overflow-y: auto;
+}
+.ra-files-title {
+  margin: var(--s3) 0 0;
+  font-weight: var(--w-medium);
+}

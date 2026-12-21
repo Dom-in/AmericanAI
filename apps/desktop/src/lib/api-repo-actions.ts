@@ -79,8 +79,15 @@ export interface RepoWorkFolder {
   task_title: string;
   branch: string;
   criteria: string[];
-  /** Files that decide what runs and differ from the repository's own folder; confirmed before a run here. */
-  changed_project_files: string[];
+}
+
+/** `ChangedFile`: one difference in a task's folder from where it started. A folder git ignores ends in `/`. */
+export interface RepoFolderChange {
+  path: string;
+  /** Of what is there now; `deleted` when it is gone. */
+  sha256: string;
+  /** Decides what commands run (package.json, build.rs, an ignored folder...). */
+  decides_what_runs: boolean;
 }
 
 /** `RepoActionsView`. */
@@ -99,7 +106,9 @@ export const repoActionsApi = {
   check: (repositoryId: string, draft: RepoActionDraft) => call<RepoActionCheck>("repo_action_check", { repositoryId, draft }),
   approve: (repositoryId: string, draft: RepoActionDraft, sha256: string, replaces: string | null) => call<RepoAction>("repo_action_approve", { repositoryId, draft, sha256, replaces }),
   remove: (actionId: string) => call<void>("repo_action_remove", { actionId }),
-  run: (actionId: string, sha256: string, taskId: TaskId | null, confirmedFiles: readonly string[]) => call<RepoActionRun>("repo_action_run", { actionId, sha256, taskId, confirmedFiles }),
+  folderChanges: (repositoryId: string, taskId: TaskId) => call<RepoFolderChange[]>("repo_action_folder_changes", { repositoryId, taskId }),
+  /** `confirmedFiles`: the changes of the task's folder exactly as shown; the run is refused if the folder differs. */
+  run: (actionId: string, sha256: string, taskId: TaskId | null, confirmedFiles: readonly PinnedFile[]) => call<RepoActionRun>("repo_action_run", { actionId, sha256, taskId, confirmedFiles }),
   getRun: (runId: string) => call<RepoActionRun>("repo_action_run_get", { runId }),
   stop: (runId: string) => call<void>("repo_action_run_stop", { runId }),
   useAsProof: (runId: string, criterion: number) => call<RepoActionRun>("repo_action_use_as_proof", { runId, criterion }),

@@ -43,7 +43,7 @@ const action = (over: Partial<RepoActionView>): RepoActionView => ({
 
 describe("repository action logic", () => {
   it("offers proof only for a good check run in a task with criteria", () => {
-    const folders = [{ task_id: "t", task_title: "T", branch: "b", criteria: ["tests pass"], changed_project_files: [] }];
+    const folders = [{ task_id: "t", task_title: "T", branch: "b", criteria: ["tests pass"] }];
     expect(proofChoices(run({}), folders)).toEqual(["tests pass"]);
     for (const bad of [{ status: "failed" }, { status: "running" }, { task_id: null }, { kind: "server" }, { kind: "setup" }, { task_id: "other" }] as const) {
       expect(proofChoices(run(bad), folders)).toBeNull();
