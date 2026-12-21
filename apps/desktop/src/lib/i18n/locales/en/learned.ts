@@ -68,4 +68,13 @@ export default {
   "done.change": "The lesson is changed",
   "done.forget": "The lesson is no longer used",
   "done.undo": "Taken back",
+  share: "Pass on",
+  shareTitle: "Pass this lesson on",
+  shareHint: "Each colleague tries it on their own work. If it does not help them, it is put away again.",
+  sameRole: "same job",
+  sameProject: "same project",
+  sameBoth: "same job and project",
+  sharedFrom: "passed on from {name}",
+  "step.shared": "Passed on by you",
+  "done.share": "The lesson is passed on",
 };

@@ -25,6 +25,8 @@ const lesson: LearnedItem = {
   times: 1,
   given_to: 1,
   measure: { before: { with_problem: 1, tasks: 1 }, after: { with_problem: 0, tasks: 1 }, needed: 3, verdict: "not_enough_data" },
+  shared_from: null,
+  share_with: [],
   can_undo: null,
   history: [{ at: "2026-12-21T10:00:00Z", by_owner: false, action: "learned", measure: null }],
 };
@@ -55,6 +57,13 @@ describe("LearnedCard", () => {
     expect(out).toContain("Use again");
     expect(out).not.toContain(">Keep<");
     expect(out).not.toContain(">Change<");
+  });
+
+  it("offers to pass a lesson on only when a colleague could use it", () => {
+    expect(card({ state: "kept" })).not.toContain("Pass on");
+    const bob = { employee_id: "e2", name: "Bob", title: "Writer", same_role: true, same_project: false };
+    expect(card({ state: "kept", share_with: [bob] })).toContain("Pass on");
+    expect(card({ shared_from: "Cleo" })).toContain("passed on from Cleo");
   });
 
   it("shows advice as something for the owner to do, never as something the app changed", () => {

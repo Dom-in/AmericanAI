@@ -9,7 +9,8 @@
 //! * `store` and `read` keep it all (migration 0129) with a history that
 //!   every change is added to.
 //! * `service` is the loop itself, on [`crate::LessonRecorder`]; `owner` is
-//!   what the owner decides about its results.
+//!   what the owner decides about its results, and `share` passes a lesson on
+//!   to colleagues when the owner says so.
 //!
 //! What an improvement can be is narrow on purpose. A *lesson* is reference
 //! text for one employee's later runs, in the fenced block of
@@ -29,6 +30,7 @@ mod owner;
 mod read;
 mod screen;
 mod service;
+mod share;
 mod store;
 
 pub use cause::{FailureFacts, FailureRule};
@@ -39,4 +41,5 @@ pub use model::{
 };
 pub use owner::LESSON_MAX_CHARS;
 pub(crate) use screen::gives_orders;
+pub use share::ShareTarget;
 pub(crate) use store::ImproveStore;

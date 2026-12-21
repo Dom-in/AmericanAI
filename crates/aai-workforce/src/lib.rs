@@ -70,7 +70,8 @@ pub use handbook::{
 };
 pub use improve::{
     CompanyLearning, FailureFacts, FailureItem, FailureRule, LESSON_MAX_CHARS, LearnedAction,
-    LearnedEvent, LearnedId, LearnedItem, LearnedKind, LearnedState, Measure, Tally, Verdict,
+    LearnedEvent, LearnedId, LearnedItem, LearnedKind, LearnedState, Measure, ShareTarget, Tally,
+    Verdict,
 };
 pub use learning::{
     LESSONS_BEGIN, LESSONS_END, LearningConfig, LearningPreparer, LearningResult, LessonContext,
