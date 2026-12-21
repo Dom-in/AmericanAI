@@ -153,7 +153,7 @@ function AddPerson({ onClose }: { onClose: () => void }) {
   if (!company || !org.data) return null;
   return (
     <Suspense fallback={null}>
-      <HireDialog companyId={company.id} org={org.data} onClose={onClose} />
+      <HireDialog companyId={company.id} org={org.data} onClose={onClose} then="chat" />
     </Suspense>
   );
 }
