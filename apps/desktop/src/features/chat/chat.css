@@ -535,6 +535,9 @@
   gap: var(--s1);
   max-width: 40%;
 }
+.chat-head-end > .btn {
+  flex: none;
+}
 .chat-model {
   display: flex;
   align-items: center;

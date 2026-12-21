@@ -260,6 +260,14 @@ describe("the first chat", () => {
     expect(page).not.toContain("start-job");
   });
 
+  it("in practice mode, also offers to connect a real AI", () => {
+    expect(html()).not.toContain('href="/connect-ai/e"');
+    const page = html({ demo: true });
+    expect(page).toContain('href="/connect-ai/e"');
+    expect(textOf(page)).toContain("Connect a real AI");
+    expect(page, "the first jobs stay").toContain("start-job");
+  });
+
   it("builds each job from the owner's own words", () => {
     expect(jobText("questions", " Plan my week ")).toBe(`Plan my week\n\n${t("firstRun.job.questions.text")}`);
     expect(jobText("plan", "")).toBe(t("firstRun.job.plan.text"));

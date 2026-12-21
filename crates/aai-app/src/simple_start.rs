@@ -319,10 +319,10 @@ impl AppCore {
         })
     }
 
-    /// Give an employee the guided start made without an AI the one the
-    /// owner has connected since. Refused for one that has an AI already, so
-    /// nothing chosen before is replaced. Asks no model anything: work that
-    /// waits goes on when the owner says so.
+    /// Give an employee the guided start made without an AI, or on practice
+    /// mode only, the one the owner has connected since. Refused for one that
+    /// has a real AI already, so nothing chosen before is replaced. Asks no
+    /// model anything: work that waits goes on when the owner says so.
     pub async fn simple_start_connect(
         &self,
         actor: &Actor,
@@ -336,13 +336,13 @@ impl AppCore {
         if matches!(ai, StartAi::Later) {
             return Err(CoreError::Invalid("choose an AI to connect".into()));
         }
-        let has_chain = self
-            .staffing
-            .chain(employee)
-            .await
-            .map_err(staffing_err)?
-            .is_some();
-        if has_chain || self.ext_agent_staffing(employee).await?.is_some() {
+        let chain = self.staffing.chain(employee).await.map_err(staffing_err)?;
+        let practice = match &chain {
+            Some(stored) => self.practice_only(&stored.chain).await?,
+            None => false,
+        };
+        let has_ai = chain.is_some() && !practice;
+        if has_ai || self.ext_agent_staffing(employee).await?.is_some() {
             return Err(CoreError::Invalid(format!(
                 "{} has an AI already; change it on their page",
                 e.name
@@ -368,16 +368,57 @@ impl AppCore {
                 .await?;
             }
         }
-        self.start_on(actor, employee, &ready).await?;
+        match (&ready, &chain) {
+            // Practice mode gives way to the real model, as the next version of the chain.
+            (ReadyAi::Model(model), Some(stored)) => {
+                let pool = self.connected_pool().await?;
+                self.staffing
+                    .save_chain(
+                        actor,
+                        employee,
+                        &first_chain(employee, model),
+                        Some(stored.version),
+                        "connected after practice mode",
+                        &pool,
+                    )
+                    .await
+                    .map_err(staffing_err)?;
+            }
+            // An agent app answers instead of the chain, which stays for later.
+            _ => self.start_on(actor, employee, &ready).await?,
+        }
         self.record_change(
             actor,
             ChangeRecord::new("simple_start.connect", "employee")
                 .id(employee)
                 .company(e.company_id)
-                .details(json!({ "ai": ai })),
+                .details(json!({ "ai": ai, "after_practice": practice })),
         )
         .await;
         Ok(())
+    }
+
+    /// Whether every model the chain tries is practice mode (the built-in
+    /// test service), which answers nothing real.
+    async fn practice_only(&self, chain: &Chain) -> CoreResult<bool> {
+        let mut tries = chain.steps.iter().filter_map(ChainStep::as_try).peekable();
+        if tries.peek().is_none() {
+            return Ok(false);
+        }
+        for step in tries {
+            let practice = match &step.target {
+                TryTarget::Provider { provider, .. } => provider == "mock",
+                TryTarget::Account { account_id, .. } | TryTarget::Local { account_id, .. } => self
+                    .gateway
+                    .account(*account_id)
+                    .await
+                    .is_ok_and(|a| a.provider == ProviderKind::Mock),
+            };
+            if !practice {
+                return Ok(false);
+            }
+        }
+        Ok(true)
     }
 
     /// Set the employee up to answer with `ai`. Nothing for [`ReadyAi::Later`].

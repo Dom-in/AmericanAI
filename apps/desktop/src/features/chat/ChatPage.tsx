@@ -2,7 +2,7 @@
  * The messenger: people on the left, the open conversation on the right.
  * `/chat/<employee id>` opens the conversation with that employee, ready to type.
  */
-import { UserPlus } from "lucide-react";
+import { Plug, UserPlus } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { Skeleton, cx } from "@/components/ui";
@@ -143,7 +143,18 @@ function HeaderModel({ person }: { person: Person }) {
   if (app) return <AppInUse person={person} app={app} />;
   // While they work, the model that really answers (it can differ after a fallback).
   if (now) return <ModelInUse person={person} model={modelName(models.data, now.model_id, now.account_id, now.provider)} now />;
-  return <ModelInUse person={person} model={first === null ? null : first === "automatic" ? t("chat.modelAutomatic") : first.name} now={false} />;
+  const shown = <ModelInUse person={person} model={first === null ? null : first === "automatic" ? t("chat.modelAutomatic") : first.name} now={false} />;
+  if (first === null || first === "automatic" || !first.practice) return shown;
+  // Practice mode answers nothing real: the way out is one click away.
+  return (
+    <>
+      {shown}
+      <Link to={`/connect-ai/${person.employee_id}`} className="btn btn-primary btn-sm">
+        <Plug size={14} aria-hidden />
+        <span>{t("chat.connectReal")}</span>
+      </Link>
+    </>
+  );
 }
 
 /** The usual hire dialog, opened in place. */
