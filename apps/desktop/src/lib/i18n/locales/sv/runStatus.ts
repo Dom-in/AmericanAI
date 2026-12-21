@@ -24,6 +24,8 @@ export default {
   "line.repository_company": "Stoppat: ett kodförråd är anslutet, men inget företag har valts för det än.",
   "line.choose_repository": "Stoppat: det finns flera kodförråd och det är oklart vilket uppgiften gäller.",
   "line.download_repository": "Stoppat: kodförrådet har inte laddats ner till den här datorn.",
+  "line.repository_closed": "Stoppat: medarbetare får inte arbeta i det här kodförrådet än.",
+  "line.repository_not_trusted": "Stoppat: AI-appen läser in inställningar från det här kodförrådet, och du har ännu inte bekräftat att du litar på det.",
   "line.agent_files": "Stoppat: tidigare arbete lämnade inställningar för AI-appen i mappen. Kontrollera filerna och ta bort dem om du inte behöver dem.",
   "line.files_not_allowed": "Stoppat: {name} får inte ändra filer än. Om du tillåter det kan {name} läsa och ändra filer i mapparna för sina uppgifter.",
   "line.files_not_allowed_company": "Stoppat: {name} får inte ändra filer än. Om du tillåter det kan {name} läsa och ändra filer i mapparna för sina uppgifter. Det ändrar också företagets regler: andra medarbetare som redan har tillåtelsen kan då också ändra filer.",

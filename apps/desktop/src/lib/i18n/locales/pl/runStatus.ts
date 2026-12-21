@@ -24,6 +24,8 @@ export default {
   "line.repository_company": "Zatrzymano: repozytorium jest połączone, ale nie wybrano jeszcze dla niego firmy.",
   "line.choose_repository": "Zatrzymano: jest kilka repozytoriów i nie wiadomo, którego dotyczy to zadanie.",
   "line.download_repository": "Zatrzymano: repozytorium nie zostało pobrane na ten komputer.",
+  "line.repository_closed": "Zatrzymano: pracownicy nie mają jeszcze twojej zgody na pracę w tym repozytorium.",
+  "line.repository_not_trusted": "Zatrzymano: aplikacja AI wczytuje ustawienia z tego repozytorium, a ty jeszcze nie potwierdziłeś, że mu ufasz.",
   "line.agent_files": "Zatrzymano: wcześniejsza praca zostawiła w folderze ustawienia dla aplikacji AI. Sprawdź te pliki i usuń je, jeśli nie są potrzebne.",
   "line.files_not_allowed": "Zatrzymano: {name} nie ma jeszcze zgody na zmienianie plików. Jeśli się zgodzisz, {name} będzie czytać i zmieniać pliki w folderach swoich zadań.",
   "line.files_not_allowed_company": "Zatrzymano: {name} nie ma jeszcze zgody na zmienianie plików. Jeśli się zgodzisz, {name} będzie czytać i zmieniać pliki w folderach swoich zadań. To zmieni też zasady firmy: inni pracownicy, którzy mają już tę zgodę, również będą mogli zmieniać pliki.",

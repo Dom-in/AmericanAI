@@ -5,6 +5,8 @@ export interface PlaceRepo {
   repository_id: string;
   name: string;
   downloaded: boolean;
+  /** The owner has not let employees work in it: that comes first. */
+  closed: boolean;
 }
 
 export type PlaceChoice = { kind: "own_folder" } | { kind: "repository"; repository_id: string };
@@ -24,6 +26,16 @@ export interface TaskWorkPlace {
   /** The task waits for Git to be installed. */
   git_missing: boolean;
   folder: TaskFolder | null;
+  /** The task waits for the owner to trust its repository. */
+  trust: TrustAsk | null;
+}
+
+/** The repository a task's AI app waits to be trusted for. */
+export interface TrustAsk {
+  company_id: string;
+  repository_id: string;
+  repository: string;
+  app: string;
 }
 
 export const workPlaceApi = {

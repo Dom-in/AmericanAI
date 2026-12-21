@@ -32,6 +32,7 @@ export default {
   "wait.approveApp": "Aguardando você permitir o início do aplicativo de IA com que este funcionário trabalha.",
   "start.goesRound": "O trabalho foi reiniciado várias vezes e sempre voltou sem fazer nada. Agora está em espera. Inicie você mesmo para tentar mais uma vez.",
   "wait.answer": "Aguardando sua resposta.",
+  "wait.outsideWork": "O trabalho está pronto e espera a sua verificação.",
   "wait.paused": "Pausado.",
   "wait.verify": "O trabalho está pronto e espera uma verificação pelos critérios de aceitação.",
   "wait.finishedBut": "O trabalho está pronto, mas precisa da sua decisão.",

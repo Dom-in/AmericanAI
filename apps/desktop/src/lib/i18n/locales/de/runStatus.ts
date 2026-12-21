@@ -24,6 +24,8 @@ export default {
   "line.repository_company": "Gestoppt: Ein Repository ist verbunden, aber dafür wurde noch kein Unternehmen gewählt.",
   "line.choose_repository": "Gestoppt: Es gibt mehrere Repositorys, und es ist unklar, um welches es geht.",
   "line.download_repository": "Gestoppt: Das Repository wurde nicht auf diesen Computer heruntergeladen.",
+  "line.repository_closed": "Gestoppt: Mitarbeiter dürfen in diesem Repository noch nicht arbeiten.",
+  "line.repository_not_trusted": "Gestoppt: Die KI-App lädt Einstellungen aus diesem Repository, und Sie haben noch nicht bestätigt, dass Sie ihm vertrauen.",
   "line.agent_files": "Gestoppt: Frühere Arbeit hat Einstellungen für die KI-App im Ordner hinterlassen. Prüfen Sie diese Dateien und löschen Sie sie, wenn Sie sie nicht brauchen.",
   "line.files_not_allowed": "Gestoppt: {name} darf noch keine Dateien ändern. Wenn Sie es erlauben, kann {name} Dateien in den Ordnern der eigenen Aufgaben lesen und ändern.",
   "line.files_not_allowed_company": "Gestoppt: {name} darf noch keine Dateien ändern. Wenn Sie es erlauben, kann {name} Dateien in den Ordnern der eigenen Aufgaben lesen und ändern. Das ändert auch die Regeln Ihrer Firma: Andere Mitarbeiter, die diese Erlaubnis schon haben, können dann auch Dateien ändern.",

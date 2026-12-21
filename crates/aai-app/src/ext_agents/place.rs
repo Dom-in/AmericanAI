@@ -47,6 +47,8 @@ pub struct PlaceRepo {
     pub repository_id: RepositoryId,
     pub name: String,
     pub downloaded: bool,
+    /// The owner has not let employees work in it: that comes first.
+    pub closed: bool,
 }
 
 /// What the task's page shows about where it works.
@@ -60,6 +62,18 @@ pub struct TaskWorkPlace {
     pub git_missing: bool,
     /// The app's own folder with the task's files, once it worked in one.
     pub folder: Option<TaskFolder>,
+    /// The task waits for the owner to trust its repository.
+    pub trust: Option<TrustAsk>,
+}
+
+/// The repository a task's AI app waits to be trusted for.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct TrustAsk {
+    pub company_id: aai_core::id::CompanyId,
+    pub repository_id: RepositoryId,
+    pub repository: String,
+    /// The AI app's name, as the owner knows it.
+    pub app: String,
 }
 
 enum Decision {
@@ -135,6 +149,8 @@ fn waited_for_place(run: &Run) -> bool {
             StopCause::RepositoryCompany
             | StopCause::ChooseRepository
             | StopCause::DownloadRepository
+            | StopCause::RepositoryClosed
+            | StopCause::RepositoryNotTrusted
             | StopCause::GitMissing,
         ) => true,
         Some(StopCause::LaunchRefused) => run.state.status_reason.as_deref().is_some_and(|r| {
@@ -168,7 +184,8 @@ impl AppCore {
             .git
             .repositories_for_work(task.company, task.project)
             .await?;
-        match self.place_record(task.id).await?.choice {
+        let record = self.place_record(task.id).await?;
+        match record.choice {
             Some(PlaceChoice::OwnFolder) => return Ok(Decision::Own),
             Some(PlaceChoice::Repository { repository_id })
                 if repos.iter().any(|r| r.id == repository_id) =>
@@ -186,9 +203,18 @@ impl AppCore {
                 Decision::Own
             });
         }
+        let mut repos = self.git.prefer_open(repos).await?;
         repos.retain(|r| r.local_path.is_some());
         Ok(match repos.len() {
             0 => Decision::Ask(StopCause::DownloadRepository),
+            1 if !self.git.open_to_employees(&repos[0]).await? => {
+                // Its files are in the app's own folder already.
+                if record.choice.is_none() && record.folder.is_some() {
+                    Decision::Own
+                } else {
+                    Decision::Ask(StopCause::RepositoryClosed)
+                }
+            }
             1 => Decision::Repository(Box::new(repos.remove(0))),
             _ => Decision::Ask(StopCause::ChooseRepository),
         })
@@ -251,6 +277,9 @@ impl AppCore {
                     StopCause::DownloadRepository => {
                         "the repository was not downloaded to this computer"
                     }
+                    StopCause::RepositoryClosed => {
+                        "the owner has not let employees work in this repository yet"
+                    }
                     _ => "several repositories could hold this work",
                 },
                 cause,
@@ -268,29 +297,74 @@ impl AppCore {
             .then(|| runs.last().filter(|r| waited_for_place(r)))
             .flatten();
         let git_missing = waits.is_some_and(|r| r.state.stop_cause == Some(StopCause::GitMissing));
+        let trust = match waits {
+            Some(r) if r.state.stop_cause == Some(StopCause::RepositoryNotTrusted) => {
+                self.trust_ask(&task, r).await?
+            }
+            _ => None,
+        };
         let choose = waits.is_some()
             && !git_missing
+            && trust.is_none()
             && matches!(self.decide_place(&task).await?, Decision::Ask(_));
-        let repositories = if choose {
-            self.git
+        let mut repositories = Vec::new();
+        if choose {
+            let repos = self
+                .git
                 .repositories_for_work(task.company, task.project)
-                .await?
-                .into_iter()
-                .map(|r| PlaceRepo {
+                .await?;
+            for r in repos {
+                repositories.push(PlaceRepo {
                     repository_id: r.id,
                     name: r.full_name(),
                     downloaded: r.local_path.is_some(),
-                })
-                .collect()
-        } else {
-            Vec::new()
-        };
+                    closed: !self.git.open_to_employees(&r).await?,
+                });
+            }
+        }
         Ok(TaskWorkPlace {
             choose,
             repositories,
             git_missing,
             folder: self.place_record(id).await?.folder,
+            trust,
         })
+    }
+
+    /// What the owner is asked to trust, while it is still not trusted.
+    async fn trust_ask(&self, task: &Task, run: &Run) -> CoreResult<Option<TrustAsk>> {
+        let Decision::Repository(repo) = self.decide_place(task).await? else {
+            return Ok(None);
+        };
+        if self.repository_trusted(task.company, repo.id).await? {
+            return Ok(None);
+        }
+        let app = match self
+            .ext_agent_spec(
+                &super::staffing::staffed_on(&self.db, run.employee_id)
+                    .await?
+                    .unwrap_or_default(),
+            )
+            .await
+        {
+            Ok((spec, _, _)) => spec.display_name,
+            Err(_) => return Ok(None),
+        };
+        Ok(Some(TrustAsk {
+            company_id: task.company,
+            repository_id: repo.id,
+            repository: repo.full_name(),
+            app,
+        }))
+    }
+
+    async fn repository_trusted(
+        &self,
+        company: aai_core::id::CompanyId,
+        repo: RepositoryId,
+    ) -> CoreResult<bool> {
+        let key = super::gate::repo_trusted_key(company, &repo.to_string());
+        Ok(self.db.settings().get::<bool>(&key).await?.unwrap_or(false))
     }
 
     /// Choose where the task works, then let it go on. Needs a person with
@@ -383,6 +457,8 @@ impl AppCore {
                 || matches!(self.decide_place(&task).await?, Decision::Ask(_))
                 || (run.state.stop_cause == Some(StopCause::GitMissing)
                     && self.git.cli().version().await.is_err())
+                || (run.state.stop_cause == Some(StopCause::RepositoryNotTrusted)
+                    && self.trust_ask(&task, run).await?.is_some())
             {
                 continue;
             }
@@ -425,29 +501,25 @@ async fn worktree_for(
         .settings(repo.id)
         .await
         .map_err(crate::repos::sync_err)?;
-    let branch = match (settings.selected_for_agents, settings.allow_new_branches) {
-        (true, false) => {
-            return Ok(Err(format!(
-                "employees may not make new branches in {}; allow it in the repository's settings",
-                repo.full_name()
-            )));
-        }
-        (true, true) => Some(
-            core.repos
-                .sync
-                .new_branch_name(
-                    repo.id,
-                    &BranchVars {
-                        employee: run.state.identity.name.clone(),
-                        task_id: task.id,
-                        task_title: aai_security::redact(&task.title),
-                    },
-                )
-                .await
-                .map_err(crate::repos::sync_err)?,
-        ),
-        (false, _) => None,
-    };
+    if !settings.allow_new_branches {
+        return Ok(Err(format!(
+            "employees may not make new branches in {}; allow it in the repository's settings",
+            repo.full_name()
+        )));
+    }
+    let branch = core
+        .repos
+        .sync
+        .new_branch_name(
+            repo.id,
+            &BranchVars {
+                employee: run.state.identity.name.clone(),
+                task_id: task.id,
+                task_title: aai_security::redact(&task.title),
+            },
+        )
+        .await
+        .map_err(crate::repos::sync_err)?;
     let base = settings.effective_work_branch(repo);
     start_from_host(core, &manager, repo, root, &base).await?;
     Ok(Ok(manager
@@ -463,7 +535,7 @@ async fn worktree_for(
                 issue_number: None,
                 summary: String::new(),
             },
-            branch,
+            branch: Some(branch),
         })
         .await?))
 }

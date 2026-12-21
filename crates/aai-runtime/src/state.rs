@@ -140,6 +140,11 @@ pub enum StopCause {
     ChooseRepository,
     /// Not started: the repository was not downloaded to this computer.
     DownloadRepository,
+    /// Not started: the owner has not let employees work in the repository.
+    RepositoryClosed,
+    /// Not started: the agent loads settings from the repository, and the
+    /// owner has not said they trust it.
+    RepositoryNotTrusted,
     /// Not started: the app's own folder holds settings or instructions the
     /// agent would load, and nobody checked them.
     AgentFiles,

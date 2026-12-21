@@ -1,3 +1,4 @@
+import { ResultText } from "@/components/ResultText";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Check, CircleHelp, Files, Pencil, Play, Square, X } from "lucide-react";
 import { useState } from "react";
@@ -216,11 +217,16 @@ function TaskBody({ view }: { view: TaskView }) {
         {task.result.failure && <div className="tone-danger selectable"><BackendReason text={task.result.failure.message} /></div>}
         {summary &&
           (open && task.assignee ? (
-            <OwnerNoteComments id={`result:${task.id}`} title={task.title} passages={summary.split("\n")} runId={null} taskId={task.id}>
-              <p className="prose selectable">{summary}</p>
-            </OwnerNoteComments>
+            <ResultText
+              text={summary}
+              around={(words, lines) => (
+                <OwnerNoteComments id={`result:${task.id}`} title={task.title} passages={lines} runId={null} taskId={task.id}>
+                  {words}
+                </OwnerNoteComments>
+              )}
+            />
           ) : (
-            <p className="prose selectable">{summary}</p>
+            <ResultText text={summary} />
           ))}
         {task.result.deliverables.length > 0 && (
           <ul className="plain-list">
@@ -269,7 +275,7 @@ function TaskBody({ view }: { view: TaskView }) {
             {task.category !== "other" && <Badge>{tr(`tasks.category.${task.category}`, humanize(task.category))}</Badge>}
             {view.executing && <Spinner label={activeRun ? tt("tasks.isWorkingOnIt", { name: activeRun.employee_name }) : tt("tasks.starting")} />}
             {/* While a request waits, its card below says it in plain words; why it failed stands in the result above. */}
-            {task.status_reason && pendingApprovals.length === 0 && !place?.choose && !held && !stopped && !(failed && done) && <span className="muted selectable"><BackendReason text={task.status_reason.message} waits={taskWaits(task.status)} /></span>}
+            {task.status_reason && pendingApprovals.length === 0 && !place?.choose && !place?.trust && !held && !stopped && !(failed && done) && <span className="muted selectable"><BackendReason text={task.status_reason.message} waits={taskWaits(task.status)} /></span>}
           </div>
           <div className="task-head-actions">
             {toCheck && (
@@ -292,6 +298,9 @@ function TaskBody({ view }: { view: TaskView }) {
               startable &&
               launches.length === 0 &&
               !stopped &&
+              // The card under the task asks what is needed; starting again would stop there.
+              !place?.choose &&
+              !place?.trust &&
               task.assignee &&
               !handOver.away &&
               !left &&

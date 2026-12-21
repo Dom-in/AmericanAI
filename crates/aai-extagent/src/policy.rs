@@ -255,6 +255,11 @@ pub(crate) async fn check_chat(
     }
 }
 
+/// The end of the refusal while the owner has not trusted the repository:
+/// the app's name comes first.
+pub const NOT_TRUSTED: &str = " loads hooks, MCP servers and permission rules from the \
+     repository; mark this repository trusted first";
+
 pub async fn check_launch(
     gate: &dyn LaunchGate,
     store: &ExtAgentStore,
@@ -269,11 +274,7 @@ pub async fn check_launch(
         && ctx.own_folder.is_none()
         && !gate.repo_trusted(ctx.company, &ctx.repository).await?
     {
-        return denied(format!(
-            "{} loads hooks, MCP servers and permission rules from the repository; mark this \
-             repository trusted first",
-            spec.app_name()
-        ));
+        return denied(format!("{}{NOT_TRUSTED}", spec.app_name()));
     }
     if !gate
         .employee_has_permission(ctx.employee, PERM_CHANGE_FILES)

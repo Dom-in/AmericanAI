@@ -201,6 +201,8 @@ pub fn diagnose(
             | StopCause::RepositoryCompany
             | StopCause::ChooseRepository
             | StopCause::DownloadRepository
+            | StopCause::RepositoryClosed
+            | StopCause::RepositoryNotTrusted
             | StopCause::AgentFiles
             | StopCause::GitMissing
             | StopCause::FilesNotAllowed
@@ -281,6 +283,8 @@ mod tests {
             StopCause::RepositoryCompany,
             StopCause::ChooseRepository,
             StopCause::DownloadRepository,
+            StopCause::RepositoryClosed,
+            StopCause::RepositoryNotTrusted,
             StopCause::AgentFiles,
             StopCause::GitMissing,
             StopCause::FilesNotAllowed,

@@ -310,6 +310,13 @@ impl ExternalWork for ExtWork {
                     request.reason
                 ),
             },
+            // The owner's mark, given on the task's page: held, not refused.
+            RunOutcome::Denied { reason } if reason.ends_with(aai_extagent::NOT_TRUSTED) => {
+                ExternalOutcome::Held {
+                    reason,
+                    cause: StopCause::RepositoryNotTrusted,
+                }
+            }
             RunOutcome::Denied { reason } => ExternalOutcome::Denied { reason },
             RunOutcome::FilesNotAllowed => ExternalOutcome::Held {
                 reason: "the owner has not allowed this employee to change files".into(),

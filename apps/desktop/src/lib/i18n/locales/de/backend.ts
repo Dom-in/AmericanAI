@@ -32,6 +32,7 @@ export default {
   "wait.approveApp": "Wartet darauf, dass Sie den Start der KI-App erlauben, mit der dieser Mitarbeiter arbeitet.",
   "start.goesRound": "Die Arbeit wurde mehrmals neu gestartet und kam jedes Mal zurück, ohne etwas zu tun. Sie ist jetzt angehalten. Starten Sie sie selbst, um es noch einmal zu versuchen.",
   "wait.answer": "Wartet auf Ihre Antwort.",
+  "wait.outsideWork": "Die Arbeit ist fertig und wartet auf die Prüfung.",
   "wait.paused": "Pausiert.",
   "wait.verify": "Die Arbeit ist fertig und wartet auf eine Prüfung anhand ihrer Abnahmekriterien.",
   "wait.finishedBut": "Die Arbeit ist fertig, braucht aber Ihre Entscheidung.",

@@ -48,11 +48,23 @@ impl SettingsReader {
 #[async_trait::async_trait]
 impl aai_git::service::WorkBranches for SettingsReader {
     async fn work_branch(&self, repo: &ConnectedRepo) -> aai_git::GitResult<String> {
-        match self.get(repo.id).await {
-            Ok(s) => Ok(s.effective_work_branch(repo)),
-            Err(SyncError::Git(e)) => Err(e),
-            Err(e) => Err(aai_git::GitError::invalid(e.to_string())),
-        }
+        let settings = self.get(repo.id).await.map_err(git_error)?;
+        Ok(settings.effective_work_branch(repo))
+    }
+
+    async fn open_to_employees(&self, repo: &ConnectedRepo) -> aai_git::GitResult<bool> {
+        Ok(self
+            .get(repo.id)
+            .await
+            .map_err(git_error)?
+            .selected_for_agents)
+    }
+}
+
+fn git_error(e: SyncError) -> aai_git::GitError {
+    match e {
+        SyncError::Git(e) => e,
+        e => aai_git::GitError::invalid(e.to_string()),
     }
 }
 

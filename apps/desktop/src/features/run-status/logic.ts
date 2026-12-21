@@ -73,6 +73,8 @@ export function nextLink(line: RunStatusLine): NextLink | null {
       return { to: "/repositories", label: t("runStatus.link.repositoryCompany") };
     case "choose_repository":
     case "download_repository":
+    case "repository_closed":
+    case "repository_not_trusted":
     case "agent_files":
     case "changes_denied":
     case "git_missing":

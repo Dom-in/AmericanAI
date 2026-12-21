@@ -24,6 +24,8 @@ export default {
   "line.repository_company": "Arrêté : un dépôt est connecté, mais aucune entreprise n'a encore été choisie pour lui.",
   "line.choose_repository": "Arrêté : il y a plusieurs dépôts et on ne sait pas lequel concerne cette tâche.",
   "line.download_repository": "Arrêté : le dépôt n'a pas été téléchargé sur cet ordinateur.",
+  "line.repository_closed": "Arrêté : les employés ne peuvent pas encore travailler dans ce dépôt.",
+  "line.repository_not_trusted": "Arrêté : l'application d'IA charge des réglages depuis ce dépôt, et vous n'avez pas encore confirmé que vous lui faites confiance.",
   "line.agent_files": "Arrêté : un travail précédent a laissé des réglages pour l'application d'IA dans le dossier. Vérifiez ces fichiers et supprimez-les si vous n'en avez pas besoin.",
   "line.files_not_allowed": "Arrêté : {name} ne peut pas encore modifier de fichiers. Si vous l'autorisez, {name} pourra lire et modifier les fichiers dans les dossiers de ses tâches.",
   "line.files_not_allowed_company": "Arrêté : {name} ne peut pas encore modifier de fichiers. Si vous l'autorisez, {name} pourra lire et modifier les fichiers dans les dossiers de ses tâches. Cela modifie aussi les règles de votre entreprise : les autres employés qui ont déjà cette autorisation pourront eux aussi modifier des fichiers.",

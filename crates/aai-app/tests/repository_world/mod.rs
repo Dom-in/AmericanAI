@@ -5,6 +5,7 @@
 
 use aai_app::AppCore;
 use aai_app::ext_agents::ExtAgentRepo;
+use aai_app::repos::sync::SettingsPatch;
 use aai_app::repos::{ConnectRepositoryInput, RepositoryAssignment};
 use aai_core::id::{CompanyId, EmployeeId, ProjectId, TaskId};
 use aai_core::{ApprovalPolicy, CoreError};
@@ -172,7 +173,32 @@ impl World {
             .id
     }
 
+    /// Connected, and employees may work in it.
     pub async fn connect(
+        &self,
+        name: &str,
+        company_id: Option<CompanyId>,
+        project_id: Option<ProjectId>,
+    ) -> RepositoryId {
+        let id = self.connect_closed(name, company_id, project_id).await;
+        self.let_employees_work(id).await;
+        id
+    }
+
+    /// "Let employees work here".
+    pub async fn let_employees_work(&self, repo: RepositoryId) {
+        let patch = SettingsPatch {
+            selected_for_agents: Some(true),
+            ..Default::default()
+        };
+        self.core
+            .repo_sync_settings_set(&self.owner, &repo.to_string(), patch)
+            .await
+            .unwrap();
+    }
+
+    /// As the connect dialog leaves it.
+    pub async fn connect_closed(
         &self,
         name: &str,
         company_id: Option<CompanyId>,

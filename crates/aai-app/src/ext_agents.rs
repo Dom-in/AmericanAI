@@ -25,7 +25,7 @@ mod work;
 pub use own_folder::{FolderState, TaskFolder};
 pub(crate) use permission::{HidePermissionTool, PermissionTool, Waiting};
 pub use permission::{RunPermissions, TOOL_ID as PERMISSION_TOOL};
-pub use place::{PlaceChoice, PlaceRepo, TaskWorkPlace};
+pub use place::{PlaceChoice, PlaceRepo, TaskWorkPlace, TrustAsk};
 pub use service::ExtAgents;
 pub use sign_in::{SignInResult, SignInRunning, VendorPage, VendorSignInView};
 pub use staffing::ExtAgentRepo;
@@ -482,6 +482,9 @@ impl AppCore {
             .settings()
             .set(&gate::repo_trusted_key(company, repository), &trusted)
             .await?;
+        if trusted && let Err(e) = self.start_waiting_for_repository().await {
+            tracing::warn!(error = %e, "tasks waiting for a trusted repository could not be started");
+        }
         Ok(())
     }
 
