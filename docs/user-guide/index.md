@@ -67,12 +67,13 @@ work interrupted when the app closed), then what is in progress.
 | [Planning](planning.md) | Asking the CEO for a plan |
 | [Backups](backups.md) | Backing up, copying and restoring |
 | [Automations](automations.md) | Scheduled and event-driven work |
+| [Knowledge Base](knowledge-base.md) | Documents for your employees, and who may read them |
 | [Extensions](extensions.md) | MCP servers and skills |
 | [Troubleshooting](troubleshooting.md) | Common messages and what to do |
 
 ## Coming soon
 
 These screens appear in the navigation marked as planned and do nothing yet:
-Communication, Bridge Network, Development, Testing, Knowledge Base and the
+Communication, Bridge Network, Development, Testing and the
 Marketplace **Agents** tab. The Marketplace **Skills** and **Apps**
 tabs work; the root [README](../../README.md#marketplace) describes them.

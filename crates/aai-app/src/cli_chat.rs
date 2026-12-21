@@ -220,7 +220,13 @@ impl AppCore {
             &company.name,
             req.instructions.as_deref(),
         );
-        let prompt = prompt(&req.conversation, &req.message);
+        let mut prompt = prompt(&req.conversation, &req.message);
+        let known = self
+            .knowledge_for_cli(company.id, employee.id, &req.message)
+            .await;
+        if !known.is_empty() {
+            prompt = format!("{known}\n\n{prompt}");
+        }
         // The limits that apply: the company's own and this employee's.
         let caps: Vec<_> = self
             .budget
