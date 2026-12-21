@@ -896,8 +896,9 @@
 }
 .composer-foot {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: var(--s4);
+  gap: 0 var(--s4);
   padding: var(--s1) var(--s2) 0;
   font-size: var(--t-12);
   white-space: nowrap;

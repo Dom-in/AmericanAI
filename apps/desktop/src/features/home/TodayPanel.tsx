@@ -155,7 +155,7 @@ function TodayBody() {
             {done.data.map((t) => (
               <li key={t.id} className="today-item">
                 <Link to={`/tasks/${t.id}`} className="today-link">
-                  <span className="truncate">{t.title}</span>
+                  <span className="truncate">{taskTitle(t.title)}</span>
                   <small className="truncate">
                     {[t.assignee_name, t.company_name].filter(Boolean).join(" · ")} · {formatRelative(t.updated_at)}
                   </small>
