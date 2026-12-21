@@ -10,6 +10,7 @@ export default {
   account: "ChatGPT-Konto",
   connected: "Verbunden",
   using: "ChatGPT-Tarif wird genutzt",
+  sharedThroughEmployee: "Alle, die diesem Mitarbeiter Arbeit geben oder ihm im Chat schreiben können, nutzen den ChatGPT-Tarif des Inhabers.",
   manageUsage: "Nutzung verwalten",
   notAllowed: "Noch nicht erlaubt",
   notAllowedHint: "Du bist angemeldet, hast AmericanAI aber nicht erlaubt, deinen Tarif zu nutzen. Mach weiter, um es zu erlauben.",

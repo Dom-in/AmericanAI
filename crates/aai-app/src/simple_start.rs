@@ -28,6 +28,7 @@ use aai_core::id::{AccountId, CompanyId, EmployeeId};
 use aai_core::{CoreError, CoreResult};
 use aai_extagent::PERM_EXTERNAL_AGENT;
 use aai_extagent::signin::{AccountState, Billing};
+use aai_gateway::ProviderKind;
 use aai_models::{Capability, infer};
 use aai_org::{Company, CompanyPatch, Employee, NewCompany, NewEmployee, RoleKind};
 use aai_security::{Action, Actor, Resource};
@@ -184,6 +185,26 @@ fn listed_created(details: &serde_json::Value) -> Option<i64> {
 }
 
 impl AppCore {
+    /// An agent app or a ChatGPT plan answers on the owner's own account and
+    /// plan: only the owner may start an employee on it.
+    async fn owner_for_own_sign_in(&self, actor: &Actor, ai: &StartAi) -> CoreResult<()> {
+        match ai {
+            StartAi::Agent { .. } => crate::ext_agents::require_owner(actor),
+            StartAi::Model { account_id, .. } => {
+                let plan = self
+                    .gateway
+                    .account(*account_id)
+                    .await
+                    .is_ok_and(|a| a.provider == ProviderKind::ChatGptPlan);
+                if plan {
+                    crate::ext_agents::require_owner_of_plan(actor)?;
+                }
+                Ok(())
+            }
+            StartAi::Later => Ok(()),
+        }
+    }
+
     /// Connected models a first employee could use, best first: the staffing
     /// rules decide which are allowed and in what order, a tier nobody set is
     /// filled in from the rules' own suggestion (nothing is saved), and the
@@ -276,6 +297,7 @@ impl AppCore {
         if req.company_id.is_none() && company_name.is_empty() {
             return Err(CoreError::Invalid("the company needs a name".into()));
         }
+        self.owner_for_own_sign_in(actor, &req.ai).await?;
         let ai = self.ready_ai(&req.ai).await?;
 
         let company = self.start_company(actor, req, &ai, name, title).await?;
@@ -307,6 +329,8 @@ impl AppCore {
         employee: EmployeeId,
         ai: &StartAi,
     ) -> CoreResult<()> {
+        // First, so the reason given is the one that holds for every role.
+        self.owner_for_own_sign_in(actor, ai).await?;
         let e = self.org.get_employee(employee).await?;
         self.may_hire_into(actor, e.company_id).await?;
         if matches!(ai, StartAi::Later) {

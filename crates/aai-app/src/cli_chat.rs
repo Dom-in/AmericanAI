@@ -305,12 +305,9 @@ impl AppCore {
     /// the approvals list. Does nothing when it is already allowed, and does
     /// not reverse an earlier "no".
     pub async fn cli_chat_allow(&self, actor: &Actor, employee: EmployeeId) -> CoreResult<()> {
-        // Before anything is asked for: only a person can allow this.
-        if actor.human().is_none() {
-            return Err(CoreError::PermissionDenied(
-                "only the signed-in owner can allow chat".into(),
-            ));
-        }
+        // Before anything is asked for: the program answers on the owner's
+        // own account and plan, so only the owner can allow it.
+        crate::ext_agents::require_owner(actor)?;
         let e = self.org.get_employee(employee).await?;
         let agent = self.chat_agent(employee).await?;
         match self
