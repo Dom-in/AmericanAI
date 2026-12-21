@@ -56,6 +56,17 @@ describe("CompanyWizard", () => {
     expect(asked).toMatchObject({ position: "ceo", ids: expect.arrayContaining(POOL.map((p) => p.id)) });
   });
 
+  it("lets the owner rate a model that cannot be the boss yet, but not practice mode", () => {
+    const unrated = { ...OPUS, tier: "unrated" as const };
+    const practice = { ...OPUS, id: "practice", provider: "mock", display_name: "Practice", tier: "unrated" as const };
+    const report = { minimum_tier: "frontier" as const, steps: { [unrated.id]: { eligible: false, reason: "not rated" }, practice: { eligible: false, reason: "not rated" } } };
+    const html = render({ initialStep: 1, initialDraft: filledDraft(), pool: { status: "ready", data: { pool: { items: [unrated, practice], checked_at: "x" }, report } } });
+    expect(html).toContain(`aria-label="Your rating of ${OPUS.display_name}"`);
+    expect(html).toContain('<option value="frontier">Frontier</option>');
+    expect(html).not.toContain("Your rating of Practice");
+    expect(html).toContain("give one your own rating below");
+  });
+
   it("does not ask for eligibility when nothing is connected", async () => {
     const api: CompanyWizardApi = { ...pendingApi, listConnectedPool: async () => ({ items: [], checked_at: "x" }), checkEligibility: () => Promise.reject(new Error("should not be called")) };
     expect((await loadPool(api)).report.steps).toEqual({});

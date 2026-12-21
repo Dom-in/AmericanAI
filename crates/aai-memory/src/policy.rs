@@ -274,14 +274,24 @@ fn shared_findings(text: &str) -> Vec<Finding> {
 /// whole text: a value named as one (`password: correcthorse`) or a long
 /// random-looking token. Each becomes `[redacted]`; the rest is kept.
 pub(crate) fn redact_probable(text: &str) -> String {
-    redact_findings(text, &shared_findings(text))
+    redact_probable_counted(text).0
+}
+
+/// [`redact_probable`] with how many values it hid.
+pub(crate) fn redact_probable_counted(text: &str) -> (String, usize) {
+    let found = shared_findings(text);
+    (redact_findings(text, &found), found.len())
+}
+
+/// Whether a short label holds anything secret-looking, certain or not.
+pub(crate) fn find_secret_in_label(label: &str) -> Option<&'static str> {
+    find_secret(label).or_else(|| shared_findings(label).first().map(|f| f.kind))
 }
 
 /// Tags are short labels, so one that holds anything secret-looking is
 /// refused. Check them as given: lower-casing hides token formats.
 pub(crate) fn find_secret_in_tags(tags: &[String]) -> Option<&'static str> {
-    tags.iter()
-        .find_map(|t| find_secret(t).or_else(|| shared_findings(t).first().map(|f| f.kind)))
+    tags.iter().find_map(|t| find_secret_in_label(t))
 }
 
 fn is_token_char(c: char) -> bool {

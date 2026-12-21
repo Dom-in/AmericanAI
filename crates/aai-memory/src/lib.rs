@@ -33,17 +33,19 @@
 //! | `maintain`  | expiry, importance decay, consolidation, `Summariser` |
 //! | `transfer`  | versioned JSON export / import |
 //! | `lessons`   | lessons from reviewed work: provenance, counts, cap, per-employee switch |
+//! | `knowledge` | the Knowledge Base: owner documents, who may read them, passage search |
 //! | `embed`     | `Embedder`, `HashingEmbedder`, cosine, BLOB codec |
 //! | `store`     | all SQL (private) |
 //!
 //! Schema: `aai-storage/migrations/0008_memory.sql` (tables `memories`,
 //! `memory_versions`, `memory_vectors` and the FTS5 table `memories_fts`);
-//! lessons add `0025_learning.sql`.
+//! lessons add `0025_learning.sql`, the Knowledge Base `0119_knowledge.sql`.
 
 mod config;
 mod context;
 pub mod embed;
 mod error;
+pub mod knowledge;
 mod lessons;
 mod maintain;
 mod model;

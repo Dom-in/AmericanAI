@@ -116,6 +116,12 @@ employee_review_stats
 lesson_delete
 company_handbook
 company_handbook_save
+knowledge_overview
+knowledge_document
+knowledge_search
+knowledge_save
+knowledge_delete
+knowledge_open_file
 outcome_jobs
 outcome_job_create
 outcome_job_start
@@ -606,6 +612,7 @@ notify_prefs_set
 notify_focus
 notify_digest_status
 notify_digest_now
+notify_test
 # ownerlink
 ownerlink_status
 ownerlink_setup

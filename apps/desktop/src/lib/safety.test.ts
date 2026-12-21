@@ -45,7 +45,7 @@ describe("grants", () => {
 });
 
 describe("notification preferences", () => {
-  const prefs: NotifyPrefs = { enabled: true, kinds: {}, quiet_hours: null, critical_bypasses_quiet_hours: false, approvals_bypass_quiet_hours: false, suppress_when_focused: true, focus: "off", digest_every_mins: 30, remind_after_hours: 4 };
+  const prefs: NotifyPrefs = { enabled: true, kinds: {}, quiet_hours: null, critical_bypasses_quiet_hours: false, approvals_bypass_quiet_hours: false, suppress_when_focused: true, focus: "off", digest_every_mins: 30, remind_after_hours: 4, sound: true };
   it("uses the backend defaults for kinds not stored", () => {
     expect(defaultKind("tool_approval").toast).toBe(true);
     expect(defaultKind("task_completed").toast).toBe(false);
