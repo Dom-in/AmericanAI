@@ -58,7 +58,7 @@ pub use company_git::{CompanyGit, WORKTREES_DIR};
 pub use dispatch::{
     Dispatcher, EmployeeDirectory, RunPreparer, WorkOutcome, WorkerProfile, objective,
 };
-pub use external::{ExternalOutcome, ExternalWork, Notice as ExternalNotice};
+pub use external::{ExternalOutcome, ExternalWork, LaunchWait, Notice as ExternalNotice};
 pub use folders::CompanyFolders;
 pub use goals::{
     GOAL_BEGIN, GOAL_END, GOAL_TITLE_MAX_CHARS, GOAL_WHY_MAX_CHARS, Goal, GoalEdit, GoalId,

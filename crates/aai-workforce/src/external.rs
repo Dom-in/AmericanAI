@@ -79,6 +79,20 @@ pub trait ExternalWork: Send + Sync {
     /// whose id is stable across retries of the same work.
     async fn work(&self, task: &Task, run: &Run, agent: &str) -> CoreResult<ExternalOutcome>;
 
-    /// While a run waits for a launch approval: has a person decided?
-    async fn approval_decided(&self, task: &Task) -> CoreResult<bool>;
+    /// While a run waits for a launch approval: where that question stands.
+    async fn launch_wait(&self, task: &Task) -> CoreResult<LaunchWait>;
+}
+
+/// The question a held run waits for, as [`ExternalWork::launch_wait`] and
+/// [`Dispatcher::launch_wait`](crate::Dispatcher::launch_wait) find it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LaunchWait {
+    /// Asked, and nobody has answered yet: starting would change nothing.
+    Unanswered,
+    /// A person said yes or no: the run can go on and find out which.
+    Answered,
+    /// There is no such question, for example because the program's settings
+    /// changed. That is no answer: nothing goes on by itself, and only a
+    /// person who starts the work has it asked again.
+    NotAsked,
 }

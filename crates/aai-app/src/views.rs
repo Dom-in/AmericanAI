@@ -462,7 +462,8 @@ impl AppCore {
                 .approvals()
                 .list_pending(Some(company))
                 .await?
-                .len(),
+                .len()
+                + self.launch_questions(Some(company)).await?,
             blocked_tasks: look.briefs(TaskStatus::Blocked, Some(company)),
             reviewing_tasks: self.reviewing_briefs(&look, Some(company)).await?,
             company: record,
@@ -521,7 +522,8 @@ impl AppCore {
         let accepted = self.accepted_awaiting_merge(None).await?.len();
         Ok(WorkCounts {
             working: self.running_map().len(),
-            pending_approvals: self.tools.approvals().list_pending(None).await?.len(),
+            pending_approvals: self.tools.approvals().list_pending(None).await?.len()
+                + self.launch_questions(None).await?,
             // Accepted work that only waits for its merge needs no review.
             reviewing_tasks: count(TaskStatus::Reviewing).saturating_sub(accepted),
             blocked_tasks: count(TaskStatus::Blocked),

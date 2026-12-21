@@ -29,6 +29,8 @@ export default {
   "wait.modelBecause": "Väntar på en ledig AI-modell. {reason}",
   "wait.approve": "Väntar på att du godkänner {what}.",
   "wait.approveAction": "Väntar på att du godkänner en åtgärd.",
+  "wait.approveApp": "Väntar på att du tillåter att AI-appen som medarbetaren arbetar genom startar.",
+  "start.goesRound": "Arbetet startades om flera gånger och kom tillbaka varje gång utan att göra något. Nu hålls det. Starta det själv för att försöka igen.",
   "wait.answer": "Väntar på ditt svar.",
   "wait.paused": "Pausad.",
   "wait.verify": "Arbetet är klart och väntar på en kontroll mot sina godkännandekriterier.",

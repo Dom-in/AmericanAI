@@ -13,6 +13,7 @@ use aai_core::{CoreError, CoreResult};
 use aai_org::{Employee, EmploymentStatus};
 use aai_runtime::AgentStatus;
 use aai_tasks::Task;
+use aai_workforce::LaunchWait;
 use serde::Serialize;
 
 /// Why the employee of a task cannot work on it. The strings are stable:
@@ -90,7 +91,7 @@ impl AppCore {
             return Ok(());
         };
         if run.status == AgentStatus::WaitingForApproval
-            && !self.dispatcher.approval_decided(&run).await?
+            && self.dispatcher.launch_wait(&run).await? == LaunchWait::Unanswered
         {
             return Err(CoreError::Conflict(
                 "an action waits for your decision".into(),

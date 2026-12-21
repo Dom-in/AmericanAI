@@ -39,6 +39,7 @@ use aai_org::Employee;
 use aai_runtime::{AgentStatus, NewNote, NoteChannel};
 use aai_security::{Action, Actor};
 use aai_tasks::{NewTask, TaskStatus};
+use aai_workforce::LaunchWait;
 use serde_json::json;
 use std::collections::HashMap;
 use std::future::Future;
@@ -531,7 +532,7 @@ impl AppCore {
         // Nor is a question answered by one: its card sends the answer.
         let (undecided, asks) = match self.dispatcher.open_run(task).await? {
             Some(run) if run.status == AgentStatus::WaitingForApproval => (
-                !self.dispatcher.approval_decided(&run).await?,
+                self.dispatcher.launch_wait(&run).await? == LaunchWait::Unanswered,
                 crate::questions::waits_for_answer(&run),
             ),
             _ => (false, false),

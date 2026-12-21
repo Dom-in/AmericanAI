@@ -11,6 +11,7 @@
 mod accounts;
 mod files;
 mod gate;
+mod launch;
 mod own_folder;
 mod permission;
 mod place;
@@ -518,7 +519,9 @@ impl AppCore {
                         "employee_id": request.employee_id.to_string() }),
             )
             .await?;
-        Ok(self.ext_agents.store.decide(id, approve).await?)
+        let decided = self.ext_agents.store.decide(id, approve).await?;
+        self.go_on_after_launch_answer(&decided).await;
+        Ok(decided)
     }
 
     /// Run an external agent for an employee (for the workforce). The run is

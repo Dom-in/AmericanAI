@@ -7,6 +7,7 @@
 //! reaches the task. What becomes of its changes is [`publish`]'s.
 
 use super::ExtRunInput;
+use super::launch;
 use super::place::WorkPlace;
 use super::publish::{self, Finished};
 use super::staffing::staffed_on;
@@ -14,11 +15,11 @@ use super::usage::{observed, reported_reset, waiting_for_reset};
 use crate::AppCore;
 use aai_core::id::EmployeeId;
 use aai_core::{CoreError, CoreResult};
-use aai_extagent::{ApprovalState, ExternalRunReport, RunOutcome};
+use aai_extagent::{ExternalRunReport, RunOutcome};
 use aai_memory::knowledge::Work;
 use aai_runtime::{Run, StopCause};
 use aai_tasks::Task;
-use aai_workforce::{ExternalNotice, ExternalOutcome, ExternalWork};
+use aai_workforce::{ExternalNotice, ExternalOutcome, ExternalWork, LaunchWait};
 use async_trait::async_trait;
 use chrono::Utc;
 use std::sync::{Arc, OnceLock};
@@ -303,13 +304,7 @@ impl ExternalWork for ExtWork {
         })
     }
 
-    async fn approval_decided(&self, task: &Task) -> CoreResult<bool> {
-        let latest = self
-            .core()?
-            .ext_agents
-            .store
-            .latest_for_launch(&task.id.to_string())
-            .await?;
-        Ok(latest.is_none_or(|a| a.state != ApprovalState::Pending))
+    async fn launch_wait(&self, task: &Task) -> CoreResult<LaunchWait> {
+        launch::wait_of(self.core()?, task).await
     }
 }

@@ -5,6 +5,7 @@ export default {
   "line.in_review": "Done. The result is waiting for your check.",
   "line.approval": "Waiting for your decision.",
   "line.decided": "Stopped. The decision is made, but the work has not started again.",
+  "line.ask_again": "Stopped. The settings of the AI app changed, so it has to ask you again. Continue the work to be asked.",
   "line.model_limit": "Waiting: the AI's usage limit is reached.",
   "line.no_model": "Waiting: no connected AI can take this work right now.",
   "line.model_sign_in": "Stopped: the AI refused the sign-in or key.",
