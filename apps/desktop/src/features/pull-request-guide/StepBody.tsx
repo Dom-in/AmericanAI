@@ -2,11 +2,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useNavigate } from "react-router";
-import { Button, ErrorState, Field, Skeleton } from "@/components/ui";
+import { Button, ErrorState, Skeleton } from "@/components/ui";
 import { HelperAppCard } from "@/features/helper-apps/HelperAppCard";
 import { ConnectRepoDialog } from "@/features/repositories/ConnectRepoDialog";
 import { FinishChoiceField, saveFinishChoice } from "@/features/repositories/FinishChoice";
-import { suggestClonePath, validateClonePath } from "@/features/repositories/logic";
+import { CloneFolder } from "@/features/repositories/CloneFolder";
+import { validateClonePath } from "@/features/repositories/logic";
 import { PullRequestsBody } from "@/features/repositories/PullRequests";
 import { RepoCompanyForm } from "@/features/repositories/RepoCompany";
 import type { GitAccount } from "@/features/repositories/types";
@@ -19,9 +20,6 @@ import { EmployeeStep } from "./EmployeeStep";
 import { GoTo, Step } from "./Step";
 import { TaskStep } from "./TaskStep";
 import { useAct } from "./useAct";
-
-/** Where new copies go unless the owner says otherwise. */
-const CLONE_BASE = "C:\\Code";
 
 export interface StepProps {
   step: GuideStep;
@@ -112,7 +110,6 @@ function ConnectStep({ onRefresh, onFollow }: Pick<StepProps, "onRefresh" | "onF
         api={repositoriesApi}
         open={open}
         reachable={githubApi.repositories}
-        cloneBase={CLONE_BASE}
         onClose={() => setOpen(false)}
         onConnected={(repo) => {
           setOpen(false);
@@ -127,7 +124,7 @@ function ConnectStep({ onRefresh, onFollow }: Pick<StepProps, "onRefresh" | "onF
 function DownloadStep({ step, repo, onRefresh }: { step: GuideStep; repo: GuideRepository; onRefresh: () => Promise<void> }) {
   const t = useT();
   const act = useAct(onRefresh);
-  const [path, setPath] = useState(repo.local_path ?? suggestClonePath(CLONE_BASE, repo.name.split("/").pop() ?? repo.name));
+  const [path, setPath] = useState(repo.local_path ?? "");
   const wrong = path ? validateClonePath(path) : null;
   return (
     <Step why={t(step.problem === "folder_gone" ? "prGuide.why.folder_gone" : "prGuide.why.not_downloaded", { folder: repo.local_path ?? "" })}>
@@ -138,9 +135,7 @@ function DownloadStep({ step, repo, onRefresh }: { step: GuideStep; repo: GuideR
           if (path && !wrong) act.run(() => workPlaceApi.download(repo.id, path.trim()));
         }}
       >
-        <Field label={t("repositories.connect.cloneInto")} error={wrong}>
-          {(p) => <input {...p} className="input mono" value={path} spellCheck={false} onChange={(e) => setPath(e.currentTarget.value)} />}
-        </Field>
+        <CloneFolder value={path} name={repo.name.split("/").pop() ?? repo.name} onChange={setPath} />
         <div className="guide-actions">
           <Button variant="primary" type="submit" busy={act.busy} disabled={!path || Boolean(wrong)}>
             {t("tasks.place.download", { name: repo.name })}

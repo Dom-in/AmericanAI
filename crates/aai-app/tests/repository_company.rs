@@ -8,6 +8,7 @@ mod repository_world;
 
 use aai_app::Readable;
 use aai_app::company_delete::CompanyDeletion;
+use aai_app::repos::ConnectRepositoryInput;
 use aai_core::CoreError;
 use aai_gateway::MockStep;
 use aai_git::RepositoryId;
@@ -197,6 +198,99 @@ async fn the_only_company_gets_the_repositories_nobody_was_chosen_for() {
             .await
             .is_ok()
     );
+}
+
+#[tokio::test]
+async fn a_removed_repository_is_only_forgotten_and_never_under_unfinished_work() {
+    let Some(w) = world().await else { return };
+    let acme = w.company("Acme").await;
+    let repo = w.connect("site", Some(acme), None).await;
+    w.trust(acme, repo).await;
+    let ada = w.outside_agent(acme, "Ada").await;
+    let task = w.task(acme, None, ada).await;
+    w.work(task).await;
+    assert_eq!(w.approve_launch(task).await, TaskStatus::Reviewing);
+    let clone = w.dir.path().join("clones").join("site");
+    let work = w.core.task_work_place(&w.owner, task).await.unwrap();
+    assert!(!work.choose);
+    let branches = || {
+        let out = std::process::Command::new("git")
+            .args(["branch", "--list", "--format=%(refname) %(objectname)"])
+            .current_dir(&clone)
+            .output()
+            .unwrap();
+        String::from_utf8(out.stdout).unwrap()
+    };
+    let before = branches();
+    assert_eq!(before.lines().count(), 2, "{before}");
+
+    // Handed in, not accepted yet: it stays, and the work is named.
+    let held = w.core.repository_forget(&w.owner, repo).await.unwrap();
+    assert_eq!(held.held_by.len(), 1);
+    assert_eq!(held.held_by[0].task_id, task);
+    assert_eq!(w.repos_of(acme).await.len(), 1);
+    w.core
+        .owner_tasks()
+        .cancel(task, "not needed")
+        .await
+        .unwrap();
+
+    for nobody in [Actor::System, Actor::Employee(ada)] {
+        assert!(matches!(
+            w.core.repository_forget(&nobody, repo).await,
+            Err(CoreError::PermissionDenied(_))
+        ));
+    }
+    // One of its own actions is running.
+    sqlx::query(
+        "INSERT INTO repo_action_runs (id, repository_id, kind, name, command, sha256, folder,
+             status, started_by, started_at)
+         VALUES ('r', ?, 'run', 'Preview', 'x', 'x', 'x', 'running', 'x', 'x')",
+    )
+    .bind(repo.to_string())
+    .execute(w.core.db.pool())
+    .await
+    .unwrap();
+    let busy = w.core.repository_forget(&w.owner, repo).await.unwrap_err();
+    assert!(busy.to_string().contains("stop it first"), "{busy}");
+    sqlx::query("UPDATE repo_action_runs SET status = 'stopped'")
+        .execute(w.core.db.pool())
+        .await
+        .unwrap();
+
+    let done = w.core.repository_forget(&w.owner, repo).await.unwrap();
+    assert!(done.held_by.is_empty());
+    assert!(w.repos_of(acme).await.is_empty());
+    assert!(w.core.git.list_repositories().await.unwrap().is_empty());
+    let audited: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM security_audit WHERE action = 'git.repository.forget'",
+    )
+    .fetch_one(w.core.db.pool())
+    .await
+    .unwrap();
+    assert_eq!(audited, 1);
+
+    // Nothing on the disk is touched, not even when the app starts again.
+    w.core.recover_interrupted_work().await.unwrap();
+    assert!(clone.join("README.md").exists());
+    assert_eq!(branches(), before);
+
+    // The same repository can be connected again, in another folder.
+    let again = w.core.connect_repository(
+        &w.owner,
+        ConnectRepositoryInput {
+            account_id: None,
+            owner: "acme".into(),
+            name: "site".into(),
+            local_path: w.dir.path().join("clones").join("site-again"),
+            clone_url: Some(w.url.clone()),
+            open_pull_requests: None,
+            company_id: Some(acme),
+            project_id: None,
+        },
+    );
+    again.await.unwrap();
+    assert_eq!(w.repos_of(acme).await.len(), 1);
 }
 
 /// Its automatic settings: checks, comments, employees, up to date, issues.

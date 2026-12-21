@@ -122,6 +122,11 @@ impl PublishGrants {
         if (call.tool != PUSH && call.tool != OPEN) || call.risk == RiskLevel::Critical {
             return None;
         }
+        // Work an automation started may repeat what it just read, and nobody
+        // watches it: this permission is not for it (S227).
+        if call.attendance != Attendance::Attended {
+            return None;
+        }
         if let Some(reason) = self.inner.hard_refusal(call) {
             return Some(GrantAnswer::Refused {
                 kind: GrantRefusal::HardRefused,

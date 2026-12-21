@@ -200,7 +200,7 @@ async fn a_question_that_is_gone_is_not_an_answer() {
     let ada = w.outside_agent(acme, "Ada").await;
     let task = w.task(acme, None, ada).await;
     w.work(task).await;
-    // The owner changes the program's settings: these were never asked about.
+    // The owner changes the time limit: these settings were never asked about.
     let mut spec = w.core.ext_agent_status("claude-code").await.unwrap().spec;
     spec.timeout_secs += 60;
     w.core.ext_agent_save(&w.owner, spec).await.unwrap();

@@ -33,7 +33,7 @@ pub use aai_ciwatch as ci;
 pub use aai_reposync as sync;
 pub use actions::RepoApprovalOutcome;
 pub use approvals::{RepoApproval, RepoApprovalKind, RepoApprovalStatus};
-pub use company::{RepositoryAssignment, RepositoryHold};
+pub use company::{RepositoryAssignment, RepositoryForgotten, RepositoryHold};
 pub use connect::{ConnectRepositoryInput, ConnectedRepository};
 pub use events::{ci_failed_event, pr_opened_signal};
 pub use finish::RepoFinishChoice;

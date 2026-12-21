@@ -73,13 +73,22 @@ lists what stops. Folders on your computer stay.
 4. If you have several companies, choose which one works on it. Only that
    company's employees see and change the repository. If only one of its
    projects uses the repository, choose the project too.
-5. Choose the folder on your computer where the copy will live.
+5. Choose the place on your computer where the copy will live. The app shows the
+   full folder it will make there; nothing is filled in for you.
 6. Choose what happens when an employee finishes (see
    [Pull requests](#pull-requests-how-finished-work-comes-back)).
 
 Then, in the list, tick **Employees may work here**. Employees only push to
 repositories you tick. Untick it and "Keep up to date" turns off with it. The
 short line under the tick says what happens with finished work.
+
+### Remove a repository from the app
+
+Open its **Settings** and press **Remove from the app**. Nothing is deleted on
+your computer or on GitHub: the folder, the branches and the pull requests stay.
+The app forgets its own settings and records of the repository. Finish or cancel
+the tasks that are not finished in it first; the app lists them. To connect it
+again later, choose an empty folder.
 
 ## Who may work on the code
 
@@ -90,8 +99,8 @@ An employee changes code in a repository when all of this is true:
 - They may change files and use Git. You choose this when you hire them, and
   see it again under **What AI may do**.
 - They have an AI. If they work through an agent app such as Claude Code, the
-  app is installed and signed in, you allow them to use it, and you have said
-  that you trust the repository.
+  app is installed and signed in, you allow them to use it and to change files
+  with it, and you have said that you trust the repository.
 
 If something is missing, the step **Choose who may work on it** names it for
 each employee.

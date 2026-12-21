@@ -33,8 +33,6 @@ export interface RepositoriesScreenProps {
   reachable?: (accountId: string) => Promise<readonly string[]>;
   /** Known to have no git account yet: the empty screen starts with adding one. */
   needsAccount?: boolean;
-  /** Default parent folder offered for new clones, for example C:\Code. */
-  cloneBase?: string;
   /** The way to the checklist up to the first pull request, above the list. */
   guide?: ReactNode;
 }
@@ -76,7 +74,7 @@ export interface RepositoriesBodyProps extends RepositoriesScreenProps {
 }
 
 /** The screen once data has arrived. Exported for tests. */
-export function RepositoriesBody({ api, repos, employees, choices: saved = [], onChoice, onRepos, onReload, onInstallPrereq, onOpenTask, addAccount, needsAccount, reachable, cloneBase, guide, initialSelectedId, initialTab }: RepositoriesBodyProps) {
+export function RepositoriesBody({ api, repos, employees, choices: saved = [], onChoice, onRepos, onReload, onInstallPrereq, onOpenTask, addAccount, needsAccount, reachable, guide, initialSelectedId, initialTab }: RepositoriesBodyProps) {
   const t = useT();
   const [selectedId, setSelectedId] = useState<string | null>(initialSelectedId ?? repos.find((r) => !r.company_id)?.repository_id ?? repos.find((r) => r.settings.selected_for_agents)?.repository_id ?? repos[0]?.repository_id ?? null);
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
@@ -143,6 +141,10 @@ export function RepositoriesBody({ api, repos, employees, choices: saved = [], o
               choice={choices.find((c) => c.repository_id === selected.repository_id)}
               onChoice={onChoice}
               onSynced={onReload}
+              onForgotten={() => {
+                setSelectedId(repos.find((r) => r.repository_id !== selected.repository_id)?.repository_id ?? null);
+                onReload();
+              }}
               onInstallPrereq={onInstallPrereq}
               onOpenTask={onOpenTask}
               {...(initialTab ? { initialTab } : {})}
@@ -155,7 +157,6 @@ export function RepositoriesBody({ api, repos, employees, choices: saved = [], o
         open={connecting}
         addAccount={addAccount}
         reachable={reachable}
-        cloneBase={cloneBase}
         onClose={() => setConnecting(false)}
         onConnected={(repo) => {
           setConnecting(false);

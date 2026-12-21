@@ -157,6 +157,7 @@ export default {
   "act.account.connect": "connexion d’un compte",
   "act.account.disconnect": "déconnexion d’un compte",
   "act.repository.connect": "connexion d’un dépôt",
+  "act.repository.forget": "retirer un dépôt de l'application",
   "act.answer": "réponse",
   "event.account_connected": "Compte d’IA connecté",
   "event.account_updated": "Compte d’IA modifié",

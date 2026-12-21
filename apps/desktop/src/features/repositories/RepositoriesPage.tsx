@@ -27,6 +27,11 @@ export function RepositoriesPage() {
         void client.invalidateQueries({ queryKey: queryKeys.repositories });
         return repo;
       },
+      forgetRepository: async (id) => {
+        const done = await repositoriesApi.forgetRepository(id);
+        void client.invalidateQueries({ queryKey: queryKeys.repositories });
+        return done;
+      },
     }),
     [client],
   );
@@ -46,7 +51,6 @@ export function RepositoriesPage() {
           </Button>
         )}
         reachable={githubApi.repositories}
-        cloneBase={"C:\\Code"}
         guide={<GuideLink intro={t("prGuide.offer")} />}
       />
       {adding && (

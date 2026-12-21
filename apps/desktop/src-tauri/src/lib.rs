@@ -640,6 +640,8 @@ pub fn run() {
             commands::git::pull_request_guide,
             commands::git::git_repository_assign,
             commands::git::git_repository_download,
+            commands::git::git_repository_forget,
+            commands::git::git_repository_pick_folder,
             commands::work_place::task_work_place,
             commands::work_place::task_work_place_choose,
             commands::work_place::task_folder_open,

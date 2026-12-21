@@ -252,6 +252,11 @@ impl RepoSync {
         let Some(dir) = &repo.local_path else {
             return Ok(Vec::new());
         };
+        // Deleted or moved since: no branches here, and no reason to fail
+        // the list of all repositories.
+        if !dir.is_dir() {
+            return Ok(Vec::new());
+        }
         let clone = self.cli.open(dir).await?;
         let active = WorktreeManager::new(self.store.pool.clone(), self.cli.clone(), dir)
             .list(dir)

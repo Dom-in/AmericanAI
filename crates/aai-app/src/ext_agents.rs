@@ -111,12 +111,14 @@ pub struct LoginWindow {
     pub instructions: String,
 }
 
-/// Whether `new` runs exactly what `old` runs: only the name and the sign-in
-/// mode may differ.
+/// Whether `new` runs exactly what `old` runs: only the name, the sign-in
+/// mode and the time limit may differ. A new time limit starts nothing by
+/// itself: an approval is bound to the whole spec, so the owner is asked again.
 fn runs_the_same(old: &ExternalAgentSpec, new: &ExternalAgentSpec) -> bool {
     let mut same = new.clone();
     same.display_name.clone_from(&old.display_name);
     same.auth.mode = old.auth.mode;
+    same.timeout_secs = old.timeout_secs;
     &same == old
 }
 

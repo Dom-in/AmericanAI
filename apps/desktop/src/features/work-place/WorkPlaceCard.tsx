@@ -3,18 +3,16 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, FolderOpen } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
-import { Button, Field, Panel } from "@/components/ui";
+import { Button, Panel } from "@/components/ui";
 import { HelperAppCard } from "@/features/helper-apps/HelperAppCard";
 import { GuideLink } from "@/features/pull-request-guide/GuideLink";
-import { suggestClonePath, validateClonePath } from "@/features/repositories/logic";
+import { CloneFolder } from "@/features/repositories/CloneFolder";
+import { validateClonePath } from "@/features/repositories/logic";
 import { api, type TaskCategory } from "@/lib/api";
 import { workPlaceApi, type PlaceChoice, type PlaceRepo, type TaskFolder, type TaskWorkPlace } from "@/lib/api-work-place";
 import { queryKeys } from "@/lib/events";
 import { useT } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
-
-/** Where downloaded repositories go unless the owner says otherwise. */
-const CLONE_BASE = "C:\\Code";
 
 /** Work that is never about code. */
 const NO_CODE: readonly TaskCategory[] = ["research", "documentation"];
@@ -63,7 +61,7 @@ export function PlaceQuestion({ repositories, busy, onChoose }: { repositories: 
   const pick = (r: PlaceRepo) => {
     if (r.downloaded) return onChoose({ kind: "repository", repository_id: r.repository_id });
     setDownloading(r);
-    setPath(suggestClonePath(CLONE_BASE, r.name.split("/").pop() ?? r.name));
+    setPath("");
   };
   return (
     <Panel title={t(unsettled ? "repositories.company.question" : "tasks.place.question")}>
@@ -71,9 +69,7 @@ export function PlaceQuestion({ repositories, busy, onChoose }: { repositories: 
         <p>{t(unsettled ? "tasks.place.unsettled" : "tasks.place.body")}</p>
         {downloading ? (
           <>
-            <Field label={t("repositories.connect.cloneInto")} error={pathError}>
-              {(p) => <input {...p} className="input mono" value={path} spellCheck={false} onChange={(e) => setPath(e.currentTarget.value)} />}
-            </Field>
+            <CloneFolder value={path} name={downloading.name.split("/").pop() ?? downloading.name} onChange={setPath} />
             <div className="task-head-actions">
               <Button variant="ghost" disabled={busy} onClick={() => setDownloading(null)}>
                 {t("common.cancel")}
