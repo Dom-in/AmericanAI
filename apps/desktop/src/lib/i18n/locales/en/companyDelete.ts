@@ -18,6 +18,7 @@ export default {
   automationsOff: "These automations mention the company and are switched off:",
   stays: "What stays",
   staysYours: "Your project folders, repositories and branches, your AI accounts, and connections and skills other companies use.",
+  staysRepositories: "Its repositories stay connected with everything automatic off. No other company gets them until you choose one.",
   staysLog: "The audit log and the recorded AI use, under the company's name.",
   staysFolder: "The company's folder on this computer: {path}",
   worktrees: {"one": "{count} folder with changes that may not be merged yet. It stays on disk:", "other": "{count} folders with changes that may not be merged yet. They stay on disk:"},

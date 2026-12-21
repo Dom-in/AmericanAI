@@ -18,6 +18,7 @@ export default {
   automationsOff: "Estas automatizaciones mencionan la empresa y se desactivan:",
   stays: "Lo que se queda",
   staysYours: "Tus carpetas de proyecto, repositorios y ramas, tus cuentas de IA, y las conexiones y habilidades que usan otras empresas.",
+  staysRepositories: "Sus repositorios siguen conectados, con todo lo automático desactivado. Ninguna otra empresa los recibe hasta que elijas una.",
   staysLog: "El registro de auditoría y el uso de IA registrado, con el nombre de la empresa.",
   staysFolder: "La carpeta de la empresa en este ordenador: {path}",
   worktrees: {"one": "{count} carpeta con cambios que quizá aún no estén fusionados. Se queda en el disco:", "other": "{count} carpetas con cambios que quizá aún no estén fusionados. Se quedan en el disco:"},

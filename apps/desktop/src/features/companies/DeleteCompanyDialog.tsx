@@ -118,7 +118,7 @@ export function DeleteCompanyDialog({ company, onClose }: { company: Company; on
               <Named title={t("companyDelete.automationsOff")} items={p.automations_switched_off} />
             </Part>
             <Part title={t("companyDelete.stays")}>
-              <Lines items={[t("companyDelete.staysYours"), t("companyDelete.staysLog"), ...(p.folder ? [t("companyDelete.staysFolder", { path: p.folder })] : [])]} />
+              <Lines items={[t("companyDelete.staysYours"), t("companyDelete.staysRepositories"), t("companyDelete.staysLog"), ...(p.folder ? [t("companyDelete.staysFolder", { path: p.folder })] : [])]} />
               <Named
                 title={t("companyDelete.worktrees", { count: p.worktrees.length })}
                 items={p.worktrees.map((w) => `${w.branch} (${w.changed_files === null ? t("companyDelete.unreadable") : t("companyDelete.nFiles", { count: w.changed_files })}): ${w.path}`)}

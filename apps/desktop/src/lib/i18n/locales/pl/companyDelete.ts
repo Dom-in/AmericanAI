@@ -18,6 +18,7 @@ export default {
   automationsOff: "Te automatyzacje wspominają o firmie i zostaną wyłączone:",
   stays: "Co zostanie",
   staysYours: "Twoje foldery projektów, repozytoria i gałęzie, twoje konta AI oraz połączenia i umiejętności używane przez inne firmy.",
+  staysRepositories: "Jej repozytoria pozostają połączone, z wyłączonymi działaniami automatycznymi. Żadna inna firma ich nie dostanie, dopóki jej nie wybierzesz.",
   staysLog: "Dziennik audytu i zapisane użycie AI, pod nazwą firmy.",
   staysFolder: "Folder firmy na tym komputerze: {path}",
   worktrees: {"one": "{count} folder ze zmianami, które mogą nie być jeszcze scalone. Zostanie na dysku:", "few": "{count} foldery ze zmianami, które mogą nie być jeszcze scalone. Zostaną na dysku:", "many": "{count} folderów ze zmianami, które mogą nie być jeszcze scalone. Zostanie na dysku:", "other": "{count} folderu ze zmianami, które mogą nie być jeszcze scalone. Zostanie na dysku:"},

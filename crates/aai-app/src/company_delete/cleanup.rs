@@ -34,8 +34,14 @@ impl Cleanup {
 
 /// Everyone and everything the scope lets in belongs to the company.
 fn only_for(scope: &AccessScope, company: &str, employees: &HashSet<String>) -> bool {
+    !(scope.companies.is_empty() && scope.employees.is_empty())
+        && nobody_else(scope, company, employees)
+}
+
+/// As [`only_for`], or nobody at all: a retry finds the scope already
+/// emptied of the company.
+fn nobody_else(scope: &AccessScope, company: &str, employees: &HashSet<String>) -> bool {
     !scope.everyone
-        && !(scope.companies.is_empty() && scope.employees.is_empty())
         && scope.companies.iter().all(|c| c == company)
         && scope.employees.iter().all(|e| employees.contains(e))
 }
@@ -50,19 +56,23 @@ impl AppCore {
             .map(ToString::to_string)
             .collect();
         let mut plan = Cleanup::default();
+        let servers = self.mcp.list_servers().await?;
         let mut of_apps = HashSet::new();
         for (app, c) in self.app_connections().await? {
             let (AppScope::Company { company_id } | AppScope::Employee { company_id, .. }) =
                 &c.scope;
             of_apps.insert(c.server_id);
-            if *company_id == company {
+            let shared = servers
+                .iter()
+                .any(|s| s.id == c.server_id && !nobody_else(&s.scope, &id, &employees));
+            if *company_id == company && !shared {
                 let known = builtin_catalogue()?.apps.iter().find(|a| a.id == app);
                 plan.names
                     .push(known.map_or_else(|| app.clone(), |a| a.name.clone()));
                 plan.apps.push((app, c.server_id));
             }
         }
-        for s in self.mcp.list_servers().await? {
+        for s in servers {
             if !of_apps.contains(&s.id) && only_for(&s.scope, &id, &employees) {
                 plan.names.push(s.name);
                 plan.servers.push(s.id);
@@ -89,15 +99,8 @@ impl AppCore {
     /// Signing secrets named by the company's webhook automations and by no
     /// other automation.
     async fn webhook_secrets_of(&self, company: &str) -> CoreResult<BTreeSet<String>> {
-        let rows: Vec<(Option<String>, Option<String>)> = sqlx::query_as(
-            "SELECT company_id, json_extract(definition, '$.trigger.secret_ref')
-             FROM automation_workflows WHERE json_valid(definition)",
-        )
-        .fetch_all(self.db.pool())
-        .await
-        .map_err(storage)?;
         let (mut own, mut others) = (BTreeSet::new(), HashSet::new());
-        for (of, secret) in rows {
+        for (of, secret) in self.webhook_secrets().await? {
             // Only the automations' own namespace is ever touched.
             let Some(secret) =
                 secret.filter(|s| s.starts_with(crate::automations::AUTOMATION_SECRET_PREFIX))
@@ -114,19 +117,31 @@ impl AppCore {
         Ok(own)
     }
 
+    /// Every automation's company and signing secret, if it has them.
+    async fn webhook_secrets(&self) -> CoreResult<Vec<(Option<String>, Option<String>)>> {
+        sqlx::query_as(
+            "SELECT company_id, json_extract(definition, '$.trigger.secret_ref')
+             FROM automation_workflows WHERE json_valid(definition)",
+        )
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(storage)
+    }
+
     /// Do the cleanup and note that it is done. `false`: something is left,
-    /// and stays noted for the next try.
+    /// and stays noted for the next try. That can be days later, so each
+    /// thing is looked at again: what another company uses by then stays.
     pub(super) async fn clean_up_after(&self, company: CompanyId, plan: Cleanup) -> bool {
         let mut left = Cleanup::default();
         for (app, server) in plan.apps {
-            if let Err(e) = self.forget_app_of(&app, server).await {
+            if let Err(e) = self.forget_app_of(company, &app, server).await {
                 tracing::error!(%app, error = %e, "a deleted company's app connection could not be removed yet");
                 left.apps.push((app, server));
             }
         }
         for server in plan.servers {
-            match self.mcp.remove_server(server).await {
-                Ok(()) | Err(McpError::NotFound { .. }) => {}
+            match self.forget_server_of(company, server).await {
+                Ok(()) => {}
                 Err(e) => {
                     tracing::error!(%server, error = %e, "a deleted company's connection could not be removed yet");
                     left.servers.push(server);
@@ -134,7 +149,15 @@ impl AppCore {
             }
         }
         for name in plan.secrets {
-            if let Err(e) = self.secrets.delete(&name) {
+            let done = match self.webhook_secrets().await {
+                Ok(used) if used.iter().any(|(_, s)| s.as_ref() == Some(&name)) => Ok(()),
+                Ok(_) => self
+                    .secrets
+                    .delete(&name)
+                    .map_err(|e| CoreError::Internal(e.to_string())),
+                Err(e) => Err(e),
+            };
+            if let Err(e) = done {
                 tracing::error!(%name, error = %e, "a deleted company's credential could not be removed yet");
                 left.secrets.push(name);
             }
@@ -166,25 +189,58 @@ impl AppCore {
         done
     }
 
-    /// Remove an app's connection if it is still the one with `server`.
-    async fn forget_app_of(&self, app: &str, server: McpServerId) -> CoreResult<()> {
+    /// Remove an app's connection if it is still the one with `server` and
+    /// nobody outside the deleted company uses it.
+    async fn forget_app_of(
+        &self,
+        company: CompanyId,
+        app: &str,
+        server: McpServerId,
+    ) -> CoreResult<()> {
         match self.app_connections().await?.get(app) {
-            Some(c) if c.server_id == server => self.app_forget(app).await,
+            Some(c) if c.server_id == server && self.unshared(company, server).await? => {
+                self.app_forget(app).await
+            }
             _ => Ok(()),
         }
+    }
+
+    /// Remove a tool server nobody outside the deleted company uses.
+    async fn forget_server_of(&self, company: CompanyId, server: McpServerId) -> CoreResult<()> {
+        if !self.unshared(company, server).await? {
+            return Ok(());
+        }
+        match self.mcp.remove_server(server).await {
+            Ok(()) | Err(McpError::NotFound { .. }) => Ok(()),
+            Err(e) => Err(e.into()),
+        }
+    }
+
+    /// Nobody outside the deleted `company` is let in, or it is gone.
+    async fn unshared(&self, company: CompanyId, server: McpServerId) -> CoreResult<bool> {
+        let gone = self.deleted_employees(company).await?;
+        match self.mcp.get_server(server).await {
+            Ok(s) => Ok(nobody_else(&s.scope, &company.to_string(), &gone)),
+            Err(McpError::NotFound { .. }) => Ok(true),
+            Err(e) => Err(e.into()),
+        }
+    }
+
+    async fn deleted_employees(&self, company: CompanyId) -> CoreResult<HashSet<String>> {
+        let gone: Vec<String> = sqlx::query_scalar(
+            "SELECT id FROM deleted_company_refs WHERE company_id = ? AND kind = 'employee'",
+        )
+        .bind(company.to_string())
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(storage)?;
+        Ok(gone.into_iter().collect())
     }
 
     /// Take the company and its people off connections others use too.
     async fn leave_shared_connections(&self, company: CompanyId) -> CoreResult<()> {
         let id = company.to_string();
-        let gone: Vec<String> = sqlx::query_scalar(
-            "SELECT id FROM deleted_company_refs WHERE company_id = ? AND kind = 'employee'",
-        )
-        .bind(&id)
-        .fetch_all(self.db.pool())
-        .await
-        .map_err(storage)?;
-        let gone: HashSet<String> = gone.into_iter().collect();
+        let gone = self.deleted_employees(company).await?;
         for s in self.mcp.list_servers().await? {
             let mut scope = s.scope.clone();
             scope.companies.retain(|c| *c != id);
@@ -237,5 +293,9 @@ mod tests {
         let mut shared = AccessScope::company("a");
         shared.employees.push("bob".into());
         assert!(!own(&shared));
+        // At a retry the company is already taken off its own.
+        assert!(nobody_else(&AccessScope::nobody(), "a", &staff));
+        assert!(!nobody_else(&AccessScope::company("b"), "a", &staff));
+        assert!(!nobody_else(&AccessScope::everyone(), "a", &staff));
     }
 }

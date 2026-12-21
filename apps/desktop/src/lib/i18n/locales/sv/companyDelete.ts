@@ -18,6 +18,7 @@ export default {
   automationsOff: "De här automatiseringarna nämner företaget och stängs av:",
   stays: "Det här finns kvar",
   staysYours: "Dina projektmappar, repon och grenar, dina AI-konton samt anslutningar och färdigheter som andra företag använder.",
+  staysRepositories: "Dess repon förblir anslutna, med allt automatiskt avstängt. Inget annat företag får dem förrän du väljer ett.",
   staysLog: "Granskningsloggen och den registrerade AI-användningen, under företagets namn.",
   staysFolder: "Företagets mapp på den här datorn: {path}",
   worktrees: {"one": "{count} mapp med ändringar som kanske inte är sammanslagna än. Den ligger kvar på disken:", "other": "{count} mappar med ändringar som kanske inte är sammanslagna än. De ligger kvar på disken:"},

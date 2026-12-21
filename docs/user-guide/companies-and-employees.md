@@ -120,6 +120,9 @@ The window says what goes, with real counts, and what stays:
   accounts, and connections and skills that other companies use. The
   company's folder stays on disk too. Folders with changes that may not be
   merged yet are listed by name.
+- **Repositories wait for you:** the deleted company's repositories stay
+  connected, with everything automatic off. No other company gets them until
+  you choose one under **Build > Repositories**.
 - **Stays in the records:** the audit log and the recorded AI use, shown as
   "Name (deleted)".
 

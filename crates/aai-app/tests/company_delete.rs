@@ -623,6 +623,15 @@ async fn its_own_credentials_go_shared_connections_stay_and_an_interrupted_clean
         .unwrap();
     core.finish_company_deletions().await.unwrap();
     assert!(core.mcp.get_server(theirs.server_id).await.is_ok());
+
+    // The same for a tool server that was given to another company.
+    sqlx::query("UPDATE deleted_companies SET cleanup = ?")
+        .bind(json!({ "apps": [], "servers": [shared], "secrets": [] }).to_string())
+        .execute(core.db.pool())
+        .await
+        .unwrap();
+    core.finish_company_deletions().await.unwrap();
+    assert!(core.mcp.get_server(shared).await.is_ok());
     core.db.close().await;
 }
 
