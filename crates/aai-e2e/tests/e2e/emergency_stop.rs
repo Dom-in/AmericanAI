@@ -40,7 +40,8 @@ async fn the_emergency_stop_halts_a_run_and_survives_a_restart_until_released() 
     let workspace = dir.path().join("workspaces").join(company.to_string());
     let log = EventLog::start(&core.bus);
 
-    // The stop is engaged while the model is answering its first request.
+    // The stop is engaged while the model is answering its first request: the
+    // request is cut off, so the answer never reaches the run.
     let scripted = MockProvider::new(&["m"]);
     scripted
         .push(call(
@@ -110,7 +111,12 @@ async fn the_emergency_stop_halts_a_run_and_survives_a_restart_until_released() 
     assert!(restarted.ensure_running().is_err());
     let account = restarted.gateway.accounts().await.unwrap().remove(0);
     let after = MockProvider::new(&["m"]);
-    after.push(MockStep::Text("Done.".into()));
+    after
+        .push(call(
+            "fs_write",
+            json!({"path": "notes.md", "content": "x"}),
+        ))
+        .push(MockStep::Text("Done.".into()));
     restarted
         .gateway
         .install_provider(account.id, Arc::new(after.clone()));
@@ -140,7 +146,7 @@ async fn the_emergency_stop_halts_a_run_and_survives_a_restart_until_released() 
     assert!(again.is_stopped());
     drop(again);
 
-    // Released: the same run continues and the held-back tool call runs.
+    // Released: the same run asks the model again, and its tool call runs.
     restarted.set_emergency_stop(false).await.unwrap();
     assert!(!restarted.is_stopped());
     restarted.start_task_work(task).await.unwrap();
