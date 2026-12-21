@@ -669,3 +669,40 @@ async fn a_cost_ceiling_sends_the_output_limit_it_counted() {
     assert_eq!(send("big", None, None, None).await, None);
     assert_eq!(send("big", Some(Effort::High), None, None).await, None);
 }
+
+#[tokio::test]
+async fn practice_mode_never_takes_over_from_a_real_ai() {
+    let env = env().await;
+    let (practice, answers) = env.mock("Practice", 1, "practice").await;
+    assert_eq!(
+        env.router
+            .chat(&request(simple("hello")))
+            .await
+            .unwrap()
+            .account_id,
+        practice,
+        "alone, practice mode answers"
+    );
+
+    let down = MockProvider::with_models(vec![model_info(
+        "real",
+        Some(32_000),
+        Some((0.0, 0.0)),
+        Support::No,
+    )]);
+    for _ in 0..8 {
+        down.push(MockStep::Fail(ProviderError::Auth("bad key".into())));
+    }
+    env.connect(ProviderKind::Ollama, "Real", 50, Arc::new(down))
+        .await;
+    env.router
+        .chat(&request(simple("hello")))
+        .await
+        .expect_err("the real AI failed, so nobody answers");
+    assert_eq!(answers.requests().len(), 1, "practice mode was not asked");
+
+    // Whoever the owner put on practice mode stays on it.
+    let mut chosen = request(simple("hello"));
+    chosen.preferences.pinned_account = Some(practice);
+    assert_eq!(env.router.chat(&chosen).await.unwrap().account_id, practice);
+}
