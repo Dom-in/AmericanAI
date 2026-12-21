@@ -31,7 +31,7 @@ windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_System
 
 [dev-dependencies]
 tempfile.workspace = true
-tokio = { workspace = true, features = ["net", "io-util", "process"] }
+tokio = { workspace = true, features = ["net", "io-util", "process", "test-util"] }
 
 # The worker as a program of its own, for this crate's tests. Not shipped: the app starts itself
 # with the same argument.
