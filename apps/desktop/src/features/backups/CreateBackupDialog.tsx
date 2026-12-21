@@ -2,6 +2,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Lock } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Dialog } from "@/components/Dialog";
+import { BackendReason } from "@/components/BackendReason";
+import { failText } from "@/components/LoadProblem";
 import { Button, Field } from "@/components/ui";
 import { backupsApi, type BackupReport } from "@/lib/api-backups";
 import { passphraseProblem } from "@/lib/backups";
@@ -30,12 +32,12 @@ export function CreateBackupDialog({ open, onClose, minPassphraseChars }: { open
     },
     onError: (e) => {
       refresh();
-      toast("error", t("backups.notMade"), e.message);
+      toast("error", t("backups.notMade"), failText(e));
     },
   });
   const cancel = useMutation({
     mutationFn: backupsApi.cancel,
-    onError: (e) => toast("error", t("backups.cancelBackupFailed"), e.message),
+    onError: (e) => toast("error", t("backups.cancelBackupFailed"), failText(e)),
   });
 
   const problem = encrypt ? (passphrase === "" ? t("backups.enterPassphrase") : passphraseProblem(passphrase, repeat, minPassphraseChars)) : null;
@@ -67,7 +69,9 @@ export function CreateBackupDialog({ open, onClose, minPassphraseChars }: { open
           {result.warnings.length > 0 && (
             <ul className="plain-list selectable">
               {result.warnings.map((w) => (
-                <li key={w}>{w}</li>
+                <li key={w}>
+                  <BackendReason text={w} />
+                </li>
               ))}
             </ul>
           )}
@@ -81,7 +85,7 @@ export function CreateBackupDialog({ open, onClose, minPassphraseChars }: { open
       open={open}
       onClose={close}
       title={t("backups.backUpNow")}
-      description="A consistent copy of the database and the company workspaces, written to the backups folder and verified."
+      description={t("backupsSimple.createDesc")}
       footer={
         <>
           {create.isPending ? (

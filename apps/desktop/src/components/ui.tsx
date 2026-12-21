@@ -11,7 +11,9 @@ import { copyText } from "@/lib/clipboard";
 import { errorReference, errorReport, failureCopy } from "@/lib/failures";
 import { useRoving } from "@/lib/roving";
 import { t } from "@/lib/i18n";
-import { BackendReason } from "./BackendReason";
+import { errorText } from "@/lib/i18n/errors";
+import { backendText } from "@/lib/backendText";
+import { BackendReason, RawDetail } from "./BackendReason";
 
 export function cx(...parts: (string | false | null | undefined)[]): string {
   return parts.filter(Boolean).join(" ");
@@ -321,13 +323,17 @@ export function ErrorState({ error, title, onRetry, compact }: { error: unknown;
   const app = error instanceof AppError ? error : null;
   const copy = app?.providerKind ? failureCopy(app.providerKind) : null;
   const message = error instanceof Error ? error.message : String(error);
+  const known = backendText(message).key !== null;
+  const plain = errorText(error, t);
   return (
     <div className={cx("error-state", compact && "error-state-compact")} role="alert">
       <AlertTriangle size={16} aria-hidden />
       <div className="error-state-body">
         <strong>{copy?.title ?? title ?? t("ui.somethingWrong")}</strong>
         <p className="selectable">
-          <BackendReason text={message} />
+          {/* A provider's own words say more than our summary of the kind, which stands beside them. */}
+          {copy || known ? <BackendReason text={message} /> : plain}
+          {!copy && !known && plain !== message && !message.endsWith(plain) && <RawDetail detail={message} />}
         </p>
         {copy && <p className="muted">{copy.advice}</p>}
         <ErrorReference reference={errorReference(app?.code, app?.providerKind)} message={message} />
