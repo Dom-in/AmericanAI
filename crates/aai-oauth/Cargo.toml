@@ -14,6 +14,6 @@ getrandom = "0.4"
 # S256 challenge. Already in the tree.
 sha2 = "0.11"
 # base64url without padding, as RFC 7636 asks. Already in the tree.
-base64 = "0.22"
+base64 = "0.23"
 # Form decoding of the returned query. Already in the tree through reqwest.
 url = "2"
