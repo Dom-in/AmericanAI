@@ -193,13 +193,14 @@ fn connected_app(tool: &str) -> Option<&str> {
 
 /// A connected app goes online, even one started on this PC (a program
 /// started with npx can reach anything), unless the owner marked it "this PC
-/// only". An app that is not set up counts as going online.
+/// only". An app that is not set up counts as going online, and so do two
+/// apps under one id unless both are marked.
 async fn app_goes_online(store: &OutcomeStore, app: &str) -> Result<bool, String> {
-    let this_pc_only = store
+    let marks = store
         .app_this_pc_only(app)
         .await
         .map_err(|e| e.to_string())?;
-    Ok(this_pc_only != Some(true))
+    Ok(marks.is_empty() || marks.contains(&false))
 }
 
 #[async_trait]
@@ -371,9 +372,8 @@ mod tests {
         };
         let added = core.mcp_server_add(&owner, local).await.unwrap();
         assert!(!added.server.this_pc_only, "off until the owner says so");
-        let app = added.server.slug.clone();
-        let tool = format!("mcp.{app}.add_issue_comment");
-        assert_eq!(connected_app(&tool), Some(app.as_str()));
+        let tool = tool_id(&added.server.slug, "add_issue_comment");
+        let app = connected_app(&tool).unwrap().to_string();
         assert_eq!(connected_app("mcp.describe_tool"), None);
         assert_eq!(connected_app("fs.write"), None);
 
@@ -424,6 +424,54 @@ mod tests {
             .await
             .unwrap();
         assert!(held(&store).await, "unmarked, it goes online again");
+    }
+
+    /// The id a tool of the server is registered under.
+    fn tool_id(slug: &str, tool: &str) -> String {
+        aai_workforce::mcp_tool_id(&format!("mcp.{slug}.{tool}")).unwrap()
+    }
+
+    /// A hyphen in a server's short name becomes `_` in its tools' ids; the
+    /// mark still reaches them, and only them.
+    #[tokio::test]
+    async fn this_pc_only_reaches_a_server_whose_short_name_has_a_hyphen() {
+        use crate::extensions::mcp::NewServerInput;
+        let dir = tempfile::tempdir().unwrap();
+        let core = AppCore::open_in_memory_at(dir.path()).await.unwrap();
+        let authority = core.security.take_session_authority().unwrap();
+        authority.bootstrap_owner("Owner", None).await.unwrap();
+        let (session, _) = authority.start_unlocked_session().await.unwrap();
+        let owner = session.actor();
+        let store = OutcomeStore::new(core.db.pool().clone());
+        let mut servers = Vec::new();
+        for name in ["Git Hub", "Files", "Files"] {
+            let local = NewServerInput::Local {
+                name: name.into(),
+                command: "npx".into(),
+                args: vec![],
+            };
+            servers.push(core.mcp_server_add(&owner, local).await.unwrap().server);
+        }
+        let slugs: Vec<&str> = servers.iter().map(|s| s.slug.as_str()).collect();
+        assert_eq!(slugs, ["git-hub", "files", "files-2"]);
+        let online = async |slug: &str| {
+            let tool = tool_id(slug, "read_file");
+            assert!(!tool.contains('-'), "{tool}");
+            app_goes_online(&store, connected_app(&tool).unwrap())
+                .await
+                .unwrap()
+        };
+        for s in &servers {
+            assert!(online(&s.slug).await, "{} starts online", s.slug);
+        }
+        for s in [&servers[0], &servers[2]] {
+            core.mcp_update_server(&owner, s.id, None, None, Some(true))
+                .await
+                .unwrap();
+        }
+        assert!(!online("git-hub").await, "marked this PC only");
+        assert!(!online("files-2").await, "marked this PC only");
+        assert!(online("files").await, "not marked");
     }
 
     #[test]
