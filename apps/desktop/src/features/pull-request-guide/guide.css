@@ -3,7 +3,7 @@
 .guide,
 .guide-body,
 .guide-form,
-.guide-people {
+.guide .guide-people {
   display: flex;
   flex-direction: column;
   gap: var(--s4);
