@@ -91,7 +91,7 @@ function AppCardView({ card }: { card: AppCard }) {
       publisher={app.publisher}
       provenance={app.provenance}
       summary={localSummary(app)}
-      icon={<AppLogo id={app.id} name={app.name} />}
+      icon={<AppLogo id={app.id} name={app.name} category={app.category} />}
       action={action}
       meta={<span className="muted">{t(`marketplaceApps.needsShort.${needsSummary(app)}`)}</span>}
     />
