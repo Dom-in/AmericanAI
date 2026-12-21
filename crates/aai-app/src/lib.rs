@@ -40,6 +40,7 @@ pub mod grant_choices;
 pub mod handbook;
 pub mod knowledge;
 pub mod last_looked;
+pub mod learned;
 pub mod learning;
 pub mod local;
 pub mod local_detect;
@@ -486,7 +487,7 @@ impl AppCore {
         // One memory service: the employees' memory tools and the lessons
         // learned from reviews read and write the same store.
         let memory = MemoryService::new(&db).with_events(bus.clone());
-        let learning = LessonRecorder::new(memory.clone(), tasks.clone());
+        let learning = LessonRecorder::new(&db, memory.clone(), tasks.clone());
         toolkit.memory = Some(memory);
         toolkit.knowledge = Some(aai_memory::knowledge::KnowledgeBase::new(&db));
         toolkit.tasks = Some(tasks.clone());

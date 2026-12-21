@@ -431,8 +431,10 @@ impl AppCore {
                         }
                     }
                 }
-                drop(guard);
+                // Before the worker is deregistered: work that starts next, and an
+                // orderly shutdown, find what was learned from this one.
                 self.record_model_outcome(&outcome.task, &outcome.run).await;
+                drop(guard);
                 self.bus.publish(Event::new(
                     EventKind::TaskUpdated,
                     format!("Work on \"{}\" ended: task is {}", outcome.task.title, outcome.task.status),
@@ -533,16 +535,24 @@ impl AppCore {
     }
 
     /// Tell the router how the model's work on this task turned out.
+    /// Work that failed or got stuck is learned from, and finished work shows
+    /// whether what was learned before helped.
     async fn record_model_outcome(&self, task: &Task, run: &Run) {
+        match task.status {
+            TaskStatus::Failed | TaskStatus::Blocked => {
+                self.learn_from_review(aai_tasks::Actor::System, task.id, ReviewOutcome::Failed)
+                    .await;
+            }
+            TaskStatus::Completed | TaskStatus::Reviewing => {
+                self.remeasure_lessons(task.id).await;
+            }
+            _ => {}
+        }
         let verified = match task.status {
             TaskStatus::Completed => true,
             TaskStatus::Failed => false,
             _ => return,
         };
-        if !verified {
-            self.learn_from_review(aai_tasks::Actor::System, task.id, ReviewOutcome::Failed)
-                .await;
-        }
         self.record_task_outcome(task, run, verified).await;
     }
 
