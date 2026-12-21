@@ -10,7 +10,7 @@ use aai_core::{CoreError, CoreResult};
 use aai_extagent::{OwnFolder, Worktree};
 use aai_git::pr::TemplateVars;
 use aai_git::worktree::{NewWorktree, WorktreeStatus};
-use aai_git::{ConnectedRepo, GitCli, ManagedWorktree, RepositoryId};
+use aai_git::{ConnectedRepo, ManagedWorktree, RepositoryId};
 use aai_runtime::{AgentStatus, Run, StopCause};
 use aai_security::{Action, Actor, Resource};
 use aai_tasks::{Task, TaskFilter, TaskStatus};
