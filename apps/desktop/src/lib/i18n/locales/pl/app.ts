@@ -163,7 +163,7 @@ export default {
   sectionAsk: "Zapytaj",
   askAssistant: "Zapytaj głównego asystenta: „{query}”",
   sectionRecent: "Ostatnie",
-  sectionNeedsYou: "Czeka na Ciebie",
+  sectionNeedsYou: "Czeka na ciebie",
   approvalsWaiting: "Zgody do decyzji: {count}",
   workToCheck: "Ukończona praca do sprawdzenia: {count}",
   tasksBlocked: "Zablokowane zadania: {count}",

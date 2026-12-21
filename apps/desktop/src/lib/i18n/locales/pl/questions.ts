@@ -1,5 +1,5 @@
 export default {
-  title: "Pytania do Ciebie",
+  title: "Pytania do ciebie",
   description: "Twoi pracownicy przerwali pracę, żeby o coś zapytać. Ruszą dalej, gdy tylko odpowiesz.",
   asks: "{name} pyta",
   waitingSince: "Czeka od: {when}",
@@ -16,8 +16,8 @@ export default {
   notResumed: "{name} przeczyta ją później: {reason}",
   sendFailed: "Nie udało się wysłać odpowiedzi",
   loadFailed: "Nie udało się wczytać pytań",
-  empty: "Brak pytań do Ciebie",
-  emptyBody: "Gdy pracownik będzie potrzebować Twojej decyzji, pytanie pojawi się tutaj.",
-  needTitle: "{name} ma do Ciebie pytanie",
+  empty: "Brak pytań do ciebie",
+  emptyBody: "Gdy pracownik będzie potrzebować twojej decyzji, pytanie pojawi się tutaj.",
+  needTitle: "{name} ma do ciebie pytanie",
   answer: "Odpowiedz",
 };

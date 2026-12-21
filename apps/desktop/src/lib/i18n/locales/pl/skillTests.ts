@@ -10,7 +10,7 @@ export default {
   testersFailed: "Nie udało się sprawdzić, kto może to wypróbować",
   nobody: "Żaden pracownik nie ma jeszcze tej umiejętności. Najpierw ją komuś daj.",
   who: "Kto próbuje",
-  cost: "Każda próba to zwykłe zadanie dla tego pracownika. Może kosztować, a Twoje limity wydatków i zgody obowiązują.",
+  cost: "Każda próba to zwykłe zadanie dla tego pracownika. Może kosztować, a twoje limity wydatków i zgody obowiązują.",
   try: "Wypróbuj",
   tryLabel: "Wypróbuj test {name}",
   started: "{name} już nad tym pracuje",

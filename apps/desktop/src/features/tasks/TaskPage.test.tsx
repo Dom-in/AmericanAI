@@ -9,16 +9,16 @@ import { TaskPage } from "./TaskPage";
 
 const REASON = "the disk is full";
 
-function show(status: TaskStatus, assignee: string | null = "e1", stoppedBy: RunReason | null = null) {
+function show(status: TaskStatus, assignee: string | null = "e1", stoppedBy: RunReason | null = null, reason: string | null = null) {
   const at = "2026-12-21T10:00:00Z";
   const failed = status === "failed";
   const view = {
     detail: {
       task: {
         id: "t1", company: "c1", project: null, parent: null, department: null, assignee, title: "Write a page", description: "",
-        priority: "normal", status, status_reason: failed || stoppedBy ? { kind: "failed", message: REASON } : null,
+        priority: "normal", status, status_reason: failed || stoppedBy ? { kind: "failed", message: REASON } : reason ? { kind: "reviewing", message: reason } : null,
         spec: { kind: null, acceptance_criteria: [], required_skills: [], required_tools: [], required_capabilities: [], estimated_effort: null, budget_usd: null, model_policy: null, attachments: [] },
-        result: failed ? { summary: "", deliverables: [], evidence: [], test_results: null, failure: { category: "other", message: REASON }, completion_report: null } : null,
+        result: status === "reviewing" ? { summary: "A page is written.", deliverables: [], evidence: [], test_results: null, failure: null, completion_report: null } : failed ? { summary: "", deliverables: [], evidence: [], test_results: null, failure: { category: "other", message: REASON }, completion_report: null } : null,
         deadline: null, created_at: at, updated_at: at, completed_at: null, milestone: null, category: "other", phase: null,
         responsible_manager: null, progress_note: null, started_at: at, status_changed_at: at, rank: 0,
       },
@@ -71,5 +71,14 @@ describe("the start button of a task", () => {
     const html = show("ready");
     expect(html).toContain("Start work");
     expect(html).not.toContain("Retry");
+  });
+
+  it("says once that the work waits for the owner's check", () => {
+    const html = show("reviewing", "e1", null, "claude-code finished; its changes await review");
+    expect(html).toContain("Done. The result is waiting for your check.");
+    expect(html).not.toContain("The work is finished and waits for your check.");
+    // A reason that says more than the status mark still shows.
+    const device = show("reviewing", "e1", null, 'Done on paired device "Laptop"; awaiting review. The result has not been verified.');
+    expect(device).toContain("Laptop");
   });
 });

@@ -22,7 +22,7 @@ export default {
   toolsNeedAccount: "Najpierw połącz GitHub.",
   toolsConnectDesc: "Wybierz, kto może dostać narzędzia. Po tym kroku nikt jeszcze ich nie ma.",
   toolsAccount: "Konto GitHub",
-  toolsReach: "Połączone konto sięga do wszystkich repozytoriów, do których jego token dostał dostęp, także tych z innych Twoich firm. Dlatego aplikacja pozwala tym narzędziom działać tylko w repozytoriach połączonych z firmą danego pracownika. Narzędzia, które nie dotyczą jednego repozytorium, na przykład wyszukiwanie, są blokowane.",
+  toolsReach: "Połączone konto sięga do wszystkich repozytoriów, do których jego token dostał dostęp, także tych z innych twoich firm. Dlatego aplikacja pozwala tym narzędziom działać tylko w repozytoriach połączonych z firmą danego pracownika. Narzędzia, które nie dotyczą jednego repozytorium, na przykład wyszukiwanie, są blokowane.",
   toolsOwnReach: "Z osobnym kluczem pracownicy sięgają do wszystkiego, co ten klucz otwiera, w każdej firmie. Aplikacja tego nie ogranicza. Utwórz klucz tylko do repozytoriów, które mają dostać. Działa z nim także wyszukiwanie.",
   toolsKey: "Z jakiego klucza korzystają narzędzia",
   toolsOwnKey: "Osobny, ograniczony klucz",

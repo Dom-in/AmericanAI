@@ -209,7 +209,7 @@ export default {
   "ask.task": "{name} chce zmienić zadania",
   "ask.message": "{name} chce wysłać wiadomość",
   "ask.memory": "{name} chce coś zapamiętać",
-  "ask.note": "{name} chce pokazać Ci plan lub raport",
+  "ask.note": "{name} chce pokazać ci plan lub raport",
   "ask.connection": "{name} chce użyć: {what}",
-  "ask.other": "{name} chce zrobić coś, co wymaga Twojej zgody",
+  "ask.other": "{name} chce zrobić coś, co wymaga twojej zgody",
 };

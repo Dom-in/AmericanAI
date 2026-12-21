@@ -16,7 +16,7 @@ describe("what the main assistant says by itself", () => {
 
   it("says a report in the chosen language, with the reason inside", async () => {
     await setLocale("pl");
-    expect(report("\u201cStrona\u201d at Acme is waiting: waiting for your answer. It may need you.")).toBe("Zadanie „Strona” w firmie Acme czeka: Czeka na Twoją odpowiedź. Może potrzebować Twojej pomocy.");
+    expect(report("\u201cStrona\u201d at Acme is waiting: waiting for your answer. It may need you.")).toBe("Zadanie „Strona” w firmie Acme czeka: Czeka na twoją odpowiedź. Może potrzebować twojej pomocy.");
     expect(report("Acme's CEO has 1 question before the plan for \u201cSklep\u201d can be finished.")).toContain("Liczba pytań: 1.");
   });
 
@@ -40,7 +40,7 @@ describe("what the main assistant says by itself", () => {
     expect(notice("I couldn't reach a model to read that, so nothing was sent anywhere. (all options exhausted: no models are registered (connect an account and discover its models))")).toBe(
       "Żaden model AI nie mógł tego przeczytać, więc nic nie zostało wysłane. Nie ma jeszcze żadnych modeli AI. Połącz usługę AI i wyszukaj jej modele.",
     );
-    expect(assistantText({ kind: "answer", body: "Nothing is waiting for you." })).toBe("Nic na Ciebie nie czeka.");
+    expect(assistantText({ kind: "answer", body: "Nothing is waiting for you." })).toBe("Nic na ciebie nie czeka.");
   });
 
   it("leaves other messages and unknown text alone", async () => {
@@ -53,7 +53,7 @@ describe("what the main assistant says by itself", () => {
     await setLocale("pl");
     expect(assistantDetail("done by Ada")).toBe("Wykonanie: Ada");
     expect(assistantDetail("Ada is on it, in progress")).toBe("Pracuje nad tym: Ada");
-    expect(assistantDetail("2 questions for you")).toBe("Pytania do Ciebie: 2");
+    expect(assistantDetail("2 questions for you")).toBe("Pytania do ciebie: 2");
     expect(assistantDetail("waiting: Waiting for an available model: the employee's daily money cap cannot be checked: some usage has no known price")).toMatch(/^Czeka na wolny model AI\. Nie da się sprawdzić limitu/);
     expect(assistantDetail("done")).toBe("Gotowe");
     expect(assistantDetail("Someone wrote this")).toBe("Someone wrote this");
@@ -100,7 +100,7 @@ describe("what an employee writes stays the employee's words", () => {
 
   it.each([...LIMITS, ...SENTENCES])("in a report: %s", async (words) => {
     await setLocale("pl");
-    expect(report(`\u201cStrona\u201d at Acme is blocked: ${words}. It may need you.`)).toBe(`Zadanie \u201eStrona\u201d w firmie Acme jest zablokowane: ${words}. Może potrzebować Twojej pomocy.`);
+    expect(report(`\u201cStrona\u201d at Acme is blocked: ${words}. It may need you.`)).toBe(`Zadanie \u201eStrona\u201d w firmie Acme jest zablokowane: ${words}. Może potrzebować twojej pomocy.`);
     expect(report(`\u201cStrona\u201d at Acme failed: ${words}. You can retry it from the task.`)).toMatch(/^Zadanie \u201eStrona\u201d w firmie Acme /);
     expect(report(`\u201cStrona\u201d at Acme failed: ${words}. You can retry it from the task.`)).toContain(words);
     expect(report(`\u201cStrona\u201d at Acme was cancelled (${words}), so I've stopped following it.`)).toContain(words);

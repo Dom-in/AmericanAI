@@ -23,5 +23,5 @@ export default {
   starting: "Rozpoczynanie",
   devBuild: "To wersja deweloperska: aktualizacje można tu sprawdzić i pobrać, ale nie zainstalować.",
   autoCheck: "Sprawdzaj aktualizacje przy uruchamianiu AmericanAI",
-  autoCheckHint: "Tylko szuka nowego podpisanego wydania. Pobieranie i instalacja zawsze czekają na Ciebie.",
+  autoCheckHint: "Tylko szuka nowego podpisanego wydania. Pobieranie i instalacja zawsze czekają na ciebie.",
 };

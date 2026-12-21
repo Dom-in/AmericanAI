@@ -1,5 +1,5 @@
 export default {
-  description: "Kopie Twojej pracy, do których możesz wrócić. Klucze nigdy nie trafiają do kopii.",
+  description: "Kopie twojej pracy, do których możesz wrócić. Klucze nigdy nie trafiają do kopii.",
   state: "Stan kopii zapasowych",
   last: "Ostatnia kopia: {when}",
   none: "Nie masz jeszcze kopii zapasowej",
@@ -10,5 +10,5 @@ export default {
   notChecked: "Niesprawdzona",
   showAll: "Pokaż wszystkie ({count})",
   more: "Więcej: przywracanie z pliku, wcześniejsze próby, gdzie są kopie",
-  createDesc: "Zapisuje kopię Twoich danych w folderze kopii i sprawdza, czy da się ją odczytać.",
+  createDesc: "Zapisuje kopię twoich danych w folderze kopii i sprawdza, czy da się ją odczytać.",
 };

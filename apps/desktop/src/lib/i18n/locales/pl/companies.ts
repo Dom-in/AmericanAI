@@ -67,7 +67,7 @@ export default {
   wizardTitle: "Nowa firma",
   wizardDescription: "Wybierz szefa spośród połączonych agentów, wskaż, kto go zastąpi, gdy nie będzie mógł pracować, i zdecyduj, jak szef zatrudnia ludzi.",
   chainPanelTitle: "Modele i modele zapasowe",
-  bossProposalsTitle: "Ustawienia modeli czekające na Ciebie",
+  bossProposalsTitle: "Ustawienia modeli czekające na ciebie",
   bossProposalBody: "{boss} proponuje modele dla {hire}: {reason}",
   bossProposalApprove: "Zatwierdź",
   bossProposalDecline: "Odrzuć",

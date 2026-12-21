@@ -46,7 +46,7 @@ export default {
   grantsLoadFailed: "Nie udało się wczytać uprawnień",
   noGrants: "Brak serwerów MCP i umiejętności do przyznania",
   agentApps: "Aplikacje AI na tym komputerze",
-  agentAppsHint: "Praca przez aplikację taką jak Claude Code, na Twoim koncie",
+  agentAppsHint: "Praca przez aplikację taką jak Claude Code, na twoim koncie",
   skillBadge: "Umiejętność",
   switchFor: "{label} dla {name}",
   mcpTitle: "Serwery MCP",

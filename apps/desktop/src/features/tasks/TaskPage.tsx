@@ -42,7 +42,7 @@ import { TaskPlanPanel } from "@/features/plan-first/TaskPlanPanel";
 import { TaskTests } from "@/features/testing/TaskTests";
 import { t as tt, tr } from "@/lib/i18n";
 import { BackendReason } from "@/components/BackendReason";
-import { taskTitle, taskWaits } from "@/lib/backendText";
+import { backendText, taskTitle, taskWaits } from "@/lib/backendText";
 import { shownBody } from "@/features/chat/people";
 import { HandOverPanel, useHandOver } from "@/features/bridge/HandOverPanel";
 import { SaveAsButton } from "@/features/save-as/SaveAs";
@@ -150,6 +150,8 @@ function TaskBody({ view }: { view: TaskView }) {
 
   // Handed in: the result comes first, then what the owner has to do, then the details.
   const done = !view.executing && Boolean(task.result && (task.result.summary || task.result.failure));
+  // "Waiting for your check" already stands in the status mark; a reason that only says it again is left out.
+  const saysCheckAgain = toCheck && done && backendText(task.status_reason?.message).key === "wait.outsideWork";
 
   const facts = (
     <div className="panel-body">
@@ -275,7 +277,7 @@ function TaskBody({ view }: { view: TaskView }) {
             {task.category !== "other" && <Badge>{tr(`tasks.category.${task.category}`, humanize(task.category))}</Badge>}
             {view.executing && <Spinner label={activeRun ? tt("tasks.isWorkingOnIt", { name: activeRun.employee_name }) : tt("tasks.starting")} />}
             {/* While a request waits, its card below says it in plain words; why it failed stands in the result above. */}
-            {task.status_reason && pendingApprovals.length === 0 && !place?.choose && !place?.trust && !held && !stopped && !(failed && done) && <span className="muted selectable"><BackendReason text={task.status_reason.message} waits={taskWaits(task.status)} /></span>}
+            {task.status_reason && !saysCheckAgain && pendingApprovals.length === 0 && !place?.choose && !place?.trust && !held && !stopped && !(failed && done) && <span className="muted selectable"><BackendReason text={task.status_reason.message} waits={taskWaits(task.status)} /></span>}
           </div>
           <div className="task-head-actions">
             {toCheck && (

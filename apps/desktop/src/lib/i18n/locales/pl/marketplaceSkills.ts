@@ -42,7 +42,7 @@ export default {
   addedLabel: "{name} jest dodana",
   inReview: "Do przeglądu",
   added: "{name} jest włączona dla wszystkich",
-  fetchedForReview: "Pobrano {name}; czeka na Twój przegląd",
+  fetchedForReview: "Pobrano {name}; czeka na twój przegląd",
   notAdded: "Nie udało się dodać {name}",
   reviewNotOpened: "Nie udało się otworzyć przeglądu",
   remove: "Wyłącz",

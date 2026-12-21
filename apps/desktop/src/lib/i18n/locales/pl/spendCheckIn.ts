@@ -1,5 +1,5 @@
 export default {
-  waitingTitle: "Czeka na Twoją odpowiedź",
+  waitingTitle: "Czeka na twoją odpowiedź",
   question: "To zadanie kosztowało już {spent}. Kontynuować?",
   pausedAt: "To zadanie pozostaje wstrzymane. Dotychczasowy koszt: {spent}",
   why: "Chcesz wiedzieć, gdy zadanie przekroczy {amount}.",

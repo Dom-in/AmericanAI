@@ -57,7 +57,7 @@ export default {
   toolsCheckNow: "Sprawdź teraz",
   toolsCheckAgain: "Sprawdź ponownie",
   toolsCostUsd: "To jednorazowo pyta AI i kosztuje najwyżej {amount}.",
-  toolsCostPlan: "To zużywa jedno zapytanie z Twojego planu. Nie pobiera się pieniędzy.",
+  toolsCostPlan: "To zużywa jedno zapytanie z twojego planu. Nie pobiera się pieniędzy.",
   toolsCostFree: "To jednorazowo pyta AI. Nic nie kosztuje.",
   toolsCostUnknown: "To jednorazowo pyta AI. Usługa AI nie podaje ceny, więc koszt jest nieznany; krótkie zapytanie zwykle kosztuje bardzo mało.",
   toolsTested: "Używanie narzędzi: sprawdzono {date}",

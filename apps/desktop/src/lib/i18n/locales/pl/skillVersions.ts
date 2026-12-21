@@ -1,7 +1,7 @@
 export default {
   open: "Wcześniejsze wersje",
   title: "Wersje: {name}",
-  lede: "Każda zatwierdzona przez Ciebie wersja pamięta, na co jej pozwolono. Powrót przywraca jedno i drugie.",
+  lede: "Każda zatwierdzona przez ciebie wersja pamięta, na co jej pozwolono. Powrót przywraca jedno i drugie.",
   loadFailed: "Nie udało się wczytać wersji",
   inUse: "Używana",
   approvedOn: "Zatwierdzona {date}",
