@@ -476,6 +476,7 @@
     "allow-voice-message-play",
     "allow-voice-hands-free-start",
     "allow-voice-hands-free-next",
+    "allow-voice-message-remove",
     "allow-helper-apps-list",
     "allow-helper-apps-check",
     "allow-helper-app-job",

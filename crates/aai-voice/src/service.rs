@@ -174,6 +174,8 @@ struct Inner {
     next: AtomicU64,
     listening: Mutex<Option<Listening>>,
     hands_free: Mutex<Option<HandsFree>>,
+    /// Ended, but the owner can still take back what they said.
+    writing: Mutex<Vec<(ListenId, CancellationToken)>>,
     opening: tokio::sync::Mutex<()>,
     job: Mutex<Option<Job>>,
     problems: Mutex<HashMap<PackId, PackProblem>>,
@@ -182,6 +184,26 @@ struct Inner {
     /// Cancelled and replaced by every stop.
     halt: Mutex<CancellationToken>,
     events: broadcast::Sender<VoiceEvent>,
+}
+
+/// Something said that is being written down and kept.
+pub struct Writing {
+    service: VoiceService,
+    id: ListenId,
+    cancel: CancellationToken,
+}
+
+impl Writing {
+    /// The owner took it back, or everything was stopped: nothing may stay.
+    pub fn is_cancelled(&self) -> bool {
+        self.cancel.is_cancelled()
+    }
+}
+
+impl Drop for Writing {
+    fn drop(&mut self) {
+        lock(&self.service.0.writing).retain(|(id, _)| *id != self.id);
+    }
 }
 
 /// What the service is made of. Tests bring their own parts.
@@ -244,6 +266,7 @@ impl VoiceService {
             headphones: AtomicBool::new(false),
             listening: Mutex::default(),
             hands_free: Mutex::default(),
+            writing: Mutex::default(),
             opening: tokio::sync::Mutex::default(),
             job: Mutex::default(),
             problems: Mutex::default(),
@@ -455,26 +478,40 @@ impl VoiceService {
             cancel,
             recording,
         });
+        // Something may have begun to be read out while the microphone was opening.
+        self.0.speaker.stop(None);
         Ok(id)
     }
 
     /// The owner let go: close the microphone and write down what was said.
     pub async fn finish(&self, id: ListenId) -> Result<Listened, VoiceProblem> {
-        Ok(self.finish_with_sound(id).await?.0)
+        let (listened, _, _writing) = self.finish_with_sound(id).await?;
+        Ok(listened)
     }
 
-    /// The same, and the sound at [`RATE`], for a voice message.
+    /// The same, and the sound at [`RATE`], for a voice message. It can be taken
+    /// back with [`Self::cancel`] until the [`Writing`] is dropped.
     pub async fn finish_with_sound(
         &self,
         id: ListenId,
-    ) -> Result<(Listened, Vec<f32>), VoiceProblem> {
+    ) -> Result<(Listened, Vec<f32>, Writing), VoiceProblem> {
         let halt = lock(&self.0.halt).clone();
-        let mut current = {
+        let (mut current, writing) = {
             let mut listening = lock(&self.0.listening);
             if listening.as_ref().is_none_or(|l| l.id != id) {
                 return Err(VoiceProblem::NotListening);
             }
-            listening.take().ok_or(VoiceProblem::NotListening)?
+            let current = listening.take().ok_or(VoiceProblem::NotListening)?;
+            // Still under the lock, so a cancel finds it in one place or the other.
+            let cancel = current.cancel.clone();
+            lock(&self.0.writing).push((id, cancel.clone()));
+            let service = self.clone();
+            let writing = Writing {
+                service,
+                id,
+                cancel,
+            };
+            (current, writing)
         };
         if let Some(let_go) = current.let_go.take() {
             let _ = let_go.send(());
@@ -491,11 +528,15 @@ impl VoiceService {
             return Err(VoiceProblem::MicrophoneLost);
         }
         let text = self.transcribe(recording.sound.clone(), &halt).await?;
+        if writing.is_cancelled() {
+            return Err(VoiceProblem::Stopped);
+        }
         let heard = text.map_or(Heard::Nothing, |text| Heard::Text { text });
-        Ok((Listened { heard, seconds }, recording.sound))
+        Ok((Listened { heard, seconds }, recording.sound, writing))
     }
 
-    /// Close the microphone and forget the sound. `None`: whatever is open.
+    /// Close the microphone and forget the sound, also when it is already being
+    /// written down. `None`: whatever there is.
     pub fn cancel(&self, id: Option<ListenId>) {
         {
             let mut hands_free = lock(&self.0.hands_free);
@@ -515,6 +556,11 @@ impl VoiceService {
         {
             l.cancel.cancel();
         }
+        for (writing, cancel) in &*lock(&self.0.writing) {
+            if id.is_none_or(|id| *writing == id) {
+                cancel.cancel();
+            }
+        }
     }
 
     // ---- speaking -------------------------------------------------------------------------
@@ -526,7 +572,9 @@ impl VoiceService {
 
     /// Begin to read something out; whatever was being said ends. Never while listening.
     pub fn speak(&self, with: SpeakWith) -> Result<SpeakId, VoiceProblem> {
-        if lock(&self.0.listening).is_some() {
+        // Held until it is known to the speaker, so that `listen` can end it.
+        let listening = lock(&self.0.listening);
+        if listening.is_some() {
             return Err(VoiceProblem::AlreadyListening);
         }
         Ok(self.0.speaker.start(with))
@@ -545,7 +593,8 @@ impl VoiceService {
     /// Play a recording. It is followed and stopped like something read out.
     /// Not hands-free, where the microphone would take it for the owner.
     pub fn play(&self, sound: Sound) -> Result<SpeakId, VoiceProblem> {
-        if lock(&self.0.listening).is_some() || lock(&self.0.hands_free).is_some() {
+        let listening = lock(&self.0.listening);
+        if listening.is_some() || lock(&self.0.hands_free).is_some() {
             return Err(VoiceProblem::AlreadyListening);
         }
         Ok(self.0.speaker.play(sound))

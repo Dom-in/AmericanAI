@@ -187,6 +187,32 @@ impl AttachmentStore {
             == 1)
     }
 
+    /// The recording on a message to an employee, if it has one.
+    pub(crate) async fn voice_of_message(
+        &self,
+        message: MessageId,
+    ) -> CoreResult<Vec<AttachmentId>> {
+        let found: Vec<(String,)> = sqlx::query_as(
+            "SELECT id FROM attachments
+             WHERE target_kind = 'employee_message' AND target_id = ? AND kind = 'voice'",
+        )
+        .bind(message.to_string())
+        .fetch_all(&self.pool)
+        .await
+        .map_err(StorageError::from)?;
+        Ok(found.iter().filter_map(|(id,)| id.parse().ok()).collect())
+    }
+
+    /// Delete a recording, sent or not.
+    pub(super) async fn remove_voice(&self, id: AttachmentId) -> CoreResult<()> {
+        sqlx::query("DELETE FROM attachments WHERE id = ? AND kind = 'voice'")
+            .bind(id.to_string())
+            .execute(&self.pool)
+            .await
+            .map_err(StorageError::from)?;
+        self.delete_files([id]).await
+    }
+
     /// Remove a file that was not sent yet. `false` when there is none.
     pub(super) async fn remove_staged(&self, id: AttachmentId, by: UserId) -> CoreResult<bool> {
         let gone = sqlx::query(

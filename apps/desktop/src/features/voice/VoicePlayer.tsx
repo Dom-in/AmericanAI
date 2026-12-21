@@ -1,12 +1,17 @@
 /** Listening to a recorded voice message, before it is sent and in the conversation. */
 import { AlertTriangle, Pause, Play, Trash2 } from "lucide-react";
-import { useEffect, useReducer, useSyncExternalStore } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useReducer, useState, useSyncExternalStore } from "react";
+import { ConfirmDialog } from "@/components/Dialog";
+import { failText } from "@/components/LoadProblem";
 import { IconButton } from "@/components/ui";
 import type { Attachment } from "@/lib/api-attachments";
 import { voiceApi } from "@/lib/api-voice";
 import { useT } from "@/lib/i18n";
+import { toast } from "@/lib/toast";
 import { onVoiceEvent } from "./data";
 import { Player, lengthMs } from "./player";
+import { recordingsChanged } from "./recordings";
 import { clock } from "./talk";
 import "./voice.css";
 
@@ -68,13 +73,40 @@ export function RecordingDraft({ recording, onRemove }: { recording: Attachment;
   );
 }
 
-/** On a message: the recording, and that its text is what went out. */
+/** On a message: the recording, that its text is what went out, and deleting only the sound. */
 export function SentRecording({ recording }: { recording: Attachment }) {
   const t = useT();
+  const client = useQueryClient();
+  const [asking, setAsking] = useState(false);
+  const remove = useMutation({
+    mutationFn: () => voiceApi.removeRecording(recording.id),
+    onError: (e) => toast("error", t("voice.recordingNotRemoved"), failText(e)),
+    onSettled: () => {
+      setAsking(false);
+      return recordingsChanged(client);
+    },
+  });
   return (
     <div className="voice-sent">
-      <VoicePlayer recording={recording} />
+      <div className="voice-sent-row">
+        <VoicePlayer recording={recording} />
+        <IconButton icon={Trash2} size={14} label={t("voice.removeRecording")} onClick={() => setAsking(true)} />
+      </div>
       <p>{t("voice.sentRecording")}</p>
+      <ConfirmDialog
+        open={asking}
+        onClose={() => setAsking(false)}
+        onConfirm={() => {
+          if (player.get().id === recording.id) player.pause();
+          remove.mutate();
+        }}
+        title={t("voice.removeRecordingTitle")}
+        confirmLabel={t("common.delete")}
+        danger
+        busy={remove.isPending}
+      >
+        <p>{t("voice.removeRecordingText")}</p>
+      </ConfirmDialog>
     </div>
   );
 }

@@ -208,6 +208,13 @@
 .voice-sent {
   margin-bottom: var(--s1h);
 }
+.voice-sent-row {
+  display: flex;
+  align-items: center;
+}
+.voice-sent-row > .voice-player {
+  flex: 1;
+}
 .voice-sent .voice-player > input {
   accent-color: currentcolor;
 }

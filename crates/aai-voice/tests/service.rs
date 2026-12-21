@@ -44,6 +44,8 @@ struct Room {
     sound: Mutex<Option<tokio::sync::mpsc::UnboundedSender<Vec<f32>>>>,
     open: Arc<AtomicBool>,
     opened: AtomicUsize,
+    /// How long the device takes to open.
+    slow: Mutex<Duration>,
 }
 struct Closes(Arc<AtomicBool>);
 impl Drop for Closes {
@@ -53,6 +55,7 @@ impl Drop for Closes {
 }
 impl Microphone for Room {
     fn open(&self) -> Result<OpenMicrophone, VoiceProblem> {
+        std::thread::sleep(*self.slow.lock().unwrap());
         let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
         *self.sound.lock().unwrap() = Some(tx);
         self.open.store(true, SeqCst);
@@ -463,6 +466,25 @@ async fn stopping_and_pressing_to_talk_are_silence_at_once() {
     .await
     .unwrap();
     assert_eq!(desk.reader.opened.load(SeqCst), 2);
+}
+
+#[tokio::test]
+async fn an_answer_that_begins_while_the_microphone_opens_is_not_heard_by_it() {
+    let desk = desk(false).ready();
+    *desk.room.slow.lock().unwrap() = Duration::from_millis(300);
+    let (listening, spoken) = tokio::join!(desk.voice.listen(), async {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        let id = desk.voice.speak(with("natural:F1")).unwrap();
+        desk.voice.speak_more(id, "Pierwsze zdanie.");
+        id
+    });
+    listening.unwrap();
+    assert!(!desk.voice.speak_more(spoken, "Drugie zdanie."));
+    assert_eq!(desk.voice.status().speaking, None);
+    assert_eq!(
+        desk.voice.speak(with("natural:F1")),
+        Err(VoiceProblem::AlreadyListening)
+    );
 }
 
 #[tokio::test]

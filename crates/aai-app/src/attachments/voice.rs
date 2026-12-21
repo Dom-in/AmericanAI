@@ -37,7 +37,7 @@ impl AppCore {
         id: ListenId,
     ) -> CoreResult<Result<RecordedVoice, VoiceProblem>> {
         let by = person(actor)?;
-        let (listened, sound) = match self.voice.finish_with_sound(id).await {
+        let (listened, sound, writing) = match self.voice.finish_with_sound(id).await {
             Ok(done) => done,
             Err(problem) => return Ok(Err(problem)),
         };
@@ -57,6 +57,10 @@ impl AppCore {
                 created_at: aai_core::now(),
             };
             recorded.refusal = self.attachments.add(&attachment, &wav, by).await?;
+            if writing.is_cancelled() {
+                self.attachments.remove_staged(attachment.id, by).await?;
+                return Ok(Err(VoiceProblem::Stopped));
+            }
             if recorded.refusal.is_none() {
                 recorded.recording = Some(attachment);
             }
@@ -116,13 +120,9 @@ impl AppCore {
             .collect())
     }
 
-    /// Play a recording on the loudspeaker, from `from_ms` on.
-    pub async fn voice_message_play(
-        &self,
-        actor: &Actor,
-        id: AttachmentId,
-        from_ms: u64,
-    ) -> CoreResult<Result<SpeakId, VoiceProblem>> {
+    /// A recording this person may listen to and delete: of a message they can read, or
+    /// their own that is not sent yet.
+    async fn voice_message_of(&self, actor: &Actor, id: AttachmentId) -> CoreResult<()> {
         let by = person(actor)?;
         let stored = self.attachments.get(id).await?;
         let missing = || CoreError::not_found("recording", id);
@@ -130,14 +130,31 @@ impl AppCore {
             return Err(missing());
         }
         match stored.target {
-            None if stored.added_by != by.to_string() => return Err(missing()),
-            // Only who can read the message.
+            None if stored.added_by != by.to_string() => Err(missing()),
             Some(AttachmentTarget::EmployeeMessage(message)) => {
                 let me = crate::team_chat::speaker(actor)?;
                 self.comms.get_message(message, me).await?;
+                Ok(())
             }
-            None | Some(AttachmentTarget::ConversationMessage(_)) => {}
+            None | Some(AttachmentTarget::ConversationMessage(_)) => Ok(()),
         }
+    }
+
+    /// Delete only the recording. Its message stays, with its words.
+    pub async fn voice_message_remove(&self, actor: &Actor, id: AttachmentId) -> CoreResult<()> {
+        self.voice_message_of(actor, id).await?;
+        self.attachments.remove_voice(id).await
+    }
+
+    /// Play a recording on the loudspeaker, from `from_ms` on.
+    pub async fn voice_message_play(
+        &self,
+        actor: &Actor,
+        id: AttachmentId,
+        from_ms: u64,
+    ) -> CoreResult<Result<SpeakId, VoiceProblem>> {
+        self.voice_message_of(actor, id).await?;
+        let missing = || CoreError::not_found("recording", id);
         if self.is_stopped() {
             return Ok(Err(VoiceProblem::Stopped));
         }

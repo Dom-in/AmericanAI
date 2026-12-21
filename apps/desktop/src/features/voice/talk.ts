@@ -32,6 +32,7 @@ export interface TalkBackend {
   finish: (id: ListenId) => Promise<VoiceAnswer<Listened>>;
   finishMessage: (id: ListenId) => Promise<VoiceAnswer<RecordedVoice>>;
   cancel: (id: ListenId | null) => Promise<void>;
+  removeRecording: (id: string) => Promise<void>;
 }
 
 /** What to do with the words. `send` is false when the owner did not end the recording themselves. */
@@ -180,7 +181,13 @@ export class Talk {
       if (turn === this.turn) this.end("failed");
       return;
     }
-    if (turn !== this.turn) return;
+    if (turn !== this.turn) {
+      // Taken back while it was being written down: the sound does not stay either.
+      if (answer.outcome === "done" && "recording" in answer.value && answer.value.recording) {
+        this.backend.removeRecording(answer.value.recording.id).catch((e: unknown) => console.warn("a recording was not deleted yet", e));
+      }
+      return;
+    }
     if (answer.outcome === "refused") return this.end(answer.problem);
     if (answer.value.heard.result === "nothing") return this.end(problem ?? "nothing_heard");
     const { text } = answer.value.heard;
