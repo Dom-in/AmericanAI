@@ -197,7 +197,7 @@ impl AppCore {
             match self.chat_store().take_back_note(id, note).await {
                 Ok(true) => return Ok(true),
                 Ok(false) => return self.chat_unedit(q, me).await,
-                Err(e) => last = e.into(),
+                Err(e) => last = e,
             }
         }
         tracing::error!(error = %last, "a queued note could neither be changed nor taken back");
