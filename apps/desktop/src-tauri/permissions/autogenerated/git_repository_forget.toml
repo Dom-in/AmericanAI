@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-git-repository-forget"
+description = "Enables the git_repository_forget command without any pre-configured scope."
+commands.allow = ["git_repository_forget"]
+
+[[permission]]
+identifier = "deny-git-repository-forget"
+description = "Denies the git_repository_forget command without any pre-configured scope."
+commands.deny = ["git_repository_forget"]

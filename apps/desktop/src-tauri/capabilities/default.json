@@ -414,6 +414,8 @@
     "allow-pull-request-guide",
     "allow-git-repository-assign",
     "allow-git-repository-download",
+    "allow-git-repository-forget",
+    "allow-git-repository-pick-folder",
     "allow-task-work-place",
     "allow-task-work-place-choose",
     "allow-task-folder-open",

@@ -73,13 +73,22 @@ lists what stops. Folders on your computer stay.
 4. If you have several companies, choose which one works on it. Only that
    company's employees see and change the repository. If only one of its
    projects uses the repository, choose the project too.
-5. Choose the folder on your computer where the copy will live.
+5. Choose the place on your computer where the copy will live. The app shows the
+   full folder it will make there; nothing is filled in for you.
 6. Choose what happens when an employee finishes (see
    [Pull requests](#pull-requests-how-finished-work-comes-back)).
 
 Then, in the list, tick **Employees may work here**. Employees only push to
 repositories you tick. Untick it and "Keep up to date" turns off with it. The
 short line under the tick says what happens with finished work.
+
+### Remove a repository from the app
+
+Open its **Settings** and press **Remove from the app**. Nothing is deleted on
+your computer or on GitHub: the folder, the branches and the pull requests stay.
+The app forgets its own settings and records of the repository. Finish or cancel
+the tasks that are not finished in it first; the app lists them. To connect it
+again later, choose an empty folder.
 
 ## Who may work on the code
 
@@ -132,6 +141,9 @@ For employees who work through an outside agent such as Claude Code:
   as one commit on the task's own branch, runs the checks from the **Checks**
   tab, and then prepares or opens the pull request.
 - If a check fails, the pull request is only prepared, whatever you chose.
+- If anything the agent asked for was not allowed during that run, the checks
+  are skipped, because the agent could have put it into a test. The pull request
+  and the task say so.
 - A run that failed, was stopped or changed nothing publishes nothing.
 - More work on the same task updates the same pull request. If you closed that
   one on GitHub, nothing is opened again until you press the button.

@@ -230,21 +230,22 @@ impl ExternalAgentRunner {
         if let Some(id) = consume {
             self.store.consume(&id).await?;
         }
-        let (out, mut warnings) = if spec.output_format == OutputFormat::AgentClientProtocol {
-            acp::run(acp::AcpRun {
-                plan: &plan,
-                prompt: &req.prompt,
-                secret: key.as_deref(),
-                broker: req.permissions.clone(),
-                cancel: &req.cancel,
-            })
-            .await?
-        } else {
-            let out = launch_watched(&plan, &req.cancel, limit_watch(spec)).await?;
-            (out, Vec::new())
-        };
+        let (out, mut warnings, declined) =
+            if spec.output_format == OutputFormat::AgentClientProtocol {
+                acp::run(acp::AcpRun {
+                    plan: &plan,
+                    prompt: &req.prompt,
+                    secret: key.as_deref(),
+                    broker: req.permissions.clone(),
+                    cancel: &req.cancel,
+                })
+                .await?
+            } else {
+                let out = launch_watched(&plan, &req.cancel, limit_watch(spec)).await?;
+                (out, Vec::new(), 0)
+            };
         warnings.extend(effort_note);
-        let report = build_report(
+        let mut report = build_report(
             spec,
             &req.worktree,
             out,
@@ -253,6 +254,7 @@ impl ExternalAgentRunner {
             key.as_deref(),
         )
         .await?;
+        report.declined = declined;
         Ok(RunOutcome::Finished(Box::new(report)))
     }
 

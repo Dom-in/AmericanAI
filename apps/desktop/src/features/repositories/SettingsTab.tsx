@@ -9,6 +9,7 @@ import { FinishChoicePanel } from "./FinishChoice";
 import { DEFAULT_BRANCH_PATTERN, INTERVAL_OPTIONS, SAMPLE_VARS, MAX_CI_FIX_ATTEMPTS, MIN_CI_FIX_ATTEMPTS, diffSettings, formatInterval, isEmptyPatch, patternPreview, validateFixAttempts, validateInterval, validateMode, validateUpstreamRemote } from "./logic";
 import type { CiWatchSettings, FinishChoice, RemoteMode, RepoSyncSettings, RepoSyncView, RepositoriesApi, UpdateStrategy } from "./types";
 import { PrCommentsPanel } from "../pr-comments/PrCommentsPanel";
+import { ForgetRepository } from "./ForgetRepository";
 import { RepoCompany } from "./RepoCompany";
 import { WorkBranchPicker } from "./WorkBranchPicker";
 import { useT } from "@/lib/i18n";
@@ -23,6 +24,8 @@ export interface SettingsTabProps {
   onChoice?: ((choice: FinishChoice) => void) | undefined;
   /** The repository's company or project changed: read the list again. */
   onCompany: () => void;
+  /** The repository was removed from the app. */
+  onForgotten?: (() => void) | undefined;
 }
 
 interface Draft {
@@ -41,7 +44,7 @@ const draftOf = (s: RepoSyncSettings): Draft => ({
   interval_seconds: s.interval_seconds,
 });
 
-export function SettingsTab({ api, view, employees, onChanged, choice, onChoice, onCompany }: SettingsTabProps) {
+export function SettingsTab({ api, view, employees, onChanged, choice, onChoice, onCompany, onForgotten }: SettingsTabProps) {
   const t = useT();
   const [draft, setDraft] = useState<Draft>(() => draftOf(view.settings));
   const [busy, setBusy] = useState(false);
@@ -190,6 +193,7 @@ export function SettingsTab({ api, view, employees, onChanged, choice, onChoice,
 
       {view.settings.selected_for_agents && <CiWatchPanel api={api} view={view} />}
       {view.settings.selected_for_agents && <PrCommentsPanel repositoryId={view.repository_id} employees={employees} />}
+      {onForgotten && <ForgetRepository api={api} view={view} onForgotten={onForgotten} />}
     </div>
   );
 }

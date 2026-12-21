@@ -25,6 +25,8 @@ use std::sync::Arc;
 const CHECK_LIMIT_SECS: u64 = 600;
 /// Said where a Stop came after the agent had finished.
 const STOPPED: &str = "The run was stopped, so the pull request is only prepared.";
+/// Why no check ran after a run with a refused request.
+const REFUSED: &str = "some of the agent's requests were not allowed";
 /// Most of the agent's own words kept in a pull request.
 const MAX_WORDS: usize = 4_000;
 
@@ -182,10 +184,17 @@ async fn settle(
         ));
     }
     // Not all checks ran. The emergency stop may be released again by now.
-    if stopped {
-        return Ok(Some(STOPPED.into()));
+    let mut said = if stopped {
+        STOPPED.to_string()
+    } else {
+        publish(core, f, &proposal).await?
+    };
+    if f.report.refused_a_request() && !checks.is_empty() {
+        said.push_str(&format!(
+            " The project's checks were skipped, because {REFUSED}."
+        ));
     }
-    publish(core, f, &proposal).await.map(Some)
+    Ok(Some(said))
 }
 
 async fn publish(core: &AppCore, f: &Finished<'_>, proposal: &Proposal) -> CoreResult<String> {
@@ -229,7 +238,8 @@ async fn publish(core: &AppCore, f: &Finished<'_>, proposal: &Proposal) -> CoreR
 /// `shell.run` the employees use, under this employee's rules. A command
 /// that needs a person's approval is recorded as skipped, never as passed.
 /// A Stop ends the one that is running and skips the rest; the second value
-/// tells of it.
+/// tells of it. After a run with a refused request none runs: the agent could
+/// have written what was refused into a script that a check starts.
 async fn run_checks(
     core: &AppCore,
     f: &Finished<'_>,
@@ -255,6 +265,7 @@ async fn run_steps(
     stop: &CancellationToken,
 ) -> CoreResult<Vec<RecordedCheck>> {
     let store = &core.project_setup.store;
+    let refused = f.report.refused_a_request();
     let stopped = || stop.is_cancelled() || core.work.stop_asked(f.task.id);
     let build = store.build_settings(f.repo.id).await?.build_env();
     let changed: Vec<String> = work.files.iter().map(|c| c.path.clone()).collect();
@@ -266,9 +277,16 @@ async fn run_steps(
             status: CheckStatus::Skipped,
             exit_code: None,
             duration_ms: None,
-            detail: Some("the work was stopped before it ended".to_string()),
+            detail: Some(
+                if refused {
+                    REFUSED
+                } else {
+                    "the work was stopped before it ended"
+                }
+                .to_string(),
+            ),
         };
-        if !stopped() {
+        if !refused && !stopped() {
             let call = step.shell_run_call(HostOs::current(), &build, Some(CHECK_LIMIT_SECS))?;
             let ctx = f.permissions.for_checks().await?.with_cancel(stop.clone());
             let result = core.tools.invoke(&ctx, "shell.run", call.args).await;

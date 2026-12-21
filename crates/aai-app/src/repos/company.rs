@@ -33,6 +33,13 @@ pub struct RepositoryAssignment {
     pub started: Vec<TaskId>,
 }
 
+/// What came of removing a repository from the app.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct RepositoryForgotten {
+    /// Unfinished work in it. It has to end first, so nothing was changed.
+    pub held_by: Vec<RepositoryHold>,
+}
+
 impl AppCore {
     /// The project must be one of the company's.
     pub(super) async fn check_repository_home(
@@ -70,7 +77,7 @@ impl AppCore {
             // No work starts between the look and the change.
             let _no_starts = self.work.starts.write().await;
             let before = self.git.get_repository(id).await?;
-            let held_by = self.repository_holds(&before, company).await?;
+            let held_by = self.repository_holds(&before, Some(company)).await?;
             if !held_by.is_empty() {
                 return Ok(RepositoryAssignment {
                     repository: before,
@@ -99,27 +106,76 @@ impl AppCore {
         })
     }
 
-    /// Work of companies other than `company` that still uses `repo`: tasks
-    /// being worked on now that may reach it, unfinished tasks with a work
-    /// folder of it, and pull requests that are still open.
+    /// Remove a repository from the app. Its folder, its branches and
+    /// everything on its host stay as they are; only the app's own records of
+    /// it go. Owner only; audited. Refused, naming the work, while a task is
+    /// unfinished in it, and while one of its actions runs. An open pull
+    /// request does not keep it: it lives on the host.
+    pub async fn repository_forget(
+        &self,
+        actor: &Actor,
+        id: RepositoryId,
+    ) -> CoreResult<RepositoryForgotten> {
+        self.require_repo_owner(actor).await?;
+        // No work starts between the look and the change.
+        let _no_starts = self.work.starts.write().await;
+        let repo = self.git.get_repository(id).await?;
+        let held_by = self.repository_holds(&repo, None).await?;
+        if !held_by.is_empty() {
+            return Ok(RepositoryForgotten { held_by });
+        }
+        let running: Option<String> = sqlx::query_scalar(
+            "SELECT name FROM repo_action_runs
+             WHERE repository_id = ? AND status = 'running' ORDER BY started_at LIMIT 1",
+        )
+        .bind(id.to_string())
+        .fetch_optional(self.db.pool())
+        .await
+        .map_err(StorageError::from)?;
+        if let Some(name) = running {
+            return Err(CoreError::Conflict(format!(
+                "\"{name}\" is still running in this repository; stop it first"
+            )));
+        }
+        self.git.disconnect_repository(id).await?;
+        self.record_change(
+            actor,
+            ChangeRecord::new("git.repository.forget", "repository")
+                .id(id)
+                .details(serde_json::json!({
+                    "repository": repo.full_name(),
+                    "company": repo.company_id,
+                    "project": repo.project_id,
+                    "folder_kept": repo.local_path,
+                })),
+        )
+        .await;
+        Ok(RepositoryForgotten { held_by })
+    }
+
+    /// Work that still uses `repo`: tasks being worked on now that may reach
+    /// it, unfinished tasks with a work folder of it and, when it moves to
+    /// the company `to`, pull requests that are still open. Work of `to`
+    /// itself does not count.
     async fn repository_holds(
         &self,
         repo: &ConnectedRepo,
-        company: CompanyId,
+        to: Option<CompanyId>,
     ) -> CoreResult<Vec<RepositoryHold>> {
         let rows = sqlx::query(
             "SELECT t.id, t.title FROM tasks t
-             WHERE t.company_id <> ?1
+             WHERE (?1 IS NULL OR t.company_id <> ?1)
                AND ((t.status NOT IN ('completed', 'cancelled')
                      AND EXISTS (SELECT 1 FROM git_worktrees w
                                  WHERE w.task_id = t.id AND w.repository_id = ?2
                                    AND w.status = 'active'))
-                 OR EXISTS (SELECT 1 FROM git_trace g
-                            WHERE g.task_id = t.id AND g.repository_id = ?2
-                              AND g.pr_state = 'open'))
+                 OR (?1 IS NOT NULL
+                     AND EXISTS (SELECT 1 FROM git_trace g
+                                 WHERE g.task_id = t.id AND g.repository_id = ?2
+                                   AND g.pr_state = 'open')))
              ORDER BY t.created_at, t.id",
         )
-        .bind(company.to_string())
+        .bind(to.map(|c| c.to_string()))
         .bind(repo.id.to_string())
         .fetch_all(self.db.pool())
         .await
@@ -133,7 +189,7 @@ impl AppCore {
             holds.insert(task, r.get::<String, _>("title"));
         }
         for w in self.work_running() {
-            if w.company_id == company || Some(w.company_id) != repo.company_id {
+            if Some(w.company_id) == to || Some(w.company_id) != repo.company_id {
                 continue;
             }
             let project = self.tasks.get_task(w.task_id).await?.project;
