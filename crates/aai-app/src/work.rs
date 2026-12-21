@@ -783,6 +783,12 @@ impl AppCore {
         self.resume_runs(runs).await
     }
 
+    /// Something other than the accounts changed that waiting runs depend on:
+    /// the next check on the timer tries them again.
+    pub(crate) fn retry_waiting_soon(&self) {
+        self.work.lock().waited_under.clear();
+    }
+
     /// Check on a timer whether waiting runs can continue. The interval only
     /// bounds how long after a cooldown ends work picks up again.
     pub fn spawn_resource_watch(&self, every: Duration) {

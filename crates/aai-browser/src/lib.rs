@@ -31,7 +31,7 @@ pub use audit::{AuditKind, AuditOutcome, AuditRecord, AuditRepo};
 pub use cache::{CacheEntry, CacheRepo};
 pub use document::{
     BLOCK_CLOSE, BLOCK_OPEN, CLOSING, ContextOptions, DocumentKind, ModelContext, PREAMBLE, Trust,
-    WebDocument, neutralise, render_untrusted,
+    WebDocument, neutralise, render_untrusted, untrusted_block_content,
 };
 pub use error::{BrowserError, BrowserResult, BudgetKind};
 pub use extract::{Chunk, Heading, Link, StrippedReport, chunk_markdown, estimate_tokens, extract};

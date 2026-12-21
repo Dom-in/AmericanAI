@@ -13,7 +13,7 @@
 pub use crate::cancel::RunCancellation;
 use crate::dispatch::RunPreparer;
 use crate::run_context::{RunContextSource, RunGrantContext};
-use aai_core::id::{CompanyId, RunId};
+use aai_core::id::{CompanyId, EmployeeId, RunId};
 use aai_core::{ApprovalPolicy, CoreError, CoreResult};
 use aai_gateway::ToolSpec;
 use aai_org::OrgService;
@@ -37,6 +37,13 @@ struct Grant {
     policy: ApprovalPolicy,
     /// Attendance and delegation chain, for the grant check.
     context: RunGrantContext,
+}
+
+/// What an employee may do, before anything a single run adds.
+struct Standing {
+    permissions: PermissionSet,
+    workspace: Workspace,
+    policy: ApprovalPolicy,
 }
 
 /// What every employee holds as soon as it has any tool grant at all: it
@@ -295,6 +302,61 @@ impl RegistryTools {
     fn grant(&self, run: RunId) -> Option<Grant> {
         self.grants.read().ok()?.get(&run).cloned()
     }
+
+    /// What an employee may do for a company right now, from current
+    /// organisation data.
+    async fn standing(
+        &self,
+        employee: EmployeeId,
+        company: Option<CompanyId>,
+    ) -> CoreResult<Standing> {
+        let org_tools = self
+            .org
+            .effective_tools(employee)
+            .await
+            .map_err(CoreError::from)?;
+        let policy = self
+            .org
+            .approval_policy_of(employee)
+            .await
+            .map_err(CoreError::from)?;
+        let root = company_workspace(&self.workspaces, company);
+        std::fs::create_dir_all(&root).map_err(|e| {
+            CoreError::Internal(format!("cannot create workspace {}: {e}", root.display()))
+        })?;
+        Ok(Standing {
+            permissions: permissions_for(&org_tools),
+            workspace: Workspace::new(&root).map_err(CoreError::from)?,
+            policy,
+        })
+    }
+
+    /// One call made for an employee by the app itself, outside any run of
+    /// theirs: an automation looking whether something changed. It passes the
+    /// same gatekeeper with the same permissions, company policy and emergency
+    /// stop as the employee's own calls and is audited as theirs under `id`.
+    /// What would wait for a person's approval is refused, because nothing
+    /// would come back to it.
+    pub async fn check_call(
+        &self,
+        id: RunId,
+        employee: EmployeeId,
+        company: CompanyId,
+        tool: &str,
+        arguments: serde_json::Value,
+    ) -> CoreResult<ToolResult> {
+        let standing = self.standing(employee, Some(company)).await?;
+        let mut ctx = ToolContext::new(id, employee, standing.workspace)
+            .with_company(company)
+            .with_permissions(standing.permissions)
+            .with_policy(standing.policy)
+            .with_emergency_stop(self.emergency_stop.clone())
+            .refusing_instead_of_holding();
+        if let Some(g) = &self.grant_check {
+            ctx = ctx.with_grants(g.clone());
+        }
+        Ok(self.registry.invoke(&ctx, tool, arguments).await)
+    }
 }
 
 #[async_trait]
@@ -302,20 +364,7 @@ impl RunPreparer for RegistryTools {
     /// Build the run's grant from current organisation data. Called before
     /// every activation, so a permission removed since the last one is gone.
     async fn prepare(&self, run: &Run) -> CoreResult<()> {
-        let org_tools = self
-            .org
-            .effective_tools(run.employee_id)
-            .await
-            .map_err(CoreError::from)?;
-        let policy = self
-            .org
-            .approval_policy_of(run.employee_id)
-            .await
-            .map_err(CoreError::from)?;
-        let root = company_workspace(&self.workspaces, run.company_id);
-        std::fs::create_dir_all(&root).map_err(|e| {
-            CoreError::Internal(format!("cannot create workspace {}: {e}", root.display()))
-        })?;
+        let standing = self.standing(run.employee_id, run.company_id).await?;
         let context = match &self.run_context {
             None => RunGrantContext::default(),
             Some(source) => source.context(run).await.unwrap_or_else(|e| {
@@ -329,9 +378,9 @@ impl RunPreparer for RegistryTools {
             }),
         };
         let grant = Grant {
-            permissions: permissions_for(&org_tools),
-            workspace: Workspace::new(&root).map_err(CoreError::from)?,
-            policy,
+            permissions: standing.permissions,
+            workspace: standing.workspace,
+            policy: standing.policy,
             context,
         };
         self.grants

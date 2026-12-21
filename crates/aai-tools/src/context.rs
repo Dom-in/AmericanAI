@@ -49,6 +49,9 @@ pub struct ToolContext {
     pub(crate) secrets_allowed: bool,
     /// The state of what it sends that the person decided on.
     pub(crate) allowed_state: Option<String>,
+    /// The call cannot wait for a decision: whatever would be held for a
+    /// person is refused instead, and no approval request is made.
+    pub refuse_instead_of_holding: bool,
 }
 
 impl std::fmt::Debug for ToolContext {
@@ -68,6 +71,7 @@ impl std::fmt::Debug for ToolContext {
             .field("attendance", &self.attendance)
             .field("delegated_by", &self.delegated_by)
             .field("network_scope", &self.network_scope)
+            .field("refuse_instead_of_holding", &self.refuse_instead_of_holding)
             .finish()
     }
 }
@@ -92,6 +96,7 @@ impl ToolContext {
             network_scope: None,
             secrets_allowed: false,
             allowed_state: None,
+            refuse_instead_of_holding: false,
         }
     }
 
@@ -164,6 +169,13 @@ impl ToolContext {
     /// gave one sends that and nothing newer.
     pub fn allowed_state(&self) -> Option<&str> {
         self.allowed_state.as_deref()
+    }
+
+    /// For a call nothing can come back to later, such as an automation's
+    /// check: refuse what a person would have to approve first.
+    pub fn refusing_instead_of_holding(mut self) -> Self {
+        self.refuse_instead_of_holding = true;
+        self
     }
 
     pub fn emergency_stopped(&self) -> bool {

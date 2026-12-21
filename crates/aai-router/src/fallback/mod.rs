@@ -45,6 +45,7 @@ mod reporting;
 mod service;
 mod state_store;
 mod steps;
+mod work_choice;
 
 pub use breaker::{Breaker, BreakerConfig, BreakerPhase, BreakerScope};
 pub use breaker_store::BreakerStore;
@@ -59,6 +60,7 @@ pub use plan::{
 pub use service::{DEFAULT_CHAIN_KEY, FallbackDecision};
 pub use state_store::{FallbackState, StateChange, StateStore};
 pub use steps::{StepAction, StepDefaults, StepRules, after_failure};
+pub use work_choice::{WorkChoice, costs_no_more};
 
 #[cfg(test)]
 pub(crate) mod test_db;

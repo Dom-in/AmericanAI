@@ -530,6 +530,9 @@ github_watches_list
 github_watch_create
 automation_run_options_set
 automation_ask_set
+automation_check_choices
+automation_check_set
+automation_model_set
 # updates to Discord channels
 update_posts_list
 update_post_create

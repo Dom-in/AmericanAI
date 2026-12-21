@@ -328,6 +328,23 @@ pub fn credential_store() -> Arc<dyn SecretStore> {
     STORE.clone()
 }
 
+/// What [`AppCore::assemble_with`] can be given. The default is the real thing.
+pub struct AssembleOptions {
+    /// The clock automations are scheduled by.
+    pub automation_clock: Arc<dyn aai_automation::Clock>,
+    /// How web pages are read, with the protection against private addresses.
+    pub browser: BrowserConfig,
+}
+
+impl Default for AssembleOptions {
+    fn default() -> Self {
+        Self {
+            automation_clock: Arc::new(aai_automation::SystemClock),
+            browser: BrowserConfig::default(),
+        }
+    }
+}
+
 impl AppCore {
     /// Open the application against a data directory, using the OS credential store.
     ///
@@ -403,6 +420,16 @@ impl AppCore {
         db: Db,
         secrets: Arc<dyn SecretStore>,
         workspaces: PathBuf,
+    ) -> CoreResult<Self> {
+        Self::assemble_with(db, secrets, workspaces, AssembleOptions::default()).await
+    }
+
+    /// [`Self::assemble`] with the parts a test has to control.
+    pub async fn assemble_with(
+        db: Db,
+        secrets: Arc<dyn SecretStore>,
+        workspaces: PathBuf,
+        options: AssembleOptions,
     ) -> CoreResult<Self> {
         // Everything below reads and writes credentials through it, so it can
         // recognise them in what employees send out.
@@ -502,7 +529,7 @@ impl AppCore {
         toolkit.browser = Some(BrowserService::new(
             db.clone(),
             bus.clone(),
-            BrowserConfig::default(),
+            options.browser,
         )?);
         // One memory service: the employees' memory tools and the lessons
         // learned from reviews read and write the same store.
@@ -655,7 +682,14 @@ impl AppCore {
         // Every model call of a run is checked against the spending caps first.
         let run_models = aai_workforce::BudgetedModels::new(
             // Each employee's model comes from the router's fallback chain.
-            Arc::new(run_hooks::FallbackModels::new(&db, router.clone())),
+            Arc::new(
+                run_hooks::FallbackModels::new(&db, router.clone())
+                    // An automation's tasks use the model the owner gave it.
+                    .with_automation_models(automations::AutomationModels::new(
+                        db.pool().clone(),
+                        notifications.clone(),
+                    )),
+            ),
             budget.clone(),
             gateway.clone(),
             &db,
@@ -715,7 +749,9 @@ impl AppCore {
         )));
         let staff = OrgStaff::new(org.clone());
         // Runs carry their employee in the model policy (see `run_hooks`).
-        let directory = Arc::new(run_hooks::ContextDirectory::new(Arc::new(staff.clone())));
+        let directory = Arc::new(
+            run_hooks::ContextDirectory::new(Arc::new(staff.clone())).with_tasks(tasks.clone()),
+        );
         // Employees staffed on an external agent CLI work through it instead
         // of the engine (bound to the core once it is built, below).
         let ext_work = Arc::new(ext_agents::ExtWork::default());
@@ -791,6 +827,7 @@ impl AppCore {
             )));
         // Automations do real work through the same services, as the system.
         let automation_starter = automations::LateWorkStarter::default();
+        let automation_checks = automations::LateChecks::default();
         let actions = WorkforceActions::new(
             tasks.clone(),
             org.clone(),
@@ -822,9 +859,12 @@ impl AppCore {
         .config(aai_automation::EngineConfig {
             // Companies' own policies are applied by the executor on top.
             approval_policy: aai_core::ApprovalPolicy::AskForHighRisk,
+            pre_check_timeout: automations::CHECK_TIMEOUT,
             ..Default::default()
         })
         .secrets(automation_secrets)
+        .probe(Arc::new(automation_checks.clone()))
+        .clock(options.automation_clock)
         .build();
         hook_engine.bind(automation.clone());
         let planner = PlannerService::new(db.clone(), bus.clone(), PlannerConfig::default())
@@ -953,6 +993,7 @@ impl AppCore {
             bridge: Arc::default(),
         };
         automation_starter.bind(core.clone());
+        automation_checks.bind(core.clone());
         ext_work.bind(core.clone());
         core.spawn_event_persister();
         core.spawn_mcp_gate_refresh();
