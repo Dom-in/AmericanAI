@@ -22,6 +22,7 @@ use crate::manifest::Permissions;
 use crate::signature::SignatureState;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+use std::sync::LazyLock;
 
 /// What a source's listing says about a package, for the skill card and the
 /// detail page. All of it is the publisher's (or the index's) claim until the
@@ -84,6 +85,37 @@ const MAX_LIST_ITEMS: usize = 20;
 const MAX_ITEM_CHARS: usize = 100;
 const MAX_SUMMARY_CHARS: usize = 200;
 const MAX_NEVER_CHARS: usize = 300;
+
+/// The languages besides English that AmericanAI's own skills have a summary in.
+pub const SUMMARY_LOCALES: [&str; 7] = ["pl", "sv", "de", "es", "fr", "uk", "pt-BR"];
+
+/// Skill name -> locale -> the card's one-line summary in that language, for
+/// the built-in and official skills. Kept beside the skills, not in them, so a
+/// translation never changes a package's content hash. English is the skill's
+/// own description.
+const FIRST_PARTY_SUMMARIES: &str = include_str!("../data/skill-summaries.json");
+
+fn first_party_table() -> &'static BTreeMap<String, BTreeMap<String, String>> {
+    static TABLE: LazyLock<BTreeMap<String, BTreeMap<String, String>>> = LazyLock::new(|| {
+        serde_json::from_str(FIRST_PARTY_SUMMARIES).unwrap_or_else(|e| {
+            tracing::error!(error = %e, "the translated skill summaries cannot be read");
+            BTreeMap::new()
+        })
+    });
+    &TABLE
+}
+
+/// The translated summaries of one of AmericanAI's own skills (empty when it
+/// has none). Only for built-in and official skills: a source's text is never
+/// replaced by ours.
+pub fn first_party_summaries(skill: &str) -> BTreeMap<String, String> {
+    first_party_table().get(skill).cloned().unwrap_or_default()
+}
+
+/// Every skill that has translated summaries, for tests.
+pub fn first_party_summary_skills() -> impl Iterator<Item = &'static str> {
+    first_party_table().keys().map(String::as_str)
+}
 
 /// The marketplace category for a free-text value. Lenient about spelling
 /// ("Data & Analytics", "docs", "dev"); unknown values map to `other`.

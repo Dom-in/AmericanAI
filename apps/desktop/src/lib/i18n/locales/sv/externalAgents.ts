@@ -57,4 +57,5 @@ export default {
   usageNoPercent: "andel inte rapporterad",
   usageResets: "återställs {when}",
   usageSeen: "rapporterat {when}",
+  quotaNotReported: "Inte tillgängligt: appen har ännu inte rapporterat sin användning under en körning. AmericanAI visar bara det appen själv rapporterar och uppskattar aldrig.",
 };

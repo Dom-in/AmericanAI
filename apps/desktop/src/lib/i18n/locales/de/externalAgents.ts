@@ -57,4 +57,5 @@ export default {
   usageNoPercent: "Anteil nicht gemeldet",
   usageResets: "wird {when} zurückgesetzt",
   usageSeen: "gemeldet {when}",
+  quotaNotReported: "Nicht verfügbar: Diese App hat ihre Nutzung während eines Laufs noch nicht gemeldet. AmericanAI zeigt nur, was die App selbst meldet, und schätzt nie.",
 };

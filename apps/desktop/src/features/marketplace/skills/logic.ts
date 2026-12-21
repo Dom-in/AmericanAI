@@ -1,4 +1,5 @@
 /** Pure helpers for the Skills tab: filtering, grouping, labels. Tested in skills.test.ts. */
+import { localSummary } from "../localized";
 import { matchesQuery } from "../registry";
 import type { Provenance } from "../components";
 import type { SkillPermissions } from "@/lib/api-extensions";
@@ -16,7 +17,7 @@ export function isAgentOnly(item: MarketItem): boolean {
 }
 
 export function filterItems(items: readonly MarketItem[], query: string, category: string | null): MarketItem[] {
-  return items.filter((i) => !isAgentOnly(i)).filter((i) => (category === null || i.category === category) && matchesQuery(query, i.name, i.summary, i.description, i.publisher, i.skills.join(" ")));
+  return items.filter((i) => !isAgentOnly(i)).filter((i) => (category === null || i.category === category) && matchesQuery(query, i.name, i.summary, localSummary(i), i.description, i.publisher, i.skills.join(" ")));
 }
 
 /** Featured: only built-ins can be featured (the backend refuses anything else; this repeats it). */

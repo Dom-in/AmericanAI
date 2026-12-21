@@ -17,8 +17,8 @@ use crate::error::SkillResult;
 use crate::fetch::{AvailablePackage, Source};
 use crate::manifest::{FIRST_PARTY_PREFIX, Permissions};
 use crate::market::{
-    OTHER_CATEGORY, category_of, claims_first_party, display_name, skill_network_hosts,
-    skill_never, skill_required_apps, use_when,
+    OTHER_CATEGORY, category_of, claims_first_party, display_name, first_party_summaries,
+    skill_network_hosts, skill_never, skill_required_apps, use_when,
 };
 use crate::model::{PackageDiff, PackageVersion, Scope, SourceId, VersionState};
 use crate::signature::{
@@ -108,6 +108,10 @@ pub struct MarketItem {
     pub name: String,
     /// The one-line "Use when…".
     pub summary: String,
+    /// `summary` in the app's other languages, keyed by locale. Only AmericanAI's
+    /// own skills (built in or official) have them; the screen falls back to `summary`.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub summaries: BTreeMap<String, String>,
     pub description: String,
     pub category: String,
     pub publisher: String,
@@ -208,6 +212,7 @@ impl SkillService {
                 skill: Some(name.clone()),
                 name: display_name(&name, &info.metadata),
                 summary: use_when(&info.description),
+                summaries: first_party_summaries(&name),
                 description: info.description.clone(),
                 category: category_of(info.metadata.get("category").map(String::as_str))
                     .to_string(),
@@ -288,6 +293,7 @@ impl SkillService {
             skill: None,
             name: listing.name.clone(),
             summary: use_when(&listing.description),
+            summaries: BTreeMap::new(),
             description: listing.description.clone(),
             category: if d.category.is_empty() {
                 OTHER_CATEGORY.to_string()

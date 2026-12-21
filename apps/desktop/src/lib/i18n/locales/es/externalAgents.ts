@@ -57,4 +57,5 @@ export default {
   usageNoPercent: "uso no indicado",
   usageResets: "se restablece {when}",
   usageSeen: "informado {when}",
+  quotaNotReported: "No disponible: esta aplicación aún no ha informado de su uso durante una ejecución. AmericanAI solo muestra lo que informa la propia aplicación y nunca hace estimaciones.",
 };

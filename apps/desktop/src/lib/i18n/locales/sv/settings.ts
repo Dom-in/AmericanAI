@@ -70,4 +70,12 @@ export default {
   turnOff: "Stäng av",
   currentPassphrase: "Nuvarande lösenfras",
   sectionsLabel: "Avsnitt i inställningarna",
+  "accentName.orange": "Orange",
+  "accentName.clay": "Lera",
+  "accentName.cobalt": "Kobolt",
+  "accentName.teal": "Blågrön",
+  "accentName.green": "Grön",
+  "accentName.amber": "Bärnsten",
+  "accentName.violet": "Violett",
+  "accentName.rose": "Rosa",
 };
