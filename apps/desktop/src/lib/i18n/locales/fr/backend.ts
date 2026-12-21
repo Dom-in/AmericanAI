@@ -149,4 +149,8 @@ export default {
   // The check for planted orders (aai-tools registry/orders.rs)
   "orders.title": "Un texte a essayé de donner des ordres",
   "orders.body": "{name} a lu un texte qui essaie de donner des ordres aux employés IA. La consigne est de ne pas les suivre, et le travail continue. Vous n'avez rien à faire.",
+  // aai-budget model.rs BlockReason: a money or token limit holds the work
+  "budget.reached": "Une limite de dépenses est atteinte. Augmentez-la dans {page} ou attendez qu'elle reparte.",
+  "budget.unpriced": "Une limite de dépenses ne peut pas être vérifiée, car le prix d'une partie de l'utilisation est inconnu. Indiquez le prix dans {models} ou autorisez l'utilisation sans prix connu dans {page}.",
+  "budget.checkIn": "Cette tâche a dépensé le montant à partir duquel vous vouliez être consulté. Décidez si elle continue.",
 };

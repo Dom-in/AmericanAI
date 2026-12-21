@@ -149,4 +149,8 @@ export default {
   // The check for planted orders (aai-tools registry/orders.rs)
   "orders.title": "Pewien tekst próbował wydawać polecenia",
   "orders.body": "{name}: w przeczytanym tekście były polecenia dla pracowników AI. Pracownik ma ich nie wykonywać i pracuje dalej. Nie musisz nic robić.",
+  // aai-budget model.rs BlockReason: a money or token limit holds the work
+  "budget.reached": "Limit wydatków jest wykorzystany. Podnieś go na stronie {page} albo poczekaj, aż zacznie się od nowa.",
+  "budget.unpriced": "Nie da się sprawdzić limitu wydatków, bo cena części użycia nie jest znana. Wpisz cenę na stronie {models} albo dopuść użycie bez znanej ceny na stronie {page}.",
+  "budget.checkIn": "To zadanie wydało kwotę, po której chcesz dostać pytanie. Zdecyduj, czy ma iść dalej.",
 };

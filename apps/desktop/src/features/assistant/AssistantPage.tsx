@@ -23,6 +23,7 @@ import {
   type DelegationView,
   type Proposal,
 } from "@/lib/api-assistant";
+import { assistantText } from "@/lib/assistantReports";
 import {
   assistantUnavailableText,
   delegationKindLabel,
@@ -428,7 +429,7 @@ function MessageItem({ message, delegation, delegationsReady, proposals }: { mes
       </header>
       {message.body && (
         <div className="msg-body selectable">
-          <RichReply text={message.body} />
+          <RichReply text={assistantText(message)} />
         </div>
       )}
       {delegation ? <DelegationCard delegation={delegation} /> : message.delegation_id && delegationsReady ? <p className="faint assistant-note">{t("assistant.noLongerListed")}</p> : null}

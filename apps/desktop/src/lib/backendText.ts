@@ -79,6 +79,10 @@ const RULES: Rule[] = [
   // aai-router selection/types.rs: a request that is not work, for example drafting a plan
   [/^no model can serve this request: no models are registered/, () => ({ key: "router.noModels", detail: false })],
   [/^no model can serve this request\b(.*)$/s, (m) => ({ key: "router.noFit", detail: true, more: whyNoFit(m[1] ?? "") })],
+  // aai-budget model.rs BlockReason
+  [/^(?:the employee's|the company's) \w+ cap of .+ is reached: /, () => ({ key: "budget.reached", params: { page: t("nav.area.budgets.label") }, detail: true })],
+  [/^(?:the employee's|the company's) \w+ money cap cannot be checked: /, () => ({ key: "budget.unpriced", params: { page: t("nav.area.budgets.label"), models: t("nav.area.models.label") }, detail: true })],
+  [/^this task has spent .+; you asked to be told at /, () => ({ key: "budget.checkIn", detail: true })],
   // aai-planner service/draft.rs
   [/^the model produced no valid output in \d+ attempt/, () => ({ key: "plan.noValidOutput", detail: true })],
   // aai-workforce dispatch.rs: why a task waits or stopped
