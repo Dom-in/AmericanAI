@@ -234,7 +234,10 @@ impl SkillService {
             skill: Some(entry.id.clone()),
             name: entry.name.clone(),
             summary: use_when(&entry.description),
-            summaries: crate::market::first_party_summaries(&entry.id),
+            summaries: crate::market::first_party_summaries(
+                &entry.id,
+                &use_when(&entry.description),
+            ),
             description: entry.description.clone(),
             category: entry.category.clone(),
             publisher: OFFICIAL_PUBLISHER.to_string(),

@@ -212,7 +212,7 @@ impl SkillService {
                 skill: Some(name.clone()),
                 name: display_name(&name, &info.metadata),
                 summary: use_when(&info.description),
-                summaries: first_party_summaries(&name),
+                summaries: first_party_summaries(&name, &use_when(&info.description)),
                 description: info.description.clone(),
                 category: category_of(info.metadata.get("category").map(String::as_str))
                     .to_string(),

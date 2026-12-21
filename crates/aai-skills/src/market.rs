@@ -91,9 +91,13 @@ pub const SUMMARY_LOCALES: [&str; 7] = ["pl", "sv", "de", "es", "fr", "uk", "pt-
 
 /// Skill name -> locale -> the card's one-line summary in that language, for
 /// the built-in and official skills. Kept beside the skills, not in them, so a
-/// translation never changes a package's content hash. English is the skill's
-/// own description.
+/// translation never changes a package's content hash. Each entry also keeps,
+/// under [`SUMMARY_SOURCE_KEY`], the English line it was translated from: when
+/// the skill's own line changes, the translations are no longer shown.
 const FIRST_PARTY_SUMMARIES: &str = include_str!("../data/skill-summaries.json");
+
+/// The key of the English source line in each entry of the summaries file.
+pub const SUMMARY_SOURCE_KEY: &str = "en";
 
 fn first_party_table() -> &'static BTreeMap<String, BTreeMap<String, String>> {
     static TABLE: LazyLock<BTreeMap<String, BTreeMap<String, String>>> = LazyLock::new(|| {
@@ -105,11 +109,35 @@ fn first_party_table() -> &'static BTreeMap<String, BTreeMap<String, String>> {
     &TABLE
 }
 
-/// The translated summaries of one of AmericanAI's own skills (empty when it
-/// has none). Only for built-in and official skills: a source's text is never
-/// replaced by ours.
-pub fn first_party_summaries(skill: &str) -> BTreeMap<String, String> {
-    first_party_table().get(skill).cloned().unwrap_or_default()
+/// The English line the translations of `skill` were made from, if any.
+pub fn first_party_summary_source(skill: &str) -> Option<&'static str> {
+    first_party_table()
+        .get(skill)
+        .and_then(|e| e.get(SUMMARY_SOURCE_KEY))
+        .map(String::as_str)
+}
+
+/// The translated summaries of one of AmericanAI's own skills, given the
+/// skill's current English summary. Empty when it has none, or when they were
+/// made from a different English line (the skill changed since): the screen
+/// then shows English rather than an old translation. Only for built-in and
+/// official skills: a source's text is never replaced by ours.
+pub fn first_party_summaries(skill: &str, english: &str) -> BTreeMap<String, String> {
+    let Some(entry) = first_party_table().get(skill) else {
+        return BTreeMap::new();
+    };
+    if entry.get(SUMMARY_SOURCE_KEY).map(String::as_str) != Some(english) {
+        tracing::warn!(
+            skill,
+            "translated summaries are out of date; showing English"
+        );
+        return BTreeMap::new();
+    }
+    entry
+        .iter()
+        .filter(|(locale, _)| locale.as_str() != SUMMARY_SOURCE_KEY)
+        .map(|(l, t)| (l.clone(), t.clone()))
+        .collect()
 }
 
 /// Every skill that has translated summaries, for tests.
