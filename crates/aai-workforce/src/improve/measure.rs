@@ -21,7 +21,7 @@ pub struct Tally {
 }
 
 impl Tally {
-    fn add(&mut self, problem: bool) {
+    pub(super) fn add(&mut self, problem: bool) {
         self.tasks += 1;
         self.with_problem += u32::from(problem);
     }

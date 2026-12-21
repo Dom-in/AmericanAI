@@ -7,12 +7,13 @@
 //! of them can reach further than the text of a lesson.
 
 use crate::AppCore;
-use aai_core::id::{CompanyId, TaskId};
+use aai_core::id::{CompanyId, EmployeeId, TaskId};
 use aai_core::{CoreError, CoreResult};
 use aai_security::{Action, Actor, Resource};
 use aai_tasks::Actor as TaskActor;
 pub use aai_workforce::{
     CompanyLearning, FailureItem, LearnedAction, LearnedId, LearnedItem, LearnedKind, LearnedState,
+    ShareTarget,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -29,6 +30,8 @@ pub enum LearnedDecision {
     Forget,
     /// Take the latest step back.
     Undo,
+    /// Give it to these colleagues as well.
+    Share { with: Vec<EmployeeId> },
 }
 
 impl LearnedDecision {
@@ -38,6 +41,7 @@ impl LearnedDecision {
             Self::Change { .. } => "change",
             Self::Forget => "forget",
             Self::Undo => "undo",
+            Self::Share { .. } => "share",
         }
     }
 }
@@ -73,7 +77,7 @@ impl AppCore {
         self.learning.learned_from(task).await
     }
 
-    /// Keep, change, forget or undo. Human only, authorised and audited.
+    /// Keep, change, forget, undo or pass on. Human only, authorised and audited.
     pub async fn learned_decide(
         &self,
         actor: &Actor,
@@ -86,14 +90,24 @@ impl AppCore {
             ));
         }
         let item = self.learning.learned_item(id).await?;
-        let checks = [(
-            Action::EmployeeUpdate,
-            Resource::Employee {
-                company: item.company_id,
-                employee: Some(item.employee_id),
-            },
-            json!({ "learned": decision.name(), "learned_id": id }),
-        )];
+        // Passing a lesson on changes what each of those colleagues is given.
+        let others: &[EmployeeId] = match &decision {
+            LearnedDecision::Share { with } => with,
+            _ => &[],
+        };
+        let checks: Vec<_> = std::iter::once(&item.employee_id)
+            .chain(others)
+            .map(|employee| {
+                (
+                    Action::EmployeeUpdate,
+                    Resource::Employee {
+                        company: item.company_id,
+                        employee: Some(*employee),
+                    },
+                    json!({ "learned": decision.name(), "learned_id": id }),
+                )
+            })
+            .collect();
         let owner = TaskActor::Owner;
         self.audited(actor, &checks, async {
             match &decision {
@@ -103,6 +117,9 @@ impl AppCore {
                 }
                 LearnedDecision::Forget => self.learning.forget_learned(owner, id).await,
                 LearnedDecision::Undo => self.learning.undo_learned(owner, id).await,
+                LearnedDecision::Share { with } => {
+                    self.learning.share_learned(owner, id, with).await
+                }
             }
         })
         .await

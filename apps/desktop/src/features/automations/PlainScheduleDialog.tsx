@@ -62,7 +62,7 @@ function Steps({ onClose, companyId, employeeId, text = "" }: Props) {
           <Button variant="ghost" onClick={() => setChecked({ task: sentence.trim(), when: emptyWhen() })}>
             {t("plainSchedule.pickTime")}
           </Button>
-          <Button variant="primary" busy={read.isPending} disabled={!sentence.trim()} onClick={() => read.mutate()}>
+          <Button variant="primary" busy={read.isPending} why={!sentence.trim() && t("whyOff.write")} onClick={() => read.mutate()}>
             {t("plainSchedule.continue")}
           </Button>
         </>

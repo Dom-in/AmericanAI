@@ -111,7 +111,7 @@ export function LinkDialog({ goals, goal, projects, tasks, onClose }: { goals: C
           <Button variant="ghost" onClick={onClose}>
             {t("common.cancel")}
           </Button>
-          <Button variant="primary" type="submit" form="goal-link-form" busy={link.isPending} disabled={!choice}>
+          <Button variant="primary" type="submit" form="goal-link-form" busy={link.isPending} why={!choice && t("whyOff.choose")}>
             {t("goals.link")}
           </Button>
         </>

@@ -68,10 +68,10 @@ export function SyncBody({ api, view, employees, runs, onRun, initialPreview }: 
           {canSync ? t("repositories.sync.intro", { branch: view.work_branch }) : t(view.has_local_clone ? "repositories.sync.selectFirst" : "repositories.sync.noClone")}
         </span>
         <div className="rp-toolbar-actions">
-          <Button size="sm" icon={Eye} disabled={!canSync} busy={preview.status === "loading"} onClick={runPreview}>
+          <Button size="sm" icon={Eye} why={!canSync && t(view.has_local_clone ? "repositories.sync.selectFirst" : "repositories.sync.noClone")} busy={preview.status === "loading"} onClick={runPreview}>
             {t("repositories.sync.preview")}
           </Button>
-          <Button size="sm" variant="primary" icon={RefreshCw} disabled={!canSync} busy={syncing} onClick={() => void syncNow()}>
+          <Button size="sm" variant="primary" icon={RefreshCw} why={!canSync && t(view.has_local_clone ? "repositories.sync.selectFirst" : "repositories.sync.noClone")} busy={syncing} onClick={() => void syncNow()}>
             {t("repositories.sync.now")}
           </Button>
         </div>

@@ -75,7 +75,7 @@ export function RewindDialog({ runId, step, onClose }: { runId: string; step: nu
                 .map((f) => (
                   <li key={f.file.path} className="file-line">
                     <Badge tone={ACTION_TONE[f.action]}>{actionLabel(f.action)}</Badge>
-                    <span className="mono selectable">{shownPath(f.file.rel_path)}</span>
+                    <span className="mono selectable" title={f.file.path}>{shownPath(f.file.rel_path)}</span>
                     {f.conflict && <Status tone="warn">{t("rewind.conflict")}</Status>}
                     {f.target.state === "unknown" && <span className="faint selectable">{f.target.reason}</span>}
                   </li>

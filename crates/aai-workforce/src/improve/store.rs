@@ -100,7 +100,7 @@ fn who(owner: bool) -> &'static str {
     if owner { "owner" } else { "system" }
 }
 
-async fn add_event(
+pub(super) async fn add_event(
     tx: &mut Transaction<'static, Sqlite>,
     item: LearnedId,
     step: &Step,

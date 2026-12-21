@@ -47,4 +47,8 @@ export default {
   restoreDone: "Återställningen är klar",
   restoreFailed: "Kunde inte återställa",
   dismiss: "Stäng",
+  changedTitle: "Filerna har just ändrats",
+  changedBody: "Inget återställdes. Titta på listan igen innan du återställer.",
+  goneTitle: "Det här arbetet finns inte längre i listan",
+  goneBody: "Listan visar det senaste arbetet. Välj ett annat arbete i listan för att se dess filer.",
 };

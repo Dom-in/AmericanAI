@@ -5,7 +5,7 @@
 import type { WorkTone as Tone } from "./work";
 import type { BackupKind, RestorePlan, SchemaCompatibility, SecretReference } from "./api-backups";
 import { formatBytes } from "./format";
-import { t, plural as tp, localizeTable } from "@/lib/i18n";
+import { t, tr, plural as tp, localizeTable } from "@/lib/i18n";
 
 export const BACKUP_KIND: Record<BackupKind, { label: string; hint: string }> = {
   manual: { label: "Made by you", hint: "Created with Back up now." },
@@ -67,12 +67,17 @@ export function describeCompatibility(c: SchemaCompatibility): string {
   }
 }
 
+/** A folder of the app's data by the name the owner knows it by; one with no name here as it is on disk. */
+export function folderName(name: string): string {
+  return tr(`backups.folder.${name.replace(/^\./, "")}`, name);
+}
+
 /** "database", "root:workspaces" → readable names. */
 export function replacedLabel(label: string): string {
   if (label === "database") return t("backups.replaced.database");
   if (label.startsWith("root:")) {
     const name = label.slice(5);
-    return name === "workspaces" ? t("backups.replaced.workspaces") : t("backups.replaced.folder", { name });
+    return name === "workspaces" ? t("backups.replaced.workspaces") : t("backups.replaced.folder", { name: folderName(name) });
   }
   return label;
 }
@@ -93,11 +98,11 @@ export function restoreConsequences(plan: RestorePlan): string[] {
   );
   for (const r of plan.roots) {
     lines.push(
-      t("backups.cons.folder", { name: r.name, now: tp("backups.nFiles", r.current_files), currentSize: formatBytes(r.current_bytes), incoming: tp("backups.nFiles", r.incoming_files), incomingSize: formatBytes(r.incoming_bytes) }) +
+      t("backups.cons.folder", { name: folderName(r.name), now: tp("backups.nFiles", r.current_files), currentSize: formatBytes(r.current_bytes), incoming: tp("backups.nFiles", r.incoming_files), incomingSize: formatBytes(r.incoming_bytes) }) +
         (r.excluded_patterns.length > 0 ? " " + t("backups.cons.excluded", { names: r.excluded_patterns.join(", ") }) : ""),
     );
   }
-  for (const name of plan.roots_left_untouched) lines.push(t("backups.cons.untouched", { name }));
+  for (const name of plan.roots_left_untouched) lines.push(t("backups.cons.untouched", { name: folderName(name) }));
   lines.push(t("backups.cons.safety"));
   lines.push(t("backups.cons.restart"));
   if (plan.secret_refs.length > 0) {

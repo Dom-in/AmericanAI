@@ -2,6 +2,7 @@ import { cx } from "@/components/ui";
 import type { CompanyTemplate, DepartmentTemplate, RoleTemplate } from "@/lib/api";
 import { ROLE_LABEL } from "@/lib/work";
 import { t as tt } from "@/lib/i18n";
+import { templateText } from "@/lib/templateText";
 
 function RoleLine({ role, lead }: { role: RoleTemplate; lead?: boolean }) {
   return (
@@ -18,7 +19,7 @@ function RoleLine({ role, lead }: { role: RoleTemplate; lead?: boolean }) {
 function RosterDepartment({ department }: { department: DepartmentTemplate }) {
   return (
     <li>
-      <div className="roster-dept">{department.name}</div>
+      <div className="roster-dept">{templateText(department.name)}</div>
       <ul className="roster-roles">
         <RoleLine role={department.head} lead />
         {department.members.map((m, i) => (
@@ -40,7 +41,7 @@ function RosterDepartment({ department }: { department: DepartmentTemplate }) {
 export function TemplateRoster({ template }: { template: CompanyTemplate }) {
   return (
     <>
-      <p className="muted selectable">{template.mission}</p>
+      <p className="muted selectable">{templateText(template.mission)}</p>
       <ul className="roster">
         <li>
           <div className="roster-dept">{tt("companies.leadership")}</div>
@@ -57,7 +58,7 @@ export function TemplateRoster({ template }: { template: CompanyTemplate }) {
           <div className="roster-dept">{tt("companies.firstTasks")}</div>
           <ul>
             {(template.starter_tasks ?? []).map((task) => (
-              <li key={task}>{task}</li>
+              <li key={task}>{templateText(task)}</li>
             ))}
           </ul>
         </div>

@@ -141,7 +141,7 @@ export function HireStep({ name, title, company, model, models, busy, companies,
         </div>
       )}
       <div className="start-actions">
-        <Button type="submit" variant="primary" busy={busy} disabled={unchecked}>
+        <Button type="submit" variant="primary" busy={busy} why={unchecked && t("whyOff.missing")}>
           {t("firstRun.hire.start")}
         </Button>
         {!details && (
