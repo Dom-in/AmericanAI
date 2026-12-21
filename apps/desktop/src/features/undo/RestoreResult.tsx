@@ -20,7 +20,7 @@ export function RestoreResult({ records, files, onForce, onDismiss }: { records:
               return (
                 <li key={r.id} className="file-line">
                   <Status tone={OUTCOME_TONE[r.outcome]}>{outcomeLabel(r.outcome)}</Status>
-                  <span className="mono selectable">{shownPath(r.rel_path)}</span>
+                  <span className="mono selectable" title={r.path}>{shownPath(r.rel_path)}</span>
                   {r.outcome === "failed" && r.detail && <span className="faint selectable">{backendLine(r.detail)}</span>}
                   {r.outcome === "conflict" && change && (
                     <Button size="sm" variant="danger-quiet" onClick={() => onForce(change)}>

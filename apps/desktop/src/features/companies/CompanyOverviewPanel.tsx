@@ -17,6 +17,7 @@ import { useCompanyOverview } from "@/lib/queries";
 import { splitWork } from "@/lib/work";
 import { toast } from "@/lib/toast";
 import { t as tt } from "@/lib/i18n";
+import { templateText } from "@/lib/templateText";
 import { BossProposalsPanel } from "./BossProposalsPanel";
 import { HandbookPanel } from "./HandbookPanel";
 import { TaskBriefRow } from "./TaskBriefRow";
@@ -47,8 +48,8 @@ export function CompanyOverviewPanel({ company, onEdit }: { company: Company; on
         <Avatar id={company.id} name={company.name} size="lg" square />
         <div className="company-hero-text">
           <h2 className="truncate">{company.name}</h2>
-          {company.mission ? <p className="selectable">{company.mission}</p> : <p>{tt("companyScreens.noMission")}</p>}
-          {company.description && <p className="selectable">{company.description}</p>}
+          {company.mission ? <p className="selectable">{templateText(company.mission)}</p> : <p>{tt("companyScreens.noMission")}</p>}
+          {company.description && <p className="selectable">{templateText(company.description)}</p>}
           <div className="company-rules muted">
             <span>{tt(`companies.policy.${company.policy.approval_policy}`)}</span>
             <span>{company.monthly_budget_usd != null ? `${tt("companies.monthlyBudget")}: ${formatUsd(company.monthly_budget_usd)}` : tt("companies.noBudget")}</span>

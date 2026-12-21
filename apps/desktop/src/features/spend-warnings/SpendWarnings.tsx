@@ -22,9 +22,10 @@ const warningsQuery = (companyId: string) => ({
 /**
  * Money limits whose known spend this period reached 70% or 85%. Each shows until somebody closes it,
  * once per threshold and period. Renders nothing when there is none, so it can sit on any screen.
- * It only tells: the limit itself is changed on the budget page.
+ * It only tells: the limit itself is changed on the budget page. `quiet` leaves a failed read out, for a
+ * page that shows several companies: one of them says it.
  */
-export function SpendWarnings({ companyId, showLink = false }: { companyId: string; showLink?: boolean }) {
+export function SpendWarnings({ companyId, showLink = false, quiet = false }: { companyId: string; showLink?: boolean; quiet?: boolean }) {
   const client = useQueryClient();
   const nameOf = useEmployeeNames(companyId);
   const warnings = useQuery(warningsQuery(companyId));
@@ -33,6 +34,7 @@ export function SpendWarnings({ companyId, showLink = false }: { companyId: stri
     onError: (e) => toast("error", t("spendWarning.dismissFailed"), failText(e)),
     onSettled: () => client.invalidateQueries({ queryKey: [...BUDGET_KEY, "spend-warnings"] }),
   });
+  if (warnings.error && quiet) return null;
   if (warnings.error) return <LoadProblem compact error={warnings.error} title={t("spendWarning.loadFailed")} onRetry={() => void warnings.refetch()} />;
   const items = warnings.data ?? [];
   if (items.length === 0) return null;

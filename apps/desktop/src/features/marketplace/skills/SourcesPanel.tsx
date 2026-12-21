@@ -91,7 +91,7 @@ function SourceRow({ source }: { source: SkillSource }) {
       </div>
       <div className="skill-source-actions">
         <Switch compact checked={source.enabled} label={t("marketplaceSkills.sourceEnabled", { name: source.name })} disabled={toggle.isPending} onChange={(on) => toggle.mutate(on)} />
-        <Button size="sm" icon={RefreshCw} busy={fetchList.isPending} disabled={!source.enabled} onClick={() => fetchList.mutate()}>
+        <Button size="sm" icon={RefreshCw} busy={fetchList.isPending} why={!source.enabled && t("whyOff.sourceOff")} onClick={() => fetchList.mutate()}>
           {t("marketplaceSkills.refresh")}
         </Button>
         <IconButton icon={Trash2} label={t("marketplaceSkills.removeSource", { name: source.name })} onClick={() => setConfirm(true)} />
