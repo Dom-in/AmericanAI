@@ -516,25 +516,29 @@ impl ChatStore {
         rows.iter().map(|(e,)| id("employee id", e)).collect()
     }
 
-    /// Move messages to a state without a run (`waiting`, `held`), or keep
-    /// them there with a new reason.
+    /// Move messages that are still `from` to a state without a run
+    /// (`waiting`, `held`), or keep them there with a new reason. A message
+    /// that left `from` since it was read (a stop held it, it was removed)
+    /// is left where it went.
     pub async fn put_back(
         &self,
         messages: &[Pending],
-        state: Delivery,
+        from: Delivery,
+        to: Delivery,
         why: Option<&Why>,
     ) -> Res<()> {
         for m in messages {
             sqlx::query(
                 "UPDATE chat_deliveries SET state = ?, reason = ?, cause = ?, needs = ?, note_id = NULL,
-                        task_id = NULL, reply_id = NULL, updated_at = ? WHERE message_id = ?",
+                        task_id = NULL, reply_id = NULL, updated_at = ? WHERE message_id = ? AND state = ?",
             )
-            .bind(state.as_str())
+            .bind(to.as_str())
             .bind(why.map(|w| w.detail.as_str()))
             .bind(why.map(|w| w.cause.as_str()))
             .bind(why.and_then(|w| w.cause.needs()).map(ChatNeed::as_str))
             .bind(ts(aai_core::now()))
             .bind(m.message_id.to_string())
+            .bind(from.as_str())
             .execute(&self.pool)
             .await
             .map_err(db)?;
@@ -542,23 +546,36 @@ impl ChatStore {
         Ok(())
     }
 
-    /// Hold messages until the owner sends them, saying why.
-    pub async fn hold(&self, messages: &[Pending], why: &Why) -> Res<()> {
-        self.put_back(messages, Delivery::Held, Some(why)).await
+    /// Hold messages that are still `from` until the owner sends them,
+    /// saying why.
+    pub async fn hold(&self, messages: &[Pending], from: Delivery, why: &Why) -> Res<()> {
+        self.put_back(messages, from, Delivery::Held, Some(why))
+            .await
     }
 
-    /// Given to an agent program, which is writing `reply`.
+    /// Given to an agent program, which is writing `reply`: all or none. A
+    /// message no longer waiting undoes it, as for a hand-over.
     pub async fn answering(&self, messages: &[Pending], reply: &str) -> Res<()> {
-        self.put_back(messages, Delivery::Answering, None).await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await.map_err(db)?;
         for m in messages {
-            sqlx::query("UPDATE chat_deliveries SET reply_id = ? WHERE message_id = ?")
-                .bind(reply)
-                .bind(m.message_id.to_string())
-                .execute(&self.pool)
-                .await
-                .map_err(db)?;
+            let changed = sqlx::query(
+                "UPDATE chat_deliveries SET state = 'answering', reason = NULL, cause = NULL, needs = NULL,
+                        note_id = NULL, task_id = NULL, reply_id = ?, updated_at = ?
+                 WHERE message_id = ? AND state = 'waiting'",
+            )
+            .bind(reply)
+            .bind(ts(aai_core::now()))
+            .bind(m.message_id.to_string())
+            .execute(&mut *tx)
+            .await
+            .map_err(db)?
+            .rows_affected();
+            if changed != 1 {
+                // Dropping `tx` undoes the messages already marked.
+                return Err(CoreError::Conflict(MOVED.into()));
+            }
         }
-        Ok(())
+        tx.commit().await.map_err(db)
     }
 
     /// The program has answered what it was given for `reply`.

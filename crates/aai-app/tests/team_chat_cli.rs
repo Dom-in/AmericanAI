@@ -298,3 +298,47 @@ async fn an_answer_cut_off_by_closing_the_app_is_held_at_the_next_start() {
     );
     w.core.set_emergency_stop(true).await.unwrap();
 }
+
+#[tokio::test]
+async fn a_message_held_while_the_others_are_told_to_wait_stays_held() {
+    let w = World::allowed().await;
+    w.hanging().await;
+    let a = w.say("scenario:plain First").await;
+    let b = w.say("scenario:plain Second").await;
+    let state = |p: &ChatPage, m: &aai_comms::Message| {
+        let d = p.deliveries.iter().find(|d| d.message_id == m.id);
+        d.map(|d| (d.state, d.cause))
+    };
+    let busy = Some((MessageDelivery::Waiting, Some(HoldCause::Busy)));
+    w.until(|p| state(p, &a) == busy && state(p, &b) == busy)
+        .await;
+    // The stop holds the second message just after the first one was told
+    // again to wait, while the rest are still being told.
+    let sql = format!(
+        "CREATE TRIGGER stop_lands AFTER UPDATE ON chat_deliveries
+           WHEN NEW.message_id = '{}' AND NEW.cause = 'busy' BEGIN
+           UPDATE chat_deliveries SET state = 'held', reason = 'stopped', cause = 'emergency_stop'
+            WHERE message_id = '{}' AND state = 'waiting';
+         END",
+        a.id, b.id
+    );
+    aai_storage::sqlx::query(aai_storage::sqlx::AssertSqlSafe(sql))
+        .execute(w.core.db.pool())
+        .await
+        .unwrap();
+    let c = w.say("scenario:plain Third").await;
+    let page = w.until(|p| state(p, &c) == busy).await;
+    assert_eq!(state(&page, &a), busy);
+    assert_eq!(
+        state(&page, &b),
+        Some((MessageDelivery::Held, Some(HoldCause::EmergencyStop))),
+        "what the stop held stays held"
+    );
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    let page = w.page().await;
+    let d = page.deliveries.iter().find(|d| d.message_id == b.id);
+    assert_eq!(d.unwrap().state, MessageDelivery::Held);
+    w.core.team_chat_stop(&w.owner, w.ada).await.unwrap();
+    w.until(|p| p.replies.iter().all(|r| r.state == ReplyState::Stopped))
+        .await;
+}

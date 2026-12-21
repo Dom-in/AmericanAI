@@ -180,7 +180,9 @@ impl AppCore {
             let me = speaker(actor)?;
             let mut held = store.pending(employee, Delivery::Held).await?;
             held.retain(|m| m.author == me);
-            store.put_back(&held, Delivery::Waiting, None).await?;
+            store
+                .put_back(&held, Delivery::Held, Delivery::Waiting, None)
+                .await?;
             let ids: Vec<_> = held.iter().map(|m| m.message_id).collect();
             if !ids.is_empty() {
                 self.record_change(
@@ -287,7 +289,11 @@ impl AppCore {
                 let held = match waiting {
                     Ok(w) => {
                         store
-                            .hold(&w, &Why::new(HoldCause::Failed, reason_of(&e)))
+                            .hold(
+                                &w,
+                                Delivery::Waiting,
+                                &Why::new(HoldCause::Failed, reason_of(&e)),
+                            )
                             .await
                     }
                     Err(e) => Err(e),
@@ -308,7 +314,9 @@ impl AppCore {
         }
         let e = self.org.get_employee(employee).await?;
         if let Some(why) = self.chat_hold_reason(&e).await? {
-            return store.put_back(&waiting, Delivery::Held, Some(&why)).await;
+            return store
+                .put_back(&waiting, Delivery::Waiting, Delivery::Held, Some(&why))
+                .await;
         }
         let cli = crate::ext_agents::staffed_on(&self.db, employee)
             .await?
@@ -343,7 +351,7 @@ impl AppCore {
             let why = Why::new(HoldCause::Busy, why);
             async move {
                 store
-                    .put_back(&waiting, Delivery::Waiting, Some(&why))
+                    .put_back(&waiting, Delivery::Waiting, Delivery::Waiting, Some(&why))
                     .await
             }
         };
@@ -371,14 +379,14 @@ impl AppCore {
         }
         if cli {
             if !asked && !self.team_chat_wakes().await? {
-                return store.hold(&waiting, &not_woken()).await;
+                return store.hold(&waiting, Delivery::Waiting, &not_woken()).await;
             }
             return self.start_cli_reply(e, author, waiting).await;
         }
         match self.open_engine_reply(e.id, author).await? {
             Some(reply) => self.continue_reply(&reply, waiting).await,
             None if !asked && !self.team_chat_wakes().await? => {
-                store.hold(&waiting, &not_woken()).await
+                store.hold(&waiting, Delivery::Waiting, &not_woken()).await
             }
             None => self.start_engine_reply(e, author, waiting).await,
         }
@@ -637,7 +645,9 @@ impl AppCore {
                 if let Some(r) = &reply {
                     waiting.retain(|m| m.author == r.with);
                 }
-                store.put_back(&waiting, Delivery::Held, why).await
+                store
+                    .put_back(&waiting, Delivery::Waiting, Delivery::Held, why)
+                    .await
             }
             // Sending them on by itself could repeat the failure without end.
             _ => self.chat_reclaim(task, Delivery::Held, why).await,
