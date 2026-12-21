@@ -9,6 +9,8 @@ import { insideFence } from "@/lib/stream";
 import { CodeCard } from "./CodeCard";
 import { DiagramCard } from "./DiagramCard";
 import { isDiagramLanguage } from "./diagramRules";
+import { PreviewCard } from "./PreviewCard";
+import { previewKind } from "./previewRules";
 import { MAX_BLOCK_CHARS } from "./split";
 import { tableComponents } from "./TableCard";
 import { treeText, type TreeNode } from "./table";
@@ -19,12 +21,14 @@ function languageOf(code: { properties?: Record<string, unknown> } | undefined):
   return typeof found === "string" ? found.slice("language-".length, "language-".length + 24) || null : null;
 }
 
-/** Whether the code being shown is still arriving: a half-written diagram is not drawn. */
+/** Whether the code being shown is still arriving: a half-written diagram or page is not drawn. */
 const OpenFence = createContext(false);
 
 function Fenced({ code, language }: { code: string; language: string | null }) {
   const open = useContext(OpenFence);
-  return isDiagramLanguage(language) ? <DiagramCard source={code} open={open} /> : <CodeCard code={code} language={language} />;
+  if (isDiagramLanguage(language)) return <DiagramCard source={code} open={open} />;
+  const kind = previewKind(language);
+  return kind ? <PreviewCard source={code} kind={kind} open={open} /> : <CodeCard code={code} language={language} />;
 }
 
 /** A checklist mark. It shows what the model wrote and is not a control. */
