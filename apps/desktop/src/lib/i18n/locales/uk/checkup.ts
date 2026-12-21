@@ -57,7 +57,7 @@ export default {
   "storage.deleteNow": "Видалити зараз",
   "storage.nothingOld": "Поки що нічого старішого немає.",
   "storage.auditNever": "Журнал аудиту ніколи не скорочується. Натомість його можна заархівувати.",
-  "storage.auditLink": "Відкрити журнал аудиту",
+  "storage.auditLink": "Відкрити журнал безпеки",
   "storage.deleteTitle": "Видалити старі записи?",
   "storage.deleteBody": "{what}: буде видалено записів: {rows}, із завершених запусків: {runs}. Це не можна скасувати, хіба що відновивши попередню резервну копію.",
   "storage.retentionSaved": "Збережено. Нічого не видалено.",

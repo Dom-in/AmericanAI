@@ -22,6 +22,8 @@ export default {
   "connect.noModels": "{name} działa, ale nie ma jeszcze modelu AI. Pobierz go w {name} i szukaj ponownie.",
   "cost.local": "Działa na tym komputerze, bez opłat za wiadomości.",
   "cost.listed_free": "Serwis podaje, że ta AI jest bez opłat. Ma limity, które mogą się zmienić.",
+  "cost.local_server": "Serwer na tym komputerze. Nic nie kosztuje za wiadomość, chyba że przekazuje zapytania do płatnej usługi AI.",
+  "cost.may_charge": "Serwer pod podanym przez ciebie adresem. Usługa AI pod tym adresem może pobierać opłatę za każde użycie.",
   "cost.metered": "Serwis pobiera od ciebie opłatę za każde użycie.",
   "cost.test_only": "To nie jest prawdziwa AI: nie odpowiada na twoje wiadomości. Nic nie kosztuje.",
   "key.label": "Twój klucz API",

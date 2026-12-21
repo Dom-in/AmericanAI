@@ -8,6 +8,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 import { LOCALES, setLocale, t } from "@/lib/i18n";
 import type { StartBackend } from "./actions";
+import { costNote } from "./ConnectStep";
 import { FIRST_JOBS, FirstJobs, jobText } from "./FirstJobs";
 import { FirstRun, type FirstRunProps } from "./FirstRun";
 import { HireStep } from "./HireStep";
@@ -72,6 +73,22 @@ describe("step 1, connect", () => {
     const text = textOf(render({ models: [model("m", "a", "local")] }));
     expect(text).toContain("Use Account a");
     expect(text).toContain("Runs on this computer, with no charge per message");
+  });
+
+  it("says a server at an address of the owner's may charge, without claiming it does or calling it free", async () => {
+    const text = textOf(render({ models: [model("m", "a", "may_charge")] }));
+    expect(text).toContain("Model m. A server at an address you gave. The AI service there may charge for each use.");
+    for (const { code } of LOCALES) {
+      await setLocale(code);
+      expect(costNote({ cost: "may_charge" })).not.toBe(costNote({ cost: "metered" }));
+      expect(costNote({ cost: "may_charge" })).not.toBe(costNote({ cost: "local" }));
+    }
+  });
+
+  it("never calls a custom server on this computer simply free: it may pass requests on to a paid service", () => {
+    const text = textOf(render({ models: [model("m", "a", "local_server")] }));
+    expect(text).toContain("Model m. A server on this computer. It costs nothing per message unless it passes requests on to a paid AI service.");
+    expect(text).not.toContain("Runs on this computer, with no charge per message");
   });
 
   it("says what to do about a server without models", () => {

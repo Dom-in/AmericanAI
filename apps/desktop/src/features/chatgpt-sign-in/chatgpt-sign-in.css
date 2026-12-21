@@ -9,12 +9,18 @@
 .chatgpt-consent button {
   text-align: start;
 }
-/* OpenAI shows this button in black or white, not in an app's own colour. */
-.chatgpt-continue.btn,
-.chatgpt-continue.btn:hover:not(:disabled) {
+/* OpenAI shows this button in black or white, not in an app's own colour.
+   On hover it lightens a little, as its neighbours do. */
+.chatgpt-continue.btn {
   border-color: var(--text);
   background: var(--text);
   color: var(--bg-surface);
+}
+@media (hover: hover) and (pointer: fine) {
+  .chatgpt-continue.btn:hover:not(:disabled, [aria-disabled="true"]) {
+    border-color: color-mix(in srgb, var(--text) 82%, var(--bg-surface));
+    background: color-mix(in srgb, var(--text) 82%, var(--bg-surface));
+  }
 }
 .chatgpt-others {
   display: grid;

@@ -54,7 +54,7 @@ export function ConnectStep(p: ConnectStepProps) {
     ...p.accounts.map((a) => ({ id: a.id, node: a.render(p.onReady) })),
     ...readyChoices(p.models).map((m) => ({
       id: m.account_id,
-      node: <Way icon={m.cost === "local" ? Cpu : Sparkles} title={t("firstRun.connect.use", { name: m.account_name })} note={`${m.display_name}. ${costNote(m)}`} disabled={waiting} onClick={() => p.onReady(m)} />,
+      node: <Way icon={m.cost === "local" || m.cost === "local_server" ? Cpu : Sparkles} title={t("firstRun.connect.use", { name: m.account_name })} note={`${m.display_name}. ${costNote(m)}`} disabled={waiting} onClick={() => p.onReady(m)} />,
     })),
     ...localChoices(p.probes).map((s) => ({
       id: s.provider,

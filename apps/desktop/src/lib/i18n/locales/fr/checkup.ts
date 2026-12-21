@@ -57,7 +57,7 @@ export default {
   "storage.deleteNow": "Supprimer maintenant",
   "storage.nothingOld": "Rien n'est encore plus ancien.",
   "storage.auditNever": "Le journal d'audit n'est jamais raccourci. Vous pouvez l'archiver à la place.",
-  "storage.auditLink": "Ouvrir le journal d'audit",
+  "storage.auditLink": "Ouvrir le journal de sécurité",
   "storage.deleteTitle": "Supprimer les anciens enregistrements ?",
   "storage.deleteBody": "{what} : {rows} enregistrement(s) de {runs} exécution(s) terminée(s) seront supprimés. C'est irréversible, sauf en restaurant une sauvegarde faite avant.",
   "storage.retentionSaved": "Enregistré. Rien n'a été supprimé.",

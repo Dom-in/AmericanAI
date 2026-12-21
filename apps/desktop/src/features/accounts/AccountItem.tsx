@@ -34,8 +34,8 @@ export function AccountItem({ account: a, descriptor, modelCount, testing, onTes
   const step = nextStep(state, a.health.last_error_kind);
   // A ChatGPT plan has no key to enter: its sign-in card says what to do.
   const signInOnly = a.provider === "chat_gpt_plan" && step === "edit";
-  const place = placeOf(descriptor);
   const endpoint = a.base_url ?? descriptor.default_base_url;
+  const place = placeOf(descriptor, endpoint);
   const hasTrouble = a.health.status === "degraded" || a.health.status === "unavailable";
   const billing = testBillingText(plannedTestBilling(descriptor));
   // Said before the owner clicks Test, as the gateway's test plan decides it: never "free" for a cloud provider.

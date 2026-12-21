@@ -57,7 +57,7 @@ export default {
   "storage.deleteNow": "Delete now",
   "storage.nothingOld": "Nothing is older than this yet.",
   "storage.auditNever": "The audit log is never shortened. You can archive it instead.",
-  "storage.auditLink": "Open the audit log",
+  "storage.auditLink": "Open the security log",
   "storage.deleteTitle": "Delete old records?",
   "storage.deleteBody": "{what}: {rows} record(s) from {runs} finished run(s) will be deleted. This cannot be undone, except by restoring a backup made before it.",
   "storage.retentionSaved": "Saved. Nothing was deleted.",

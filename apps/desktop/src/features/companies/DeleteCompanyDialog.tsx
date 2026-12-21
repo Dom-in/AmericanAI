@@ -25,10 +25,13 @@ export function DeleteCompanyDialog({ company, onClose }: { company: Company; on
   const client = useQueryClient();
   const [typed, setTyped] = useState("");
   const [passphrase, setPassphrase] = useState("");
+  // Once deleted, the preview is never read again: it would only come back not_found.
+  const [gone, setGone] = useState(false);
   const preview = useQuery({
     queryKey: ["company-delete", company.id],
     queryFn: () => companyDeleteApi.preview(company.id),
     gcTime: 0,
+    enabled: !gone,
     refetchInterval: (q) => ((q.state.data?.running.length ?? 0) > 0 ? POLL_MS : false),
   });
   const p = preview.data;
@@ -50,6 +53,7 @@ export function DeleteCompanyDialog({ company, onClose }: { company: Company; on
         void preview.refetch();
         return;
       }
+      setGone(true);
       forgetCompany(client, company.id, people);
       toast("success", t("companyDelete.deleted", { name: outcome.name }), outcome.cleanup_pending ? t("companyDelete.cleanupPending") : undefined);
       onClose();

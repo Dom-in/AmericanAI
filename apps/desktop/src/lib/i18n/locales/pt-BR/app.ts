@@ -18,7 +18,7 @@ export default {
   releaseStopBody: "Solicitações a modelos e ferramentas serão permitidas novamente. Respostas interrompidas não são reiniciadas; você pode gerá-las de novo na conversa. Trabalho pausado continua pausado: retome-o com Continuar trabalho na página da tarefa ou com Iniciar no mapa da equipe.",
   auditAttention: "O registro de segurança precisa de atenção.",
   andMore: "(e mais {count})",
-  openAuditLog: "Abrir o log de auditoria",
+  openAuditLog: "Abrir o registro de segurança",
   sectionActions: "Ações",
   sectionGoTo: "Ir para",
   addAccount: "Adicionar conta de IA",

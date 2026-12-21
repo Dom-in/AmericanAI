@@ -23,6 +23,8 @@ export default {
   "cost.local": "Läuft auf diesem Computer, ohne Kosten pro Nachricht.",
   "cost.listed_free": "Der Dienst führt diese KI als kostenlos. Es gibt Grenzen, die sich ändern können.",
   "cost.metered": "Der Dienst berechnet Ihnen jede Nutzung.",
+  "cost.local_server": "Ein Server auf diesem Computer. Er kostet nichts pro Nachricht, außer er leitet Anfragen an einen kostenpflichtigen KI-Dienst weiter.",
+  "cost.may_charge": "Ein Server an einer von Ihnen angegebenen Adresse. Der KI-Dienst dort kann jede Nutzung berechnen.",
   "cost.test_only": "Keine echte KI: Sie beantwortet Ihre Nachrichten nicht. Kostet nichts.",
   "key.label": "Ihr API-Schlüssel",
   "key.hint": "Er wird im geschützten Schlüsselspeicher dieses Computers abgelegt und nie wieder angezeigt.",

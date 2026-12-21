@@ -57,7 +57,7 @@ export default {
   "storage.deleteNow": "Radera nu",
   "storage.nothingOld": "Inget är äldre än så ännu.",
   "storage.auditNever": "Granskningsloggen kortas aldrig. Du kan arkivera den i stället.",
-  "storage.auditLink": "Öppna granskningsloggen",
+  "storage.auditLink": "Öppna säkerhetsloggen",
   "storage.deleteTitle": "Radera gamla poster?",
   "storage.deleteBody": "{what}: {rows} post(er) från {runs} avslutad(e) körning(ar) raderas. Det går inte att ångra, utom genom att återställa en säkerhetskopia gjord innan.",
   "storage.retentionSaved": "Sparat. Inget raderades.",

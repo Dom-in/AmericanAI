@@ -18,7 +18,7 @@ export default {
   releaseStopBody: "Modellanfragen und Tools werden wieder erlaubt. Angehaltene Antworten werden nicht neu gestartet; Sie können sie im Gespräch neu erzeugen. Pausierte Arbeit bleibt pausiert: Setzen Sie sie mit „Arbeit fortsetzen“ auf der Aufgabenseite oder mit „Starten“ auf der Teamkarte fort.",
   auditAttention: "Das Sicherheitsprotokoll erfordert Aufmerksamkeit.",
   andMore: "(und {count} weitere)",
-  openAuditLog: "Audit-Protokoll öffnen",
+  openAuditLog: "Sicherheitsprotokoll öffnen",
   sectionActions: "Aktionen",
   sectionGoTo: "Wechseln zu",
   addAccount: "KI-Konto hinzufügen",

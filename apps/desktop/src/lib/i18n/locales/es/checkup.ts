@@ -57,7 +57,7 @@ export default {
   "storage.deleteNow": "Borrar ahora",
   "storage.nothingOld": "Todavía no hay nada más antiguo.",
   "storage.auditNever": "El registro de auditoría nunca se recorta. En su lugar, puedes archivarlo.",
-  "storage.auditLink": "Abrir el registro de auditoría",
+  "storage.auditLink": "Abrir el registro de seguridad",
   "storage.deleteTitle": "¿Borrar registros antiguos?",
   "storage.deleteBody": "{what}: se borrarán {rows} registro(s) de {runs} ejecución(es) terminada(s). No se puede deshacer, salvo restaurando una copia de seguridad anterior.",
   "storage.retentionSaved": "Guardado. No se borró nada.",
