@@ -106,7 +106,8 @@ Each repository has one choice, **When an employee finishes**:
 - **Prepare it and let me open it.** Nothing leaves your computer. The
   prepared pull request, with its title, text and changed files, waits on the
   task and on the repository's **Work** tab. Press **Open pull request** when
-  you are happy with it.
+  you are happy with it. If newer work came in while you were looking, nothing
+  is sent and you see the new version first.
 - **Open a pull request by itself.** AmericanAI sends the employee's own
   branch to GitHub and opens the pull request into the work branch.
 
@@ -116,8 +117,11 @@ prepared.
 
 "By itself" is a lasting permission from you, for exactly those two steps in
 that one repository. It is listed under **Permissions**, where you can take it
-back. It never covers merging, pushing to the work branch or to a protected
-branch. An employee cannot turn it on.
+back. It also covers employees and companies set to ask you before every
+change: for these two steps they no longer ask. It never covers merging, or
+pushing to the work branch or to a protected branch. An employee cannot turn
+it on. Work that an automation started is never sent by itself. What an
+outside agent made then waits as a prepared pull request on the task.
 
 For employees who work through an outside agent such as Claude Code or Codex:
 

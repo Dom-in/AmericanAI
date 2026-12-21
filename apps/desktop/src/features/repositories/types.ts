@@ -731,8 +731,8 @@ export interface RepositoriesApi {
   pullRequests(repositoryId: RepositoryId): Promise<PreparedPullRequest[]>;
   /** `task_pull_requests` */
   taskPullRequests(taskId: string): Promise<PreparedPullRequest[]>;
-  /** `pull_request_open`: pushes the branch and opens or updates the pull request. */
-  openPullRequest(id: string): Promise<PreparedPullRequest>;
+  /** `pull_request_open`: pushes the branch and opens or updates the pull request. `commit` is the shown one; newer work is refused. */
+  openPullRequest(id: string, commit: string): Promise<PreparedPullRequest>;
   /** `git_repository_assign` (owner only, audited). */
   assignRepository(repositoryId: RepositoryId, companyId: string, projectId: string | null): Promise<RepositoryAssignment>;
   // organisation

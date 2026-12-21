@@ -783,6 +783,12 @@ impl AppCore {
         self.resume_runs(runs).await
     }
 
+    /// Something other than the accounts changed that waiting runs depend on:
+    /// the next check on the timer tries them again.
+    pub(crate) fn retry_waiting_soon(&self) {
+        self.work.lock().waited_under.clear();
+    }
+
     /// Check on a timer whether waiting runs can continue. The interval only
     /// bounds how long after a cooldown ends work picks up again.
     pub fn spawn_resource_watch(&self, every: Duration) {
@@ -974,6 +980,7 @@ impl AppCore {
             Err(e) => {
                 // Approved but not runnable (employee gone, workspace missing): say so.
                 let request = self.tools.approvals().get(id).await?.unwrap_or(approved);
+                self.tools.approvals().discard_hidden(&request).await;
                 self.publish_decision(&request, "approved", decided_by, Some(&e.to_string()));
                 return Err(CoreError::Conflict(format!(
                     "the request was approved but could not be run: {e}"
@@ -989,6 +996,7 @@ impl AppCore {
         );
         if request.status != ApprovalStatus::Executed {
             // Refused before the call was claimed: nothing ran, and the run keeps waiting.
+            self.tools.approvals().discard_hidden(&request).await;
             let why = format!(
                 "the approved call was not run: {}",
                 result.render_for_model()
@@ -1110,10 +1118,7 @@ impl AppCore {
         request: &ApprovalRequest,
     ) -> CoreResult<ToolContext> {
         let org_tools = self.org.effective_tools(request.employee_id).await?;
-        let policy = match request.company_id {
-            Some(c) => self.org.get_company(c).await?.policy.approval_policy,
-            None => Default::default(),
-        };
+        let policy = self.org.approval_policy_of(request.employee_id).await?;
         let workspace = Workspace::new(&request.workspace_root)?;
         let mut ctx = ToolContext::new(request.run_id, request.employee_id, workspace)
             .with_permissions(permissions_for(&org_tools))

@@ -71,7 +71,7 @@ export default {
   "class.leaseMismatchDetail": "Erwartet {expected}, gefunden {found}.",
   "class.pushBlocked": "Push nicht erlaubt",
   "class.needsApproval": "Braucht Ihre Freigabe",
-  "class.needsApprovalDetail": "Der Push wartet unter „Freigaben“.",
+  "class.needsApprovalDetail": "Der Push wartet oben auf Sie, unter „Wartet auf Ihre Freigabe“.",
   "class.otherBase": "Auf einer anderen Basis",
   "class.otherBaseDetail": "Basiert auf {base}; bleibt unverändert, bis Sie ihn verschieben.",
   "class.beingMoved": "Wird verschoben",

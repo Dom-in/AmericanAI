@@ -98,7 +98,7 @@ export const repositoriesApi: RepositoriesApi = {
   setFinishChoice: (repositoryId, opensItself) => call<FinishChoice>("repo_finish_choice_set", { repositoryId, opensItself }),
   pullRequests: (repositoryId) => call<PreparedPullRequest[]>("repo_pull_requests", { repositoryId }),
   taskPullRequests: (taskId) => call<PreparedPullRequest[]>("task_pull_requests", { taskId }),
-  openPullRequest: (proposalId) => call<PreparedPullRequest>("pull_request_open", { proposalId }),
+  openPullRequest: (proposalId, commit) => call<PreparedPullRequest>("pull_request_open", { proposalId, commit }),
   assignRepository: (repositoryId, companyId, projectId) => call<RepositoryAssignment>("git_repository_assign", { repositoryId, companyId, projectId }),
   listCompanies,
   listEmployees,

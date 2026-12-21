@@ -180,6 +180,7 @@ export const PLACE_SHORTCUTS: readonly PlaceShortcut[] = [
   { id: "newTask", place: "tasks", keys: ["C"], description: "New task", source: "features/tasks/TaskViews.tsx" },
   { id: "peopleMove", place: "chat", keys: ["↓", "↑"], description: "Move through the people list", source: "features/chat/PeopleColumn.tsx" },
   { id: "closeTab", place: "chat", keys: ["Delete"], description: "Close the selected chat tab", source: "features/chat/ChatTabs.tsx" },
+  { id: "talk", place: "chat", keys: ["Ctrl+Space"], description: "Hold and speak; let go to send (also in Conversations)", source: "features/voice/TalkButton.tsx" },
   { id: "stopReply", place: "conversations", keys: ["Esc"], description: "Stop the reply being written", source: "features/workspace/ThreadView.tsx" },
   { id: "zoom", place: "teamMap", keys: ["+", "-"], description: "Zoom in or out (arrow keys move the map)", source: "features/organisation/TeamMap.tsx" },
   { id: "stepMove", place: "fallbacks", keys: ["Alt+↑", "Alt+↓"], description: "Move the selected model up or down", source: "features/fallback-blocks/FallbackChainEditor.tsx" },
@@ -190,6 +191,6 @@ for (const s of PLACE_SHORTCUTS) localizeFields(s, `app.placeShortcut.${s.id}`, 
 /** The KeyboardEvent.key a shown key stands for ("↑" is "ArrowUp", "Esc" is "Escape"). */
 export function eventKeyOf(shown: string): string {
   const key = shown.length > 1 ? shown.slice(shown.lastIndexOf("+") + 1) : shown;
-  const named: Record<string, string> = { "↑": "ArrowUp", "↓": "ArrowDown", Esc: "Escape" };
+  const named: Record<string, string> = { "↑": "ArrowUp", "↓": "ArrowDown", Esc: "Escape", Space: " " };
   return named[key] ?? (key.length === 1 ? key.toLowerCase() : key);
 }

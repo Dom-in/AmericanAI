@@ -13,7 +13,7 @@ import { toast } from "@/lib/toast";
 import { runFinished } from "@/lib/work";
 import "./runs.css";
 import { BackendReason } from "@/components/BackendReason";
-import { taskTitle } from "@/lib/backendText";
+import { runWaits, taskTitle } from "@/lib/backendText";
 
 /** Now, ticking once a second while `live`. */
 function useNow(live: boolean): number {
@@ -103,7 +103,7 @@ export function RunHeader({ detail }: { detail: RunDetail }) {
           <dd className="num">{cost}</dd>
         </div>
       </dl>
-      {r.status_reason && <p className="muted selectable run-header-reason"><BackendReason text={r.status_reason} /></p>}
+      {r.status_reason && <p className="muted selectable run-header-reason"><BackendReason text={r.status_reason} waits={runWaits(r.status)} /></p>}
     </header>
   );
 }

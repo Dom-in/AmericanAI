@@ -250,7 +250,7 @@ impl AppCore {
                             aai_extagent::AuthMode::VendorLogin => ThinkingCost::Plan,
                             aai_extagent::AuthMode::ApiKey => ThinkingCost::Tokens,
                         },
-                        name: Some(spec.display_name),
+                        name: Some(spec.app_name().to_string()),
                     });
                 }
                 let profile = self

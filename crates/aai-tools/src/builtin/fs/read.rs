@@ -215,7 +215,8 @@ impl Tool for ListDir {
                     EntryKind::Link => ("link", format!("link  {} (not followed)", entry.rel)),
                 };
                 lines.push(line);
-                entries.push(json!({"path": entry.rel, "type": kind, "size": entry.size}));
+                let modified = entry.modified.map(|t| chrono::DateTime::<chrono::Utc>::from(t).to_rfc3339());
+                entries.push(json!({"path": entry.rel, "type": kind, "size": entry.size, "modified": modified}));
                 ControlFlow::Continue(())
             })?;
             let mut content = if lines.is_empty() { format!("{} is empty", start.display()) } else { lines.join("\n") };

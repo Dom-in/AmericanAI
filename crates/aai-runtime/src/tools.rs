@@ -42,6 +42,10 @@ pub struct ToolOutput {
     /// the run instead of carrying on.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub cancelled: bool,
+    /// The call held a secret: its arguments without it. The engine puts
+    /// them in place of the originals in its records.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub masked_arguments: Option<serde_json::Value>,
 }
 
 impl ToolOutput {
@@ -52,6 +56,7 @@ impl ToolOutput {
             files_modified: vec![],
             held_for_approval: None,
             cancelled: false,
+            masked_arguments: None,
         }
     }
     pub fn error(content: impl Into<String>) -> Self {
@@ -61,6 +66,7 @@ impl ToolOutput {
             files_modified: vec![],
             held_for_approval: None,
             cancelled: false,
+            masked_arguments: None,
         }
     }
     /// Nothing ran: the call waits for the decision on approval `approval_id`.
@@ -71,6 +77,7 @@ impl ToolOutput {
             files_modified: vec![],
             held_for_approval: Some(approval_id.into()),
             cancelled: false,
+            masked_arguments: None,
         }
     }
     /// The call was cancelled while it ran; it may have partly taken effect.
@@ -81,6 +88,7 @@ impl ToolOutput {
             files_modified: vec![],
             held_for_approval: None,
             cancelled: true,
+            masked_arguments: None,
         }
     }
 }

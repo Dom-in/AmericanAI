@@ -172,6 +172,7 @@ impl AutomationService {
             trigger: run.trigger.clone(),
             unprompted: run.trigger.kind != TriggerKind::Manual,
             approval: grant.clone(),
+            check: self.check_output(run).await?,
         };
         let limit = step_timeout
             .map(std::time::Duration::from_secs)

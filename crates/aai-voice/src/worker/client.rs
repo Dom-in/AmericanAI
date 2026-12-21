@@ -1,0 +1,123 @@
+//! The app's side of the worker process.
+
+use super::frames::{self, Answer, Request, encode};
+use super::{ARGUMENT, Task};
+use futures::future::BoxFuture;
+use std::path::{Path, PathBuf};
+use std::process::Stdio;
+use std::time::Duration;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::process::{Child, ChildStdin, ChildStdout, Command};
+
+/// Loading several hundred megabytes from a slow disk takes a while.
+const LOAD_WITHIN: Duration = Duration::from_secs(120);
+const ANSWER_WITHIN: Duration = Duration::from_secs(300);
+
+/// Something that turns 16 kHz sound into text. `None`: nobody spoke.
+pub trait Ears: Send {
+    fn transcribe(&mut self, sound: Vec<f32>) -> BoxFuture<'_, Result<Option<String>, String>>;
+}
+
+/// Starts [`Ears`]. Tests have their own.
+pub trait OpenEars: Send + Sync {
+    fn open(&self, folder: PathBuf) -> BoxFuture<'_, Result<Box<dyn Ears>, String>>;
+}
+
+/// The real ones: this program, started again as a worker.
+pub struct WorkerEars {
+    pub program: PathBuf,
+}
+
+impl OpenEars for WorkerEars {
+    fn open(&self, folder: PathBuf) -> BoxFuture<'_, Result<Box<dyn Ears>, String>> {
+        Box::pin(async move {
+            let worker = Worker::start(&self.program, Task::Hearing, &folder).await?;
+            Ok(Box::new(worker) as Box<dyn Ears>)
+        })
+    }
+}
+
+/// A running worker. Dropping it ends the process.
+pub struct Worker {
+    _process: Child,
+    input: ChildStdin,
+    output: ChildStdout,
+}
+
+impl Worker {
+    /// Start `program` as a worker and wait until its models are loaded.
+    pub async fn start(program: &Path, task: Task, folder: &Path) -> Result<Self, String> {
+        let mut command = Command::new(program);
+        command
+            .arg(ARGUMENT)
+            .arg(task.name())
+            .arg(folder)
+            .env_clear()
+            // Windows needs it to load its own libraries.
+            .envs(std::env::var_os("SystemRoot").map(|v| ("SystemRoot", v)))
+            // The library we use cannot send anything; newer ones can, and this turns it off there.
+            .env("ORT_DISABLE_TELEMETRY", "1")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .kill_on_drop(true);
+        #[cfg(windows)]
+        command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+        let mut process = command
+            .spawn()
+            .map_err(|e| format!("it could not be started: {e}"))?;
+        let (Some(input), Some(output)) = (process.stdin.take(), process.stdout.take()) else {
+            return Err("it has no pipes".into());
+        };
+        let mut worker = Self {
+            _process: process,
+            input,
+            output,
+        };
+        match worker.answer(LOAD_WITHIN).await? {
+            Answer::Ready => Ok(worker),
+            Answer::Failed { message } => Err(message),
+            Answer::Text { .. } => Err("it answered out of turn".into()),
+        }
+    }
+
+    async fn ask(&mut self, request: &Request, data: &[u8]) -> Result<Answer, String> {
+        let frame = encode(request, data).map_err(|e| e.to_string())?;
+        self.input
+            .write_all(&frame)
+            .await
+            .map_err(|e| e.to_string())?;
+        self.input.flush().await.map_err(|e| e.to_string())?;
+        self.answer(ANSWER_WITHIN).await
+    }
+
+    async fn answer(&mut self, within: Duration) -> Result<Answer, String> {
+        let read = async {
+            let mut start = [0; 8];
+            self.output.read_exact(&mut start).await?;
+            let (header, data) = frames::lengths(start)?;
+            let mut bytes = vec![0; header + data];
+            self.output.read_exact(&mut bytes).await?;
+            Ok::<_, std::io::Error>(serde_json::from_slice(&bytes[..header])?)
+        };
+        tokio::time::timeout(within, read)
+            .await
+            .map_err(|_| "it did not answer in time".to_string())?
+            .map_err(|e| format!("it ended: {e}"))
+    }
+}
+
+impl Ears for Worker {
+    fn transcribe(&mut self, sound: Vec<f32>) -> BoxFuture<'_, Result<Option<String>, String>> {
+        Box::pin(async move {
+            match self
+                .ask(&Request::Transcribe, &frames::bytes(&sound))
+                .await?
+            {
+                Answer::Text { text } => Ok(text),
+                Answer::Failed { message } => Err(message),
+                Answer::Ready => Err("it answered out of turn".into()),
+            }
+        })
+    }
+}

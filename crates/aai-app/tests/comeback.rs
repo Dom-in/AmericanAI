@@ -91,6 +91,8 @@ async fn world() -> World {
         task: p.task,
         spec: p.spec,
         timezone: "Europe/Warsaw".into(),
+        check: None,
+        model: None,
     };
     core.automation_create_scheduled_task(&owner, &draft, true)
         .await

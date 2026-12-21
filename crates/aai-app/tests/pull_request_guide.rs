@@ -453,7 +453,11 @@ async fn a_fresh_profile_is_led_to_its_first_pull_request() {
     );
     let prepared = w.guide(GuideFor::Latest).await.prepared.unwrap();
     w.core
-        .pull_request_open(&w.owner, prepared.proposal.id)
+        .pull_request_open(
+            &w.owner,
+            prepared.proposal.id,
+            &prepared.proposal.head_commit,
+        )
         .await
         .unwrap();
 
@@ -678,16 +682,22 @@ async fn a_pull_request_github_refuses_says_why_and_can_be_tried_again() {
     r.worked(json!({"files": {"hello.txt": "hello\n"}, "say": "Hello."}))
         .await;
     let prepared = r.w.guide(GuideFor::Latest).await.prepared.unwrap();
-    let id = prepared.proposal.id;
+    let (id, commit) = (prepared.proposal.id, prepared.proposal.head_commit);
     let core = &r.w.core;
     r.w.hosted.lock().unwrap().no_pulls = true;
-    assert!(core.pull_request_open(&r.w.owner, id).await.is_err());
+    assert!(
+        core.pull_request_open(&r.w.owner, id, &commit)
+            .await
+            .is_err()
+    );
     r.w.at(GuideStepId::PullRequest, GuideProblem::ReadyToOpen)
         .await;
     let said = r.w.guide(GuideFor::Latest).await.prepared.unwrap();
     assert!(said.proposal.problem.unwrap().contains("not accessible"));
     r.w.hosted.lock().unwrap().no_pulls = false;
-    core.pull_request_open(&r.w.owner, id).await.unwrap();
+    core.pull_request_open(&r.w.owner, id, &commit)
+        .await
+        .unwrap();
     assert_eq!(r.w.now().await, (None, None));
 }
 

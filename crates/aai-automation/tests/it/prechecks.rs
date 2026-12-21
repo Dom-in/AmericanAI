@@ -52,6 +52,7 @@ pub fn items(n: usize, cursor: &str) -> Result<ProbeFindings, String> {
     Ok(ProbeFindings {
         items: (0..n).map(|i| json!({"n": i})).collect(),
         cursor: Some(json!(cursor)),
+        first_look: false,
     })
 }
 
@@ -372,4 +373,137 @@ async fn pre_checks_are_validated_on_save() {
         f.svc.create(spec).await,
         Err(AutomationError::Invalid(_))
     ));
+}
+
+fn probe_of(url: &str) -> PreCheck {
+    PreCheck::Probe {
+        kind: "feed.new_items".into(),
+        params: json!({ "url": url }),
+    }
+}
+
+#[tokio::test]
+async fn choosing_a_check_starts_from_its_baseline_and_the_steps_get_what_it_found() {
+    let mut f = Fx::new().await;
+    let probe = Arc::new(ScriptedProbe::default());
+    with_probe(&mut f, probe.clone());
+    let mut spec = hourly("Digest", probe_of("https://a.example"));
+    spec.pre_check = None;
+    let wf = f.create(spec).await;
+    next_hour(&f).await;
+    assert!(probe.cursors().is_empty(), "no check yet");
+    assert!(f.exec.calls()[0].ctx.check.is_none());
+
+    f.svc
+        .set_pre_check(
+            wf.id,
+            Some(probe_of("https://a.example")),
+            Some(json!("a1")),
+        )
+        .await
+        .unwrap();
+    probe.answer(items(1, "a2"));
+    let (_, run) = next_hour(&f).await;
+    let given = f.exec.calls()[1].ctx.check.clone().expect("the finding");
+    assert_eq!((given.found, given.items.len()), (true, 1));
+    let runs = [run.unwrap()];
+    assert_eq!(f.svc.pre_checks_of(&runs).await.unwrap().len(), 1);
+
+    // The same check again keeps what it saw; another one starts afresh.
+    f.svc
+        .set_pre_check(
+            wf.id,
+            Some(probe_of("https://a.example")),
+            Some(json!("a9")),
+        )
+        .await
+        .unwrap();
+    next_hour(&f).await;
+    f.svc
+        .set_pre_check(
+            wf.id,
+            Some(probe_of("https://b.example")),
+            Some(json!("b1")),
+        )
+        .await
+        .unwrap();
+    assert!(
+        f.svc
+            .health(wf.id)
+            .await
+            .unwrap()
+            .check
+            .unwrap()
+            .last_outcome
+            .is_none()
+    );
+    next_hour(&f).await;
+    f.svc.set_pre_check(wf.id, None, None).await.unwrap();
+    next_hour(&f).await;
+    assert_eq!(
+        probe.cursors(),
+        [Some(json!("a1")), Some(json!("a2")), Some(json!("b1"))]
+    );
+    assert_eq!(f.exec.count(), 3, "without a check it works every time");
+}
+
+#[tokio::test]
+async fn saving_a_check_again_lets_it_try_without_waiting_out_its_failures() {
+    let mut f = Fx::new().await;
+    let probe = Arc::new(ScriptedProbe::default());
+    with_probe(&mut f, probe.clone());
+    let wf = f.create(hourly("Digest", feed())).await;
+    probe.answer(Err("unreachable".into()));
+    next_hour(&f).await;
+    let state = async || f.svc.health(wf.id).await.unwrap().check.unwrap();
+    assert!(state().await.backoff_until.is_some());
+    f.svc
+        .set_pre_check(wf.id, Some(feed()), None)
+        .await
+        .unwrap();
+    assert!(state().await.backoff_until.is_none());
+}
+
+#[tokio::test]
+async fn a_first_look_is_told_apart_from_nothing_new() {
+    let mut f = Fx::new().await;
+    let probe = Arc::new(ScriptedProbe::default());
+    with_probe(&mut f, probe.clone());
+    f.create(hourly("Digest", feed())).await;
+    probe.answer(Ok(ProbeFindings {
+        items: Vec::new(),
+        cursor: Some(json!("c1")),
+        first_look: true,
+    }));
+    let (_, run) = next_hour(&f).await;
+    let step = f.step(run.unwrap(), PRE_CHECK_STEP).await;
+    assert_eq!(step.output.unwrap()["first_look"], true);
+    next_hour(&f).await;
+    assert_eq!(probe.cursors(), [None, Some(json!("c1"))]);
+}
+
+/// While the work a change started is unfinished, another look would find the
+/// same change again.
+#[tokio::test]
+async fn no_second_look_while_a_run_is_unfinished() {
+    let mut f = Fx::new().await;
+    let probe = Arc::new(ScriptedProbe::default());
+    with_probe(&mut f, probe.clone());
+    let mut spec = hourly("Digest", feed());
+    let gate = StepKind::Approval {
+        prompt: "Go on?".into(),
+        timeout_secs: None,
+        if_unanswered: IfUnanswered::Deny,
+        on_reject: None,
+    };
+    spec.steps = vec![Step::new("gate", gate)];
+    spec.entry = "gate".into();
+    f.create(spec).await;
+    probe.answer(items(1, "c1"));
+    probe.answer(items(1, "c1"));
+    let (_, run) = next_hour(&f).await;
+    assert_eq!(f.status(run.unwrap()).await, RunStatus::WaitingApproval);
+    let (report, run) = next_hour(&f).await;
+    assert!(run.is_none(), "{report:?}");
+    assert_eq!(probe.cursors().len(), 1);
 }

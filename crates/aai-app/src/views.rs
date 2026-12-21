@@ -162,6 +162,10 @@ pub struct EmployeeProfileView {
     pub direct_reports: Vec<EmployeeSummary>,
     /// Tool grants in force now: the employee's own, limited by company policy.
     pub effective_tools: Vec<String>,
+    /// When this employee asks the owner: the company's policy, or the
+    /// employee's own if that is stricter.
+    pub approval_policy: ApprovalPolicy,
+    pub company_approval_policy: ApprovalPolicy,
     /// The exact registry permissions those grants translate to.
     pub permissions: Vec<String>,
     /// Grants with no registered tool behind them: they change nothing yet.
@@ -329,7 +333,12 @@ impl Lookup {
             employee_title: employee.map(|e| e.title.clone()),
             task_title: request.task_id.and_then(|t| self.titles.get(&t).cloned()),
             company_name: company.map(|c| c.name.clone()),
-            policy: company.map(|c| c.policy.approval_policy),
+            policy: company.map(|c| {
+                let own = employee.and_then(|e| e.profile.approval_policy);
+                own.map_or(c.policy.approval_policy, |own| {
+                    c.policy.approval_policy.stricter(own)
+                })
+            }),
             request,
         }
     }
@@ -730,6 +739,8 @@ impl AppCore {
                 .map(summary_of)
                 .collect(),
             effective_tools,
+            approval_policy: self.org.approval_policy_of(id).await?,
+            company_approval_policy: company.policy.approval_policy,
             permissions,
             unbacked_tools,
             workload: self

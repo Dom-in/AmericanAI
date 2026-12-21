@@ -1,4 +1,8 @@
 export default {
+  "jobRules.restoredTitle": "Pracownicy pytają cię najpierw, zgodnie ze swoim stanowiskiem",
+  "jobRules.restoredBody": "Wcześniejsza wersja tego nie pilnowała. Teraz pytają: {names}",
+  "jobRules.unclearTitle": "Zdecyduj, kiedy ci pracownicy mają pytać",
+  "jobRules.unclearBody": "Stanowiska, na które ich zatrudniono, już nie ma, więc jego zasada nie jest znana. Dopóki nie zdecydujesz, pytają przed każdą zmianą: {names}",
   "router.noModels": "Nie ma jeszcze żadnych modeli AI. Połącz usługę AI i wyszukaj jej modele.",
   "router.exhausted": "Żaden model AI nie może się tym teraz zająć: każdy jest wyłączony, przekroczył limit albo zawiódł.",
   "router.notAllowed": "Żaden z działających teraz modeli AI nie jest dozwolony dla tego pracownika. Czeka, aż wybierzesz model.",
@@ -45,6 +49,7 @@ export default {
   "stop.body": "Cała praca pracowników została zatrzymana.",
   "stop.resumed": "Praca wznowiona po zatrzymaniu awaryjnym",
   "stop.released": "Wyłączono zatrzymanie awaryjne",
+  "stop.requestEnded": "Włączono zatrzymanie awaryjne, więc odpowiedź AI została przerwana. Możesz spróbować ponownie po jego wyłączeniu.",
   "notify.taskDone": "Zadanie ukończone",
   "notify.taskFailed": "Zadanie nieudane",
   "notify.taskBlocked": "Zadanie zablokowane",
@@ -149,4 +154,21 @@ export default {
   // The check for planted orders (aai-tools registry/orders.rs)
   "orders.title": "Pewien tekst próbował wydawać polecenia",
   "orders.body": "{name}: w przeczytanym tekście były polecenia dla pracowników AI. Pracownik ma ich nie wykonywać i pracuje dalej. Nie musisz nic robić.",
+  // aai-budget model.rs BlockReason: a money or token limit holds the work
+  "budget.reached": "Limit wydatków jest wykorzystany. Podnieś go na stronie {page} albo poczekaj, aż zacznie się od nowa.",
+  "budget.unpriced": "Nie da się sprawdzić limitu wydatków, bo cena części użycia nie jest znana. Wpisz cenę na stronie {models} albo dopuść użycie bez znanej ceny na stronie {page}.",
+  "budget.checkIn": "To zadanie wydało kwotę, po której chcesz dostać pytanie. Zdecyduj, czy ma iść dalej.",
+  "autoCheck.no_employee": "Nikt nie jest przypisany do tej pracy, więc aplikacja nie ma uprawnień, żeby sprawdzić.",
+  "autoCheck.not_allowed": "Pracownik nie może tego czytać. Zmień jego uprawnienia albo obserwuj coś innego.",
+  "autoCheck.ask_first": "Pracownik musi Cię zapytać, zanim to przeczyta, a przy sprawdzaniu nie może pytać. Zmień tę zasadę albo obserwuj coś innego.",
+  "autoCheck.refused": "Zasady bezpieczeństwa aplikacji nie pozwalają na ten adres lub plik.",
+  "autoCheck.unreachable": "Nie udało się połączyć.",
+  "autoCheck.missing": "Nie ma tego w tym miejscu.",
+  "autoCheck.too_large": "W folderze jest za dużo plików, żeby je porównać. Wybierz mniejszy.",
+  "autoCheck.repository_gone": "Repozytorium nie jest już połączone z tą firmą.",
+  "autoCheck.repository_failed": "GitHub nie przysłał listy commitów.",
+  "autoCheck.stopped": "Zatrzymanie awaryjne jest włączone.",
+  "autoCheck.timed_out": "Trwało to zbyt długo.",
+  "autoCheck.other": "Coś poszło nie tak podczas sprawdzania.",
+  "autoCheck.modelWaits": "Nie można użyć modelu AI wybranego dla tej automatyzacji, a żaden inny, który nie kosztuje więcej, nie jest wolny. Przywróć jego działanie albo wybierz dla automatyzacji inny model.",
 };

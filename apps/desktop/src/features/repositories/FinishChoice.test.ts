@@ -6,7 +6,7 @@ import { ConnectForm } from "./ConnectRepoDialog";
 import { FinishChoicePanel, FinishLine, FinishNotice } from "./FinishChoice";
 import { REPO_ID, pendingApi } from "./fixtures.test-data";
 import { PullRequestsBody } from "./PullRequests";
-import { problemText } from "./pullRequestText";
+import { openErrorText, problemText } from "./pullRequestText";
 import type { FinishChoice, GitAccount, PreparedPullRequest } from "./types";
 
 const noop = () => {};
@@ -54,6 +54,7 @@ describe("the choice for finished work", () => {
     expect(html.match(/type="radio"/g)).toHaveLength(2);
     expect(html).toMatch(/is-picked"><input[^>]*checked=""[^>]*><span class="cell-stack"><span>Prepare it and let me open it/);
     expect(html).toContain("opens a pull request into dev. It never merges.");
+    expect(html).toContain("also covers employees and companies set to ask you before every change");
   });
 
   it("is asked when connecting, with preparing picked", () => {
@@ -107,6 +108,12 @@ describe("prepared pull requests", () => {
   it("explain a known problem in plain words and keep an unknown one", () => {
     expect(problemText({ problem: null })).toBeNull();
     expect(problemText({ problem: "forbidden: the emergency stop is on" })).toContain("emergency stop was on");
+    expect(problemText({ problem: "forbidden: it holds what looks like a secret (github token); nothing was published" })).toContain("password or key");
     expect(problemText({ problem: "HTTP 422" })).toBe("Why it was not opened: HTTP 422");
+  });
+
+  it("say that newer work came in, when the click was for older work", () => {
+    expect(openErrorText(new Error("conflict: there is newer work than the one you looked at; look at the changes and open it again"))).toContain("New work came in");
+    expect(openErrorText(new Error("HTTP 422"))).toBe("HTTP 422");
   });
 });

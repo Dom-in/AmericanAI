@@ -23,7 +23,7 @@ impl GitService {
         base_branch: &str,
         force: bool,
     ) -> GitResult<PolicyReport> {
-        self.push_checked(repo, workdir, branch, base_branch, force, None)
+        self.push_checked(repo, workdir, branch, base_branch, force, None, None)
             .await
     }
 
@@ -36,8 +36,16 @@ impl GitService {
         base_branch: &str,
         expected: &str,
     ) -> GitResult<PolicyReport> {
-        self.push_checked(repo, workdir, branch, base_branch, true, Some(expected))
-            .await
+        self.push_checked(
+            repo,
+            workdir,
+            branch,
+            base_branch,
+            true,
+            Some(expected),
+            None,
+        )
+        .await
     }
 
     /// Remote branch names of `remote` in the repository's local clone, from

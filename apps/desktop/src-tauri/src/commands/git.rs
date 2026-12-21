@@ -176,13 +176,18 @@ pub async fn repo_pull_requests(
 }
 
 /// "Open pull request": pushes the task's branch and opens (or updates) it.
+/// `commit` is the one on the screen; newer work is refused.
 #[tauri::command]
 pub async fn pull_request_open(
     state: State<'_, AppState>,
     proposal_id: ProposalId,
+    commit: String,
 ) -> ApiResult<PullRequestView> {
     let actor = state.owner.current().await?.actor();
-    Ok(state.core.pull_request_open(&actor, proposal_id).await?)
+    Ok(state
+        .core
+        .pull_request_open(&actor, proposal_id, &commit)
+        .await?)
 }
 
 /// Give a repository to a company and, optionally, one of its projects.

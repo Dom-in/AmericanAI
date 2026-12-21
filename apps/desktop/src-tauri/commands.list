@@ -367,6 +367,7 @@ job_check_tools
 job_hire_models
 job_hire_preview
 job_hire_confirm
+job_rules_unclear
 job_hire_proposals_list
 job_hire_proposal_decide
 agent_marketplace
@@ -456,6 +457,17 @@ prereqs_cancel_install
 prereqs_dismiss
 prereqs_list_assignees
 prereqs_open_download_page
+voice_status
+voice_settings_get
+voice_settings_set
+voice_install
+voice_install_cancel
+voice_remove
+voice_open_page
+voice_listen_start
+voice_listen_finish
+voice_listen_cancel
+voice_open_microphone_settings
 helper_apps_list
 helper_apps_check
 helper_app_job
@@ -524,6 +536,9 @@ github_watches_list
 github_watch_create
 automation_run_options_set
 automation_ask_set
+automation_check_choices
+automation_check_set
+automation_model_set
 # updates to Discord channels
 update_posts_list
 update_post_create

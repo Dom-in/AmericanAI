@@ -133,6 +133,8 @@ pub struct WalkEntry {
     pub rel: String,
     pub kind: EntryKind,
     pub size: u64,
+    /// When a file was last written, where the file system says so.
+    pub modified: Option<std::time::SystemTime>,
 }
 
 /// Walk a directory inside the workspace in sorted order, pruning ignored
@@ -191,11 +193,11 @@ pub fn walk(
             if rules.is_ignored(&rel, kind == EntryKind::Dir) {
                 continue;
             }
-            let size = if kind == EntryKind::File {
-                entry.metadata().map(|m| m.len()).unwrap_or(0)
-            } else {
-                0
-            };
+            let metadata = (kind == EntryKind::File)
+                .then(|| entry.metadata().ok())
+                .flatten();
+            let size = metadata.as_ref().map_or(0, std::fs::Metadata::len);
+            let modified = metadata.and_then(|m| m.modified().ok());
             if kind == EntryKind::Dir && recursive {
                 subdirs.push(abs.clone());
             }
@@ -204,6 +206,7 @@ pub fn walk(
                 rel,
                 kind,
                 size,
+                modified,
             })
             .is_break()
             {

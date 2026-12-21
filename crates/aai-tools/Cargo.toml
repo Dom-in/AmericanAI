@@ -8,7 +8,7 @@ license.workspace = true
 [dependencies]
 aai-core.workspace = true
 aai-storage.workspace = true
-# The shared detector for text that tries to give orders.
+# The shared scanners: secrets in what leaves, orders in what comes in.
 aai-security.workspace = true
 # Only for the `ToolSpec` type shown to models.
 aai-gateway.workspace = true
