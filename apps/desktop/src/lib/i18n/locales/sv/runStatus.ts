@@ -20,6 +20,7 @@ export default {
   "line.blocker": "Stoppat: {name} rapporterar ett problem och behöver din hjälp.",
   "line.launch_refused": "Stoppat: den externa AI-appen fick inte starta.",
   "line.no_run_limit": "Stoppat: en tokengräns gäller, och den här externa AI-appen har inget dokumenterat sätt att hålla en hel körning inom ett antal token, så den startade inte.",
+  "line.no_token_limit_sent": "Stoppat: en tokengräns gäller, och det här AI-kontot kan inte hållas till ett antal token, så ingen AI anropades.",
   "line.rewound": "Stoppat: arbetet har backats till ett tidigare steg.",
   "line.work_error": "Stoppat: arbetet kunde inte fortsätta.",
   "line.task_closed": "Stoppat: uppgiften är stängd.",

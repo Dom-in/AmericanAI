@@ -31,6 +31,7 @@ export const RUN_REASONS = [
   "blocker",
   "launch_refused",
   "no_run_limit",
+  "no_token_limit_sent",
   "rewound",
   "work_error",
   "task_closed",

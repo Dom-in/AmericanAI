@@ -798,6 +798,7 @@ fn cause_of_run(run: &aai_runtime::Run) -> HoldCause {
         R::OwnerPause | R::Paused => HoldCause::Paused,
         R::StoppedByOwner | R::Stopping => HoldCause::StoppedByYou,
         R::BudgetCap | R::BudgetUnchecked => HoldCause::Budget,
+        R::NoTokenLimitSent => HoldCause::NoTokenCount,
         R::ModelLimit => HoldCause::UsageLimit,
         R::NoModel | R::ModelSignIn => HoldCause::NoModel,
         R::Approval | R::Decided => HoldCause::Approval,
