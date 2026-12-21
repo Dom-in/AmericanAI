@@ -83,7 +83,7 @@ tracing-appender = "0.2"
 [target.'cfg(windows)'.dependencies]
 # Already in the tree. The keep-awake power request and the named event behind
 # "one running app" (src/lifecycle/power.rs, instance.rs).
-windows-sys = { version = "0.61", features = [
+windows-sys = { version = "0.101", features = [
     "Win32_Foundation",
     "Win32_Security",
     "Win32_System_Power",
