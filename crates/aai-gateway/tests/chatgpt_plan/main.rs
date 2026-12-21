@@ -218,6 +218,46 @@ async fn limit_and_not_eligible_are_said_plainly() {
     }
 }
 
+/// What a free account can meet: the refusal when the models are listed right
+/// after the sign-in, and again at a message. Each is said for what it is,
+/// asked once, and never answered with another sign-in.
+#[tokio::test]
+async fn a_refused_account_is_told_so_and_nothing_is_repeated() {
+    let code = |c: &str| json!({"error": {"code": c, "message": "m"}});
+    for (body, said, state) in [
+        (
+            code("subscription_sharing_user_not_eligible"),
+            "cannot be used in other apps",
+            PlanState::NotEligible,
+        ),
+        (
+            json!({"detail": "region not supported"}),
+            "region not supported",
+            PlanState::RefusedHere,
+        ),
+        (
+            code("chatpass_v2_scope_not_authorized"),
+            "this app may not use it",
+            PlanState::RefusedHere,
+        ),
+    ] {
+        let w = world().await;
+        w.fake.refuse_all(403, body);
+        let a = w.sign_in(None).await.unwrap();
+        let e = w.gw.discover_models(a.id).await.unwrap_err();
+        assert!(e.to_string().contains(said), "{e}");
+        assert_eq!(w.state(a.id).await, state);
+        assert_eq!(w.fake.asked(), 1, "not retried");
+
+        let e = w.gw.chat(a.id, &ask(), &owner_chat()).await.unwrap_err();
+        assert!(e.to_string().contains(said), "{e}");
+        assert_eq!(w.state(a.id).await, state);
+        assert_eq!(w.fake.asked(), 2, "not retried");
+        assert_eq!(w.fake.authorize_requests().len(), 1);
+        assert!(w.fake.grants("refresh_token").is_empty());
+    }
+}
+
 #[tokio::test]
 async fn parallel_requests_renew_once() {
     let w = world().await;

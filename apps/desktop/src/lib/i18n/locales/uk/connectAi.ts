@@ -36,4 +36,7 @@ export default {
   enterKey: "Ввести ключ",
   moreOptions: "Більше параметрів",
   notListed: "{model} (немає в поточному списку)",
+  chatgptAgainTitle: "Ще один обліковий запис ChatGPT",
+  chatgptAgainBody: "AmericanAI використовує один за раз. Ви можете перемикатися між ними будь-коли.",
+  anotherAction: "Додати обліковий запис",
 };
