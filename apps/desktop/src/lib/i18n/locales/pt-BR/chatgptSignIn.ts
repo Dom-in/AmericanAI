@@ -10,6 +10,7 @@ export default {
   account: "Conta do ChatGPT",
   connected: "Conectado",
   using: "Usando o plano do ChatGPT",
+  sharedThroughEmployee: "Todos que podem dar trabalho a este funcionário ou escrever para ele no chat usam o plano do ChatGPT do proprietário.",
   manageUsage: "Gerenciar uso",
   notAllowed: "Ainda sem permissão",
   notAllowedHint: "Você entrou, mas não deixou o AmericanAI usar seu plano. Continue para permitir.",

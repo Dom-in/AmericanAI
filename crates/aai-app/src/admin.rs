@@ -262,10 +262,19 @@ impl AppCore {
                 }),
             ));
         }
-        self.audited(actor, &checks, async {
-            Ok(self.org.hire_employee(employee).await?)
-        })
-        .await
+        let hired = self
+            .audited(actor, &checks, async {
+                Ok(self.org.hire_employee(employee).await?)
+            })
+            .await?;
+        crate::ext_agents::confirm_if_owner(
+            &self.db,
+            actor,
+            hired.id,
+            &hired.profile.tool_permissions,
+        )
+        .await?;
+        Ok(hired)
     }
 
     pub async fn admin_update_employee(

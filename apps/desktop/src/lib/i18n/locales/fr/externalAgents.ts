@@ -41,6 +41,7 @@ export default {
   staffingNote: "Un employé affecté à une application d'agent y effectue ses tâches, dans une copie séparée du dépôt de la tâche. Avant chaque lancement, l'application vérifie toujours les autorisations, les pauses, l'arrêt d'urgence, votre accord à la première utilisation et si vous faites confiance au dépôt. Le travail terminé passe en revue ; rien n'est validé à leur place.",
   engine: "Le moteur d'AmericanAI",
   worksThrough: "Comment {name} travaille",
+  onOwnersAccount: "{name} travaille via {app}, avec le compte et l'abonnement personnels du propriétaire. Toute personne qui peut confier du travail à {name} ou lui écrire dans le chat utilise cet abonnement.",
   staffFailed: "Impossible de changer la façon dont {name} travaille",
   notYetAllowed: "{name} ne peut pas encore utiliser les applications de ce PC : ses tâches seraient refusées.",
   notYetAllowedCompany: "{name} ne peut pas encore utiliser les applications de ce PC : ses tâches seraient refusées. L'autoriser modifie aussi les règles de votre entreprise, pour que d'autres employés puissent l'être aussi.",

@@ -273,7 +273,7 @@ export function Conversation({ person: p, people }: { person: Person; people: re
           }
           stopping={halt.isPending}
         />
-        {!p.retired && <EmployeePlanNote employeeId={p.employee_id} profile={profile.data} />}
+        {!p.retired && <EmployeePlanNote employeeId={p.employee_id} name={p.name} profile={profile.data} />}
       </div>
     </div>
   );

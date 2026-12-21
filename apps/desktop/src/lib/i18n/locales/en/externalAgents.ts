@@ -41,6 +41,7 @@ export default {
   staffingNote: "An employee set to an agent app does their tasks through it, in a separate copy of the task's repository. Before each start the app still checks permissions, pauses, the emergency stop, your approval on first use and whether you trust the repository. Finished work goes to review; nothing is committed for them.",
   engine: "AmericanAI's own engine",
   worksThrough: "How {name} works",
+  onOwnersAccount: "{name} works through {app}, on the owner's own account and plan. Everyone who can give {name} work or write to {name} in the chat uses that plan.",
   staffFailed: "Could not change how {name} works",
   notYetAllowed: "{name} may not use apps on this PC yet, so their tasks would be refused.",
   notYetAllowedCompany: "{name} may not use apps on this PC yet, so their tasks would be refused. Allowing it also changes your company's rules, so that other employees can be allowed too.",

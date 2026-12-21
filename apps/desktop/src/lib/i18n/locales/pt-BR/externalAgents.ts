@@ -41,6 +41,7 @@ export default {
   staffingNote: "Um funcionário ligado a um app de agente faz as tarefas por ele, em uma cópia separada do repositório da tarefa. Antes de cada início, o app ainda verifica permissões, pausas, a parada de emergência, sua aprovação no primeiro uso e se você confia no repositório. O trabalho pronto vai para revisão; nada é commitado por eles.",
   engine: "O motor próprio do AmericanAI",
   worksThrough: "Como {name} trabalha",
+  onOwnersAccount: "{name} trabalha pelo {app}, com a conta e o plano do próprio proprietário. Todos que podem dar trabalho a {name} ou escrever para {name} no chat usam esse plano.",
   staffFailed: "Não foi possível mudar como {name} trabalha",
   notYetAllowed: "{name} ainda não pode usar apps deste PC, então as tarefas seriam recusadas.",
   notYetAllowedCompany: "{name} ainda não pode usar apps deste PC, então as tarefas seriam recusadas. Permitir também muda as regras da sua empresa, para que outros funcionários possam receber a permissão.",

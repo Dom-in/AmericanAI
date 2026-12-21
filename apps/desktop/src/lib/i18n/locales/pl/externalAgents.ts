@@ -41,6 +41,7 @@ export default {
   staffingNote: "Pracownik przypisany do aplikacji agenta wykonuje przez nią zadania, w osobnej kopii repozytorium zadania. Przed każdym uruchomieniem aplikacja nadal sprawdza uprawnienia, pauzy, zatrzymanie awaryjne, twoją zgodę przy pierwszym użyciu i to, czy ufasz repozytorium. Gotowa praca trafia do przeglądu; nic nie jest za nich zatwierdzane w repozytorium.",
   engine: "Własny silnik AmericanAI",
   worksThrough: "Jak pracuje {name}",
+  onOwnersAccount: "{name} pracuje przez {app}, na własnym koncie i planie właściciela. Każdy, kto może dać {name} pracę albo napisać do {name} na czacie, korzysta z tego planu.",
   staffFailed: "Nie udało się zmienić sposobu pracy: {name}",
   notYetAllowed: "{name} nie ma jeszcze zgody na aplikacje z tego komputera, więc zadania zostałyby odrzucone.",
   notYetAllowedCompany: "{name} nie ma jeszcze zgody na aplikacje z tego komputera, więc zadania zostałyby odrzucone. Zgoda zmieni też zasady firmy, tak aby można było ją dać także innym pracownikom.",

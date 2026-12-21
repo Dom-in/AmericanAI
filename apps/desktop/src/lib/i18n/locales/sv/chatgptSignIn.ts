@@ -10,6 +10,7 @@ export default {
   account: "ChatGPT-konto",
   connected: "Ansluten",
   using: "Använder ChatGPT-abonnemang",
+  sharedThroughEmployee: "Alla som kan ge den här medarbetaren arbete eller skriva till den i chatten använder ägarens ChatGPT-abonnemang.",
   manageUsage: "Hantera användning",
   notAllowed: "Inte tillåtet än",
   notAllowedHint: "Du loggade in men lät inte AmericanAI använda ditt abonnemang. Fortsätt för att tillåta det.",

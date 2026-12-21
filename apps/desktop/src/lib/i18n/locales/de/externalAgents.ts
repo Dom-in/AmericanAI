@@ -41,6 +41,7 @@ export default {
   staffingNote: "Ein Mitarbeiter mit einer Agenten-App erledigt seine Aufgaben darüber, in einer eigenen Kopie des Repositorys der Aufgabe. Vor jedem Start prüft die App weiterhin Erlaubnisse, Pausen, den Not-Aus, Ihre Freigabe bei der ersten Nutzung und ob Sie dem Repository vertrauen. Fertige Arbeit geht in die Prüfung; nichts wird für sie committet.",
   engine: "Die eigene Engine von AmericanAI",
   worksThrough: "Wie {name} arbeitet",
+  onOwnersAccount: "{name} arbeitet über {app}, mit dem eigenen Konto und Abo des Inhabers. Alle, die {name} Arbeit geben oder {name} im Chat schreiben können, nutzen dieses Abo.",
   staffFailed: "Die Arbeitsweise von {name} konnte nicht geändert werden",
   notYetAllowed: "{name} darf Apps auf diesem PC noch nicht nutzen, Aufgaben würden also abgelehnt.",
   notYetAllowedCompany: "{name} darf Apps auf diesem PC noch nicht nutzen, Aufgaben würden also abgelehnt. Die Erlaubnis ändert auch die Regeln deiner Firma, sodass sie auch anderen Mitarbeitern erteilt werden kann.",

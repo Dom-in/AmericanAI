@@ -41,6 +41,7 @@ export default {
   staffingNote: "En medarbetare som är kopplad till en agentapp gör sina uppgifter genom den, i en separat kopia av uppgiftens repository. Före varje start kontrollerar appen fortfarande tillstånd, pauser, nödstoppet, ditt godkännande vid första användningen och om du litar på repositoryt. Färdigt arbete går till granskning; inget checkas in åt dem.",
   engine: "AmericanAI:s egen motor",
   worksThrough: "Hur {name} arbetar",
+  onOwnersAccount: "{name} arbetar via {app}, på ägarens eget konto och abonnemang. Alla som kan ge {name} arbete eller skriva till {name} i chatten använder det abonnemanget.",
   staffFailed: "Kunde inte ändra hur {name} arbetar",
   notYetAllowed: "{name} får inte använda appar på den här datorn än, så uppgifterna skulle nekas.",
   notYetAllowedCompany: "{name} får inte använda appar på den här datorn än, så uppgifterna skulle nekas. Att tillåta det ändrar också företagets regler, så att fler medarbetare kan få tillåtelse.",

@@ -21,7 +21,7 @@ pub use permission::{RunPermissions, TOOL_ID as PERMISSION_TOOL};
 pub use service::ExtAgents;
 pub use sign_in::{SignInResult, SignInRunning, VendorPage, VendorSignInView};
 pub use staffing::ExtAgentRepo;
-pub(crate) use staffing::staffed_on;
+pub(crate) use staffing::{confirm_if_owner, staffed_on};
 pub use usage::ObservedUsage;
 pub(crate) use usage::{observed, reported_reset, waiting_for_reset};
 pub(crate) use work::ExtWork;
@@ -76,6 +76,9 @@ pub struct ExtAgentView {
     pub saved: bool,
     pub enabled: bool,
     pub access: AccessKind,
+    /// A run may use the owner's own sign-in, account and plan (S138): only
+    /// the owner sets it up, and the screens say so (S139).
+    pub owners_sign_in: bool,
     pub detection: Detection,
     pub connection: ConnectionStatus,
     /// The usage windows the CLI last reported in a run, and when; null
@@ -109,6 +112,16 @@ fn runs_the_same(old: &ExternalAgentSpec, new: &ExternalAgentSpec) -> bool {
 /// Shown as is; the app translates it.
 pub const OWNERS_OWN_ACCOUNT: &str = "only the owner can do this: the agent app works on the owner's own account and plan, so ask the owner";
 
+/// Refusal when someone other than the owner would put the owner's own
+/// ChatGPT plan to work. Shown as is; the app translates it.
+pub const OWNERS_OWN_PLAN: &str =
+    "only the owner can do this: it uses the owner's own ChatGPT plan, so ask the owner";
+
+/// [`require_owner`] with the reason for a ChatGPT plan.
+pub(crate) fn require_owner_of_plan(actor: &Actor) -> CoreResult<()> {
+    require_owner(actor).map_err(|_| CoreError::PermissionDenied(OWNERS_OWN_PLAN.into()))
+}
+
 /// The owner, signed in: no admin, manager or member may connect, switch
 /// on, approve or allow an agent app that runs on the owner's own sign-in.
 pub(crate) fn require_owner(actor: &Actor) -> CoreResult<()> {
@@ -118,13 +131,32 @@ pub(crate) fn require_owner(actor: &Actor) -> CoreResult<()> {
     }
 }
 
-/// [`require_owner`] when `spec` works on the vendor's sign-in rather than
-/// an API key.
+/// [`require_owner`] when a run of `spec` may use the owner's own sign-in.
 fn require_owner_for(actor: &Actor, spec: &ExternalAgentSpec) -> CoreResult<()> {
-    if spec.auth.mode == AuthMode::VendorLogin {
+    if may_use_owners_sign_in(spec) {
         require_owner(actor)?;
     }
     Ok(())
+}
+
+/// Whether a run of `spec` may end up on the owner's own sign-in. Always on
+/// the vendor's sign-in. With an API key too, unless the CLI is known to
+/// ignore any stored sign-in: a CLI that finds no usable key may otherwise
+/// fall back to the one in the owner's user profile (S138). Shown today
+/// only for Claude Code with `--bare`, which never reads the claude.ai
+/// login; anything else is treated as the owner's.
+pub(crate) fn may_use_owners_sign_in(spec: &ExternalAgentSpec) -> bool {
+    match spec.auth.mode {
+        AuthMode::VendorLogin => true,
+        AuthMode::ApiKey => !key_run_ignores_sign_in(spec),
+    }
+}
+
+fn key_run_ignores_sign_in(spec: &ExternalAgentSpec) -> bool {
+    let claude = std::path::Path::new(&spec.executable)
+        .file_stem()
+        .is_some_and(|s| s.to_string_lossy().eq_ignore_ascii_case("claude"));
+    claude && spec.args.iter().any(|a| a == "--bare")
 }
 
 fn require_human(actor: &Actor, what: &str) -> CoreResult<()> {
@@ -202,6 +234,7 @@ impl AppCore {
         ExtAgentView {
             warnings: warnings_of(&spec),
             access: AccessKind::of(spec.auth.mode),
+            owners_sign_in: may_use_owners_sign_in(&spec),
             spec,
             saved,
             enabled,

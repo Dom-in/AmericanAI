@@ -33,7 +33,9 @@ describe("errorText", () => {
     const e = new AppError({ code: "permission_denied", message: "permission denied: only the owner can do this: the agent app works on the owner's own account and plan, so ask the owner", provider_kind: null, retry_after_secs: null });
     expect(errorCode(e)).toBe("ext_agent.owners_own");
     expect(errorText(e, t)).toBe("Only the owner can do this. The agent app works on the owner's own account and plan, so ask the owner.");
-    for (const l of LOCALES) expect(messagesOf(l.code).has("errors.ext_agent.owners_own"), l.code).toBe(true);
+    for (const l of LOCALES) for (const k of ["errors.ext_agent.owners_own", "errors.ext_agent.owners_plan"]) expect(messagesOf(l.code).has(k), `${l.code} ${k}`).toBe(true);
+    const plan = new AppError({ code: "permission_denied", message: "permission denied: only the owner can do this: it uses the owner's own ChatGPT plan, so ask the owner", provider_kind: null, retry_after_secs: null });
+    expect(errorCode(plan)).toBe("ext_agent.owners_plan");
     await setLocale("pl");
     expect(errorText(e, t)).toBe("Tylko właściciel może to zrobić. Aplikacja agenta działa na własnym koncie i planie właściciela, więc poproś właściciela.");
   });

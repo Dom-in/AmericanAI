@@ -22,6 +22,29 @@ fn staffing_key(employee: EmployeeId) -> String {
 
 const DEFAULT_KEY: &str = "ext_agent.default_for_new";
 
+/// The owner hired this employee, or gave them agent apps, themselves: the
+/// default may reach them (S136).
+fn owner_confirmed_key(employee: EmployeeId) -> String {
+    format!("ext_agent.owner_confirmed.{employee}")
+}
+
+/// Mark `employee` as the owner's own decision when `actor` is the owner and
+/// the employee was given agent apps (`external_agent.run`) by that same
+/// decision; nothing for anyone else.
+pub(crate) async fn confirm_if_owner(
+    db: &Db,
+    actor: &Actor,
+    employee: EmployeeId,
+    tools: &[String],
+) -> CoreResult<()> {
+    if super::require_owner(actor).is_ok() && tools.iter().any(|t| t == PERM_EXTERNAL_AGENT) {
+        db.settings()
+            .set(&owner_confirmed_key(employee), &true)
+            .await?;
+    }
+    Ok(())
+}
+
 /// The agent the owner chose for new employees, and since when.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub(super) struct DefaultAgent {
@@ -47,8 +70,10 @@ pub(super) async fn set_default_agent(db: &Db, agent: Option<&str>) -> CoreResul
 }
 
 /// The external agent an employee works through, if any: what was set for
-/// them, or else the owner's default if they were hired after it was chosen
-/// and may run agent apps (anyone else would only be refused at the launch gate).
+/// them, or else the owner's default if they were hired after it was chosen,
+/// may run agent apps (anyone else would only be refused at the launch gate),
+/// and were hired or given agent apps by the owner. An employee someone else
+/// hired or gave agent apps never reaches the owner's sign-in this way.
 pub(crate) async fn staffed_on(db: &Db, employee: EmployeeId) -> CoreResult<Option<String>> {
     if let Some(set) = db
         .settings()
@@ -62,7 +87,13 @@ pub(crate) async fn staffed_on(db: &Db, employee: EmployeeId) -> CoreResult<Opti
     };
     let org = OrgService::new(db.clone(), EventBus::default());
     let e = org.get_employee(employee).await?;
-    let allowed = e.created_at >= default.since
+    let confirmed = db
+        .settings()
+        .get::<bool>(&owner_confirmed_key(employee))
+        .await?
+        .unwrap_or(false);
+    let allowed = confirmed
+        && e.created_at >= default.since
         && org
             .effective_tools(employee)
             .await?

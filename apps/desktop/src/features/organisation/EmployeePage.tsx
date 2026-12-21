@@ -88,7 +88,7 @@ function Profile({ view }: { view: EmployeeProfileView }) {
   return (
     <>
       <EmployeeHero view={view} org={org.data} busy={act.isPending} onAct={(action) => act.mutate(action)} onEdit={() => setEditing(true)} />
-      {!retired && <EmployeePlanNote employeeId={e.id} profile={view} />}
+      {!retired && <EmployeePlanNote employeeId={e.id} name={e.name} profile={view} />}
       {failure && <ErrorState error={failure.error} title={failure.what} />}
 
       <Panel title={tt("tasks.runs")} flush>

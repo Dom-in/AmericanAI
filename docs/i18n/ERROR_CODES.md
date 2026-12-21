@@ -132,6 +132,7 @@ show their scrubbed English text until each gets its own key.
 | `digest.bad_date` | "{date}" is not a date (YYYY-MM-DD). | `date` | `commands/digest.rs:43` |
 | `planning.human_only` | Planning decisions are made by a signed-in person. | – | `crates/aai-app/src/planning.rs:237` |
 | `ext_agent.owners_own` | Only the owner can do this. The agent app works on the owner's own account and plan, so ask the owner. | – | `crates/aai-app/src/ext_agents.rs` `OWNERS_OWN_ACCOUNT` |
+| `ext_agent.owners_plan` | Only the owner can do this. It uses the owner's own ChatGPT plan, so ask the owner. | – | `crates/aai-app/src/ext_agents.rs` `OWNERS_OWN_PLAN` |
 
 ### 2.7 Updater (`apps/desktop/src-tauri/src/updater.rs`, `api_error` at `:195`)
 

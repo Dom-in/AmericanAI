@@ -56,12 +56,14 @@ fn spec(id: &str) -> ExternalAgentSpec {
     }
 }
 
-/// [`spec`] on an API key of the company's own, not the owner's sign-in.
+/// Claude Code on an API key of the company's own, run with `--bare` so it
+/// never reads a stored claude.ai sign-in: not the owner's.
 fn key_spec(id: &str) -> ExternalAgentSpec {
-    let mut s = spec(id);
-    s.auth.mode = AuthMode::ApiKey;
+    let mut s = aai_extagent::presets::claude_code_api_key();
+    s.id = id.into();
+    s.executable = format!("C:/tools/claude{}", std::env::consts::EXE_SUFFIX);
     s.auth.key = Some(ApiKeyConfig {
-        env_var: "FAKE_API_KEY".into(),
+        env_var: "ANTHROPIC_API_KEY".into(),
         secret_ref: format!("ext-agent/{id}"),
     });
     s.api_key_exposure_acknowledged = true;
@@ -407,4 +409,110 @@ async fn only_the_owner_lets_their_own_claude_account_answer_in_the_chat() {
         "nothing was asked for on the owner's account"
     );
     w.core.cli_chat_allow(&w.owner, ada).await.unwrap();
+}
+
+/// The owner's default reaches only hires the owner made or gave agent
+/// apps: an admin hiring or granting does not put anyone on the owner's
+/// sign-in (S136).
+#[tokio::test]
+async fn an_admins_hire_or_grant_never_reaches_the_owners_default() {
+    let w = world().await;
+    let admin = w.person("Ann", Role::Admin).await;
+    let exe = w
+        .dir
+        .path()
+        .join(format!("claude{}", std::env::consts::EXE_SUFFIX));
+    std::fs::copy(FAKE, &exe).unwrap();
+    let mut claude = aai_extagent::presets::claude_code_subscription();
+    claude.executable = exe.to_string_lossy().into_owned();
+    w.core.ext_agent_save(&w.owner, claude).await.unwrap();
+    let mut policy = w.core.org.get_company(w.company).await.unwrap().policy;
+    policy.allowed_tools.push(PERM_EXTERNAL_AGENT.into());
+    let patch = CompanyPatch {
+        policy: Some(policy),
+        ..Default::default()
+    };
+    w.core.org.update_company(w.company, patch).await.unwrap();
+    w.core
+        .ext_agent_set_enabled(&w.owner, "claude-code", true)
+        .await
+        .unwrap();
+    w.core
+        .vendor_set_default(&w.owner, Some("claude-code"))
+        .await
+        .unwrap();
+    let new = |name: &str, tools: Vec<String>| {
+        let mut e = NewEmployee::new(w.company, name, "Developer", RoleKind::Specialist);
+        e.profile.tool_permissions = tools;
+        e
+    };
+    let may = || vec![PERM_EXTERNAL_AGENT.to_string()];
+
+    let by_admin = w
+        .core
+        .admin_hire_employee(&admin, new("Ada", may()))
+        .await
+        .unwrap()
+        .id;
+    assert_eq!(w.core.ext_agent_staffing(by_admin).await.unwrap(), None);
+    let plain = w
+        .core
+        .admin_hire_employee(&w.owner, new("Bob", vec![]))
+        .await
+        .unwrap()
+        .id;
+    w.core
+        .extension_grant_set(&admin, w.company, Some(plain), PERM_EXTERNAL_AGENT, true)
+        .await
+        .unwrap();
+    assert_eq!(w.core.ext_agent_staffing(plain).await.unwrap(), None);
+
+    // The owner's own hire, or the owner's own grant, does reach it.
+    let by_owner = w
+        .core
+        .admin_hire_employee(&w.owner, new("Cy", may()))
+        .await
+        .unwrap()
+        .id;
+    assert_eq!(
+        w.core
+            .ext_agent_staffing(by_owner)
+            .await
+            .unwrap()
+            .as_deref(),
+        Some("claude-code")
+    );
+    w.core
+        .extension_grant_set(&w.owner, w.company, Some(plain), PERM_EXTERNAL_AGENT, true)
+        .await
+        .unwrap();
+    assert_eq!(
+        w.core.ext_agent_staffing(plain).await.unwrap().as_deref(),
+        Some("claude-code")
+    );
+}
+
+/// An API key only keeps a run off the owner's sign-in when the CLI is known
+/// to ignore it; otherwise it may fall back to the owner's stored login, so
+/// it is the owner's too (S138).
+#[tokio::test]
+async fn an_api_key_that_may_fall_back_to_the_owners_sign_in_is_the_owners() {
+    let w = world().await;
+    let admin = w.person("Ann", Role::Admin).await;
+    let mut not_bare = key_spec("no-bare");
+    not_bare.args.retain(|a| a != "--bare");
+    let mut custom = spec("custom-key");
+    custom.auth.mode = AuthMode::ApiKey;
+    custom.auth.key = key_spec("custom-key").auth.key;
+    custom.api_key_exposure_acknowledged = true;
+    for s in [not_bare, custom] {
+        let id = s.id.clone();
+        not_the_owner(w.core.ext_agent_save(&admin, s.clone()).await, &id);
+        w.core.ext_agent_save(&w.owner, s).await.unwrap();
+        not_the_owner(w.core.ext_agent_set_enabled(&admin, &id, true).await, &id);
+    }
+    w.core
+        .ext_agent_save(&admin, key_spec("bare"))
+        .await
+        .unwrap();
 }

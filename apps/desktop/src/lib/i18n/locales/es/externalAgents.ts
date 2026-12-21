@@ -41,6 +41,7 @@ export default {
   staffingNote: "Un empleado asignado a una aplicación de agente hace sus tareas con ella, en una copia aparte del repositorio de la tarea. Antes de cada inicio la aplicación sigue comprobando permisos, pausas, la parada de emergencia, tu aprobación en el primer uso y si confías en el repositorio. El trabajo terminado pasa a revisión; no se confirma nada por ellos.",
   engine: "El motor propio de AmericanAI",
   worksThrough: "Cómo trabaja {name}",
+  onOwnersAccount: "{name} trabaja a través de {app}, con la cuenta y el plan propios del propietario. Todos los que pueden darle trabajo a {name} o escribirle en el chat usan ese plan.",
   staffFailed: "No se pudo cambiar cómo trabaja {name}",
   notYetAllowed: "{name} aún no puede usar apps de este PC, así que sus tareas se rechazarían.",
   notYetAllowedCompany: "{name} aún no puede usar apps de este PC, así que sus tareas se rechazarían. Permitirlo también cambia las reglas de tu empresa, de modo que se pueda permitir a otros empleados.",
