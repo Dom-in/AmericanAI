@@ -388,6 +388,8 @@ async fn a_passed_run_is_proof_only_when_a_person_says_so_and_the_code_is_the_sa
         prove(w.owner.clone(), 1).await,
         Err(CoreError::Invalid(_))
     ));
+    // As checked out: git may have changed the line endings.
+    let tested = std::fs::read(folder.join("src/lib.rs")).unwrap();
     std::fs::write(folder.join("src/lib.rs"), FAILS).unwrap();
     assert!(matches!(
         prove(w.owner.clone(), 0).await,
@@ -395,7 +397,7 @@ async fn a_passed_run_is_proof_only_when_a_person_says_so_and_the_code_is_the_sa
     ));
     assert_eq!(unverified().await, 1);
 
-    std::fs::write(folder.join("src/lib.rs"), PASSES).unwrap();
+    std::fs::write(folder.join("src/lib.rs"), tested).unwrap();
     let proven = prove(w.owner.clone(), 0).await.unwrap();
     assert_eq!(proven.proof_criterion, Some(0));
     assert_eq!(unverified().await, 0);
