@@ -430,6 +430,11 @@ impl AppCore {
 
     /// Approve or reject the step a run is held at. Authorised by the step's
     /// risk like a held tool call, and recorded in the audit trail.
+    ///
+    /// While the emergency stop is engaged an approval is refused, like a held
+    /// tool call's: the step stays waiting for the owner, so releasing the
+    /// stop does not let a run carry on by a decision taken under it.
+    /// Rejecting stays possible.
     pub async fn automation_decide(
         &self,
         actor: &Actor,
@@ -437,6 +442,9 @@ impl AppCore {
         approve: bool,
         note: Option<String>,
     ) -> CoreResult<WorkflowRun> {
+        if approve {
+            self.ensure_running()?;
+        }
         let pending = self
             .automation
             .pending_approvals()
