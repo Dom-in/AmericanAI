@@ -235,7 +235,6 @@ impl VoiceService {
     ) -> Result<Vec<f32>, VoiceProblem> {
         // Keeps the models loaded.
         self.0.uses.fetch_add(1, Ordering::Relaxed);
-        self.with_ears(halt, async |ears| ears.watch(sound).await)
-            .await
+        self.with_ears(halt, |ears| ears.watch(sound)).await
     }
 }

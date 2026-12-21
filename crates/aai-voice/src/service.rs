@@ -10,6 +10,7 @@ use crate::speaker::{SpeakId, SpeakState, SpeakWith, Speaker};
 use crate::store::{DownloadProblem, Packs, VoiceFiles};
 use crate::worker::{Ears, OpenEars, WorkerEars};
 use crate::{VoiceProblem, failed, lock};
+use futures::future::BoxFuture;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -600,9 +601,7 @@ impl VoiceService {
         sound: Vec<f32>,
         halt: &CancellationToken,
     ) -> Result<Option<String>, VoiceProblem> {
-        let result = self
-            .with_ears(halt, async |ears| ears.transcribe(sound).await)
-            .await;
+        let result = self.with_ears(halt, |ears| ears.transcribe(sound)).await;
         self.unload_when_idle();
         result
     }
@@ -610,7 +609,7 @@ impl VoiceService {
     async fn with_ears<T>(
         &self,
         halt: &CancellationToken,
-        work: impl AsyncFnOnce(&mut dyn Ears) -> Result<T, String>,
+        work: impl FnOnce(&mut Box<dyn Ears>) -> BoxFuture<'_, Result<T, String>>,
     ) -> Result<T, VoiceProblem> {
         let mut ears = tokio::select! {
             biased;
@@ -620,7 +619,7 @@ impl VoiceService {
         let result = tokio::select! {
             biased;
             () = halt.cancelled() => Err(VoiceProblem::Stopped),
-            result = async { work(&mut **self.loaded(&mut ears, halt).await?).await.map_err(failed) } => result,
+            result = async { work(self.loaded(&mut ears, halt).await?).await.map_err(failed) } => result,
         };
         if result.is_err() {
             // It may be in the middle of something: the next one starts afresh.
