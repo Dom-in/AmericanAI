@@ -1,8 +1,10 @@
 //! Pull-request modes, naming templates, merge readiness and traceability.
 
+mod proposals;
 mod readiness;
 mod trace;
 
+pub use proposals::{NewProposal, Proposal, ProposalFile, ProposalState, ProposalStore};
 pub use readiness::{MergeInputs, MergeReadiness, merge_readiness};
 pub use trace::{BranchLink, TracePrState, TraceRecord, TraceStore};
 

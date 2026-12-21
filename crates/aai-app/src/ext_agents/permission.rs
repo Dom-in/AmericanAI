@@ -273,6 +273,23 @@ impl RunPermissions {
         Ok(ctx)
     }
 
+    /// A person started this work or watches it; an automation did not.
+    pub(super) fn attended(&self) -> bool {
+        self.attendance == Attendance::Attended
+    }
+
+    /// For the app's own check commands after the run, under this employee's
+    /// rules. Nobody answers for them: a command that needs a person is
+    /// refused instead of waiting.
+    pub(super) async fn for_checks(&self) -> CoreResult<ToolContext> {
+        Ok(self
+            .context()
+            .await?
+            .with_attendance(Attendance::Unattended {
+                approver_reachable: false,
+            }))
+    }
+
     async fn put(&self, ask: PermissionAsk) -> CoreResult<PermissionAnswer> {
         let ctx = self.context().await?;
         let (question, mut allowed) = self.waiting.open();

@@ -19,9 +19,12 @@ mod approvals;
 mod company;
 mod connect;
 mod events;
+pub(crate) mod finish;
 mod github_account;
 mod guard;
 mod pr_comments;
+mod proposals;
+pub(crate) mod publish_grants;
 mod template;
 
 /// The crates' types, for the command layer (which does not depend on them directly).
@@ -32,7 +35,9 @@ pub use approvals::{RepoApproval, RepoApprovalKind, RepoApprovalStatus};
 pub use company::{RepositoryAssignment, RepositoryHold};
 pub use connect::{ConnectRepositoryInput, ConnectedRepository};
 pub use events::{ci_failed_event, pr_opened_signal};
+pub use finish::RepoFinishChoice;
 pub use github_account::{GithubConnection, GithubPage, GithubRefusal};
+pub use proposals::PullRequestView;
 pub use template::{TemplateExtrasReport, defaults_for_repository, settings_patch};
 
 use crate::AppCore;
