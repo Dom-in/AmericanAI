@@ -3,6 +3,35 @@
 use super::args::*;
 use super::*;
 
+/// ssh programs, refused for every employee whatever the owner's policy
+/// says: they would use the owner's own keys (`~/.ssh`, which Windows'
+/// OpenSSH finds from the user profile, not from `HOME`) and ssh-agent (a
+/// named pipe on Windows). AmericanAI reaches repositories over https with a
+/// token.
+const SSH_PROGRAMS: &[&str] = &["ssh", "scp", "sftp", "ssh-add", "ssh-agent"];
+
+/// Text that would choose the ssh command git runs: `GIT_SSH`,
+/// `GIT_SSH_COMMAND`, `GIT_SSH_VARIANT`, `core.sshCommand` (also through
+/// `GIT_CONFIG_KEY_n` or `git -c`).
+fn sets_git_ssh(text: &str) -> bool {
+    let lower = text.to_lowercase();
+    lower.contains("git_ssh") || lower.contains("sshcommand")
+}
+
+fn ssh_denied(what: &str) -> CommandClass {
+    CommandClass::Denied {
+        reason: format!(
+            "{what}: employees do not use ssh; repositories are reached over https with a token"
+        ),
+    }
+}
+
+/// The program's name without folder or extension, also for a full path.
+fn program_stem(program: &str) -> Option<String> {
+    let file = program.rsplit(['/', '\\']).next().unwrap_or(program);
+    normalise_program(file)
+}
+
 impl ShellPolicy {
     /// Classify a direct `program` + `args` invocation run in a directory
     /// described by `project`.
@@ -12,6 +41,14 @@ impl ShellPolicy {
         args: &[String],
         project: &ProjectFacts,
     ) -> CommandClass {
+        if let Some(stem) = program_stem(program)
+            && SSH_PROGRAMS.contains(&stem.as_str())
+        {
+            return ssh_denied(&format!("{stem} is not allowed"));
+        }
+        if args.iter().any(|a| sets_git_ssh(a)) {
+            return ssh_denied("choosing git's ssh command is not allowed");
+        }
         let Some(name) = normalise_program(program) else {
             return CommandClass::Unrestricted {
                 reason: "an explicit program path is not on the allowlist".into(),
@@ -183,6 +220,12 @@ impl ShellPolicy {
     /// that runs certain to be the one that was checked. Everything else is
     /// arbitrary script and needs the unrestricted permission.
     pub fn classify_script(&self, script: &str, project: &ProjectFacts) -> CommandClass {
+        if let Some(word) = script_words(script).find(|w| SSH_PROGRAMS.contains(&w.as_str())) {
+            return ssh_denied(&format!("{word} is not allowed"));
+        }
+        if sets_git_ssh(script) {
+            return ssh_denied("choosing git's ssh command is not allowed");
+        }
         if let Some(word) = script_words(script).find(|w| self.denied_programs.contains(w)) {
             return CommandClass::Denied {
                 reason: format!("{word} is on the command deny list"),
