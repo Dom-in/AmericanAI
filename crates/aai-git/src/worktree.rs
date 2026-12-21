@@ -291,7 +291,24 @@ impl WorktreeManager {
         id: RepositoryId,
         branch: &str,
     ) -> GitResult<String> {
-        let local = repo.rev_parse(&full_ref(branch)).await;
+        // Only a local branch has a recorded start point. Any other ref
+        // (`origin/main`, `refs/remotes/...`, a tag) can be moved from a work
+        // folder too and would have no record to check it against.
+        let plain = branch.strip_prefix("refs/heads/").unwrap_or(branch);
+        if plain.starts_with("refs/") || plain.contains("..") {
+            return Err(GitError::invalid(format!(
+                "new work folders start from a branch name or a full commit id, not \"{branch}\""
+            )));
+        }
+        let local = repo
+            .rev_parse(&full_ref(branch))
+            .await
+            .map_err(|e| match e {
+                GitError::Command { .. } => GitError::invalid(format!(
+                    "there is no branch \"{branch}\" here to start new work from"
+                )),
+                other => other,
+            });
         match self.start_point(id, branch).await? {
             Some(p) if p.fetched => Ok(p.commit),
             Some(p) => {
