@@ -67,6 +67,43 @@ describe("activity lines", () => {
     expect(eventText({ kind: "emergency_stop", summary: "Emergency stop engaged: all agent activity halted", payload: null })).toMatch(/^Włączono zatrzymanie awaryjne/);
   });
 
+  it("says what a newcomer's first minutes did in their language, without our internal words", async () => {
+    await setLocale("pl");
+    const line = (kind: string, payload: unknown) => eventText({ kind, summary: "English summary", payload });
+    const lines = [
+      line("settings_changed", { key: "preferences" }),
+      line("settings_changed", { action: "package_fetched", package_id: "americanai.starter-skills" }),
+      line("settings_changed", { action: "package_pending_review", findings: 0 }),
+      line("settings_changed", { action: "package_approved", approved_by: "americanai (built-in, first-party)" }),
+      line("messages_read", { employee_id: "e", unread: 0 }),
+      line("messages_read", { employee_id: "e", unread: 2 }),
+      line("message_updated", { employee_id: "e", change: "delivery" }),
+      line("message_posted", { employee_id: "e" }),
+      line("employee_hired", { employee_id: "e", title: "Obsługa klienta" }),
+      line("company_created", { company_id: "c" }),
+      line("catalog_models_added", { models: ["mock-fast", "mock-smart"] }),
+      line("models_discovered", { account_id: "a", count: 2 }),
+      line("account_health_changed", { account_id: "a", status: "healthy" }),
+      line("account_health_changed", { account_id: "a", status: "cooling_down" }),
+      line("account_connected", { account_id: "a", provider: "mock" }),
+      line("account_connected", { account_id: "a", provider: "open_ai" }),
+      line("task_assigned", { title: "Answer a message in the chat" }),
+      line("agent_started", { run_id: "r" }),
+      line("agent_completed", { employee_id: "e" }),
+      line("model_request_completed", { success: true }),
+      line("model_request_completed", { success: false }),
+      line("task_updated", { change: "work_ended" }),
+      line("task_updated", { change: "task_result_recorded" }),
+    ];
+    expect(lines).not.toContain("English summary");
+    expect(lines[5]).toBe("Nieprzeczytane wiadomości: 2");
+    expect(lines[8]).toBe("Zatrudniono jako: Obsługa klienta");
+    expect(lines[14]).toBe("Połączono tryb próbny");
+    expect(lines[16]).toBe("Przydzielono zadanie „Odpowiedz na wiadomość na czacie”");
+    for (const l of lines) expect(l).not.toMatch(/mock|provider|dostawc/i);
+    expect(line("task_updated", { change: "something_else" }), "a change it has no words for").toBe("English summary");
+  });
+
   it("keeps the stored summary of older rows that lack the details", async () => {
     await setLocale("pl");
     const old = { kind: "task_status_changed", summary: "Task \"x\" moved from in_progress to waiting", payload: { from: "in_progress", to: "waiting" } };
