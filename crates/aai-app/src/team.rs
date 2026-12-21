@@ -11,7 +11,7 @@
 
 use crate::AppCore;
 use aai_core::id::{CompanyId, TaskId};
-use aai_core::{CoreError, CoreResult};
+use aai_core::{CoreError, CoreResult, Refusal, RefusalCode};
 use aai_security::{Action, Actor, Resource};
 use aai_tasks::{TaskFilter, TaskStatus};
 use serde::Serialize;
@@ -58,9 +58,15 @@ impl AppCore {
     pub(crate) async fn ensure_company_running(&self, company: CompanyId) -> CoreResult<()> {
         if self.company_work_paused(company).await? {
             let name = self.org.get_company(company).await?.name;
-            return Err(CoreError::Conflict(format!(
-                "work for {name} is stopped; press Start on its team map to let it continue"
-            )));
+            return Err(Refusal::new(
+                RefusalCode::CompanyStopped,
+                format!(
+                    "work for {name} is stopped; press Start on its team map to let it continue"
+                ),
+            )
+            .fact("company", name)
+            .about("company", company)
+            .into());
         }
         Ok(())
     }

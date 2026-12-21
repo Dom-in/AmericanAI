@@ -34,7 +34,7 @@ use crate::AppCore;
 use crate::change_audit::ChangeRecord;
 use aai_comms::{CommsError, NewMessage, Participant};
 use aai_core::id::{EmployeeId, MessageId, TaskId};
-use aai_core::{CoreError, CoreResult, Event, EventKind};
+use aai_core::{CoreError, CoreResult, Event, EventKind, RefusalCode};
 use aai_org::Employee;
 use aai_runtime::{AgentStatus, NewNote, NoteChannel};
 use aai_security::{Action, Actor};
@@ -544,12 +544,23 @@ impl AppCore {
     /// A start was refused: a conflict (someone is working, a limit is
     /// reached) passes by itself, anything else needs a person.
     async fn chat_not_started(&self, task: TaskId, e: &CoreError) -> CoreResult<()> {
-        let to = match e {
-            CoreError::Conflict(_) => Delivery::Waiting,
+        let to = match e.code() {
+            "conflict" => Delivery::Waiting,
             _ => Delivery::Held,
         };
-        let cause = match to {
-            Delivery::Waiting => HoldCause::Busy,
+        let cause = match (e.refusal().map(|r| r.code), to) {
+            (Some(RefusalCode::EmergencyStop), _) => HoldCause::EmergencyStop,
+            (Some(RefusalCode::CompanyStopped), _) => HoldCause::CompanyStopped,
+            (Some(RefusalCode::CompanyFull), _) => HoldCause::CompanyLimit,
+            (
+                Some(
+                    RefusalCode::CompanyPaused
+                    | RefusalCode::DepartmentPaused
+                    | RefusalCode::EmployeePaused,
+                ),
+                _,
+            ) => HoldCause::Paused,
+            (_, Delivery::Waiting) => HoldCause::Busy,
             _ => HoldCause::Failed,
         };
         let why = Why::new(cause, reason_of(e));
@@ -818,10 +829,5 @@ fn cause_of_run(run: &aai_runtime::Run) -> HoldCause {
 
 /// The plain reason in an error, without its category.
 pub(super) fn reason_of(e: &CoreError) -> String {
-    match e {
-        CoreError::Conflict(m) | CoreError::PermissionDenied(m) | CoreError::Invalid(m) => {
-            m.clone()
-        }
-        other => other.to_string(),
-    }
+    e.reason()
 }

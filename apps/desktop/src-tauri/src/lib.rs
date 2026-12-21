@@ -326,6 +326,7 @@ pub fn run() {
             commands::run_status::run_status,
             commands::run_status::employee_run_status,
             commands::run_status::run_keep_going,
+            commands::run_status::task_hold,
             commands::work::briefing,
             commands::reviews::approvals_pending,
             commands::reviews::approvals_decided,

@@ -235,9 +235,7 @@ impl AppCore {
         require_owner(actor)?;
         let profile = known(id)?;
         if self.is_stopped() {
-            return Err(CoreError::PermissionDenied(
-                "the emergency stop is engaged".into(),
-            ));
+            return Err(crate::stop_refusal("the emergency stop is engaged"));
         }
         let (spec, _, _) = self.ext_agent_spec(id).await?;
         spec.auth

@@ -15,7 +15,7 @@
 //! A failure before that point leaves the task untouched.
 
 use aai_core::id::{EmployeeId, RunId, TaskId};
-use aai_core::{CoreError, CoreResult};
+use aai_core::{CoreError, CoreResult, Refusal, RefusalCode};
 use aai_runtime::{AgentIdentity, AgentStatus, Engine, ModelNeeds, Run, StartRun};
 use aai_tasks::{
     Actor, FailureCategory, FailureInfo, Origin, Task, TaskError, TaskResult, TaskService,
@@ -135,10 +135,13 @@ impl Dispatcher {
     pub async fn work_on(&self, task_id: TaskId) -> CoreResult<WorkOutcome> {
         let task = self.tasks.get_task(task_id).await?;
         if task.status.is_terminal() {
-            return Err(CoreError::Conflict(format!(
-                "task \"{}\" is already {}",
-                task.title, task.status
-            )));
+            return Err(Refusal::new(
+                RefusalCode::TaskClosed,
+                format!("task \"{}\" is already {}", task.title, task.status),
+            )
+            .fact("task", task.title)
+            .about("task", task_id)
+            .into());
         }
         let assignee = task.assignee.ok_or_else(|| {
             CoreError::Invalid(format!("task \"{}\" has no assignee", task.title))
@@ -212,7 +215,7 @@ impl Dispatcher {
             Err(e) => {
                 let e = CoreError::from(e);
                 // Another executor got there between the check and the run: it owns the task now.
-                if !matches!(e, CoreError::Conflict(_)) {
+                if e.code() != "conflict" {
                     self.revert(task_id, before, &e).await;
                 }
                 return Err(e);

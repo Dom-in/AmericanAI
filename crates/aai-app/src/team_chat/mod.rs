@@ -43,7 +43,7 @@ use aai_comms::{
     NotificationKind, Page, Participant, Severity,
 };
 use aai_core::id::{ChannelId, CompanyId, DepartmentId, EmployeeId, MessageId, RunId, TaskId};
-use aai_core::{CoreError, CoreResult, Event, EventKind};
+use aai_core::{CoreError, CoreResult, Event, EventKind, Refusal, RefusalCode};
 use aai_org::Employee;
 use aai_runtime::{AgentStatus, Run};
 use aai_security::{Action, Actor, AuditEntry, AuditOutcome, Decision, Resource, Role};
@@ -424,10 +424,16 @@ impl AppCore {
         quoted: Option<MessageId>,
     ) -> CoreResult<Message> {
         if !to.is_employed() {
-            return Err(CoreError::Conflict(format!(
-                "{} no longer works here; the conversation can only be read",
-                to.name
-            )));
+            return Err(Refusal::new(
+                RefusalCode::EmployeeLeft,
+                format!(
+                    "{} no longer works here; the conversation can only be read",
+                    to.name
+                ),
+            )
+            .fact("employee", to.name.clone())
+            .about("employee", to.id)
+            .into());
         }
         if body.trim().is_empty() {
             return Err(CoreError::Invalid("the message is empty".into()));

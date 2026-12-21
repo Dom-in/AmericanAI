@@ -96,6 +96,7 @@ run_wall
 run_status
 employee_run_status
 run_keep_going
+task_hold
 briefing
 approvals_pending
 approvals_decided

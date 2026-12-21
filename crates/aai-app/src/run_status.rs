@@ -256,7 +256,7 @@ impl AppCore {
     pub async fn run_status(&self, actor: &Actor, run_id: RunId) -> CoreResult<RunStatusLine> {
         let run = self.engine.store().get(run_id).await?;
         self.allow_run(actor, Action::TaskView, &run).await?;
-        self.status_line(&run).await
+        self.run_status_line(&run).await
     }
 
     /// The line for an employee's conversation: the run that is working now,
@@ -286,7 +286,7 @@ impl AppCore {
             .iter()
             .max_by_key(|r| (self.is_driven(r), r.updated_at));
         match latest {
-            Some(run) => Ok(Some(self.status_line(run).await?)),
+            Some(run) => Ok(Some(self.run_status_line(run).await?)),
             None => Ok(None),
         }
     }
@@ -297,7 +297,7 @@ impl AppCore {
     pub async fn keep_going(&self, actor: &Actor, run_id: RunId) -> CoreResult<ActiveWork> {
         let run = self.engine.store().get(run_id).await?;
         let resource = self.allow_run(actor, Action::TaskUpdate, &run).await?;
-        let line = self.status_line(&run).await?;
+        let line = self.run_status_line(&run).await?;
         if let Some(block) = line.blocked_by {
             return Err(CoreError::Conflict(block.message().into()));
         }
@@ -341,7 +341,7 @@ impl AppCore {
                 || run.task_id.is_some_and(|t| self.is_task_running(t)))
     }
 
-    async fn status_line(&self, run: &Run) -> CoreResult<RunStatusLine> {
+    pub(crate) async fn run_status_line(&self, run: &Run) -> CoreResult<RunStatusLine> {
         let mut line = RunStatusLine {
             run_id: run.id,
             task_id: run.task_id,
@@ -493,7 +493,7 @@ impl AppCore {
 
     /// A cap over this employee is used up. The gate in front of the model
     /// call decides; this only reads, and opens no incident.
-    async fn budget_spent(&self, company: CompanyId, employee: EmployeeId) -> CoreResult<bool> {
+    pub(crate) async fn budget_spent(&self, company: CompanyId, employee: EmployeeId) -> CoreResult<bool> {
         let caps = self
             .budget
             .status(company, Some(employee))

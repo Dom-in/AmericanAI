@@ -270,9 +270,7 @@ impl AppCore {
         }
         self.reading(actor, Readable::Task(id)).await?;
         if self.is_stopped() {
-            return Err(CoreError::PermissionDenied(
-                "emergency stop is engaged".into(),
-            ));
+            return Err(crate::stop_refusal("emergency stop is engaged"));
         }
         self.refresh_task_pull_requests(id).await?;
         self.follow_up_merged_task(id, &mut MergeTick::default())

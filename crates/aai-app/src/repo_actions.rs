@@ -327,8 +327,8 @@ impl AppCore {
             .emergency_stop_flag()
             .load(std::sync::atomic::Ordering::SeqCst)
         {
-            return Err(CoreError::PermissionDenied(
-                "the emergency stop is on; nothing is fetched".into(),
+            return Err(crate::stop_refusal(
+                "the emergency stop is on; nothing is fetched",
             ));
         }
         let repo = self.git.get_repository(id).await?;
