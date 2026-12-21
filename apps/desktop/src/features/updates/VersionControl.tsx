@@ -9,6 +9,8 @@ import "./updates.css";
 
 /** Router state that tells Settings to bring the Updates panel into view. */
 export const FOCUS_UPDATES = { focus: "updates" } as const;
+/** The same section, at the programs below the app's own updates. */
+export const FOCUS_PROGRAMS = { focus: "updates", part: "programs" } as const;
 
 /** The status-bar version: plain text that opens Settings > Updates, or "vX → vY · Update" when one is found. */
 export function VersionControl() {
