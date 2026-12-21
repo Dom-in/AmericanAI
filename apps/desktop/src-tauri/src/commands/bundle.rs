@@ -173,8 +173,7 @@ pub async fn bundle_apply(state: State<'_, AppState>, plan_id: u64) -> ApiResult
         .core
         .record_change(
             &actor,
-            ChangeRecord::new("bundle_imported", "company")
-                .details(json!({
+            ChangeRecord::new("bundle_imported", "company").details(json!({
                 "company_name": plan.company_name,
                 "documents": report.documents.len(),
             })),

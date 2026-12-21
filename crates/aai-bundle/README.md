@@ -3,7 +3,7 @@
 Share a company setup safely: export a company as a versioned JSON bundle,
 import one with a review step in between.
 
-Status: built and tested; **not wired** into the desktop application.
+Status: import and export are wired into the desktop application (`commands/bundle.rs`).
 
 ## What travels
 
@@ -105,7 +105,7 @@ plan.set_company_name("Acme (copy)")?;
 let report = services.apply(&plan, &human_actor).await?;
 ```
 
-Untrusted-input checks (`Limits`, all configurable): file size (4 MiB),
+Untrusted-input checks (`Limits`, all configurable): file size (32 MiB, of which 28 for documents),
 counts per section, list lengths, short-string (200) and text (20 000)
 character limits, control characters, key syntax, unique keys, every
 reference and placeholder resolves, no department or reporting cycles,
