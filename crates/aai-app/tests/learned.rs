@@ -666,8 +666,9 @@ async fn a_task_gets_a_kind_from_its_title_and_the_owner_can_change_it() {
         w.mock.push(MockStep::Text("Done.".into()));
         w.core.start_task_work(t.id).await.unwrap();
         w.idle().await;
-        let done = Vec::new();
-        w.core.review_complete(&w.owner, t.id, done).await.unwrap()
+        let t = w.core.owner_tasks().get_task(t.id).await.unwrap();
+        assert_eq!(t.status, TaskStatus::Completed);
+        t
     };
 
     // "Other" that the owner chose stays, and is not compared.
@@ -714,10 +715,6 @@ async fn the_comparison_shows_what_a_usual_task_took_and_leaves_gaps_unknown() {
         }));
         w.core.start_task_work(t).await.unwrap();
         w.idle().await;
-        w.core
-            .review_complete(&w.owner, t, Vec::new())
-            .await
-            .unwrap();
     }
     let usual = async |name: &str| {
         let page = w.core.company_learning(&w.owner, w.company).await.unwrap();
