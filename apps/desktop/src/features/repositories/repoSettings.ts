@@ -33,18 +33,18 @@ export function validateUpstreamRemote(name: string): string | null {
 
 /**
  * An ssh address by git's own rule, exactly as aai-git's `is_ssh_remote`
- * (both are tested against crates/aai-git/src/local/ssh_addresses.json): a URL
- * with an ssh scheme, or anything with a colon before the first slash that is
- * not a Windows drive. AmericanAI reaches repositories over https with a token
+ * (both are tested against crates/aai-git/src/local/ssh_addresses.json), for
+ * the exact string: a URL with an ssh scheme, or anything with a colon before
+ * the first '/' ('\\' does not count) that does not start with a drive letter. AmericanAI reaches repositories over https with a token
  * and refuses these.
  */
 export function isSshRemote(url: string): boolean {
-  const u = url.trim();
+  const u = url;
   const scheme = /^([a-z0-9][a-z0-9+.-]*):\/\//i.exec(u);
   if (scheme) return ["ssh", "git+ssh", "ssh+git"].includes((scheme[1] ?? "").toLowerCase());
   const colon = u.indexOf(":");
   if (colon < 0) return false;
-  const slash = u.search(/[\/\\]/);
+  const slash = u.indexOf("/");
   const drive = colon === 1 && /^[a-z]/i.test(u);
   return !((slash >= 0 && slash < colon) || drive);
 }
@@ -58,8 +58,11 @@ export function validateMode(mode: RemoteMode): string | null {
   if (mode.mode === "direct") return null;
   const remote = validateUpstreamRemote(mode.upstream_remote);
   if (remote) return remote;
-  const url = mode.upstream_url?.trim();
+  const raw = mode.upstream_url ?? "";
+  const url = raw.trim();
   if (url && isSshRemote(url)) return t("repositories.remote.ssh");
+  // git is given the address exactly as saved: no spaces around it.
+  if (url && raw !== url) return t("repositories.remote.badUrl");
   if (url && !/^https:\/\//i.test(url)) return t("repositories.remote.badUrl");
   return null;
 }

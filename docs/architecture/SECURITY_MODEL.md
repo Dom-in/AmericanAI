@@ -182,7 +182,8 @@ application today, so no remote execution path exists at all.
   the event log are plain SQLite.
 - **The tool sandbox is a path check, not an OS sandbox.** `Workspace` states
   its own limits (hard links, time-of-check races). `shell.run` executes real
-  processes with the user's privileges.
+  processes with the user's privileges; see "What the shell guard does not
+  block" below.
 - **Webview hardening** (content security policy, the Tauri capability set)
   was not audited for this document.
 - **Dependencies:** no `cargo audit` or `cargo deny` configuration and no CI
@@ -191,3 +192,36 @@ application today, so no remote execution path exists at all.
   imitates a vendor's client. That is a design rule
   ([../integrations/PROVIDERS.md](../integrations/PROVIDERS.md)); `AuthMethod`
   has only `ApiKey` and `None`.
+
+## What the shell guard does not block
+
+`shell.run` refuses ssh programs (OpenSSH's and PuTTY's, also when named in a
+launcher's arguments such as `cmd /c ssh`) and any command that sets git's
+ssh command. It gives each employee's commands a home folder of their own and
+keeps the owner's global git config, credential helper, askpass program and
+extra HTTP headers out of their git
+([classify.rs](../../crates/aai-tools/src/builtin/shell_policy/classify.rs),
+[home.rs](../../crates/aai-tools/src/process/home.rs),
+[env.rs](../../crates/aai-tools/src/process/env.rs)).
+These are checks on names and on the environment. The command still runs as
+the owner's Windows user, with everything that user can read. Not blocked:
+
+- a script that builds a program name or setting at run time (`& ('s'+'sh')`,
+  an encoded command, a downloaded tool). Running arbitrary scripts needs the
+  `shell.unrestricted` permission and, under the default policy, the owner's
+  approval of that command;
+- files in the owner's profile read by their full path, including `~\.ssh`;
+- programs that find the profile from the system rather than from
+  `USERPROFILE` or `HOME`, such as Windows' OpenSSH;
+- logins kept under `%APPDATA%` and `%LOCALAPPDATA%` (for example the GitHub
+  CLI and the Google Cloud CLI), which are not moved;
+- the Rust toolchain's `CARGO_HOME`, kept so builds work, with any crates.io
+  token stored in it;
+- the ssh-agent pipe `\\.\pipe\openssh-ssh-agent` and Pageant, open to every
+  process of the user (a Job Object does not restrict named pipes);
+- the Windows Credential Manager reached directly (including the Git
+  Credential Manager's entries), and browser cookies.
+
+Only running employees' commands under a separate Windows account or in an
+AppContainer would close these. Until then, approve an unrestricted command
+only when you understand its command line.

@@ -18,7 +18,11 @@
     "git@host:C:\\x",
     "-oProxyCommand=calc:x",
     "host.example:~/repo",
-    "user@[::1]:r"
+    "user@[::1]:r",
+    "a\\b:c",
+    " C:x",
+    "host\\path:x",
+    "\tgit@host:a"
   ],
   "not_ssh": [
     "https://github.com/a/b.git",
@@ -32,7 +36,6 @@
     "../a.git",
     "./a:b",
     "a/b:c",
-    "a\\b:c",
     "\\\\server\\share\\a",
     "1ab://x/y",
     "git://host/a",

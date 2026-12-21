@@ -212,6 +212,8 @@ async fn capture<R: AsyncRead + Unpin>(mut reader: R, cap: usize) -> std::io::Re
 }
 
 mod env;
+mod home;
+pub use home::{employee_home, with_employee_home};
 
 pub use env::{find_program, is_secret_env_name, scrubbed_env, tool_env};
 #[cfg(test)]
