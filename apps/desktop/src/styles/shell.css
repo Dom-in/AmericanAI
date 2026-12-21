@@ -275,6 +275,7 @@
   padding-top: var(--s2);
 }
 .rail-btn {
+  text-decoration: none;
   position: relative;
   display: grid;
   place-items: center;

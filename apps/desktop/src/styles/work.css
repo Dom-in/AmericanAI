@@ -308,8 +308,12 @@
     grid-template-columns: auto minmax(0, 1fr) auto;
   }
   .run-row-facts {
-    grid-column: 2 / -1;
+    grid-area: 2 / 2 / auto / -1;
     justify-items: start;
+  }
+  /* The link stays at the end of the first line, not alone on a third one. */
+  .run-row .row-actions {
+    grid-area: 1 / 3;
   }
 }
 
