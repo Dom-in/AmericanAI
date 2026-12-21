@@ -317,6 +317,87 @@ async fn a_held_step_waits_for_a_person_and_a_rejection_stops_the_run() {
 }
 
 #[tokio::test]
+async fn the_emergency_stop_holds_a_step_waiting_for_approval() {
+    let w = world().await;
+    let handle = w.core.start_automation().await.unwrap();
+    let spec = WorkflowSpec::new(
+        "Gated notice",
+        Trigger::Manual,
+        vec![
+            Step::new(
+                "gate",
+                StepKind::Approval {
+                    prompt: "Send the notice?".into(),
+                    timeout_secs: None,
+                    if_unanswered: Default::default(),
+                    on_reject: None,
+                },
+            )
+            .then("notify"),
+            Step::action(
+                "notify",
+                "notify.owner",
+                json!({"title": "Gated notice sent"}),
+            ),
+        ],
+    );
+    let wf = w.core.automation.create(spec).await.unwrap();
+    let run = w
+        .core
+        .automation_run_now(&w.owner, wf.id)
+        .await
+        .unwrap()
+        .run
+        .unwrap();
+    wait_for(&w.core, run.id, RunStatus::WaitingApproval).await;
+
+    w.core.set_emergency_stop(true).await.unwrap();
+    let approved = w.core.automation_decide(&w.owner, run.id, true, None).await;
+    assert!(
+        matches!(approved, Err(CoreError::PermissionDenied(_))),
+        "{approved:?}"
+    );
+    // Released: still waiting for the owner, nothing was sent.
+    w.core.set_emergency_stop(false).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let now = w.core.automation_run(run.id).await.unwrap().run;
+    assert_eq!(now.status, RunStatus::WaitingApproval);
+    assert_eq!(w.core.automation_approvals().await.unwrap().len(), 1);
+    let sent = |notes: &[aai_comms::Notification]| {
+        notes
+            .iter()
+            .filter(|n| n.title == "Gated notice sent")
+            .count()
+    };
+    let notes = w
+        .core
+        .notifications
+        .list(&NotificationFilter::default())
+        .await
+        .unwrap();
+    assert_eq!(
+        sent(&notes),
+        0,
+        "nothing ran on a decision taken under the stop"
+    );
+
+    // The owner decides again after the release, and only then it runs.
+    w.core
+        .automation_decide(&w.owner, run.id, true, None)
+        .await
+        .unwrap();
+    wait_for(&w.core, run.id, RunStatus::Succeeded).await;
+    let notes = w
+        .core
+        .notifications
+        .list(&NotificationFilter::default())
+        .await
+        .unwrap();
+    assert_eq!(sent(&notes), 1);
+    handle.shutdown().await.unwrap();
+}
+
+#[tokio::test]
 async fn an_automation_starts_work_through_the_work_layer_and_the_stop_holds_it() {
     let w = world().await;
     let handle = w.core.start_automation().await.unwrap();

@@ -216,12 +216,19 @@ impl AppCore {
     /// Approve or reject an item of the repository approval queue. Approving
     /// needs the high-risk approval permission. An approved cleanup is
     /// carried out and an approved push made (by a sync) right away.
+    ///
+    /// Approving is refused while the emergency stop is engaged: the item
+    /// stays waiting, so the next sync after the release cannot push on a
+    /// decision taken under the stop. Rejecting stays possible.
     pub async fn repo_approval_decide(
         &self,
         actor: &Actor,
         approval_id: &str,
         approve: bool,
     ) -> CoreResult<RepoApprovalOutcome> {
+        if approve {
+            self.ensure_running()?;
+        }
         let Actor::Human(human) = actor else {
             return Err(CoreError::PermissionDenied(
                 "approvals are decided by a signed-in person".into(),
