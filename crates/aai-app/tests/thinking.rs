@@ -155,7 +155,8 @@ impl World {
             panic!("not a conversation")
         };
         self.core
-            .run_turn(
+            .run_turn_as(
+                &Actor::System,
                 TurnRequest {
                     request_id: uuid::Uuid::now_v7().to_string(),
                     conversation_id,
