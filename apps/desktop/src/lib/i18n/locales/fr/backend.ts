@@ -18,6 +18,7 @@ export default {
   "start.retired": "{name} ne travaille plus ici, donc ce travail ne démarre pas. Confiez-le à quelqu’un d’autre ou faites revenir cette personne.",
   "start.suspended": "L’activité de {name} est suspendue, donc ce travail ne démarre pas. Confiez-le à quelqu’un d’autre ou faites revenir cette personne.",
   "run.failed": "Le travail s’est arrêté sur une erreur.",
+  "run.emptyAnswer": "L’IA a répondu par un message vide, même après relance. Relancez le travail ou choisissez un autre modèle d’IA pour cet employé.",
   "run.blocker": "L’employé a rencontré quelque chose qui bloque le travail.",
   "reply.notStarted": "La réponse n’a pas commencé.",
   "reply.paused": "En pause.",

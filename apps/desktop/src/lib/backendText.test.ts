@@ -132,6 +132,7 @@ describe("notifications in the bell", () => {
     expect(backendLine("Task completed")).toBe("Zadanie ukończone");
     expect(backendLine("Task completed: Answer a message in the chat")).toBe("Zadanie ukończone: Odpowiedz na wiadomość na czacie");
     expect(backendLine("Approval needed: Alex")).toBe("Potrzebna zgoda: Alex");
+    expect(backendLine("the AI answered with nothing, also when asked again")).toMatch(/pustą wiadomością/);
     expect(backendLine("Emergency stop released")).toBe("Wyłączono zatrzymanie awaryjne");
     expect(backendText("Alex completed: Napisz odpowiedź\n\nThe owner is talking with you")).toMatchObject({ text: "Alex ma gotowe: Napisz odpowiedź", key: "notify.finished" });
   });

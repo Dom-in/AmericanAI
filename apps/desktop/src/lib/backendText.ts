@@ -55,6 +55,8 @@ const RULES: Rule[] = [
   [/^Waiting for a person to approve `([^`]+)`$/, (m) => ({ key: "wait.approve", params: { what: m[1] ?? "" }, detail: false })],
   [/^Waiting for a person to approve an action$/, () => ({ key: "wait.approveAction", detail: false })],
   [/^waiting for your answer$/, () => ({ key: "wait.answer", detail: false })],
+  // aai-runtime engine/run_loop.rs EMPTY_ANSWER
+  [/^the AI answered with nothing, also when asked again$/, () => ({ key: "run.emptyAnswer", detail: false })],
   [/^the agent run failed$/, () => ({ key: "run.failed", detail: false })],
   [/^the agent reported a blocker$/, () => ({ key: "run.blocker", detail: false })],
   [/^Paused: \S/, () => ({ key: "wait.paused", detail: true })],

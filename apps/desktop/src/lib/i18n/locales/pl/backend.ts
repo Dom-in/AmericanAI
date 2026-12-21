@@ -18,6 +18,7 @@ export default {
   "start.retired": "{name} nie pracuje już w firmie, więc ta praca się nie zacznie. Daj ją komuś innemu albo przywróć tę osobę.",
   "start.suspended": "{name}: ta osoba jest zawieszona, więc ta praca się nie zacznie. Daj ją komuś innemu albo przywróć tę osobę.",
   "run.failed": "Praca zatrzymała się z błędem.",
+  "run.emptyAnswer": "AI odpowiedziała pustą wiadomością, także po ponownym pytaniu. Zacznij pracę od nowa albo wybierz temu pracownikowi inny model AI.",
   "run.blocker": "Pracownik natrafił na coś, co blokuje pracę.",
   "reply.notStarted": "Odpowiedź się nie rozpoczęła.",
   "reply.paused": "Wstrzymane.",
