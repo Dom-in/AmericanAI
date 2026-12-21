@@ -1110,10 +1110,7 @@ impl AppCore {
         request: &ApprovalRequest,
     ) -> CoreResult<ToolContext> {
         let org_tools = self.org.effective_tools(request.employee_id).await?;
-        let policy = match request.company_id {
-            Some(c) => self.org.get_company(c).await?.policy.approval_policy,
-            None => Default::default(),
-        };
+        let policy = self.org.approval_policy_of(request.employee_id).await?;
         let workspace = Workspace::new(&request.workspace_root)?;
         let mut ctx = ToolContext::new(request.run_id, request.employee_id, workspace)
             .with_permissions(permissions_for(&org_tools))

@@ -373,6 +373,7 @@
     "allow-job-hire-models",
     "allow-job-hire-preview",
     "allow-job-hire-confirm",
+    "allow-job-rules-unclear",
     "allow-job-hire-proposals-list",
     "allow-job-hire-proposal-decide",
     "allow-agent-marketplace",

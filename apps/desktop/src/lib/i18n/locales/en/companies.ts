@@ -16,7 +16,7 @@ export default {
   approvals: "Approvals",
   "policy.always_ask": "Every action that changes something asks you first",
   "policy.ask_for_high_risk": "High-risk actions ask you first",
-  "policy.allow_within_limits": "Actions within each employee's authority run without asking",
+  "policy.allow_within_limits": "Only critical or destructive actions ask you first",
   overviewFailed: "The overview could not be loaded",
   atAGlance: "Company at a glance",
   employees: "Employees",

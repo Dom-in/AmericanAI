@@ -39,7 +39,7 @@ pub trait LaunchGate: Send + Sync {
     async fn company_paused(&self, company: CompanyId) -> ExtResult<bool>;
     async fn employee_paused(&self, employee: EmployeeId) -> ExtResult<bool>;
     async fn employee_has_permission(&self, employee: EmployeeId, perm: &str) -> ExtResult<bool>;
-    async fn approval_policy(&self, company: CompanyId) -> ExtResult<ApprovalPolicy>;
+    async fn approval_policy(&self, employee: EmployeeId) -> ExtResult<ApprovalPolicy>;
     /// Whether the owner marked this repository trusted for CLIs that load
     /// repository-supplied configuration.
     async fn repo_trusted(&self, company: CompanyId, repository: &str) -> ExtResult<bool>;
@@ -242,7 +242,7 @@ pub(crate) async fn check_chat(
     if let Some(decision) = first_use(store, stored, digest, company, employee, &ask).await? {
         return Ok(decision);
     }
-    let policy = gate.approval_policy(company).await?;
+    let policy = gate.approval_policy(employee).await?;
     match policy.decide(RiskLevel::Low, gate.emergency_stopped()) {
         ApprovalDecision::Allow => Ok(LaunchDecision::Allowed { consume: None }),
         ApprovalDecision::Deny | ApprovalDecision::RequireApproval => {
@@ -280,7 +280,7 @@ pub async fn check_launch(
         return Ok(decision);
     }
 
-    let policy = gate.approval_policy(ctx.company).await?;
+    let policy = gate.approval_policy(ctx.employee).await?;
     match policy.decide(LAUNCH_RISK, gate.emergency_stopped()) {
         ApprovalDecision::Allow => Ok(LaunchDecision::Allowed { consume: None }),
         ApprovalDecision::Deny => denied("denied by the company's approval policy"),

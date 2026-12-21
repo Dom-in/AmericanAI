@@ -1,4 +1,8 @@
 export default {
+  "jobRules.restoredTitle": "Les employés vous demandent d'abord, comme le prévoit leur poste",
+  "jobRules.restoredBody": "Une version précédente ne le respectait pas. Maintenant ils demandent : {names}",
+  "jobRules.unclearTitle": "Décidez quand ces employés vous demandent",
+  "jobRules.unclearBody": "Le poste pour lequel ils ont été embauchés n'existe plus, sa règle n'est donc pas connue. Tant que vous n'avez pas décidé, ils demandent avant chaque modification : {names}",
   "router.noModels": "Aucun modèle d’IA n’est encore configuré. Connectez un service d’IA et recherchez ses modèles.",
   "router.exhausted": "Aucun modèle d’IA ne peut s’en charger pour l’instant : chacun est désactivé, a dépassé sa limite ou a échoué.",
   "router.notAllowed": "Aucun des modèles d’IA qui fonctionnent en ce moment n’est autorisé pour cet employé. Il attend que vous en choisissiez un.",

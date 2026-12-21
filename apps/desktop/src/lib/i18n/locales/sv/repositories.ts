@@ -71,7 +71,7 @@ export default {
   "class.leaseMismatchDetail": "Väntade {expected}, hittade {found}.",
   "class.pushBlocked": "Push tillåts inte",
   "class.needsApproval": "Kräver ditt godkännande",
-  "class.needsApprovalDetail": "Pushen väntar i Godkännanden.",
+  "class.needsApprovalDetail": "Pushen väntar på dig ovanför, under ”Väntar på ditt godkännande”.",
   "class.otherBase": "På en annan bas",
   "class.otherBaseDetail": "Baserad på {base}; lämnas orörd tills du flyttar den.",
   "class.beingMoved": "Flyttas",

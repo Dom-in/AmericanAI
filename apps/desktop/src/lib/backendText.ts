@@ -182,6 +182,11 @@ const RULES: Rule[] = [
   [/^([^\n:]{1,80}) resumed work: ([^\n]+)/, (m) => ({ key: "notify.resumedTask", params: { name: m[1] ?? "", task: taskTitle(m[2] ?? "") }, detail: true })],
   // aai-workforce: an agent_completed summary, "<name> completed: <task>" (the bell's body)
   [/^([^\n:]{1,80}) completed: ([^\n]+)/, (m) => ({ key: "notify.finished", params: { name: m[1] ?? "", task: taskTitle(m[2] ?? "") }, detail: true })],
+  // aai-app jobs/kept_rules.rs: the approval rule of a job counts again after an update
+  [/^Employees ask you first, as their job says$/, () => ({ key: "jobRules.restoredTitle", detail: false })],
+  [/^An earlier version did not keep to it\. Now they do: (.+)$/s, (m) => ({ key: "jobRules.restoredBody", params: { names: m[1] ?? "" }, detail: false })],
+  [/^Decide when these employees ask you$/, () => ({ key: "jobRules.unclearTitle", detail: false })],
+  [/^The job they were hired for is gone, .+ before every change: (.+)$/s, (m) => ({ key: "jobRules.unclearBody", params: { names: m[1] ?? "" }, detail: false })],
 ];
 
 /** "Waiting for an available model: <why>" (aai-workforce dispatch.rs). */

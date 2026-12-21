@@ -16,7 +16,7 @@ export default {
   approvals: "Погодження",
   "policy.always_ask": "Кожна дія, що щось змінює, спершу питає вас",
   "policy.ask_for_high_risk": "Дії з високим ризиком спершу питають вас",
-  "policy.allow_within_limits": "Дії в межах повноважень працівника виконуються без запиту",
+  "policy.allow_within_limits": "Лише критичні або руйнівні дії спершу питають вас",
   overviewFailed: "Не вдалося завантажити огляд",
   atAGlance: "Компанія коротко",
   employees: "Працівники",

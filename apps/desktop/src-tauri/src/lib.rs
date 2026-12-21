@@ -593,6 +593,7 @@ pub fn run() {
             commands::jobs::job_hire_models,
             commands::jobs::job_hire_preview,
             commands::jobs::job_hire_confirm,
+            commands::jobs::job_rules_unclear,
             commands::jobs::job_hire_proposals_list,
             commands::jobs::job_hire_proposal_decide,
             commands::agent_market::agent_marketplace,

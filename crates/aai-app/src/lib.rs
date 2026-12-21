@@ -949,6 +949,16 @@ impl AppCore {
                 tracing::error!(error = %e, "could not carry over skills that moved to the marketplace");
             }
         }
+        // Before any work resumes: employees ask as the job they were hired for says.
+        match core.keep_job_rules().await {
+            Ok(kept) if kept != Default::default() => {
+                tracing::info!(?kept, "approval rules of jobs that count again");
+            }
+            Ok(_) => {}
+            Err(e) => {
+                tracing::error!(error = %e, "could not give employees the approval rule of their job");
+            }
+        }
         Ok(core)
     }
 

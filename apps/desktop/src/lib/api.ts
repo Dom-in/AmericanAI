@@ -761,6 +761,17 @@ export interface EmployeePatch {
   name?: string;
   title?: string;
   description?: string;
+  /** When they ask the owner; never looser than the company. */
+  approval_policy?: ApprovalPolicy;
+}
+
+/** An employee whose job is gone: the owner decides when they ask (aai-app jobs/kept_rules.rs). */
+export interface UnclearJobRule {
+  employee_id: EmployeeId;
+  employee_name: string;
+  company_name: string;
+  job: string;
+  company_approval_policy: ApprovalPolicy;
 }
 
 export interface EmployeeSummary {
@@ -1459,6 +1470,9 @@ export interface EmployeeProfileView {
   chain_of_command: EmployeeSummary[];
   direct_reports: EmployeeSummary[];
   effective_tools: string[];
+  /** When this employee asks the owner: the company's policy, or their own if stricter. */
+  approval_policy: ApprovalPolicy;
+  company_approval_policy: ApprovalPolicy;
   permissions: string[];
   /** Grants with no tool behind them in this build. */
   unbacked_tools: string[];
@@ -1719,6 +1733,7 @@ export const api = {
   departmentCreate: (department: NewDepartment) => call<Department>("department_create", { department }),
   employeeProfile: (id: EmployeeId) => call<EmployeeProfileView>("employee_profile", { id }),
   employeeHire: (employee: NewEmployee) => call<Employee>("employee_hire", { employee }),
+  jobRulesUnclear: () => call<UnclearJobRule[]>("job_rules_unclear"),
   employeeUpdate: (id: EmployeeId, patch: EmployeePatch) => call<Employee>("employee_update", { id, patch }),
   employeeSetStatus: (id: EmployeeId, status: EmploymentStatus) => call<Employee>("employee_set_status", { id, status }),
   employeeReinstate: (id: EmployeeId) => call<Employee>("employee_reinstate", { id }),

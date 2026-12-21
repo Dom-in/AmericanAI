@@ -307,17 +307,11 @@ impl RunPreparer for RegistryTools {
             .effective_tools(run.employee_id)
             .await
             .map_err(CoreError::from)?;
-        let policy = match run.company_id {
-            Some(c) => {
-                self.org
-                    .get_company(c)
-                    .await
-                    .map_err(CoreError::from)?
-                    .policy
-                    .approval_policy
-            }
-            None => ApprovalPolicy::default(),
-        };
+        let policy = self
+            .org
+            .approval_policy_of(run.employee_id)
+            .await
+            .map_err(CoreError::from)?;
         let root = company_workspace(&self.workspaces, run.company_id);
         std::fs::create_dir_all(&root).map_err(|e| {
             CoreError::Internal(format!("cannot create workspace {}: {e}", root.display()))

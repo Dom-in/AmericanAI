@@ -1,4 +1,8 @@
 export default {
+  "jobRules.restoredTitle": "Employees ask you first, as their job says",
+  "jobRules.restoredBody": "An earlier version did not keep to it. Now they do: {names}",
+  "jobRules.unclearTitle": "Decide when these employees ask you",
+  "jobRules.unclearBody": "The job they were hired for is gone, so its rule is not known. Until you decide, they ask before every change: {names}",
   "router.noModels": "No AI models are set up yet. Connect an AI service and look up its models.",
   "router.exhausted": "No AI model could take this on right now: each one is switched off, over its limit or failed.",
   "router.notAllowed": "None of the AI models that work right now is allowed for this employee. It waits for you to choose one.",
