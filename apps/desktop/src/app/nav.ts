@@ -133,6 +133,8 @@ export const NAV_AREAS: readonly NavArea[] = [
     description: "How each company is divided, who heads each department and how many people work in it." },
   { id: "employees", path: "/employees", label: "Employees", icon: Users, hub: "company", status: "live", phase: 2,
     description: "The org chart and employee list: hire, suspend, retire and move people, and see what each one is doing.", keywords: "staff hire org chart organisation" },
+  { id: "knowledge", path: "/knowledge", label: "Knowledge Base", icon: BookOpen, hub: "company", status: "live", phase: 5,
+    description: "Documents and notes a company's employees can search and cite, with control over who can read what.", keywords: "documents memory notes wiki rules policy faq source" },
 
   { id: "tasks", path: "/tasks", label: "Tasks", icon: ListChecks, hub: "work", status: "live", phase: 3,
     description: "Every task as a sortable list: create, assign, start work and follow what happened.", keywords: "tasklist todo assign" },
@@ -186,8 +188,6 @@ export const NAV_AREAS: readonly NavArea[] = [
   { id: "testing", path: "/testing", label: "Testing", icon: FlaskConical, hub: "later", status: "planned", phase: 4,
     description: "Test runs started by employees, with results attached to the task as completion evidence.", keywords: "qa" },
 
-  { id: "knowledge", path: "/knowledge", label: "Knowledge Base", icon: BookOpen, hub: "later", status: "planned", phase: 5,
-    description: "Documents and notes a company's employees can search and cite, with control over who can read what.", keywords: "documents memory" },
   { id: "skills", path: "/skills", label: "Skills", icon: HardDrive, hub: "resources", status: "live", phase: 5,
     description: "Installed skill packages: instructions employees can be given, with their approval, on/off state and assignments.", keywords: "skills packages instructions grants" },
 

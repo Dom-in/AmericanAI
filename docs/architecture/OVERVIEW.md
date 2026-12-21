@@ -40,7 +40,7 @@ Checked against `git ls-files` and the working tree on 2026-12-17.
 | `aai-runtime` | Persistent agent runs, checkpoints, handover reports, model switching, tool execution records | Built, not wired | [AGENT_RUNTIME.md](AGENT_RUNTIME.md), [../agents/HANDOVER.md](../agents/HANDOVER.md) |
 | `aai-tasks` | Projects, tasks, dependency graph, evidence-gated completion, scheduler, progress | Built, not wired; a large extension is in progress in the working tree | [TASKS.md](TASKS.md) |
 | `aai-org` | Companies, departments, employees, hierarchy, templates, recruitment | Built, not wired | [ORGANISATION.md](ORGANISATION.md), [../agents/EMPLOYEES.md](../agents/EMPLOYEES.md) |
-| `aai-memory` | Scoped memories, hybrid search, dedupe, consolidation, context assembly | Built, not wired | [MEMORY.md](MEMORY.md) |
+| `aai-memory` | Scoped memories, hybrid search, dedupe, consolidation, context assembly, the Knowledge Base | Built, wired | [MEMORY.md](MEMORY.md) |
 | `aai-comms` | Channels, messages, task discussion, inbox, owner notifications | Built, not wired | [COMMUNICATION.md](COMMUNICATION.md) |
 | `aai-workforce` | `RoutedModels` (runtime's model client over router and gateway), `Dispatcher` (task -> run -> review), `OrgStaff` (employee records), `RegistryTools` (tool registry under per-run grants) | Built, not wired | [WORKFORCE.md](WORKFORCE.md), [FAILOVER.md](FAILOVER.md) |
 | `aai-app` | `AppCore`: database, bus, gateway, event persister, emergency stop, chat turns, activity, usage series, local probes, preferences | Built; unit tests inline; used by the desktop | [../user-guide/getting-started.md](../user-guide/getting-started.md) |

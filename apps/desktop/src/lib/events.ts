@@ -32,6 +32,10 @@ export const queryKeys = {
   companyList: ["companies", "list"] as const,
   companyOverview: (id: string) => ["companies", "overview", id] as const,
   companyHandbook: (id: string) => ["companies", "handbook", id] as const,
+  // The list of documents; its searches and opened documents sit under it.
+  knowledge: (companyId: string) => ["knowledge", companyId] as const,
+  knowledgeSearch: (companyId: string, query: string) => ["knowledge", companyId, "search", query] as const,
+  knowledgeDocument: (companyId: string, id: string) => ["knowledge", companyId, "document", id] as const,
   companyTemplates: ["company-templates"] as const,
   companyTemplate: (id: string) => ["company-templates", id] as const,
   org: ["org"] as const,
