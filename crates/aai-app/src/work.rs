@@ -615,6 +615,7 @@ impl AppCore {
             }
             TaskStatus::Completed | TaskStatus::Reviewing => {
                 self.remeasure_lessons(task.id).await;
+                self.offer_repeated_work(task, run).await;
             }
             _ => {}
         }

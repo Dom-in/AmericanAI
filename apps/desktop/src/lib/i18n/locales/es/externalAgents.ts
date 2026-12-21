@@ -61,6 +61,7 @@ export default {
   usageSeen: "informado {when}",
   companyStays: "Las reglas de tu empresa ya se habían cambiado y no se pudieron restaurar: {reason}",
   quotaNotReported: "No disponible: esta aplicación aún no ha informado de su uso durante una ejecución. AmericanAI solo muestra lo que informa la propia aplicación y nunca hace estimaciones.",
+  "keyExposure": "Con una clave API, la aplicación recibe la clave en este equipo, así que la IA que trabaja en ella podría leerla. AmericanAI busca la clave en los resultados y los cambios, pero no puede impedir que se envíe a otro sitio. Usa una clave con límite de gasto, solo para esta aplicación, y cámbiala si un informe dice que se filtró.",
   oneAccount: "Una cuenta a la vez: quien hace esta aplicación no describe ninguna forma de que otros programas mantengan varias separadas.",
   manageAccount: "Gestionar esta cuenta",
 };

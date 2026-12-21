@@ -79,7 +79,7 @@ function CompanyWorkControls({ companyId, companyName }: { companyId: string; co
       <Button size="sm" variant="primary" icon={Play} busy={start.isPending} onClick={() => start.mutate()}>
         {t("org.start")}
       </Button>
-      <Button size="sm" icon={Square} disabled={!s || (s.paused && s.running === 0)} onClick={() => setConfirmStop(true)}>
+      <Button size="sm" icon={Square} why={s?.paused === true && s.running === 0 && t("whyOff.notRunning")} disabled={!s} onClick={() => setConfirmStop(true)}>
         {t("app.stop")}
       </Button>
       <ConfirmDialog open={confirmStop} onClose={() => setConfirmStop(false)} onConfirm={() => stop.mutate()} busy={stop.isPending} danger title={t("org.stopAllTitle", { name: companyName })} confirmLabel={t("org.stopWork")}>

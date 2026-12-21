@@ -198,7 +198,7 @@ export function AutomationRow({ view, health, onHistory }: { view: AutomationVie
       </div>
       <span className="row-actions">
         <Switch label={t("automations.switchOn", { name: wf.name })} compact checked={wf.enabled} disabled={toggle.isPending || (!wf.enabled && !runnable)} onChange={(on) => toggle.mutate(on)} />
-        <Button icon={Play} busy={run.isPending} disabled={!runnable || !wf.enabled} onClick={() => run.mutate()} title={wf.enabled ? undefined : t("automations.switchOnFirst")}>
+        <Button icon={Play} busy={run.isPending} why={!wf.enabled && t("automations.switchOnFirst")} disabled={!runnable} onClick={() => run.mutate()}>
           {t("automations.runNow")}
         </Button>
         <IconButton icon={MoreHorizontal} label={t("records.auto.more", { name: wf.name })} aria-expanded={more} onClick={() => setMore((m) => !m)} />

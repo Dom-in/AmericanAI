@@ -70,3 +70,11 @@
   flex: none;
   height: var(--lh-18);
 }
+.learned-people {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}

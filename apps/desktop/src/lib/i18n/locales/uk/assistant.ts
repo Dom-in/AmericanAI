@@ -96,7 +96,7 @@ export default {
   "state.failed": "Не вдалося",
   "state.cancelled": "Скасовано",
   "state.closed": "Закрито",
-  "state.plan_applied": "План застосовано",
+  "state.plan_applied": "Проєкт створено",
   "state.plan_rejected": "План відхилено",
   "state.removed": "Видалено",
   "open.reviewPlan": "Переглянути план",

@@ -20,6 +20,7 @@ const reply = (over: Partial<ChatReply>): ChatReply => ({
   steps: 0,
   tools: [],
   usage: null,
+  sources: { documents: [], hidden: 0 },
   started_at: "2026-12-21T07:00:00Z",
   ended_at: "2026-12-21T07:01:00Z",
   ...over,

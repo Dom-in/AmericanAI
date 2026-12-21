@@ -14,6 +14,8 @@ import { TemplateIcon } from "@/features/companies/TemplateIcon";
 import { FallbackChainEditor } from "@/features/fallback-blocks/FallbackChainEditor";
 import { TIER_LABEL } from "@/features/fallback-blocks/logic";
 import { plural, t as translate, useT } from "@/lib/i18n";
+import { useLocale } from "@/lib/i18n";
+import { localTemplate } from "@/lib/templateText";
 import { createBossChainApi } from "./bossChainApi";
 import {
   CONNECTION_HINT,
@@ -91,7 +93,10 @@ function useLoad<T>(load: () => Promise<T>): [Load<T>, () => void] {
 }
 
 export function CompanyWizard({ api, onOpenAgents, onCreated, onCancel }: CompanyWizardProps) {
-  const [templates, retryTemplates] = useLoad(useCallback(() => api.listTemplates(), [api]));
+  const locale = useLocale();
+  const [loaded, retryTemplates] = useLoad(useCallback(() => api.listTemplates(), [api]));
+  // In the owner's language, so the name a template fills in is too.
+  const templates = useMemo(() => (loaded.status === "ready" ? { ...loaded, data: loaded.data.map(localTemplate) } : loaded), [loaded, locale]);
   const [pool, retryPool] = useLoad(useCallback(() => loadPool(api), [api]));
   return <WizardBody api={api} templates={templates} pool={pool} onRetryTemplates={retryTemplates} onRetryPool={retryPool} onOpenAgents={onOpenAgents} onCreated={onCreated} onCancel={onCancel} />;
 }

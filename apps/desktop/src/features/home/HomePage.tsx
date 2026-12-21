@@ -128,8 +128,8 @@ export function HomePage() {
       ) : (
         <>
           <AwayRecap />
-          {b.companies.map((c) => (
-            <SpendWarnings key={c.id} companyId={c.id} showLink />
+          {b.companies.map((c, i) => (
+            <SpendWarnings key={c.id} companyId={c.id} showLink quiet={i > 0} />
           ))}
           <Section title={t("home.needsYou")} count={needs.length + checkIns.length}>
             {checkIns.length > 0 && b.companies.map((c) => <SpendCheckIns key={c.id} companyId={c.id} />)}
@@ -228,7 +228,7 @@ function GatewayLine({ loading, error, onRetry, enabled, healthy, trouble, model
               .filter(Boolean)
               .join(" · ")}
       </p>
-      <Button size="sm" variant="ghost" icon={RefreshCw} onClick={onDiscover} busy={discovering} disabled={enabled === 0}>
+      <Button size="sm" variant="ghost" icon={RefreshCw} onClick={onDiscover} busy={discovering} why={enabled === 0 && t("whyOff.noAi")}>
         {t("home.discoverModels")}
       </Button>
       <Link to="/resources" className="link-btn">

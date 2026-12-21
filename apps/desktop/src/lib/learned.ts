@@ -1,5 +1,6 @@
 /** Wording of what was learned. Pure, so it is unit tested. */
-import type { FailureItem, LearnedItem, LearnedRule, Measure } from "./api-learned";
+import { TASK_CATEGORIES } from "./api";
+import type { BestFor, FailureItem, LearnedItem, LearnedRule, Measure } from "./api-learned";
 import { t } from "./i18n";
 
 /** Lessons the app wrote itself: shown in the owner's language until the owner changes the words. */
@@ -34,6 +35,17 @@ export function verdictText(m: Measure | null): string {
 export function numbersText(m: Measure | null): string | null {
   if (!m || m.after.tasks === 0) return null;
   return t("learned.numbers", { before: m.before.with_problem, beforeAll: m.before.tasks, after: m.after.with_problem, afterAll: m.after.tasks });
+}
+
+/** A kind of work in words: a known category in the owner's language, else as the plan named it. */
+export function workKind(kind: string): string {
+  return (TASK_CATEGORIES as readonly string[]).includes(kind) ? t(`tasks.category.${kind}`) : kind;
+}
+
+/** What the comparison allows to be said. */
+export function bestText(b: BestFor): string {
+  if (b.verdict === "first") return t("learned.best.first", { name: b.options[0]?.name ?? "" });
+  return b.verdict === "no_clear_difference" ? t("learned.best.noDifference") : t("learned.best.notEnough", { needed: b.needed });
 }
 
 export interface LearnedGroups {

@@ -55,7 +55,7 @@ export function ConnectDialog({ app, onClose }: { app: AppEntry | null; onClose:
           <Button variant="ghost" onClick={close}>
             {t("common.cancel")}
           </Button>
-          <Button variant="primary" type="submit" form="connect-app" busy={connect.isPending} disabled={!ready}>
+          <Button variant="primary" type="submit" form="connect-app" busy={connect.isPending} why={!ready && t("whyOff.missing")}>
             {t("marketplaceApps.connect")}
           </Button>
         </>
