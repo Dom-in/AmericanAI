@@ -565,12 +565,17 @@ async fn stop_right_after_a_message_ends_the_answer() {
         assert!(tokio::time::Instant::now() < deadline, "no answer began");
         tokio::task::yield_now().await;
     }
+    // Stopped before the answer had a row of its own, the message is kept
+    // with the reason instead.
     let page = w
         .until(ada, |p| {
             p.replies.iter().any(|r| r.state == ReplyState::Stopped)
+                || p.deliveries
+                    .iter()
+                    .any(|d| d.cause == Some(HoldCause::StoppedByYou))
         })
         .await;
-    assert!(page.replies[0].reason.is_some());
+    assert!(page.replies.iter().all(|r| r.reason.is_some()));
     w.settle().await;
     assert_eq!(w.page(ada).await.messages.len(), 1, "nothing was answered");
 }
