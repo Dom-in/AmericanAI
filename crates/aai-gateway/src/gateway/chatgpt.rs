@@ -6,7 +6,7 @@ use crate::chatgpt::{
     ChatGptEndpoints, ChatGptPlans, FinishPage, PlanAccount, PlanRecord, PlanState, PreparedSignIn,
     SignInError, SignOutReport, SignedIn,
 };
-use crate::profiles::chatgpt_plan::{LIMIT_REACHED, NOT_ELIGIBLE};
+use crate::profiles::chatgpt_plan::{LIMIT_REACHED, NOT_ELIGIBLE, REFUSED_HERE};
 
 /// Refusal when an employee would use the plan without the owner present.
 /// Shown to the user as is.
@@ -323,6 +323,8 @@ fn plan_state(a: &ProviderAccount, r: &PlanRecord, signed_in: bool) -> PlanState
         PlanState::Ready
     } else if last.contains(NOT_ELIGIBLE) {
         PlanState::NotEligible
+    } else if last.contains(REFUSED_HERE) {
+        PlanState::RefusedHere
     } else if last.contains(LIMIT_REACHED) {
         PlanState::LimitReached
     } else {

@@ -52,6 +52,12 @@
   font-size: var(--t-14);
   font-weight: var(--w-medium);
 }
+/* `a.` outranks the general a:hover underline (base.css): tabs, cards and Back are controls, not links in text. */
+a.market-tab:hover,
+a.market-card-link:hover,
+a.market-back:hover {
+  text-decoration: none;
+}
 .market-tab:hover {
   background: var(--bg-hover);
   color: var(--text);

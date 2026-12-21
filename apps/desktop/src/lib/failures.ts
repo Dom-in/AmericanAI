@@ -26,7 +26,12 @@ const COPY: Record<FailureKind, FailureCopy> = {
   internal: { title: "Internal error", advice: "Something failed inside AmericanAI. The log file in the data folder has the details." },
 };
 
-export function failureCopy(kind: string | null | undefined): FailureCopy {
+/** OpenAI refuses the ChatGPT plan itself (`aai_gateway::profiles::chatgpt_plan`): there is no key to replace. */
+const PLAN_REFUSED = /subscription_sharing_user_not_eligible|OpenAI does not allow the ChatGPT plan here/;
+
+/** `message`: the failure's own text, which tells a refused ChatGPT plan from a wrong key. */
+export function failureCopy(kind: string | null | undefined, message?: string | null): FailureCopy {
+  if (kind === "auth" && message && PLAN_REFUSED.test(message)) return { title: t("chatgptSignIn.refusedTitle"), advice: t("chatgptSignIn.instead") };
   return (kind && COPY[kind as FailureKind]) || { title: t("lib.failure.fallback.title"), advice: t("lib.failure.fallback.advice") };
 }
 
