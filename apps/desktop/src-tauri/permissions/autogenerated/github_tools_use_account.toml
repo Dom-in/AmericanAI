@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-github-tools-use-account"
+description = "Enables the github_tools_use_account command without any pre-configured scope."
+commands.allow = ["github_tools_use_account"]
+
+[[permission]]
+identifier = "deny-github-tools-use-account"
+description = "Denies the github_tools_use_account command without any pre-configured scope."
+commands.deny = ["github_tools_use_account"]

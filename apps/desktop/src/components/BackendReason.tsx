@@ -1,15 +1,15 @@
 /** A reason or error line the backend wrote, in the chosen language, with its English one click away. */
 import { useState } from "react";
-import { backendText } from "@/lib/backendText";
+import { backendText, type Waits } from "@/lib/backendText";
 import { useT } from "@/lib/i18n";
 
 /**
  * Shows `text` translated when the app knows the sentence. The app's own English detail (which
  * accounts and models were tried, for example) stays behind a "Details" button.
  */
-export function BackendReason({ text, className }: { text: string | null | undefined; className?: string }) {
+export function BackendReason({ text, className, waits }: { text: string | null | undefined; className?: string; waits?: Waits }) {
   const t = useT();
-  const shown = backendText(text);
+  const shown = backendText(text, waits);
   if (!shown.text) return null;
   return (
     <span className={className}>

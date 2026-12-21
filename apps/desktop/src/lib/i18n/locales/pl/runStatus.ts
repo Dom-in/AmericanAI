@@ -25,6 +25,7 @@ export default {
   "line.download_repository": "Zatrzymano: repozytorium nie zostało pobrane na ten komputer.",
   "line.agent_files": "Zatrzymano: wcześniejsza praca zostawiła w folderze ustawienia dla aplikacji AI. Sprawdź te pliki i usuń je, jeśli nie są potrzebne.",
   "line.files_not_allowed": "Zatrzymano: {name} nie ma jeszcze zgody na zmienianie plików. Jeśli się zgodzisz, {name} będzie czytać i zmieniać pliki w folderach swoich zadań.",
+  "line.files_not_allowed_company": "Zatrzymano: {name} nie ma jeszcze zgody na zmienianie plików. Jeśli się zgodzisz, {name} będzie czytać i zmieniać pliki w folderach swoich zadań. To zmieni też zasady firmy: inni pracownicy, którzy mają już tę zgodę, również będą mogli zmieniać pliki.",
   "line.agent_too_old": "Zatrzymano: Claude Code na tym komputerze jest za stary, żeby utrzymać zmiany w folderze pracy. Zaktualizuj Claude Code, a potem wybierz „Kontynuuj”.",
   "line.changes_denied": "Zatrzymano: aplikacja AI chciała zmienić te pliki, ale nie miała na to zgody, więc nic się nie zmieniło:",
   "line.some_changes_denied": "Praca oddana, ale aplikacja AI nie miała zgody na zmianę części plików:",

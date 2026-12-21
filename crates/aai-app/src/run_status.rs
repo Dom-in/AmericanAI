@@ -18,6 +18,7 @@ use crate::work::{
 };
 use aai_core::id::{CompanyId, EmployeeId, RunId, TaskId};
 use aai_core::{CoreError, CoreResult};
+use aai_extagent::PERM_CHANGE_FILES;
 use aai_runtime::{AgentStatus, Run, StopCause};
 use aai_security::{Action, Actor, Resource};
 use aai_tasks::{Task, TaskStatus};
@@ -93,6 +94,9 @@ pub enum RunReason {
     /// It did not start: the owner has not allowed the employee to change
     /// files.
     FilesNotAllowed,
+    /// The same, and the company's rules forbid it too. Allowing it changes
+    /// those, which also reaches others who have the permission.
+    FilesNotAllowedCompany,
     /// It did not start: the AI app is too old to be held to the folder.
     AgentTooOld,
     /// The AI app wanted to change files, was not allowed to, and changed
@@ -439,6 +443,13 @@ impl AppCore {
         if task.as_ref().is_some_and(|t| t.status.is_terminal()) && !run.status.is_terminal() {
             (line.phase, line.reason) = (RunPhase::Stopped, RunReason::TaskClosed);
             return Ok(line);
+        }
+        if line.reason == RunReason::FilesNotAllowed {
+            let company = self.org.get_employee(run.employee_id).await?.company_id;
+            let rules = self.org.get_company(company).await?.policy;
+            if !rules.allows_tool(PERM_CHANGE_FILES) {
+                line.reason = RunReason::FilesNotAllowedCompany;
+            }
         }
         let undecided = line.reason == RunReason::Approval
             && match &task {

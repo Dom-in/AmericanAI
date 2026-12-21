@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
 mod refs;
+mod unpublished;
 
 /// Who a commit is attributed to. Each AI employee commits under its own name
 /// with a no-reply style address, so history shows which employee did what.
@@ -158,6 +159,29 @@ pub struct WorktreeInfo {
 pub struct Repo {
     cli: GitCli,
     dir: PathBuf,
+}
+
+/// The first folder on the way to `path` (as git lists it) that lies outside
+/// `root`, or whose place cannot be told. A link at the end of the path is
+/// fine: git stores it as a link, not what it leads to.
+fn way_out(
+    root: &Path,
+    path: &str,
+    known: &mut std::collections::HashMap<String, bool>,
+) -> Option<String> {
+    for (end, _) in path.match_indices('/') {
+        let folder = &path[..end];
+        let outside = *known.entry(folder.to_string()).or_insert_with(|| {
+            let at = root.join(folder);
+            // Nothing there: files that were deleted.
+            std::fs::symlink_metadata(&at).is_ok()
+                && !std::fs::canonicalize(&at).is_ok_and(|p| p.starts_with(root))
+        });
+        if outside {
+            return Some(folder.to_string());
+        }
+    }
+    None
 }
 
 impl GitCli {
@@ -661,6 +685,36 @@ impl Repo {
     pub async fn add_all(&self) -> GitResult<()> {
         self.git(["add", "--all"]).await?;
         Ok(())
+    }
+
+    /// [`Repo::add_all`] without the files behind a link or Windows junction
+    /// that leads out of the working tree: git follows a junction and would
+    /// store them as the tree's own. Returns the links that were left out,
+    /// with forward slashes. What was staged behind
+    /// them before is unstaged; what is already committed is not looked at.
+    pub async fn add_all_inside(&self) -> GitResult<Vec<String>> {
+        let root = std::fs::canonicalize(&self.dir)?;
+        let mut known = std::collections::HashMap::new();
+        let left_out: std::collections::BTreeSet<String> = self
+            .status()
+            .await?
+            .entries
+            .iter()
+            .filter_map(|e| way_out(&root, &e.path, &mut known))
+            .collect();
+        if left_out.is_empty() {
+            self.add_all().await?;
+            return Ok(Vec::new());
+        }
+        let mut add = self.cmd(["add", "--all", "--", "."]);
+        let mut reset = self.cmd(["reset", "--quiet", "--"]);
+        for p in &left_out {
+            add = add.arg(format!(":(exclude,literal){p}"));
+            reset = reset.arg(format!(":(literal){p}"));
+        }
+        self.cli.run(add).await?;
+        self.cli.run(reset).await?;
+        Ok(left_out.into_iter().collect())
     }
 
     /// Remove paths from the index, keeping the files (`git restore --staged`).

@@ -45,6 +45,7 @@ impl ToolRegistry {
             risk,
             note,
             destructive: true,
+            outgoing: None,
         };
         self.hold_for_approval(attempt, held, args).await
     }

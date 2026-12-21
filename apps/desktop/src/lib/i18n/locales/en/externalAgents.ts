@@ -49,6 +49,7 @@ export default {
   notYetAllowedCompany: "{name} may not use apps on this PC yet, so their tasks would be refused. Allowing it also changes your company's rules, so that other employees can be allowed too.",
   allow: "Allow {name}",
   filesNotAllowed: "{name} may not change files yet, so their tasks wait. If you allow it, {name} can read and change files in the folders of their tasks.",
+  filesNotAllowedCompany: "{name} may not change files yet, so their tasks wait. If you allow it, {name} can read and change files in the folders of their tasks. This also changes your company's rules: other employees who already have this permission can then change files too.",
   allowFiles: "Allow {name} to change files",
   allowFilesFailed: "Could not allow it",
   files: "Changing files",

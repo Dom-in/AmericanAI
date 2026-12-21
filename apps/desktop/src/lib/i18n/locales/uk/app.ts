@@ -186,6 +186,7 @@ export default {
   "placeShortcut.newTask.description": "Нове завдання",
   "placeShortcut.peopleMove.description": "Переходити списком людей",
   "placeShortcut.closeTab.description": "Закрити вибрану вкладку чату",
+  "placeShortcut.talk.description": "Утримуй і говори, відпусти, щоб надіслати (також у Розмовах)",
   "placeShortcut.stopReply.description": "Зупинити відповідь, яка пишеться",
   "placeShortcut.zoom.description": "Збільшити або зменшити (стрілки рухають мапу)",
   "placeShortcut.stepMove.description": "Перемістити вибрану модель вгору або вниз",

@@ -29,7 +29,7 @@ Status as of the working tree on 2026-12-18. Crates added in December 2026
 
 ## Crates
 
-All 48 workspace crates. The class decides what a crate may depend on (see
+All 49 workspace crates. The class decides what a crate may depend on (see
 [Dependency rule](#dependency-rule)). Status: **In the app** (the desktop app
 uses it), **uncommitted screen** (works in a build of the working tree),
 **Commands only** (app commands exist, no screen), **not connected** (its app
@@ -68,6 +68,7 @@ commands answer "not connected yet"), **Built, not wired** (has tests;
 | `aai-ownerlink` | Domain (*new*) | Optional Telegram owner channel: notices, allow-once or deny, emergency stop | Built, not wired | [WIRING.md](crates/aai-ownerlink/WIRING.md) |
 | `aai-presence` | Domain (*new*) | Discord Rich Presence with privacy settings | Built, not wired | [WIRING.md](crates/aai-presence/WIRING.md) |
 | `aai-context` | Domain (*new*) | Token saving: output truncation, history compaction, schema trimming, cache plans (pure functions) | Built, not wired | [WIRING.md](crates/aai-context/WIRING.md) |
+| `aai-voice` | Domain (*new*) | The microphone, speech to text on this computer in a worker process, checked model downloads | In the app | [lib.rs](crates/aai-voice/src/lib.rs) |
 | `aai-runtime` | Tool | Persistent agent runs, checkpoints, handovers, model switching, idempotent tool records, recovery | In the app | [AGENT_RUNTIME.md](docs/architecture/AGENT_RUNTIME.md) |
 | `aai-skills` | Tool | Skill packages: parse, scan, review, approve, assign; 15 built-in skills; proposals and curator | In the app (uncommitted screen) | [SKILLS.md](docs/integrations/SKILLS.md) |
 | `aai-retools` | Tool (*new*) | Read-only reverse-engineering tools: file id, PE/ELF/Mach-O headers, strings, entropy, diff | Registered as employee tools | [WIRING.md](crates/aai-retools/WIRING.md) |
@@ -97,7 +98,7 @@ declares a small trait and a higher crate implements it.
 | Class | Crates | May depend on |
 |---|---|---|
 | Foundation | `aai-core`, `aai-storage`, `aai-gateway`, `aai-security`, `aai-oauth` | Foundation crates only |
-| Domain | `aai-tools`, `aai-router`, `aai-tasks`, `aai-org`, `aai-memory`, `aai-comms`, `aai-git`, `aai-browser`, `aai-wintest`, `aai-mcp`, `aai-automation`, `aai-analytics`, `aai-backup`, `aai-planner`, `aai-bridge`; new: `aai-budget`, `aai-undo`, `aai-digest`, `aai-models`, `aai-staffing`, `aai-jobs`, `aai-notify`, `aai-ownerlink`, `aai-presence`, `aai-context` | Foundation |
+| Domain | `aai-tools`, `aai-router`, `aai-tasks`, `aai-org`, `aai-memory`, `aai-comms`, `aai-git`, `aai-browser`, `aai-wintest`, `aai-mcp`, `aai-automation`, `aai-analytics`, `aai-backup`, `aai-planner`, `aai-bridge`; new: `aai-budget`, `aai-undo`, `aai-digest`, `aai-models`, `aai-staffing`, `aai-jobs`, `aai-notify`, `aai-ownerlink`, `aai-presence`, `aai-context`, `aai-voice` | Foundation |
 | Tool | `aai-runtime`, `aai-skills`; new: `aai-retools`, `aai-codeindex`, `aai-researchkit`, `aai-extagent` | Foundation and `aai-tools` |
 | Adapter | `aai-checkup`, `aai-bundle`, `aai-runreport`, `aai-reposync`, `aai-ciwatch`, `aai-projectkit` | Foundation, and the domain and tool crates they adapt. Never `aai-app`, a composition crate or another adapter |
 | Composition | `aai-workforce`, `aai-toolkit`, `aai-assistant` | Anything except `aai-app` and test crates |

@@ -15,10 +15,11 @@ import { ExternalLink } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Dialog } from "@/components/Dialog";
 import { Button, ErrorState, Field, Skeleton } from "@/components/ui";
-import { gitAccountsKey, githubApi, type AccountAccess, type GitAccount, type GithubPage, type Refusal } from "@/lib/api-github-account";
+import { githubApi, type AccountAccess, type GitAccount, type GithubPage, type Refusal } from "@/lib/api-github-account";
 import { useT } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import { AccessReport, needsChange } from "./AccessReport";
+import { refreshGithub } from "./refresh";
 import "./github-account.css";
 
 const FORM_ID = "github-token-form";
@@ -69,7 +70,7 @@ export function GitHubDialog({ check, replace, onClose }: Props) {
   const connected = (next: GitAccount, reach: AccountAccess | null) => {
     setAccount(next);
     setAccess(reach);
-    void client.invalidateQueries({ queryKey: gitAccountsKey });
+    refreshGithub(client);
   };
 
   const close = () => onClose(account !== null && check === undefined);

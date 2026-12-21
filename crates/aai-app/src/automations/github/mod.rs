@@ -168,7 +168,7 @@ pub struct GitHubWatchView {
 pub(crate) struct GitHubWatches {
     store: WatchStore,
     repos: RepoStore,
-    clients: Arc<dyn ClientFactory>,
+    pub(super) clients: Arc<dyn ClientFactory>,
     running: Arc<tokio::sync::Mutex<()>>,
 }
 

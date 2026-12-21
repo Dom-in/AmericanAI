@@ -276,10 +276,10 @@ impl AppCore {
             warnings: warnings_of(&spec),
             access: AccessKind::of(spec.auth.mode),
             owners_sign_in: may_use_owners_sign_in(&spec),
+            file_work: aai_extagent::file_work(&spec),
             one_account: spec.auth.mode == AuthMode::VendorLogin
                 && aai_extagent::accounts::profile_of(&spec)
                     .is_some_and(|p| p.account_folders.is_none()),
-            file_work: aai_extagent::file_work(&spec),
             spec,
             saved,
             enabled,

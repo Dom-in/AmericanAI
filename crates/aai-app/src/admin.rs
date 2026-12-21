@@ -301,16 +301,29 @@ impl AppCore {
             patch.name.as_ref().map(|_| "name"),
             patch.title.as_ref().map(|_| "title"),
             patch.description.as_ref().map(|_| "description"),
+            patch.approval_policy.as_ref().map(|_| "approval_policy"),
         ]
         .into_iter()
         .flatten()
         .collect();
+        // When an employee has to ask is a permission.
+        let rule = patch.approval_policy;
+        let action = match rule {
+            Some(_) => Action::EmployeeGrantPermissions,
+            None => Action::EmployeeUpdate,
+        };
         self.employee_change(
             actor,
             id,
-            Action::EmployeeUpdate,
-            json!({ "fields": fields }),
-            async { Ok(self.org.update_employee(id, patch).await?) },
+            action,
+            json!({ "fields": fields, "approval_policy": rule }),
+            async {
+                let e = self.org.update_employee(id, patch).await?;
+                if rule.is_some() {
+                    self.job_rule_decided(id).await?;
+                }
+                Ok(e)
+            },
         )
         .await
     }

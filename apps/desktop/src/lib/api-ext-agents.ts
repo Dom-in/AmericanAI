@@ -61,10 +61,10 @@ export interface ExtAgentView {
   access: "account" | "api_key";
   /** A run may use the owner's own sign-in, account and plan; only the owner sets it up. */
   owners_sign_in: boolean;
-  /** You sign in to it, and its maker documents no way to keep several accounts apart. */
-  one_account: boolean;
   /** Whether it can change files in a task, and who limits it (aai-extagent `FileWork`). */
   file_work: "limited" | "own_rules" | "refused" | "unknown";
+  /** You sign in to it, and its maker documents no way to keep several accounts apart. */
+  one_account: boolean;
   detection: Detection;
   connection: ConnectionStatus;
   /** What the CLI last reported about its usage windows; null when it never did. */

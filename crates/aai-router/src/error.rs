@@ -63,6 +63,10 @@ pub enum RouterError {
     #[error(transparent)]
     NoEligibleOption(#[from] NoEligibleOption),
 
+    /// The emergency stop is on, or was turned on while the model answered.
+    #[error("everything was stopped, so the request to the model was ended")]
+    Stopped,
+
     #[error("invalid routing request: {0}")]
     InvalidRequest(String),
 
@@ -110,6 +114,7 @@ impl From<RouterError> for CoreError {
             RouterError::InvalidRequest(message) | RouterError::InvalidPolicy(message) => {
                 Self::Invalid(message)
             }
+            RouterError::Stopped => Self::PermissionDenied(e.to_string()),
             RouterError::PolicyNotFound(id) => Self::not_found("routing policy", id),
             RouterError::Gateway(g) => g.into(),
             RouterError::Storage(s) => s.into(),

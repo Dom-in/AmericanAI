@@ -72,6 +72,8 @@ export interface AppConnectionView {
   app_id: string;
   server_id: McpServerId;
   scope: AppScope;
+  /** GitHub: the account whose token the tools use; null for a token of their own. */
+  git_account: string | null;
   connected_at: IsoDateTime;
   server_present: boolean;
   launch: LaunchStatus | null;
@@ -87,6 +89,8 @@ export interface AppConnectionView {
 export interface AppCard {
   app: AppEntry;
   support: AppSupport;
+  /** The app's account is connected (GitHub), with or without tools for employees. */
+  signed_in: boolean;
   connection: AppConnectionView | null;
 }
 
@@ -99,6 +103,8 @@ export interface AppsOverview {
 export interface ConnectAppInput {
   app_id: string;
   scope: AppScope;
+  /** GitHub only: use this connected account; then `values` is empty. */
+  git_account?: string;
   values: Record<string, string>;
 }
 

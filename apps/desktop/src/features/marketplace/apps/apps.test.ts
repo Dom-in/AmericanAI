@@ -79,6 +79,7 @@ function connection(over: Partial<AppConnectionView>): AppConnectionView {
     app_id: "github",
     server_id: "0190f000-0000-7000-8000-000000000009",
     scope: { kind: "company", company_id: "0190f000-0000-7000-8000-000000000001" },
+    git_account: null,
     connected_at: "2026-12-19T10:00:00Z",
     server_present: true,
     launch: null,
@@ -94,10 +95,10 @@ function connection(over: Partial<AppConnectionView>): AppConnectionView {
 }
 
 const cards: AppCard[] = [
-  { app: app({}), support: "supported", connection: null },
-  { app: notion, support: "supported", connection: null },
-  { app: slack, support: "oauth_not_supported", connection: null },
-  { app: trello, support: "supported", connection: null },
+  { app: app({}), support: "supported", signed_in: false, connection: null },
+  { app: notion, support: "supported", signed_in: false, connection: null },
+  { app: slack, support: "oauth_not_supported", signed_in: false, connection: null },
+  { app: trello, support: "supported", signed_in: false, connection: null },
 ];
 const overview: AppsOverview = { checked: "2026-12-19", apps: cards };
 const listView = (over: Partial<Parameters<typeof AppsListView>[0]>) => createElement(AppsListView, { data: overview, error: null, loading: false, query: "", category: null, ...over });
@@ -129,10 +130,10 @@ describe("the apps list", () => {
 
   it("puts an app whose name was typed before apps that only mention it", () => {
     const aide = app({ id: "aide", name: "Aide", summary: "Works with Trello boards." });
-    const found = filterApps([{ app: aide, support: "supported", connection: null }, ...cards], "trello", null);
+    const found = filterApps([{ app: aide, support: "supported", signed_in: false, connection: null }, ...cards], "trello", null);
     expect(found.map((c) => c.app.id)).toEqual(["trello", "aide"]);
     const calls = app({ id: "calls", name: "Calls", summary: "Not like Slack." });
-    const searched = list({ query: "slack", data: { checked: "x", apps: [{ app: calls, support: "supported", connection: null }, cards[2]!] } });
+    const searched = list({ query: "slack", data: { checked: "x", apps: [{ app: calls, support: "supported", signed_in: false, connection: null }, cards[2]!] } });
     expect(searched.indexOf("by Slack")).toBeLessThan(searched.indexOf("Not like Slack."));
     expect(searched).not.toContain("Not ready yet");
   });
@@ -162,7 +163,7 @@ describe("the apps list", () => {
 
 describe("an app's page", () => {
   it("says what it does, what agents can do, how to connect, what it needs, the price and the facts", () => {
-    const out = text(createElement(AppDetailView, { card: cards[0]!, backTo: "/marketplace/apps", onConnect: () => {} }));
+    const out = text(createElement(AppDetailView, { card: { ...cards[0]!, app: app({ id: "linear" }) }, backTo: "/marketplace/apps", onConnect: () => {} }));
     for (const s of ["What it does", "What an agent can do", "Reads", "Writes", "How to connect", "What it needs from you", "GitHub personal access token", "Example requests", "Price", "does not by itself give API access", "Publisher", "Privacy policy Not published", "License MIT", "https://github.com/github/github-mcp-server"]) {
       expect(out).toContain(s);
     }
@@ -247,7 +248,7 @@ describe("helpers and the tab", () => {
 describe("the Discord bot's page", () => {
   it("sets the bot up on the page itself, not in Settings", () => {
     const bot = app({ id: "discord-bot", name: "Discord bot", provenance: "builtin", connect: { kind: "builtin", settings_path: "/marketplace/apps/discord-bot" } });
-    const page = text(createElement(AppDetailView, { card: { app: bot, support: "builtin", connection: null }, backTo: "/", onConnect: () => {} }));
+    const page = text(createElement(AppDetailView, { card: { app: bot, support: "builtin", signed_in: false, connection: null }, backTo: "/", onConnect: () => {} }));
     expect(page).toContain("Your Discord bot");
     expect(page).not.toContain("Open settings");
     expect(page).not.toContain("in Settings");

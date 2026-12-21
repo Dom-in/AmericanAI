@@ -202,11 +202,11 @@ pub fn diagnose(
             | StopCause::ChooseRepository
             | StopCause::DownloadRepository
             | StopCause::AgentFiles
+            | StopCause::GitMissing
             | StopCause::FilesNotAllowed
             | StopCause::AgentTooOld
             | StopCause::ChangesDenied
             | StopCause::NothingChanged
-            | StopCause::GitMissing
             | StopCause::Model { .. },
         ) => return None,
         Some(StopCause::RequestRejected { .. }) => Diagnosis::new(FailureRule::RequestRejected),
@@ -276,17 +276,17 @@ mod tests {
     fn what_the_owner_or_a_limit_stopped_is_not_a_failure() {
         for stop in [
             StopCause::LaunchRefused,
-            StopCause::NoRunLimit,
-            StopCause::Rewound,
             StopCause::RepositoryCompany,
             StopCause::ChooseRepository,
             StopCause::DownloadRepository,
             StopCause::AgentFiles,
+            StopCause::GitMissing,
             StopCause::FilesNotAllowed,
             StopCause::AgentTooOld,
             StopCause::ChangesDenied,
             StopCause::NothingChanged,
-            StopCause::GitMissing,
+            StopCause::NoRunLimit,
+            StopCause::Rewound,
             StopCause::Model {
                 code: "budget".into(),
             },

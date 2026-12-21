@@ -25,6 +25,7 @@ export default {
   "line.download_repository": "Arrêté : le dépôt n'a pas été téléchargé sur cet ordinateur.",
   "line.agent_files": "Arrêté : un travail précédent a laissé des réglages pour l'application d'IA dans le dossier. Vérifiez ces fichiers et supprimez-les si vous n'en avez pas besoin.",
   "line.files_not_allowed": "Arrêté : {name} ne peut pas encore modifier de fichiers. Si vous l'autorisez, {name} pourra lire et modifier les fichiers dans les dossiers de ses tâches.",
+  "line.files_not_allowed_company": "Arrêté : {name} ne peut pas encore modifier de fichiers. Si vous l'autorisez, {name} pourra lire et modifier les fichiers dans les dossiers de ses tâches. Cela modifie aussi les règles de votre entreprise : les autres employés qui ont déjà cette autorisation pourront eux aussi modifier des fichiers.",
   "line.agent_too_old": "Arrêté : Claude Code sur cet ordinateur est trop ancien pour rester dans le dossier de travail. Mettez Claude Code à jour, puis appuyez sur Continuer.",
   "line.changes_denied": "Arrêté : l'application d'IA voulait modifier ces fichiers sans y être autorisée, rien n'a donc été modifié :",
   "line.some_changes_denied": "Remis, mais l'application d'IA n'était pas autorisée à modifier certains fichiers :",

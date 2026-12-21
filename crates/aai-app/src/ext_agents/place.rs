@@ -97,7 +97,7 @@ impl WorkPlace {
         if self.publishes() {
             ""
         } else {
-            "\n\nThis task has no repository. Work in the current folder and save every result \
+            "This task has no repository. Work in the current folder and save every result \
              there as a file, so the owner can open it. There is nothing to push and no pull \
              request to open."
         }
@@ -193,7 +193,7 @@ impl AppCore {
             }))
         };
         // Every kind of work folder needs it; nothing is made before it is there.
-        if let Err(e) = self.git.cli().clone().version().await {
+        if let Err(e) = self.git.cli().version().await {
             tracing::warn!(error = %e, "git could not be started for an agent app's work folder");
             return no_place(
                 "git is not installed on this computer",
@@ -356,7 +356,7 @@ impl AppCore {
             if self.is_task_running(task.id)
                 || matches!(self.decide_place(&task).await?, Decision::Ask(_))
                 || (run.state.stop_cause == Some(StopCause::GitMissing)
-                    && self.git.cli().clone().version().await.is_err())
+                    && self.git.cli().version().await.is_err())
             {
                 continue;
             }

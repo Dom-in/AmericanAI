@@ -32,6 +32,7 @@ fn github(scope: AppScope) -> ConnectAppInput {
     ConnectAppInput {
         app_id: "github".into(),
         scope,
+        git_account: None,
         values: BTreeMap::from([("token".to_string(), SECRET.to_string())]),
     }
 }
@@ -166,6 +167,7 @@ async fn only_a_person_connects_and_bad_input_stores_nothing() {
     let oauth = ConnectAppInput {
         app_id: "slack".into(),
         scope: AppScope::Company { company_id },
+        git_account: None,
         values: BTreeMap::new(),
     };
     assert!(core.app_connect(&owner, oauth).await.is_err());
@@ -191,6 +193,7 @@ async fn a_local_app_waits_for_its_command_to_be_approved() {
             ConnectAppInput {
                 app_id: "notion".into(),
                 scope: AppScope::Company { company_id },
+                git_account: None,
                 values: BTreeMap::from([("token".to_string(), "ntn_secret_value".to_string())]),
             },
         )

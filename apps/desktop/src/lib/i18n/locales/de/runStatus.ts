@@ -25,6 +25,7 @@ export default {
   "line.download_repository": "Gestoppt: Das Repository wurde nicht auf diesen Computer heruntergeladen.",
   "line.agent_files": "Gestoppt: Frühere Arbeit hat Einstellungen für die KI-App im Ordner hinterlassen. Prüfe diese Dateien und lösche sie, wenn du sie nicht brauchst.",
   "line.files_not_allowed": "Gestoppt: {name} darf noch keine Dateien ändern. Wenn du es erlaubst, kann {name} Dateien in den Ordnern der eigenen Aufgaben lesen und ändern.",
+  "line.files_not_allowed_company": "Gestoppt: {name} darf noch keine Dateien ändern. Wenn du es erlaubst, kann {name} Dateien in den Ordnern der eigenen Aufgaben lesen und ändern. Das ändert auch die Regeln deiner Firma: Andere Mitarbeiter, die diese Erlaubnis schon haben, können dann auch Dateien ändern.",
   "line.agent_too_old": "Gestoppt: Claude Code auf diesem Computer ist zu alt, um sicher im Arbeitsordner zu bleiben. Bitte aktualisiere Claude Code und drücke dann auf Weitermachen.",
   "line.changes_denied": "Gestoppt: Die KI-App wollte diese Dateien ändern, durfte es aber nicht. Es wurde nichts geändert:",
   "line.some_changes_denied": "Abgegeben, aber die KI-App durfte einige Dateien nicht ändern:",

@@ -65,6 +65,9 @@ async fn allowing_it_also_changes_company_rules_that_forbid_it() {
         .admin_update_company(&w.owner, acme, patch)
         .await
         .unwrap();
+    let task = w.task(acme, None, ada).await;
+    assert_eq!(w.work(task).await, TaskStatus::Blocked);
+    assert_eq!(w.reason(task).await, "files_not_allowed_company");
     w.core.ext_agent_allow_files(&w.owner, ada).await.unwrap();
     let tools = w.core.org.effective_tools(ada).await.unwrap();
     assert!(tools.iter().any(|t| t == PERM_CHANGE_FILES), "{tools:?}");
@@ -97,6 +100,9 @@ async fn denied_changes_and_no_changes_are_not_shown_as_finished_work() {
         "{}",
         result.summary
     );
+    // The agent chose the name: it stays inside the untrusted fence.
+    let fence_end = result.summary.rfind("</").unwrap();
+    assert!(result.summary.find("wanted to change").unwrap() < fence_end);
 
     let none = w.task_named("fake:nothing", acme, None, ada).await;
     assert_eq!(w.work(none).await, TaskStatus::Reviewing);

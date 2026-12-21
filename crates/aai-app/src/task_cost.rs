@@ -168,24 +168,27 @@ impl AppCore {
             &objective,
             task.spec.kind.clone(),
             history.as_ref(),
+            None,
         )
         .await
     }
 
     /// The same estimate for a task that does not exist yet (a schedule the
     /// owner is about to confirm), from the company's finished tasks of the
-    /// category such a task gets. Reads only.
+    /// category such a task gets. `model`: the one the owner chose for it,
+    /// instead of the employee's usual one. Reads only.
     pub async fn new_task_cost_preview(
         &self,
         company: CompanyId,
         assignee: Option<EmployeeId>,
         objective: &str,
+        model: Option<&aai_router::ModelRef>,
     ) -> CoreResult<CostPreview> {
         let like = NewTask::new(company, "");
         let history = AnalyticsService::new(self.db.clone())
             .category_usage(company, like.category.as_str(), HISTORY_TASKS)
             .await?;
-        self.cost_preview_for(assignee, objective, like.spec.kind, history.as_ref())
+        self.cost_preview_for(assignee, objective, like.spec.kind, history.as_ref(), model)
             .await
     }
 
@@ -195,6 +198,7 @@ impl AppCore {
         objective: &str,
         task_kind: Option<String>,
         history: Option<&TaskHistory>,
+        chosen: Option<&aai_router::ModelRef>,
     ) -> CoreResult<CostPreview> {
         let Some(assignee) = assignee else {
             let basis = basis_for(history, prompt_estimate("", objective));
@@ -216,37 +220,40 @@ impl AppCore {
             policy: profile.model_policy,
         };
         // The same choice the run's first step makes, without calling a model.
-        let pick = match RoutedModels::new(&self.db, self.router.clone())
-            .select(&needs, 0, &[])
-            .await
-        {
-            Ok(p) => p,
-            Err(e) => return Ok(no_model(basis, &e.message)),
+        let (account_id, model_id) = match chosen {
+            Some(m) => (m.account_id, m.model_id.clone()),
+            None => match RoutedModels::new(&self.db, self.router.clone())
+                .select(&needs, 0, &[])
+                .await
+            {
+                Ok(p) => (p.account_id, p.model_id),
+                Err(e) => return Ok(no_model(basis, &e.message)),
+            },
         };
         let registered = self
             .gateway
-            .models(Some(pick.account_id))
+            .models(Some(account_id))
             .await?
             .into_iter()
-            .find(|m| m.info.model_id == pick.model_id);
+            .find(|m| m.info.model_id == model_id);
         let account_name = self
             .gateway
             .accounts()
             .await?
             .into_iter()
-            .find(|a| a.id == pick.account_id)
+            .find(|a| a.id == account_id)
             .map(|a| a.display_name)
             .unwrap_or_default();
         let pricing = registered.as_ref().and_then(|m| m.info.pricing.clone());
         let cost = pricing.as_ref().and_then(|p| cost_range(p, &basis));
         Ok(CostPreview {
             model: Some(PreviewModel {
-                account_id: pick.account_id,
+                account_id,
                 account_name,
                 model_name: registered
                     .map(|m| m.info.display_name)
-                    .unwrap_or_else(|| pick.model_id.clone()),
-                model_id: pick.model_id,
+                    .unwrap_or_else(|| model_id.clone()),
+                model_id,
             }),
             no_model: None,
             pricing,

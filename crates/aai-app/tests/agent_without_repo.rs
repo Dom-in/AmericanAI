@@ -171,6 +171,60 @@ async fn settings_an_agent_left_behind_are_never_trusted() {
     assert_eq!(w.work(next).await, TaskStatus::Reviewing);
 }
 
+/// Git follows a junction, so without care the files behind it would be
+/// stored as the task's own (S179).
+#[cfg(windows)]
+#[tokio::test]
+async fn files_behind_a_junction_never_reach_the_projects_folder() {
+    let Some(w) = world().await else { return };
+    let acme = w.company("Acme").await;
+    let ada = w.outside_agent(acme, "Ada").await;
+    let task = w.task(acme, None, ada).await;
+    w.work(task).await;
+    assert_eq!(w.approve_launch(task).await, TaskStatus::Reviewing);
+    let own = folder(&w, task).await;
+    let outside = w.dir.path().join("outside");
+    std::fs::create_dir_all(&outside).unwrap();
+    std::fs::write(outside.join("private.txt"), "private").unwrap();
+    std::fs::create_dir_all(own.join("docs")).unwrap();
+    std::fs::write(own.join("docs/real.txt"), "mine").unwrap();
+    let link = |at: &std::path::Path| {
+        let out = std::process::Command::new("cmd")
+            .args(["/C", "mklink", "/J"])
+            .arg(at.to_str().unwrap().replace('/', "\\"))
+            .arg(&outside)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{out:?}");
+    };
+    link(&own.join("docs").join("linked"));
+    assert!(own.join("docs/linked/private.txt").is_file());
+
+    accept(&w, task).await;
+    let place = w.core.task_work_place(&w.owner, task).await.unwrap();
+    let kept = place.folder.unwrap();
+    assert_eq!(kept.state, FolderState::Kept);
+    assert_eq!(kept.left_out, ["docs/linked"], "the owner is told");
+    assert!(kept.path.join("docs/real.txt").is_file());
+    assert!(kept.path.join("hello.txt").is_file());
+    assert!(!kept.path.join("docs/linked").exists());
+
+    // The owner's own junction in the project's folder stays theirs: the next
+    // task neither sees what is behind it nor writes there.
+    link(&kept.path.join("shared"));
+    let next = w.task(acme, None, ada).await;
+    assert_eq!(w.work(next).await, TaskStatus::Reviewing);
+    let own = folder(&w, next).await;
+    assert!(!own.join("shared").exists());
+    std::fs::create_dir_all(own.join("shared")).unwrap();
+    std::fs::write(own.join("shared/new.txt"), "new").unwrap();
+    accept(&w, next).await;
+    let place = w.core.task_work_place(&w.owner, next).await.unwrap();
+    assert_eq!(place.folder.unwrap().left_out, ["shared"]);
+    assert!(!outside.join("new.txt").exists());
+    assert!(outside.join("private.txt").is_file());
+}
+
 #[tokio::test]
 async fn with_several_repositories_the_owner_picks_one_or_none() {
     let Some(w) = world().await else { return };

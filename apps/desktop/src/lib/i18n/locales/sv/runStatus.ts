@@ -25,6 +25,7 @@ export default {
   "line.download_repository": "Stoppat: kodförrådet har inte laddats ner till den här datorn.",
   "line.agent_files": "Stoppat: tidigare arbete lämnade inställningar för AI-appen i mappen. Kontrollera filerna och ta bort dem om du inte behöver dem.",
   "line.files_not_allowed": "Stoppat: {name} får inte ändra filer än. Om du tillåter det kan {name} läsa och ändra filer i mapparna för sina uppgifter.",
+  "line.files_not_allowed_company": "Stoppat: {name} får inte ändra filer än. Om du tillåter det kan {name} läsa och ändra filer i mapparna för sina uppgifter. Det ändrar också företagets regler: andra medarbetare som redan har tillåtelsen kan då också ändra filer.",
   "line.agent_too_old": "Stoppat: Claude Code på den här datorn är för gammal för att hållas inom arbetsmappen. Uppdatera Claude Code och tryck sedan på Fortsätt.",
   "line.changes_denied": "Stoppat: AI-appen ville ändra de här filerna men fick inte, så inget ändrades:",
   "line.some_changes_denied": "Inlämnat, men AI-appen fick inte ändra några av filerna:",

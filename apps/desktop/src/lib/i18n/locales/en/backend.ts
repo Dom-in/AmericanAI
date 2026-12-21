@@ -1,4 +1,8 @@
 export default {
+  "jobRules.restoredTitle": "Employees ask you first, as their job says",
+  "jobRules.restoredBody": "An earlier version did not keep to it. Now they do: {names}",
+  "jobRules.unclearTitle": "Decide when these employees ask you",
+  "jobRules.unclearBody": "The job they were hired for is gone, so its rule is not known. Until you decide, they ask before every change: {names}",
   "router.noModels": "No AI models are set up yet. Connect an AI service and look up its models.",
   "router.exhausted": "No AI model could take this on right now: each one is switched off, over its limit or failed.",
   "router.notAllowed": "None of the AI models that work right now is allowed for this employee. It waits for you to choose one.",
@@ -45,6 +49,7 @@ export default {
   "stop.body": "All work by employees has stopped.",
   "stop.resumed": "Work resumed after the emergency stop",
   "stop.released": "Emergency stop turned off",
+  "stop.requestEnded": "Emergency stop was turned on, so the AI's answer was cut off. You can start again after you turn the stop off.",
   "notify.taskDone": "Task completed",
   "notify.taskFailed": "Task failed",
   "notify.taskBlocked": "Task blocked",
@@ -149,4 +154,21 @@ export default {
   // The check for planted orders (aai-tools registry/orders.rs)
   "orders.title": "A text tried to give orders",
   "orders.body": "{name} read a text that tries to give AI employees orders. {name} was told not to follow it and goes on working. There is nothing you have to do.",
+  // aai-budget model.rs BlockReason: a money or token limit holds the work
+  "budget.reached": "A spending limit is reached. Raise it in {page}, or wait until it starts again.",
+  "budget.unpriced": "A spending limit cannot be checked, because the price of some use is not known. Enter the price in {models}, or allow use without a known price in {page}.",
+  "budget.checkIn": "This task has spent the amount after which you wanted to be asked. Say whether it goes on.",
+  "autoCheck.no_employee": "Nobody is assigned to the work, so the app has no permission to look.",
+  "autoCheck.not_allowed": "The employee may not read this. Change what the employee may do, or watch something else.",
+  "autoCheck.ask_first": "The employee has to ask you before reading this, and a check cannot ask. Change that rule, or watch something else.",
+  "autoCheck.refused": "The app's safety rules do not allow this address or file.",
+  "autoCheck.unreachable": "It could not be reached.",
+  "autoCheck.missing": "It is not there.",
+  "autoCheck.too_large": "The folder has too many files to compare. Choose a smaller one.",
+  "autoCheck.repository_gone": "The repository is no longer connected to this company.",
+  "autoCheck.repository_failed": "GitHub did not send the list of commits.",
+  "autoCheck.stopped": "The emergency stop is on.",
+  "autoCheck.timed_out": "It took too long.",
+  "autoCheck.other": "Something went wrong while looking.",
+  "autoCheck.modelWaits": "The AI model chosen for this automation cannot be used, and no other one that costs no more is free. Make it work again, or choose another model for the automation.",
 };

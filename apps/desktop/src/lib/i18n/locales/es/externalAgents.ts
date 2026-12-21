@@ -49,6 +49,7 @@ export default {
   notYetAllowedCompany: "{name} aún no puede usar apps de este PC, así que sus tareas se rechazarían. Permitirlo también cambia las reglas de tu empresa, de modo que se pueda permitir a otros empleados.",
   allow: "Permitir a {name}",
   filesNotAllowed: "{name} aún no puede cambiar archivos, así que sus tareas esperan. Si lo permites, {name} podrá leer y cambiar archivos en las carpetas de sus tareas.",
+  filesNotAllowedCompany: "{name} aún no puede cambiar archivos, así que sus tareas esperan. Si lo permites, {name} podrá leer y cambiar archivos en las carpetas de sus tareas. Esto también cambia las reglas de tu empresa: otros empleados que ya tienen este permiso también podrán cambiar archivos.",
   allowFiles: "Permitir a {name} cambiar archivos",
   allowFilesFailed: "No se pudo permitir",
   files: "Cambiar archivos",

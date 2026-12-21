@@ -17,9 +17,7 @@ use aai_extagent::{ApprovalState, ExternalRunReport, RunOutcome};
 use aai_memory::knowledge::Work;
 use aai_runtime::{Run, StopCause};
 use aai_tasks::Task;
-use aai_workforce::{
-    EmployeeDirectory, ExternalNotice, ExternalOutcome, ExternalWork, OrgStaff, role_block,
-};
+use aai_workforce::{ExternalNotice, ExternalOutcome, ExternalWork};
 use async_trait::async_trait;
 use chrono::Utc;
 use std::sync::{Arc, OnceLock};
@@ -46,12 +44,12 @@ impl ExtWork {
 /// At most this many files are named to the owner.
 const NAMED_FILES: usize = 5;
 
-/// The files (or commands) the agent was not allowed to touch.
-fn not_allowed(report: &ExternalRunReport, only_writes: bool) -> String {
+/// The files the agent was not allowed to change.
+fn not_allowed(report: &ExternalRunReport) -> String {
     let named: Vec<&str> = report
         .denials
         .iter()
-        .filter(|d| d.writes || !only_writes)
+        .filter(|d| d.writes)
         .filter_map(|d| d.target.as_deref())
         .collect();
     let mut text = named[..named.len().min(NAMED_FILES)].join(", ");
@@ -61,7 +59,7 @@ fn not_allowed(report: &ExternalRunReport, only_writes: bool) -> String {
     text
 }
 
-fn finished(name: &str, report: &ExternalRunReport, place: &WorkPlace) -> ExternalOutcome {
+fn finished(report: &ExternalRunReport, place: &WorkPlace) -> ExternalOutcome {
     if let Some(h) = &report.handover {
         return ExternalOutcome::Later {
             reason: h.message.clone(),
@@ -71,7 +69,7 @@ fn finished(name: &str, report: &ExternalRunReport, place: &WorkPlace) -> Extern
     let success = report.succeeded();
     if success && report.no_change_allowed {
         return ExternalOutcome::Held {
-            reason: not_allowed(report, true),
+            reason: not_allowed(report),
             cause: StopCause::ChangesDenied,
         };
     }
@@ -85,24 +83,13 @@ fn finished(name: &str, report: &ExternalRunReport, place: &WorkPlace) -> Extern
             (false, None) => " The agent was stopped.".to_string(),
         });
     }
-    for d in &report.denials {
-        let what = d.target.as_deref().unwrap_or("something it did not name");
-        summary.push_str(&if d.writes {
-            format!("\n{name} wanted to change {what} but was not allowed.")
-        } else {
-            format!(
-                "\n{name} wanted to use {} on {what} but was not allowed.",
-                d.tool
-            )
-        });
-    }
     for w in &report.warnings {
         summary.push_str(&format!("\nWarning: {w}"));
     }
     let notice = if report.denials.iter().any(|d| d.writes) {
         Some(ExternalNotice {
             cause: StopCause::ChangesDenied,
-            detail: not_allowed(report, true),
+            detail: not_allowed(report),
         })
     } else if report.change_set.files.is_empty() {
         Some(ExternalNotice {
@@ -186,19 +173,6 @@ impl ExternalWork for ExtWork {
                 &about,
             )
             .await;
-        // Who the employee is and how they work: the engine's employees have
-        // it as their role instructions. Read now, so a change made while the
-        // task waited counts.
-        let role = match OrgStaff::new(core.org.clone())
-            .profile(run.employee_id)
-            .await?
-        {
-            Some(profile) => {
-                let company = core.org.get_company(task.company).await?;
-                role_block(&profile, &company.name)
-            }
-            None => return Err(CoreError::not_found("employee", run.employee_id)),
-        };
         // What the employee learned from earlier work, as the engine's
         // employees are given it (`LearningPreparer`).
         let lessons = match core
@@ -227,8 +201,8 @@ impl ExternalWork for ExtWork {
                     spec_id: agent.to_string(),
                     worktree: place.open()?,
                     prompt: [
-                        format!("{}{}", run.objective, place.briefing()).as_str(),
-                        &role,
+                        run.objective.as_str(),
+                        place.briefing(),
                         &goal,
                         &known,
                         &lessons.block,
@@ -249,6 +223,9 @@ impl ExternalWork for ExtWork {
         Ok(match outcome {
             RunOutcome::Finished(report) => {
                 record_trace(core, run, agent, &report).await;
+                if !place.publishes() {
+                    core.record_own_results(run, &place.worktree).await;
+                }
                 // Given only once the app really ran.
                 if let Err(e) = core
                     .learning
@@ -257,14 +234,7 @@ impl ExternalWork for ExtWork {
                 {
                     tracing::warn!(run = %run.id, error = %e, "could not record which lessons the run was given");
                 }
-                if !place.publishes() {
-                    core.record_own_results(run, &place.worktree).await;
-                }
-                let name = match core.ext_agent_spec(agent).await {
-                    Ok((spec, _, _)) => spec.display_name,
-                    Err(_) => agent.to_string(),
-                };
-                finished(&name, &report, &place)
+                finished(&report, &place)
             }
             RunOutcome::NeedsApproval { request } => ExternalOutcome::NeedsApproval {
                 reason: format!(

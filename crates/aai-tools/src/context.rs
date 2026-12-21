@@ -44,6 +44,14 @@ pub struct ToolContext {
     /// The network allowlist of the run's third-party package content.
     /// `None`: the run carries none, and no package limit applies.
     pub network_scope: Option<Arc<NetworkScope>>,
+    /// A person allowed this one call to send the secrets found in it. Set
+    /// by [`crate::ToolRegistry::invoke_approved`] only.
+    pub(crate) secrets_allowed: bool,
+    /// The state of what it sends that the person decided on.
+    pub(crate) allowed_state: Option<String>,
+    /// The call cannot wait for a decision: whatever would be held for a
+    /// person is refused instead, and no approval request is made.
+    pub refuse_instead_of_holding: bool,
 }
 
 impl std::fmt::Debug for ToolContext {
@@ -63,6 +71,7 @@ impl std::fmt::Debug for ToolContext {
             .field("attendance", &self.attendance)
             .field("delegated_by", &self.delegated_by)
             .field("network_scope", &self.network_scope)
+            .field("refuse_instead_of_holding", &self.refuse_instead_of_holding)
             .finish()
     }
 }
@@ -85,6 +94,9 @@ impl ToolContext {
             attendance: Attendance::Attended,
             delegated_by: Vec::new(),
             network_scope: None,
+            secrets_allowed: false,
+            allowed_state: None,
+            refuse_instead_of_holding: false,
         }
     }
 
@@ -144,6 +156,25 @@ impl ToolContext {
     /// Limit the run's network calls to what its third-party packages were granted.
     pub fn with_network_scope(mut self, scope: Arc<NetworkScope>) -> Self {
         self.network_scope = Some(scope);
+        self
+    }
+
+    /// Whether a person allowed the secrets found in this very call. A tool
+    /// with rules of its own against secrets lets them pass then.
+    pub fn secrets_allowed(&self) -> bool {
+        self.secrets_allowed
+    }
+
+    /// The [`crate::Outgoing::state`] the person decided on. A tool that
+    /// gave one sends that and nothing newer.
+    pub fn allowed_state(&self) -> Option<&str> {
+        self.allowed_state.as_deref()
+    }
+
+    /// For a call nothing can come back to later, such as an automation's
+    /// check: refuse what a person would have to approve first.
+    pub fn refusing_instead_of_holding(mut self) -> Self {
+        self.refuse_instead_of_holding = true;
         self
     }
 

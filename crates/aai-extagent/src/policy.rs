@@ -43,7 +43,7 @@ pub trait LaunchGate: Send + Sync {
     async fn company_paused(&self, company: CompanyId) -> ExtResult<bool>;
     async fn employee_paused(&self, employee: EmployeeId) -> ExtResult<bool>;
     async fn employee_has_permission(&self, employee: EmployeeId, perm: &str) -> ExtResult<bool>;
-    async fn approval_policy(&self, company: CompanyId) -> ExtResult<ApprovalPolicy>;
+    async fn approval_policy(&self, employee: EmployeeId) -> ExtResult<ApprovalPolicy>;
     /// Whether the owner marked this repository trusted for CLIs that load
     /// repository-supplied configuration.
     async fn repo_trusted(&self, company: CompanyId, repository: &str) -> ExtResult<bool>;
@@ -162,15 +162,12 @@ async fn standing_refusal(
         return Ok(Some("the employee is paused".into()));
     }
     if !stored.enabled {
-        return Ok(Some(format!(
-            "{} is disabled in settings",
-            spec.display_name
-        )));
+        return Ok(Some(format!("{} is disabled in settings", spec.app_name())));
     }
     if let Err(e) = spec.validate() {
         return Ok(Some(e.to_string()));
     }
-    if let Err(e) = spec.auth.ensure_allowed(spec.auth.mode, &spec.display_name) {
+    if let Err(e) = spec.auth.ensure_allowed(spec.auth.mode, spec.app_name()) {
         return Ok(Some(e.to_string()));
     }
     if !gate
@@ -203,7 +200,7 @@ async fn first_use(
         Some(ApprovalState::Rejected) => Some(LaunchDecision::Denied {
             reason: format!(
                 "the owner rejected {} with this configuration; change it to ask again",
-                spec.display_name
+                spec.app_name()
             ),
         }),
         Some(ApprovalState::Pending) | None => {
@@ -243,12 +240,13 @@ pub(crate) async fn check_chat(
         "Let employees of this company who work through \"{}\" answer in chat. Each answer \
          starts the vendor's own program ({}) without tools, in an empty folder, and uses your \
          plan's allowance. What you write in the chat is sent to the vendor.",
-        stored.spec.display_name, stored.spec.executable
+        stored.spec.app_name(),
+        stored.spec.executable
     );
     if let Some(decision) = first_use(store, stored, digest, company, employee, &ask).await? {
         return Ok(decision);
     }
-    let policy = gate.approval_policy(company).await?;
+    let policy = gate.approval_policy(employee).await?;
     match policy.decide(RiskLevel::Low, gate.emergency_stopped()) {
         ApprovalDecision::Allow => Ok(LaunchDecision::Allowed { consume: None }),
         ApprovalDecision::Deny | ApprovalDecision::RequireApproval => {
@@ -274,7 +272,7 @@ pub async fn check_launch(
         return denied(format!(
             "{} loads hooks, MCP servers and permission rules from the repository; mark this \
              repository trusted first",
-            spec.display_name
+            spec.app_name()
         ));
     }
     if !gate
@@ -292,7 +290,7 @@ pub async fn check_launch(
         return Ok(decision);
     }
 
-    let policy = gate.approval_policy(ctx.company).await?;
+    let policy = gate.approval_policy(ctx.employee).await?;
     match policy.decide(LAUNCH_RISK, gate.emergency_stopped()) {
         ApprovalDecision::Allow => Ok(LaunchDecision::Allowed { consume: None }),
         ApprovalDecision::Deny => denied("denied by the company's approval policy"),
@@ -326,7 +324,7 @@ pub async fn check_launch(
                             ctx.employee,
                             &format!(
                                 "Run {} once in the employee's worktree (company policy asks for every change).",
-                                spec.display_name
+                                spec.app_name()
                             ),
                         )
                         .await?;
@@ -352,7 +350,7 @@ fn first_use_reason(stored: &StoredSpec) -> String {
     let mut text = format!(
         "First use of external agent \"{}\" ({}). It runs the vendor's own CLI in the \
          employee's worktree with arguments {:?}. {tools} Auth: {}.",
-        spec.display_name,
+        spec.app_name(),
         spec.executable,
         spec.args,
         spec.auth.mode.label()

@@ -15,14 +15,15 @@
 //! keeps the transcript and tool records of the run whatever model serves
 //! the next turn; this client only decides which model that is.
 
-use super::policy_employee;
+use super::{policy_automation, policy_employee};
+use crate::automations::{AutomationModels, Turn};
 use aai_core::id::{AccountId, EmployeeId};
 use aai_gateway::{
     CallContext, ChatRequest, ChatResponse, FailureClass, Gateway, GatewayError, ProviderError,
 };
 use aai_router::fallback::{
-    ChainEntry, ChainTarget, FailureReport, FallbackChain, StepAction, StepDefaults, StepRules,
-    after_failure,
+    ChainEntry, ChainTarget, Choice, FailureReport, FallbackChain, StepAction, StepDefaults,
+    StepRules, after_failure,
 };
 use aai_router::{RequestOutcome, Router, RouterError, StatsRepo};
 use aai_runtime::{FailureKind, ModelClient, ModelFailure, ModelNeeds, ModelRef};
@@ -47,6 +48,8 @@ pub struct FallbackModels {
     /// Employees whose step rules said "do not move on": their next choice
     /// waits instead of taking the next option.
     held: Arc<Mutex<HashMap<EmployeeId, String>>>,
+    /// Models the owner chose for single automations.
+    automations: Option<AutomationModels>,
 }
 
 fn invalid_policy(e: impl std::fmt::Display) -> ModelFailure {
@@ -93,7 +96,14 @@ impl FallbackModels {
             defaults: StepDefaults::default(),
             rules: Arc::default(),
             held: Arc::default(),
+            automations: None,
         }
+    }
+
+    /// Use the model an automation was given for the tasks it creates.
+    pub fn with_automation_models(mut self, models: AutomationModels) -> Self {
+        self.automations = Some(models);
+        self
     }
 
     /// Replace the per-step defaults (tests use short back-offs).
@@ -118,6 +128,19 @@ impl FallbackModels {
         }
         chain.only_listed |= policy.only_listed;
         Ok(chain)
+    }
+
+    /// The chosen option as the engine wants it; its step's rules are kept
+    /// for the calls that follow.
+    fn take(&self, choice: Choice) -> ModelRef {
+        let c = choice.candidate;
+        Self::lock(&self.rules).insert((c.account_id, c.model_id.clone()), choice.rules);
+        ModelRef {
+            account_id: c.account_id,
+            provider: format!("{} ({})", c.provider.descriptor().name, c.account_name),
+            context_window: c.context_window,
+            model_id: c.model_id,
+        }
     }
 
     fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -251,6 +274,26 @@ impl ModelClient for FallbackModels {
             .iter()
             .map(|m| aai_router::ModelRef::new(m.account_id, m.model_id.clone()))
             .collect();
+        if let Some(automations) = &self.automations
+            && let Some(workflow) = policy_automation(&needs.policy)
+        {
+            // Read now, not when the run began: changing the choice also
+            // frees work that waits for a model.
+            let chosen = automations.get(workflow).await.map_err(invalid_policy)?;
+            if let Some(chosen) = chosen {
+                let turn = Turn {
+                    employee,
+                    chain: &chain,
+                    request: &req,
+                    exclude: &excluded,
+                };
+                let choice = automations
+                    .choose(&self.router, workflow, &chosen, turn)
+                    .await
+                    .map_err(|why| ModelFailure::new(FailureKind::NoRoute, "no_route", why))?;
+                return Ok(self.take(choice));
+            }
+        }
         let decision = match self
             .router
             .choose_for_employee(employee, &chain, &req, &excluded)
@@ -274,17 +317,7 @@ impl ModelClient for FallbackModels {
                 ));
             }
         };
-        let c = decision.choice.candidate;
-        Self::lock(&self.rules).insert(
-            (c.account_id, c.model_id.clone()),
-            decision.choice.rules.clone(),
-        );
-        Ok(ModelRef {
-            account_id: c.account_id,
-            model_id: c.model_id.clone(),
-            provider: format!("{} ({})", c.provider.descriptor().name, c.account_name),
-            context_window: c.context_window,
-        })
+        Ok(self.take(decision.choice))
     }
 
     async fn call(

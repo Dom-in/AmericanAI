@@ -107,6 +107,12 @@ pub(crate) async fn inspect(
     })
 }
 
+/// The names of the credential-store entries a live database refers to.
+pub async fn secret_references(pool: &SqlitePool) -> BackupResult<BTreeSet<String>> {
+    let found = inspect(pool, false, &Control::new()).await?;
+    Ok(found.references.into_iter().map(|r| r.reference).collect())
+}
+
 async fn inspect_table(
     pool: &SqlitePool,
     table: &TableInfo,

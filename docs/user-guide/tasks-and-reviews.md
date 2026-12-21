@@ -139,9 +139,6 @@ employee's later tasks, when:
   errors, answers cut off, a refused request) and picks the likely reason by
   fixed rules. No AI model is asked, so this costs nothing.
 
-Employees who work through a coding app (Claude Code, Codex and others) get their
-lessons too, together with their job title and what they are responsible for.
-
 **Company > What your team has learned** shows every lesson, the task it came
 from and whether it helped. AmericanAI compares similar tasks of that employee
 before and after the lesson. With too few of them it says "Not enough data

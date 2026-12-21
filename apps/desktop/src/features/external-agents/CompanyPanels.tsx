@@ -46,7 +46,8 @@ function StaffRow({ row, agents, companyTools }: { row: EmployeeRow; agents: Ext
   });
   const value = current.data ?? ENGINE;
   const companyAllows = companyTools.includes(AGENT_APPS);
-  const mayChangeFiles = companyTools.includes(CHANGE_FILES) && row.employee.profile.tool_permissions.includes(CHANGE_FILES);
+  const companyChangesFiles = companyTools.includes(CHANGE_FILES);
+  const mayChangeFiles = companyChangesFiles && row.employee.profile.tool_permissions.includes(CHANGE_FILES);
   const allowed = companyAllows && row.employee.profile.tool_permissions.includes(AGENT_APPS);
   const allow = useMutation({
     mutationFn: () => allowAgentApps(row.employee.company_id, id),
@@ -79,7 +80,7 @@ function StaffRow({ row, agents, companyTools }: { row: EmployeeRow; agents: Ext
       )}
       {value !== ENGINE && allowed && !mayChangeFiles && (
         <div className="ext-agent-allow">
-          <p className="ext-agent-note">{t("externalAgents.filesNotAllowed", { name: row.employee.name })}</p>
+          <p className="ext-agent-note">{t(companyChangesFiles ? "externalAgents.filesNotAllowed" : "externalAgents.filesNotAllowedCompany", { name: row.employee.name })}</p>
           <AllowFiles employeeId={id} name={row.employee.name} />
         </div>
       )}

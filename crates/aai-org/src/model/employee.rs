@@ -1,4 +1,5 @@
 use super::{EmployeeProfile, EmploymentStatus};
+use aai_core::ApprovalPolicy;
 use aai_core::id::{CompanyId, DepartmentId, EmployeeId};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -121,6 +122,8 @@ pub struct EmployeePatch {
     pub name: Option<String>,
     pub title: Option<String>,
     pub description: Option<String>,
+    /// When they ask a person; see `EmployeeProfile::approval_policy`.
+    pub approval_policy: Option<ApprovalPolicy>,
 }
 
 /// Compact view of an employee for org charts, lists and decisions.

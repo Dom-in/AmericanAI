@@ -49,6 +49,7 @@ export default {
   notYetAllowedCompany: "{name} nie ma jeszcze zgody na aplikacje z tego komputera, więc zadania zostałyby odrzucone. Zgoda zmieni też zasady firmy, tak aby można było ją dać także innym pracownikom.",
   allow: "Zezwól: {name}",
   filesNotAllowed: "{name} nie ma jeszcze zgody na zmienianie plików, więc zadania czekają. Jeśli się zgodzisz, {name} będzie czytać i zmieniać pliki w folderach swoich zadań.",
+  filesNotAllowedCompany: "{name} nie ma jeszcze zgody na zmienianie plików, więc zadania czekają. Jeśli się zgodzisz, {name} będzie czytać i zmieniać pliki w folderach swoich zadań. To zmieni też zasady firmy: inni pracownicy, którzy mają już tę zgodę, również będą mogli zmieniać pliki.",
   allowFiles: "Zezwól na zmienianie plików: {name}",
   allowFilesFailed: "Nie udało się zapisać zgody",
   files: "Zmienianie plików",

@@ -116,6 +116,12 @@ describe("an employee who may not change files", () => {
     expect(out.match(/<a |<button/g)).toHaveLength(1);
   });
 
+  it("says when the company's rules change too", () => {
+    const out = inClient({ reason: "files_not_allowed_company" });
+    expect(out).toContain("other employees who already have this permission");
+    expect(out).toContain("Allow Ada to change files");
+  });
+
   it("is told which files were refused, and work without a change is not called done", () => {
     const denied = html({ reason: "changes_denied", detail: "../notes.txt" });
     expect(denied).toContain("../notes.txt");
