@@ -332,7 +332,7 @@ mod tests {
             let mut e = NewEmployee::new(company, "Ada", "Developer", RoleKind::Specialist);
             e.profile.approval_policy = own;
             let push = PushRequest {
-                repository_id: aai_core::id::RepositoryId::new(),
+                repository_id: aai_git::RepositoryId::new(),
                 repository: "acme/shop".into(),
                 branch: "ada/work".into(),
                 employee_id: Some(core.org.hire_employee(e).await.unwrap().id),

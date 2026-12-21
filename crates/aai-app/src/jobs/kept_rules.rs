@@ -20,6 +20,7 @@ use aai_core::{ApprovalPolicy, CoreError, CoreResult};
 use aai_jobs::JobProfile;
 use aai_org::Employee;
 use aai_security::{Action, Actor, AuditEntry, AuditOutcome, Resource};
+use aai_storage::sqlx;
 use serde::Serialize;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap};
