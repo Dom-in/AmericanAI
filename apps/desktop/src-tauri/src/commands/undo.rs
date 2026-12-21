@@ -4,11 +4,12 @@
 //! and announces `FilesRestored`. Reading a run's changes (the diffs) is
 //! authorised as `run.view` in the run's company.
 
-use crate::error::ApiResult;
+use crate::error::{ApiError, ApiResult};
 use crate::state::AppState;
 use aai_app::Change;
+use aai_core::CoreError;
 use aai_core::id::RunId;
-use aai_undo::{RestoreOptions, RestoreRecord, RunChanges, RunInfo};
+use aai_undo::{RestoreOptions, RestoreRecord, RunChanges, RunInfo, SeenFile};
 use std::path::PathBuf;
 use tauri::State;
 
@@ -27,17 +28,24 @@ pub async fn undo_changes(state: State<'_, AppState>, run_id: RunId) -> ApiResul
     Ok(state.core.run_changes(&actor, run_id).await?)
 }
 
+/// `seen`: the files as the page showed them. If the run has changed them
+/// since, nothing is restored and the owner is asked to look again.
 #[tauri::command]
 pub async fn undo_restore_run(
     state: State<'_, AppState>,
     run_id: RunId,
+    seen: Vec<SeenFile>,
     force: bool,
 ) -> ApiResult<Vec<RestoreRecord>> {
     let actor = state.owner.current().await?.actor();
-    Ok(state
+    state
         .core
-        .restore_run_files(&actor, run_id, RestoreOptions { force })
-        .await?)
+        .restore_seen_run_files(&actor, run_id, &seen, RestoreOptions { force })
+        .await
+        .map_err(|e| match e {
+            CoreError::Conflict(_) => ApiError::keyed(e, "undo.files_changed"),
+            e => e.into(),
+        })
 }
 
 #[tauri::command]

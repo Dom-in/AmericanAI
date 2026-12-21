@@ -1,11 +1,21 @@
 import { describe, expect, it } from "vitest";
+import { setLocale } from "@/lib/i18n";
 import { NO_AUDIT_FILTERS, actionLabel, actorLabel, auditQuery, describeAnchor, hiddenFilterCount } from "./audit";
 
 describe("audit log viewer", () => {
   it("reads action codes in words", () => {
-    expect(actionLabel("approval.approve_high")).toBe("Approval: approve high");
+    expect(actionLabel("approval.approve_high")).toBe("Approval: approve high risk");
     expect(actionLabel("work.task.review")).toBe("Work: task review");
     expect(actionLabel("sign_in")).toBe("Sign in");
+  });
+
+  it("has the codes in the chosen language, and keeps a code it does not know readable", async () => {
+    await setLocale("pl");
+    expect(actionLabel("employee.hire")).toBe("Pracownik: zatrudnienie");
+    expect(actionLabel("budget.cap.set")).toBe("Wydatki: ustawienie limitu");
+    expect(actionLabel("event.settings_changed")).toBe("Zmieniono ustawienia");
+    expect(actionLabel("brand_new.thing_done")).toBe("Brand new: thing done");
+    await setLocale("en");
   });
 
   it("counts the filters that are folded away, not the outcome", () => {

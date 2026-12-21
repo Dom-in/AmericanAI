@@ -482,3 +482,16 @@
 .hfp-add-tool .input {
   flex: 1;
 }
+
+/* The step title with "Manage jobs" beside it. */
+.hfp-step-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.hfp-manager {
+  display: grid;
+  gap: var(--space-3);
+}

@@ -127,6 +127,7 @@ impl LessonRecorder {
             LearnedAction::Learned
             | LearnedAction::CameUpAgain
             | LearnedAction::Helped
+            | LearnedAction::Shared
             | LearnedAction::Undone => Err(CoreError::Conflict("there is nothing to undo".into())),
         }
     }

@@ -82,7 +82,7 @@ export function AddAcpAgent({ agents }: { agents: ExtAgentView[] }) {
             <span>{t("acpAgents.confirmRisk")}</span>
           </label>
           <div className="ext-agent-actions">
-            <Button size="sm" type="submit" variant="primary" disabled={!ready} busy={save.isPending}>
+            <Button size="sm" type="submit" variant="primary" why={!ready && t("whyOff.missing")} busy={save.isPending}>
               {t("acpAgents.save")}
             </Button>
             <Button size="sm" variant="ghost" onClick={close} disabled={save.isPending}>

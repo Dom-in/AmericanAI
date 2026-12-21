@@ -23,6 +23,10 @@ pub enum UndoError {
     /// No snapshot exists for this run (and path).
     #[error("no snapshot for {0}")]
     NotFound(String),
+    /// The run wrote more files, or wrote a file again, after the person
+    /// looked at the list they are restoring. Nothing was restored.
+    #[error("the run changed its files after they were shown; nothing was restored")]
+    FilesChanged,
     /// Restores are a human decision.
     #[error("restoring files requires a signed-in person, not {0}")]
     NotHuman(&'static str),

@@ -450,3 +450,196 @@ async fn nothing_crosses_companies_and_the_switch_turns_it_all_off() {
     assert_eq!(w.mock.requests().len(), requests);
     assert_eq!(requests, 5 + 1 + 5);
 }
+
+#[tokio::test]
+async fn a_lesson_that_helped_is_passed_on_only_when_the_owner_says_so() {
+    let w = world().await;
+    let ada = w.hire(w.company, "Ada").await;
+    let bob = w.hire(w.company, "Bob").await;
+    let mut other_job = NewEmployee::new(w.company, "Cleo", "Designer", RoleKind::Specialist);
+    other_job.profile.tool_permissions = vec!["fs.read".into()];
+    let cleo = w.core.org.hire_employee(other_job).await.unwrap().id;
+    let elsewhere = w
+        .core
+        .org
+        .create_company(NewCompany::named("Other"))
+        .await
+        .unwrap()
+        .id;
+    let dan = w.hire(elsewhere, "Dan").await;
+
+    w.work(ada, "Sort the files", &[], looping()).await;
+    // Still being tried: not offered.
+    let item = w.only().await;
+    assert!(item.share_with.is_empty());
+    w.decide(&item, LearnedDecision::Keep).await;
+    let item = w.only().await;
+    let offered: Vec<_> = item.share_with.iter().map(|t| t.employee_id).collect();
+    assert_eq!(offered, [bob], "the same job in the same company");
+    assert!(item.share_with[0].same_role && !item.share_with[0].same_project);
+
+    // Nothing reaches the colleague by itself, nor anyone it was not offered to.
+    w.work(bob, "Sort the letters", &[], done()).await;
+    assert!(!w.prompt().contains(&item.text));
+    for who in [cleo, dan] {
+        let refused = w
+            .core
+            .learned_decide(
+                &w.owner,
+                item.id,
+                LearnedDecision::Share {
+                    with: vec![bob, who],
+                },
+            )
+            .await;
+        assert!(refused.is_err());
+    }
+    assert_eq!(w.items().await.len(), 1);
+
+    w.decide(&item, LearnedDecision::Share { with: vec![bob] })
+        .await;
+    w.work(bob, "Sort the photos", &[], done()).await;
+    assert!(w.prompt().contains(&item.text));
+    let items = w.items().await;
+    let copy = items.iter().find(|i| i.employee_id == bob).unwrap();
+    assert_eq!(copy.shared_from.as_deref(), Some("Ada"));
+    assert_eq!(copy.state, LearnedState::Trying);
+    assert_eq!(copy.measure.unwrap().after.tasks, 1, "on Bob's own work");
+    let original = items.iter().find(|i| i.employee_id == ada).unwrap();
+    assert!(original.share_with.is_empty());
+    assert_eq!(original.can_undo, Some(LearnedAction::Kept));
+
+    // Forgetting the copy leaves the original alone, and it is not offered again.
+    w.decide(copy, LearnedDecision::Forget).await;
+    w.work(bob, "Sort the maps", &[], done()).await;
+    assert!(!w.prompt().contains(&item.text));
+    w.work(ada, "Sort the books", &[], done()).await;
+    assert!(w.prompt().contains(&item.text));
+    let items = w.items().await;
+    assert!(items.iter().all(|i| i.share_with.is_empty()));
+}
+
+/// Three different tool calls and an answer.
+fn with_tools() -> Vec<MockStep> {
+    vec![
+        call(0, "fs_list", json!({})),
+        call(1, "fs_read", json!({ "path": "a.txt" })),
+        call(2, "fs_read", json!({ "path": "b.txt" })),
+        MockStep::Text("Done.".into()),
+    ]
+}
+
+#[tokio::test]
+async fn work_done_three_times_is_offered_as_a_skill_once_and_used_by_nobody_before_a_yes() {
+    let w = world().await;
+    let ada = w.hire(w.company, "Ada").await;
+    let page = || async { w.core.company_learning(&w.owner, w.company).await.unwrap() };
+    for week in 1..=2 {
+        let title = format!("Weekly report {week}");
+        w.work(ada, &title, &[], with_tools()).await;
+    }
+    w.work(ada, "Another thing", &[], with_tools()).await;
+    assert!(
+        page().await.repeated.is_empty(),
+        "twice is not yet repeated"
+    );
+
+    let t = w.work(ada, "Weekly report 3", &[], with_tools()).await;
+    let repeated = page().await.repeated;
+    assert_eq!(repeated.len(), 1);
+    assert_eq!((repeated[0].task_id, repeated[0].times), (t, 3));
+    let proposals = w.core.skills.skill_proposals(None).await.unwrap();
+    assert_eq!(proposals.len(), 1);
+    assert_eq!(proposals[0].id, repeated[0].proposal_id);
+    assert_eq!(proposals[0].state, aai_skills::ProposalState::Pending);
+    assert_eq!(
+        proposals[0].origin,
+        aai_skills::ProposalOrigin::RepeatedWork
+    );
+    assert_eq!(proposals[0].company_id, w.company.to_string());
+    let ceiling: Vec<&str> = proposals[0]
+        .ceiling
+        .tools
+        .iter()
+        .map(String::as_str)
+        .collect();
+    assert!(
+        ceiling.iter().all(|t| t.starts_with("fs.")),
+        "no more than the run could use: {ceiling:?}"
+    );
+
+    // Asked once, and nothing of it reaches a run while it waits.
+    w.work(ada, "Weekly report 4", &[], with_tools()).await;
+    assert_eq!(w.core.skills.skill_proposals(None).await.unwrap().len(), 1);
+    assert!(!w.prompt().contains(&proposals[0].skill_name));
+
+    // The learning switch turns this off as well.
+    w.core
+        .learning_set_enabled(&w.owner, ada, false)
+        .await
+        .unwrap();
+    for n in 1..=4 {
+        w.work(ada, &format!("Monthly report {n}"), &[], with_tools())
+            .await;
+    }
+    assert_eq!(w.core.skills.skill_proposals(None).await.unwrap().len(), 1);
+    // The model was asked for the work only.
+    assert_eq!(w.mock.requests().len(), 9 * 4);
+}
+
+#[tokio::test]
+async fn who_does_work_best_is_said_only_from_enough_comparable_work() {
+    use aai_workforce::{Best, Compared, ENOUGH_TASKS};
+    let w = world().await;
+    let ada = w.hire(w.company, "Ada").await;
+    let bob = w.hire(w.company, "Bob").await;
+    let bug = async |who: EmployeeId, n: u32, steps: Vec<MockStep>| {
+        let mut new = NewTask::new(w.company, format!("Fix it {n}"));
+        new.status = Some(TaskStatus::Ready);
+        new.category = aai_tasks::TaskCategory::Bug;
+        let t = w.core.owner_tasks().create_task(new).await.unwrap().id;
+        w.core.owner_tasks().assign(t, who).await.unwrap();
+        for s in steps {
+            w.mock.push(s);
+        }
+        w.core.start_task_work(t).await.unwrap();
+        w.idle().await;
+    };
+    let best = || async {
+        let page = w.core.company_learning(&w.owner, w.company).await.unwrap();
+        page.best
+    };
+    for n in 0..ENOUGH_TASKS {
+        bug(ada, n, done()).await;
+        // Work of no particular kind is not comparable and never counted.
+        if n < 2 {
+            w.work(bob, "Something", &[], done()).await;
+        }
+        if n + 1 < ENOUGH_TASKS {
+            bug(bob, n, if n % 2 == 0 { looping() } else { done() }).await;
+        }
+    }
+    let early = best().await;
+    assert_eq!(early.len(), 1, "one model only: nothing to compare there");
+    assert_eq!(early[0].compared, Compared::Employees);
+    assert_eq!(early[0].work_kind, "bug");
+    assert_eq!(early[0].verdict, Best::NotEnoughData);
+
+    bug(bob, ENOUGH_TASKS, looping()).await;
+    let now = &best().await[0];
+    assert_eq!(now.verdict, Best::First);
+    assert_eq!(now.options[0].id, ada.to_string());
+    assert_eq!(
+        (now.options[0].tally, now.options[1].tally),
+        (
+            Tally {
+                with_problem: 0,
+                tasks: 10
+            },
+            Tally {
+                with_problem: 6,
+                tasks: 10
+            }
+        )
+    );
+}

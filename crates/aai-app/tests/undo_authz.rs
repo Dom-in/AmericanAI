@@ -16,7 +16,7 @@ use aai_security::{
 };
 use aai_tasks::overlap::{OverlapKind, OverlapNotice, OverlapNotices};
 use aai_tasks::{NewTask, TaskStatus};
-use aai_undo::RestoreOptions;
+use aai_undo::{RestoreOptions, SeenFile};
 use serde_json::json;
 use std::sync::Arc;
 use std::time::Duration;
@@ -634,4 +634,50 @@ async fn approvals_and_guard_holds_are_limited_to_the_users_companies() {
         .await
         .unwrap();
     assert!(none.is_empty());
+}
+
+#[tokio::test]
+async fn restoring_a_run_covers_only_the_files_that_were_shown() {
+    let w = world().await;
+    let ada = w.employee().await;
+    let run = w.run(ada).await;
+    let shown: Vec<SeenFile> = w
+        .core
+        .undo
+        .files(run)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|f| SeenFile {
+            path: f.path,
+            after: f.after,
+        })
+        .collect();
+    let options = RestoreOptions::default();
+
+    // A list that is not what the run left: refused, and nothing is touched or recorded.
+    let r = w
+        .core
+        .restore_seen_run_files(&w.owner, run, &[], options)
+        .await;
+    assert!(matches!(r, Err(CoreError::Conflict(_))), "{r:?}");
+    assert_eq!(w.notes().as_deref(), Some("two\n"));
+    assert_eq!(w.audited("files.restore", AuditOutcome::Allowed).await, 0);
+
+    // Knowing the list gives nobody the right to restore.
+    let member = w.user("Mel", UserRole::Member, CompanyScope::All).await;
+    let r = w
+        .core
+        .restore_seen_run_files(&member, run, &shown, options)
+        .await;
+    assert!(matches!(r, Err(CoreError::PermissionDenied(_))), "{r:?}");
+    assert_eq!(w.notes().as_deref(), Some("two\n"));
+
+    let records = w
+        .core
+        .restore_seen_run_files(&w.owner, run, &shown, options)
+        .await
+        .unwrap();
+    assert_eq!(records.len(), shown.len());
+    assert_eq!(w.notes(), None);
 }

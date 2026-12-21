@@ -24,7 +24,7 @@ use aai_git::local::{ChangeKind, DiffOptions, DiffTarget, EntryKind};
 use aai_git::pr::TracePrState;
 use aai_git::worktree::WorktreeStatus;
 use aai_git::{
-    ConnectedRepo, GitCli, GitResult, ManagedWorktree, RepositoryId, WorktreeId, WorktreeManager,
+    ConnectedRepo, GitResult, ManagedWorktree, RepositoryId, WorktreeId, WorktreeManager,
 };
 use aai_projectkit::actions::ActionKind;
 use aai_security::Actor;
@@ -235,7 +235,10 @@ impl AppCore {
             });
         }
         // The path is a name, not a pattern: `:(glob)` and `*` mean themselves.
-        let git = GitCli::new()
+        let git = self
+            .git
+            .cli()
+            .clone()
             .with_env("GIT_LITERAL_PATHSPECS", "1")
             .at(&w.path);
         let from = started_from(&manager, &w).await?;
@@ -271,7 +274,7 @@ impl AppCore {
         Ok(CompanyGit::new(
             self.db.clone(),
             self.git.clone(),
-            GitCli::new(),
+            self.git.cli().clone(),
             self.workspaces_dir(),
         )
         .worktrees(company)?)

@@ -198,6 +198,7 @@ pub fn diagnose(
             StopCause::LaunchRefused
             | StopCause::NoRunLimit
             | StopCause::Rewound
+            | StopCause::RepositoryCompany
             | StopCause::Model { .. },
         ) => return None,
         Some(StopCause::RequestRejected { .. }) => Diagnosis::new(FailureRule::RequestRejected),
