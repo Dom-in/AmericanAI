@@ -192,7 +192,7 @@ impl Fx {
         let extra = extra(&db, dir.path());
         let directory = std::sync::Arc::new(SqlDirectory {
             pool: db.pool().clone(),
-            announcers: Vec::new(),
+            announcers: vec![manager],
         });
         let comms = CommsService::builder(db.clone(), bus.clone(), directory)
             .config(CommsConfig {

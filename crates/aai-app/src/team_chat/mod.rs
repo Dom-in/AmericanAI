@@ -17,17 +17,26 @@
 //! a budget or a pause. Those have their own commands and checks.
 
 mod archive;
+mod channels;
 mod cli;
 mod context;
+mod news;
 mod queue;
+mod record;
 mod replies;
 mod store;
 mod tools;
 mod view;
 
+pub use channels::ChannelDraft;
 pub use cli::ChatDelta;
 pub(crate) use context::ChatPreparer;
+pub(crate) use news::NewsPreparer;
 pub use queue::QueuedMessage;
+pub use record::{
+    RecordCompany, RecordConversation, RecordHits, RecordKind, RecordList, RecordPerson,
+    RecordQuery, RecordThread,
+};
 pub use replies::CHAT_REPLY_KIND;
 pub(crate) use replies::ChatState;
 pub use store::{ChatNeed, HoldCause, ReplyPath, ReplyState, ReplyUsage};
@@ -44,7 +53,7 @@ use aai_comms::{
 };
 use aai_core::id::{ChannelId, CompanyId, DepartmentId, EmployeeId, MessageId, RunId, TaskId};
 use aai_core::{CoreError, CoreResult, Event, EventKind};
-use aai_org::Employee;
+use aai_org::{Company, Employee};
 use aai_runtime::{AgentStatus, Run};
 use aai_security::{Action, Actor, AuditEntry, AuditOutcome, Decision, Resource, Role};
 use aai_storage::sqlx;
@@ -188,9 +197,9 @@ impl AppCore {
         Ok(employee)
     }
 
-    /// Every conversation `actor` may have, by company. The number of
-    /// queries depends on the number of companies, not of employees.
-    pub async fn team_chat_list(&self, actor: &Actor) -> CoreResult<ChatList> {
+    /// The companies whose employees `actor` may write to. Refused, on
+    /// record, when there are companies and none of them is theirs.
+    async fn chat_companies(&self, actor: &Actor) -> CoreResult<Vec<Company>> {
         let mut allowed = Vec::new();
         let mut refused = None;
         for company in self.org.list_companies().await? {
@@ -212,6 +221,13 @@ impl AppCore {
                 .require(actor, Action::EmployeeMessage, &resource)
                 .await?;
         }
+        Ok(allowed)
+    }
+
+    /// Every conversation `actor` may have, by company. The number of
+    /// queries depends on the number of companies, not of employees.
+    pub async fn team_chat_list(&self, actor: &Actor) -> CoreResult<ChatList> {
+        let allowed = self.chat_companies(actor).await?;
         let mut directs: HashMap<EmployeeId, DirectSummary> = self
             .comms
             .direct_summaries(speaker(actor)?)

@@ -92,6 +92,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     events::forward_notifications(app.handle().clone(), &core.notifications);
     events::forward_assistant(app.handle().clone(), &core.assistant);
     events::forward_team_chat(app.handle().clone(), &core);
+    events::forward_communication(app.handle().clone(), &core);
 
     tauri::async_runtime::block_on(async {
         if cfg!(debug_assertions)
@@ -770,6 +771,15 @@ pub fn run() {
             commands::chat_tools::team_chat_set_archived,
             commands::chat_tools::team_chat_mark_unread,
             commands::chat_tools::team_chat_reply,
+            commands::communication::communication_list,
+            commands::communication::communication_page,
+            commands::communication::communication_search,
+            commands::communication::communication_mark_read,
+            commands::communication::channel_post,
+            commands::communication::channel_announce,
+            commands::communication::channel_create,
+            commands::communication::channel_update,
+            commands::communication::channel_set_archived,
             commands::bundle::bundle_export,
             commands::bundle::bundle_preview,
             commands::bundle::bundle_set_value,
