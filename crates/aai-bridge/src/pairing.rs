@@ -157,6 +157,54 @@ impl fmt::Debug for PairingTicket {
     }
 }
 
+/// Digits of the check number both screens show, in groups of three.
+const CHECK_NUMBER_DIGITS: u64 = 1_000_000_000;
+/// Work per try for someone looking for a key that gives a chosen number.
+const CHECK_NUMBER_ROUNDS: u32 = 100_000;
+
+/// The number both owners' screens show after pairing, e.g. `482 190 339`.
+/// It depends on the two public keys only. When it is the same on both
+/// screens, each side holds the other's real key and nobody sits in between,
+/// even if the code itself was seen or changed on its way.
+///
+/// PBKDF2-HMAC-SHA-256 (one block) makes each guess costly, so a third party
+/// cannot search for a key pair that shows the same number while the pairing
+/// is waiting. This takes a fraction of a second: call it off the async threads.
+pub fn check_number(hub: &PublicKey, node: &PublicKey) -> String {
+    let mut keyed = <Hmac<Sha256> as KeyInit>::new(&Default::default());
+    keyed.update(b"americanai-bridge/check-number/v1");
+    keyed.update(hub.as_bytes());
+    keyed.update(node.as_bytes());
+    let password = keyed.finalize().into_bytes();
+    let mut keyed_block = hmac::digest::Key::<Hmac<Sha256>>::default();
+    keyed_block[..password.len()].copy_from_slice(&password);
+    let prf = <Hmac<Sha256> as KeyInit>::new(&keyed_block);
+    let mut round = {
+        let mut m = prf.clone();
+        m.update(b"americanai-bridge");
+        m.update(&1u32.to_be_bytes());
+        m.finalize().into_bytes()
+    };
+    let mut out = round;
+    for _ in 1..CHECK_NUMBER_ROUNDS {
+        let mut m = prf.clone();
+        m.update(&round);
+        round = m.finalize().into_bytes();
+        for (o, r) in out.iter_mut().zip(round.iter()) {
+            *o ^= r;
+        }
+    }
+    let mut first = [0u8; 8];
+    first.copy_from_slice(&out[..8]);
+    let n = u64::from_be_bytes(first) % CHECK_NUMBER_DIGITS;
+    format!(
+        "{:03} {:03} {:03}",
+        n / 1_000_000,
+        n / 1000 % 1000,
+        n % 1000
+    )
+}
+
 fn mac(
     secret: &[u8],
     context: &[u8],
@@ -445,6 +493,21 @@ impl PairingManager {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_check_number_depends_on_both_keys_and_who_is_the_hub() {
+        let key = |n: u8| PublicKey::from_hex(&HEXLOWER.encode(&[n; 32])).unwrap();
+        let shown = check_number(&key(1), &key(2));
+        assert_eq!(shown, check_number(&key(1), &key(2)));
+        assert_ne!(shown, check_number(&key(2), &key(1)));
+        assert_ne!(shown, check_number(&key(1), &key(3)));
+        assert_eq!(shown.len(), 11, "{shown}");
+        assert!(
+            shown
+                .split(' ')
+                .all(|g| g.len() == 3 && g.parse::<u16>().is_ok())
+        );
+    }
     use crate::clock::ManualClock;
 
     struct Fixture {

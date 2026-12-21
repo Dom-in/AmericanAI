@@ -1,4 +1,6 @@
 export default {
+  ownPlanApp: "{app} (din prenumeration)",
+  apiKeyApp: "{app} (API-nyckel)",
   title: "AI-appar på den här datorn",
   description: "AI-appar som Claude Code som dina anställda kan arbeta genom. Du loggar själv in i appen eller använder en nyckel du har sparat.",
   checkAgain: "Kontrollera igen",
@@ -59,4 +61,6 @@ export default {
   usageSeen: "rapporterat {when}",
   companyStays: "Företagets regler hade redan ändrats och kunde inte återställas: {reason}",
   quotaNotReported: "Inte tillgängligt: appen har ännu inte rapporterat sin användning under en körning. AmericanAI visar bara det appen själv rapporterar och uppskattar aldrig.",
+  oneAccount: "Ett konto i taget: appens tillverkare beskriver inget sätt för andra program att hålla flera isär.",
+  manageAccount: "Hantera kontot",
 };

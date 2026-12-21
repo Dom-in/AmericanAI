@@ -94,30 +94,60 @@ pub fn estimate_tokens(text: &str) -> usize {
 /// `*`, `-`, `:`, parentheses, `AND`/`OR`/`NOT`/`NEAR` all become ordinary
 /// (quoted) words or disappear. Returns `None` when no searchable token remains.
 pub fn fts_match_expression(text: &str) -> Option<String> {
-    const MAX_TERMS: usize = 32;
-    let mut seen = BTreeSet::new();
+    let terms: Vec<String> = search_terms(text)
+        .iter()
+        .map(|t| format!("\"{t}\""))
+        .collect();
+    (!terms.is_empty()).then(|| terms.join(" OR "))
+}
+
+/// Like [`fts_match_expression`], for an index without a stemmer: each word
+/// also matches words that begin like it, so an ending does not hide a match
+/// in any language ("urlopy" finds "urlopu"). Exact words count twice.
+pub fn fts_prefix_expression(text: &str) -> Option<String> {
     let mut terms = Vec::new();
-    for t in tokens(text) {
-        if STOPWORDS.contains(&t.as_str()) || !seen.insert(t.clone()) {
-            continue;
+    for t in search_terms(text) {
+        let stem = word_stem(&t);
+        if stem.chars().count() >= 4 {
+            terms.push(format!("\"{stem}\"*"));
         }
         terms.push(format!("\"{t}\""));
-        if terms.len() == MAX_TERMS {
-            break;
-        }
     }
+    (!terms.is_empty()).then(|| terms.join(" OR "))
+}
+
+/// The beginning of a word that its other forms are likely to share.
+pub fn word_stem(word: &str) -> &str {
+    let chars = word.chars().count();
+    let keep = match chars {
+        0..=4 => chars,
+        5..=6 => chars - 1,
+        _ => chars - 2,
+    };
+    word.char_indices()
+        .nth(keep)
+        .map_or(word, |(at, _)| &word[..at])
+}
+
+/// The distinct words of a search, without the ones too common to help
+/// unless there are no others.
+pub fn search_terms(text: &str) -> Vec<String> {
+    const MAX_TERMS: usize = 32;
+    let all = tokens(text);
+    let distinct = |skip_common: bool| {
+        let mut seen = BTreeSet::new();
+        all.iter()
+            .filter(|t| !(skip_common && STOPWORDS.contains(&t.as_str())))
+            .filter(|t| seen.insert(t.as_str()))
+            .take(MAX_TERMS)
+            .cloned()
+            .collect::<Vec<_>>()
+    };
+    let terms = distinct(true);
     if terms.is_empty() {
-        // Only stopwords: search for them rather than for nothing.
-        for t in tokens(text).into_iter().take(MAX_TERMS) {
-            if seen.insert(format!("\u{0}{t}")) {
-                terms.push(format!("\"{t}\""));
-            }
-        }
-    }
-    if terms.is_empty() {
-        None
+        distinct(false)
     } else {
-        Some(terms.join(" OR "))
+        terms
     }
 }
 
@@ -216,6 +246,16 @@ mod tests {
             fts_match_expression("the of"),
             Some("\"the\" OR \"of\"".into())
         );
+    }
+
+    #[test]
+    fn prefix_expression_finds_other_endings_and_no_operators() {
+        assert_eq!(
+            fts_prefix_expression("Urlopy* vat").as_deref(),
+            Some("\"urlop\"* OR \"urlopy\" OR \"vat\"")
+        );
+        assert_eq!(word_stem("zażółć"), "zażół");
+        assert_eq!(fts_prefix_expression("** ()"), None);
     }
 
     #[test]

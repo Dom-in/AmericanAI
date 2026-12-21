@@ -15,7 +15,8 @@
 //!   kept. A package that fails is discarded and reported as
 //!   [`DownloadOutcome::SignatureRejected`], never installed.
 //! - Installing needs an explicit second call after the download, so the UI can
-//!   ask for the restart first.
+//!   ask for the restart first. That call asks the release once more: a version
+//!   withdrawn or replaced since the last check is not installed.
 
 use crate::error::{ApiError, ApiResult};
 use serde::Serialize;
@@ -154,6 +155,9 @@ struct Pending {
     update: Update,
     /// Signature-verified installer bytes.
     bytes: Option<Vec<u8>>,
+    /// The check at the last install click got no answer. Only then may the owner
+    /// install without one.
+    unconfirmed: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -309,6 +313,47 @@ fn same_package(before: (&str, &str), now: (&str, &str)) -> bool {
     before == now
 }
 
+/// The newest answer counts. A package already downloaded is kept only when the
+/// release still offers exactly that one; anything else is downloaded again.
+fn keep_offered(pending: &mut Option<Pending>, found: Option<Update>) {
+    let before = pending.take();
+    *pending = found.map(|update| Pending {
+        bytes: before
+            .filter(|p| {
+                same_package(
+                    (&p.update.version, &p.update.signature),
+                    (&update.version, &update.signature),
+                )
+            })
+            .and_then(|p| p.bytes),
+        update,
+        unconfirmed: false,
+    });
+}
+
+/// How long the check at the install click may take.
+const RECHECK_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
+
+/// What the release offers right now. A release without a package for this
+/// system offers nothing; any other error means that nobody knows.
+async fn offered_now<R: Runtime>(app: &AppHandle<R>) -> Result<Option<Update>, UpdaterError> {
+    let updater = app.updater_builder().timeout(RECHECK_TIMEOUT).build()?;
+    known_answer(updater.check().await).map(|found| {
+        found.map(|mut update| {
+            // The short limit is for this question, not for a later download.
+            update.timeout = None;
+            update
+        })
+    })
+}
+
+fn known_answer<U>(answer: Result<Option<U>, UpdaterError>) -> Result<Option<U>, UpdaterError> {
+    match answer {
+        Err(UpdaterError::TargetNotFound(_) | UpdaterError::TargetsNotFound(_)) => Ok(None),
+        other => other,
+    }
+}
+
 pub async fn check<R: Runtime>(app: &AppHandle<R>, state: &UpdaterState) -> ApiResult<CheckResult> {
     let config = settings(app);
     if let Some(problem) = config.problem() {
@@ -323,20 +368,7 @@ pub async fn check<R: Runtime>(app: &AppHandle<R>, state: &UpdaterState) -> ApiR
     })?;
     let found = updater.check().await.map_err(network_error)?;
     let mut pending = state.pending.lock().await;
-    // The newest answer counts. A package already downloaded is kept only when the
-    // release still offers exactly that one; anything else is downloaded again.
-    let before = pending.take();
-    *pending = found.map(|update| Pending {
-        bytes: before
-            .filter(|p| {
-                same_package(
-                    (&p.update.version, &p.update.signature),
-                    (&update.version, &update.signature),
-                )
-            })
-            .and_then(|p| p.bytes),
-        update,
-    });
+    keep_offered(&mut pending, found);
     let update = pending.as_ref().map(|p| info(&p.update));
     let downloaded = pending.as_ref().is_some_and(|p| p.bytes.is_some());
     tracing::info!(available = ?update.as_ref().map(|u| &u.version), "update check finished");
@@ -382,7 +414,14 @@ pub async fn download<R: Runtime>(
             let size_bytes = bytes.len() as u64;
             tracing::info!(version = %update.version, size_bytes, "update downloaded and its signature verified");
             match pending.as_mut() {
-                Some(p) if p.update.version == update.version => p.bytes = Some(bytes),
+                Some(p)
+                    if same_package(
+                        (&p.update.version, &p.update.signature),
+                        (&update.version, &update.signature),
+                    ) =>
+                {
+                    p.bytes = Some(bytes)
+                }
                 _ => {
                     return Err(api_error(
                         "conflict",
@@ -412,8 +451,14 @@ pub async fn download<R: Runtime>(
 /// Runs the verified installer. On Windows the plugin starts the NSIS
 /// installer (passive mode, it restarts the app when done) and ends this
 /// process, so on success this does not return.
-pub async fn install(
+///
+/// The release is asked first whether it still offers this package. With no
+/// answer (offline) nothing is installed and the download is kept; the owner may
+/// then install it `without_check`, which counts only after such a refusal.
+pub async fn install<R: Runtime>(
+    app: &AppHandle<R>,
     state: &UpdaterState,
+    without_check: bool,
     before_exit: impl std::future::Future<Output = ()>,
 ) -> ApiResult<()> {
     if cfg!(debug_assertions) {
@@ -423,13 +468,14 @@ pub async fn install(
             "This is a development build; updates can be checked but not installed.",
         ));
     }
-    let (update, bytes) = {
+    let (update, bytes, unconfirmed) = {
         let pending = state.pending.lock().await;
         match pending.as_ref() {
             Some(Pending {
                 update,
                 bytes: Some(bytes),
-            }) => (update.clone(), bytes.clone()),
+                unconfirmed,
+            }) => (update.clone(), bytes.clone(), *unconfirmed),
             _ => {
                 return Err(api_error(
                     "invalid",
@@ -448,6 +494,11 @@ pub async fn install(
             format!("The downloaded update no longer matches its signature and was discarded: {e}"),
         ));
     }
+    if without_check && unconfirmed {
+        tracing::warn!(version = %update.version, "installing without a last check: the release could not be read");
+    } else {
+        confirm_offered(app, state, &update).await?;
+    }
     tracing::warn!(from = %update.current_version, to = %update.version, "installing update; the app will close and restart");
     before_exit.await;
     update.install(bytes).map_err(|e| {
@@ -457,6 +508,56 @@ pub async fn install(
             format!("The installer could not be started: {e}"),
         )
     })
+}
+
+/// Refuses when the release no longer offers `update`, or cannot be asked.
+async fn confirm_offered<R: Runtime>(
+    app: &AppHandle<R>,
+    state: &UpdaterState,
+    update: &Update,
+) -> ApiResult<()> {
+    let answer = offered_now(app).await;
+    let mut pending = state.pending.lock().await;
+    let found = match answer {
+        Ok(found) => found,
+        Err(e) => {
+            if let Some(p) = pending.as_mut() {
+                p.unconfirmed = true;
+            }
+            return Err(api_error(
+                "provider",
+                "update.recheck_failed",
+                format!(
+                    "The update server could not be asked whether this version is still offered, so nothing was installed: {e}"
+                ),
+            ));
+        }
+    };
+    let offered = found.as_ref().map(|u| (&*u.version, &*u.signature));
+    let refused = refusal((&update.version, &update.signature), offered);
+    keep_offered(&mut pending, found);
+    match refused {
+        None => Ok(()),
+        Some((key, message)) => Err(api_error("conflict", key, message)),
+    }
+}
+
+/// Why a downloaded package may not be installed, given what is offered now.
+fn refusal(
+    downloaded: (&str, &str),
+    offered: Option<(&str, &str)>,
+) -> Option<(&'static str, &'static str)> {
+    match offered {
+        Some(now) if same_package(downloaded, now) => None,
+        Some(_) => Some((
+            "update.replaced",
+            "Another package is offered now. Nothing was installed. Download it again.",
+        )),
+        None => Some((
+            "update.withdrawn",
+            "This version is no longer offered. Nothing was installed.",
+        )),
+    }
 }
 
 #[cfg(test)]
@@ -549,6 +650,25 @@ mod tests {
         assert!(!same_package(("0.1.3", "sig-a"), ("0.1.4", "sig-a")));
         // Replaced under the same version number: must be downloaded and verified again.
         assert!(!same_package(("0.1.3", "sig-a"), ("0.1.3", "sig-b")));
+    }
+
+    #[test]
+    fn only_the_package_still_offered_is_installed() {
+        let mine = ("0.1.3", "sig-a");
+        let key = |offered| refusal(mine, offered).map(|r| r.0);
+        assert_eq!(key(Some(mine)), None);
+        assert_eq!(key(None), Some("update.withdrawn"));
+        assert_eq!(key(Some(("0.1.4", "sig-c"))), Some("update.replaced"));
+        assert_eq!(key(Some(("0.1.3", "sig-b"))), Some("update.replaced"));
+    }
+
+    #[test]
+    fn a_release_without_our_package_offers_nothing_and_no_answer_stays_unknown() {
+        let none = |e| matches!(known_answer::<()>(Err(e)), Ok(None));
+        assert!(none(UpdaterError::TargetNotFound("windows-x86_64".into())));
+        assert!(!none(UpdaterError::Network("offline".into())));
+        assert!(!none(UpdaterError::ReleaseNotFound));
+        assert!(matches!(known_answer(Ok(Some(1))), Ok(Some(1))));
     }
 
     #[test]

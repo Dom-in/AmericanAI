@@ -34,6 +34,8 @@ export type Phase =
   | { kind: "installing"; update: UpdateInfo }
   /** The package did not match the signing key; it was discarded. */
   | { kind: "rejected"; update: UpdateInfo; detail: string }
+  /** It was downloaded, but the release does not offer it any more; the download was discarded. */
+  | { kind: "withdrawn"; update: UpdateInfo }
   | { kind: "failed"; update: UpdateInfo | null; failure: UpdateFailure };
 
 export interface UpdateState {
@@ -54,6 +56,10 @@ export interface UpdateState {
   /** The owner chose to restart once the work in progress has finished. */
   waitingForWork: boolean;
   restartOpen: boolean;
+  /** The release could not be asked again at the click; the restart question then lets the owner decide. */
+  unconfirmed: boolean;
+  /** The update now available took the place of one that was downloaded and waiting. */
+  replaced: boolean;
 }
 
 export const initialUpdateState: UpdateState = {
@@ -68,6 +74,8 @@ export const initialUpdateState: UpdateState = {
   upToDateAt: null,
   waitingForWork: false,
   restartOpen: false,
+  unconfirmed: false,
+  replaced: false,
 };
 
 export type UpdateEvent =
@@ -82,6 +90,10 @@ export type UpdateEvent =
   | { type: "downloadFailed"; message: string; code: string | null }
   | { type: "installStarted" }
   | { type: "installFailed"; message: string; code: string | null }
+  /** The release could not be asked whether it still offers the download. */
+  | { type: "installUnconfirmed" }
+  /** The release answered at the click: this is what it offers instead (null: nothing). */
+  | { type: "installSuperseded"; update: UpdateInfo | null }
   | { type: "dismiss"; now: number }
   | { type: "clearFailure" }
   | { type: "waitForWork"; on: boolean }
@@ -92,7 +104,20 @@ export function updateOf(phase: Phase): UpdateInfo | null {
   return phase.kind === "idle" ? null : phase.update;
 }
 
+const FORGOTTEN = new Set(["update.check_first", "update.download_first", "update.download_superseded", "update.signature_mismatch"]);
+
+/** The backend no longer has the update or its package, so repeating the step alone would only fail again. */
+export const needsCheck = (f: UpdateFailure): boolean => f.code !== null && FORGOTTEN.has(f.code);
+
 const busy = (phase: Phase) => phase.kind === "downloading" || phase.kind === "installing";
+
+/** No restart is asked for, or waits, any more. */
+const noRestart = { waitingForWork: false, restartOpen: false, unconfirmed: false };
+
+/** The release no longer offers what was known. A download that waited says so; anything else just goes. */
+function nothingOffered(phase: Phase): Phase {
+  return phase.kind === "ready" || phase.kind === "installing" || phase.kind === "withdrawn" ? { kind: "withdrawn", update: phase.update } : { kind: "idle" };
+}
 
 export function reduceUpdate(state: UpdateState, event: UpdateEvent): UpdateState {
   const { phase } = state;
@@ -103,11 +128,11 @@ export function reduceUpdate(state: UpdateState, event: UpdateEvent): UpdateStat
       if (busy(phase)) return next;
       if (!s.available) {
         // A later check found nothing (or the build is not configured); failures stay until dismissed.
-        return phase.kind === "available" || phase.kind === "ready" ? { ...next, phase: { kind: "idle" } } : next;
+        return phase.kind === "available" || phase.kind === "ready" ? { ...next, ...noRestart, phase: nothingOffered(phase) } : next;
       }
       if (s.downloaded) return { ...next, phase: { kind: "ready", update: s.available } };
       if ((phase.kind === "rejected" || phase.kind === "failed") && updateOf(phase)?.version === s.available.version) return next;
-      return { ...next, phase: { kind: "available", update: s.available } };
+      return { ...next, ...noRestart, replaced: state.replaced || (phase.kind === "ready" && phase.update.version !== s.available.version), phase: { kind: "available", update: s.available } };
     }
     case "checksOn":
       return { ...state, checksOn: event.on };
@@ -117,10 +142,10 @@ export function reduceUpdate(state: UpdateState, event: UpdateEvent): UpdateStat
       const found = event.result.update;
       const next = { ...state, checking: false, currentVersion: event.result.current_version, upToDateAt: event.ownerAsked && !found ? event.now : state.upToDateAt };
       if (busy(phase)) return next;
-      if (!found) return { ...next, phase: { kind: "idle" } };
+      if (!found) return { ...next, ...noRestart, replaced: false, phase: nothingOffered(phase) };
       // The backend keeps an earlier download only when the release still offers exactly that package.
       if (event.result.downloaded) return { ...next, phase: { kind: "ready", update: found }, upToDateAt: null };
-      return { ...next, phase: { kind: "available", update: found }, upToDateAt: null, waitingForWork: false, restartOpen: false };
+      return { ...next, phase: { kind: "available", update: found }, upToDateAt: null, ...noRestart, replaced: state.replaced || phase.kind === "ready" };
     }
     case "checkFailed": {
       const next = { ...state, checking: false };
@@ -131,7 +156,7 @@ export function reduceUpdate(state: UpdateState, event: UpdateEvent): UpdateStat
     case "downloadStarted": {
       const update = updateOf(phase);
       if (!update || busy(phase)) return state;
-      return { ...state, ownerAsked: true, phase: { kind: "downloading", update, progress: null } };
+      return { ...state, ownerAsked: true, replaced: false, phase: { kind: "downloading", update, progress: null } };
     }
     case "progress":
       return phase.kind === "downloading" ? { ...state, phase: { ...phase, progress: event.progress } } : state;
@@ -147,27 +172,34 @@ export function reduceUpdate(state: UpdateState, event: UpdateEvent): UpdateStat
       return { ...state, phase: { kind: "failed", update: phase.update, failure: { stage: "download", message: event.message, code: event.code } } };
     case "installStarted":
       if (phase.kind !== "ready") return state;
-      return { ...state, waitingForWork: false, phase: { kind: "installing", update: phase.update } };
+      return { ...state, waitingForWork: false, unconfirmed: false, phase: { kind: "installing", update: phase.update } };
     case "installFailed":
       if (phase.kind !== "installing") return state;
       return { ...state, restartOpen: false, phase: { kind: "failed", update: phase.update, failure: { stage: "install", message: event.message, code: event.code } } };
+    case "installUnconfirmed":
+      if (phase.kind !== "installing") return state;
+      return { ...state, restartOpen: true, unconfirmed: true, phase: { kind: "ready", update: phase.update } };
+    case "installSuperseded":
+      if (phase.kind !== "installing") return state;
+      return { ...state, ...noRestart, replaced: !!event.update, phase: event.update ? { kind: "available", update: event.update } : nothingOffered(phase) };
     case "dismiss": {
       const update = updateOf(phase);
       if (!update) return state;
       return { ...state, waitingForWork: false, dismissed: { version: update.version, until: event.now + DISMISS_MS } };
     }
     case "clearFailure":
-      if (phase.kind === "rejected") return { ...state, phase: { kind: "idle" } };
+      if (phase.kind === "rejected" || phase.kind === "withdrawn") return { ...state, phase: { kind: "idle" } };
       if (phase.kind === "failed") {
-        if (!phase.update) return { ...state, phase: { kind: "idle" } };
+        // Without the package, or without the found update, the backend needs a fresh check.
+        if (!phase.update || needsCheck(phase.failure)) return { ...state, phase: { kind: "idle" } };
         // A failed install keeps its verified download; anything else goes back to "available".
         return { ...state, phase: { kind: phase.failure.stage === "install" ? "ready" : "available", update: phase.update } };
       }
       return state;
     case "waitForWork":
-      return { ...state, waitingForWork: event.on, restartOpen: false };
+      return { ...state, waitingForWork: event.on, restartOpen: false, unconfirmed: false };
     case "restartDialog":
-      return { ...state, restartOpen: event.open && phase.kind === "ready" };
+      return { ...state, restartOpen: event.open && phase.kind === "ready", unconfirmed: false };
   }
 }
 
@@ -186,6 +218,7 @@ export function bannerPhase(state: UpdateState, now: number): Phase | null {
     case "downloading":
     case "installing":
     case "rejected":
+    case "withdrawn":
       return phase;
     case "failed":
       return hidden ? null : phase;

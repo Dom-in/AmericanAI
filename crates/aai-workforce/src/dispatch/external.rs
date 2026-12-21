@@ -208,5 +208,10 @@ fn apply(run: &mut Run, outcome: ExternalOutcome) {
             run.state.status_reason = Some(reason);
             run.state.stop_cause = Some(StopCause::NoRunLimit);
         }
+        ExternalOutcome::NoWorkPlace { reason, cause } => {
+            run.status = AgentStatus::Blocked;
+            run.state.status_reason = Some(reason);
+            run.state.stop_cause = Some(cause);
+        }
     }
 }

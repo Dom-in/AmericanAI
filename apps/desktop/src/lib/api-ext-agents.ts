@@ -27,6 +27,8 @@ export interface ExtAgentSpec {
   };
   run_style: "headless" | "visible_terminal_only";
   sandbox_notes: string;
+  /** A further account of the app with this id; managed under Connect an AI. */
+  account_of?: string;
   [key: string]: unknown;
 }
 
@@ -59,6 +61,8 @@ export interface ExtAgentView {
   access: "account" | "api_key";
   /** A run may use the owner's own sign-in, account and plan; only the owner sets it up. */
   owners_sign_in: boolean;
+  /** You sign in to it, and its maker documents no way to keep several accounts apart. */
+  one_account: boolean;
   detection: Detection;
   connection: ConnectionStatus;
   /** What the CLI last reported about its usage windows; null when it never did. */

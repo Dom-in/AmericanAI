@@ -159,6 +159,10 @@
   outline: none;
   scroll-margin-top: var(--s4);
 }
+.add-account-form {
+  display: grid;
+  gap: var(--s3);
+}
 
 /* ---- Add and edit dialog ----------------------------------------------------- */
 

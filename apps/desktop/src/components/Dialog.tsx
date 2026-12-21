@@ -57,6 +57,8 @@ export function Dialog({ open, onClose, title, description, children, footer, si
       aria-labelledby={titleId}
       aria-describedby={description ? descId : undefined}
       onCancel={(e) => {
+        // Also arrives here from a dialog opened inside this one: Escape closes only the top one.
+        if (e.target !== ref.current) return;
         e.preventDefault();
         onClose();
       }}

@@ -22,7 +22,13 @@ const AFTER_LETTING_GO: Duration = Duration::from_millis(250);
 const KEEP_LOADED: Duration = Duration::from_secs(5 * 60);
 const METER_EVERY: usize = RATE as usize / 15;
 
-/// "Dzień dobry, to jest próba." in 16-bit samples at 16 kHz, spoken by a computer voice.
+/// "Dzień dobry, to jest próba." in 16-bit samples at 16 kHz.
+///
+/// Made for this app on 2026-12-21 with the voice F1 of Supertonic 3
+/// (huggingface.co/Supertone/supertonic-3, revision 3cadd1ee), under the
+/// `OpenRAIL-M` licence. Its section 6: "Licensor claims no rights in the
+/// Output You generate using the Model", so it may be passed on. The voice
+/// itself is not in this file.
 static TRIAL: &[u8] = include_bytes!("trial.pcm");
 const TRIAL_WORDS: [&str; 2] = ["dobry", "próba"];
 

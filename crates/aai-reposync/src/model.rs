@@ -1,7 +1,7 @@
 //! Settings, the human actor, poll state and the Repositories screen row.
 
 use crate::error::{SyncError, SyncResult};
-use aai_core::id::EmployeeId;
+use aai_core::id::{CompanyId, EmployeeId, ProjectId};
 use aai_git::{ConnectedRepo, RepositoryId};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -256,6 +256,9 @@ pub struct PollState {
 pub struct RepoSyncView {
     pub repository_id: RepositoryId,
     pub full_name: String,
+    /// The company that works in it; `None` until the owner chooses.
+    pub company_id: Option<CompanyId>,
+    pub project_id: Option<ProjectId>,
     pub default_branch: String,
     /// The effective work branch.
     pub work_branch: String,

@@ -78,6 +78,8 @@ export function TalkButton({ talk, state, disabled = false }: Props) {
 export function TalkLine({ talk, state }: TalkHandle) {
   const t = useT();
   const check = useVoiceSettings().data?.check_before_sending ?? false;
+  // When this line goes, whatever shows instead of the message box, the microphone closes.
+  useEffect(talk.showSign, [talk]);
   if (state.problem)
     return (
       <div className="voice-line is-problem">

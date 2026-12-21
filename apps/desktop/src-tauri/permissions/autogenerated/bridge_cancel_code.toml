@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-bridge-cancel-code"
+description = "Enables the bridge_cancel_code command without any pre-configured scope."
+commands.allow = ["bridge_cancel_code"]
+
+[[permission]]
+identifier = "deny-bridge-cancel-code"
+description = "Denies the bridge_cancel_code command without any pre-configured scope."
+commands.deny = ["bridge_cancel_code"]

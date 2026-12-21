@@ -49,6 +49,8 @@ Risk is the descriptor's baseline. "Assess" shows when one call is raised.
 | research.finish | web.fetch | Low | Write | Closes the session. |
 | memory.remember | memory.write | Low (Medium for project/department/company scope) | Write | Stores knowledge in a scope resolved from the run (employee, task, project, department, company). Secrets rejected; `instruction` kind not writable. |
 | memory.search | memory.read | Low | Read | Searches only the run's own scopes (task, project, employee, department, company, shared). Untrusted. |
+| knowledge.search | memory.read | Low | Read | Searches the owner's Knowledge Base, only documents the run's employee may read at that moment. Untrusted. |
+| knowledge.read | memory.read | Low | Read | Reads one such document, part by part; the same check again. A document out of reach is reported like a missing one. Untrusted. |
 | task.get | task.read | Low | Read | Task (default: the run's) with criteria status, links, result and discussion digest. Untrusted. |
 | task.list | task.read | Low | Read | Your tasks, your department's, or a task's subtasks. |
 | task.search | task.read | Low | Read | Relevance search over this company's tasks. |

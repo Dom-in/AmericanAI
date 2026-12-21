@@ -33,5 +33,11 @@ export default {
   pauseFailed: "Nytt arbete kunde inte pausas",
   paused: "Nytt arbete är pausat i alla företag. Återuppta det från varje företags översikt efter omstarten.",
   workFinished: "Det pågående arbetet är klart. Starta om för att slutföra uppdateringen när det passar dig.",
+  withdrawn: "v{version} erbjuds inte längre. Nedladdningen togs bort och inget installerades. Du behåller den version du har.",
+  replaced: "Din nedladdning ersattes av v{version} och inget installerades. Uppdatera igen för att få den.",
+  unconfirmedTitle: "Den här versionen kunde inte kontrolleras igen",
+  unconfirmedBody: "AmericanAI kunde inte fråga uppdateringsservern om v{version} fortfarande erbjuds. Kontrollera internetanslutningen. Nedladdningen finns kvar och dess signatur är kontrollerad, men versionen kan ha dragits tillbaka sedan dess. Du kan installera den nu eller försöka igen senare.",
+  checkAgain: "Kontrollera igen",
+  installAnyway: "Installera ändå",
   connectionFailed: "uppdateringsservern gick inte att nå. Kontrollera anslutningen och försök igen.",
 };
