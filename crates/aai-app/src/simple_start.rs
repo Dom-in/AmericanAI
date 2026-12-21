@@ -459,7 +459,9 @@ impl AppCore {
                     ))
                 }),
             StartAi::Agent { agent_id } => {
-                if agent_id != CHAT_AGENT {
+                let further = self.ext_agents.store.get_spec(agent_id).await?;
+                let of = further.as_ref().and_then(|s| s.spec.account_of.as_deref());
+                if of.unwrap_or(agent_id) != CHAT_AGENT {
                     return Err(CoreError::Invalid(format!(
                         "{agent_id} cannot answer in the chat"
                     )));

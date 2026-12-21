@@ -161,12 +161,16 @@ fn main() {
 const PRIVATE: &str = "private-person@example.com token fake-oauth-0123456789";
 
 /// A sign-in. A file `mode` next to this program says how it goes, and a
-/// file `signed-in` there is the login it keeps.
+/// file `signed-in` there is the login it keeps. Like Claude Code it keeps the
+/// login in `CLAUDE_CONFIG_DIR` instead when that is set.
 fn account(what: &str, json: bool) {
     let exe = std::env::current_exe().expect("exe");
     let here = exe.parent().expect("folder");
     let mode = std::fs::read_to_string(here.join("mode")).unwrap_or_default();
-    let login = here.join("signed-in");
+    let home = std::env::var_os("CLAUDE_CONFIG_DIR").filter(|_| json);
+    let login = home
+        .map_or(here.to_path_buf(), Into::into)
+        .join("signed-in");
     let keep = || std::fs::write(&login, "yes").expect("keep the login");
     eprintln!("{what}: {PRIVATE}");
     if what == "status" {

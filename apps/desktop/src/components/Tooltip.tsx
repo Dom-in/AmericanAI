@@ -47,6 +47,7 @@ function tooltipDelay(): number {
 }
 
 interface TooltipProps {
+  /** Empty: no tooltip. */
   content: string;
   /** e.g. "Ctrl+K"; shown as keys after the text. */
   shortcut?: string;
@@ -102,7 +103,7 @@ export function Tooltip({ content, shortcut, side = "bottom", children, classNam
       onPointerDown={hide}
     >
       {children}
-      {open && (
+      {open && content && (
         <span ref={tipRef} className={cx("tooltip", pos && "is-placed")} aria-hidden style={pos ? { top: pos.top, left: pos.left } : undefined}>
           <span>{content}</span>
           {shortcut && <Kbd>{shortcut}</Kbd>}

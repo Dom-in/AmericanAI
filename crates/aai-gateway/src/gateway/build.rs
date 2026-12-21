@@ -28,6 +28,13 @@ impl Gateway {
             self.inner.providers.write().insert(a.id, p.clone());
             return Ok(p);
         }
+        if a.provider == ProviderKind::PairedDevice {
+            // Not kept: it only names the account.
+            return Ok(Arc::new(super::devices::PairedDeviceProvider {
+                devices: self.paired_devices()?,
+                account: a.id,
+            }));
+        }
         let d = a.provider.descriptor();
         let key = if a.has_secret {
             self.inner.secrets.get(&a.secret_ref())?
@@ -88,7 +95,7 @@ impl Gateway {
                     BedrockCredentials::ApiKey(key.unwrap_or_default()),
                 )?)
             }
-            Protocol::Watsonx | Protocol::ChatGptPlan => {
+            Protocol::Watsonx | Protocol::ChatGptPlan | Protocol::PairedDevice => {
                 return Err(
                     ProviderError::Unsupported(format!("{} has no adapter yet", d.name)).into(),
                 );

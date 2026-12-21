@@ -2,7 +2,7 @@
  * Undo presentation: change and restore labels, and what a restore did.
  * No JSX; unit tested in `undo.test.ts`.
  */
-import type { ChangeKind, FileChange, RestoreOutcome, RestoreRecord } from "./api-undo";
+import type { ChangeKind, FileChange, RestoreOutcome, RestoreRecord, SeenFile } from "./api-undo";
 import { t } from "./i18n";
 import type { WorkTone as Tone } from "./work";
 
@@ -16,7 +16,21 @@ export const outcomeLabel = (o: RestoreOutcome) => t(`undo.outcome.${o}`);
 const ID_FOLDER = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}[\\/]/;
 export const shownPath = (relPath: string) => relPath.replace(ID_FOLDER, "");
 /** The line-by-line view with the same shortened names in its two header lines. */
-export const shownDiff = (unified: string) => unified.replace(/^(--- a\/|\+\+\+ b\/)(.*)$/gm, (_, mark: string, path: string) => mark + shownPath(path));
+export function shownDiff(unified: string): string {
+  const hunk = unified.indexOf("\n@@");
+  const body = hunk < 0 ? unified.length : hunk;
+  return unified.slice(0, body).replace(/^(--- a\/|\+\+\+ b\/)(.*)$/gm, (_, mark: string, path: string) => mark + shownPath(path)) + unified.slice(body);
+}
+
+/** The run's files as they are on screen now, to send with a restore of the whole run. */
+export const seenFiles = (files: readonly FileChange[]): SeenFile[] => files.map((f) => ({ path: f.file.path, after: f.file.after }));
+
+/** Whether the run left the same files in the same state as when the owner looked. Putting files back does not count as a change. */
+export function sameFiles(seen: readonly SeenFile[], now: readonly SeenFile[]): boolean {
+  const mark = (f: SeenFile) => JSON.stringify([f.path, f.after.state, f.after.state === "present" ? f.after.hash : null]);
+  const known = new Set(seen.map(mark));
+  return seen.length === now.length && now.every((f) => known.has(mark(f)));
+}
 
 /** Why there is no line-by-line view (aai-undo changes.rs `diff_of`). */
 export const noDiffText = (reason: string) => t(reason === "binary file" ? "undo.noDiff.binary" : "undo.noDiff.large");

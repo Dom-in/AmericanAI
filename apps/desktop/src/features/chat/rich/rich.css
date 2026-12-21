@@ -280,6 +280,87 @@
   max-width: none;
   margin: 0 auto;
 }
+
+/* Previews of web pages and pictures. The band around the page is ours: it can never reach the card's edge. */
+.rr-preview-body {
+  position: relative;
+}
+/* Laid out at full width behind the code until its height is known. */
+.rr-preview-waiting {
+  position: absolute;
+  inset: 36px 0 auto;
+  opacity: 0;
+  pointer-events: none;
+}
+.rr-preview-view {
+  position: relative;
+  box-sizing: content-box;
+  margin: var(--s2);
+  border: 1px solid var(--rr-line);
+  border-radius: var(--r-md);
+  background: var(--preview-paper);
+  overflow: hidden;
+  contain: strict;
+}
+.rr-preview-view[data-cut]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 40px;
+  background: linear-gradient(transparent, color-mix(in srgb, var(--preview-ink) 28%, transparent));
+}
+.rr-frame {
+  display: block;
+  width: 100%;
+  height: 420px;
+  border: 0;
+  background: var(--preview-paper);
+  pointer-events: none;
+}
+@supports (frame-sizing: content-height) {
+  .rr-frame {
+    height: auto;
+    max-height: 8000px;
+    frame-sizing: content-height;
+  }
+}
+.rr-preview-foot {
+  justify-content: flex-start;
+  gap: var(--s0) var(--s2);
+  padding-block: var(--s1h);
+}
+.rr-preview-poked {
+  animation: rr-poked var(--d-stream) var(--ease-out);
+  color: var(--text);
+}
+@keyframes rr-poked {
+  from {
+    background: var(--accent-line);
+  }
+}
+/* Pages are made for a wide window. */
+.dialog-lg:has(> .dialog-surface > .dialog-body > .rr-preview-full) {
+  width: min(1200px, calc(100vw - 48px));
+}
+.rr-preview-full {
+  max-height: 72vh;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--preview-paper);
+  overflow: auto;
+}
+.rr-preview-full:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 1px;
+}
+.rr-preview-notes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s0) var(--s2);
+  margin: var(--s2) 0 0;
+  color: var(--text-muted);
+  font-size: var(--t-12);
+}
 /* Where Mermaid measures text: laid out, never seen, never reachable. */
 .rr-stage {
   position: fixed;

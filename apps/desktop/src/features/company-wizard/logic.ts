@@ -4,7 +4,7 @@
  * No React, no I/O; unit tested in logic.test.ts.
  */
 import { localizeFields, localizeTable, plural, t } from "@/lib/i18n";
-import { ineligibleText } from "@/features/fallback-blocks/ineligible";
+import { modelReason } from "@/lib/modelReasons";
 import { TIER_LABEL, TIER_RANK, isTry, makeId, sameTarget, tryFromOption, validateChain } from "@/features/fallback-blocks/logic";
 import type { ModelOption, TryTarget } from "@/features/fallback-blocks/types";
 import type {
@@ -197,10 +197,10 @@ export interface BossCandidate {
 export function bossCandidates(items: readonly ConnectedPoolItem[], report: EligibilityReport): BossCandidate[] {
   const out = items.map((item): BossCandidate => {
     // Status first: the backend rates a non-ready item as not eligible with a reason unrelated to its status.
-    if (!STATUS_INFO[item.status].usable) return { item, selectable: false, reason: item.status_message ?? STATUS_REASON[item.status] };
+    if (!STATUS_INFO[item.status].usable) return { item, selectable: false, reason: item.status_message ? modelReason(item.status_message) : STATUS_REASON[item.status] };
     const verdict = report.steps[item.id];
     if (!verdict) return { item, selectable: false, reason: t("companyWizard.notChecked") };
-    if (!verdict.eligible) return { item, selectable: false, reason: (verdict.reason && ineligibleText(verdict.reason)) ?? bossMinimumText(report) ?? t("companyWizard.notAllowedBoss") };
+    if (!verdict.eligible) return { item, selectable: false, reason: (verdict.reason && modelReason(verdict.reason)) ?? bossMinimumText(report) ?? t("companyWizard.notAllowedBoss") };
     return { item, selectable: true, reason: null };
   });
   return out.sort((a, b) => Number(b.selectable) - Number(a.selectable) || TIER_RANK[b.item.tier] - TIER_RANK[a.item.tier] || a.item.display_name.localeCompare(b.item.display_name) || a.item.account_name.localeCompare(b.item.account_name));

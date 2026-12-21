@@ -1,7 +1,7 @@
 //! Reporting outcomes back to the router: failures open breakers, successes
 //! close them and end an employee's fallback; every switch is an event.
 
-use super::breaker::{Breaker, BreakerPhase};
+use super::breaker::{Breaker, BreakerPhase, provider_name};
 use super::chain::ChainTarget;
 use super::failure::{FailureKind, FailureReport};
 use super::state_store::FallbackState;
@@ -94,7 +94,9 @@ impl Router {
     /// Every breaker that is not closed (open or half-open), for the UI.
     pub async fn breakers(&self) -> Result<Vec<Breaker>, RouterError> {
         let now = self.now();
-        let mut rows = self.breaker_store().all().await?;
+        let mut rows = self
+            .current_breakers(&self.gateway().accounts().await?)
+            .await?;
         rows.retain(|b| b.phase(now) != BreakerPhase::Closed);
         Ok(rows)
     }
@@ -103,6 +105,39 @@ impl Router {
     /// topped up credit). Pair with `Gateway::reset_health`.
     pub async fn clear_account_breakers(&self, account: AccountId) -> Result<(), RouterError> {
         Ok(self.breaker_store().clear_account(account).await?)
+    }
+
+    /// The owner changed the account's key or address. Not taken as healthy:
+    /// one real request is let through, and its answer closes the breaker or
+    /// opens it again.
+    pub async fn retry_account(&self, account: AccountId) -> Result<(), RouterError> {
+        Ok(self
+            .breaker_store()
+            .half_open_account(account, self.now())
+            .await?)
+    }
+
+    /// Accounts and models that open breakers keep from getting work now, as
+    /// stable keys. Changes when a breaker closes or lets a trial through.
+    pub async fn blocked_now(&self) -> Result<Vec<String>, RouterError> {
+        let now = self.now();
+        let cfg = &self.config().breaker;
+        let rows = self
+            .current_breakers(&self.gateway().accounts().await?)
+            .await?;
+        Ok(rows
+            .iter()
+            .filter(|b| !b.admits(now, cfg))
+            .map(|b| {
+                let who = b.account_id.map(|a| a.to_string());
+                format!(
+                    "{}:{}:{}",
+                    b.scope.as_str(),
+                    who.unwrap_or_else(|| provider_name(b.provider)),
+                    b.model_id.as_deref().unwrap_or_default()
+                )
+            })
+            .collect())
     }
 
     /// [`Router::record_failure`] for the router's own loop: a storage failure

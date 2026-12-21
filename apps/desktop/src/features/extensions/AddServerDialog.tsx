@@ -47,7 +47,7 @@ export function AddServerDialog({ open, onClose }: { open: boolean; onClose: () 
           <Button variant="ghost" onClick={onClose}>
             {t("common.cancel")}
           </Button>
-          <Button variant="primary" type="submit" form="add-mcp" busy={add.isPending} disabled={!ready}>
+          <Button variant="primary" type="submit" form="add-mcp" busy={add.isPending} why={!ready && t("whyOff.missing")}>
             {t("extensions.addUntrusted")}
           </Button>
         </>

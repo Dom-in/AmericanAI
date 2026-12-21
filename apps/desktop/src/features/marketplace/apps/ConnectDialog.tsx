@@ -59,7 +59,7 @@ export function ConnectDialog({ app, gitAccounts, onClose }: { app: AppEntry | n
           <Button variant="ghost" onClick={close}>
             {t("common.cancel")}
           </Button>
-          <Button variant="primary" type="submit" form="connect-app" busy={connect.isPending} disabled={!ready}>
+          <Button variant="primary" type="submit" form="connect-app" busy={connect.isPending} why={!ready && t("whyOff.missing")}>
             {t("marketplaceApps.connect")}
           </Button>
         </>

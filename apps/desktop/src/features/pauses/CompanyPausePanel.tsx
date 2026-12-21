@@ -11,6 +11,7 @@ import { formatDateTime } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { activePauseFor, departmentHold, heldBecause, scopeText, splitHistory, type ScopeNames } from "@/lib/pauses";
 import { useOrgView } from "@/lib/queries";
+import { templateText } from "@/lib/templateText";
 import { HeldWorkList } from "./HeldWorkList";
 import { PauseButton, PausedBadge } from "./PauseControls";
 import { QuietRunsList } from "./QuietRunsList";
@@ -26,7 +27,7 @@ export function CompanyPausePanel({ company }: { company: Company }) {
   const departments = org.data?.departments ?? [];
   const names: ScopeNames = {
     company: company.name,
-    departments: new Map(departments.map((d) => [d.id, d.name] as const)),
+    departments: new Map(departments.map((d) => [d.id, templateText(d.name)] as const)),
     employees: new Map((org.data?.employees ?? []).map((r) => [r.employee.id, r.employee.name] as const)),
   };
   const companyPause = activePauseFor(active.data, { kind: "company", id: company.id });
@@ -54,10 +55,10 @@ export function CompanyPausePanel({ company }: { company: Company }) {
                   const hold = departmentHold(active.data, departments, d.id);
                   return (
                     <li key={d.id} className="pause-row">
-                      <span className="truncate">{d.name}</span>
+                      <span className="truncate">{templateText(d.name)}</span>
                       <span className="pause-row-end">
                         {hold && <PausedBadge why={heldBecause(hold, { kind: "department", id: d.id }, names)} />}
-                        <PauseButton scope={{ kind: "department", id: d.id }} name={d.name} active={own} />
+                        <PauseButton scope={{ kind: "department", id: d.id }} name={templateText(d.name)} active={own} />
                       </span>
                     </li>
                   );

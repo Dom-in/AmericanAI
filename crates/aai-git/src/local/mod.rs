@@ -23,6 +23,7 @@
 
 mod cli;
 mod diff;
+mod gate;
 mod repo;
 mod repo_config;
 mod status;
@@ -31,6 +32,7 @@ pub use cli::{GitAuth, GitCli, SSH_REMOTE_REFUSED, is_ssh_remote};
 pub use diff::{
     ChangeKind, ChangedFile, Diff, DiffOptions, DiffTarget, FileStat, PatchFile, parse_patch,
 };
+pub use gate::{GitGate, GitHold};
 pub use repo::{
     Branch, CloneOptions, Commit, Identity, MergeOptions, MergeOutcome, PushOptions, RebaseOutcome,
     Repo, TreeEntry, WorktreeInfo,

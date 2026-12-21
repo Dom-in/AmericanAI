@@ -1,5 +1,4 @@
 export default {
-  installFailed: "Uppdateringen kunde inte installeras",
   title: "Uppdateringar",
   statusFailed: "Uppdateringsstatus kunde inte läsas",
   installedVersion: "Installerad version",
@@ -7,10 +6,7 @@ export default {
   source: "Uppdateringskälla",
   sourceHint: "Varje uppdatering kontrolleras mot signeringsnyckeln som är inbyggd i den här versionen innan den behålls. En uppdatering som inte stämmer kasseras.",
   check: "Sök efter uppdateringar",
-  checkFailed: "Sökningen efter uppdateringar misslyckades",
-  upToDate: "Uppdaterad",
   newest: "{version} är den senaste versionen som erbjuds.",
-  downloadFailed: "Uppdateringen kunde inte laddas ned",
   signatureFailed: "Signaturkontrollen misslyckades",
   signatureBody: "Nedladdningen för version {version} stämmer inte med signeringsnyckeln som är inbyggd i appen. Den kasserades och inget installerades.",
   signatureWhy: "Det händer om filen ändrades eller skadades på vägen, eller om versionen signerades med en annan nyckel. Installera den inte manuellt.",

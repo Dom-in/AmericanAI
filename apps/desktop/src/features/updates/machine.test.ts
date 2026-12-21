@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { UpdateInfo, UpdateStatus } from "./api";
-import { bannerPhase, DISMISS_MS, initialUpdateState, reduceUpdate, versionMode, type UpdateEvent, type UpdateState } from "./machine";
+import { bannerPhase, DISMISS_MS, initialUpdateState, needsCheck, reduceUpdate, versionMode, type UpdateEvent, type UpdateState } from "./machine";
 
 const v012: UpdateInfo = { version: "0.1.2", date: "2026-12-30T10:00:00Z", notes: "Update banner." };
 const NOW = 1_800_000_000_000;
@@ -80,6 +80,51 @@ describe("update machine: a check while a download waits for the restart", () =>
     const s = run([{ ...found, result: { current_version: "0.1.1", update: v013, downloaded: false } }], ready);
     expect(s.phase).toEqual({ kind: "available", update: v013 });
     expect(s.waitingForWork).toBe(false);
+  });
+});
+
+describe("update machine: the release is asked again before installing", () => {
+  const asking = run([checksOn, found, { type: "downloadStarted" }, { type: "downloadFinished", outcome: { status: "ready", version: "0.1.2", size_bytes: 1 } }]);
+  const installing = run([{ type: "installStarted" }], asking);
+  const none = { current_version: "0.1.1", update: null, downloaded: false };
+
+  it("without an answer the download stays ready and the question lets the owner decide", () => {
+    const s = run([{ type: "installUnconfirmed" }], installing);
+    expect(s).toMatchObject({ phase: { kind: "ready", update: v012 }, restartOpen: true, unconfirmed: true });
+    // Going on, checking again, waiting or closing all leave that question behind.
+    expect(run([{ type: "installStarted" }], s)).toMatchObject({ phase: { kind: "installing" }, unconfirmed: false });
+    expect(run([{ type: "restartDialog", open: false }], s)).toMatchObject({ phase: { kind: "ready" }, restartOpen: false, unconfirmed: false });
+    expect(run([{ type: "restartDialog", open: true }], s).unconfirmed).toBe(false);
+  });
+  it("a version withdrawn at the click closes the question and says so until dismissed", () => {
+    const s = run([{ type: "installSuperseded", update: null }], installing);
+    expect(s).toMatchObject({ phase: { kind: "withdrawn", update: v012 }, restartOpen: false, waitingForWork: false });
+    expect(bannerPhase(s, NOW)?.kind).toBe("withdrawn");
+    expect(versionMode(s)).toBe("plain");
+    expect(run([{ type: "status", status: status() }], s).phase.kind).toBe("withdrawn");
+    expect(run([{ type: "installStarted" }], s).phase.kind).toBe("withdrawn");
+    expect(run([{ type: "clearFailure" }], s).phase.kind).toBe("idle");
+  });
+  it("a version withdrawn while the question is open, or while work is awaited, does the same", () => {
+    const gone = [{ type: "checkFinished", result: none, ownerAsked: false, now: NOW } as const, { type: "status", status: status() } as const];
+    for (const event of gone)
+      for (const from of [asking, run([{ type: "waitForWork", on: true }], asking)]) expect(run([event], from)).toMatchObject({ phase: { kind: "withdrawn", update: v012 }, restartOpen: false, waitingForWork: false });
+  });
+  it("an update that was only found, never downloaded, just goes away", () => {
+    expect(run([checksOn, found, { type: "checkFinished", result: none, ownerAsked: false, now: NOW }]).phase.kind).toBe("idle");
+  });
+  it("another package at the click is offered as a new download, and said to be a replacement", () => {
+    const v013 = { ...v012, version: "0.1.3" };
+    const s = run([{ type: "installSuperseded", update: v013 }], installing);
+    expect(s).toMatchObject({ phase: { kind: "available", update: v013 }, restartOpen: false, replaced: true });
+    expect(run([{ type: "downloadStarted" }], s).replaced).toBe(false);
+    expect(run([checksOn, found]).replaced).toBe(false);
+  });
+  it("a step whose package is gone from the backend starts over with a check", () => {
+    const s = run([{ type: "installFailed", message: "x", code: "update.signature_mismatch" }], installing);
+    expect(run([{ type: "clearFailure" }], s).phase.kind).toBe("idle");
+    expect(needsCheck({ stage: "download", message: "x", code: "update.download_superseded" })).toBe(true);
+    expect(needsCheck({ stage: "install", message: "x", code: "update.installer_failed" })).toBe(false);
   });
 });
 

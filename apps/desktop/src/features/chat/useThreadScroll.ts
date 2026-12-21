@@ -7,7 +7,8 @@ import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from "
 /** This close to the end counts as being there. */
 const NEAR_END = 80;
 
-export function useThreadScroll(firstKey: string | undefined, contentKey: unknown) {
+/** `follow` false: opened in the middle, so it never moves to the end by itself. */
+export function useThreadScroll(firstKey: string | undefined, contentKey: unknown, follow = true) {
   const scroller = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
@@ -46,7 +47,7 @@ export function useThreadScroll(firstKey: string | undefined, contentKey: unknow
   const hold = useCallback(() => {
     const el = scroller.current;
     if (!el) return;
-    if (stick.current) {
+    if (follow && stick.current) {
       el.scrollTop = el.scrollHeight;
       return;
     }
@@ -54,7 +55,7 @@ export function useThreadScroll(firstKey: string | undefined, contentKey: unknow
     if (!row) return;
     const moved = row.getBoundingClientRect().top - el.getBoundingClientRect().top - anchor.current!.top;
     if (Math.abs(moved) >= 1) el.scrollTop += moved;
-  }, []);
+  }, [follow]);
 
   const onScroll = useCallback(() => {
     const el = scroller.current;
@@ -66,8 +67,10 @@ export function useThreadScroll(firstKey: string | undefined, contentKey: unknow
 
   useLayoutEffect(() => {
     hold();
-    remember();
-  }, [firstKey, contentKey, hold, remember]);
+    // What was the end may be the middle now.
+    if (follow) remember();
+    else onScroll();
+  }, [firstKey, contentKey, follow, hold, remember, onScroll]);
 
   // Late changes of height: Markdown arriving, a card unfolding, the message box getting
   // taller, and rows above that get their real height when they are first drawn.
