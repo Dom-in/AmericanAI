@@ -544,8 +544,10 @@ impl AppCore {
             match self.start_task_work(task).await {
                 Ok(_) => (true, None),
                 // Started by a concurrent decision or by the ending worker: it is being driven.
-                Err(CoreError::Conflict(m)) if self.work.lock().running.contains_key(&task) => {
-                    tracing::debug!(task = %task, reason = %m, "run already continued");
+                Err(e)
+                    if e.code() == "conflict" && self.work.lock().running.contains_key(&task) =>
+                {
+                    tracing::debug!(task = %task, reason = %e, "run already continued");
                     (true, None)
                 }
                 Err(e) => (false, Some(e.to_string())),
