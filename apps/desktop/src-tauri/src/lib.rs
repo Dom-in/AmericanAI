@@ -846,6 +846,10 @@ pub fn run() {
         if !matches!(event, tauri::RunEvent::Exit) {
             return;
         }
+        // From here a second start waits for this one to end and takes over.
+        if let Some(instance) = handle.try_state::<lifecycle::instance::InstanceGuard>() {
+            instance.closing();
+        }
         lifecycle::before_exit(handle);
         if let Some(starts) = handle.try_state::<Starts>() {
             starts.note_exit();
