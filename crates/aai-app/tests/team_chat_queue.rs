@@ -530,7 +530,7 @@ async fn a_removed_message_is_never_read_and_the_change_is_audited() {
     let ada = w.hire("Ada").await;
     let [one, _] = writing(&w, ada).await;
     // One that was spoken: its sound goes at once.
-    let recording = aai_app::attachments::AttachmentId::new().to_string();
+    let recording = aai_core::id::MessageId::new().to_string();
     sqlx::query(
         "INSERT INTO attachments (id, target_kind, target_id, name, kind, media_type, size_bytes, added_by, created_at)
          VALUES (?, 'employee_message', ?, 'voice-message.wav', 'voice', 'audio/wav', 1, 'owner', ?)",
