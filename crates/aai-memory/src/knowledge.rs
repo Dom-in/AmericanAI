@@ -16,6 +16,7 @@
 //! callers fence it.
 
 mod passages;
+mod sources;
 mod store;
 
 use crate::error::MemoryResult;
@@ -31,6 +32,7 @@ use std::str::FromStr;
 use uuid::Uuid;
 
 pub use passages::MAX_PASSAGE_CHARS;
+pub use sources::{HandedOver, Source, SourceState, Sources, Work};
 
 /// Longest document. Roughly 50,000 tokens.
 pub const MAX_BODY_CHARS: usize = 200_000;
@@ -102,6 +104,8 @@ pub struct DocumentInfo {
 pub struct Document {
     pub info: DocumentInfo,
     pub body: String,
+    /// Characters in each of the parts the text is handed over in, in order.
+    pub part_chars: Vec<usize>,
 }
 
 /// Why a document was not saved. An answer to show, not an error.
@@ -169,6 +173,7 @@ pub struct PassageHit {
     /// Where in the document, from 1.
     pub part: u32,
     pub parts: u32,
+    pub version: u32,
     pub text: String,
     pub updated_at: DateTime<Utc>,
 }
@@ -180,6 +185,7 @@ pub struct DocumentParts {
     pub first: u32,
     pub last: u32,
     pub parts: u32,
+    pub version: u32,
     pub text: String,
     pub updated_at: DateTime<Utc>,
 }

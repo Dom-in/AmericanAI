@@ -13,6 +13,7 @@ import { ConfirmDialog } from "@/components/Dialog";
 import { Button, ErrorState, IconButton, Kbd, Skeleton } from "@/components/ui";
 import { plural, useT } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
+import { modelReason } from "@/lib/modelReasons";
 import { ChainBlock, ConditionsHelp, IssueItem } from "./ChainBlock";
 import {
   DEFAULT_WAIT_SECONDS,
@@ -452,7 +453,7 @@ export function ChainEditorBody({ api, employee, models, initialSteps, initialVe
           <ul>
             {lastResult.skipped.map((s) => (
               <li key={s.employee_name}>
-                {s.employee_name}: {s.reason}
+                {s.employee_name}: {modelReason(s.reason)}
               </li>
             ))}
           </ul>

@@ -12,10 +12,15 @@ use crate::AppCore;
 use aai_core::id::{EmployeeId, RunId, TaskId};
 use aai_core::{CoreError, CoreResult};
 pub use aai_memory::{Lesson, MemoryId};
+use aai_runtime::Run;
 use aai_security::{Action, Actor, AuditEntry, AuditOutcome, Resource};
+use aai_tasks::Task;
 use aai_workforce::LearningResult;
 pub use aai_workforce::{ReviewOutcome, ReviewStats, StatsPeriod};
 use serde_json::json;
+
+/// Recorded tool calls from which a run has a procedure worth a skill.
+const MIN_SKILL_STEPS: usize = 3;
 
 impl AppCore {
     /// Learn from a review decision that has just been applied. Best effort:
@@ -195,7 +200,64 @@ impl AppCore {
                 json!({ "skill": "save_run", "run_id": run.to_string() }),
             )
             .await?;
-        let calls = self.tools.audit().for_run(run).await?;
+        let source = self
+            .proposal_source(&task, &record, format!("run:{run}"), suggested_name)
+            .await?;
+        Ok(self.skills.save_run_as_skill(actor, source).await?)
+    }
+
+    /// Work on `task` is finished: if the company has now done the same work
+    /// several times, draft a skill from this run. The draft waits in the
+    /// proposals inbox and nobody can use it until the owner approves it.
+    /// Best effort, like learning itself.
+    pub(crate) async fn offer_repeated_work(&self, task: &Task, run: &Run) {
+        if run.status != aai_runtime::AgentStatus::Completed {
+            return;
+        }
+        if let Err(e) = self.draft_repeated_work(task, run).await {
+            tracing::warn!(task = %task.id, error = %e, "could not draft a skill from repeated work");
+        }
+    }
+
+    async fn draft_repeated_work(&self, task: &Task, run: &Run) -> CoreResult<()> {
+        let source = self
+            .proposal_source(task, run, "repeated_work".into(), "")
+            .await?;
+        // A run that did next to nothing with tools has no procedure to keep.
+        if source.steps.len() < MIN_SKILL_STEPS {
+            return Ok(());
+        }
+        let Some(repeat) = self.learning.notice_repeat(task).await? else {
+            return Ok(());
+        };
+        let drafted = self
+            .skills
+            .propose_from_repeated_work(&Actor::System, source)
+            .await;
+        match drafted {
+            Ok(p) => {
+                self.learning
+                    .repeat_drafted(&repeat, &p.proposal.id)
+                    .await?;
+                tracing::info!(task = %task.id, times = repeat.times, skill = %p.proposal.skill_name, "repeated work was drafted as a skill");
+                Ok(())
+            }
+            Err(e) => {
+                self.learning.drop_repeat(&repeat).await?;
+                Err(e.into())
+            }
+        }
+    }
+
+    /// What a run recorded, as the source of a skill proposal.
+    async fn proposal_source(
+        &self,
+        task: &Task,
+        record: &Run,
+        source_ref: String,
+        suggested_name: &str,
+    ) -> CoreResult<aai_skills::ProposalSource> {
+        let calls = self.tools.audit().for_run(record.id).await?;
         let mut permissions = aai_skills::Permissions::none();
         let mut steps = Vec::with_capacity(calls.len());
         for c in &calls {
@@ -231,11 +293,11 @@ impl AppCore {
             result.summary.clone()
         };
         let name = suggested_name.trim();
-        let source = aai_skills::ProposalSource {
+        Ok(aai_skills::ProposalSource {
             company_id: task.company.to_string(),
             employee_id: record.employee_id.to_string(),
             task_id: task.id.to_string(),
-            source_ref: format!("run:{run}"),
+            source_ref,
             task_title: task.title.clone(),
             summary,
             steps,
@@ -243,7 +305,6 @@ impl AppCore {
             permissions,
             requirements: aai_skills::Requirements::default(),
             suggested_name: (!name.is_empty()).then(|| name.to_string()),
-        };
-        Ok(self.skills.save_run_as_skill(actor, source).await?)
+        })
     }
 }

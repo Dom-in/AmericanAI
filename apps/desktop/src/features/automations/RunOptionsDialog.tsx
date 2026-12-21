@@ -38,7 +38,7 @@ export function RunOptionsDialog({ view, onClose }: { view: AutomationView; onCl
           <Button variant="ghost" onClick={onClose}>
             {t("common.close")}
           </Button>
-          <Button variant="primary" busy={save.isPending} disabled={!changed(view.run_options, form)} onClick={() => save.mutate()}>
+          <Button variant="primary" busy={save.isPending} why={!changed(view.run_options, form) && t("whyOff.unchanged")} onClick={() => save.mutate()}>
             {t("automationTiming.save")}
           </Button>
         </>

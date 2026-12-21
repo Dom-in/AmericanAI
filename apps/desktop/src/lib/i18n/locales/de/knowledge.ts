@@ -59,4 +59,12 @@ export default {
   "how.apps": "Mitarbeiter, die über eine App wie Claude Code arbeiten oder keine Werkzeuge haben, können nicht suchen. Sie erhalten bis zu drei Abschnitte, die zur Aufgabe oder Nachricht passen.",
   "how.leaves": "Was ein Mitarbeiter liest, wird an den KI-Dienst gesendet, mit dem er arbeitet.",
   "how.repeat": "Ein Mitarbeiter, der ein Dokument gelesen hat, kann den Inhalt an andere weitergeben. Geben Sie vertrauliche Dokumente nur wenigen Mitarbeitern.",
+  "sources.given": "Das hat {name} aus der Wissensdatenbank erhalten:",
+  "sources.explain": "AmericanAI hält fest, was übergeben wird. Ob {name} es verwendet hat und welche Quellen der Text nennt, beruht nur auf den Angaben des Mitarbeiters.",
+  "sources.hidden": { one: "{count} Dokument, das Sie nicht sehen dürfen", other: "{count} Dokumente, die Sie nicht sehen dürfen" },
+  "sources.claimed": "Der Text nennt „{title}“ als Quelle, aber für diese Arbeit wurde kein Dokument mit diesem Namen übergeben.",
+  "sources.savedAt": "gespeichert: {when}",
+  "sources.changed": "seitdem geändert",
+  "sources.deleted": "seitdem gelöscht",
+  notShown: "Text aus der Wissensdatenbank. Hier sehen ihn nur Personen, die die Firma verwalten.",
 };

@@ -3,7 +3,7 @@
  * Screens compose these; they do not style raw elements themselves.
  */
 import { AlertTriangle, ArrowUpRight, Copy, LoaderCircle, type LucideIcon } from "lucide-react";
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import type { ButtonHTMLAttributes, MouseEvent, ReactNode } from "react";
 import { useEffect, useId, useState } from "react";
 import { Link } from "react-router";
 import { AppError } from "@/lib/api";
@@ -14,6 +14,7 @@ import { t } from "@/lib/i18n";
 import { errorText } from "@/lib/i18n/errors";
 import { backendText } from "@/lib/backendText";
 import { BackendReason, RawDetail } from "./BackendReason";
+import { Tooltip } from "./Tooltip";
 
 export function cx(...parts: (string | false | null | undefined)[]): string {
   return parts.filter(Boolean).join(" ");
@@ -27,14 +28,43 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   icon?: LucideIcon;
   /** Shows a spinner and blocks clicks while an action is in flight. */
   busy?: boolean;
+  /**
+   * Switches the button off and says why, in the owner's language; false or empty leaves it on.
+   * Such a button keeps the keyboard focus and shows the reason on hover and focus, and screen
+   * readers read it, where `disabled` alone would be silent.
+   */
+  why?: string | false | null;
 }
 
-export function Button({ variant = "secondary", size = "md", icon: Icon, busy = false, className, children, disabled, type = "button", ...rest }: ButtonProps) {
-  return (
-    <button type={type} className={cx("btn", `btn-${variant}`, size === "sm" && "btn-sm", className)} disabled={disabled || busy} aria-busy={busy || undefined} {...rest}>
+export function Button({ variant = "secondary", size = "md", icon: Icon, busy = false, className, children, disabled, type = "button", why, ...rest }: ButtonProps) {
+  const button = (off?: OffProps) => (
+    <button type={type} className={cx("btn", `btn-${variant}`, size === "sm" && "btn-sm", className)} disabled={disabled || busy} aria-busy={busy || undefined} {...rest} {...off}>
       {busy ? <LoaderCircle className="spin" size={14} aria-hidden /> : Icon ? <Icon size={14} aria-hidden /> : null}
       {children != null && <span>{children}</span>}
     </button>
+  );
+  return why === undefined ? button() : <SwitchedOff why={busy || disabled ? null : why}>{button}</SwitchedOff>;
+}
+
+interface OffProps {
+  "aria-disabled": true;
+  "aria-describedby": string;
+  onClick: (e: MouseEvent) => void;
+}
+
+/** Gives a button what `why` promises. The wrapper stays when the reason goes, so focus is not lost. */
+function SwitchedOff({ why, children }: { why: string | false | null; children: (off?: OffProps) => ReactNode }) {
+  const id = useId();
+  return (
+    <Tooltip content={why || ""}>
+      {/* Also stops a form's Enter key, which presses its submit button. */}
+      {children(why ? { "aria-disabled": true, "aria-describedby": id, onClick: (e) => e.preventDefault() } : undefined)}
+      {why && (
+        <span id={id} className="sr-only">
+          {why}
+        </span>
+      )}
+    </Tooltip>
   );
 }
 

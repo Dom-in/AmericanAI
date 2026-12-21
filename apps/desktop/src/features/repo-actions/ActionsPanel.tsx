@@ -157,7 +157,7 @@ function ActionsBody({ view, repositoryName, onlyTask, onChanged }: BodyProps) {
                 </select>
               </div>
             )}
-            <Button size="sm" icon={Plus} disabled={full} onClick={() => setEditing({ draft: emptyDraft(), replaces: null })}>
+            <Button size="sm" icon={Plus} why={full && t("whyOff.full")} onClick={() => setEditing({ draft: emptyDraft(), replaces: null })}>
               {t("repoActions.add")}
             </Button>
           </div>

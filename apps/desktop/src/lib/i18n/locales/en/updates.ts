@@ -1,5 +1,4 @@
 export default {
-  installFailed: "The update could not be installed",
   title: "Updates",
   statusFailed: "The update status could not be read",
   installedVersion: "Installed version",
@@ -7,10 +6,7 @@ export default {
   source: "Update source",
   sourceHint: "Every update is checked against the signing key built into this version before it is kept. An update that does not match is discarded.",
   check: "Check for updates",
-  checkFailed: "Checking for updates failed",
-  upToDate: "Up to date",
   newest: "{version} is the newest version offered.",
-  downloadFailed: "The update could not be downloaded",
   signatureFailed: "Signature check failed",
   signatureBody: "The download for version {version} does not match the signing key built into this app. It was discarded and nothing was installed.",
   signatureWhy: "This happens if the file was altered or corrupted on the way, or if the release was signed with a different key. Do not install it by hand.",

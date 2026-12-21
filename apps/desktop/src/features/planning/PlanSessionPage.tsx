@@ -172,7 +172,7 @@ function SessionActions({ session, revision, working }: { session: PlanningSessi
                 </Button>
               )}
               {allowed.revise && (
-                <Button icon={Send} onClick={() => draft.mutate("revise")} busy={working} disabled={busy || !canSend}>
+                <Button icon={Send} onClick={() => draft.mutate("revise")} busy={working} why={!canSend && t("whyOff.write")} disabled={busy}>
                   {t("planning.askRevision")}
                 </Button>
               )}
