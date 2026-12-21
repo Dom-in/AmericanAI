@@ -16,6 +16,7 @@ import type {
 } from "./types";
 import { FAILURE_CONDITIONS } from "./types";
 import { localizeFields, plural, t } from "@/lib/i18n";
+import { ineligibleText } from "./ineligible";
 
 export const MAX_ATTEMPTS = 5;
 export const MAX_WAIT_SECONDS = 3600;
@@ -316,7 +317,7 @@ export function validateChain(steps: readonly ChainStep[], models: readonly Mode
     }
     const verdict = eligibility?.steps[step.id];
     if (verdict && !verdict.eligible) {
-      add(step.id, "error", verdict.reason ?? t("fallbackBlocks.notAllowedRole"));
+      add(step.id, "error", (verdict.reason && ineligibleText(verdict.reason)) ?? t("fallbackBlocks.notAllowedRole"));
     }
   });
   return issues;

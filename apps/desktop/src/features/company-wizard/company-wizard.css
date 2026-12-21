@@ -369,3 +369,6 @@
   color: var(--text-muted);
   font-size: var(--t-12);
 }
+.cw-rate label > span {
+  white-space: nowrap;
+}
