@@ -264,6 +264,11 @@
   flex: none;
   margin-top: var(--s1);
 }
+/* Quick search, above the areas. */
+.rail-search {
+  flex: none;
+  margin-bottom: var(--s1);
+}
 .rail-foot {
   flex: none;
   margin-top: auto;

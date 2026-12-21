@@ -87,6 +87,7 @@ export function AppShell() {
           onShowAllChange={(show_all_features) => update({ show_all_features })}
           pinned={preferences.pinned}
           onPinnedChange={(pinned) => update({ pinned })}
+          onOpenSearch={() => setPaletteOpen(true)}
         />
         <main className="app-main" id="main">
           {engaged && (

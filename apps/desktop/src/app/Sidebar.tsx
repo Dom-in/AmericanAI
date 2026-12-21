@@ -4,7 +4,7 @@
  * features" every group is on the rail and its screens are listed beside it.
  * What appears where is decided by `railFor` in `nav.ts`.
  */
-import { Ellipsis, PanelLeft, PanelLeftClose } from "lucide-react";
+import { Ellipsis, PanelLeft, PanelLeftClose, Search } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { Tooltip } from "@/components/Tooltip";
@@ -22,12 +22,14 @@ interface Props {
   onShowAllChange: (showAll: boolean) => void;
   pinned: readonly string[];
   onPinnedChange: (pinned: string[]) => void;
+  /** Opens quick search (also Ctrl+K). */
+  onOpenSearch?: () => void;
 }
 
 /** The area last opened in each hub, for this session: the rail returns you to where you were. */
 const lastVisited = new Map<HubId, string>();
 
-export function Sidebar({ collapsed, onToggle, showAll, onShowAllChange, pinned, onPinnedChange }: Props) {
+export function Sidebar({ collapsed, onToggle, showAll, onShowAllChange, pinned, onPinnedChange, onOpenSearch }: Props) {
   useT();
   const { pathname } = useLocation();
   const current = areaForPath(pathname);
@@ -50,6 +52,15 @@ export function Sidebar({ collapsed, onToggle, showAll, onShowAllChange, pinned,
   return (
     <>
       <nav className="rail" aria-label={t("app.navMain")}>
+        {onOpenSearch && (
+          <div className="rail-search">
+            <Tooltip content={t("quickSearch.title")} shortcut="Ctrl+K" side="right">
+              <button type="button" className="rail-btn" onClick={onOpenSearch} aria-keyshortcuts="Control+K" aria-label={t("quickSearch.title")}>
+                <Search size={20} aria-hidden />
+              </button>
+            </Tooltip>
+          </div>
+        )}
         <ul className="rail-list">
           {rail.main.map((item) => (
             <RailLink key={item.key} item={item} />

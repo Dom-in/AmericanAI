@@ -5,6 +5,10 @@
  */
 import { call, type CompanyId, type EmployeeId, type IsoDateTime } from "./api";
 import type { LaunchStatus, McpServerId, ToolApproval, WorkforceState } from "./api-extensions";
+import { queryKeys } from "./events";
+
+/** Query key of the apps overview; under `extensions`, so MCP changes refresh it. */
+export const APPS_QUERY_KEY = [...queryKeys.extensions, "apps"] as const;
 
 export type AppProvenance = "official" | "community" | "unverified" | "builtin";
 export type AppCategory = "productivity" | "documents" | "design" | "research" | "data" | "automation" | "coding" | "hosting" | "communication" | "customers" | "marketing" | "finance" | "other";
