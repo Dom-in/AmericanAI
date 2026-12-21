@@ -42,6 +42,20 @@ fn why(refusal: &SaveRefusal) -> String {
     }
 }
 
+/// A title for the review screen. The file is untrusted, and one refused for
+/// its long name is shown too.
+fn shown_title(title: &str, max_chars: usize) -> String {
+    let mut line = title.split_whitespace().collect::<Vec<_>>().join(" ");
+    line.retain(|c| !c.is_control());
+    match line.char_indices().nth(max_chars) {
+        None => line,
+        Some(_) => {
+            let kept: String = line.chars().take(max_chars.saturating_sub(1)).collect();
+            format!("{kept}…")
+        }
+    }
+}
+
 impl BundleServices {
     pub(super) fn preview_documents(
         &self,
@@ -51,6 +65,7 @@ impl BundleServices {
     ) {
         let mut coming = 0;
         for d in documents {
+            let title = shown_title(&d.title, self.limits.max_short_chars);
             let action = if self.knowledge.is_none() {
                 PlannedAction::Skip("the Knowledge Base is not available".into())
             } else {
@@ -59,15 +74,13 @@ impl BundleServices {
                         coming += 1;
                         if hidden > 0 {
                             warnings.push(format!(
-                                "Document \"{}\": {hidden} value(s) that look like a password \
-                                 will be stored as [redacted].",
-                                d.title
+                                "Document \"{title}\": {hidden} value(s) that look like a password \
+                                 will be stored as [redacted]."
                             ));
                         }
                         if d.readers == ReadersDef::Employees(Vec::new()) {
                             warnings.push(format!(
-                                "Document \"{}\": nobody can read it until you choose readers.",
-                                d.title
+                                "Document \"{title}\": nobody can read it until you choose readers."
                             ));
                         }
                         PlannedAction::Create
@@ -75,7 +88,7 @@ impl BundleServices {
                     Err(refusal) => PlannedAction::Skip(why(&refusal)),
                 }
             };
-            items.push(item(&d.key, ItemKind::Document, &d.title, action));
+            items.push(item(&d.key, ItemKind::Document, &title, action));
         }
         if coming > 0 {
             warnings.push(format!(
@@ -130,7 +143,7 @@ impl BundleServices {
                 SaveOutcome::Refused { refusal } => {
                     return Err(BundleError::NotApplicable(format!(
                         "document \"{}\": {}",
-                        d.title,
+                        shown_title(&d.title, self.limits.max_short_chars),
                         why(&refusal)
                     )));
                 }

@@ -179,6 +179,35 @@ async fn an_import_refuses_what_could_not_be_added_and_takes_the_rest() {
 }
 
 #[tokio::test]
+async fn the_review_cuts_long_titles_in_rows_and_warnings() {
+    let src = Source::new().await;
+    src.save("Prices", "Some text", Audience::Company).await;
+    let out = src.install.bundle.export_company(src.company).await;
+    let mut bundle = out.unwrap().bundle;
+    bundle.integrity = None;
+    bundle.payload.documents[0].title = "żółw ".repeat(100_000);
+    let (dst, _) = with_knowledge(Install::new().await);
+    let plan = dst.bundle.preview(bundle.clone()).await.unwrap();
+    let row = plan.items.iter().find(|i| i.kind == ItemKind::Document);
+    let row = row.unwrap();
+    assert_eq!(row.label.chars().count(), Limits::default().max_short_chars);
+    assert!(row.label.ends_with('…'));
+    assert!(matches!(&row.action, PlannedAction::Skip(why) if why.contains("name is longer")));
+
+    // Accepted by the policy, but longer than the screen is to show.
+    let document = &mut bundle.payload.documents[0];
+    document.title = "t".repeat(150);
+    document.readers = aai_bundle::model::ReadersDef::Employees(Vec::new());
+    let mut limited = dst.bundle.clone();
+    limited.limits.max_short_chars = 100;
+    let plan = limited.preview(bundle).await.unwrap();
+    let warned = plan.warnings.iter().find(|w| w.contains("nobody can read"));
+    let warned = warned.unwrap();
+    assert!(!warned.contains(&"t".repeat(100)), "{warned}");
+    assert!(warned.contains(&format!("{}…", "t".repeat(99))));
+}
+
+#[tokio::test]
 async fn documents_that_do_not_fit_are_named() {
     let mut src = Source::new().await;
     src.save("Small", "Some text", Audience::Company).await;
