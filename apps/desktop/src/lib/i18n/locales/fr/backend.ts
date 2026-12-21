@@ -108,4 +108,7 @@ export default {
   "backup.unusable": "La restauration préparée n’a pas été effectuée, car les données préparées n’étaient pas fiables. Vos données n’ont pas changé.",
   "backup.undone": "La restauration préparée a échoué et a été annulée. Vos données sont comme avant.",
   "backup.failed": "La restauration préparée a échoué. Vos données n’ont pas changé.",
+  "backup.notFound": "Il n’y a pas de fichier de sauvegarde à cet emplacement. Vérifiez le chemin.",
+  "backup.noFolder": "Ce dossier n’existe pas. Créez-le d’abord ou indiquez-en un autre.",
+  "backup.exists": "Une copie de ce nom est déjà dans ce dossier. Rien n’a été écrasé.",
 };

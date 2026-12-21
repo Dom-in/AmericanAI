@@ -112,7 +112,11 @@ const RULES: Rule[] = [
     ] as const
   ).map(([title, key]): Rule => [new RegExp(`^${title}(?:: ([^\\n]+))?$`), (m) => (m[1] ? { key: "notify.named", params: { title: t(`backend.${key}`), name: taskTitle(m[1]) }, detail: false } : { key, detail: false })]),
   // aai-backup error.rs, seen when a backup is checked or restored
-  [/^not an AmericanAI backup archive: | is not a backup file$/, () => ({ key: "backup.notArchive", detail: true })],
+  [/^not an AmericanAI backup archive: /, () => ({ key: "backup.notArchive", detail: true })],
+  // aai-app backups/mod.rs and export.rs
+  [/ is not a backup file$/, () => ({ key: "backup.notFound", detail: true })],
+  [/ is not an existing folder$/, () => ({ key: "backup.noFolder", detail: true })],
+  [/ already exists; nothing was overwritten$/, () => ({ key: "backup.exists", detail: true })],
   [/^(?:the archive is (?:truncated|corrupt|missing)\b|checksum mismatch for |the archive contains an entry|invalid manifest: |unsafe archive entry |database check failed: |the encrypted archive failed authentication)/, () => ({ key: "backup.damaged", detail: true })],
   [/^wrong passphrase$/, () => ({ key: "backup.wrong", detail: false })],
   [/^the archive is encrypted; a passphrase is required$/, () => ({ key: "backup.needs", detail: false })],

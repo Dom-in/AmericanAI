@@ -60,4 +60,5 @@ export default {
   usageSeen: "zgłoszono {when}",
   companyStays: "Zasady firmy zostały już zmienione i nie udało się ich przywrócić: {reason}",
   quotaNotReported: "Niedostępne: ta aplikacja nie zgłosiła jeszcze swojego zużycia podczas pracy. AmericanAI pokazuje tylko to, co zgłasza sama aplikacja, i niczego nie szacuje.",
+  "keyExposure": "Z kluczem API aplikacja dostaje ten klucz na tym komputerze, więc AI, która w niej pracuje, może go odczytać. AmericanAI szuka klucza w wynikach i zmianach, ale nie powstrzyma wysłania go gdzie indziej. Użyj klucza z limitem wydatków, tylko do tej aplikacji, i wymień go, jeśli raport pokaże wyciek.",
 };

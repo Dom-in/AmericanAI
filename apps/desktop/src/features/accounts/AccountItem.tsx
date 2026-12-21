@@ -2,6 +2,7 @@ import { ChevronDown, Pencil, PlugZap, RotateCcw, Trash2 } from "lucide-react";
 import { useId, useState } from "react";
 import { HealthDetail } from "@/components/domain";
 import { Badge, Button, Status, Switch, cx } from "@/components/ui";
+import { providerNote } from "@/lib/providerNotes";
 import type { ProviderAccount, ProviderDescriptor } from "@/lib/api";
 import { plannedTestBilling, testBillingText } from "@/lib/api-connection";
 import { formatUsd } from "@/lib/format";
@@ -124,7 +125,7 @@ export function AccountItem({ account: a, descriptor, modelCount, testing, onTes
                 </>
               )}
               <dt>{t("connectAi.about")}</dt>
-              <dd className="muted">{descriptor.notes}</dd>
+              <dd className="muted">{providerNote(descriptor)}</dd>
             </dl>
             <div className="toolbar">
               {test}

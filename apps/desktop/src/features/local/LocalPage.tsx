@@ -5,6 +5,7 @@ import { Link } from "react-router";
 import { CapabilityRow, HealthStatusMark } from "@/components/domain";
 import { Disclosure } from "@/components/Disclosure";
 import { Button, EmptyState, ErrorState, Page, Panel, Skeleton, Status } from "@/components/ui";
+import { providerNote } from "@/lib/providerNotes";
 import { api, toAppError, type ModelEntry, type ProviderAccount, type ProviderDescriptor } from "@/lib/api";
 import { localDetectApi, type LocalFinding } from "@/lib/api-local-detect";
 import { CONTEXT_BOUNDS, modelProbeApi, PROBE_DEFAULTS } from "@/lib/api-model-probe";
@@ -196,7 +197,7 @@ export function LocalPage() {
                 <li key={d.kind} className="local-server">
                   <div className="cell-stack">
                     <strong>{d.name}</strong>
-                    <small>{d.notes}</small>
+                    <small>{providerNote(d)}</small>
                   </div>
                   <div className="local-server-state">
                     {ownAccounts(localAccounts.filter((a) => a.provider === d.kind))}

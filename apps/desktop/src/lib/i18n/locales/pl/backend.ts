@@ -108,4 +108,7 @@ export default {
   "backup.unusable": "Przygotowane przywracanie nie zostało wykonane, bo przygotowanym danym nie można było zaufać. Twoje dane się nie zmieniły.",
   "backup.undone": "Przygotowane przywracanie nie powiodło się i zostało cofnięte. Twoje dane są takie jak wcześniej.",
   "backup.failed": "Przygotowane przywracanie nie powiodło się. Twoje dane się nie zmieniły.",
+  "backup.notFound": "Pod tą ścieżką nie ma pliku kopii. Sprawdź ścieżkę.",
+  "backup.noFolder": "Tego folderu nie ma. Najpierw go utwórz albo podaj inny.",
+  "backup.exists": "Kopia o tej nazwie jest już w tym folderze. Niczego nie nadpisano.",
 };

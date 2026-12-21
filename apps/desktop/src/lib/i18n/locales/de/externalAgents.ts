@@ -60,4 +60,5 @@ export default {
   usageSeen: "gemeldet {when}",
   companyStays: "Die Regeln deiner Firma wurden schon geändert und ließen sich nicht zurücksetzen: {reason}",
   quotaNotReported: "Nicht verfügbar: Diese App hat ihre Nutzung während eines Laufs noch nicht gemeldet. AmericanAI zeigt nur, was die App selbst meldet, und schätzt nie.",
+  "keyExposure": "Mit einem API-Schlüssel erhält die App den Schlüssel auf diesem Computer; die KI darin könnte ihn also lesen. AmericanAI sucht den Schlüssel in Ausgabe und Änderungen, kann aber nicht verhindern, dass er anderswohin gesendet wird. Nutzen Sie einen Schlüssel mit Ausgabenlimit nur für diese App und ersetzen Sie ihn, wenn ein Bericht ein Leck meldet.",
 };

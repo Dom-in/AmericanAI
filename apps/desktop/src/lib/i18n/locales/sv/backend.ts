@@ -108,4 +108,7 @@ export default {
   "backup.unusable": "Återställningen du förberedde genomfördes inte, eftersom de förberedda uppgifterna inte gick att lita på. Dina data ändrades inte.",
   "backup.undone": "Återställningen du förberedde misslyckades och ångrades. Dina data är som förut.",
   "backup.failed": "Återställningen du förberedde misslyckades. Dina data ändrades inte.",
+  "backup.notFound": "Det finns ingen säkerhetskopia på den sökvägen. Kontrollera sökvägen.",
+  "backup.noFolder": "Den mappen finns inte. Skapa den först eller ange en annan.",
+  "backup.exists": "En kopia med det namnet finns redan i mappen. Inget skrevs över.",
 };

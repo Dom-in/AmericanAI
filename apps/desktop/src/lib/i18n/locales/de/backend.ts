@@ -108,4 +108,7 @@ export default {
   "backup.unusable": "Die vorbereitete Wiederherstellung wurde nicht ausgeführt, weil den vorbereiteten Daten nicht zu trauen war. Ihre Daten wurden nicht geändert.",
   "backup.undone": "Die vorbereitete Wiederherstellung ist gescheitert und wurde rückgängig gemacht. Ihre Daten sind wie zuvor.",
   "backup.failed": "Die vorbereitete Wiederherstellung ist gescheitert. Ihre Daten wurden nicht geändert.",
+  "backup.notFound": "Unter diesem Pfad liegt keine Sicherungsdatei. Prüfen Sie den Pfad.",
+  "backup.noFolder": "Diesen Ordner gibt es nicht. Legen Sie ihn zuerst an oder geben Sie einen anderen ein.",
+  "backup.exists": "Eine Kopie mit diesem Namen liegt schon in diesem Ordner. Es wurde nichts überschrieben.",
 };

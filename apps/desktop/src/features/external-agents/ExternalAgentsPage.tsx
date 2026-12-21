@@ -39,7 +39,8 @@ function AgentRow({ agent, canManage }: { agent: ExtAgentView; canManage: boolea
       <dl className="ext-agent-facts">
         <dt>{t("externalAgents.installed")}</dt>
         <dd>{d.installed ? (d.version ?? t("externalAgents.versionUnknown")) : t("externalAgents.notInstalled")}</dd>
-        {d.problem && (
+        {/* "Not installed" is said above already. */}
+        {d.installed && d.problem && (
           <>
             <dt>{t("externalAgents.problem")}</dt>
             <dd>{d.problem}</dd>
@@ -53,12 +54,18 @@ function AgentRow({ agent, canManage }: { agent: ExtAgentView; canManage: boolea
         )}
         <dt>{t("externalAgents.quota")}</dt>
         <dd>{usageLines(agent.usage).join("; ") || t("externalAgents.quotaNotReported")}{usageSeen(agent.usage) && <span className="muted"> ({usageSeen(agent.usage)})</span>}</dd>
-        <dt>{t("externalAgents.terms")}</dt>
-        <dd>{agent.spec.auth.terms_source}</dd>
+        {/* For the built-in apps this names a file of the project's own notes, which means nothing here. */}
+        {/^https:/.test(agent.spec.auth.terms_source) && (
+          <>
+            <dt>{t("externalAgents.terms")}</dt>
+            <dd>{agent.spec.auth.terms_source}</dd>
+          </>
+        )}
       </dl>
       {agent.warnings.map((w) => (
         <p key={w} className="ext-agent-warning">
-          {w}
+          {/* aai-extagent spec.rs API_KEY_EXPOSURE_WARNING */}
+          {w.startsWith("In API-key mode the key is in the CLI's environment.") ? t("externalAgents.keyExposure") : w}
         </p>
       ))}
       {!d.installed && <p className="ext-agent-note">{t("externalAgents.installYourself")}</p>}

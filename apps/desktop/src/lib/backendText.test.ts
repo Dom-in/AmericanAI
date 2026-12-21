@@ -202,6 +202,14 @@ describe("backend messages", () => {
   });
 });
 
+describe("why a backup could not be copied or read", () => {
+  it("says what is wrong with the path", () => {
+    expect(backendText("invalid input: D:\\none is not an existing folder").key).toBe("backup.noFolder");
+    expect(backendText("conflict: D:\\x\\a.aaibak already exists; nothing was overwritten").key).toBe("backup.exists");
+    expect(backendText("invalid input: D:\\x\\a.aaibak is not a backup file").key).toBe("backup.notFound");
+  });
+});
+
 describe("why a plan could not be drafted", () => {
   afterEach(() => setLocale("en"));
   it("is translated through every prefix, with the AI's own words kept as the detail", async () => {

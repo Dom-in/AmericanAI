@@ -12,7 +12,7 @@ import { UPDATE_STATUS_KEY, updatesApi, type DownloadProgress, type UpdateInfo }
 import { updateOf } from "./machine";
 import { updateActions, useUpdateState } from "./store";
 import { FOCUS_UPDATES } from "./VersionControl";
-import { downloadPercent, releaseDate } from "./updates";
+import { downloadPercent, failureReason, releaseDate } from "./updates";
 
 /** Settings → Updates: current version, check, download (signature-verified), install on restart. */
 export function UpdatesPanel() {
@@ -70,8 +70,8 @@ export function UpdatesPanel() {
             </Button>
           </div>
 
-          {phase.kind === "failed" && phase.failure.stage === "check" && <p role="alert"><Status tone="danger">{t("updates.checkFailed")}</Status> {phase.failure.message}</p>}
-          {flow.upToDateAt !== null && !flow.checking && phase.kind === "idle" && <p><Status tone="ok">{t("updates.upToDate")}</Status> {t("updates.newest", { version: s.current_version })}</p>}
+          {phase.kind === "failed" && phase.failure.stage === "check" && <p role="alert"><Status tone="danger">{t("updateBar.checkFailed", { reason: failureReason(phase.failure) })}</Status></p>}
+          {flow.upToDateAt !== null && !flow.checking && phase.kind === "idle" && <p><Status tone="ok">{t("updates.newest", { version: s.current_version })}</Status></p>}
 
           {available && phase.kind !== "rejected" && !(phase.kind === "failed" && phase.failure.stage === "check") && (
             <AvailableUpdate
@@ -87,14 +87,15 @@ export function UpdatesPanel() {
 
           {phase.kind === "failed" && phase.failure.stage !== "check" && (
             <p role="alert">
-              <Status tone="danger">{phase.failure.stage === "download" ? t("updates.downloadFailed") : t("updates.installFailed")}</Status> {phase.failure.message}
+              <Status tone="danger">{t(phase.failure.stage === "download" ? "updateBar.downloadFailed" : "updateBar.installFailed", { version: available?.version ?? "", reason: failureReason(phase.failure) })}</Status>
             </p>
           )}
           {phase.kind === "rejected" && (
             <div className="stack" role="alert">
               <p>
-                <Status tone="danger">{t("updates.signatureFailed")}</Status> {t("updates.signatureBody", { version: phase.update.version })}
+                <Status tone="danger">{t("updates.signatureFailed")}</Status>
               </p>
+              <p>{t("updates.signatureBody", { version: phase.update.version })}</p>
               <p className="field-hint">
                 {t("updates.signatureWhy")} {t("updates.details")} <span className="mono selectable">{phase.detail}</span>
               </p>
@@ -132,7 +133,7 @@ function AvailableUpdate({ update, downloaded, canInstall, downloading, progress
     <div className="stack">
       <p>
         <Status tone="accent">{t("updates.available", { version: update.version })}</Status>
-        {date ? ` ${t("updates.released", { date })}` : ""}
+        {date ? <span className="muted"> · {t("updates.released", { date })}</span> : ""}
       </p>
       {update.notes ? (
         <div>

@@ -7,7 +7,7 @@ import { t, useT } from "@/lib/i18n";
 import { bannerPhase, updateOf, type Phase, type UpdateState } from "./machine";
 import { RestartDialog } from "./RestartDialog";
 import { updateActions, useUpdateState, useUpdateSync } from "./store";
-import { downloadPercent } from "./updates";
+import { downloadPercent, failureReason } from "./updates";
 import { WhatsNewDialog } from "./WhatsNewDialog";
 import "./updates.css";
 
@@ -81,9 +81,7 @@ function bannerText(phase: Exclude<Phase, { kind: "idle" }>, waiting: boolean): 
     case "rejected":
       return t("updateBar.rejected", { version });
     case "failed": {
-      // The updater reports a dropped download as a failed check; say what happened instead.
-      const offline = phase.failure.stage === "download" && phase.failure.code === "update.check_failed";
-      const reason = offline ? t("updateBar.connectionFailed") : phase.failure.message;
+      const reason = failureReason(phase.failure);
       if (phase.failure.stage === "check") return t("updateBar.checkFailed", { reason });
       return t(phase.failure.stage === "download" ? "updateBar.downloadFailed" : "updateBar.installFailed", { version, reason });
     }

@@ -108,4 +108,7 @@ export default {
   "backup.unusable": "The restore you prepared was not carried out, because the prepared data could not be trusted. Your data was not changed.",
   "backup.undone": "The restore you prepared did not work and was undone. Your data is as it was before.",
   "backup.failed": "The restore you prepared did not work. Your data was not changed.",
+  "backup.notFound": "There is no backup file at that path. Check the path.",
+  "backup.noFolder": "That folder does not exist. Create it first, or enter another one.",
+  "backup.exists": "A copy with this name is already in that folder. Nothing was overwritten.",
 };

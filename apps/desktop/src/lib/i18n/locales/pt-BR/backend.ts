@@ -108,4 +108,7 @@ export default {
   "backup.unusable": "A restauração que você preparou não foi feita, porque os dados preparados não eram confiáveis. Seus dados não mudaram.",
   "backup.undone": "A restauração que você preparou falhou e foi desfeita. Seus dados estão como antes.",
   "backup.failed": "A restauração que você preparou falhou. Seus dados não mudaram.",
+  "backup.notFound": "Não há arquivo de backup nesse caminho. Verifique o caminho.",
+  "backup.noFolder": "Essa pasta não existe. Crie-a primeiro ou informe outra.",
+  "backup.exists": "Já existe uma cópia com esse nome nessa pasta. Nada foi sobrescrito.",
 };
