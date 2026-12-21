@@ -387,8 +387,9 @@ impl World {
         assert!(self.core.wait_for_idle(Duration::from_secs(60)).await);
     }
 
-    /// Two checks that write to a file each, again and again, until ended.
-    async fn endless_checks(&self) -> [PathBuf; 2] {
+    /// Two checks that start a script of the project each. The scripts, which
+    /// the agent brings, write to a file again and again until they are ended.
+    async fn endless_checks(&self) -> ([PathBuf; 2], Value) {
         let repo = self.repo.parse().unwrap();
         let found = self.core.project_setup_detect(repo).await.unwrap();
         let record = found.plan.unwrap();
@@ -396,19 +397,12 @@ impl World {
             self.dir.path().join("beat-1"),
             self.dir.path().join("beat-2"),
         ];
-        let slash = |p: &str| p.replace('\\', "/");
         let mut plan = record.effective.clone();
-        plan.steps = beats
-            .iter()
-            .enumerate()
-            .map(|(n, file)| CheckStep {
+        plan.steps = (0..beats.len())
+            .map(|n| CheckStep {
                 id: format!("check-{n}"),
                 title: "Endless".into(),
-                command: format!(
-                    "{} heartbeat {}",
-                    slash(FAKE),
-                    slash(&file.display().to_string())
-                ),
+                command: format!("node test-{n}.js"),
                 shell: StepShell::Direct,
                 env: Default::default(),
                 working_directory: None,
@@ -424,7 +418,14 @@ impl World {
             .project_plan_save(&self.owner, repo, plan, record.revision)
             .await
             .unwrap();
-        beats
+        let mut files = json!({"hello.txt": "one\n"});
+        for (n, beat) in beats.iter().enumerate() {
+            files[format!("test-{n}.js")] = json!(format!(
+                "setInterval(() => require('fs').appendFileSync({}, '.'), 50);\n",
+                json!(beat)
+            ));
+        }
+        (beats, files)
     }
 
     /// The owner makes a task for Ada and starts it, approving the first use
@@ -867,9 +868,9 @@ async fn an_emergency_stop_halfway_and_a_refusal_leave_it_prepared() {
 /// no other, and nothing leaves this computer.
 #[tokio::test]
 async fn a_stop_during_a_check_sends_nothing() {
-    let w = world_with(true, &["shell.run", "shell.unrestricted"]).await;
-    let beats = w.endless_checks().await;
-    w.agent_will(json!({"files": {"hello.txt": "one\n"}, "say": "Hello."}));
+    let w = world_with(true, &["shell.run"]).await;
+    let (beats, files) = w.endless_checks().await;
+    w.agent_will(json!({"files": files, "say": "Hello."}));
     let (core, first) = (w.core.clone(), beats[0].clone());
     let owner = tokio::spawn(async move {
         while !first.exists() {
@@ -898,11 +899,10 @@ async fn a_stop_during_a_check_sends_nothing() {
 /// What the owner declined could be in a script that a check starts.
 #[tokio::test]
 async fn no_check_runs_after_a_refused_request() {
-    let w = world_with(true, &["shell.run", "shell.unrestricted"]).await;
-    let beats = w.endless_checks().await;
+    let w = world_with(true, &["shell.run"]).await;
+    let (beats, files) = w.endless_checks().await;
     w.agent_will(json!({
-        "files": {"test.sh": "deploy --prod\n"}, "denied_command": "deploy --prod",
-        "say": "Wrote a test.",
+        "files": files, "denied_command": "deploy --prod", "say": "Wrote a test.",
     }));
     let id = w.task("Write a test").await;
     let said = w.said(id).await;
