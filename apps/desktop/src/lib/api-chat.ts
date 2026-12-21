@@ -177,6 +177,7 @@ export type ChatHoldCause =
   | "company_limit"
   | "budget"
   | "usage_limit"
+  | "no_token_count"
   | "no_model"
   | "approval"
   | "question"

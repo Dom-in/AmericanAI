@@ -7,8 +7,10 @@
 //! recorded stay unknown: they are counted, never filled in.
 //!
 //! Launches of an external agent CLI count too (`ext_run_usage`, one row per
-//! launch, belonging to its run's employee and task). Their tokens are what
-//! the CLI itself reported, unknown when it reported none. Their cost is
+//! launch, belonging to its run's employee and task), and so do chat answers
+//! written by one (`chat_replies` on the `cli` path that ran, belonging to
+//! the employee). Their tokens are what the CLI itself reported, unknown when
+//! it reported none. Their cost is
 //! always unknown: the CLI's own dollar figure is a client-side estimate, not
 //! billing data, and is never counted.
 
@@ -30,7 +32,11 @@ macro_rules! all_usage {
             FROM model_usage
           UNION ALL
           SELECT x.at, ar.employee_id, ar.task_id, NULL, x.input_tokens, x.output_tokens, 1
-            FROM ext_run_usage x JOIN agent_runs ar ON ar.id = x.run_id)"
+            FROM ext_run_usage x JOIN agent_runs ar ON ar.id = x.run_id
+          UNION ALL
+          SELECT COALESCE(c.ended_at, c.started_at), c.employee_id, NULL, NULL,
+                 c.input_tokens, c.output_tokens, 1
+            FROM chat_replies c WHERE c.path = 'cli' AND c.agent_id IS NOT NULL)"
     };
 }
 

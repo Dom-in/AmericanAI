@@ -184,6 +184,7 @@ export default {
   "cause.company_limit": "Företaget har redan så många svar på gång som det tillåter. Det här skickas när ett blir klart.",
   "cause.budget": "Pengagränsen för det här arbetet är nådd.",
   "cause.usage_limit": "AI-planen som {name} använder har nått sin gräns för tillfället.",
+  "cause.no_token_count": "En tokengräns gäller, och de token som svaret skulle läsa går inte att räkna innan det startar, så det startade inte.",
   "cause.no_model": "Ingen AI-modell är klar för {name} än.",
   "cause.approval": "{name} väntar på ditt beslut om en åtgärd.",
   "cause.question": "{name} har ställt en fråga till dig. Svara på dess kort först.",

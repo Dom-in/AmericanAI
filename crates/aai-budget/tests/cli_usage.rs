@@ -1,6 +1,6 @@
-//! External CLI launches count against the limits: their tokens as the CLI
-//! reported them, unknown when it reported none, and their cost always
-//! unknown (a CLI's own dollar figure is not billing data).
+//! External CLI launches and chat answers count against the limits: their
+//! tokens as the CLI reported them, unknown when it reported none, and their
+//! cost always unknown (a CLI's own dollar figure is not billing data).
 
 mod common;
 
@@ -90,4 +90,54 @@ async fn a_cli_launch_has_no_known_cost() {
         (0, 1),
         "the CLI's own $1.50 estimate is not counted as spending"
     );
+}
+
+/// One chat answer an external CLI wrote for `employee`.
+async fn chat_answer(f: &Fixture, employee: EmployeeId, tokens: Option<(i64, i64)>, ran: bool) {
+    let when = ts(at("2026-03-11T09:00:00Z"));
+    sqlx::query(
+        "INSERT INTO chat_replies (id, employee_id, company_id, path, with_person, state, started_at, ended_at,
+             agent_id, input_tokens, output_tokens, reported_cost_usd, duration_ms)
+         VALUES (?, ?, ?, 'cli', 'owner', 'done', ?, ?, ?, ?, ?, 0.02, 10)",
+    )
+    .bind(uuid::Uuid::now_v7().to_string())
+    .bind(employee.to_string())
+    .bind(f.company.to_string())
+    .bind(&when)
+    .bind(&when)
+    // An answer that never started has no usage recorded at all.
+    .bind(ran.then_some("claude-code"))
+    .bind(tokens.map(|t| t.0))
+    .bind(tokens.map(|t| t.1))
+    .execute(f.db.pool())
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+async fn chat_answers_count_what_the_cli_reported() {
+    let f = Fixture::new().await;
+    f.cap(
+        f.company_scope(),
+        Period::Monthly,
+        Limit::Tokens { tokens: 10_000 },
+    )
+    .await;
+    chat_answer(&f, f.alice, Some((700, 300)), true).await;
+    chat_answer(&f, f.alice, None, false).await;
+    let c = &f.gate.status(f.company, None).await.unwrap()[0];
+    assert_eq!((c.recorded, c.unknown_requests), (1_000, 0));
+    // Reported nothing: unknown, never zero.
+    chat_answer(&f, f.bob, None, true).await;
+    let c = &f.gate.status(f.company, None).await.unwrap()[0];
+    assert_eq!((c.recorded, c.unknown_requests), (1_000, 1));
+}
+
+#[tokio::test]
+async fn a_chat_answer_has_no_known_cost() {
+    let f = Fixture::new().await;
+    f.cap(f.company_scope(), Period::Monthly, dollars(10)).await;
+    chat_answer(&f, f.alice, Some((700, 300)), true).await;
+    let c = &f.gate.status(f.company, None).await.unwrap()[0];
+    assert_eq!((c.recorded, c.unknown_requests), (0, 1));
 }

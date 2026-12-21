@@ -6,7 +6,7 @@ use aai_app::AppCore;
 use aai_app::team_chat::{
     ChatNeed, ChatPage, ChatPresence, HoldCause, MessageDelivery, ReplyPath, ReplyState,
 };
-use aai_budget::{Limit, Period, Scope};
+use aai_budget::{Limit, Money, Period, Scope};
 use aai_comms::{Page, Participant};
 use aai_core::id::{CompanyId, EmployeeId};
 use aai_extagent::{PERM_EXTERNAL_AGENT, presets};
@@ -165,12 +165,12 @@ async fn the_owner_allows_it_once_with_a_click_and_then_gets_answers() {
     assert_eq!(reply.path, ReplyPath::Cli);
     assert_eq!(reply.message_id, Some(page.messages[1].id));
     assert_eq!(page.deliveries[0].state, MessageDelivery::Read);
-    // What the program reported, apart from billed spend and from limits.
+    // What the program reported: apart from billed spend, counted in limits.
     let used = reply.usage.as_ref().unwrap();
     assert_eq!((used.input_tokens, used.output_tokens), (Some(7), Some(3)));
     assert_eq!(used.cache_write_tokens, None, "not reported, not zero");
     assert_eq!(used.api_list_price_usd, Some(0.02));
-    assert!(!used.counted_in_limits);
+    assert!(used.counted_in_limits);
     let first = deltas.try_recv().unwrap();
     assert_eq!(
         (first.reply_id, first.text.as_str()),
@@ -266,6 +266,23 @@ async fn every_reason_for_no_answer_is_told_and_keeps_the_message() {
     assert!(why.contains("2099-01-01"), "{why}");
     assert_eq!(page.deliveries[0].cause, Some(HoldCause::UsageLimit));
 
+    // A money limit: an answer's cost is unknown, which is not allowed by default.
+    let w = World::allowed().await;
+    let cap = Limit::Money {
+        amount: Money::usd_cents(100).unwrap(),
+    };
+    w.core
+        .budget
+        .set_cap(Scope::company(w.company), Period::Daily, cap, &w.owner)
+        .await
+        .unwrap();
+    w.say("hi").await;
+    let page = w.until(held).await;
+    assert!(page.deliveries[0].reason.is_some());
+    assert_eq!(page.deliveries[0].cause, Some(HoldCause::Budget));
+    assert_eq!(page.messages.len(), 1);
+
+    // A token limit: the answer's tokens cannot be counted before it starts.
     let w = World::allowed().await;
     let cap = Limit::Tokens { tokens: 1 };
     w.core
@@ -276,7 +293,7 @@ async fn every_reason_for_no_answer_is_told_and_keeps_the_message() {
     w.say("hi").await;
     let page = w.until(held).await;
     assert!(page.deliveries[0].reason.is_some());
-    assert_eq!(page.deliveries[0].cause, Some(HoldCause::Budget));
+    assert_eq!(page.deliveries[0].cause, Some(HoldCause::NoTokenCount));
     assert_eq!(page.messages.len(), 1);
 }
 
