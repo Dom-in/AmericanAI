@@ -19,7 +19,7 @@ import { SpendChip } from "./TaskCost";
 import { DueMark } from "./DueMark";
 import { isChatAnswer, matchesAssignee, matchesText } from "./due";
 import { t as tt } from "@/lib/i18n";
-import { taskTitle } from "@/lib/backendText";
+import { backendLine, taskTitle } from "@/lib/backendText";
 
 export function BoardPage() {
   const [creating, setCreating] = useState(false);
@@ -81,16 +81,17 @@ function refusalOf(task: Task, outcome: Extract<MoveOutcome, { outcome: "refused
 }
 
 /** Overlap kinds that mean the task (or one of its writes) is waiting. */
-const WAITING_OVERLAPS = new Set<OverlapNotice["kind"]>(["held", "write_held", "delete_refused"]);
+const WAITING_OVERLAPS = new Set<OverlapNotice["kind"]>(["held", "owner_start", "write_held", "delete_refused"]);
 
 function OverlapMark({ notices }: { notices: OverlapNotice[] }) {
   const waiting = notices.some((n) => WAITING_OVERLAPS.has(n.kind));
-  const reasons = notices.map((n) => n.reason).join("\n");
+  const label = notices.some((n) => n.kind === "owner_start") ? tt("tasks.heldForYou") : waiting ? tt("tasks.overlapHeld") : tt("tasks.overlapWarn");
+  const reasons = notices.map((n) => backendLine(n.reason)).join("\n");
   return (
     <span className="agent-status agent-status-warn" title={reasons}>
-      <span aria-hidden>{waiting ? tt("tasks.overlapHeld") : tt("tasks.overlapWarn")}</span>
+      <span aria-hidden>{label}</span>
       <span className="sr-only">
-        {waiting ? tt("tasks.overlapHeld") : tt("tasks.overlapWarn")}: {reasons}
+        {label}: {reasons}
       </span>
     </span>
   );

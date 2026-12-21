@@ -593,7 +593,7 @@ hidden.
 | `checkup_apply_fix` | checkup.rs | dispatch to the existing admin calls | `fix: FixAction` → `Report` (A) | " |
 | `undo_recent_runs` | undo.rs | `recent_runs` | `limit` → `Vec<UndoRun>` | Task / run page |
 | `undo_changes` | undo.rs | `changes` | `run_id` → `Vec<FileChange>` | " |
-| `undo_restore_run` | undo.rs | `restore_run` | `run_id, force` → `Vec<RestoreRecord>` (A; audit) | " |
+| `undo_restore_run` | undo.rs | `restore_seen_run` | `run_id, seen, force` → `Vec<RestoreRecord>` (A; audit) | " |
 | `undo_restore_file` | undo.rs | `restore_file` | `run_id, path, force` → `RestoreRecord` (A; audit) | " |
 | `undo_set_kept` | undo.rs | `set_kept` | `run_id, kept` → `()` (A) | " |
 | `bundle_export` | bundle.rs | `BundleServices::export` | `company_id` → `{json, notes}` (A; audit) | Companies "Export setup" |

@@ -43,6 +43,7 @@ export default {
   "session.choose_user": "Escolha quem está entrando.",
   "policy.emergency_stop": "A parada de emergência está ativada. Nada é executado até que ela seja liberada.",
   "helper.work_running": "{app} não foi atualizado porque há trabalho em andamento. Atualize quando seus funcionários e conversas terminarem.",
+  "helper.sign_in_running": "{app} não foi atualizado porque há um login em andamento. Conclua ou cancele primeiro.",
   "helper.updating": "{app} está sendo atualizado. Tente de novo quando terminar.",
   "policy.human_only": "Apenas uma pessoa conectada pode fazer isso.",
   "policy.outside_scope": "Esta empresa está fora do seu acesso.",
@@ -66,6 +67,9 @@ export default {
   "update.check_first": "Procure atualizações primeiro.",
   "update.download_first": "Baixe a atualização primeiro.",
   "update.download_superseded": "Outra verificação de atualizações rodou durante o download. Baixe de novo.",
+  "update.recheck_failed": "Não foi possível perguntar ao servidor de atualizações se esta versão ainda é oferecida. Nada foi instalado.",
+  "update.withdrawn": "Esta versão não é mais oferecida. Nada foi instalado.",
+  "update.replaced": "Outro pacote é oferecido agora. Nada foi instalado. Baixe-o de novo.",
   "update.dev_build": "Esta é uma versão de desenvolvimento. As atualizações podem ser verificadas, mas não instaladas.",
   "update.signature_mismatch": "A atualização baixada não corresponde mais à sua assinatura e foi descartada.",
   "update.installer_failed": "Não foi possível iniciar o instalador.",
@@ -85,4 +89,5 @@ export default {
   "feature.company_wizard": "Criar uma empresa com o assistente",
   "feature.staffing_pool": "Escolher os modelos dos funcionários entre suas contas conectadas",
   "feature.skill_from_run": "Salvar uma execução como habilidade",
+  "undo.files_changed": "Os arquivos deste trabalho mudaram depois que você o abriu, então nada foi restaurado. Veja a lista de novo.",
 };

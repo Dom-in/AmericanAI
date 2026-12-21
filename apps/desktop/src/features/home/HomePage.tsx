@@ -18,6 +18,7 @@ import { isSelectable } from "@/lib/models";
 import { useAccounts, useActivity, useBriefing, useModels, useTasksDoneSince } from "@/lib/queries";
 import { NEED_LABEL, needsYou, startOfToday, type NeedKind } from "@/lib/today";
 import { splitWork } from "@/lib/work";
+import { useSignedInApps } from "@/features/external-agents/signedInApps";
 import { toast } from "@/lib/toast";
 import { GuideLink, HomeGuideCard } from "@/features/onboarding/GuideEntry";
 import { SpendCheckIns, useSpendCheckIns } from "@/features/spend-check-in/SpendCheckIns";
@@ -64,7 +65,8 @@ export function HomePage() {
   const healthy = enabled.filter((a) => a.health.status === "healthy").length;
   const trouble = enabled.filter((a) => a.health.status === "degraded" || a.health.status === "unavailable").length;
   const usable = (models.data ?? []).filter(isSelectable);
-  const noAccounts = accounts.data !== undefined && list.length === 0;
+  const apps = useSignedInApps(accounts.data !== undefined && list.length === 0);
+  const noAccounts = accounts.data !== undefined && list.length === 0 && apps?.length === 0;
   const b = briefing.data;
   const needs = b ? needsYou(b) : [];
   const working = b ? splitWork(b).working : [];
@@ -126,8 +128,8 @@ export function HomePage() {
       ) : (
         <>
           <AwayRecap />
-          {b.companies.map((c) => (
-            <SpendWarnings key={c.id} companyId={c.id} showLink />
+          {b.companies.map((c, i) => (
+            <SpendWarnings key={c.id} companyId={c.id} showLink quiet={i > 0} />
           ))}
           <Section title={t("home.needsYou")} count={needs.length + checkIns.length}>
             {checkIns.length > 0 && b.companies.map((c) => <SpendCheckIns key={c.id} companyId={c.id} />)}
@@ -191,7 +193,7 @@ export function HomePage() {
         </div>
       )}
 
-      {!noAccounts && (
+      {!noAccounts && list.length > 0 && (
         <GatewayLine
           loading={!accounts.data || !models.data}
           error={accounts.error}

@@ -101,6 +101,7 @@ async fn security_relevant_events_are_recorded_automatically() {
         EventKind::EmployeeUpdated,
         EventKind::EmployeeRetired,
         EventKind::ManagerReassigned,
+        EventKind::OrdersInContent,
         EventKind::AgentLoopDetected,
         EventKind::TaskDelegationCapped,
     ] {

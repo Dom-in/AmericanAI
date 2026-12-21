@@ -217,6 +217,11 @@ impl WorktreeManager {
             None => self.templates.branch_name(&new.vars)?,
         };
         if repo.branch_exists(&branch).await? {
+            // The same task's folder was cleaned up and its branch kept: the
+            // work goes on from that branch.
+            if let Some(old) = self.cleaned_up(&new, &branch).await? {
+                return self.put_back(&repo, old, new.vars.employee_id).await;
+            }
             return Err(GitError::Conflict(format!(
                 "branch '{branch}' already exists; another worktree or task owns it"
             )));
@@ -275,6 +280,80 @@ impl WorktreeManager {
             });
         }
         Ok(record)
+    }
+
+    /// The cleaned-up worktree this task had on `branch` ([`Self::clean_up`]).
+    async fn cleaned_up(
+        &self,
+        new: &NewWorktree,
+        branch: &str,
+    ) -> GitResult<Option<ManagedWorktree>> {
+        let Some(task) = new.vars.task_id else {
+            return Ok(None);
+        };
+        let row = sqlx::query(sqlx::AssertSqlSafe(format!(
+            "SELECT {COLS} FROM git_worktrees WHERE repo_root=? AND branch=? AND task_id=? \
+             AND status='removed' ORDER BY updated_at DESC LIMIT 1"
+        )))
+        .bind(path_key(&new.repo_root))
+        .bind(branch)
+        .bind(task.to_string())
+        .fetch_optional(&self.pool)
+        .await?;
+        let old = row.map(|r| from_row(&r)).transpose()?;
+        Ok(old.filter(|w| w.repository_id == new.repository_id && self.manages(&w.path)))
+    }
+
+    /// Make the folder of a cleaned-up worktree again, on its kept branch.
+    /// `base_commit` stays the commit the task started from, so everything
+    /// done since is still shown as changed.
+    async fn put_back(
+        &self,
+        repo: &Repo,
+        old: ManagedWorktree,
+        employee: Option<EmployeeId>,
+    ) -> GitResult<ManagedWorktree> {
+        if old.path.exists() {
+            return Err(GitError::Conflict(format!(
+                "worktree directory already exists: {}",
+                old.path.display()
+            )));
+        }
+        if let Some(parent) = old.path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        repo.worktree_add_existing(&old.path, &old.branch).await?;
+        let now = aai_core::now();
+        sqlx::query(
+            "UPDATE git_worktrees SET status='active', employee_id=?, updated_at=? WHERE id=?",
+        )
+        .bind(employee.map(|e| e.to_string()))
+        .bind(ts(now))
+        .bind(old.id.to_string())
+        .execute(&self.pool)
+        .await?;
+        Ok(ManagedWorktree {
+            employee_id: employee,
+            status: WorktreeStatus::Active,
+            updated_at: now,
+            ..old
+        })
+    }
+
+    /// Whether `path` is the place inside the managed directory it says it
+    /// is. Links are followed, so a folder (or one above it) replaced by a
+    /// link does not count, wherever the link leads.
+    pub fn manages(&self, path: &Path) -> bool {
+        let Ok(rel) = path.strip_prefix(&self.root) else {
+            return false;
+        };
+        let rel = rel.to_string_lossy().replace('\\', "/");
+        let rel = if cfg!(windows) {
+            rel.to_lowercase()
+        } else {
+            rel
+        };
+        !rel.is_empty() && path_key(path) == format!("{}/{rel}", path_key(&self.root))
     }
 
     /// Where a new work folder of repository `id` starts when asked for
@@ -632,6 +711,76 @@ impl WorktreeManager {
         Ok(())
     }
 
+    /// Every worktree under the managed directory that is not removed
+    /// (active and stale), across repositories, newest first.
+    pub async fn list_managed(&self) -> GitResult<Vec<ManagedWorktree>> {
+        let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+            "SELECT {COLS} FROM git_worktrees WHERE status != 'removed' ORDER BY created_at DESC, id DESC"
+        )))
+        .fetch_all(&self.pool)
+        .await?;
+        let mut all = rows.iter().map(from_row).collect::<Result<Vec<_>, _>>()?;
+        // As recorded: a folder that is a link now still belongs to the list.
+        all.retain(|w| w.path.starts_with(&self.root));
+        Ok(all)
+    }
+
+    /// Delete a worktree's folder with everything in it and mark it removed.
+    /// The branch and its commits stay. This checks nothing about unsaved
+    /// work: the caller has shown the person what is lost.
+    ///
+    /// The folder is deleted here and not by `git worktree remove`, because a
+    /// link or Windows junction inside it must be removed as a link, never
+    /// followed. It is moved aside first, in one step: from then on nobody
+    /// writes into it, and where a program still has a file open (Windows)
+    /// the move is refused before anything is lost. Files that then cannot
+    /// be deleted are deleted by cleaning up again.
+    pub async fn clean_up(&self, id: WorktreeId) -> GitResult<()> {
+        let w = self
+            .get(id)
+            .await?
+            .ok_or_else(|| GitError::not_found("worktree", id))?;
+        if w.status == WorktreeStatus::Removed {
+            return Ok(());
+        }
+        let aside = self.root.join(format!(".removing-{id}"));
+        // `symlink_metadata`: a link left in place of the folder is not "gone".
+        match std::fs::symlink_metadata(&w.path) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                // Nothing left to lose; a clone that is gone too has no
+                // record to prune.
+                match self.cli.open(&w.repo_root).await {
+                    Ok(repo) => repo.worktree_prune().await?,
+                    Err(e) => {
+                        tracing::warn!(error = %e, "the repository of a missing worktree could not be opened")
+                    }
+                }
+            }
+            Err(e) => return Err(e.into()),
+            Ok(_) => {
+                if !self.manages(&w.path) {
+                    return Err(GitError::invalid(format!(
+                        "{} is not a work folder of this app any more; nothing was deleted",
+                        w.path.display()
+                    )));
+                }
+                let repo = self.cli.open(&w.repo_root).await?;
+                // What an earlier attempt left would be in the way.
+                delete_folder(&aside).await?;
+                std::fs::rename(&w.path, &aside).map_err(|e| {
+                    GitError::Conflict(format!(
+                        "a program still uses this folder, so nothing was deleted ({e}); \
+                         close it and clean up again"
+                    ))
+                })?;
+                repo.worktree_prune().await?;
+            }
+        }
+        delete_folder(&aside).await?;
+        self.set_status(id, WorktreeStatus::Removed).await?;
+        Ok(())
+    }
+
     /// `git worktree prune`, then [`reconcile`](Self::reconcile).
     pub async fn prune(&self, repo_root: &Path) -> GitResult<ReconcileReport> {
         self.cli.open(repo_root).await?.worktree_prune().await?;
@@ -756,4 +905,18 @@ fn from_row(r: &sqlx::sqlite::SqliteRow) -> Result<ManagedWorktree, StorageError
         created_at: parse_ts(r.get("created_at"))?,
         updated_at: parse_ts(r.get("updated_at"))?,
     })
+}
+
+/// Delete a folder and what is in it, never following a link. None is fine.
+async fn delete_folder(path: &Path) -> GitResult<()> {
+    let path = path.to_path_buf();
+    match tokio::task::spawn_blocking(move || std::fs::remove_dir_all(path))
+        .await
+        .map_err(|e| GitError::Io(e.to_string()))?
+    {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(GitError::Conflict(format!(
+            "some files of the folder could not be deleted ({e}); clean up again"
+        ))),
+        _ => Ok(()),
+    }
 }

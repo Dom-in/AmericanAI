@@ -80,6 +80,7 @@ export function LessonsPanel({ employeeId, name, names }: { employeeId: string; 
             {!s.learning_enabled && ` ${t("org.learningOff")}`}
           </p>
         )}
+        <Link to="/learned">{t("learned.noteLink")}</Link>
       </div>
       {stats.error && <ErrorState compact error={stats.error} title={t("org.reviewNumbersFailed")} onRetry={() => void stats.refetch()} />}
       <h3 className="memory-heading">{t("org.lessons")}</h3>

@@ -17,7 +17,7 @@ use aai_core::{CoreResult, Event, EventKind};
 use aai_org::OrgError;
 use aai_runtime::RuntimeError;
 use aai_security::{Action, Actor};
-use aai_undo::{RestoreOptions, RestoreRecord};
+use aai_undo::{RestoreOptions, RestoreRecord, SeenFile};
 use serde_json::json;
 use std::path::Path;
 
@@ -67,6 +67,26 @@ impl AppCore {
         let records = self
             .undo
             .restore_run(run_id, actor, options)
+            .await
+            .map_err(undo_err)?;
+        self.record_restores(actor, company, &records).await;
+        Ok(records)
+    }
+
+    /// Restore every file of the run as `actor`, only when the run's files
+    /// are still the ones the person saw (`seen`). Otherwise a conflict, and
+    /// nothing is restored.
+    pub async fn restore_seen_run_files(
+        &self,
+        actor: &Actor,
+        run_id: RunId,
+        seen: &[SeenFile],
+        options: RestoreOptions,
+    ) -> CoreResult<Vec<RestoreRecord>> {
+        let company = self.authorise_restore(actor, run_id).await?;
+        let records = self
+            .undo
+            .restore_seen_run(run_id, seen, actor, options)
             .await
             .map_err(undo_err)?;
         self.record_restores(actor, company, &records).await;

@@ -12,7 +12,7 @@ use sqlx::sqlite::SqliteRow;
 
 mod members;
 
-const COLS: &str = "c.id, c.company_id, c.kind, c.scope_id, c.name, c.topic, c.guard, c.created_by, c.created_at, c.archived_at";
+pub(super) const COLS: &str = "c.id, c.company_id, c.kind, c.scope_id, c.name, c.topic, c.guard, c.created_by, c.created_at, c.archived_at";
 const MAX_NAME_CHARS: usize = 120;
 const MAX_TOPIC_CHARS: usize = 500;
 
@@ -392,7 +392,7 @@ fn validate_topic(topic: &str) -> CommsResult<String> {
     Ok(topic.to_string())
 }
 
-fn channel_from_row(r: &SqliteRow) -> CommsResult<Channel> {
+pub(super) fn channel_from_row(r: &SqliteRow) -> CommsResult<Channel> {
     let id: String = r.get("id");
     let company: Option<String> = r.get("company_id");
     let kind: String = r.get("kind");

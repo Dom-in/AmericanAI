@@ -1,0 +1,16 @@
+export default {
+  title: "Rapportera ett problem",
+  public: "Rapporten är offentlig: vem som helst på internet kan läsa den.",
+  filled: "Formuläret öppnas i din webbläsare med bara det här ifyllt:",
+  version: "Version av AmericanAI",
+  windows: "Windows",
+  unknown: "Okänd. Du kan skriva den i formuläret.",
+  you: "Du skriver vad som hände och skickar rapporten själv på GitHub. Du behöver ett GitHub-konto.",
+  keepOut: "Ta inte med lösenord, nycklar eller något privat, inte heller i bilder.",
+  security: "Har du hittat ett säkerhetsproblem?",
+  securityLink: "Rapportera det privat i stället",
+  noBrowser: "Öppnades inte webbläsaren?",
+  copy: "Kopiera adressen",
+  copied: "Formulärets adress är kopierad",
+  open: "Öppna formuläret",
+};

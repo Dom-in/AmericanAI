@@ -6,6 +6,7 @@ import { LoadProblem, failText } from "@/components/LoadProblem";
 import { Button, Metric, Panel, Skeleton } from "@/components/ui";
 import { isNotConnected } from "@/lib/api";
 import { RETENTION_CHOICES, RETENTION_KINDS, retentionDays, storageApi, withRetention, type RetentionKind, type StorageReport } from "@/lib/api-checkup";
+import { folderName } from "@/lib/backups";
 import { formatBytes, formatDateTime, formatInt } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
@@ -72,7 +73,7 @@ function StorageBody({ report: r, onChanged }: { report: StorageReport; onChange
               <tbody>
                 {r.data_folder.parts.map((p) => (
                   <tr key={p.name}>
-                    <td>{p.name === "database" ? t("checkup.storage.partDatabase") : p.name === "other files" ? t("checkup.storage.partOther") : <span className="mono">{p.name}</span>}</td>
+                    <td>{p.name === "database" ? t("checkup.storage.partDatabase") : p.name === "other files" ? t("checkup.storage.partOther") : folderName(p.name)}</td>
                     <td className="num">{formatBytes(p.size.bytes)}</td>
                     <td className="num">{formatInt(p.size.files)}</td>
                   </tr>

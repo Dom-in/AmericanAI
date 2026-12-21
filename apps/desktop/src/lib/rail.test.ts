@@ -28,7 +28,7 @@ describe("the rail a new user sees", () => {
 
   it("keeps the chat with a model under its old links and pins, beside the chat with employees", () => {
     expect(rail("/workspace/abc").extra).toMatchObject([{ key: "workspace", to: "/workspace", active: true }]);
-    expect(moreGroups(nothing).find((g) => g.hub.id === "chat")?.areas.map((a) => a.id)).toEqual(["workspace"]);
+    expect(moreGroups(nothing).find((g) => g.hub.id === "chat")?.areas.map((a) => a.id)).toEqual(["workspace", "communication"]);
     expect(rail("/chat", { showAll: true }).main[0]).toMatchObject({ key: "hub-chat", to: CHAT_PATH, active: true });
   });
 
@@ -83,11 +83,12 @@ describe("Repositories in the navigation", () => {
   const loading = { data: undefined, isError: false };
   const failed = { data: undefined, isError: true };
 
-  it("is left out for a new user, and only that page is", () => {
+  it("is left out for a new user, with the work folders of repositories, and nothing else is", () => {
     expect(usesCode(list(0), list(0))).toBe(false);
     expect(inMore(nothing)).toBe(false);
     expect(beside(nothing)).toBe(false);
-    expect(listedAreas(NAV_AREAS, nothing)).toHaveLength(NAV_AREAS.length - 1);
+    const listed = listedAreas(NAV_AREAS, nothing);
+    expect(NAV_AREAS.filter((x) => !listed.includes(x)).map((x) => x.id)).toEqual(["repositories", "development"]);
   });
 
   it("is there with a git account, with a repository alone, and with both", () => {

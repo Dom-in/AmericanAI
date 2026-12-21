@@ -83,7 +83,7 @@ impl AppCore {
                 continue;
             };
             let missing = missing_prereqs(&report, &setup.dismissals, now)?;
-            let company = self.repo_company(&repo).await?;
+            let company = repo.company_id;
             if let Some(company) = company {
                 for m in &missing {
                     let companies = owners.entry(m.id.clone()).or_default();

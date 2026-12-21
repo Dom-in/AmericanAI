@@ -8,7 +8,6 @@ use aai_core::CoreResult;
 use aai_core::event::EventBus;
 use aai_core::id::{CompanyId, EmployeeId};
 use aai_extagent::PERM_EXTERNAL_AGENT;
-use aai_git::ConnectedRepo;
 use aai_org::OrgService;
 use aai_security::{Action, Actor, Resource};
 use aai_storage::Db;
@@ -56,6 +55,18 @@ pub(crate) async fn confirm_if_owner(
             "the owner's own hire could not be marked; the default agent app does not reach this employee until it is set for them"
         );
     }
+}
+
+/// Forget which agent app `employee` works through and that the owner gave
+/// them one: both must be decided again.
+pub(crate) async fn forget_agent_app(db: &Db, employee: EmployeeId) -> CoreResult<()> {
+    db.settings()
+        .set(&owner_confirmed_key(employee), &false)
+        .await?;
+    db.settings()
+        .set(&staffing_key(employee), &None::<String>)
+        .await?;
+    Ok(())
 }
 
 /// The agent the owner chose for new employees, and since when.
@@ -173,7 +184,7 @@ impl AppCore {
     pub async fn ext_agent_repos(&self, company: CompanyId) -> CoreResult<Vec<ExtAgentRepo>> {
         self.org.get_company(company).await?;
         let mut out = Vec::new();
-        for repo in self.company_repos(company).await? {
+        for repo in self.git.list_company_repositories(company).await? {
             let id = repo.id.to_string();
             let trusted = self
                 .db
@@ -189,42 +200,5 @@ impl AppCore {
             });
         }
         Ok(out)
-    }
-
-    /// Repositories that belong to `company`: through their project, or
-    /// every unassigned one when it is the only company.
-    pub(crate) async fn company_repos(&self, company: CompanyId) -> CoreResult<Vec<ConnectedRepo>> {
-        let mut out = Vec::new();
-        for repo in self.git.list_repositories().await? {
-            if self.repo_company(&repo).await? == Some(company) {
-                out.push(repo);
-            }
-        }
-        Ok(out)
-    }
-
-    /// The repository a task works in: its project's one repository with a
-    /// local clone, or the company's only one. Anything else is the owner's
-    /// to settle, and the reason says how.
-    pub(crate) async fn task_repo(
-        &self,
-        task: &aai_tasks::Task,
-    ) -> CoreResult<Result<ConnectedRepo, String>> {
-        let mut repos: Vec<ConnectedRepo> = self
-            .company_repos(task.company)
-            .await?
-            .into_iter()
-            .filter(|r| r.local_path.is_some())
-            .collect();
-        if let Some(project) = task.project {
-            repos.retain(|r| r.project_id == Some(project));
-        }
-        Ok(match repos.len() {
-            1 => Ok(repos.remove(0)),
-            0 => Err("no connected repository with a local clone belongs to this task's project or company; connect one before an external agent can work on it".into()),
-            n => Err(format!(
-                "{n} repositories could hold this work; put the task in a project with one repository"
-            )),
-        })
     }
 }

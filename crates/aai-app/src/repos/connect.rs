@@ -5,6 +5,7 @@
 //! `dev`).
 
 use crate::AppCore;
+use aai_core::id::{CompanyId, ProjectId};
 use aai_core::{CoreError, CoreResult};
 use aai_git::local::CloneOptions;
 use aai_git::provider::MergeStrategy;
@@ -30,6 +31,13 @@ pub struct ConnectRepositoryInput {
     /// Clone from here instead of the host's clone URL (local-only repositories).
     #[serde(default)]
     pub clone_url: Option<String>,
+    /// The company that works in it. May be left out while there is only
+    /// one; with several the owner is asked later.
+    #[serde(default)]
+    pub company_id: Option<CompanyId>,
+    /// One project of that company, when only it uses the repository.
+    #[serde(default)]
+    pub project_id: Option<ProjectId>,
 }
 
 /// The connected repository and what was set up for it.
@@ -75,6 +83,8 @@ impl AppCore {
         self.security
             .require(actor, Action::SettingsChange, &Resource::App)
             .await?;
+        self.check_repository_home(input.company_id, input.project_id)
+            .await?;
         check_target(&input.local_path)?;
         if input.account_id.is_none() && input.clone_url.is_none() {
             return Err(CoreError::Invalid(
@@ -87,7 +97,8 @@ impl AppCore {
             .git
             .connect_repository(NewConnectedRepo {
                 account_id: input.account_id,
-                project_id: None,
+                company_id: input.company_id,
+                project_id: input.project_id,
                 owner: input.owner.clone(),
                 name: input.name.clone(),
                 default_branch: None,
@@ -106,11 +117,18 @@ impl AppCore {
                         .id(repo.id)
                         .details(serde_json::json!({
                             "repository": repo.full_name(),
+                            "company": done.repository.company_id,
+                            "project": done.repository.project_id,
                             "checked_out": done.checked_out,
                         })),
                 )
                 .await;
-                self.finish_connect(actor, done).await
+                let done = self.finish_connect(actor, done).await?;
+                // It is connected either way; the next tick tries again.
+                if let Err(e) = self.start_waiting_for_repository().await {
+                    tracing::warn!(error = %e, "tasks waiting for a repository could not be started");
+                }
+                Ok(done)
             }
             Err(e) => {
                 if let Err(undo) = self.git.disconnect_repository(repo.id).await {
@@ -193,7 +211,7 @@ impl AppCore {
         saved.local_path = Some(input.local_path.clone());
         self.git.update_repository(&saved).await?;
         Ok(ConnectedRepository {
-            repository: saved,
+            repository: self.git.get_repository(repo.id).await?,
             checked_out,
             template_defaults_applied: false,
             template_defaults_error: None,
