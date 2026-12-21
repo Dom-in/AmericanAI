@@ -23,6 +23,10 @@
   color: var(--ok);
 }
 
+.audit-when {
+  white-space: nowrap;
+}
+
 /* A problem with the security audit trail: on every screen until it is resolved. */
 .audit-banner {
   display: flex;

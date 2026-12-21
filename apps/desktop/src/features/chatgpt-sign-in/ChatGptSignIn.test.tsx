@@ -22,12 +22,12 @@ const card = (props: Partial<CardProps> = {}) => renderToStaticMarkup(<ChatGptCa
 const inState = (state: ChatGptPlanState, active = true) => card({ accounts: [account({ state, active })] });
 
 describe("ChatGptCard", () => {
-  it("offers Continue with ChatGPT, takes no input and promises no plan", () => {
+  it("offers Continue with ChatGPT, takes no input and names the plans OpenAI lists", () => {
     const out = card();
     expect(out).toContain("Continue with ChatGPT");
-    expect(out).toContain("OpenAI decides which plans work");
+    expect(out).toContain("Go, Plus, Pro and Business");
+    expect(out).toContain("A free account usually does not work here; OpenAI decides.");
     expect(out).not.toContain("<input");
-    expect(out).not.toMatch(/\bfree\b/i);
   });
 
   it("shows the plan in use, with employees off by default", () => {
@@ -41,7 +41,27 @@ describe("ChatGptCard", () => {
     const limit = inState("limit_reached");
     expect(limit).toContain("Usage limit reached");
     expect(limit).toContain("does not say when");
-    expect(inState("not_eligible")).toContain("OpenAI does not allow this account");
+  });
+
+  it("never leads a refused account back into the sign-in, and says what works instead", () => {
+    const otherWays = { onFreeKey: nothing, onLocal: nothing };
+    for (const state of ["not_eligible", "refused_here"] as const) {
+      const accounts = [account({ state })];
+      const out = card({ accounts, otherWays });
+      expect(out).toContain("OpenAI does not let");
+      for (const text of ["Get a free key", "Use an AI on this PC", "Use another account", "or Claude"]) expect(out).toContain(text);
+      for (const html of [out, card({ accounts, compact: true })]) {
+        expect(html).toContain("What works instead");
+        expect(html).toContain("Use another account");
+        for (const text of ["Continue with ChatGPT", "Try again", "Let your employees use it", "Manage usage"]) expect(html).not.toContain(text);
+      }
+    }
+  });
+
+  it("says that a free account usually gets no permission for a plan, with other ways", () => {
+    const out = inState("plan_not_allowed", false);
+    expect(out).toContain("With a free account it usually stays this way.");
+    expect(out).toContain("What works instead");
   });
 
   it("asks to sign in again when signed out or not allowed", () => {

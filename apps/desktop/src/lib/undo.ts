@@ -12,6 +12,15 @@ export const OUTCOME_TONE: Record<RestoreOutcome, Tone> = { restored: "ok", remo
 export const changeLabel = (k: ChangeKind) => t(`undo.change.${k}`);
 export const outcomeLabel = (o: RestoreOutcome) => t(`undo.outcome.${o}`);
 
+/** Work without a project keeps its files in a folder named after the company's id; that name tells the owner nothing. */
+const ID_FOLDER = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}[\\/]/;
+export const shownPath = (relPath: string) => relPath.replace(ID_FOLDER, "");
+/** The line-by-line view with the same shortened names in its two header lines. */
+export const shownDiff = (unified: string) => unified.replace(/^(--- a\/|\+\+\+ b\/)(.*)$/gm, (_, mark: string, path: string) => mark + shownPath(path));
+
+/** Why there is no line-by-line view (aai-undo changes.rs `diff_of`). */
+export const noDiffText = (reason: string) => t(reason === "binary file" ? "undo.noDiff.binary" : "undo.noDiff.large");
+
 /** A file can be restored when the run changed it and it has not been restored since. */
 export function canRestore(change: FileChange): boolean {
   return change.kind !== "unchanged" && change.file.restored_at === null;

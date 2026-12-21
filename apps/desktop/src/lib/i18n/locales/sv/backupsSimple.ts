@@ -10,4 +10,5 @@ export default {
   notChecked: "Inte kontrollerad",
   showAll: "Visa alla ({count})",
   more: "Mer: återställ från fil, tidigare försök, var kopiorna finns",
+  createDesc: "Sparar en kopia av dina data i mappen för säkerhetskopior och kontrollerar att den går att läsa.",
 };

@@ -74,7 +74,7 @@ export function AppDetailView({ card, backTo, onConnect }: { card: AppCard; back
   return (
     <DetailLayout
       backTo={backTo}
-      header={<DetailHeader name={app.name} publisher={app.publisher} provenance={app.provenance} version={app.version} summary={localSummary(app)} icon={<AppLogo id={app.id} name={app.name} />} actions={actions} />}
+      header={<DetailHeader name={app.name} publisher={app.publisher} provenance={app.provenance} version={app.version} summary={localSummary(app)} icon={<AppLogo id={app.id} name={app.name} category={app.category} />} actions={actions} />}
       aside={
         <>
           <InfoBlock rows={info} />

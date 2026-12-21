@@ -139,7 +139,7 @@ function FailureBlock({ message, onRetry }: { message: ConversationMessage; onRe
   const t = useT();
   const error = message.error;
   if (!error) return null;
-  const copy = failureCopy(error.kind);
+  const copy = failureCopy(error.kind, error.message);
   const accountProblem = error.class === "account_unavailable";
   return (
     <div className="msg-failure" role="alert">
