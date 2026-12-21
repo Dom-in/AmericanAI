@@ -1,6 +1,6 @@
 /** Server state of the Communication page. */
 import { listen } from "@tauri-apps/api/event";
-import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { failText } from "@/components/LoadProblem";
 import { hasBackend } from "@/lib/api";
@@ -11,23 +11,37 @@ import { createInvalidator } from "@/lib/invalidation";
 import { toast } from "@/lib/toast";
 import { newerPage, olderPage } from "./logic";
 
-/** Keeps the page current while it is open: employees write without any event on the bus. */
+/**
+ * Follows what is written while the page is open: employees write without any event on the bus.
+ * What came while it was closed is caught up on as soon as the listening starts, because a list
+ * read earlier is kept and nothing else says that it is old. Returns how to stop.
+ */
+export function followCommunication(client: Pick<QueryClient, "invalidateQueries">, hear: (changed: () => void) => Promise<() => void>): () => void {
+  let disposed = false;
+  let off: (() => void) | undefined;
+  const stale = createInvalidator(client);
+  const changed = () => stale.add([queryKeys.communication]);
+  hear(changed)
+    .then((unlisten) => {
+      if (disposed) return unlisten();
+      off = unlisten;
+      changed();
+    })
+    .catch((e: unknown) => {
+      if (disposed) return;
+      changed();
+      toast("error", t("lib.liveUpdatesUnavailable"), String(e));
+    });
+  return () => {
+    disposed = true;
+    stale.dispose();
+    off?.();
+  };
+}
+
 export function useCommunicationEvents(): void {
   const client = useQueryClient();
-  useEffect(() => {
-    if (!hasBackend()) return;
-    let disposed = false;
-    let off: (() => void) | undefined;
-    const stale = createInvalidator(client);
-    listen(COMMUNICATION_CHANGED, () => stale.add([queryKeys.communication]))
-      .then((unlisten) => (disposed ? unlisten() : (off = unlisten)))
-      .catch((e: unknown) => toast("error", t("lib.liveUpdatesUnavailable"), String(e)));
-    return () => {
-      disposed = true;
-      stale.dispose();
-      off?.();
-    };
-  }, [client]);
+  useEffect(() => (hasBackend() ? followCommunication(client, (changed) => listen(COMMUNICATION_CHANGED, changed)) : undefined), [client]);
 }
 
 export const useRecord = (query: RecordQuery) =>

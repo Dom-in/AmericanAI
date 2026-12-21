@@ -94,6 +94,9 @@ describe("rows", () => {
   it("shows a message on one line without Markdown marks", () => {
     expect(plainPreview("## Plan\n\n1. **Check** the `page`\n- [docs](https://x.y)\n```ts\ncode\n```")).toBe("Plan Check the page docs code");
     expect(plainPreview("Here:\n\n| Name | Why |\n| --- | :---: |\n| A | b |")).toBe("Here: Name Why A b");
+    // Cut off in the middle, as the list gets it.
+    expect(plainPreview("Here is the page:\n\n```html\n<!doctype html>\n<html><head><style>body{")).toBe("Here is the page: HTML");
+    expect(plainPreview("A:\n```svg\n<svg></svg>\n```\nDone.")).toBe("A: SVG Done.");
     expect(previewText(null)).toBe("No messages yet");
     expect(previewText(said("2026-12-20T10:00:00Z", "**Do** it", "owner"))).toBe("You: Do it");
   });
