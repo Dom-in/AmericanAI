@@ -24,9 +24,10 @@ pub struct ApiError {
     #[serde(skip_serializing_if = "Map::is_empty")]
     pub params: Map<String, Value>,
     /// Ids of what a refusal is about (`task`, `employee`, `company`), so the
-    /// screen can open the place where it is put right. Never shown.
+    /// screen can open the place where it is put right. Never shown. Boxed to
+    /// keep every command's `Result` small.
     #[serde(skip_serializing_if = "Map::is_empty")]
-    pub about: Map<String, Value>,
+    pub about: Box<Map<String, Value>>,
 }
 
 pub type ApiResult<T> = Result<T, ApiError>;
@@ -214,7 +215,7 @@ impl ApiError {
             retry_after_secs: None,
             key: None,
             params: Map::new(),
-            about: Map::new(),
+            about: Box::default(),
         }
     }
 

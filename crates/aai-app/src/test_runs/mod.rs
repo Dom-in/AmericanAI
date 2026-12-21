@@ -72,7 +72,7 @@ impl AppCore {
             == Decision::Allow;
         let mut out = Vec::new();
         for repo in self.git.list_repositories().await? {
-            let theirs = match self.repo_company(&repo).await? {
+            let theirs = match repo.company_id {
                 Some(c) => c == company,
                 None => all,
             };
@@ -160,10 +160,7 @@ impl AppCore {
         let row = self.test_run_store().get(id).await?;
         let company = match (row.company, row.repository) {
             (Some(c), _) => Some(c),
-            (None, Some(r)) => {
-                self.repo_company(&self.git.get_repository(r).await?)
-                    .await?
-            }
+            (None, Some(r)) => self.git.get_repository(r).await?.company_id,
             (None, None) => None,
         };
         self.may_see_tests(actor, company).await?;
