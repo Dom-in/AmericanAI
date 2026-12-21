@@ -24,9 +24,9 @@ import {
   type Proposal,
 } from "@/lib/api-assistant";
 import {
-  ASSISTANT_UNAVAILABLE_TEXT,
-  DELEGATION_KIND_LABEL,
-  PROPOSAL_REASON,
+  assistantUnavailableText,
+  delegationKindLabel,
+  proposalReason,
   assistantStatus,
   companyConversations,
   countDelegations,
@@ -118,7 +118,7 @@ export function AssistantPage() {
               <h1>{t("assistant.mainAssistant")}</h1>
             </header>
             <div className="thread-empty">
-              <EmptyState icon={BotMessageSquare} title={ASSISTANT_UNAVAILABLE_TEXT}>
+              <EmptyState icon={BotMessageSquare} title={assistantUnavailableText()}>
                 <p>{t("assistant.unavailableBody1")}</p>
                 <p>{t("assistant.unavailableBody2")}</p>
               </EmptyState>
@@ -376,7 +376,7 @@ function ThreadView({ thread, delegations, delegationsReady, delegationsError, p
 
           {failure && (
             <div className="thread-start-failure">
-              <ErrorState error={failure.error} title={isAssistantUnavailable(failure.error) ? ASSISTANT_UNAVAILABLE_TEXT : t("assistant.notSent")} />
+              <ErrorState error={failure.error} title={isAssistantUnavailable(failure.error) ? assistantUnavailableText() : t("assistant.notSent")} />
               <div className="thread-start-failure-actions">
                 <Button
                   size="sm"
@@ -486,7 +486,7 @@ function DelegationCard({ delegation: d }: { delegation: DelegationView }) {
         <Avatar id={d.company_id} name={d.company_name} size="sm" square />
         <span className="assistant-card-company truncate">
           {rich(t("assistant.sentTo"), { company: <strong>{d.company_name}</strong> })}
-          <span className="faint"> · {DELEGATION_KIND_LABEL[d.kind] ?? d.kind}</span>
+          <span className="faint"> · {delegationKindLabel(d.kind)}</span>
         </span>
         <Status tone={look.tone}>{look.label}</Status>
       </div>
@@ -514,7 +514,7 @@ function ProposalCard({ proposal }: { proposal: Proposal }) {
   const decided = proposalDecision(proposal);
   return (
     <div className={cx("assistant-card", !decided && "assistant-card-warn")}>
-      <div className="assistant-card-detail faint">{decided ?? PROPOSAL_REASON[proposal.reason] ?? t("assistant.confirmToSend")}</div>
+      <div className="assistant-card-detail faint">{decided ?? proposalReason(proposal.reason) ?? t("assistant.confirmToSend")}</div>
       <ul className="assistant-proposal-list">
         {proposal.actions.map((a, i) => (
           <li key={i} className="assistant-card-head">
@@ -523,7 +523,7 @@ function ProposalCard({ proposal }: { proposal: Proposal }) {
               <span className="assistant-card-title">{a.title}</span>
               <span className="faint">
                 {" "}
-                {rich(t("assistant.forCompany"), { company: <strong>{a.company_name}</strong> })} · {DELEGATION_KIND_LABEL[a.kind] ?? a.kind}
+                {rich(t("assistant.forCompany"), { company: <strong>{a.company_name}</strong> })} · {delegationKindLabel(a.kind)}
                 {a.acceptance_criteria.length > 0 ? ` · ${t("assistant.criteria", { count: a.acceptance_criteria.length })}` : ""}
               </span>
             </span>
