@@ -43,6 +43,8 @@ export const queryKeys = {
   employeeProfile: (id: string) => ["org", "profile", id] as const,
   // Lessons and review numbers change with reviews, which are task changes: those refresh "org".
   employeeLessons: (id: string) => ["org", "lessons", id] as const,
+  companyLearning: (companyId: string) => ["org", "learned", companyId] as const,
+  taskLearned: (taskId: string) => ["org", "learned-from", taskId] as const,
   employeeMemory: (id: string) => ["org", "memory", id] as const,
   employeeReviewStats: (id: string) => ["org", "review-stats", id] as const,
   // Pauses live under "org": work_paused / work_resumed refresh them.

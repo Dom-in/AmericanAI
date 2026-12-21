@@ -15,6 +15,7 @@ import { MoreOptions } from "./MoreOptions";
 import { TaskNotes } from "./TaskNotes";
 import { CostEstimateRows, SpendRows } from "./TaskCost";
 import { GoalReason } from "@/features/goals/GoalReason";
+import { LearnedNote } from "@/features/learned/LearnedNote";
 import { MergeStatusCard } from "@/features/merged-done/MergedDone";
 import { OwnerNoteComments } from "@/features/passage-comments/OwnerNoteComments";
 import { SpendCheckIns } from "@/features/spend-check-in/SpendCheckIns";
@@ -261,6 +262,8 @@ function TaskBody({ view }: { view: TaskView }) {
       {!done && result}
 
       <MergeStatusCard taskId={task.id} />
+
+      <LearnedNote taskId={task.id} />
 
       {done && (
         <section className="panel">{facts}</section>

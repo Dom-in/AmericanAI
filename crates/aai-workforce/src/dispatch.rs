@@ -306,7 +306,11 @@ impl Dispatcher {
             }
             AgentStatus::Failed => {
                 let info = FailureInfo {
-                    category: FailureCategory::Unknown,
+                    category: match run.state.stop_cause {
+                        Some(StopCause::StepLimit) => FailureCategory::Planning,
+                        Some(StopCause::RequestRejected { .. }) => FailureCategory::Model,
+                        _ => FailureCategory::Unknown,
+                    },
                     message: reason.unwrap_or_else(|| "the agent run failed".into()),
                 };
                 Ok(self.tasks.fail(task_id, info).await?.task)

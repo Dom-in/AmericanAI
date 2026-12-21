@@ -1,0 +1,42 @@
+//! The learning loop: record what went wrong, work out the likely cause,
+//! turn it into one improvement, and see whether later similar work went
+//! better.
+//!
+//! * [`cause`] works out the likely cause from recorded facts by fixed rules.
+//!   No model is asked, so learning costs nothing and runs nowhere else.
+//! * [`measure`] compares later work that was given a lesson with the work
+//!   before it, in counts of tasks. Below enough comparable work it says so.
+//! * `store` and `read` keep it all (migration 0129) with a history that
+//!   every change is added to.
+//! * `service` is the loop itself, on [`crate::LessonRecorder`]; `owner` is
+//!   what the owner decides about its results.
+//!
+//! What an improvement can be is narrow on purpose. A *lesson* is reference
+//! text for one employee's later runs, in the fenced block of
+//! [`crate::LearningPreparer`]. *Advice* is a line on the owner's screen; the
+//! application never acts on it. Nothing here can touch permissions,
+//! approvals, budgets, credentials, an employee's instructions or its model.
+//!
+//! What goes wrong is often described by text the application did not write:
+//! a provider's error, a coding app's summary, a web page. None of it is read
+//! or kept here. A lesson from a failure is always the application's own
+//! wording; the only outside value in it is a tool's name, and only a plain one.
+
+pub mod cause;
+pub mod measure;
+mod model;
+mod owner;
+mod read;
+mod screen;
+mod service;
+mod store;
+
+pub use cause::{FailureFacts, FailureRule};
+pub use measure::{Measure, Tally, Verdict};
+pub use model::{
+    CompanyLearning, FailureItem, LearnedAction, LearnedEvent, LearnedId, LearnedItem, LearnedKind,
+    LearnedState,
+};
+pub use owner::LESSON_MAX_CHARS;
+pub(crate) use screen::gives_orders;
+pub(crate) use store::ImproveStore;
