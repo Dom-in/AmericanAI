@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { Disclosure } from "@/components/Disclosure";
 import { EmptyState, ErrorState, Page, Panel, Skeleton } from "@/components/ui";
 import { CompanyGate, CompanyPicker } from "@/components/work";
-import type { FailureItem, LearnedItem } from "@/lib/api-learned";
+import type { FailureItem, LearnedItem, RepeatedWork } from "@/lib/api-learned";
 import { formatRelative } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { failureTool, groupLearned, reasonText } from "@/lib/learned";
@@ -33,14 +33,21 @@ function Learned({ companyId }: { companyId: string }) {
       </div>
     );
   }
-  const { items, failures, switched_off } = learning.data;
+  const { items, failures, repeated, switched_off } = learning.data;
   const { todo, inUse, out } = groupLearned(items);
   return (
     <div className="learned">
       {switched_off.length > 0 && <p className="muted">{t("learned.switchedOff", { names: switched_off.join(", ") })}</p>}
-      {todo.length > 0 && (
+      {(todo.length > 0 || repeated.length > 0) && (
         <Panel title={t("learned.todo")} flush>
-          <Cards items={todo} />
+          <ul className="learned-list">
+            {repeated.map((r) => (
+              <Repeated key={r.proposal_id} work={r} />
+            ))}
+            {todo.map((i) => (
+              <LearnedCard key={i.id} item={i} />
+            ))}
+          </ul>
         </Panel>
       )}
       <Panel title={t("learned.inUse")} flush>
@@ -86,6 +93,24 @@ function Cards({ items }: { items: LearnedItem[] }) {
         <LearnedCard key={i.id} item={i} />
       ))}
     </ul>
+  );
+}
+
+/** Repeated work the owner can turn into a skill. Deciding happens where every drafted skill is decided on. */
+export function Repeated({ work: r }: { work: RepeatedWork }) {
+  return (
+    <li className="learned-card">
+      <p className="learned-text">{t("learned.repeated", { count: r.times })}</p>
+      <p className="learned-meta">
+        {`${t("learned.latest")} `}
+        <Link to={`/tasks/${r.task_id}`}>{r.task_title}</Link>
+      </p>
+      <div className="learned-actions">
+        <Link className="btn btn-secondary btn-sm" to="/skills">
+          {t("learned.openSkill")}
+        </Link>
+      </div>
+    </li>
   );
 }
 

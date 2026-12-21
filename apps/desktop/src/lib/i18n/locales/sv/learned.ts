@@ -77,4 +77,7 @@ export default {
   sharedFrom: "delad från {name}",
   "step.shared": "Delad av dig",
   "done.share": "Lärdomen är delad",
+  repeated: { one: "Ditt team har gjort samma arbete {count} gång. Ett utkast till en färdighet finns, så att alla kan göra det likadant. Läs den först och bestäm sedan.", other: "Ditt team har gjort samma arbete {count} gånger. Ett utkast till en färdighet finns, så att alla kan göra det likadant. Läs den först och bestäm sedan." },
+  latest: "Senast:",
+  openSkill: "Titta på färdigheten",
 };

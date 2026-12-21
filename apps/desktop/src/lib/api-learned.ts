@@ -86,12 +86,22 @@ export interface FailureItem {
   learned_id: Uuid | null;
 }
 
+/** Work done again and again, with a drafted skill that waits for the owner. */
+export interface RepeatedWork {
+  task_id: TaskId;
+  task_title: string;
+  times: number;
+  proposal_id: string;
+  skill_name: string;
+}
+
 export interface CompanyLearning {
   company_id: CompanyId;
   /** Newest first. */
   items: LearnedItem[];
   /** The latest, newest first. */
   failures: FailureItem[];
+  repeated: RepeatedWork[];
   /** Names of employees whose learning is switched off. */
   switched_off: string[];
 }

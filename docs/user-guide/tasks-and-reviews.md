@@ -153,7 +153,12 @@ used. You can:
   in the same project. Nobody gets it before you choose them, and each of them
   tries it on their own work.
 
-**For you to do** lists things only you can change, such as choosing another AI
+When the same work was finished three times (the same words in the title,
+numbers left out), AmericanAI drafts a skill from the latest run and shows it
+under **For you to do**. You read it and approve or reject it on the **Skills**
+page; nobody can use it before that.
+
+**For you to do** also lists things only you can change, such as choosing another AI
 model. AmericanAI never changes a model, a permission, a budget or an account
 because of a lesson. **What went wrong** lists the latest failed work with the
 likely reason, or says that the reason is not known.

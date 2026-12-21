@@ -77,4 +77,7 @@ export default {
   sharedFrom: "compartilhada por {name}",
   "step.shared": "Compartilhada por você",
   "done.share": "A lição foi compartilhada",
+  repeated: { one: "Sua equipe fez o mesmo trabalho {count} vez. Há um rascunho de habilidade para que todos façam do mesmo jeito. Leia primeiro e depois decida.", many: "Sua equipe fez o mesmo trabalho {count} de vezes. Há um rascunho de habilidade para que todos façam do mesmo jeito. Leia primeiro e depois decida.", other: "Sua equipe fez o mesmo trabalho {count} vezes. Há um rascunho de habilidade para que todos façam do mesmo jeito. Leia primeiro e depois decida." },
+  latest: "Última vez:",
+  openSkill: "Ver a habilidade",
 };

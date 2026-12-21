@@ -77,4 +77,7 @@ export default {
   sharedFrom: "lekcja przekazana od: {name}",
   "step.shared": "Przekazano dalej",
   "done.share": "Lekcja jest przekazana",
+  repeated: { one: "Zespół wykonał tę samą pracę {count} raz. Gotowy jest szkic umiejętności, dzięki której każdy zrobi to tak samo. Przeczytaj go i zdecyduj.", few: "Zespół wykonał tę samą pracę {count} razy. Gotowy jest szkic umiejętności, dzięki której każdy zrobi to tak samo. Przeczytaj go i zdecyduj.", many: "Zespół wykonał tę samą pracę {count} razy. Gotowy jest szkic umiejętności, dzięki której każdy zrobi to tak samo. Przeczytaj go i zdecyduj.", other: "Zespół wykonał tę samą pracę {count} raza. Gotowy jest szkic umiejętności, dzięki której każdy zrobi to tak samo. Przeczytaj go i zdecyduj." },
+  latest: "Ostatnio:",
+  openSkill: "Zobacz umiejętność",
 };
