@@ -17,7 +17,7 @@ import { t } from "@/lib/i18n";
 import { useCompanies, useOrgView } from "@/lib/queries";
 import { toast } from "@/lib/toast";
 import { ChangeAbilitiesDialog } from "./ChangeAbilitiesDialog";
-import { ANSWER_TONE, byAnswer, exportTexts, lineText } from "./rules";
+import { ANSWER_TONE, POLICIES, byAnswer, exportTexts, lineText, ruleChoices } from "./rules";
 
 const ICONS: Record<RuleGroup | "money", LucideIcon> = {
   files_read: FileText,
@@ -31,7 +31,6 @@ const ICONS: Record<RuleGroup | "money", LucideIcon> = {
   own_work: ListChecks,
   other: Wrench,
 };
-const POLICIES: readonly ApprovalPolicy[] = ["always_ask", "ask_for_high_risk", "allow_within_limits"];
 
 export function EmployeeRules({ companyId }: { companyId: string }) {
   const [params, setParams] = useSearchParams();
@@ -121,6 +120,7 @@ function Rules({ employeeId }: { employeeId: string }) {
     <>
       <Notices view={v} />
       {v.outside_agent ? <Disclosure title={t("unasked.outsideList", { name: v.name, agent: v.outside_agent.name })}>{list}</Disclosure> : list}
+      <OwnRule view={v} />
       <AskSetting view={v} />
       <Disclosure inline title={t("unasked.notesTitle")}>
         <ul className="rule-notes">
@@ -251,6 +251,32 @@ function Parts({ lines, lead }: { lines: readonly LineAnswer[]; lead: boolean })
   );
 }
 
+/** When this one employee asks: as the company, or stricter. */
+function OwnRule({ view }: { view: UnaskedView }) {
+  const client = useQueryClient();
+  const save = useMutation({
+    mutationFn: (rule: ApprovalPolicy | null) => unaskedApi.setRule(view.employee, rule),
+    onSuccess: () => toast("success", t("unasked.ruleSaved", { name: view.name })),
+    onError: (e) => toast("error", t("unasked.changeFailed"), failText(e)),
+    onSettled: () => Promise.all([GRANTS_KEY, queryKeys.org].map((queryKey) => client.invalidateQueries({ queryKey }))),
+  });
+  const title = t("unasked.ruleTitle", { name: view.name });
+  return (
+    <div className="rule-ask">
+      <h3>{title}</h3>
+      <ApplySelect className="select" label={title} value={view.own_policy ?? ""} busy={save.isPending} onApply={(value) => save.mutate(value === "" ? null : (value as ApprovalPolicy))}>
+        <option value="">{t("unasked.ruleCompany")}</option>
+        {ruleChoices(view.company_policy, view.own_policy).map((p) => (
+          <option key={p} value={p}>
+            {t(`companies.policy.${p}`)}
+          </option>
+        ))}
+      </ApplySelect>
+      <p className="faint">{t("unasked.ruleHint")}</p>
+    </div>
+  );
+}
+
 /** How often employees of the company ask. One setting for all of them. */
 function AskSetting({ view }: { view: UnaskedView }) {
   const client = useQueryClient();
@@ -270,7 +296,7 @@ function AskSetting({ view }: { view: UnaskedView }) {
   return (
     <div className="rule-ask">
       <h3>{t("unasked.askTitle")}</h3>
-      <ApplySelect className="select" label={t("unasked.askTitle")} value={view.policy} busy={save.isPending} disabled={!company} onApply={(value) => save.mutate(value as ApprovalPolicy)}>
+      <ApplySelect className="select" label={t("unasked.askTitle")} value={view.company_policy} busy={save.isPending} disabled={!company} onApply={(value) => save.mutate(value as ApprovalPolicy)}>
         {POLICIES.map((p) => (
           <option key={p} value={p}>
             {t(`companies.policy.${p}`)}

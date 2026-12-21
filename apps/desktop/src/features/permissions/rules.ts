@@ -1,4 +1,5 @@
 /** Presentation of what an employee may do without asking. No JSX; unit tested in `rules.test.ts`. */
+import type { ApprovalPolicy } from "@/lib/api";
 import { ANSWERS, GROUPS, REASONS, type Answer, type LineAnswer } from "@/lib/api-unasked";
 import { t, tr } from "@/lib/i18n";
 import type { WorkTone as Tone } from "@/lib/work";
@@ -26,6 +27,14 @@ export function byAnswer(lines: readonly LineAnswer[]): { answer: Answer; lines:
   return ANSWERS.map((answer) => ({ answer, lines: lines.filter((l) => l.answer === answer) })).filter((p) => p.lines.length > 0);
 }
 
+/** The approval settings, strictest first. */
+export const POLICIES: readonly ApprovalPolicy[] = ["always_ask", "ask_for_high_risk", "allow_within_limits"];
+
+/** The rules one employee can have beside "as the company": the stricter ones, and the one they have now. */
+export function ruleChoices(company: ApprovalPolicy, own: ApprovalPolicy | null): ApprovalPolicy[] {
+  return POLICIES.filter((p) => p === own || POLICIES.indexOf(p) < POLICIES.indexOf(company));
+}
+
 /** The words of the saved file (`ExportTexts`), in the app's language. */
 export function exportTexts(): Record<string, string> {
   const texts: Record<string, string> = {
@@ -50,6 +59,6 @@ export function exportTexts(): Record<string, string> {
   add("reason", REASONS);
   add("line", LINE_KEYS);
   add("standing", ["suspended", "left"]);
-  add("policy", ["always_ask", "ask_for_high_risk", "allow_within_limits"], "companies.policy");
+  add("policy", POLICIES, "companies.policy");
   return texts;
 }

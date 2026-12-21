@@ -451,6 +451,7 @@
     "allow-save-as-task",
     "allow-unasked-view",
     "allow-unasked-set",
+    "allow-unasked-set-rule",
     "allow-unasked-save",
     "allow-grants-list",
     "allow-grant-allow-for-run",

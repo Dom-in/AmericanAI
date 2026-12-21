@@ -666,6 +666,7 @@ pub fn run() {
             commands::save_as::save_as_task,
             commands::unasked::unasked_view,
             commands::unasked::unasked_set,
+            commands::unasked::unasked_set_rule,
             commands::unasked::unasked_save,
             commands::grants::grants_list,
             commands::grants::grant_allow_for_run,

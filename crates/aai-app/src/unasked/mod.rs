@@ -7,6 +7,8 @@
 //!   of the rules here, and `tests` compares both for every tool.
 //! * [`AppCore::unasked_set`] gives or takes an ability. Only a signed-in
 //!   person may; what is taken is gone at once, also for work under way.
+//! * [`AppCore::unasked_set_rule`] gives one employee a stricter rule for when
+//!   they ask than the company has. It can never be looser.
 //! * [`export`] writes the list as a file.
 //!
 //! The answers are for an ordinary task somebody follows in the app. What is
@@ -59,6 +61,8 @@ pub enum Reason {
     Routine,
     /// The company's approval setting asks.
     Policy,
+    /// The employee's own rule, stricter than the company's, asks.
+    OwnRule,
     /// It can wipe things: asked every time, whatever is set.
     Destructive,
     /// Asked every time; no standing permission can cover it.
@@ -126,7 +130,11 @@ pub struct UnaskedView {
     pub name: String,
     pub company: CompanyId,
     pub standing: Standing,
+    /// When this employee asks: the stricter of the next two.
     pub policy: ApprovalPolicy,
+    pub company_policy: ApprovalPolicy,
+    /// The employee's own rule, from the job or set by a person.
+    pub own_policy: Option<ApprovalPolicy>,
     /// Everything is stopped now; the answers are for when it is released.
     pub stopped: bool,
     /// Its tasks are done by this program, which does not ask the gatekeeper.
@@ -174,12 +182,14 @@ impl AppCore {
         Workspace::new(&root).map_err(CoreError::from)
     }
 
-    /// What `preview` says, in the screen's words.
+    /// What `preview` says, in the screen's words. `asks_by` is whose rule
+    /// asks when the approval policy does.
     fn explain(
         &self,
         preview: &Preview,
         effective: &[String],
         allowed: &[String],
+        asks_by: Reason,
     ) -> (Answer, Reason) {
         match &preview.answer {
             PreviewAnswer::Alone { .. } => (Answer::Alone, Reason::Routine),
@@ -189,7 +199,7 @@ impl AppCore {
                     AskReason::Destructive => Reason::Destructive,
                     AskReason::EveryTime => Reason::EveryTime,
                     AskReason::Tool => Reason::Tool,
-                    AskReason::Policy => Reason::Policy,
+                    AskReason::Policy => asks_by,
                     AskReason::Other => Reason::Other,
                 },
             ),
@@ -211,11 +221,12 @@ impl AppCore {
         line: &Line,
         effective: &[String],
         allowed: &[String],
+        asks_by: Reason,
     ) -> CoreResult<(Answer, Reason)> {
         let mut answers = Vec::with_capacity(line.calls.len());
         for (tool, args) in &line.calls {
             let preview = self.tools.preview(ctx, tool, args).await;
-            answers.push(self.explain(&preview, effective, allowed));
+            answers.push(self.explain(&preview, effective, allowed, asks_by));
         }
         merge(answers).ok_or_else(|| CoreError::Internal("a line without calls".into()))
     }
@@ -227,6 +238,13 @@ impl AppCore {
         let company = self.org.get_company(e.company_id).await?;
         let effective = self.org.effective_tools(employee).await?;
         let allowed = &company.policy.allowed_tools;
+        let company_policy = company.policy.approval_policy;
+        let policy = self.org.approval_policy_of(employee).await?;
+        let asks_by = if policy == company_policy {
+            Reason::Policy
+        } else {
+            Reason::OwnRule
+        };
         let ctx = self
             .run_rules
             .look_context(employee, company.id, self.example_workspace()?)
@@ -237,7 +255,9 @@ impl AppCore {
         let mut groups: Vec<GroupAnswer> = Vec::new();
         let mut for_everyone = Vec::new();
         for line in lines::lines(&descriptors) {
-            let (answer, reason) = self.line_answer(&ctx, &line, &effective, allowed).await?;
+            let (answer, reason) = self
+                .line_answer(&ctx, &line, &effective, allowed, asks_by)
+                .await?;
             let shown = LineAnswer {
                 app: line.tool.as_ref().and_then(|(_, permission)| {
                     apps.iter()
@@ -295,7 +315,9 @@ impl AppCore {
             } else {
                 Standing::Employed
             },
-            policy: company.policy.approval_policy,
+            policy,
+            company_policy,
+            own_policy: e.profile.approval_policy,
             stopped: self
                 .emergency_stop
                 .load(std::sync::atomic::Ordering::SeqCst),
@@ -339,6 +361,55 @@ impl AppCore {
                 employee,
                 action,
                 json!({ "change": "ability", "ability": ability, "granted": on }),
+                change,
+            )
+            .await;
+        // Also after an error: it only ever narrows to what is stored.
+        self.run_rules.take_back(employee).await?;
+        changed
+    }
+
+    /// Set when `employee` asks a person, or leave it to the company (`None`).
+    /// A signed-in person only; authorised and audited. A rule looser than the
+    /// company's is refused. A stricter one also counts for work under way.
+    pub async fn unasked_set_rule(
+        &self,
+        actor: &Actor,
+        employee: EmployeeId,
+        rule: Option<ApprovalPolicy>,
+    ) -> CoreResult<()> {
+        if actor.human().is_none() {
+            return Err(CoreError::PermissionDenied(
+                "only a signed-in person can change when an employee asks".into(),
+            ));
+        }
+        let before = self.org.approval_policy_of(employee).await?;
+        let company = self.org.get_employee(employee).await?.company_id;
+        let company = self.org.get_company(company).await?.policy.approval_policy;
+        if rule.is_some_and(|r| r.stricter(company) != r) {
+            return Err(CoreError::Conflict(
+                "an employee's rule can only be stricter than the company's".into(),
+            ));
+        }
+        let after = rule.unwrap_or(company);
+        // Asking less often gives the employee more to do alone.
+        let action = if before.stricter(after) == after {
+            Action::EmployeeUpdate
+        } else {
+            Action::EmployeeGrantPermissions
+        };
+        let change = async {
+            let mut profile = self.org.get_employee(employee).await?.profile;
+            profile.approval_policy = rule;
+            self.org.update_profile(employee, profile).await?;
+            Ok(())
+        };
+        let changed = self
+            .employee_change(
+                actor,
+                employee,
+                action,
+                json!({ "change": "approval_rule", "before": before, "after": after, "own": rule }),
                 change,
             )
             .await;

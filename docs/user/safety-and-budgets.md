@@ -60,6 +60,9 @@ alone, what they ask you about and what they may never do, with the reason.
 - **Change** gives an ability or takes it back. Taking back counts at once,
   also for work under way. Giving counts from the next piece of work.
 - **When employees ask you** sets, for the whole company, how much is asked.
+- **When (name) asks you** gives one employee a stricter rule than the
+  company. It can never be looser. Some jobs, such as DevOps Engineer, come
+  with such a rule.
 - Below the list are the actions you allowed one by one, with their end time
   and a button to take each back.
 - **Save as a file** writes the list for all employees of the company.

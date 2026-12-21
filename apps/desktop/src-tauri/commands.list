@@ -452,6 +452,7 @@ save_as_task
 # what each employee may do without asking
 unasked_view
 unasked_set
+unasked_set_rule
 unasked_save
 # grants
 grants_list

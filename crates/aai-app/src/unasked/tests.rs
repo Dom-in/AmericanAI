@@ -166,6 +166,20 @@ async fn the_page_says_what_is_enforced_for_every_tool_and_setup() {
             let who = w.hire(setup, tools).await;
             compared += w.compare(who, &format!("{policy:?}, {setup}")).await;
         }
+        // Employees with a rule of their own, some looser than the company's.
+        for own in [
+            ApprovalPolicy::AlwaysAsk,
+            ApprovalPolicy::AskForHighRisk,
+            ApprovalPolicy::AllowWithinLimits,
+        ] {
+            let who = w.hire(&format!("Own {own:?}"), &FULL).await;
+            let mut profile = w.core.org.get_employee(who).await.unwrap().profile;
+            profile.approval_policy = Some(own);
+            w.core.org.update_profile(who, profile).await.unwrap();
+            let view = w.core.unasked_view(who).await.unwrap();
+            assert_eq!(view.policy, policy.stricter(own));
+            compared += w.compare(who, &format!("{policy:?}, own {own:?}")).await;
+        }
         let away = w.hire("Away", &FULL).await;
         w.core
             .org
@@ -174,7 +188,7 @@ async fn the_page_says_what_is_enforced_for_every_tool_and_setup() {
             .unwrap();
         compared += w.compare(away, &format!("{policy:?}, suspended")).await;
     }
-    assert!(compared > 18 * 60, "only {compared} calls were compared");
+    assert!(compared > 27 * 60, "only {compared} calls were compared");
 }
 
 #[tokio::test]
@@ -313,6 +327,75 @@ async fn taking_back_is_at_once_also_for_work_under_way() {
 }
 
 #[tokio::test]
+async fn an_employees_own_rule_is_stricter_never_looser_and_counts_at_once() {
+    use ApprovalPolicy::{AllowWithinLimits, AlwaysAsk, AskForHighRisk};
+    let w = world(AskForHighRisk).await;
+    let ada = w.hire("Ada", &FULL).await;
+    let ben = w.hire("Ben", &FULL).await;
+    let args = json!({"path": "notes.txt", "content": "Hello"});
+    let run = w.run(ada, "").await;
+    w.core.run_rules.prepare(&run).await.unwrap();
+    let out = w.core.run_rules.execute(&run, "fs.write", &args).await;
+    assert!(!out.is_error, "{}", out.content);
+
+    // Not by an employee, and not looser than the company, also by the owner.
+    for actor in [Actor::Employee(ada), Actor::Employee(ben), Actor::System] {
+        for rule in [Some(AlwaysAsk), None] {
+            assert!(w.core.unasked_set_rule(&actor, ada, rule).await.is_err());
+        }
+    }
+    let looser = w
+        .core
+        .unasked_set_rule(&w.owner, ada, Some(AllowWithinLimits))
+        .await;
+    assert!(matches!(looser, Err(CoreError::Conflict(_))), "{looser:?}");
+    let own = w.core.org.get_employee(ada).await.unwrap().profile;
+    assert_eq!(own.approval_policy, None);
+
+    w.core
+        .unasked_set_rule(&w.owner, ada, Some(AlwaysAsk))
+        .await
+        .unwrap();
+    w.core.run_rules.execute(&run, "fs.write", &args).await;
+    let log = w.core.tools.audit().for_run(run.id).await.unwrap();
+    let mut decisions: Vec<_> = log.iter().map(|r| r.decision).collect();
+    decisions.sort_by_key(|d| *d != AuditDecision::Allowed);
+    assert_eq!(
+        decisions,
+        [AuditDecision::Allowed, AuditDecision::ApprovalRequired],
+        "work under way asks from now on"
+    );
+    let view = w.core.unasked_view(ada).await.unwrap();
+    assert_eq!(
+        (view.policy, view.company_policy, view.own_policy),
+        (AlwaysAsk, AskForHighRisk, Some(AlwaysAsk))
+    );
+    assert_eq!(
+        answer_of(&view, "write_files"),
+        (Answer::Asks, Reason::OwnRule)
+    );
+    let colleague = w.core.unasked_view(ben).await.unwrap();
+    assert_eq!(answer_of(&colleague, "write_files").0, Answer::Alone);
+
+    // Back to the company's rule; the ability switches leave the rule alone.
+    w.core
+        .unasked_set(&w.owner, ada, Ability::UseGit, false)
+        .await
+        .unwrap();
+    assert_eq!(w.core.unasked_view(ada).await.unwrap().policy, AlwaysAsk);
+    w.core.unasked_set_rule(&w.owner, ada, None).await.unwrap();
+    let view = w.core.unasked_view(ada).await.unwrap();
+    assert_eq!((view.policy, view.own_policy), (AskForHighRisk, None));
+    let recorded: i64 = aai_storage::sqlx::query_scalar(
+        "SELECT COUNT(*) FROM security_audit WHERE details LIKE '%approval_rule%'",
+    )
+    .fetch_one(w.core.db.pool())
+    .await
+    .unwrap();
+    assert_eq!(recorded, 2);
+}
+
+#[tokio::test]
 async fn only_a_person_changes_abilities_and_each_change_is_recorded() {
     let w = world(ApprovalPolicy::AskForHighRisk).await;
     let ada = w.hire("Ada", &["fs.read"]).await;
@@ -431,6 +514,7 @@ fn texts() -> ExportTexts {
         &[
             "routine",
             "policy",
+            "own_rule",
             "destructive",
             "every_time",
             "tool",
