@@ -446,6 +446,9 @@ spend_check_in_answer
 # task cost
 task_cost_preview
 task_spend_meter
+# save as
+save_as_conversation
+save_as_task
 # grants
 grants_list
 grant_allow_for_run

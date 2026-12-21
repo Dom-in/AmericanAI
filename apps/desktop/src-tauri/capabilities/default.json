@@ -447,6 +447,8 @@
     "allow-spend-check-in-answer",
     "allow-task-cost-preview",
     "allow-task-spend-meter",
+    "allow-save-as-conversation",
+    "allow-save-as-task",
     "allow-grants-list",
     "allow-grant-allow-for-run",
     "allow-grant-create-standing",
