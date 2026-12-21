@@ -1,0 +1,129 @@
+/* Voice: the microphone button, the line while it listens, the download. Tokens only (pnpm lint:tokens). */
+
+.voice-mic {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: var(--r-full);
+  background: transparent;
+  color: var(--text-muted);
+  touch-action: none;
+  transition: background-color var(--d-fast) var(--ease-out);
+}
+.voice-mic:focus-visible {
+  border-radius: var(--r-full);
+}
+.voice-mic:disabled {
+  opacity: 0.4;
+}
+.voice-mic.is-on {
+  background: var(--danger-solid);
+  color: var(--on-danger);
+}
+@media (hover: hover) and (pointer: fine) {
+  .voice-mic:hover:not(:disabled, .is-on) {
+    background: var(--bg-hover);
+    color: var(--text);
+  }
+}
+
+.voice-line {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-height: var(--h-lg);
+  margin-bottom: var(--s2);
+  padding: var(--s1) var(--s1h) var(--s1) var(--s4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-bubble);
+  background: var(--bg-raised);
+  font-size: var(--t-13);
+}
+.chat-composer > .voice-line {
+  margin-bottom: 0;
+}
+.voice-line p {
+  flex: 1;
+  margin: 0;
+}
+.voice-line.is-on {
+  border-color: var(--danger);
+}
+.voice-line.is-problem {
+  background: var(--warn-soft);
+}
+.voice-line-hint {
+  flex: 1;
+  color: var(--text-muted);
+  text-align: right;
+}
+.voice-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: var(--r-full);
+  background: var(--danger);
+  animation: voice-on calc(var(--d-stream) * 5) ease-in-out infinite;
+}
+@keyframes voice-on {
+  50% {
+    opacity: 0.35;
+  }
+}
+.voice-meter {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 2px;
+  height: 20px;
+}
+.voice-meter > i {
+  width: 2px;
+  border-radius: var(--r-full);
+  background: var(--text-muted);
+}
+
+.voice-setup,
+.voice-panel {
+  display: grid;
+  gap: var(--s3);
+}
+.voice-setup p,
+.voice-panel p {
+  margin: 0;
+}
+.voice-progress {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s3);
+  font-size: var(--t-13);
+}
+.voice-progress > progress {
+  flex: 1;
+  min-width: 120px;
+  height: 6px;
+  accent-color: var(--accent);
+}
+.voice-sources {
+  font-size: var(--t-13);
+}
+.voice-sources > summary {
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.voice-sources ul {
+  display: grid;
+  gap: var(--s2);
+  margin: var(--s2) 0;
+  padding: 0;
+  list-style: none;
+}
+.voice-source-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3);
+}

@@ -185,6 +185,7 @@ export default {
   "placeShortcut.newTask.description": "Nova tarefa",
   "placeShortcut.peopleMove.description": "Percorrer a lista de pessoas",
   "placeShortcut.closeTab.description": "Fechar a aba de chat selecionada",
+  "placeShortcut.talk.description": "Segure e fale; solte para enviar (também em Conversas)",
   "placeShortcut.stopReply.description": "Parar a resposta que está sendo escrita",
   "placeShortcut.zoom.description": "Aproximar ou afastar (as setas movem o mapa)",
   "placeShortcut.stepMove.description": "Mover o modelo selecionado para cima ou para baixo",

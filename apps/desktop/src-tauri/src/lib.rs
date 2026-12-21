@@ -92,6 +92,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     events::forward_notifications(app.handle().clone(), &core.notifications);
     events::forward_assistant(app.handle().clone(), &core.assistant);
     events::forward_team_chat(app.handle().clone(), &core);
+    events::forward_voice(app.handle().clone(), &core.voice);
 
     tauri::async_runtime::block_on(async {
         if cfg!(debug_assertions)
@@ -199,6 +200,10 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 }
 
 pub fn run() {
+    // Started by the app itself to run the speech models: no window, no data.
+    if aai_app::voice::run_if_asked() {
+        return;
+    }
     let context = tauri::generate_context!();
     // Before any window or database is opened: with a copy of the app already
     // running (perhaps behind its tray icon), show that one and end.
@@ -641,6 +646,17 @@ pub fn run() {
             commands::prereqs::prereqs_dismiss,
             commands::prereqs::prereqs_list_assignees,
             commands::prereqs::prereqs_open_download_page,
+            commands::voice::voice_status,
+            commands::voice::voice_settings_get,
+            commands::voice::voice_settings_set,
+            commands::voice::voice_install,
+            commands::voice::voice_install_cancel,
+            commands::voice::voice_remove,
+            commands::voice::voice_open_page,
+            commands::voice::voice_listen_start,
+            commands::voice::voice_listen_finish,
+            commands::voice::voice_listen_cancel,
+            commands::voice::voice_open_microphone_settings,
             commands::helper_apps::helper_apps_list,
             commands::helper_apps::helper_apps_check,
             commands::helper_apps::helper_app_job,

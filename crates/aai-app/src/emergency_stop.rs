@@ -128,6 +128,8 @@ impl AppCore {
         // External agent CLIs and their visible windows are killed too.
         self.ext_agents.stop_all();
         self.helper_apps.stop_all();
+        // The microphone, what is being written down, and speech downloads.
+        self.voice.stop_all();
         // Approved repository actions that are running (see `repo_actions`).
         self.repo_action_runs.stop_all();
         let halted = self.turns.cancel_all(CancelReason::EmergencyStop);

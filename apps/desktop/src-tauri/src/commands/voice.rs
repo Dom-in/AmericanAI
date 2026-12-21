@@ -1,0 +1,115 @@
+//! Talking to the app (aai-voice via `aai_app::voice`). The microphone is
+//! opened by the app itself, so the webview needs no microphone permission,
+//! and only between `voice_listen_start` and its end. The words come back to
+//! the screen as text; the screen sends them with the ordinary chat commands.
+
+use crate::error::ApiResult;
+use crate::state::AppState;
+use aai_app::voice::{
+    ListenId, Listened, PackId, VoicePage, VoiceProblem, VoiceSettings, VoiceStatus,
+};
+use aai_security::Action;
+use serde::Serialize;
+use tauri::State;
+
+/// An expected refusal ("no microphone was found") is an answer, not a failure.
+#[derive(Serialize)]
+#[serde(tag = "outcome", rename_all = "snake_case")]
+pub enum VoiceAnswer<T> {
+    Done { value: T },
+    Refused { problem: VoiceProblem },
+}
+
+impl<T> From<Result<T, VoiceProblem>> for VoiceAnswer<T> {
+    fn from(result: Result<T, VoiceProblem>) -> Self {
+        match result {
+            Ok(value) => Self::Done { value },
+            Err(problem) => Self::Refused { problem },
+        }
+    }
+}
+
+#[tauri::command]
+pub async fn voice_status(state: State<'_, AppState>) -> ApiResult<VoiceStatus> {
+    Ok(state.signed_in().await?.voice.status())
+}
+
+#[tauri::command]
+pub async fn voice_settings_get(state: State<'_, AppState>) -> ApiResult<VoiceSettings> {
+    Ok(state.signed_in().await?.voice_settings().await?)
+}
+
+#[tauri::command]
+pub async fn voice_settings_set(
+    state: State<'_, AppState>,
+    settings: VoiceSettings,
+) -> ApiResult<VoiceSettings> {
+    let core = state.app_action(Action::SettingsChange).await?;
+    Ok(core.set_voice_settings(settings).await?)
+}
+
+/// Download a pack, after the owner saw its size, sources and licences.
+#[tauri::command]
+pub async fn voice_install(state: State<'_, AppState>, pack: PackId) -> ApiResult<()> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.voice_install(&actor, pack).await?)
+}
+
+#[tauri::command]
+pub async fn voice_install_cancel(state: State<'_, AppState>) -> ApiResult<()> {
+    state.signed_in().await?.voice.cancel_install();
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn voice_remove(state: State<'_, AppState>, pack: PackId) -> ApiResult<()> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.voice_remove(&actor, pack).await?)
+}
+
+/// Opens a fixed page about a pack's source; the webview sends no address.
+#[tauri::command]
+pub async fn voice_open_page(
+    state: State<'_, AppState>,
+    pack: PackId,
+    source: usize,
+    page: VoicePage,
+) -> ApiResult<()> {
+    Ok(state
+        .signed_in()
+        .await?
+        .voice_open_page(pack, source, page)?)
+}
+
+#[tauri::command]
+pub async fn voice_listen_start(state: State<'_, AppState>) -> ApiResult<VoiceAnswer<ListenId>> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.voice_listen(&actor).await?.into())
+}
+
+/// The owner let go: the microphone closes and the words come back.
+#[tauri::command]
+pub async fn voice_listen_finish(
+    state: State<'_, AppState>,
+    id: ListenId,
+) -> ApiResult<VoiceAnswer<Listened>> {
+    Ok(state.signed_in().await?.voice.finish(id).await.into())
+}
+
+/// Close the microphone and forget the sound. Without an id: whatever is
+/// open, for a screen that was reloaded.
+#[tauri::command]
+pub async fn voice_listen_cancel(
+    state: State<'_, AppState>,
+    id: Option<ListenId>,
+) -> ApiResult<()> {
+    state.signed_in().await?.voice.cancel(id);
+    Ok(())
+}
+
+/// Windows Settings, at the microphone switches.
+#[tauri::command]
+pub async fn voice_open_microphone_settings(state: State<'_, AppState>) -> ApiResult<()> {
+    state.signed_in().await?;
+    Ok(aai_app::voice::open_microphone_settings()?)
+}

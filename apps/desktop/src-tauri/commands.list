@@ -423,6 +423,17 @@ prereqs_cancel_install
 prereqs_dismiss
 prereqs_list_assignees
 prereqs_open_download_page
+voice_status
+voice_settings_get
+voice_settings_set
+voice_install
+voice_install_cancel
+voice_remove
+voice_open_page
+voice_listen_start
+voice_listen_finish
+voice_listen_cancel
+voice_open_microphone_settings
 helper_apps_list
 helper_apps_check
 helper_app_job

@@ -185,6 +185,7 @@ export default {
   "placeShortcut.newTask.description": "Neue Aufgabe",
   "placeShortcut.peopleMove.description": "Durch die Personenliste gehen",
   "placeShortcut.closeTab.description": "Ausgewählten Chat-Tab schließen",
+  "placeShortcut.talk.description": "Halten und sprechen, zum Senden loslassen (auch unter Gespräche)",
   "placeShortcut.stopReply.description": "Die Antwort anhalten, die gerade geschrieben wird",
   "placeShortcut.zoom.description": "Vergrößern oder verkleinern (Pfeiltasten verschieben die Karte)",
   "placeShortcut.stepMove.description": "Ausgewähltes Modell nach oben oder unten verschieben",

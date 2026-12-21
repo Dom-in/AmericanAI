@@ -31,7 +31,7 @@ CLASSES: dict[str, set[str]] = {
         # new (December 2026)
         "aai-budget", "aai-undo", "aai-digest", "aai-models", "aai-staffing",
         "aai-jobs", "aai-notify", "aai-ownerlink", "aai-presence",
-        "aai-context",
+        "aai-context", "aai-voice",
     },
     "tool": {
         "aai-runtime", "aai-skills",

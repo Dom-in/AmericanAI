@@ -185,6 +185,7 @@ export default {
   "placeShortcut.newTask.description": "Nouvelle tâche",
   "placeShortcut.peopleMove.description": "Parcourir la liste des personnes",
   "placeShortcut.closeTab.description": "Fermer l'onglet de chat sélectionné",
+  "placeShortcut.talk.description": "Maintenez et parlez, relâchez pour envoyer (aussi dans Conversations)",
   "placeShortcut.stopReply.description": "Arrêter la réponse en cours d'écriture",
   "placeShortcut.zoom.description": "Zoomer ou dézoomer (les flèches déplacent la carte)",
   "placeShortcut.stepMove.description": "Monter ou descendre le modèle sélectionné",

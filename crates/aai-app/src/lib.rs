@@ -98,6 +98,7 @@ pub mod task_cost;
 pub mod thinking;
 pub mod undo_hooks;
 pub mod update_posts;
+pub mod voice;
 // v0.1.1 (FG-10): overlap detection for parallel tasks.
 pub mod overlap;
 mod overlap_git;
@@ -291,6 +292,8 @@ pub struct AppCore {
     pub project_setup: project_setup::ProjectSetup,
     /// Claude Code, Codex CLI and Git, installed on the owner's click (aai-projectkit).
     pub helper_apps: helper_apps::HelperService,
+    /// The microphone, and speech to text on this computer (aai-voice).
+    pub voice: aai_voice::VoiceService,
     /// External agent CLIs: specs, approvals, the runner and sign-in windows (aai-extagent).
     pub ext_agents: ext_agents::ExtAgents,
     /// Approved repository actions that are running now (see `repo_actions`).
@@ -426,11 +429,14 @@ impl AppCore {
             .unwrap_or_else(std::env::temp_dir);
         // Beside the workspaces in a real data folder. An in-memory instance's
         // parent is a shared temp folder, so there it stays inside its own.
-        let attachments_dir =
+        let (attachments_dir, voice_dir) =
             if workspaces.file_name() == Some(std::ffi::OsStr::new(backups::WORKSPACES_DIR_NAME)) {
-                data_dir.join(attachments::ATTACHMENTS_DIR_NAME)
+                (
+                    data_dir.join(attachments::ATTACHMENTS_DIR_NAME),
+                    data_dir.join("voice"),
+                )
             } else {
-                workspaces.join(".attachments")
+                (workspaces.join(".attachments"), workspaces.join(".voice"))
             };
         let attachments = attachments::AttachmentStore::new(db.pool().clone(), attachments_dir);
         let undo = aai_undo::Undo::new(
@@ -888,6 +894,7 @@ impl AppCore {
             bundle,
             project_setup,
             helper_apps: helper_apps::HelperService::new(Arc::new(helper_apps::ThisComputer)),
+            voice: aai_voice::VoiceService::new(voice_dir),
             ext_agents,
             repo_action_runs: repo_actions::LiveRuns::default(),
             repos,

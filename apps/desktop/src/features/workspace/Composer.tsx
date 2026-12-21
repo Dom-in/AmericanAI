@@ -4,6 +4,8 @@ import { useEffect, useLayoutEffect, useRef, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui";
 import { AttachButton, AttachmentTray } from "@/features/attachments/AttachmentTray";
 import type { Attachments } from "@/features/attachments/useAttachments";
+import { TalkButton, TalkLine } from "@/features/voice/TalkButton";
+import type { TalkHandle } from "@/features/voice/useTalk";
 import { getSendKey, isSendKeyEvent } from "@/app/appearance";
 import { useT } from "@/lib/i18n";
 
@@ -20,9 +22,11 @@ interface ComposerProps {
   blocked: string | null;
   modelLabel: string | null;
   attachments: Attachments;
+  /** Speaking instead of typing. */
+  speech: TalkHandle;
 }
 
-export function Composer({ draft, onDraft, onSend, onStop, generating, stopping, blocked, modelLabel, attachments }: ComposerProps) {
+export function Composer({ draft, onDraft, onSend, onStop, generating, stopping, blocked, modelLabel, attachments, speech }: ComposerProps) {
   const t = useT();
   const ref = useRef<HTMLTextAreaElement>(null);
 
@@ -47,6 +51,7 @@ export function Composer({ draft, onDraft, onSend, onStop, generating, stopping,
   return (
     <div className="composer" {...attachments.dropProps}>
       <AttachmentTray attachments={attachments} />
+      <TalkLine {...speech} />
       <div className="composer-box">
         <AttachButton attachments={attachments} disabled={blocked !== null} />
         <textarea
@@ -61,6 +66,7 @@ export function Composer({ draft, onDraft, onSend, onStop, generating, stopping,
           aria-label={t("workspace.message")}
           disabled={blocked !== null && !generating}
         />
+        <TalkButton {...speech} disabled={blocked !== null} />
         {generating ? (
           <Button className="composer-go is-stop" icon={Square} onClick={onStop} busy={stopping} title={t("workspace.stopTitle")}>
             <span className="sr-only">{t("workspace.stop")}</span>

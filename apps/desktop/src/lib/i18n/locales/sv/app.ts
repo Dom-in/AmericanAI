@@ -185,6 +185,7 @@ export default {
   "placeShortcut.newTask.description": "Ny uppgift",
   "placeShortcut.peopleMove.description": "Gå igenom personlistan",
   "placeShortcut.closeTab.description": "Stäng den valda chattfliken",
+  "placeShortcut.talk.description": "Håll ner och tala, släpp för att skicka (även i Konversationer)",
   "placeShortcut.stopReply.description": "Stoppa svaret som skrivs",
   "placeShortcut.zoom.description": "Zooma in eller ut (piltangenterna flyttar kartan)",
   "placeShortcut.stepMove.description": "Flytta den valda modellen upp eller ner",
