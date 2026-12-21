@@ -50,12 +50,15 @@ function ActionsBody({ view, repositoryName }: { view: RepoActionsView; reposito
   const folderId = useId();
   const [editing, setEditing] = useState<Editing | null>(null);
   const [removing, setRemoving] = useState<RepoActionView | null>(null);
+  const [confirming, setConfirming] = useState<RepoActionView | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [chosen, setChosen] = useState("");
   const [openRun, setOpenRun] = useState<string | null>(null);
 
   // A task whose folder is gone falls back to the repository's own.
-  const taskId = view.work_folders.some((f) => f.task_id === chosen) ? chosen : null;
+  const folder = view.work_folders.find((f) => f.task_id === chosen) ?? null;
+  const taskId = folder?.task_id ?? null;
+  const changedFiles = folder?.changed_project_files ?? [];
   const refresh = () => client.invalidateQueries({ queryKey: actionsKey(view.repository_id) });
 
   const act = async (id: string, failed: string, work: () => Promise<unknown>) => {
@@ -69,10 +72,13 @@ function ActionsBody({ view, repositoryName }: { view: RepoActionsView; reposito
       void refresh();
     }
   };
-  const start = (a: RepoActionView) =>
+  const start = (a: RepoActionView, confirmed: readonly string[]) =>
     act(a.id, t("repoActions.notStarted", { name: a.name }), async () => {
-      setOpenRun((await repoActionsApi.run(a.id, a.sha256, taskId)).id);
+      setOpenRun((await repoActionsApi.run(a.id, a.sha256, taskId, confirmed)).id);
+      setConfirming(null);
     });
+  // Files the employee may have changed are shown before anything runs in their folder.
+  const press = (a: RepoActionView) => (changedFiles.length > 0 ? setConfirming(a) : void start(a, []));
   const stop = (r: RepoActionRun) => act(r.action_id ?? r.id, t("repoActions.notStopped", { name: r.name }), () => repoActionsApi.stop(r.id));
   const remove = (a: RepoActionView) =>
     act(a.id, t("repoActions.notRemoved", { name: a.name }), async () => {
@@ -149,7 +155,7 @@ function ActionsBody({ view, repositoryName }: { view: RepoActionsView; reposito
                         {t("repoActions.lookAgain")}
                       </Button>
                     ) : (
-                      <Button size="sm" icon={Play} busy={busy === a.id} onClick={() => void start(a)}>
+                      <Button size="sm" icon={Play} busy={busy === a.id} onClick={() => press(a)}>
                         {t("repoActions.run")}
                       </Button>
                     )}
@@ -212,6 +218,18 @@ function ActionsBody({ view, repositoryName }: { view: RepoActionsView; reposito
             void refresh();
           }}
         />
+      )}
+      {confirming && folder && (
+        <ConfirmDialog open title={t("repoActions.confirmTitle", { name: confirming.name })} confirmLabel={t("repoActions.confirmRun")} busy={busy === confirming.id} onClose={() => setConfirming(null)} onConfirm={() => void start(confirming, changedFiles)}>
+          <p>{t("repoActions.confirmBody", { task: folder.task_title })}</p>
+          <ul className="ra-files">
+            {changedFiles.map((f) => (
+              <li key={f} className="mono">
+                {f}
+              </li>
+            ))}
+          </ul>
+        </ConfirmDialog>
       )}
       {removing && (
         <ConfirmDialog open danger title={t("repoActions.removeTitle", { name: removing.name })} confirmLabel={t("repoActions.removeConfirm")} busy={busy === removing.id} onClose={() => setRemoving(null)} onConfirm={() => void remove(removing)}>

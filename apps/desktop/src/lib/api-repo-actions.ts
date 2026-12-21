@@ -79,6 +79,8 @@ export interface RepoWorkFolder {
   task_title: string;
   branch: string;
   criteria: string[];
+  /** Files that decide what runs and differ from the repository's own folder; confirmed before a run here. */
+  changed_project_files: string[];
 }
 
 /** `RepoActionsView`. */
@@ -97,7 +99,7 @@ export const repoActionsApi = {
   check: (repositoryId: string, draft: RepoActionDraft) => call<RepoActionCheck>("repo_action_check", { repositoryId, draft }),
   approve: (repositoryId: string, draft: RepoActionDraft, sha256: string, replaces: string | null) => call<RepoAction>("repo_action_approve", { repositoryId, draft, sha256, replaces }),
   remove: (actionId: string) => call<void>("repo_action_remove", { actionId }),
-  run: (actionId: string, sha256: string, taskId: TaskId | null) => call<RepoActionRun>("repo_action_run", { actionId, sha256, taskId }),
+  run: (actionId: string, sha256: string, taskId: TaskId | null, confirmedFiles: readonly string[]) => call<RepoActionRun>("repo_action_run", { actionId, sha256, taskId, confirmedFiles }),
   getRun: (runId: string) => call<RepoActionRun>("repo_action_run_get", { runId }),
   stop: (runId: string) => call<void>("repo_action_run_stop", { runId }),
   useAsProof: (runId: string, criterion: number) => call<RepoActionRun>("repo_action_use_as_proof", { runId, criterion }),

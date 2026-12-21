@@ -100,6 +100,7 @@ export function ActionDialog({ repositoryId, draft: initial, replaces, hasSetup,
             <>
               {check.unusual && <p className="ra-warn">{t("repoActions.unusual")}</p>}
               <p className="ra-note">{t("repoActions.power")}</p>
+              <p className="ra-note">{t("repoActions.taskFiles")}</p>
             </>
           )}
           {error && (

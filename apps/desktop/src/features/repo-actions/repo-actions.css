@@ -133,3 +133,11 @@
   justify-content: flex-end;
   gap: var(--s2);
 }
+.ra-files {
+  margin: var(--s2) 0 0;
+  padding: var(--s2) var(--s3);
+  list-style: none;
+  border-radius: var(--r-sm);
+  background: var(--bg-sunken);
+  font-size: var(--t-12);
+}
