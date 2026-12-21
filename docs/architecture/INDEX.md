@@ -88,7 +88,7 @@ of the sixteen tests in `tests/switching.rs`
 
 | Document | Subject | Status of the subject |
 |----------|---------|-----------------------|
-| [OVERVIEW.md](../bridge/OVERVIEW.md) | `aai-bridge`: pairing, authentication, grants, leases | In progress; no listener in the application |
+| [OVERVIEW.md](../bridge/OVERVIEW.md) | `aai-bridge`: pairing, authentication, grants, leases | Built: using the AI models of another PC; two physical PCs not tested |
 
 ## Development
 

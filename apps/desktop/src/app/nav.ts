@@ -176,8 +176,8 @@ export const NAV_AREAS: readonly NavArea[] = [
     description: "Coding apps from other companies (Claude Code, Gemini CLI, Copilot CLI): whether they are installed and signed in, and your approval to start them.", keywords: "claude code gemini cli copilot subscription sign in external agent cli" },
   { id: "mcp", path: "/mcp", label: "Outside tools (MCP)", icon: Plug, hub: "resources", status: "live", phase: 5,
     description: "Third-party tool servers: add, approve each step, and decide whether AI employees may use them.", keywords: "mcp model context protocol tools servers plugins" },
-  { id: "bridge", path: "/bridge", label: "Bridge Network", icon: Waypoints, hub: "later", status: "planned", phase: 6,
-    description: "Link your own devices so a company can use models and tools running on another machine you control.", keywords: "devices remote" },
+  { id: "bridge", path: "/bridge", label: "Bridge Network", icon: Waypoints, hub: "resources", status: "live", phase: 6,
+    description: "Link another PC of yours so your companies can use the AI models running on it.", keywords: "devices remote pair another computer pc share local models lan home network" },
 
   { id: "repositories", path: "/repositories", label: "Repositories", icon: GitBranch, hub: "work", status: "live", phase: 4,
     description: "Connect source repositories so employees can read code, work on branches and propose changes for review.", keywords: "git source code" },

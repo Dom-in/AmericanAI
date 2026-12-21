@@ -63,7 +63,7 @@ export default {
   "area.mcp.label": "Outside tools (MCP)",
   "area.mcp.description": "Third-party tool servers: add, approve each step, and decide whether AI employees may use them.",
   "area.bridge.label": "Bridge Network",
-  "area.bridge.description": "Link your own devices so a company can use models and tools running on another machine you control.",
+  "area.bridge.description": "Link another PC of yours so your companies can use the AI models running on it.",
   "area.repositories.label": "Repositories",
   "area.repositories.description": "Connect source repositories so employees can read code, work on branches and propose changes for review.",
   "area.development.label": "Development",

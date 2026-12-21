@@ -18,6 +18,7 @@ pub mod attachments;
 pub mod audit;
 pub mod automations;
 pub mod backups;
+pub mod bridge;
 pub mod chat;
 pub mod checkup;
 pub mod cli_chat;
@@ -298,6 +299,8 @@ pub struct AppCore {
     repo_action_runs: repo_actions::LiveRuns,
     /// Repository sync, CI watch and their approval queue (see `repos`).
     pub repos: repos::RepoServices,
+    /// Links to the owner's other computers (see `bridge`). Off by default.
+    bridge: Arc<bridge::Bridge>,
 }
 
 /// The operating system's credential store, under this application's name.
@@ -892,6 +895,7 @@ impl AppCore {
             ext_agents,
             repo_action_runs: repo_actions::LiveRuns::default(),
             repos,
+            bridge: Arc::default(),
         };
         automation_starter.bind(core.clone());
         ext_work.bind(core.clone());
@@ -899,6 +903,7 @@ impl AppCore {
         core.spawn_mcp_gate_refresh();
         core.spawn_message_events();
         core.spawn_review_throttle_follower();
+        core.follow_bridge_resume();
         // Security-relevant events go to the tamper-evident audit trail.
         core.security.spawn_event_recorder();
         // Delegated work is followed for the life of the process; reports

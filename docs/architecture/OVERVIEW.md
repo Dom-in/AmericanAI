@@ -47,7 +47,7 @@ Checked against `git ls-files` and the working tree on 2026-12-17.
 | `apps/desktop` | Tauri 2 + React shell over `AppCore` | Built (committed in `738a415`); the only part a user can run | [../user-guide/getting-started.md](../user-guide/getting-started.md) |
 | `aai-tools` | Tool registry, gatekeeper, approvals, audit, workspace sandbox, built-in tools | Built and tested; reachable from agent runs through `aai-workforce`; not wired into the application | [../agents/TOOLS.md](../agents/TOOLS.md) |
 | `aai-git` | git CLI wrapper, worktrees, repository policy, GitHub provider, PR modes, issue watcher | Built and tested against local git and a loopback GitHub stand-in; not wired | [../integrations/GITHUB.md](../integrations/GITHUB.md) |
-| `aai-bridge` | Device identity, pairing, grants, leases, Noise transport, protocol | In progress | [../bridge/OVERVIEW.md](../bridge/OVERVIEW.md) |
+| `aai-bridge` | Device identity, pairing, grants, leases, Noise transport, protocol | Built; the application uses pairing and inference | [../bridge/OVERVIEW.md](../bridge/OVERVIEW.md) |
 | `aai-mcp` | Model Context Protocol client | In progress | [../integrations/MCP.md](../integrations/MCP.md) |
 | `aai-skills` | Skill packages: parse, scan, review, approve, assign | In progress | [../integrations/SKILLS.md](../integrations/SKILLS.md) |
 | `aai-automation`, `aai-wintest`, `aai-browser`, `aai-analytics`, `aai-security`, `aai-backup` | See [INDEX.md](INDEX.md) | In progress | none yet |

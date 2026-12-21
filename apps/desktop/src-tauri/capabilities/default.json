@@ -598,6 +598,17 @@
     "allow-discord-bot-pause",
     "allow-discord-bot-resume",
     "allow-discord-bot-disable",
-    "allow-discord-bot-events"
+    "allow-discord-bot-events",
+    "allow-bridge-status",
+    "allow-bridge-accept-computers",
+    "allow-bridge-set-on",
+    "allow-bridge-new-code",
+    "allow-bridge-cancel-code",
+    "allow-bridge-join",
+    "allow-bridge-confirm",
+    "allow-bridge-set-permission",
+    "allow-bridge-set-main-address",
+    "allow-bridge-remove",
+    "allow-bridge-start-over"
   ]
 }
