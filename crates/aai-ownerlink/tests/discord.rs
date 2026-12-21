@@ -663,7 +663,8 @@ async fn waits_are_honoured_and_what_is_refused_is_dropped() {
     };
     let before = posts(&w);
     w.dm("status");
-    w.fake.until("a try", |_| true).await;
+    let tried = |s: &Inner| s.requests.iter().filter(|r| r.starts_with("post")).count() > before;
+    w.fake.until("a try", tried).await;
     tokio::time::sleep(Duration::from_millis(700)).await;
     assert_eq!(posts(&w), before + 1, "it waits");
     w.clock.advance_secs(3);
@@ -678,8 +679,12 @@ async fn waits_are_honoured_and_what_is_refused_is_dropped() {
 
     // The day's connections are nearly used up: none is spent.
     w.fake.lock().starts_left = 5;
+    let asked = |s: &Inner| s.requests.iter().filter(|r| *r == "gateway").count();
+    let before = asked(&w.fake.lock());
     w.fake.push(Push::Raw(json!({ "op": 9, "d": false })));
-    tokio::time::sleep(Duration::from_millis(1500)).await;
+    // It asks how many starts are left before deciding.
+    w.fake.until("it asks", |s| asked(s) > before).await;
+    tokio::time::sleep(Duration::from_millis(500)).await;
     assert_eq!(w.fake.lock().identifies.len(), 1);
 }
 
