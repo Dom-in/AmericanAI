@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { announce } from "@/lib/announce";
+import type { Attachment } from "@/lib/api-attachments";
 import { voiceApi } from "@/lib/api-voice";
 import { t } from "@/lib/i18n";
 import { onVoiceEvent } from "./data";
@@ -14,7 +15,7 @@ interface Options {
   /** The words, once they are written down. */
   onWords: OnWords;
   /** The same when the conversation was left before they were ready: keep them for later, never send them. */
-  onLeft: (text: string) => void;
+  onLeft: (text: string, recording: Attachment | null) => void;
 }
 
 /** Speaking into one message box. The microphone closes when the box goes away. */
@@ -22,7 +23,7 @@ export function useTalk({ onWords, onLeft }: Options): TalkHandle {
   const latest = useRef({ onWords, onLeft });
   latest.current = { onWords, onLeft };
   const here = useRef(true);
-  const talk = useMemo(() => new Talk(voiceApi, (text, how) => (here.current ? latest.current.onWords(text, how) : latest.current.onLeft(text))), []);
+  const talk = useMemo(() => new Talk(voiceApi, (text, how) => (here.current ? latest.current.onWords(text, how) : latest.current.onLeft(text, how.recording))), []);
   const state = useSyncExternalStore(talk.subscribe, talk.get, talk.get);
 
   useEffect(() => {

@@ -1,12 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { ListenId, Listened, VoiceAnswer } from "@/lib/api-voice";
-import { TAP_MS, Talk, clock, joinWords, percent, type TalkBackend } from "./talk";
+import type { Attachment } from "@/lib/api-attachments";
+import type { ListenId, Listened, RecordedVoice, VoiceAnswer } from "@/lib/api-voice";
+import { TAP_MS, Talk, clock, joinWords, percent, type OnWords, type TalkBackend } from "./talk";
 
 const said = (text: string): VoiceAnswer<Listened> => ({ outcome: "done", value: { heard: { result: "text", text }, seconds: 1 } });
+const file = { id: "r", kind: "voice" } as Attachment;
+const kept = (recording: Attachment | null): VoiceAnswer<RecordedVoice> => ({ outcome: "done", value: { heard: { result: "text", text: "Dzień dobry." }, seconds: 1, recording, refusal: null } });
 const settle = () => new Promise((r) => setTimeout(r, 0));
 
 let time = 0;
-let words: ReturnType<typeof vi.fn<(text: string, how: { send: boolean }) => void>>;
+let words: ReturnType<typeof vi.fn<OnWords>>;
 let backend: { [K in keyof TalkBackend]: ReturnType<typeof vi.fn<TalkBackend[K]>> };
 let talk: Talk;
 let hideSign: () => void;
@@ -14,7 +17,7 @@ let hideSign: () => void;
 beforeEach(() => {
   time = 1000;
   words = vi.fn();
-  backend = { start: vi.fn(async () => ({ outcome: "done", value: 7 })), finish: vi.fn(async () => said("Dzień dobry.")), cancel: vi.fn(async () => undefined) };
+  backend = { start: vi.fn(async () => ({ outcome: "done", value: 7 })), finish: vi.fn(async () => said("Dzień dobry.")), finishMessage: vi.fn(async () => kept(file)), cancel: vi.fn(async () => undefined), removeRecording: vi.fn(async () => undefined) };
   talk = new Talk(backend, words, () => time);
   hideSign = talk.showSign();
 });
@@ -30,7 +33,7 @@ describe("holding", () => {
     expect(talk.get().phase).toBe("writing");
     await settle();
     expect(backend.finish).toHaveBeenCalledExactlyOnceWith(7);
-    expect(words).toHaveBeenCalledExactlyOnceWith("Dzień dobry.", { send: true });
+    expect(words).toHaveBeenCalledExactlyOnceWith("Dzień dobry.", { send: true, recording: null });
     expect(talk.get()).toMatchObject({ phase: "idle", problem: null });
   });
 
@@ -50,7 +53,35 @@ describe("holding", () => {
     await settle();
     talk.release(false);
     await settle();
-    expect(words).toHaveBeenCalledWith("Dzień dobry.", { send: false });
+    expect(words).toHaveBeenCalledWith("Dzień dobry.", { send: false, recording: null });
+  });
+});
+
+describe("a voice message", () => {
+  it("runs until it is ended, keeps the sound and is never sent by itself", async () => {
+    talk.record();
+    await settle();
+    expect(talk.get()).toMatchObject({ phase: "listening", latched: true, recording: true });
+    talk.release();
+    expect(talk.get().phase).toBe("listening");
+    talk.record();
+    await settle();
+    expect(backend.finishMessage).toHaveBeenCalledExactlyOnceWith(7);
+    expect(backend.finish).not.toHaveBeenCalled();
+    expect(words).toHaveBeenCalledExactlyOnceWith("Dzień dobry.", { send: false, recording: file });
+    // The next press is an ordinary one again.
+    talk.press();
+    expect(talk.get().recording).toBe(false);
+  });
+
+  it("keeps the words when the sound could not be kept, and says so", async () => {
+    backend.finishMessage.mockResolvedValue(kept(null));
+    talk.record();
+    await settle();
+    talk.record();
+    await settle();
+    expect(words).toHaveBeenCalledExactlyOnceWith("Dzień dobry.", { send: false, recording: null });
+    expect(talk.get().problem).toBe("not_kept");
   });
 });
 
@@ -65,7 +96,7 @@ describe("a short press", () => {
     talk.press();
     talk.release();
     await settle();
-    expect(words).toHaveBeenCalledExactlyOnceWith("Dzień dobry.", { send: true });
+    expect(words).toHaveBeenCalledExactlyOnceWith("Dzień dobry.", { send: true, recording: null });
     expect(talk.get().phase).toBe("idle");
   });
 
@@ -95,6 +126,18 @@ describe("cancelling", () => {
     expect(talk.get().phase).toBe("idle");
   });
 
+  it("deletes the sound of a voice message that was already being written down", async () => {
+    talk.record();
+    await settle();
+    talk.record();
+    expect(talk.get().phase).toBe("writing");
+    talk.cancel();
+    expect(backend.cancel).toHaveBeenCalledExactlyOnceWith(7);
+    await settle();
+    expect(backend.removeRecording).toHaveBeenCalledExactlyOnceWith("r");
+    expect(words).not.toHaveBeenCalled();
+  });
+
   it("closes a microphone that opens afterwards", async () => {
     talk.press();
     talk.cancel();
@@ -111,7 +154,7 @@ describe("the microphone closing by itself", () => {
       await settle();
       talk.onEvent({ kind: "ended", id: 7, reason });
       await settle();
-      expect(words).toHaveBeenLastCalledWith("Dzień dobry.", { send: false });
+      expect(words).toHaveBeenLastCalledWith("Dzień dobry.", { send: false, recording: null });
       expect(talk.get().problem).toBe(reason === "microphone_lost" ? "microphone_lost" : null);
     }
   });

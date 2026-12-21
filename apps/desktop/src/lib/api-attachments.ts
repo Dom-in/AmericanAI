@@ -10,7 +10,8 @@ export type AttachmentId = string;
 export interface Attachment {
   id: AttachmentId;
   name: string;
-  kind: "image" | "text";
+  /** "voice": a recorded message, made by the app itself. Played here, never sent to a model. */
+  kind: "image" | "text" | "voice";
   media_type: string;
   size_bytes: number;
   created_at: IsoDateTime;

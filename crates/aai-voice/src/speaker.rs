@@ -122,24 +122,53 @@ impl Speaker {
 
     /// Begin to speak; whatever was being said ends. Text follows with [`Self::add`].
     pub fn start(&self, with: SpeakWith) -> SpeakId {
-        let id = SpeakId(self.0.next.fetch_add(1, Ordering::Relaxed));
         let (pieces, text) = mpsc::unbounded_channel();
+        let speed = Arc::new(Speed(AtomicU32::new(with.speed.to_bits())));
+        self.begin(Some(pieces), speed.clone(), |me, id, quiet, halt| async move {
+            me.run(id, with, &speed, text, &quiet, &halt).await
+        })
+    }
+
+    /// Play a recording; whatever was being said ends.
+    pub fn play(&self, sound: Sound) -> SpeakId {
+        let speed = Arc::new(Speed(AtomicU32::new(0)));
+        self.begin(None, speed, |me, id, quiet, _| async move {
+            let out = me.open_loudspeaker(id, &quiet).await?;
+            let mut resampler = Resampler::new(sound.rate, out.rate);
+            out.queue.push(&resampler.push(&sound.samples));
+            out.queue.push(&resampler.finish());
+            drain(&out, Duration::ZERO, &quiet).await?;
+            tokio::time::sleep(out.delay).await;
+            Ok(())
+        })
+    }
+
+    fn begin<F>(
+        &self,
+        pieces: Option<mpsc::UnboundedSender<String>>,
+        speed: Arc<Speed>,
+        work: impl FnOnce(Self, SpeakId, CancellationToken, CancellationToken) -> F,
+    ) -> SpeakId
+    where
+        F: Future<Output = Result<(), VoiceProblem>> + Send + 'static,
+    {
+        let id = SpeakId(self.0.next.fetch_add(1, Ordering::Relaxed));
         let halt = lock(&self.0.halt).clone();
         let quiet = halt.child_token();
-        let speed = Arc::new(Speed(AtomicU32::new(with.speed.to_bits())));
         let before = lock(&self.0.current).replace(Current {
             id,
-            pieces: Some(pieces),
+            pieces,
             quiet: quiet.clone(),
-            speed: speed.clone(),
+            speed,
         });
         if let Some(before) = before {
             before.quiet.cancel();
         }
         self.tell(id, SpeakState::Preparing);
         let me = self.clone();
+        let work = work(self.clone(), id, quiet.clone(), halt);
         tokio::spawn(async move {
-            let problem = me.run(id, with, &speed, text, &quiet, &halt).await.err();
+            let problem = work.await.err();
             {
                 let mut current = lock(&me.0.current);
                 if current.as_ref().is_some_and(|c| c.id == id) {
@@ -280,17 +309,7 @@ impl Speaker {
                 }
                 let out = match &mut out {
                     Some(out) => out,
-                    None => {
-                        let loudspeaker = self.0.loudspeaker.clone();
-                        let opened = tokio::task::spawn_blocking(move || loudspeaker.open())
-                            .await
-                            .map_err(|_| VoiceProblem::EngineFailed)??;
-                        if quiet.is_cancelled() {
-                            return Err(VoiceProblem::Stopped);
-                        }
-                        self.tell(id, SpeakState::Speaking);
-                        out.insert(opened)
-                    }
+                    None => out.insert(self.open_loudspeaker(id, quiet).await?),
                 };
                 let mut resampler = Resampler::new(sound.rate, out.rate);
                 out.queue.push(&resampler.push(&sound.samples));
@@ -308,6 +327,22 @@ impl Speaker {
             }
         }
         Ok(())
+    }
+
+    async fn open_loudspeaker(
+        &self,
+        id: SpeakId,
+        quiet: &CancellationToken,
+    ) -> Result<OpenLoudspeaker, VoiceProblem> {
+        let loudspeaker = self.0.loudspeaker.clone();
+        let opened = tokio::task::spawn_blocking(move || loudspeaker.open())
+            .await
+            .map_err(|_| VoiceProblem::EngineFailed)??;
+        if quiet.is_cancelled() {
+            return Err(VoiceProblem::Stopped);
+        }
+        self.tell(id, SpeakState::Speaking);
+        Ok(opened)
     }
 
     async fn make(

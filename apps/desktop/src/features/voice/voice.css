@@ -183,3 +183,45 @@
   flex-wrap: wrap;
   gap: var(--s3);
 }
+
+/* Voice messages. */
+.voice-player {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: var(--s2);
+  width: 240px;
+  max-width: 100%;
+}
+.voice-player > input {
+  flex: 1;
+  min-width: 0;
+  height: 4px;
+  accent-color: var(--accent);
+}
+.voice-player .icon-btn {
+  color: inherit;
+}
+.voice-end {
+  margin-left: auto;
+}
+.voice-sent {
+  margin-bottom: var(--s1h);
+}
+.voice-sent-row {
+  display: flex;
+  align-items: center;
+}
+.voice-sent-row > .icon-btn {
+  color: inherit;
+}
+.voice-sent-row > .voice-player {
+  flex: 1;
+}
+.voice-sent .voice-player > input {
+  accent-color: currentcolor;
+}
+.voice-sent p {
+  margin: 0;
+  font-size: var(--t-12);
+}

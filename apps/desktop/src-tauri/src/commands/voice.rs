@@ -6,10 +6,12 @@
 
 use crate::error::ApiResult;
 use crate::state::AppState;
+use aai_app::attachments::{AttachmentId, RecordedVoice, VoiceRecording};
 use aai_app::voice::{
     ListenId, Listened, PackId, SpeakId, VoicePage, VoiceProblem, VoiceSettings, VoiceStatus,
     Voices,
 };
+use aai_core::id::{EmployeeId, MessageId};
 use aai_security::Action;
 use serde::Serialize;
 use tauri::State;
@@ -157,6 +159,58 @@ pub async fn voice_speak_end(state: State<'_, AppState>, id: SpeakId) -> ApiResu
 pub async fn voice_speak_stop(state: State<'_, AppState>, id: Option<SpeakId>) -> ApiResult<()> {
     state.signed_in().await?.voice.hush(id);
     Ok(())
+}
+
+/// The end of a voice message: its words, and the recording kept for it.
+#[tauri::command]
+pub async fn voice_message_finish(
+    state: State<'_, AppState>,
+    id: ListenId,
+) -> ApiResult<VoiceAnswer<RecordedVoice>> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.voice_message_finish(&actor, id).await?.into())
+}
+
+/// Put a recording on the message to an employee that was just sent.
+#[tauri::command]
+pub async fn voice_message_attach(
+    state: State<'_, AppState>,
+    message_id: MessageId,
+    recording_id: AttachmentId,
+) -> ApiResult<()> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .voice_message_attach(&actor, message_id, recording_id)
+        .await?)
+}
+
+/// Delete only the recording of a message.
+#[tauri::command]
+pub async fn voice_message_remove(state: State<'_, AppState>, id: AttachmentId) -> ApiResult<()> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.voice_message_remove(&actor, id).await?)
+}
+
+/// The recordings in the conversation with an employee.
+#[tauri::command]
+pub async fn voice_messages(
+    state: State<'_, AppState>,
+    employee_id: EmployeeId,
+) -> ApiResult<Vec<VoiceRecording>> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.voice_messages(&actor, employee_id).await?)
+}
+
+#[tauri::command]
+pub async fn voice_message_play(
+    state: State<'_, AppState>,
+    id: AttachmentId,
+    from_ms: u64,
+) -> ApiResult<VoiceAnswer<SpeakId>> {
+    let actor = state.owner.current().await?.actor();
+    let played = state.core.voice_message_play(&actor, id, from_ms).await?;
+    Ok(played.into())
 }
 
 /// Windows Settings, at the microphone switches.

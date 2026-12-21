@@ -162,7 +162,7 @@ pub struct ChatPage {
 }
 
 /// Who `actor` is in a conversation: the owner only with the owner's role.
-fn speaker(actor: &Actor) -> CoreResult<Participant> {
+pub(crate) fn speaker(actor: &Actor) -> CoreResult<Participant> {
     let person = actor.human().ok_or_else(|| {
         CoreError::PermissionDenied("only a signed-in person can use the chat".into())
     })?;
@@ -353,6 +353,18 @@ impl AppCore {
             }
         }
         Ok(out)
+    }
+
+    /// The conversation with an employee, if anything was written yet.
+    pub(crate) async fn team_chat_channel(
+        &self,
+        actor: &Actor,
+        employee: EmployeeId,
+    ) -> CoreResult<Option<ChannelId>> {
+        self.chat_employee(actor, employee).await?;
+        let me = speaker(actor)?;
+        let channel = self.comms.find_direct_channel(me, employee.into()).await?;
+        Ok(channel.map(|c| c.id))
     }
 
     /// One page of the conversation with an employee. Reading marks nothing

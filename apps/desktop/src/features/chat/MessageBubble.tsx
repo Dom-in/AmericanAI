@@ -15,6 +15,8 @@ import type { Outgoing } from "./data";
 import { shownBody } from "./people";
 import { RichReply } from "./rich/RichReply";
 import { taskOf, type QuestionState } from "./work";
+import type { Attachment } from "@/lib/api-attachments";
+import { SentRecording } from "@/features/voice/VoicePlayer";
 import { SpeakButton } from "@/features/voice/SpeakButton";
 import { BackendReason } from "@/components/BackendReason";
 import { failText } from "@/components/LoadProblem";
@@ -56,10 +58,12 @@ interface Props {
   onOpenQuoted: (messageId: string) => void;
   /** The work this message is the answer of, when known. */
   reply: ChatReply | null;
+  /** The recording of a voice message; its words are the text. */
+  recording: Attachment | null;
   companyId: string;
 }
 
-export const MessageBubble = memo(function MessageBubble({ message: m, name, first, last, question, onAnswer, employeeId, onQuote, onOpenQuoted, reply, companyId }: Props) {
+export const MessageBubble = memo(function MessageBubble({ message: m, name, first, last, question, onAnswer, employeeId, onQuote, onOpenQuoted, reply, recording, companyId }: Props) {
   const t = useT();
   const time = formatClock(m.created_at);
   const [facts, setFacts] = useState(false);
@@ -79,6 +83,7 @@ export const MessageBubble = memo(function MessageBubble({ message: m, name, fir
       <div className={cx("bubble", asks && "needs-owner")}>
         {!mine && NAMED.has(m.kind) && <p className="bubble-kind">{t(`chat.kind.${m.kind}`)}</p>}
         {/* An employee's words are untrusted: the safe renderer ignores HTML, opens no link and loads no image. */}
+        {recording && <SentRecording recording={recording} />}
         <div className="selectable" data-message-id={m.id}>
           {mine ? <QuotedText message={m} onOpen={onOpenQuoted} /> : <RichReply text={shownBody(m.body, mine)} />}
         </div>
@@ -136,7 +141,7 @@ export const MessageBubble = memo(function MessageBubble({ message: m, name, fir
 
 /** Messages already shown are not rendered again while the rest of the page updates. */
 function sameBubble(a: Props, b: Props): boolean {
-  return a.message === b.message && a.name === b.name && a.first === b.first && a.last === b.last && a.onAnswer === b.onAnswer && a.employeeId === b.employeeId && a.onQuote === b.onQuote && a.onOpenQuoted === b.onOpenQuoted && a.reply === b.reply && a.question?.answered === b.question?.answered && a.question?.blocking === b.question?.blocking;
+  return a.message === b.message && a.name === b.name && a.first === b.first && a.last === b.last && a.onAnswer === b.onAnswer && a.employeeId === b.employeeId && a.onQuote === b.onQuote && a.onOpenQuoted === b.onOpenQuoted && a.reply === b.reply && a.recording === b.recording && a.question?.answered === b.question?.answered && a.question?.blocking === b.question?.blocking;
 }
 
 /** A message on its way, or one that did not go out. */

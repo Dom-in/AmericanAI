@@ -12,6 +12,7 @@ import { t, useT } from "@/lib/i18n";
 import { RichReply } from "@/features/chat/rich/RichReply";
 import { rich } from "@/components/RichText";
 import { RawDetail } from "@/components/BackendReason";
+import { SentRecording } from "@/features/voice/VoicePlayer";
 import { SpeakButton } from "@/features/voice/SpeakButton";
 import { shownBody } from "@/features/chat/people";
 
@@ -70,7 +71,8 @@ export const MessageView = memo(function MessageView({ message, files = NO_FILES
             {formatClock(message.created_at)}
           </time>
         </header>
-        <MessageFiles files={files} />
+        <MessageFiles files={files.filter((f) => f.kind !== "voice")} />
+        {files.map((f) => f.kind === "voice" && <SentRecording key={f.id} recording={f} />)}
         {text && <div className="msg-body msg-plain selectable">{text}</div>}
       </article>
     );

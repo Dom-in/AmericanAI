@@ -480,6 +480,11 @@ voice_speak_start
 voice_speak_add
 voice_speak_end
 voice_speak_stop
+voice_message_finish
+voice_message_attach
+voice_messages
+voice_message_play
+voice_message_remove
 helper_apps_list
 helper_apps_check
 helper_app_job
