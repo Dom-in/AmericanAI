@@ -224,6 +224,8 @@ impl AppCore {
             }
             self.stop.unheld.store(false, Ordering::SeqCst);
         }
+        // Tasks held behind another one wait for the owner from here on.
+        self.overlap_waits_for_owner().await?;
         self.db
             .settings()
             .set(SETTING_EMERGENCY_STOP, &false)

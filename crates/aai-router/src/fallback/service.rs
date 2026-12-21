@@ -1,7 +1,7 @@
 //! The router's failover API for employee runs: chains and choosing.
 //! Reporting outcomes lives in [`super::reporting`].
 
-use super::breaker::{Breaker, BreakerPhase};
+use super::breaker::{AfterSuccess, Breaker, BreakerPhase};
 use super::chain::FallbackChain;
 use super::cost::cost_class;
 use super::filter::Eligibility;
@@ -13,7 +13,7 @@ use crate::request::{ModelRef, RoutingRequest};
 use crate::router::Router;
 use crate::selection::{Candidate, Exclusion, ExclusionReason, Selection};
 use aai_core::id::{AccountId, EmployeeId};
-use aai_gateway::ProviderKind;
+use aai_gateway::{HealthStatus, ProviderAccount, ProviderKind};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -303,6 +303,38 @@ impl Router {
         Ok(None)
     }
 
+    /// The breakers, brought in line with the accounts' health first. The
+    /// gateway decides whether an account works: when a request to it (a
+    /// connection test, a chat) succeeded after its breaker opened and nothing
+    /// failed since, the breaker is out of date.
+    pub(crate) async fn current_breakers(
+        &self,
+        accounts: &[ProviderAccount],
+    ) -> Result<Vec<Breaker>, RouterError> {
+        let rows = self.breaker_store().all().await?;
+        let mut changed = false;
+        for b in &rows {
+            let worked = accounts
+                .iter()
+                .filter(|a| b.account_id == Some(a.id) && a.health.status == HealthStatus::Healthy)
+                .filter_map(|a| {
+                    let at = a.health.last_success_at?;
+                    a.health.last_error_at.is_none_or(|e| e < at).then_some(at)
+                })
+                .any(|at| at > b.updated_at);
+            if worked && b.after_account_success() != AfterSuccess::Keep {
+                self.breaker_store()
+                    .account_succeeded(b, self.now())
+                    .await?;
+                changed = true;
+            }
+        }
+        if changed {
+            return Ok(self.breaker_store().all().await?);
+        }
+        Ok(rows)
+    }
+
     /// Snapshot, select, then apply circuit breakers.
     pub(crate) async fn routed_selection(
         &self,
@@ -310,7 +342,7 @@ impl Router {
         streaming: bool,
     ) -> Result<RoutedSelection, RouterError> {
         let snapshot = self.snapshot(&request.normalized_task_kind()).await?;
-        let breakers = self.breaker_store().all().await?;
+        let breakers = self.current_breakers(&snapshot.accounts).await?;
         let mut selection = crate::selection::select_candidates(
             request,
             streaming,

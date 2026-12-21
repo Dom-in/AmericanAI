@@ -624,7 +624,7 @@ export interface ReviewWait {
 
 export type OverlapMode = "serialize" | "warn";
 
-export type OverlapKind = "held" | "warned" | "running_together" | "write_held" | "write_warned" | "delete_refused";
+export type OverlapKind = "held" | "owner_start" | "warned" | "running_together" | "write_held" | "write_warned" | "delete_refused";
 
 /** Two tasks expected (or found) to change the same files or modules. */
 export interface OverlapNotice {

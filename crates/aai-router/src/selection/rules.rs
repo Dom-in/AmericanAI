@@ -1,6 +1,7 @@
 //! The filters, scoring and explanations applied to each model.
 
 use super::*;
+use crate::fallback::{BreakerScope, FailureKind};
 use crate::request::{Requirements, RoutingRequest};
 use crate::scoring::{self, ScoreBreakdown, ScoringWeights};
 use aai_gateway::{HealthStatus, ProviderAccount, RegisteredModel, Support};
@@ -115,6 +116,18 @@ pub(super) fn check(
         }
     }
     if !account.is_usable_at(snapshot.now) {
+        // A rejected key does not get better by waiting: say what is missing.
+        if matches!(
+            account.health.last_error_kind.as_deref(),
+            Some("auth" | "missing_credential")
+        ) {
+            return Err(CircuitOpen {
+                scope: BreakerScope::Account,
+                until: account.health.unavailable_until,
+                cause: FailureKind::Auth,
+                needs_owner: true,
+            });
+        }
         // `is_usable_at` is false here only because of a cooldown.
         return Err(AccountCoolingDown {
             until: account.health.unavailable_until.unwrap_or(snapshot.now),

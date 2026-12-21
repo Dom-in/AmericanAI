@@ -378,12 +378,22 @@ impl AppCore {
     }
 
     /// Whether an owner pause or an overlap holds the task.
-    async fn held_elsewhere(&self, company: CompanyId, task: TaskId) -> CoreResult<bool> {
+    pub(crate) async fn held_elsewhere(
+        &self,
+        company: CompanyId,
+        task: TaskId,
+    ) -> CoreResult<bool> {
         if self
             .work
             .held(Some(company))
             .iter()
             .any(|h| h.task_id == task)
+            || self
+                .work
+                .review
+                .list(company)
+                .iter()
+                .any(|w| w.task_id == task)
         {
             return Ok(true);
         }
