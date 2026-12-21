@@ -5,8 +5,14 @@ use super::spec::*;
 pub(super) static ORG: Org = Org {
     id: super::RESEARCH_LAB,
     name: "Research Lab",
+    icon: "flask",
     about: "A research organisation: literature review, experiments, analysis and publications.",
     mission: "Answer hard questions rigorously, and say clearly how sure we are.",
+    starter_tasks: &[
+        "Turn a question I care about into three research questions",
+        "Gather what is already known about the first question, with sources",
+        "Write a short report that says how sure we are and why",
+    ],
     ceo: Role {
         title: "Lab Director",
         about: "Sets the research agenda, decides which questions are worth answering and vouches for the results.",

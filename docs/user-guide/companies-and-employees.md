@@ -8,8 +8,13 @@ own people, tasks and approval policy.
 1. Open **Company > Companies** and choose **New company**.
 2. Under **How to start**, choose:
    - **From a template**: hires a staffed organisation in one step. The right
-     side lists **Who will be hired**. Templates in this build: **Solo Founder**,
-     **Software Studio**, **Game Studio** and **Research Lab**.
+     side lists **Who will be hired** and **First tasks to try**. Templates in
+     this build: small teams (**Small Online Shop**, **Content Creator**,
+     **Freelance Developer**, **Study Helper**, **Local Business**, **Research
+     Team**), **Solo Founder**, the bigger **Software Studio**, **Game Studio**
+     and **Research Lab**, and the **AmericasM dev team**. The small teams only
+     write drafts and notes: they do not send email, post, pay or connect to
+     your shop or booking system. You send what they draft.
    - **Blank**: an empty company. You hire everyone yourself.
 3. Enter a **Company name** and **Mission** (optional with a template; employees
    see the mission as context).

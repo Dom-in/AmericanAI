@@ -10,8 +10,14 @@ use delivery::*;
 pub(super) static ORG: Org = Org {
     id: super::GAME_STUDIO,
     name: "Game Studio",
+    icon: "gamepad",
     about: "A game development studio: game design, engineering, art, audio, QA and production.",
     mission: "Make games that are fun in the first minute and still fun in the hundredth hour.",
+    starter_tasks: &[
+        "Write a one-page pitch for a small game idea",
+        "List the core loop, controls and first level for that idea",
+        "Suggest a playable first milestone and what it needs",
+    ],
     ceo: Role {
         title: "Studio Head",
         about: "Holds the creative and commercial vision for the studio's games and decides what gets made.",

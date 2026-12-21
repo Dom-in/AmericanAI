@@ -45,7 +45,7 @@ export const fallbackChainApi: FallbackChainApi = {
 /** The "New company" wizard's adapter. */
 export const companyWizardApi: CompanyWizardApi = {
   listTemplates: async (): Promise<WizardTemplate[]> =>
-    (await api.companyTemplates()).map((t) => ({ id: t.id, name: t.name, description: t.description, mission: null, headcount: t.headcount, departments: t.departments })),
+    (await api.companyTemplates()).map((t) => ({ id: t.id, name: t.name, icon: t.icon, description: t.description, mission: null, headcount: t.headcount, departments: t.departments })),
   listConnectedPool: () => call<ConnectedPool>("staffing_connected_pool"),
   checkEligibility: (position: Position, chain: FallbackChain) => call<EligibilityReport>("staffing_check_draft_chain", { position, chain }),
   proposeChain: (position: Position, boss: BossChoice) => call<ChainProposal>("staffing_propose_draft_chain", { position, boss }),
