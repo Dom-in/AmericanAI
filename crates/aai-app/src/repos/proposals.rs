@@ -182,11 +182,13 @@ impl AppCore {
         Ok(out)
     }
 
-    /// "Open pull request": a person publishes prepared work.
+    /// "Open pull request": a person publishes prepared work. `commit` is
+    /// the one they were shown; newer work is refused until they saw it.
     pub async fn pull_request_open(
         &self,
         actor: &Actor,
         id: ProposalId,
+        commit: &str,
     ) -> CoreResult<PullRequestView> {
         let proposal = self.proposal(id).await?;
         let repo = self.git.get_repository(proposal.repository_id).await?;
@@ -210,17 +212,18 @@ impl AppCore {
                 json!({
                     "open_pull_request": proposal.branch,
                     "repository": repo.full_name(),
-                    "commit": proposal.head_commit,
+                    "commit": commit,
                 }),
             )
             .await?;
         self.ensure_running()?;
-        let done = self.publish_proposal(id, None).await?;
+        let done = self.publish_proposal(id, commit, None).await?;
         let mut record = ChangeRecord::new("git.pull_request.open", "repository")
             .id(repo.id)
             .details(json!({
                 "repository": repo.full_name(),
                 "branch": proposal.branch,
+                "commit": commit,
                 "pull_request": done.number,
                 "opened": done.opened,
             }));
@@ -248,7 +251,11 @@ impl AppCore {
         employee: EmployeeId,
     ) -> CoreResult<Published> {
         let result = self
-            .publish_proposal(proposal.id, Some((company, employee)))
+            .publish_proposal(
+                proposal.id,
+                &proposal.head_commit,
+                Some((company, employee)),
+            )
             .await;
         let (outcome, detail) = match &result {
             Ok(p) => (AuditOutcome::Allowed, json!({ "pull_request": p.number })),
@@ -276,14 +283,22 @@ impl AppCore {
         result
     }
 
+    /// Publish exactly `commit`; refused when newer work took its place.
     async fn publish_proposal(
         &self,
         id: ProposalId,
+        commit: &str,
         by_itself: Option<(CompanyId, EmployeeId)>,
     ) -> CoreResult<Published> {
         let _turn = ONE_AT_A_TIME.lock().await;
         // Read here: it may have been opened while this waited.
         let mut proposal = self.proposal(id).await?;
+        if proposal.head_commit != commit {
+            return Err(CoreError::Conflict(
+                "there is newer work than the one you looked at; look at the changes and open it again"
+                    .into(),
+            ));
+        }
         // An employee's own summary was not cleaned when it was prepared.
         proposal.title = redact(&proposal.title);
         proposal.body = redact(&proposal.body);

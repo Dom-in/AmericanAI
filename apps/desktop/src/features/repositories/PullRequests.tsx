@@ -6,7 +6,7 @@ import { Button, ErrorState, Panel, Status } from "@/components/ui";
 import { plural, useT } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import { useAdapterLoad } from "./common";
-import { problemText } from "./pullRequestText";
+import { openErrorText, problemText } from "./pullRequestText";
 import type { PreparedPullRequest, RepositoriesApi } from "./types";
 import "./repositories.css";
 
@@ -63,11 +63,11 @@ function PreparedCard({ api, pr, onSettled, onOpenTask }: { api: PullRequestsPro
   const open = async () => {
     setBusy(true);
     try {
-      const done = await api.openPullRequest(pr.id);
+      const done = await api.openPullRequest(pr.id, pr.head_commit);
       toast("success", t(update ? "pullRequests.updatedToast" : "pullRequests.openedToast", { number: done.pr_number ?? "" }));
       onSettled(done);
     } catch (e) {
-      toast("error", t("pullRequests.openFailed"), e instanceof Error ? e.message : String(e));
+      toast("error", t("pullRequests.openFailed"), openErrorText(e));
       onSettled(null);
     } finally {
       setBusy(false);

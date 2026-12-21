@@ -518,7 +518,10 @@ async fn by_itself_opens_one_pull_request_into_the_work_branch_and_updates_it() 
     assert_eq!(pr.proposal.state, ProposalState::Ready);
     assert!(pr.proposal.problem.unwrap().contains("closed"));
     assert_eq!(w.pulls().len(), 1);
-    let opened = w.core.pull_request_open(&w.owner, pr.proposal.id).await;
+    let opened = w
+        .core
+        .pull_request_open(&w.owner, pr.proposal.id, &pr.proposal.head_commit)
+        .await;
     assert_eq!(opened.unwrap().proposal.pr_number, Some(2));
 }
 
@@ -540,18 +543,24 @@ async fn prepared_work_waits_for_the_owners_click() {
     );
 
     for other in [Actor::Employee(w.ada), Actor::System] {
-        let refused = w.core.pull_request_open(&other, pr.proposal.id).await;
+        let refused = w
+            .core
+            .pull_request_open(&other, pr.proposal.id, &pr.proposal.head_commit)
+            .await;
         assert!(matches!(refused, Err(CoreError::PermissionDenied(_))));
     }
     w.core.set_emergency_stop(true).await.unwrap();
-    let refused = w.core.pull_request_open(&w.owner, pr.proposal.id).await;
+    let refused = w
+        .core
+        .pull_request_open(&w.owner, pr.proposal.id, &pr.proposal.head_commit)
+        .await;
     assert!(matches!(refused, Err(CoreError::PermissionDenied(_))));
     w.core.set_emergency_stop(false).await.unwrap();
     assert!(w.pulls().is_empty() && w.pushed(&w.origin()).is_empty());
 
     let done = w
         .core
-        .pull_request_open(&w.owner, pr.proposal.id)
+        .pull_request_open(&w.owner, pr.proposal.id, &pr.proposal.head_commit)
         .await
         .unwrap();
     assert_eq!(
@@ -560,7 +569,7 @@ async fn prepared_work_waits_for_the_owners_click() {
     );
     // A second click opens nothing more.
     w.core
-        .pull_request_open(&w.owner, pr.proposal.id)
+        .pull_request_open(&w.owner, pr.proposal.id, &pr.proposal.head_commit)
         .await
         .unwrap();
     assert_eq!(w.pulls().len(), 1);
@@ -604,7 +613,10 @@ async fn a_secret_or_a_failed_or_empty_run_publishes_nothing() {
     let pr = w.prepared(id).await;
     assert_eq!(pr.proposal.state, ProposalState::Blocked, "{pr:?}");
     assert!(!format!("{pr:?}").contains(&secret));
-    let refused = w.core.pull_request_open(&w.owner, pr.proposal.id).await;
+    let refused = w
+        .core
+        .pull_request_open(&w.owner, pr.proposal.id, &pr.proposal.head_commit)
+        .await;
     assert!(matches!(refused, Err(CoreError::PermissionDenied(_))));
 
     w.agent_will(json!({"files": {"half.txt": "x\n"}, "say": "Oops.", "exit": 3}));
@@ -645,7 +657,7 @@ async fn an_emergency_stop_halfway_and_a_refusal_leave_it_prepared() {
     w.hosted.lock().unwrap().refuse = Some(403);
     assert!(
         w.core
-            .pull_request_open(&w.owner, pr.proposal.id)
+            .pull_request_open(&w.owner, pr.proposal.id, &pr.proposal.head_commit)
             .await
             .is_err()
     );
@@ -655,7 +667,7 @@ async fn an_emergency_stop_halfway_and_a_refusal_leave_it_prepared() {
     w.hosted.lock().unwrap().refuse = None;
     let done = w
         .core
-        .pull_request_open(&w.owner, pr.proposal.id)
+        .pull_request_open(&w.owner, pr.proposal.id, &pr.proposal.head_commit)
         .await
         .unwrap();
     assert_eq!(
@@ -679,6 +691,35 @@ async fn a_protected_name_is_never_pushed() {
     w.sent_back(id).await;
     assert!(w.pulls().is_empty() && w.pushed(&w.origin()).is_empty());
     assert!(w.said(id).await.contains("not a branch of the task's own"));
+}
+
+#[tokio::test]
+async fn a_click_opens_only_the_work_that_was_shown() {
+    let w = world(false).await;
+    w.agent_will(json!({"files": {"hello.txt": "one\n"}, "say": "First."}));
+    let id = w.task("Say hello").await;
+    let shown = w.prepared(id).await.proposal;
+    // More work arrives while the owner still looks at the first.
+    w.agent_will(json!({"files": {"hello.txt": "two\n"}, "say": "Second."}));
+    w.sent_back(id).await;
+    let newer = w.prepared(id).await;
+    assert_eq!(newer.proposal.id, shown.id);
+    assert_ne!(newer.proposal.head_commit, shown.head_commit);
+    let refused = w
+        .core
+        .pull_request_open(&w.owner, shown.id, &shown.head_commit)
+        .await;
+    assert!(matches!(&refused, Err(CoreError::Conflict(why)) if why.contains("newer work")));
+    assert!(w.pulls().is_empty() && w.pushed(&w.origin()).is_empty());
+    assert_eq!(w.prepared(id).await, newer);
+
+    let opened = w
+        .core
+        .pull_request_open(&w.owner, shown.id, &newer.proposal.head_commit)
+        .await
+        .unwrap();
+    assert_eq!(opened.proposal.state, ProposalState::Open);
+    assert_eq!(w.pulls().len(), 1);
 }
 
 #[tokio::test]
