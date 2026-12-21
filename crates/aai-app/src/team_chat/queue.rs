@@ -158,7 +158,7 @@ impl AppCore {
     }
 
     /// Send on what waits, once the turn is free.
-    fn chat_pump_later(&self, employee: EmployeeId) {
+    pub(super) fn chat_pump_later(&self, employee: EmployeeId) {
         let core = self.clone();
         tokio::spawn(async move { core.chat_pump(employee).await });
     }
