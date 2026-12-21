@@ -13,9 +13,9 @@ use crate::AppCore;
 use aai_core::id::EmployeeId;
 use aai_core::{CoreError, CoreResult};
 use aai_extagent::{ApprovalState, ExternalRunReport, RunOutcome, Worktree};
+use aai_git::ManagedWorktree;
 use aai_git::pr::TemplateVars;
 use aai_git::worktree::{NewWorktree, WorktreeStatus};
-use aai_git::{GitCli, ManagedWorktree};
 use aai_runtime::Run;
 use aai_tasks::Task;
 use aai_workforce::{CompanyGit, ExternalOutcome, ExternalWork};
@@ -157,7 +157,7 @@ impl ExternalWork for ExtWork {
         let company_git = CompanyGit::new(
             core.db.clone(),
             core.git.clone(),
-            GitCli::new(),
+            core.git.cli().clone(),
             core.workspaces_dir(),
         );
         let wt = worktree_for(&company_git, task, run, &repo, &root).await?;
