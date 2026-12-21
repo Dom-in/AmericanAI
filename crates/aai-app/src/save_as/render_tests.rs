@@ -104,11 +104,46 @@ fn markdown_renders_no_html_from_messages() {
 }
 
 #[test]
+fn markdown_makes_no_live_link_or_image_from_messages() {
+    let mut t = transcript();
+    t.entries[0].text = "See ![x](http://evil/x.png) and [a](javascript:alert(1)), [r][1] <http://evil/>\n\n[1]: http://evil/r".into();
+    let s = md(&t);
+    assert!(
+        s.contains("See !\\[x\\](http://evil/x.png) and \\[a\\](javascript:alert(1))"),
+        "{s}"
+    );
+    assert!(s.contains("\\[r\\]\\[1\\] &lt;http://evil/>"), "{s}");
+    assert!(s.contains("\\[1\\]: http://evil/r"), "{s}");
+    assert!(!s.contains("<http"), "{s}");
+    // A backslash in the text cannot undo the escaping.
+    t.entries[0].text = "\\[b\\](javascript:alert(2))".into();
+    assert!(
+        md(&t).contains("\\\\\\[b\\\\\\](javascript:alert(2))"),
+        "{}",
+        md(&t)
+    );
+    // No bracket anywhere in the file is left unescaped.
+    let b = s.as_bytes();
+    for (i, c) in b.iter().enumerate() {
+        if *c == b'[' || *c == b']' {
+            assert!(
+                i > 0 && b[i - 1] == b'\\',
+                "unescaped bracket at {i} in {s}"
+            );
+        }
+    }
+}
+
+#[test]
 fn secrets_are_redacted_in_both_formats() {
     let t = transcript();
-    for s in [md(&t), html(&t)] {
+    // Markdown escapes the brackets of message text.
+    for (s, mark) in [
+        (md(&t), "Used key \\[redacted\\]"),
+        (html(&t), "Used key [redacted]"),
+    ] {
         assert!(!s.contains("sk-ant-api03"), "{s}");
-        assert!(s.contains("[redacted]"), "{s}");
+        assert!(s.contains(mark), "{s}");
     }
 }
 

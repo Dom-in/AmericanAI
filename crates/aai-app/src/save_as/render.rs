@@ -1,8 +1,8 @@
 //! A [`Transcript`] as Markdown or as one self-contained HTML page.
 //!
 //! Every text is redacted first ([`aai_security::redact`]). In Markdown,
-//! message text stays Markdown, but `<` is written as `&lt;` so a viewer
-//! never renders HTML from it; names and titles are escaped. In HTML all
+//! message text stays Markdown, but `<` is written as `&lt;` and `[` `]`
+//! are escaped, so a viewer renders no HTML, link or image from it; names and titles are escaped. In HTML all
 //! content is escaped, a Content-Security-Policy allows nothing but the
 //! page's own inline style, and there is no script or remote resource.
 
@@ -336,10 +336,25 @@ fn md_inline(s: &str) -> String {
     out
 }
 
-/// Message text, which is Markdown already: kept, except that no HTML can
-/// be rendered from it.
+/// Message text, which is Markdown already: kept, except that nothing in it
+/// can become live in a viewer. `<` is written as `&lt;` (no HTML, no
+/// `<url>` autolink) and `[` `]` `\\` are escaped, so no link or image, inline or
+/// by reference, is formed: `![x](http://...)` loads nothing and
+/// `[a](javascript:...)` is plain text.
 fn md_body(s: &str) -> String {
-    s.trim_end().replace('<', "&lt;")
+    let mut out = String::with_capacity(s.len());
+    for c in s.trim_end().chars() {
+        match c {
+            '<' => out.push_str("&lt;"),
+            // A backslash too, or `\[` in the text would unescape ours.
+            '[' | ']' | '\\' => {
+                out.push('\\');
+                out.push(c);
+            }
+            _ => out.push(c),
+        }
+    }
+    out
 }
 
 #[cfg(test)]

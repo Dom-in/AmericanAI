@@ -200,7 +200,12 @@ async fn a_conversation_is_the_persons_own_and_inside_their_scope() {
     let file = render(&t, &l, SaveFormat::Markdown, chrono::Utc::now(), 0).unwrap();
     assert!(file.contents.contains("Owner only: the vault code"));
     assert!(!file.contents.contains("sk-ant-api03"), "{}", file.contents);
-    assert!(file.contents.contains("[redacted]"));
+    // In Markdown the brackets of message text are escaped.
+    assert!(
+        file.contents.contains("Here it is: \\[redacted\\]"),
+        "{}",
+        file.contents
+    );
     assert_eq!(file.suggested_name, "Bank Mia.md");
 
     // A manager of the bank has conversations of their own: none of the owner's.
