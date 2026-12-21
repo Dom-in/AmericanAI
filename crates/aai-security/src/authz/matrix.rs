@@ -117,6 +117,7 @@ pub const MATRIX: &[Row] = &[
     row(Action::UserManage,               "user.manage",                C, true,  [Yes, Yes,       No,        No,      No ]),
     row(Action::AppLockChange,            "app_lock.change",            C, true,  [Yes, No,        No,        No,      No ]),
     row(Action::SettingsChange,           "settings.change",            M, false, [Yes, Yes,       No,        No,      No ]),
+    row(Action::OwnerDataView,            "owner_data.view",            L, false, [Yes, Yes,       No,        No,      No ]),
     row(Action::AgentProposeTask,         "agent.propose_task",         L, false, [No,  No,        No,        No,      No ]),
     row(Action::AgentProposeRecruitment,  "agent.propose_recruitment",  M, false, [No,  No,        No,        No,      No ]),
 ];

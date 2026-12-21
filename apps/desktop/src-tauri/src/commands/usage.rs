@@ -1,5 +1,6 @@
 use crate::error::ApiResult;
 use crate::state::AppState;
+use aai_app::Readable;
 use aai_app::{Bucket, UsagePoint};
 use aai_core::id::AccountId;
 use aai_gateway::{UsageBreakdown, UsageGroup, UsageSummary};
@@ -13,7 +14,8 @@ pub async fn usage_summary(
     account_id: Option<AccountId>,
 ) -> ApiResult<UsageSummary> {
     Ok(state
-        .core
+        .reading(Readable::OwnerData)
+        .await?
         .gateway
         .usage()
         .summary(since, account_id)
@@ -26,7 +28,13 @@ pub async fn usage_breakdown(
     since: DateTime<Utc>,
     by: UsageGroup,
 ) -> ApiResult<Vec<UsageBreakdown>> {
-    Ok(state.core.gateway.usage().breakdown(since, by).await?)
+    Ok(state
+        .reading(Readable::OwnerData)
+        .await?
+        .gateway
+        .usage()
+        .breakdown(since, by)
+        .await?)
 }
 
 /// `utc_offset_minutes` is the caller's offset east of UTC, so buckets match the user's clock.
@@ -38,7 +46,8 @@ pub async fn usage_timeseries(
     utc_offset_minutes: i32,
 ) -> ApiResult<Vec<UsagePoint>> {
     Ok(state
-        .core
+        .reading(Readable::OwnerData)
+        .await?
         .usage_timeseries(since, bucket, utc_offset_minutes)
         .await?)
 }

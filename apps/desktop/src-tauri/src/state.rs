@@ -125,6 +125,26 @@ impl AppState {
         Ok(self.core.changing(&actor, change).await?)
     }
 
+    /// The core, for reads that show no company's content: the model
+    /// catalogue, the connected model pool, installed extensions, app
+    /// status. Any signed-in person; refused while the app is locked.
+    pub async fn signed_in(&self) -> ApiResult<&AppCore> {
+        self.owner.current().await?;
+        Ok(&self.core)
+    }
+
+    /// The core, once the signed-in person may take `action` on the app as a
+    /// whole (settings, accounts, backups, the audit trail): owner and admin
+    /// by the role matrix. A refusal is audited by the security service.
+    pub async fn app_action(&self, action: aai_security::Action) -> ApiResult<&AppCore> {
+        let actor = self.owner.current().await?.actor();
+        self.core
+            .security
+            .require(&actor, action, &aai_security::Resource::App)
+            .await?;
+        Ok(&self.core)
+    }
+
     /// Stop the automation engine and wait for it. Runs in flight are
     /// persisted step by step and settled at the next start.
     pub async fn stop_automation(&self) {

@@ -5,6 +5,7 @@
 
 use crate::error::ApiResult;
 use crate::state::AppState;
+use aai_app::Readable;
 use aai_app::repos::sync::{
     BranchAssignmentRecord, CleanupRequest, CleanupResult, OpenAgentBranch, RepoSyncView,
     RetargetConfirmation, SettingsChange, SettingsPatch, StaleBranch, SyncPlan, SyncRun,
@@ -16,7 +17,8 @@ use tauri::State;
 
 #[tauri::command]
 pub async fn repo_sync_list(state: State<'_, AppState>) -> ApiResult<Vec<RepoSyncView>> {
-    Ok(state.core.repo_sync_list().await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.repo_sync_list_for(&actor).await?)
 }
 
 /// Fetches first; for the work-branch dropdown.
@@ -25,7 +27,11 @@ pub async fn repo_sync_remote_branches(
     state: State<'_, AppState>,
     repository_id: String,
 ) -> ApiResult<Vec<String>> {
-    Ok(state.core.repo_sync_remote_branches(&repository_id).await?)
+    Ok(state
+        .reading(Readable::repository(&repository_id)?)
+        .await?
+        .repo_sync_remote_branches(&repository_id)
+        .await?)
 }
 
 #[tauri::command]
@@ -35,7 +41,8 @@ pub async fn repo_sync_work_branch_preview(
     to: String,
 ) -> ApiResult<WorkBranchPreview> {
     Ok(state
-        .core
+        .reading(Readable::repository(&repository_id)?)
+        .await?
         .repo_sync_work_branch_preview(&repository_id, &to)
         .await?)
 }
@@ -71,7 +78,11 @@ pub async fn repo_sync_agent_branches(
     state: State<'_, AppState>,
     repository_id: String,
 ) -> ApiResult<Vec<OpenAgentBranch>> {
-    Ok(state.core.repo_sync_agent_branches(&repository_id).await?)
+    Ok(state
+        .reading(Readable::repository(&repository_id)?)
+        .await?
+        .repo_sync_agent_branches(&repository_id)
+        .await?)
 }
 
 #[tauri::command]
@@ -79,7 +90,11 @@ pub async fn repo_sync_stale_branches(
     state: State<'_, AppState>,
     repository_id: String,
 ) -> ApiResult<Vec<StaleBranch>> {
-    Ok(state.core.repo_sync_stale_branches(&repository_id).await?)
+    Ok(state
+        .reading(Readable::repository(&repository_id)?)
+        .await?
+        .repo_sync_stale_branches(&repository_id)
+        .await?)
 }
 
 /// The dry run: fetches, changes no branch.
@@ -88,7 +103,11 @@ pub async fn repo_sync_preview(
     state: State<'_, AppState>,
     repository_id: String,
 ) -> ApiResult<SyncPlan> {
-    Ok(state.core.repo_sync_preview(&repository_id).await?)
+    Ok(state
+        .reading(Readable::repository(&repository_id)?)
+        .await?
+        .repo_sync_preview(&repository_id)
+        .await?)
 }
 
 #[tauri::command]
@@ -106,7 +125,11 @@ pub async fn repo_sync_history(
     repository_id: String,
     limit: u32,
 ) -> ApiResult<Vec<SyncRun>> {
-    Ok(state.core.repo_sync_history(&repository_id, limit).await?)
+    Ok(state
+        .reading(Readable::repository(&repository_id)?)
+        .await?
+        .repo_sync_history(&repository_id, limit)
+        .await?)
 }
 
 #[tauri::command]
@@ -171,7 +194,11 @@ pub async fn repo_sync_approvals(
     repository_id: String,
     limit: u32,
 ) -> ApiResult<Vec<RepoApproval>> {
-    Ok(state.core.repo_approvals(&repository_id, limit).await?)
+    Ok(state
+        .reading(Readable::repository(&repository_id)?)
+        .await?
+        .repo_approvals(&repository_id, limit)
+        .await?)
 }
 
 #[tauri::command]

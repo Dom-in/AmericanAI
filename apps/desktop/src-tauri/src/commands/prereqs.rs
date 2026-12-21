@@ -11,7 +11,8 @@ use tauri::State;
 
 #[tauri::command]
 pub async fn prereqs_list_missing(state: State<'_, AppState>) -> ApiResult<Vec<MissingPrereqView>> {
-    Ok(state.core.prereqs_list_missing().await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.prereqs_list_missing_for(&actor).await?)
 }
 
 #[tauri::command]
@@ -33,7 +34,11 @@ pub async fn prereqs_install_status(
     state: State<'_, AppState>,
     request_id: String,
 ) -> ApiResult<InstallStatus> {
-    Ok(state.core.prereqs_install_status(&request_id).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .prereqs_install_status_for(&actor, &request_id)
+        .await?)
 }
 
 #[tauri::command]
@@ -54,7 +59,11 @@ pub async fn prereqs_dismiss(
     prereq_id: String,
     until: DateTime<Utc>,
 ) -> ApiResult<()> {
-    Ok(state.core.prereqs_dismiss(&prereq_id, until)?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .prereqs_dismiss(&actor, &prereq_id, until)
+        .await?)
 }
 
 #[tauri::command]
@@ -62,7 +71,11 @@ pub async fn prereqs_list_assignees(
     state: State<'_, AppState>,
     prereq_id: String,
 ) -> ApiResult<Vec<AssigneeOption>> {
-    Ok(state.core.prereqs_list_assignees(&prereq_id).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .prereqs_list_assignees(&actor, &prereq_id)
+        .await?)
 }
 
 /// Opens the publisher's official download page. Takes an id, never a URL.
@@ -72,7 +85,7 @@ pub async fn prereqs_open_download_page(
     prereq_id: String,
 ) -> ApiResult<()> {
     // Only a signed-in person opens pages from the popup.
-    state.owner.current().await?;
+    state.signed_in().await?;
     Ok(state.core.prereqs_open_download_page(&prereq_id)?)
 }
 

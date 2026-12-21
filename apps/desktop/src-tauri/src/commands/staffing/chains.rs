@@ -5,6 +5,7 @@
 use super::changed;
 use crate::error::ApiResult;
 use crate::state::AppState;
+use aai_app::Readable;
 use aai_core::id::EmployeeId;
 use aai_staffing::{
     Chain, ChainProposal, EligibilityReport, ModelEligibility, ModelOption, ProposalPrefs,
@@ -34,7 +35,12 @@ pub async fn staffing_get_chain(
     state: State<'_, AppState>,
     employee_id: EmployeeId,
 ) -> ApiResult<ChainContext> {
-    let e = state.core.org.get_employee(employee_id).await?;
+    let e = state
+        .reading(Readable::Employee(employee_id))
+        .await?
+        .org
+        .get_employee(employee_id)
+        .await?;
     let stored = state.core.staffing.chain(employee_id).await?;
     Ok(ChainContext {
         employee: ChainEmployee {
@@ -151,7 +157,11 @@ pub async fn staffing_propose_chain(
     state: State<'_, AppState>,
     employee_id: EmployeeId,
 ) -> ApiResult<ChainProposal> {
-    let pool = state.core.connected_pool().await?;
+    let pool = state
+        .reading(Readable::Employee(employee_id))
+        .await?
+        .connected_pool()
+        .await?;
     let stats = state.core.staffing_review_stats().await?;
     Ok(state
         .core
@@ -166,7 +176,11 @@ pub async fn staffing_check_chain(
     employee_id: EmployeeId,
     chain: Chain,
 ) -> ApiResult<EligibilityReport> {
-    let pool = state.core.connected_pool().await?;
+    let pool = state
+        .reading(Readable::Employee(employee_id))
+        .await?
+        .connected_pool()
+        .await?;
     Ok(state
         .core
         .staffing
@@ -176,7 +190,7 @@ pub async fn staffing_check_chain(
 
 #[tauri::command]
 pub async fn staffing_model_options(state: State<'_, AppState>) -> ApiResult<Vec<ModelOption>> {
-    let pool = state.core.connected_pool().await?;
+    let pool = state.signed_in().await?.connected_pool().await?;
     Ok(state.core.staffing.model_options(&pool).await?)
 }
 
@@ -185,7 +199,12 @@ pub async fn staffing_chain_history(
     state: State<'_, AppState>,
     employee_id: EmployeeId,
 ) -> ApiResult<Vec<StoredChain>> {
-    Ok(state.core.staffing.chain_history(employee_id).await?)
+    Ok(state
+        .reading(Readable::Employee(employee_id))
+        .await?
+        .staffing
+        .chain_history(employee_id)
+        .await?)
 }
 
 #[tauri::command]
@@ -218,7 +237,11 @@ pub async fn staffing_eligibility(
     state: State<'_, AppState>,
     employee_id: EmployeeId,
 ) -> ApiResult<Vec<ModelEligibility>> {
-    let pool = state.core.connected_pool().await?;
+    let pool = state
+        .reading(Readable::Employee(employee_id))
+        .await?
+        .connected_pool()
+        .await?;
     Ok(state
         .core
         .staffing

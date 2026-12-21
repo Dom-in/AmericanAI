@@ -13,31 +13,32 @@ use aai_models::{
     Capability, CatalogEntry, ManualModel, ManualPatch, ModelKey, ModelPage, ModelQuery,
     PriceInput, Scope, ScopeListingStatus, SettingsPatch, TierInput,
 };
+use aai_security::Action;
 use serde_json::json;
 use tauri::State;
 
 #[tauri::command]
 pub async fn catalog_search(state: State<'_, AppState>, query: ModelQuery) -> ApiResult<ModelPage> {
-    Ok(state.core.catalog.search(&query).await?)
+    Ok(state.signed_in().await?.catalog.search(&query).await?)
 }
 
 #[tauri::command]
 pub async fn catalog_get(state: State<'_, AppState>, key: ModelKey) -> ApiResult<CatalogEntry> {
-    Ok(state.core.catalog.require(&key).await?)
+    Ok(state.signed_in().await?.catalog.require(&key).await?)
 }
 
 #[tauri::command]
 pub async fn catalog_listing_status(
     state: State<'_, AppState>,
 ) -> ApiResult<Vec<ScopeListingStatus>> {
-    Ok(state.core.catalog.listing_statuses().await?)
+    Ok(state.signed_in().await?.catalog.listing_statuses().await?)
 }
 
 /// List every enabled account again and sync the catalogue. Sends one
 /// model-list request per account; no chat request.
 #[tauri::command]
 pub async fn catalog_refresh(state: State<'_, AppState>) -> ApiResult<RefreshResult> {
-    state.owner.current().await?;
+    state.app_action(Action::AccountManage).await?;
     Ok(state.core.refresh_catalog().await?)
 }
 
@@ -68,7 +69,7 @@ pub async fn catalog_add_manual(
     scope: Scope,
     model: ManualModel,
 ) -> ApiResult<CatalogEntry> {
-    state.owner.current().await?;
+    state.app_action(Action::AccountManage).await?;
     let entry = state.core.catalog.add_manual(scope, &model).await?;
     record(
         &state,
@@ -106,7 +107,7 @@ pub async fn catalog_reset_capability(
     key: ModelKey,
     capability: Capability,
 ) -> ApiResult<CatalogEntry> {
-    state.owner.current().await?;
+    state.app_action(Action::AccountManage).await?;
     state
         .core
         .catalog
@@ -124,7 +125,7 @@ pub async fn catalog_reset_capability(
 
 #[tauri::command]
 pub async fn catalog_remove_manual(state: State<'_, AppState>, key: ModelKey) -> ApiResult<()> {
-    state.owner.current().await?;
+    state.app_action(Action::AccountManage).await?;
     state.core.catalog.remove_manual(&key).await?;
     record(
         &state,
