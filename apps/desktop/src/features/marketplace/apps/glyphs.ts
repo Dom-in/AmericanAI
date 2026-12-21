@@ -6,11 +6,11 @@
  * An app that is not listed gets its category's icon, so a new entry in apps.json needs nothing here.
  */
 import {
-  AlarmClock, AppWindow, Bell, BookMarked, BookOpen, Bot, Boxes, Braces, Briefcase, Bug, Calendar, CalendarCheck, ChartColumn, ChartLine, ChartPie,
+  AlarmClock, AppWindow, Bell, BookMarked, BookOpen, Bot, Braces, Briefcase, Bug, Calendar, CalendarCheck, ChartColumn, ChartLine, ChartPie,
   CircleDollarSign, ClipboardList, Cloud, Code, Compass, Contact, CreditCard, Database, DatabaseZap, FileCode, FilePen, FileText, Filter, FlaskConical, FolderOpen, Gauge, GitMerge,
-  Globe, GraduationCap, Handshake, Headset, Highlighter, Kanban, Landmark, Languages, Layers, LayoutTemplate, Library, ListChecks, ListTodo, Mail, MailCheck,
+  Globe, GraduationCap, Handshake, Headset, Highlighter, Kanban, Landmark, Languages, LayoutTemplate, Library, ListChecks, ListTodo, Mail, MailCheck,
   Map as MapIcon, Megaphone, MessageCircle, MessagesSquare, Mic, MousePointerClick, NotebookPen, Palette, PenTool, Phone, Plane, Plug, Receipt, Rocket, Search, SearchCode, Send,
-  Server, ServerCog, ShoppingBag, ShoppingCart, Shapes, Smartphone, Sparkles, SquareCheckBig, Store, Table, Target, TextSearch, ToggleRight, TrendingUp, Users, Workflow, Wrench, Zap,
+  Server, ServerCog, ShoppingCart, Shapes, Smartphone, Sparkles, SquareCheckBig, Store, Table, Target, TextSearch, ToggleRight, TrendingUp, Users, Workflow, Wrench, Zap,
   type LucideIcon,
 } from "lucide-react";
 import type { AppCategory } from "@/lib/api-apps";
@@ -52,7 +52,7 @@ const APP: Record<string, LucideIcon> = {
   linear: ListChecks,
   asana: ListTodo,
   monday: Kanban,
-  clickup: Layers,
+  clickup: SquareCheckBig,
   airtable: Table,
   tally: ClipboardList,
   typeform: ClipboardList,
@@ -100,7 +100,7 @@ const APP: Record<string, LucideIcon> = {
   launchdarkly: ToggleRight,
   expo: Smartphone,
   postman: Braces,
-  "shopify-dev": ShoppingBag,
+  "shopify-dev": BookOpen,
   deepwiki: BookOpen,
   "microsoft-learn": BookOpen,
   "cloudflare-docs": BookOpen,
@@ -110,14 +110,14 @@ const APP: Record<string, LucideIcon> = {
   "openai-docs": BookOpen,
   context7: BookOpen,
   // Hosting
-  cloudflare: Cloud,
+  cloudflare: Globe,
   heroku: Cloud,
   railway: Rocket,
   render: ServerCog,
   planetscale: Database,
   mongodb: Database,
   prisma: Database,
-  qdrant: Boxes,
+  qdrant: TextSearch,
   upstash: DatabaseZap,
   // Automation
   playwright: MousePointerClick,
