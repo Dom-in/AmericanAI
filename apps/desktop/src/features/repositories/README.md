@@ -90,7 +90,6 @@ command.
      api={repositoriesApi}
      onInstallPrereq={(prereq) => openPrereqPopup(prereq.id)}
      onOpenTask={(taskId) => navigate(`/tasks/${taskId}`)}
-     cloneBase="C:\\Code"
    />
    ```
    `onInstallPrereq` receives this screen's `PrereqStatus`; open the popup for that `id` (the popup reads its own install recipe from the backend).

@@ -7,7 +7,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import { BranchesBody } from "./BranchesTab";
+import { CloneFolder } from "./CloneFolder";
 import { ConnectForm } from "./ConnectRepoDialog";
+import { ForgetFacts, ForgetHeld } from "./ForgetRepository";
 import { EMP_ADA, REPO_ID, RUN, SETUP, branch, ci, pendingApi, settings, stale, view } from "./fixtures.test-data";
 import { CompanyHeld, RepoCompanyForm } from "./RepoCompany";
 import { ProjectSetupBody } from "./ProjectSetupTab";
@@ -317,6 +319,33 @@ describe("Connect a repository", () => {
     expect(html).toContain('placeholder="owner/name"');
     expect(html).toContain("Folder on this computer");
     expect(buttonTag(html, "Connect and download")).not.toContain("disabled");
+    // No place is filled in for the owner.
+    expect(html).toContain("Choose a place…");
+    expect(html).not.toContain('value="C:');
+  });
+});
+
+describe("Removing a repository from the app", () => {
+  it("is in its settings, and says that nothing is deleted before it happens", () => {
+    const html = renderToStaticMarkup(createElement(SettingsTab, { api: pendingApi, view: view(), employees: EMPLOYEES, onChanged: noop, onCompany: noop, onForgotten: noop }));
+    expect(buttonTag(html, "Remove from the app")).not.toContain("disabled");
+    expect(html).toContain("Your folder and everything on GitHub stay");
+    const facts = renderToStaticMarkup(createElement(ForgetFacts));
+    expect(facts).toContain("Nothing is deleted on this computer or on GitHub");
+    expect(facts).toContain("choose an empty folder");
+  });
+
+  it("names the work that has to end first", () => {
+    const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(ForgetHeld, { held: [{ task_id: "t9", title: "Fix the menu" }] })));
+    expect(html).toContain('href="/tasks/t9"');
+    expect(html).toContain("Finish or cancel these tasks first");
+  });
+});
+
+describe("the folder a repository is downloaded to", () => {
+  it("is shown in full, and that it is made", () => {
+    const html = renderToStaticMarkup(createElement(CloneFolder, { value: "D:\\Work\\shop", name: "shop", onChange: noop }));
+    expect(html).toContain("The code goes into D:\\Work\\shop. This folder is made if it is not there yet.");
   });
 });
 

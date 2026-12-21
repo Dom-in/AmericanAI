@@ -31,12 +31,13 @@ export interface RepoDetailProps {
   choice?: FinishChoice | undefined;
   onChoice?: ((choice: FinishChoice) => void) | undefined;
   onSynced: () => void;
+  onForgotten?: (() => void) | undefined;
   onInstallPrereq: (prereq: PrereqStatus, view: RepoSyncView) => void;
   onOpenTask?: ((taskId: string) => void) | undefined;
   initialTab?: DetailTab;
 }
 
-export function RepoDetail({ api, view, employees, onChanged, choice, onChoice, onSynced, onInstallPrereq, onOpenTask, initialTab = "branches" }: RepoDetailProps) {
+export function RepoDetail({ api, view, employees, onChanged, choice, onChoice, onSynced, onForgotten, onInstallPrereq, onOpenTask, initialTab = "branches" }: RepoDetailProps) {
   const t = useT();
   const [tab, setTab] = useState<DetailTab>(initialTab);
   const base = useId();
@@ -82,7 +83,7 @@ export function RepoDetail({ api, view, employees, onChanged, choice, onChoice, 
           </div>
         )}
         {tab === "actions" && <ActionsPanel repositoryId={view.repository_id} repositoryName={view.full_name} />}
-        {tab === "settings" && <SettingsTab key={view.repository_id} api={api} view={view} employees={employees} onChanged={onChanged} choice={choice} onChoice={onChoice} onCompany={onSynced} />}
+        {tab === "settings" && <SettingsTab key={view.repository_id} api={api} view={view} employees={employees} onChanged={onChanged} choice={choice} onChoice={onChoice} onCompany={onSynced} onForgotten={onForgotten} />}
         {tab === "setup" && <ProjectSetupTab api={api} view={view} onInstallPrereq={onInstallPrereq} />}
         {tab === "sync" && <SyncTab api={api} view={view} employees={employees} onSynced={onSynced} />}
       </div>

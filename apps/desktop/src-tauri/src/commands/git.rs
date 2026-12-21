@@ -5,7 +5,7 @@ use crate::state::AppState;
 use aai_app::Readable;
 use aai_app::repos::{
     ConnectRepositoryInput, ConnectedRepository, GithubConnection, GithubPage, GuideFor,
-    PullRequestGuide, PullRequestView, RepoFinishChoice, RepositoryAssignment,
+    PullRequestGuide, PullRequestView, RepoFinishChoice, RepositoryAssignment, RepositoryForgotten,
 };
 use aai_core::id::{CompanyId, ProjectId, TaskId};
 use aai_git::service::AccountAccess;
@@ -188,6 +188,29 @@ pub async fn pull_request_open(
         .core
         .pull_request_open(&actor, proposal_id, &commit)
         .await?)
+}
+
+/// Remove a repository from the app; its folder and its host are not touched.
+/// Nothing changes while work in it is unfinished; the answer names that work.
+#[tauri::command]
+pub async fn git_repository_forget(
+    state: State<'_, AppState>,
+    repository_id: RepositoryId,
+) -> ApiResult<RepositoryForgotten> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.repository_forget(&actor, repository_id).await?)
+}
+
+/// The system's folder dialog, for where a repository is downloaded to. The
+/// choice is only checked and used once it comes back with
+/// [`git_connect_repository`] or [`git_repository_download`].
+#[tauri::command]
+pub async fn git_repository_pick_folder(
+    state: State<'_, AppState>,
+    window: tauri::Window,
+) -> ApiResult<Option<std::path::PathBuf>> {
+    state.app_action(Action::SettingsChange).await?;
+    crate::save_dialog::pick_folder(&window).await
 }
 
 /// Give a repository to a company and, optionally, one of its projects.

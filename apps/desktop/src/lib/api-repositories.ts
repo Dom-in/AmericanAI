@@ -29,6 +29,7 @@ import type {
   RepoSyncView,
   RepositoriesApi,
   RepositoryAssignment,
+  RepositoryForgotten,
   RetargetConfirmation,
   SettingsChange,
   SettingsPatch,
@@ -64,7 +65,7 @@ async function listCompanies(): Promise<CompanyRef[]> {
   );
 }
 
-export const repositoriesApi: RepositoriesApi = {
+export const repositoriesApi: RepositoriesApi & { pickFolder: () => Promise<string | null> } = {
   listRepositories: () => call<RepoSyncView[]>("repo_sync_list"),
   remoteBranches: (repositoryId) => call<string[]>("repo_sync_remote_branches", { repositoryId }),
   previewWorkBranch: (repositoryId, to) => call<WorkBranchPreview>("repo_sync_work_branch_preview", { repositoryId, to }),
@@ -100,6 +101,9 @@ export const repositoriesApi: RepositoriesApi = {
   taskPullRequests: (taskId) => call<PreparedPullRequest[]>("task_pull_requests", { taskId }),
   openPullRequest: (proposalId, commit) => call<PreparedPullRequest>("pull_request_open", { proposalId, commit }),
   assignRepository: (repositoryId, companyId, projectId) => call<RepositoryAssignment>("git_repository_assign", { repositoryId, companyId, projectId }),
+  forgetRepository: (repositoryId) => call<RepositoryForgotten>("git_repository_forget", { repositoryId }),
+  /** The system's folder dialog; null when it was closed. */
+  pickFolder: () => call<string | null>("git_repository_pick_folder"),
   listCompanies,
   listEmployees,
 };
