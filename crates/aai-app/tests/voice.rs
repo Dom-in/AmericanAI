@@ -390,10 +390,16 @@ async fn a_voice_message_stays_here_and_the_model_gets_its_words() {
     core.gateway
         .install_provider(account, Arc::new(provider.clone()));
     core.gateway.discover_models(account).await.unwrap();
-    let chat = core.conversations().create(NewConversation::default());
-    let chat = chat.await.unwrap().id;
-    let check = core.attachments_check(&owner, &[second.id], account, "m", Some(chat));
-    assert!(!check.await.unwrap().blocked);
+    let chat = core
+        .conversations()
+        .create(NewConversation::default())
+        .await
+        .unwrap()
+        .id;
+    let check = core
+        .attachments_check(&owner, &[second.id], account, "m", Some(chat))
+        .await;
+    assert!(!check.unwrap().blocked);
     let turn = |text: &str, attachments| TurnRequest {
         request_id: aai_core::id::MessageId::new().to_string(),
         conversation_id: chat,

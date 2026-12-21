@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-voice-message-play"
+description = "Enables the voice_message_play command without any pre-configured scope."
+commands.allow = ["voice_message_play"]
+
+[[permission]]
+identifier = "deny-voice-message-play"
+description = "Denies the voice_message_play command without any pre-configured scope."
+commands.deny = ["voice_message_play"]
