@@ -171,7 +171,7 @@ fn merge(answers: impl IntoIterator<Item = (Answer, Reason)>) -> Option<(Answer,
 
 impl AppCore {
     fn example_workspace(&self) -> CoreResult<Workspace> {
-        let root = self.workspaces.join(EXAMPLE_WORKSPACE);
+        let root = self.folders.workspaces().join(EXAMPLE_WORKSPACE);
         let file = root.join(lines::EXAMPLE_FILE);
         let made = std::fs::create_dir_all(root.join(lines::EXAMPLE_FOLDER)).and_then(|()| {
             if file.exists() {

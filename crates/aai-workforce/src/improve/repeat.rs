@@ -8,7 +8,7 @@
 //! names of months, so "Report for May 3" and "Report for June 7" are one
 //! piece of work.
 
-use super::months::is_month;
+use super::months::{is_month, leads_to_date};
 use super::store::{CHAT_REPLY, ImproveStore, internal};
 use crate::learning::LessonRecorder;
 use aai_core::CoreResult;
@@ -49,10 +49,14 @@ pub struct NewRepeat {
 /// What makes two tasks the same work, or `None` when the title says too little.
 fn work_key(kind: &str, title: &str) -> Option<String> {
     let lower = title.to_lowercase();
-    let words: Vec<&str> = lower
+    let mut words: Vec<&str> = lower
         .split(|c: char| !c.is_alphanumeric())
         .filter(|w| !w.is_empty() && !w.chars().any(char::is_numeric) && !is_month(w))
         .collect();
+    // "Report for March": without the month, the "for" says nothing.
+    while words.last().is_some_and(|w| leads_to_date(w)) {
+        words.pop();
+    }
     (words.len() >= MIN_WORDS).then(|| {
         format!("{kind}: {}", words.join(" "))
             .chars()
@@ -234,6 +238,7 @@ mod tests {
         // Dates written with the month's name, in the owner's language.
         for (a, b) in [
             ("Sales report May 2026", "Sales report, 3 June"),
+            ("Sales report for March", "Sales report from 3 June"),
             (
                 "Raport sprzedaży za grudzień",
                 "Raport sprzedaży, 21 stycznia",
@@ -247,6 +252,7 @@ mod tests {
         }
         assert_eq!(work_key("other", "Report December"), None);
         assert_eq!(work_key("other", "Report 12"), None);
+        assert_eq!(work_key("other", "Report for March"), None);
         assert!(work_key("other", "Raport o sprzedaży").is_some());
     }
 }

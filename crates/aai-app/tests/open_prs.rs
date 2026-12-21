@@ -9,7 +9,7 @@ use aai_app::company_delete::CompanyDeletion;
 use aai_app::repos::sync::{RemoteMode, SettingsPatch};
 use aai_app::repos::{ConnectRepositoryInput, PullRequestView};
 use aai_core::id::{CompanyId, EmployeeId, TaskId};
-use aai_core::{ApprovalPolicy, CoreError};
+use aai_core::{ApprovalPolicy, CoreError, RefusalCode};
 use aai_extagent::{
     Allowance, AuthConfig, AuthMode, ExternalAgentSpec, OutputFormat, PERM_EXTERNAL_AGENT,
     PromptDelivery, RunStyle,
@@ -597,8 +597,12 @@ async fn prepared_work_waits_for_the_owners_click() {
     let refused = w
         .core
         .pull_request_open(&w.owner, pr.proposal.id, &pr.proposal.head_commit)
-        .await;
-    assert!(matches!(refused, Err(CoreError::PermissionDenied(_))));
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(&refused, CoreError::Refused(r) if r.code == RefusalCode::EmergencyStop),
+        "{refused:?}"
+    );
     w.core.set_emergency_stop(false).await.unwrap();
     assert!(w.pulls().is_empty() && w.pushed(&w.origin()).is_empty());
 
@@ -866,11 +870,11 @@ async fn a_stop_during_a_check_sends_nothing() {
     });
     let id = w.task("Say hello").await;
     let said = w.said(id).await;
-    assert!(owner.is_finished(), "the check never ran: {said}");
-    assert!(said.contains("The run was stopped"), "{said}");
     let pr = w.prepared(id).await;
-    assert_eq!(pr.proposal.state, ProposalState::Ready, "{pr:?}");
     let body = &pr.proposal.body;
+    assert!(owner.is_finished(), "the check never ran: {said}\n{body}");
+    assert!(said.contains("The run was stopped"), "{said}");
+    assert_eq!(pr.proposal.state, ProposalState::Ready, "{pr:?}");
     assert_eq!(body.matches("the work was stopped").count(), 2, "{body}");
     assert!(!beats[1].exists(), "no check starts after a Stop");
     assert!(w.pulls().is_empty() && w.pushed(&w.origin()).is_empty());
@@ -1068,7 +1072,7 @@ async fn engine_task(w: &World, base: Option<&str>, summary: &str, about: &str) 
     }
     let steps = json!([
         {"tool": "git_branch", "arguments": {"action": "start", "name": "bob/notes"}},
-        {"tool": "fs_write", "arguments": {"path": "worktrees/widgets/bob-notes/NOTES.md", "content": "# Notes\n"}},
+        {"tool": "fs_write", "arguments": {"path": "worktrees/clone/bob-notes/NOTES.md", "content": "# Notes\n"}},
         {"tool": "git_commit", "arguments": {"message": "Add notes"}},
         {"tool": "git_push", "arguments": {}},
         {"tool": "git_open_pull_request", "arguments": open},
@@ -1213,7 +1217,7 @@ async fn an_automations_employee_reads_but_neither_pushes_nor_opens() {
         .await
         .unwrap();
     let steps = json!([
-        {"tool": "fs_read", "arguments": {"path": "worktrees/widgets/bob-notes/NOTES.md"}},
+        {"tool": "fs_read", "arguments": {"path": "worktrees/clone/bob-notes/NOTES.md"}},
         {"tool": "git_push", "arguments": {}},
         {"tool": "git_open_pull_request", "arguments": {"summary": NOTES}},
         {"text": "I could only read."},

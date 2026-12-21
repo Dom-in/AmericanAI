@@ -30,6 +30,31 @@ describe("a task's work folder", () => {
 });
 
 describe("backend text", () => {
+  // As aai-runtime, aai-security, aai-org, aai-workforce and aai-extagent write them.
+  it.each([
+    ["waiting for a person to approve `fs_write` (approval 01a299c5-2389-758c-85bd-fcf63a152d63)", "wait.approve"],
+    ["no standing or run permission covers this exact action", "perm.none"],
+    ["this work was delegated by employee 01a299c5, who has no permission for this action; delegated work never gets more autonomy than whoever asked", "perm.asker"],
+    ["delete actions at critical risk need a person's approval every time; they can never be allowed permanently", "perm.always"],
+    ["the approval rule of the job this employee was hired for counts again", "jobRules.again"],
+    ["Updated details of Elena (Editor)", "audit.details"],
+    ["invalid input: path refused: D:\\old\\w: outside the company's worktree folder D:\\new\\w", "folder.outside"],
+  ])("knows %s", async (text, key) => {
+    await setLocale("pl");
+    const shown = backendText(text);
+    expect(shown.key).toBe(key);
+    expect(shown.text).not.toMatch(/approv|permission|employee|folder D:/);
+  });
+
+  it("says why work did not go on, and keeps the English behind it", async () => {
+    await setLocale("pl");
+    const raw = "Work did not continue: invalid input: path refused: D:\\old\\w: outside the company's worktree folder D:\\new\\w";
+    const shown = backendText(raw);
+    expect(shown.text).toBe("Praca nie ruszyła dalej: Pliki tego zadania są poza folderem tej firmy, więc aplikacja ich nie rusza.");
+    expect(shown.detail).toBe(raw);
+    expect(backendLine("Work did not continue: something new")).toBe("Praca nie ruszyła dalej: something new");
+  });
+
   it("says why a linked PC did not do a task", () => {
     expect(backendLine('Returned from paired device "DESKTOP": it declined the task (its owner said no)')).toBe("Came back from DESKTOP: its owner said no");
     expect(backendLine('Returned from paired device "DESKTOP": it stopped answering (disconnected or too slow)')).toBe("Came back from DESKTOP: it stopped answering");
