@@ -42,7 +42,7 @@ export interface FirstRunProps {
   onStarted: (made: SimpleStarted, who: { name: string; title: string; goal: string; demo: boolean; noAi: boolean }) => void;
   onSkip: () => void;
   /** Connect an AI for this employee, made earlier without one, instead of the whole start. */
-  connectFor?: { employeeId: string; name: string; onConnected: (demo: boolean) => void };
+  connectFor?: { employeeId: string; name: string; practice?: boolean; onConnected: (demo: boolean) => void };
   /** Rendering tests: where to start, and a problem to show. */
   initialProgress?: Progress;
   initialProblem?: Problem;
@@ -177,7 +177,7 @@ export function FirstRun(props: FirstRunProps) {
             // The key is not kept for another try: it is asked for again.
             again.current = () => fix("other_key");
           }}
-          onDemo={() => void run("demo", () => connectDemo(backend, models, t("firstRun.connect.demoAccount")), connected)}
+          onDemo={connectFor?.practice ? undefined : () => void run("demo", () => connectDemo(backend, models, t("firstRun.connect.demoAccount")), connected)}
           onLater={connectFor ? undefined : () => update({ pick: null, later: true, step: progress.goal.trim() ? "hire" : "goal" })}
           onKeyOpen={panels.setKeyOpen}
           onMore={() => panels.setMoreOpen(true)}

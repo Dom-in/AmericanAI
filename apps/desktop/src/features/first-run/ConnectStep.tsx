@@ -33,7 +33,8 @@ export interface ConnectStepProps {
   onReady: (m: StartOption) => void;
   onLocal: (p: LocalProbe) => void;
   onKey: (service: ProviderDescriptor, key: string) => void;
-  onDemo: () => void;
+  /** Practice mode. Absent for an employee already in it. */
+  onDemo?: () => void;
   /** Go on without an AI. Absent where an AI is the point, as when connecting one for an employee. */
   onLater?: () => void;
   onKeyOpen: (open: boolean) => void;
@@ -59,10 +60,7 @@ export function ConnectStep(p: ConnectStepProps) {
       id: s.provider,
       node: <Way icon={Cpu} title={t("firstRun.connect.use", { name: s.provider_name })} note={`${t("firstRun.connect.found")} ${t("firstRun.cost.local")}`} busy={p.busy === s.provider} disabled={waiting} onClick={() => p.onLocal(s)} />,
     })),
-    {
-      id: "demo",
-      node: <Way icon={Eye} title={t("firstRun.connect.demo")} note={t("firstRun.connect.demoNote")} busy={p.busy === "demo"} disabled={waiting} onClick={p.onDemo} />,
-    },
+    ...(p.onDemo ? [{ id: "demo", node: <Way icon={Eye} title={t("firstRun.connect.demo")} note={t("firstRun.connect.demoNote")} busy={p.busy === "demo"} disabled={waiting} onClick={p.onDemo} /> }] : []),
     {
       id: "key",
       node: (

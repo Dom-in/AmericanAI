@@ -115,6 +115,13 @@ describe("without an AI", () => {
     expect(text).not.toContain("Step 1 of 3");
   });
 
+  it("offers practice mode only to an employee not already in it", () => {
+    const fresh = ways(render({ connectFor: { employeeId: "e", name: "Ola", onConnected: never } }));
+    const practising = ways(render({ connectFor: { employeeId: "e", name: "Ola", practice: true, onConnected: never } }));
+    expect(fresh.some((w) => w === "Just look around")).toBe(true);
+    expect(practising.some((w) => w === "Just look around")).toBe(false);
+  });
+
   it("asks to connect the chosen AI to the employee, with one button", () => {
     const html = render({ models: [model("m", "a")], connectFor: { employeeId: "e", name: "Ola", onConnected: never }, initialProgress: at("connect") });
     const text = textOf(html);
