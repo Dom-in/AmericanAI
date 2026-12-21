@@ -46,7 +46,7 @@ export function EmployeeHero({ view, org, busy, onAct, onEdit }: HeadProps & { o
             {tt("org.reinstate")}
           </Button>
         )}
-        <Button size="sm" icon={Pencil} onClick={onEdit} disabled={retired}>
+        <Button size="sm" icon={Pencil} onClick={onEdit} why={retired && tt("whyOff.left")}>
           {tt("common.edit")}
         </Button>
         <EmployeePauseButton employee={e} disabled={retired} />

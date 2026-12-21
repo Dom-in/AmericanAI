@@ -108,7 +108,7 @@ export function RestartDialogView(p: RestartDialogViewProps) {
                 {t("updateBar.pauseAndWait")}
               </Button>
             )}
-            <Button variant="danger" onClick={p.onRestart} busy={p.installing} disabled={!p.canInstall}>
+            <Button variant="danger" onClick={p.onRestart} busy={p.installing} why={!p.canInstall && t("updates.devBuild")}>
               {t("updateBar.restartAnyway")}
             </Button>
           </>
@@ -117,7 +117,7 @@ export function RestartDialogView(p: RestartDialogViewProps) {
             <Button variant="ghost" onClick={p.onClose} data-autofocus>
               {t("common.cancel")}
             </Button>
-            <Button variant="primary" onClick={p.onRestart} busy={p.installing} disabled={!p.canInstall}>
+            <Button variant="primary" onClick={p.onRestart} busy={p.installing} why={!p.canInstall && t("updates.devBuild")}>
               {t("updates.restartInstall")}
             </Button>
           </>

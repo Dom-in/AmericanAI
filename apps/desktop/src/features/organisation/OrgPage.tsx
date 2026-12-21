@@ -404,7 +404,7 @@ function DepartmentDialog({ companyId, departments, onClose }: { companyId: stri
           <Button variant="ghost" onClick={onClose}>
             {tt("common.cancel")}
           </Button>
-          <Button variant="primary" type="submit" form="new-department" busy={create.isPending} disabled={!name.trim()}>
+          <Button variant="primary" type="submit" form="new-department" busy={create.isPending} why={!name.trim() && tt("whyOff.missing")}>
             {tt("org.create")}
           </Button>
         </>

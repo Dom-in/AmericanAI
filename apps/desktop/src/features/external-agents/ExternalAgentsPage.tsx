@@ -71,7 +71,7 @@ function AgentRow({ agent, canManage }: { agent: ExtAgentView; canManage: boolea
             </Button>
           </>
         ) : (
-          <Button size="sm" onClick={() => add.mutate()} busy={add.isPending} disabled={agent.connection.state === "not_allowed_by_vendor_terms"}>
+          <Button size="sm" onClick={() => add.mutate()} busy={add.isPending} why={agent.connection.state === "not_allowed_by_vendor_terms" && t("whyOff.vendorTerms")}>
             {t("externalAgents.add")}
           </Button>
         )}

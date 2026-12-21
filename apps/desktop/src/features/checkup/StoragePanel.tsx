@@ -248,7 +248,7 @@ function Compact({ report: r, onChanged }: { report: StorageReport; onChanged: (
         </ul>
       )}
       <div>
-        <Button size="sm" disabled={blocked || !r.database} onClick={() => setAsking(true)}>
+        <Button size="sm" why={blocked && t("whyOff.above")} disabled={!r.database} onClick={() => setAsking(true)}>
           {t("checkup.storage.compactNow")}
         </Button>
       </div>

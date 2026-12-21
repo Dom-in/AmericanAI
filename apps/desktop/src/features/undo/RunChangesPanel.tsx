@@ -57,7 +57,7 @@ export function RunChangesPanel({ runId, summary }: { runId: string; summary?: R
       actions={
         <>
           <Switch label={t("undo.keepSnapshots")} checked={run.kept} disabled={keep.isPending} onChange={(v) => keep.mutate(v)} />
-          <Button size="sm" variant="primary" icon={RotateCcw} disabled={restorable.length === 0} onClick={() => setTarget({ file: null, force: false })}>
+          <Button size="sm" variant="primary" icon={RotateCcw} why={restorable.length === 0 && t("whyOff.nothingToRestore")} onClick={() => setTarget({ file: null, force: false })}>
             {t("undo.restoreRun")}
           </Button>
         </>

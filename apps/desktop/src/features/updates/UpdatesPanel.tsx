@@ -146,7 +146,7 @@ function AvailableUpdate({ update, downloaded, canInstall, downloading, progress
       )}
       <div className="toolbar">
         {downloaded ? (
-          <Button variant="primary" icon={RotateCcw} onClick={onInstall} disabled={!canInstall}>
+          <Button variant="primary" icon={RotateCcw} onClick={onInstall} why={!canInstall && t("updates.devBuild")}>
             {t("updates.restartInstall")}
           </Button>
         ) : (
