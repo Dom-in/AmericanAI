@@ -49,6 +49,7 @@ export default {
   "stop.body": "Alle Arbeit der Mitarbeiter wurde angehalten.",
   "stop.resumed": "Arbeit nach dem Notstopp fortgesetzt",
   "stop.released": "Notstopp ausgeschaltet",
+  "stop.requestEnded": "Der Notstopp wurde eingeschaltet, deshalb wurde die Antwort der KI abgebrochen. Nach dem Ausschalten können Sie es erneut versuchen.",
   "notify.taskDone": "Aufgabe erledigt",
   "notify.taskFailed": "Aufgabe fehlgeschlagen",
   "notify.taskBlocked": "Aufgabe blockiert",

@@ -49,6 +49,7 @@ export default {
   "stop.body": "Todo o trabalho dos funcionários foi parado.",
   "stop.resumed": "O trabalho foi retomado após a parada de emergência",
   "stop.released": "Parada de emergência desativada",
+  "stop.requestEnded": "A parada de emergência foi ativada, então a resposta da IA foi interrompida. Você pode tentar de novo depois de desativá-la.",
   "notify.taskDone": "Tarefa concluída",
   "notify.taskFailed": "Tarefa falhou",
   "notify.taskBlocked": "Tarefa bloqueada",

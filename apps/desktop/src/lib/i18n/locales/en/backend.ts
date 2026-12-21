@@ -49,6 +49,7 @@ export default {
   "stop.body": "All work by employees has stopped.",
   "stop.resumed": "Work resumed after the emergency stop",
   "stop.released": "Emergency stop turned off",
+  "stop.requestEnded": "Emergency stop was turned on, so the AI's answer was cut off. You can start again after you turn the stop off.",
   "notify.taskDone": "Task completed",
   "notify.taskFailed": "Task failed",
   "notify.taskBlocked": "Task blocked",

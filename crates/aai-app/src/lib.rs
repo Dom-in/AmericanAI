@@ -429,7 +429,12 @@ impl AppCore {
 
         let org = OrgService::new(db.clone(), bus.clone());
         let tasks = TaskService::new(db.clone(), bus.clone());
-        let router = Router::new(&db, gateway.clone(), bus.clone());
+        // Requests outside a run (plans, the assistant) end with the stop too.
+        let stop = cancellation.clone();
+        let router =
+            Router::new(&db, gateway.clone(), bus.clone()).with_stop(Arc::new(move || {
+                Box::pin(stop.app_token().cancelled_owned())
+            }));
 
         // The data folder and the undo store come first: run tools snapshot
         // every file before they write it (see `undo_hooks`), and the
