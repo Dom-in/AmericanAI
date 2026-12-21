@@ -68,6 +68,9 @@ enum End {
     Quiet,
     /// Only the owner can fix it.
     Stop(String),
+    /// Too few starts are left today: try again after so many seconds.
+    /// Only connecting waits; sending messages has limits of its own.
+    Later(u64),
 }
 
 pub(crate) struct Gateway {
@@ -176,6 +179,8 @@ impl Gateway {
                 self.link.give_up(&why).await;
                 Ok(false)
             }
+            // Not through `failed`: that would hold up the outbox as well.
+            Ok(End::Later(secs)) => Err(ChannelError::RateLimited(secs).into()),
             Err(LinkError::Channel(e)) => Err(self.link.failed(e).await),
             Err(e) => Err(e),
         }
@@ -201,7 +206,7 @@ impl Gateway {
                 let g = rest.gateway().await?;
                 let limit = g.session_start_limit;
                 if limit.remaining <= KEEP_STARTS {
-                    return Err(ChannelError::RateLimited(limit.reset_after.div_ceil(1000)).into());
+                    return Ok(End::Later(limit.reset_after.div_ceil(1000)));
                 }
                 g.url
             }
