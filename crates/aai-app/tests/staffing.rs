@@ -177,6 +177,14 @@ async fn a_model_the_owner_judged_strong_enough_can_be_the_boss() {
         .await
         .unwrap();
     assert_eq!(tier().await, Tier::Unrated);
+
+    // Both ratings are in the audit log, the correction without one is not.
+    let query = aai_security::AuditQuery {
+        action: Some("staffing.tier.set".into()),
+        ..Default::default()
+    };
+    let log = core.security.query_audit(&owner, &query).await.unwrap();
+    assert_eq!(log.entries.len(), 2);
 }
 
 #[tokio::test]
