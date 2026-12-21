@@ -5,7 +5,7 @@ import { CompanyPauseButton, CompanyPauseSection } from "@/features/pauses/Compa
 import { PlanFirstSetting } from "@/features/plan-first/PlanFirstSetting";
 import { SuggestedWorkPanel } from "@/features/suggested-work/SuggestedWorkPanel";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Pencil, Users } from "lucide-react";
+import { Pencil, Trash2, Users } from "lucide-react";
 import { Link } from "react-router";
 import { Disclosure } from "@/components/Disclosure";
 import { Avatar, RunRow } from "@/components/work";
@@ -25,7 +25,7 @@ import { TaskBriefRow } from "./TaskBriefRow";
  * One company. What is happening and what waits for the owner stay in view; set-up most people
  * touch once or never is closed below it.
  */
-export function CompanyOverviewPanel({ company, onEdit }: { company: Company; onEdit: () => void }) {
+export function CompanyOverviewPanel({ company, onEdit, onDelete }: { company: Company; onEdit: () => void; onDelete: () => void }) {
   const overview = useCompanyOverview(company.id);
   const client = useQueryClient();
   const stop = useMutation({
@@ -64,6 +64,9 @@ export function CompanyOverviewPanel({ company, onEdit }: { company: Company; on
             <Users size={14} aria-hidden />
             <span>{tt("org.employees")}</span>
           </Link>
+          <Button variant="ghost" icon={Trash2} onClick={onDelete}>
+            {tt("companyDelete.open")}
+          </Button>
         </div>
       </section>
 

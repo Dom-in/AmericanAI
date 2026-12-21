@@ -3,6 +3,9 @@
 use crate::error::ApiResult;
 use crate::state::AppState;
 use aai_app::Readable;
+use aai_app::company_delete::{
+    CompanyDeletion, CompanyDeletionPreview, DeletedCompany, RunningPiece,
+};
 use aai_app::{CompanyOverview, EmployeeProfileView, OrgView};
 use aai_core::id::{CompanyId, DepartmentId, EmployeeId};
 use aai_org::{
@@ -81,6 +84,44 @@ pub async fn company_update(
 ) -> ApiResult<Company> {
     let actor = state.owner.current().await?.actor();
     Ok(state.core.admin_update_company(&actor, id, patch).await?)
+}
+
+/// What deleting the company would remove and keep, for the confirmation.
+#[tauri::command]
+pub async fn company_delete_preview(
+    state: State<'_, AppState>,
+    id: CompanyId,
+) -> ApiResult<CompanyDeletionPreview> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.company_delete_preview(&actor, id).await?)
+}
+
+/// Stop everything of the company; returns what has not ended yet.
+#[tauri::command]
+pub async fn company_delete_stop(
+    state: State<'_, AppState>,
+    id: CompanyId,
+) -> ApiResult<Vec<RunningPiece>> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.company_delete_stop(&actor, id).await?)
+}
+
+/// Delete the company for good. `typed_name` is what the owner typed.
+#[tauri::command]
+pub async fn company_delete(
+    state: State<'_, AppState>,
+    id: CompanyId,
+    typed_name: String,
+) -> ApiResult<CompanyDeletion> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.company_delete(&actor, id, &typed_name).await?)
+}
+
+/// Companies that were deleted, for the records that still name them.
+#[tauri::command]
+pub async fn deleted_companies_list(state: State<'_, AppState>) -> ApiResult<Vec<DeletedCompany>> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.deleted_companies(&actor).await?)
 }
 
 #[tauri::command]

@@ -4,6 +4,7 @@
 //! recorded in the audit trail.
 
 use crate::error::{ApiError, ApiResult};
+use crate::save_dialog::{self, SavedFile};
 use crate::state::AppState;
 use aai_app::change_audit::ChangeRecord;
 use aai_bundle::{ImportPlan, ImportReport, InputRequest};
@@ -12,7 +13,7 @@ use aai_core::id::CompanyId;
 use aai_security::Action;
 use serde::Serialize;
 use serde_json::json;
-use tauri::State;
+use tauri::{State, Window};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct ExportedSetup {
@@ -46,6 +47,34 @@ pub async fn bundle_export(
         json,
         notes: outcome.notes,
     })
+}
+
+/// Export a company's setup and save it where the person says, in the system
+/// dialog. `None` when they cancel.
+#[tauri::command]
+pub async fn bundle_export_file(
+    window: Window,
+    state: State<'_, AppState>,
+    company_id: CompanyId,
+) -> ApiResult<Option<SavedFile>> {
+    let core = state
+        .reading(aai_app::Readable::Company(company_id))
+        .await?;
+    let name = core.org.get_company(company_id).await?.name;
+    let setup = bundle_export(state.clone(), company_id).await?;
+    let suggested = format!("{}.json", file_stem(&name));
+    save_dialog::save(&window, &suggested, ("JSON", "json"), setup.json).await
+}
+
+/// The company's name as a file name every system takes.
+fn file_stem(name: &str) -> String {
+    let plain: String = name
+        .chars()
+        .map(|c| if c.is_alphanumeric() { c } else { '-' })
+        .take(60)
+        .collect();
+    let plain = plain.trim_matches('-');
+    if plain.is_empty() { "company" } else { plain }.to_string()
 }
 
 /// A previewed import, waiting to be adjusted and applied.

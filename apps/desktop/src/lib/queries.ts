@@ -10,6 +10,7 @@ import { api, BACKEND_EVENT, BACKEND_EVENTS_LAGGED, BACKEND_NOTIFICATION, hasBac
 import { auditApi } from "./api-audit";
 import { automationsApi } from "./api-automations";
 import { backupsApi } from "./api-backups";
+import { companyDeleteApi } from "./api-company-delete";
 import { extensionsApi } from "./api-extensions";
 import { learningApi } from "./api-learning";
 import { reviewInboxApi } from "./api-review-inbox";
@@ -199,6 +200,7 @@ export function useSetEmergencyStop() {
 // ---- companies, organisation, tasks, work -----------------------------------
 
 export const useCompanies = () => useQuery({ queryKey: queryKeys.companyList, queryFn: api.companiesList });
+export const useDeletedCompanies = () => useQuery({ queryKey: queryKeys.deletedCompanies, queryFn: companyDeleteApi.deleted });
 export const useCompanyTemplates = () => useQuery({ queryKey: queryKeys.companyTemplates, queryFn: api.companyTemplates });
 export const useCompanyTemplate = (id: string | null) =>
   useQuery({ queryKey: queryKeys.companyTemplate(id ?? ""), queryFn: () => api.companyTemplate(id as string), enabled: !!id });

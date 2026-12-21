@@ -28,7 +28,8 @@ pub struct BackgroundConfig {
     pub suggested_work: Duration,
     /// Check-ins and deadlines of "own this result" jobs.
     pub outcome_checks: Duration,
-    /// Retention and expiry: undo snapshots, staff proposals.
+    /// Retention and expiry: undo snapshots, staff proposals, what deleted
+    /// companies left outside the database.
     pub housekeeping: Duration,
     /// How long undo snapshots are kept, and how much space they may take.
     pub undo_retention: aai_undo::Retention,
@@ -115,6 +116,9 @@ impl AppCore {
             ),
             Ok(_) => {}
             Err(e) => tracing::warn!(error = %e, "could not prune old file snapshots"),
+        }
+        if let Err(e) = self.finish_company_deletions().await {
+            tracing::warn!(error = %e, "could not finish removing what a deleted company left");
         }
         match self.assistant.expire_staff_proposals().await {
             Ok(n) if n > 0 => tracing::info!(expired = n, "expired old staff proposals"),

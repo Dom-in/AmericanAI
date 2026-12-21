@@ -1,0 +1,232 @@
+//! What a deleted company leaves outside the database: credentials and app
+//! connections that were only its own. Planned before the deletion, noted in
+//! its transaction, done after it, and tried again until it is done.
+
+use super::storage;
+use crate::AppCore;
+use crate::extensions::apps::AppScope;
+use crate::extensions::apps::catalogue::builtin_catalogue;
+use aai_core::id::CompanyId;
+use aai_core::{CoreError, CoreResult};
+use aai_mcp::{AccessScope, McpError, McpServerId, McpServerPatch};
+use aai_storage::sqlx;
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeSet, HashSet};
+
+/// No secret values: names in the credential store, and ids.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub(super) struct Cleanup {
+    /// Connected apps (by app id).
+    pub apps: Vec<String>,
+    pub servers: Vec<McpServerId>,
+    pub secrets: Vec<String>,
+    /// What the owner knows these as, for the confirmation.
+    #[serde(skip)]
+    pub names: Vec<String>,
+}
+
+impl Cleanup {
+    pub(super) fn to_json(&self) -> CoreResult<String> {
+        serde_json::to_string(self).map_err(|e| CoreError::Internal(e.to_string()))
+    }
+}
+
+/// Everyone and everything the scope lets in belongs to the company.
+fn only_for(scope: &AccessScope, company: &str, employees: &HashSet<String>) -> bool {
+    !scope.everyone
+        && !(scope.companies.is_empty() && scope.employees.is_empty())
+        && scope.companies.iter().all(|c| c == company)
+        && scope.employees.iter().all(|e| employees.contains(e))
+}
+
+impl AppCore {
+    /// Find the connections and credentials only `company` uses.
+    pub(super) async fn plan_cleanup(&self, company: CompanyId) -> CoreResult<Cleanup> {
+        let id = company.to_string();
+        let employees: HashSet<String> = super::facts::employees(self.db.pool(), company)
+            .await?
+            .iter()
+            .map(ToString::to_string)
+            .collect();
+        let mut plan = Cleanup::default();
+        let mut of_apps = HashSet::new();
+        for (app, c) in self.app_connections().await? {
+            let (AppScope::Company { company_id } | AppScope::Employee { company_id, .. }) =
+                &c.scope;
+            of_apps.insert(c.server_id);
+            if *company_id == company {
+                let known = builtin_catalogue()?.apps.iter().find(|a| a.id == app);
+                plan.names
+                    .push(known.map_or_else(|| app.clone(), |a| a.name.clone()));
+                plan.apps.push(app);
+            }
+        }
+        for s in self.mcp.list_servers().await? {
+            if !of_apps.contains(&s.id) && only_for(&s.scope, &id, &employees) {
+                plan.names.push(s.name);
+                plan.servers.push(s.id);
+            }
+        }
+        // Channels that only get this company's news. One that also posts
+        // about repositories stays.
+        let posts: Vec<(String, String)> = sqlx::query_as(
+            "SELECT id, name FROM update_posts p WHERE company_id = ?
+               AND NOT EXISTS (SELECT 1 FROM update_post_repos r WHERE r.post_id = p.id)",
+        )
+        .bind(&id)
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(storage)?;
+        for (post, name) in posts {
+            plan.secrets.push(format!("update_posts.{post}"));
+            plan.names.push(name);
+        }
+        plan.secrets.extend(self.webhook_secrets_of(&id).await?);
+        Ok(plan)
+    }
+
+    /// Signing secrets named by the company's webhook automations and by no
+    /// other automation.
+    async fn webhook_secrets_of(&self, company: &str) -> CoreResult<BTreeSet<String>> {
+        let rows: Vec<(Option<String>, Option<String>)> = sqlx::query_as(
+            "SELECT company_id, json_extract(definition, '$.trigger.secret_ref')
+             FROM automation_workflows WHERE json_valid(definition)",
+        )
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(storage)?;
+        let (mut own, mut others) = (BTreeSet::new(), HashSet::new());
+        for (of, secret) in rows {
+            // Only the automations' own namespace is ever touched.
+            let Some(secret) =
+                secret.filter(|s| s.starts_with(crate::automations::AUTOMATION_SECRET_PREFIX))
+            else {
+                continue;
+            };
+            if of.as_deref() == Some(company) {
+                own.insert(secret);
+            } else {
+                others.insert(secret);
+            }
+        }
+        own.retain(|s| !others.contains(s));
+        Ok(own)
+    }
+
+    /// Do the cleanup and note that it is done. `false`: something is left,
+    /// and stays noted for the next try.
+    pub(super) async fn clean_up_after(&self, company: CompanyId, plan: Cleanup) -> bool {
+        let mut left = Cleanup::default();
+        for app in plan.apps {
+            if let Err(e) = self.app_forget(&app).await {
+                tracing::error!(%app, error = %e, "a deleted company's app connection could not be removed yet");
+                left.apps.push(app);
+            }
+        }
+        for server in plan.servers {
+            match self.mcp.remove_server(server).await {
+                Ok(()) | Err(McpError::NotFound { .. }) => {}
+                Err(e) => {
+                    tracing::error!(%server, error = %e, "a deleted company's connection could not be removed yet");
+                    left.servers.push(server);
+                }
+            }
+        }
+        for name in plan.secrets {
+            if let Err(e) = self.secrets.delete(&name) {
+                tracing::error!(%name, error = %e, "a deleted company's credential could not be removed yet");
+                left.secrets.push(name);
+            }
+        }
+        if let Err(e) = self.leave_shared_connections(company).await {
+            // Harmless: the ids it still lists belong to nobody any more.
+            tracing::warn!(error = %e, "shared connections still list a deleted company");
+        }
+        self.refresh_mcp_gates().await;
+        let done = left == Cleanup::default();
+        let note = if done {
+            Ok(None)
+        } else {
+            left.to_json().map(Some)
+        };
+        let saved = match note {
+            Ok(note) => sqlx::query("UPDATE deleted_companies SET cleanup = ? WHERE id = ?")
+                .bind(note)
+                .bind(company.to_string())
+                .execute(self.db.pool())
+                .await
+                .map(drop)
+                .map_err(storage),
+            Err(e) => Err(e),
+        };
+        if let Err(e) = saved {
+            tracing::error!(error = %e, "the cleanup of a deleted company could not be noted; it is done again later");
+        }
+        done
+    }
+
+    /// Take the company and its people off connections others use too.
+    async fn leave_shared_connections(&self, company: CompanyId) -> CoreResult<()> {
+        let id = company.to_string();
+        let gone: Vec<String> = sqlx::query_scalar(
+            "SELECT id FROM deleted_company_refs WHERE company_id = ? AND kind = 'employee'",
+        )
+        .bind(&id)
+        .fetch_all(self.db.pool())
+        .await
+        .map_err(storage)?;
+        let gone: HashSet<String> = gone.into_iter().collect();
+        for s in self.mcp.list_servers().await? {
+            let mut scope = s.scope.clone();
+            scope.companies.retain(|c| *c != id);
+            scope.employees.retain(|e| !gone.contains(e));
+            if scope != s.scope {
+                let patch = McpServerPatch {
+                    scope: Some(scope),
+                    ..Default::default()
+                };
+                self.mcp.update_server(s.id, patch).await?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Finish deletions the app was stopped in the middle of, or whose
+    /// credentials could not be removed. Part of housekeeping, which runs at
+    /// start and every hour.
+    pub async fn finish_company_deletions(&self) -> CoreResult<()> {
+        let rows: Vec<(String, String)> =
+            sqlx::query_as("SELECT id, cleanup FROM deleted_companies WHERE cleanup IS NOT NULL")
+                .fetch_all(self.db.pool())
+                .await
+                .map_err(storage)?;
+        for (id, plan) in rows {
+            let company = id
+                .parse()
+                .map_err(|_| CoreError::Storage(format!("company id {id:?}")))?;
+            let plan = serde_json::from_str(&plan)
+                .map_err(|e| CoreError::Storage(format!("cleanup of company {id}: {e}")))?;
+            self.clean_up_after(company, plan).await;
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_connection_is_the_companys_own_only_when_nobody_else_is_let_in() {
+        let staff: HashSet<String> = ["ada".to_string()].into();
+        let own = |s: &AccessScope| only_for(s, "a", &staff);
+        assert!(own(&AccessScope::company("a")));
+        assert!(own(&AccessScope::employee("ada")));
+        assert!(!own(&AccessScope::nobody()), "not set up yet, not theirs");
+        assert!(!own(&AccessScope::everyone()));
+        assert!(!own(&AccessScope::company("b")));
+        let mut shared = AccessScope::company("a");
+        shared.employees.push("bob".into());
+        assert!(!own(&shared));
+    }
+}

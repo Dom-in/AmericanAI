@@ -16,6 +16,8 @@ export const queryKeys = {
   conversationList: ["conversations", "list"] as const,
   conversationThread: (id: string) => ["conversations", "thread", id] as const,
   usage: ["usage"] as const,
+  // Names and recorded use of deleted companies, for Usage, the audit trail and reports.
+  deletedCompanies: ["companies", "deleted"] as const,
   usageSummary: (since: string, accountId: string | null) => ["usage", "summary", since, accountId] as const,
   usageBreakdown: (since: string, by: string) => ["usage", "breakdown", since, by] as const,
   usageTimeseries: (since: string, bucket: string) => ["usage", "timeseries", since, bucket] as const,
@@ -138,7 +140,8 @@ const RUN_CHANGE: QueryKeyPrefix[] = [K.work, K.tasks, K.org, K.companies, K.tea
 const BY_KIND: Partial<Record<EventKind, QueryKeyPrefix[]>> = {
   company_created: [K.companies, K.work],
   company_updated: [K.companies, K.work, K.org],
-  company_deleted: [K.companies, K.work, K.org, K.tasks, K.approvals, K.reviews],
+  // Its rows are gone from every table: read everything again (`invalidationsFor`).
+  company_deleted: [],
   department_created: ORG_CHANGE,
   department_deleted: ORG_CHANGE,
   employee_hired: ORG_CHANGE,
@@ -233,6 +236,7 @@ const BY_KIND: Partial<Record<EventKind, QueryKeyPrefix[]>> = {
  * no screens for (kinds from a newer backend) only refresh the feed.
  */
 export function invalidationsFor(event: Pick<AppEvent, "kind">): QueryKeyPrefix[] {
+  if (event.kind === "company_deleted") return invalidateAllPrefixes().filter((p) => p !== K.conversations);
   const byKind = BY_KIND[event.kind as EventKind] ?? [];
   // The review inbox (under "reviews") also lists held tool calls.
   const inbox = byKind.includes(K.approvals) && !byKind.includes(K.reviews) ? [K.reviews] : [];

@@ -7,7 +7,7 @@ import type { AuditEntry } from "@/lib/api-audit";
 import { ACTOR_KIND_LABEL, NO_AUDIT_FILTERS, OUTCOME, actionLabel, actorLabel, hiddenFilterCount, shortId, type AuditFilters } from "@/lib/audit";
 import { formatDateTime, formatRelative } from "@/lib/format";
 import { t as tt } from "@/lib/i18n";
-import { useAuditLog, useCompanies, useSessionState } from "@/lib/queries";
+import { useAuditLog, useCompanies, useDeletedCompanies, useSessionState } from "@/lib/queries";
 import { IntegrityCard } from "./IntegrityCard";
 import "../records/records.css";
 import { backendLine } from "@/lib/backendText";
@@ -35,7 +35,12 @@ export function AuditPage() {
     queries: (companies.data ?? []).map((c) => ({ queryKey: namesKey(c.id), queryFn: () => api.orgView(c.id, true), select: toNamePairs, staleTime: NAMES_STALE_MS })),
     combine: combineNames,
   });
-  const companyName = useMemo(() => new Map((companies.data ?? []).map((c) => [c.id, c.name])), [companies.data]);
+  const deleted = useDeletedCompanies().data;
+  const companyName = useMemo(
+    () => new Map([...(companies.data ?? []).map((c) => [c.id, c.name] as const), ...(deleted ?? []).map((c) => [c.id, tt("companyDelete.deletedName", { name: c.name })] as const)]),
+    [companies.data, deleted],
+  );
+  const formerName = useMemo(() => new Map((deleted ?? []).flatMap((c) => Object.entries(c.employees))), [deleted]);
   const set = (patch: Partial<AuditFilters>) => setFilters((f) => ({ ...f, ...patch }));
   const clear = () => setFilters(NO_AUDIT_FILTERS);
   const filtered = JSON.stringify(filters) !== JSON.stringify(NO_AUDIT_FILTERS);
@@ -97,9 +102,9 @@ export function AuditPage() {
                 {(p) => (
                   <select className="select" value={filters.companyId} onChange={(e) => set({ companyId: e.target.value })} {...p}>
                     <option value="">{tt("audit.anyCompany")}</option>
-                    {(companies.data ?? []).map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
+                    {[...companyName].map(([id, name]) => (
+                      <option key={id} value={id}>
+                        {name}
                       </option>
                     ))}
                   </select>
@@ -136,7 +141,7 @@ export function AuditPage() {
                 <AuditRow
                   key={e.seq}
                   entry={e}
-                  who={e.actor.kind === "human" && me !== undefined && e.actor.id === me ? tt("records.audit.you") : actorLabel(e.actor, (id) => names.get(id))}
+                  who={e.actor.kind === "human" && me !== undefined && e.actor.id === me ? tt("records.audit.you") : actorLabel(e.actor, (id) => names.get(id) ?? formerName.get(id))}
                   company={e.company_id ? (companyName.get(e.company_id) ?? shortId(e.company_id)) : null}
                   open={expanded === e.seq}
                   onToggle={() => setExpanded((s) => (s === e.seq ? null : e.seq))}

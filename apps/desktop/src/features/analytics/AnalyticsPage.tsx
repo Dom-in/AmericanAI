@@ -9,6 +9,7 @@ import { localizeFields, t as tt } from "@/lib/i18n";
 import { useAccounts, useUsageBreakdown, useUsageSummary, useUsageTimeseries } from "@/lib/queries";
 import { RANGES, bucketLabels, rangeStart, utcOffsetMinutes, type RangeId } from "@/lib/ranges";
 import { costView } from "./cost";
+import { DeletedCompanies } from "./DeletedCompanies";
 import { UsageChart, type ChartMetric } from "./UsageChart";
 import "../records/records.css";
 
@@ -89,6 +90,7 @@ export function AnalyticsPage() {
           </div>
         </>
       )}
+      <DeletedCompanies />
     </Page>
   );
 }
