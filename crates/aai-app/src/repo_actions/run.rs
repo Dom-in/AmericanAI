@@ -7,10 +7,10 @@ use crate::AppCore;
 use crate::change_audit::ChangeRecord;
 use aai_core::id::TaskId;
 use aai_core::{CoreError, CoreResult};
-use aai_git::GitCli;
 use aai_projectkit::ProjectKitError;
 use aai_projectkit::actions::{
-    ActionRun, ChangedFile, PinnedFile, RunEnd, RunStatus, TreeState, folder_changes, tree_state,
+    ActionRun, ChangedFile, PinnedFile, RunEnd, RunStatus, TreeState, folder_changes, plain_git,
+    tree_state,
 };
 use aai_security::{Actor, redact};
 use aai_tools::process::{OutputTap, run_process_tapped};
@@ -130,7 +130,10 @@ impl AppCore {
         let store = self.repo_action_store();
         let action = store.get(action_id).await?;
         let repo = self.git.get_repository(action.repository_id).await?;
-        let (folder, company) = self.repo_action_folder(&repo, task).await?;
+        // Allowed to look first: a refusal must not tell whether the task exists.
+        self.repo_action_require_view(actor, self.repo_company(&repo).await?)
+            .await?;
+        let (folder, company) = self.repo_action_folder(actor, &repo, task).await?;
         let by = self
             .repo_action_authorise(
                 actor,
@@ -166,7 +169,7 @@ impl AppCore {
         // Last, right before the start: the task's folder is exactly what
         // the person looked at.
         if task.is_some() {
-            let upstream = GitCli::new().at(&clone_of(&repo)?).head_commit().await?;
+            let upstream = plain_git().at(&clone_of(&repo)?).head_commit().await?;
             let now: BTreeSet<PinnedFile> = folder_changes(&folder, &upstream)
                 .await?
                 .iter()

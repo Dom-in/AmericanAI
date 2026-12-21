@@ -36,7 +36,8 @@ use aai_git::worktree::WorktreeStatus;
 use aai_git::{ConnectedRepo, GitCli, ManagedWorktree, RepositoryId};
 use aai_projectkit::actions::{
     ActionDraft, ActionKind, ActionRun, ChangedFile, MAX_ACTIONS, PinnedFile, RepoAction,
-    RepoActionStore, SERVER_LIMIT_SECS, SealKey, changed_pins, folder_changes, pin_files, seal,
+    RepoActionStore, SERVER_LIMIT_SECS, SealKey, changed_pins, folder_changes, pin_files,
+    plain_git, seal,
 };
 use aai_projectkit::{ProjectKitError, StepKind, StepShell};
 use aai_security::{Action, Actor, Resource, Role};
@@ -235,6 +236,7 @@ impl AppCore {
     /// of `task` (which must belong to the repository's company).
     pub(crate) async fn repo_action_folder(
         &self,
+        actor: &Actor,
         repo: &ConnectedRepo,
         task: Option<TaskId>,
     ) -> CoreResult<(PathBuf, Option<CompanyId>)> {
@@ -243,6 +245,9 @@ impl AppCore {
             return Ok((clone_of(repo)?, company));
         };
         let task = self.tasks.get_task(t).await?;
+        // Before anything about the task is told.
+        self.repo_action_require_view(actor, Some(task.company))
+            .await?;
         if company.is_some_and(|c| c != task.company) {
             return Err(CoreError::PermissionDenied(
                 "the task belongs to another company than the repository".into(),
@@ -255,10 +260,7 @@ impl AppCore {
             .find(|w| w.task_id == Some(t))
             .map(|w| w.path)
             .ok_or_else(|| {
-                CoreError::Invalid(format!(
-                    "\"{}\" has no work folder for this repository yet",
-                    task.title
-                ))
+                CoreError::Invalid("this task has no work folder for this repository yet".into())
             })?;
         Ok((folder, Some(task.company)))
     }
@@ -274,9 +276,11 @@ impl AppCore {
         task: TaskId,
     ) -> CoreResult<Vec<ChangedFile>> {
         let repo = self.git.get_repository(id).await?;
-        let (folder, company) = self.repo_action_folder(&repo, Some(task)).await?;
-        self.repo_action_require_view(actor, company).await?;
-        let upstream = GitCli::new().at(&clone_of(&repo)?).head_commit().await?;
+        // Allowed first: a refusal must not tell whether the task exists.
+        self.repo_action_require_view(actor, self.repo_company(&repo).await?)
+            .await?;
+        let (folder, _) = self.repo_action_folder(actor, &repo, Some(task)).await?;
+        let upstream = plain_git().at(&clone_of(&repo)?).head_commit().await?;
         Ok(folder_changes(&folder, &upstream).await?)
     }
 

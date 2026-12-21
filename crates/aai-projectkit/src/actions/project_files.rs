@@ -5,12 +5,25 @@
 //! such as `node_modules` or `target` that hold programs. So every difference
 //! is listed, each with a hash of its content; the person confirms exactly
 //! that list, and the run is refused when the folder no longer matches it.
+//!
+//! Git is asked with replace refs off (`git replace` cannot make the start
+//! commit look like the employee's work), and tracked files git is told to
+//! skip (`--skip-worktree`, `--assume-unchanged`) are listed and hashed
+//! whether or not they show as changed. Files are compared by content;
+//! folders and files over 64 MiB only by name, size and time, which the
+//! screen says.
 
 use super::PinnedFile;
 use super::hex;
 use crate::error::{KitResult, ProjectKitError};
 use aai_git::GitCli;
 use aai_git::local::{DiffOptions, DiffTarget};
+
+/// Git for looking at a work folder: replace refs are ignored, so they
+/// cannot make one commit look like another.
+pub fn plain_git() -> GitCli {
+    GitCli::new().with_env("GIT_NO_REPLACE_OBJECTS", "1")
+}
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
@@ -196,7 +209,7 @@ pub fn is_project_file(path: &str) -> bool {
 /// renamed, in commits or not; new files; and everything git ignores, a
 /// whole ignored folder as one entry. Files that decide what runs first.
 pub async fn folder_changes(folder: &Path, upstream: &str) -> KitResult<Vec<ChangedFile>> {
-    let repo = GitCli::new().at(folder);
+    let repo = plain_git().at(folder);
     let head = repo.head_commit().await?;
     let base = repo
         .merge_base(upstream, &head)
@@ -215,6 +228,7 @@ pub async fn folder_changes(folder: &Path, upstream: &str) -> KitResult<Vec<Chan
         .await?;
     let status = repo.status().await?;
     let ignored = repo.ignored().await?;
+    let masked = repo.masked().await?;
 
     let mut paths: BTreeSet<String> = diff
         .stat
@@ -223,6 +237,7 @@ pub async fn folder_changes(folder: &Path, upstream: &str) -> KitResult<Vec<Chan
         .collect();
     paths.extend(status.untracked().into_iter().map(str::to_string));
     paths.extend(ignored);
+    paths.extend(masked);
 
     let root = folder.to_path_buf();
     let mut out = tokio::task::spawn_blocking(move || -> std::io::Result<Vec<ChangedFile>> {

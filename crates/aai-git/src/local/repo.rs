@@ -329,6 +329,28 @@ impl Repo {
             .collect())
     }
 
+    /// Tracked paths git is told not to look at: `--skip-worktree` (tag `S`)
+    /// or `--assume-unchanged` (lower-case tag) in `git ls-files -v`. Edits
+    /// to them do not show in `status` or `diff`. Forward slashes.
+    pub async fn masked(&self) -> GitResult<Vec<String>> {
+        let out = self
+            .cli
+            .run(
+                self.cmd(["ls-files", "-v", "-z"])
+                    .env("GIT_OPTIONAL_LOCKS", "0"),
+            )
+            .await?;
+        Ok(out
+            .text()
+            .split('\0')
+            .filter_map(|e| {
+                let (tag, path) = e.split_once(' ')?;
+                let masked = tag == "S" || tag.chars().any(|c| c.is_ascii_lowercase());
+                masked.then(|| path.to_string())
+            })
+            .collect())
+    }
+
     /// Current branch name, or `None` when HEAD is detached.
     pub async fn current_branch(&self) -> GitResult<Option<String>> {
         let out = self

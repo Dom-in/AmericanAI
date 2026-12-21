@@ -2,8 +2,8 @@
 //! for the files it was made with.
 
 use super::hex;
+use super::plain_git;
 use crate::error::{KitResult, ProjectKitError};
-use aai_git::GitCli;
 use aai_git::local::{DiffOptions, DiffTarget};
 use sha2::{Digest, Sha256};
 use std::path::Path;
@@ -25,7 +25,9 @@ pub struct TreeState {
 
 /// Read the state of the checkout in `folder`.
 pub async fn tree_state(folder: &Path) -> KitResult<TreeState> {
-    let repo = GitCli::new().at(folder);
+    // Replace refs off; skipped tracked files hashed like new ones, since
+    // their edits do not show in the diff.
+    let repo = plain_git().at(folder);
     let head = repo.head_commit().await?;
     let status = repo.status().await?;
     let diff = repo
@@ -52,7 +54,8 @@ pub async fn tree_state(folder: &Path) -> KitResult<TreeState> {
     h.update([0]);
     h.update(diff.patch.as_bytes());
     state.tracked = Some(hex(&h.clone().finalize()));
-    let new_files: Vec<String> = status.untracked().into_iter().map(str::to_string).collect();
+    let mut new_files: Vec<String> = status.untracked().into_iter().map(str::to_string).collect();
+    new_files.extend(repo.masked().await?);
     let path = folder.to_path_buf();
     let at = folder.to_path_buf();
     let io = move |message: String| ProjectKitError::Io {

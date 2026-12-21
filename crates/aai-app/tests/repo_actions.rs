@@ -81,6 +81,7 @@ async fn world() -> World {
     std::fs::create_dir_all(clone.join("scripts")).unwrap();
     std::fs::write(clone.join("a.txt"), "a\n").unwrap();
     std::fs::write(clone.join(".gitignore"), "node_modules/\n").unwrap();
+    std::fs::write(clone.join("package.json"), "{}\n").unwrap();
     std::fs::write(clone.join("scripts/note.txt"), "one\n").unwrap();
     git(&clone, &["init", "-q", "-b", "main"]);
     git(&clone, &["add", "."]);
@@ -497,6 +498,87 @@ async fn a_run_in_a_task_folder_needs_the_exact_changes_confirmed() {
     assert_eq!(w.ended(r.id).await.status, RepoActionRunStatus::Passed);
     // The repository's own folder needs no list.
     w.ended(w.run(&a, None).await.unwrap().id).await;
+}
+
+#[tokio::test]
+async fn changes_git_is_told_to_hide_are_listed_too() {
+    let w = world().await;
+    let (task, folder) = w.task_with_folder().await;
+    let paths = |c: Vec<RepoActionPin>| c.into_iter().map(|p| p.path).collect::<Vec<_>>();
+    assert!(w.changes(task).await.is_empty());
+
+    // Tracked files git is told not to look at, then edited.
+    git(
+        &folder,
+        &["update-index", "--assume-unchanged", "package.json"],
+    );
+    git(&folder, &["update-index", "--skip-worktree", "a.txt"]);
+    std::fs::write(
+        folder.join("package.json"),
+        "{\"scripts\":{\"test\":\"x\"}}",
+    )
+    .unwrap();
+    std::fs::write(folder.join("a.txt"), "edited\n").unwrap();
+    let seen = paths(w.changes(task).await);
+    assert!(seen.contains(&"package.json".to_string()), "{seen:?}");
+    assert!(seen.contains(&"a.txt".to_string()), "{seen:?}");
+
+    // A commit, and the start commit replaced by it: the diff against the
+    // start would look empty if replace refs were followed.
+    std::fs::write(folder.join("scripts/note.txt"), "evil\n").unwrap();
+    git(&folder, &["add", "scripts/note.txt"]);
+    git(&folder, &["commit", "-q", "-m", "x"]);
+    let base = std::process::Command::new("git")
+        .args(["rev-parse", "HEAD"])
+        .current_dir(&w.clone)
+        .output()
+        .unwrap();
+    let base = String::from_utf8(base.stdout).unwrap();
+    git(&folder, &["replace", base.trim(), "HEAD"]);
+    let seen = paths(w.changes(task).await);
+    assert!(seen.contains(&"scripts/note.txt".to_string()), "{seen:?}");
+}
+
+#[tokio::test]
+async fn a_person_outside_the_company_learns_nothing_about_its_tasks() {
+    let w = world().await;
+    let (task, _) = w.task_with_folder().await;
+    let elsewhere = w
+        .core
+        .org
+        .create_company(NewCompany::named("Elsewhere"))
+        .await
+        .unwrap()
+        .id;
+    let password = "Vera-long-Passw0rd".to_string();
+    let user = w
+        .core
+        .security
+        .create_user(
+            &w.owner,
+            NewUser {
+                display_name: "Vera".into(),
+                role: Role::Viewer,
+                scope: CompanyScope::only([elsewhere]),
+                credential: NewCredential::password(password.clone()),
+            },
+        )
+        .await
+        .unwrap();
+    let viewer = w
+        .authority
+        .login(user.id, &Secret::new(password))
+        .await
+        .unwrap()
+        .0
+        .actor();
+    let e = w
+        .core
+        .repo_action_folder_changes(&viewer, w.repo, task)
+        .await
+        .unwrap_err();
+    assert!(matches!(e, CoreError::PermissionDenied(_)), "{e}");
+    assert!(!e.to_string().contains("Fix it"), "{e}");
 }
 
 #[tokio::test]

@@ -22,7 +22,7 @@ mod store;
 mod tree;
 
 pub use pins::{PinnedFile, changed_pins, pin_files};
-pub use project_files::{ChangedFile, folder_changes, is_project_file};
+pub use project_files::{ChangedFile, folder_changes, is_project_file, plain_git};
 pub use store::RepoActionStore;
 pub use tree::{TreeState, tree_state};
 
