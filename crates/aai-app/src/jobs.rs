@@ -34,7 +34,7 @@ pub use hire::{
     HireModelOption, HireModelRef, HireOutcome, HirePreview, ProfileHire, StatedPurpose,
 };
 pub use proposals::{HireDecision, SuggestedHire};
-pub use tool_check::{ToolCheckRequest, ToolCheckRun, ToolsTested};
+pub use tool_check::{CheckCost, ToolCheckRequest, ToolCheckRun, ToolsTested};
 
 use aai_core::id::{CompanyId, DepartmentId, TaskId};
 use aai_core::{CoreError, CoreResult};

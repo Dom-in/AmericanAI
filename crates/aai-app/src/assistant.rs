@@ -82,7 +82,9 @@ impl AppCore {
             json!({ "assistant": "send", "conversation": conversation, "chars": text.chars().count() }),
         )
         .await?;
-        self.assistant.send(conversation, text).await
+        self.assistant
+            .send_by(conversation, text, crate::chat::clicked_by_owner(actor))
+            .await
     }
 
     /// Carry out a proposal: authorised for every company it sends work to.

@@ -27,6 +27,7 @@ import {
   managersFor,
   modelChoices,
   modelKey,
+  checkCostText,
   notCheckedText,
   refOf,
   nameProblem,
@@ -537,7 +538,7 @@ function ToolCheck({ choice, busy, disabled, note, onCheck }: { choice: ModelCho
           {t(failed ? "hireFromProfile.toolsCheckAgain" : "hireFromProfile.toolsCheckNow")}
         </Button>
         <span className="hfp-faint" id={id}>
-          {t("hireFromProfile.toolsCheckCost")}
+          {checkCostText(choice.model.check_cost)}
         </span>
       </div>
       {note && "text" in note && <p>{note.text}</p>}

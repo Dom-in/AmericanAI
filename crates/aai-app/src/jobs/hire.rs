@@ -11,7 +11,7 @@
 //! Nothing that chooses on its own may: [`HireModelOption::eligible`] stays
 //! false for it.
 
-use super::tool_check::ToolsTested;
+use super::tool_check::{CheckCost, ToolsTested, check_cost};
 use super::{OrgJobs, jobs_err};
 use crate::AppCore;
 use crate::change_audit::ChangeRecord;
@@ -57,6 +57,8 @@ pub struct HireModelOption {
     pub can_check_tools: bool,
     /// The last check of its tool use, when that is what counts.
     pub tools_tested: Option<ToolsTested>,
+    /// What a check would cost, when one may be asked for.
+    pub check_cost: Option<CheckCost>,
     pub reason: Option<String>,
 }
 
@@ -473,6 +475,8 @@ pub(super) async fn hire_models(
                 unrated_choice,
                 can_check_tools: tools_open,
                 tools_tested,
+                check_cost: tools_open
+                    .then(|| check_cost(&e.facts.price, local, &e.facts.key.model_id)),
                 reason: (!reasons.is_empty()).then(|| reasons.join("; ")),
             }
         })

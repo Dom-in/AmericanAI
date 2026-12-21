@@ -16,6 +16,7 @@ import {
   managersFor,
   modelChoice,
   modelChoices,
+  checkCostText,
   notCheckedText,
   orderProfiles,
   outcomeText,
@@ -118,6 +119,13 @@ describe("models", () => {
   it("says why a check told nothing, and whether a request was sent", () => {
     expect(notCheckedText({ status: "not_checked", why: "emergency_stop", detail: null, request_sent: false })).toBe("The emergency stop is on, so the AI was not asked. We still don't know whether it can use tools.");
     expect(notCheckedText({ status: "not_checked", why: "failed", detail: "timed out", request_sent: true })).toContain("One request was sent and may have cost money.");
+  });
+
+  it("says what a check costs before the click", () => {
+    expect(checkCostText({ kind: "usd", at_most: 0.0021 })).toBe("This asks the AI once and costs at most $0.0021.");
+    expect(checkCostText({ kind: "plan" })).toBe("This uses one request of your plan. No money is charged.");
+    expect(checkCostText({ kind: "free" })).toBe("This asks the AI once. It costs nothing.");
+    for (const unknown of [{ kind: "unknown" } as const, null, undefined]) expect(checkCostText(unknown)).toContain("the cost isn't known");
   });
 
   it("pre-chooses the only connected model, but never a refused one or one of several", () => {

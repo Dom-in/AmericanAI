@@ -177,6 +177,8 @@ impl Engine {
                 // the run's per-step trace reads the gateway's own rows.
                 run_id: Some(run.id),
                 run_step: Some(run.state.steps.saturating_add(1)),
+                // An employee's own work: nobody clicked.
+                by_owner: None,
             };
 
             match self.models.call(&model, &req, &ctx).await {

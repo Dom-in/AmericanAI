@@ -30,6 +30,17 @@ impl Assistant {
     /// conversation, the per-minute limit, or storage failures; a model
     /// that cannot be reached is answered with a notice in the conversation.
     pub async fn send(&self, conversation: ConversationId, text: &str) -> CoreResult<TurnOutcome> {
+        self.send_by(conversation, text, None).await
+    }
+
+    /// [`Self::send`], saying who clicked ([`CallContext::by_owner`]): only
+    /// the owner's own message may be answered on their personal plan.
+    pub async fn send_by(
+        &self,
+        conversation: ConversationId,
+        text: &str,
+        by_owner: Option<bool>,
+    ) -> CoreResult<TurnOutcome> {
         let text = text.trim();
         if text.is_empty() {
             return Err(CoreError::Invalid("say what you need".into()));
@@ -79,7 +90,10 @@ impl Assistant {
 
         let companies = self.companies().await?;
         let paused = self.paused().await?;
-        let verdict = match self.ask_model(&companies, &history, text, paused).await {
+        let verdict = match self
+            .ask_model(&companies, &history, text, paused, by_owner)
+            .await
+        {
             Ok(v) => v,
             Err(notice) => {
                 let reply = self
@@ -149,6 +163,7 @@ impl Assistant {
         history: &[AssistantMessage],
         text: &str,
         paused: bool,
+        by_owner: Option<bool>,
     ) -> Result<ModelVerdict, String> {
         let refs: Vec<CompanyRef> = companies.iter().map(|(c, _)| c.clone()).collect();
         let mut messages = vec![Message::user(text)];
@@ -171,6 +186,7 @@ impl Assistant {
                 employee_id: None,
                 task_id: None,
                 purpose: Some("assistant".into()),
+                by_owner,
                 ..Default::default()
             });
             let routed = self.inner.router.chat(&request).await.map_err(|e| {
