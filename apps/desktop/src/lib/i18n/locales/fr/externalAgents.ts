@@ -49,7 +49,6 @@ export default {
   notEnabled: "{name} (non activé)",
   repos: "Dépôts de confiance",
   reposNote: "Certaines applications lisent des réglages dans un dépôt. Elles ne travaillent que dans un dépôt auquel vous faites confiance ici, et jamais quand une branche a modifié ces réglages.",
-  noRepos: "Cette entreprise n'a aucun dépôt connecté.",
   noClone: "Pas de copie locale",
   trustConfig: "Faire confiance à sa configuration",
   trustFailed: "Impossible de changer la confiance pour {name}",

@@ -4,6 +4,10 @@
   display: grid;
   gap: var(--s1);
 }
+/* Wide enough for the hint inside it in every language. */
+.models-tools .search {
+  width: 340px;
+}
 .models-can-do {
   display: flex;
   flex-wrap: wrap;
