@@ -106,6 +106,10 @@ pub enum Action {
     AppLockChange,
     /// Non-security application settings.
     SettingsChange,
+    /// Read what is the owner's own across every company: the assistant,
+    /// model chats, the digest and usage. Owner and admin only, whatever
+    /// a user's company scope.
+    OwnerDataView,
     // What an AI employee may ask for (never a human action).
     AgentProposeTask,
     AgentProposeRecruitment,
@@ -113,7 +117,7 @@ pub enum Action {
 
 impl Action {
     /// Every variant. `tests::authz` proves this list is complete.
-    pub const ALL: [Action; 49] = [
+    pub const ALL: [Action; 50] = [
         Action::AccountView,
         Action::AccountManage,
         Action::CompanyView,
@@ -161,6 +165,7 @@ impl Action {
         Action::UserManage,
         Action::AppLockChange,
         Action::SettingsChange,
+        Action::OwnerDataView,
         Action::AgentProposeTask,
         Action::AgentProposeRecruitment,
     ];

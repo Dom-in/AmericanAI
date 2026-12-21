@@ -31,7 +31,7 @@ pub async fn project_setup_detect(
     state: State<'_, AppState>,
     repository_id: RepositoryId,
 ) -> ApiResult<ProjectSetupView> {
-    state.owner.current().await?;
+    state.reading(Readable::Repository(repository_id)).await?;
     Ok(state.core.project_setup_detect(repository_id).await?)
 }
 

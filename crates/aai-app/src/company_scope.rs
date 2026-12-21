@@ -51,9 +51,12 @@ pub enum Readable {
     Automation(WorkflowId),
     /// One run of an automation, the same way.
     AutomationRun(WorkflowRunId),
-    /// Figures over every company at once, and what is the owner's alone
-    /// (the assistant, model chats, the digest, usage). Owner and admin.
+    /// Figures over every company at once: anyone whose scope covers every
+    /// company, in a role that may view companies.
     EveryCompany,
+    /// What is the owner's own: the assistant, model chats, the digest and
+    /// usage. Owner and admin only (`owner_data.view`), whatever the scope.
+    OwnerData,
 }
 
 impl Readable {
@@ -155,6 +158,7 @@ impl AppCore {
                 )
             }
             Readable::EveryCompany => (Action::CompanyView, Resource::App),
+            Readable::OwnerData => (Action::OwnerDataView, Resource::App),
         };
         self.security.require(actor, action, &resource).await?;
         Ok(self)

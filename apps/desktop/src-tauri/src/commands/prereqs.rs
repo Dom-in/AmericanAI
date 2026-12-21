@@ -11,7 +11,8 @@ use tauri::State;
 
 #[tauri::command]
 pub async fn prereqs_list_missing(state: State<'_, AppState>) -> ApiResult<Vec<MissingPrereqView>> {
-    Ok(state.signed_in().await?.prereqs_list_missing().await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.prereqs_list_missing_for(&actor).await?)
 }
 
 #[tauri::command]
@@ -58,10 +59,11 @@ pub async fn prereqs_dismiss(
     prereq_id: String,
     until: DateTime<Utc>,
 ) -> ApiResult<()> {
+    let actor = state.owner.current().await?.actor();
     Ok(state
-        .signed_in()
-        .await?
-        .prereqs_dismiss(&prereq_id, until)?)
+        .core
+        .prereqs_dismiss(&actor, &prereq_id, until)
+        .await?)
 }
 
 #[tauri::command]
@@ -69,10 +71,10 @@ pub async fn prereqs_list_assignees(
     state: State<'_, AppState>,
     prereq_id: String,
 ) -> ApiResult<Vec<AssigneeOption>> {
+    let actor = state.owner.current().await?.actor();
     Ok(state
-        .signed_in()
-        .await?
-        .prereqs_list_assignees(&prereq_id)
+        .core
+        .prereqs_list_assignees(&actor, &prereq_id)
         .await?)
 }
 
@@ -83,7 +85,7 @@ pub async fn prereqs_open_download_page(
     prereq_id: String,
 ) -> ApiResult<()> {
     // Only a signed-in person opens pages from the popup.
-    state.owner.current().await?;
+    state.signed_in().await?;
     Ok(state.core.prereqs_open_download_page(&prereq_id)?)
 }
 

@@ -18,7 +18,7 @@ pub async fn assistant_conversation(
     limit: Option<u32>,
 ) -> ApiResult<AssistantThread> {
     Ok(state
-        .reading(Readable::EveryCompany)
+        .reading(Readable::OwnerData)
         .await?
         .assistant_thread(limit)
         .await?)
@@ -30,7 +30,7 @@ pub async fn assistant_delegations(
     open_only: Option<bool>,
 ) -> ApiResult<Vec<DelegationView>> {
     Ok(state
-        .reading(Readable::EveryCompany)
+        .reading(Readable::OwnerData)
         .await?
         .assistant_delegations(open_only.unwrap_or(false))
         .await?)
@@ -43,7 +43,7 @@ pub async fn assistant_proposals(
     open_only: Option<bool>,
 ) -> ApiResult<Vec<Proposal>> {
     Ok(state
-        .reading(Readable::EveryCompany)
+        .reading(Readable::OwnerData)
         .await?
         .assistant_proposals(open_only.unwrap_or(true))
         .await?)
@@ -84,16 +84,19 @@ pub async fn assistant_dismiss_proposal(
     state: State<'_, AppState>,
     id: ProposalId,
 ) -> ApiResult<()> {
-    // Only a signed-in session may decide; dismissing creates nothing.
-    state.owner.current().await?;
-    Ok(state.core.assistant_dismiss_proposal(id).await?)
+    // The owner's assistant: only the owner or an admin decides.
+    Ok(state
+        .reading(Readable::OwnerData)
+        .await?
+        .assistant_dismiss_proposal(id)
+        .await?)
 }
 
 /// The Today panel: what needs the owner, what runs, what got done today.
 #[tauri::command]
 pub async fn assistant_today(state: State<'_, AppState>) -> ApiResult<Today> {
     Ok(state
-        .reading(Readable::EveryCompany)
+        .reading(Readable::OwnerData)
         .await?
         .assistant_today()
         .await?)
@@ -111,7 +114,7 @@ pub async fn assistant_delegation_history(
     limit: u32,
 ) -> ApiResult<Vec<aai_assistant::DelegationRecord>> {
     Ok(state
-        .reading(Readable::work_of(company_id))
+        .reading(Readable::OwnerData)
         .await?
         .assistant
         .delegation_history(company_id, limit)
@@ -124,7 +127,7 @@ pub async fn assistant_clarifications(
     awaiting_only: bool,
 ) -> ApiResult<Vec<aai_assistant::Clarification>> {
     Ok(state
-        .reading(Readable::EveryCompany)
+        .reading(Readable::OwnerData)
         .await?
         .assistant
         .clarifications(awaiting_only)
@@ -150,8 +153,12 @@ pub async fn assistant_dismiss_clarification(
     state: State<'_, AppState>,
     id: aai_assistant::ClarificationId,
 ) -> ApiResult<()> {
-    state.owner.current().await?;
-    Ok(state.core.assistant.dismiss_clarification(id).await?)
+    Ok(state
+        .reading(Readable::OwnerData)
+        .await?
+        .assistant
+        .dismiss_clarification(id)
+        .await?)
 }
 
 /// Ask the assistant to review a company's staffing now.

@@ -14,7 +14,7 @@ pub async fn usage_summary(
     account_id: Option<AccountId>,
 ) -> ApiResult<UsageSummary> {
     Ok(state
-        .reading(Readable::EveryCompany)
+        .reading(Readable::OwnerData)
         .await?
         .gateway
         .usage()
@@ -29,7 +29,7 @@ pub async fn usage_breakdown(
     by: UsageGroup,
 ) -> ApiResult<Vec<UsageBreakdown>> {
     Ok(state
-        .reading(Readable::EveryCompany)
+        .reading(Readable::OwnerData)
         .await?
         .gateway
         .usage()
@@ -46,7 +46,7 @@ pub async fn usage_timeseries(
     utc_offset_minutes: i32,
 ) -> ApiResult<Vec<UsagePoint>> {
     Ok(state
-        .reading(Readable::EveryCompany)
+        .reading(Readable::OwnerData)
         .await?
         .usage_timeseries(since, bucket, utc_offset_minutes)
         .await?)

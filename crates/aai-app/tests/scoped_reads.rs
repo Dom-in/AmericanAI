@@ -316,3 +316,55 @@ fn a_repository_id_that_does_not_parse_is_invalid() {
         Err(CoreError::Invalid(_))
     ));
 }
+
+#[tokio::test]
+async fn only_the_owner_and_admins_read_the_owners_own_data() {
+    let w = world().await;
+    // A viewer whose scope covers every company may read figures over all
+    // companies, but not the owner's assistant, chats, digest or usage.
+    let new = NewUser {
+        display_name: "Wide".into(),
+        role: Role::Viewer,
+        scope: CompanyScope::All,
+        credential: NewCredential::password(password("Wide")),
+    };
+    let user = w.core.security.create_user(&w.owner, new).await.unwrap();
+    let wide = w
+        .authority
+        .login(user.id, &Secret::new(password("Wide")))
+        .await
+        .unwrap()
+        .0
+        .actor();
+    w.core.reading(&wide, Readable::EveryCompany).await.unwrap();
+    let before = w.denied().await;
+    let err = w
+        .core
+        .reading(&wide, Readable::OwnerData)
+        .await
+        .map(drop)
+        .unwrap_err();
+    assert!(matches!(err, CoreError::PermissionDenied(_)), "{err}");
+    assert_eq!(w.denied().await, before + 1, "the refusal is audited");
+    for person in w.bank_people().await {
+        assert!(w.core.reading(&person, Readable::OwnerData).await.is_err());
+    }
+
+    let new = NewUser {
+        display_name: "Ada".into(),
+        role: Role::Admin,
+        scope: CompanyScope::All,
+        credential: NewCredential::password(password("Ada")),
+    };
+    let user = w.core.security.create_user(&w.owner, new).await.unwrap();
+    let admin = w
+        .authority
+        .login(user.id, &Secret::new(password("Ada")))
+        .await
+        .unwrap()
+        .0
+        .actor();
+    for actor in [&w.owner, &admin] {
+        w.core.reading(actor, Readable::OwnerData).await.unwrap();
+    }
+}

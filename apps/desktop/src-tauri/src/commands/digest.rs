@@ -13,7 +13,7 @@ use tauri::State;
 #[tauri::command]
 pub async fn digest_needs_attention(state: State<'_, AppState>) -> ApiResult<Vec<AttentionItem>> {
     Ok(state
-        .reading(Readable::EveryCompany)
+        .reading(Readable::OwnerData)
         .await?
         .digest
         .needs_attention(
@@ -27,7 +27,7 @@ pub async fn digest_needs_attention(state: State<'_, AppState>) -> ApiResult<Vec
 #[tauri::command]
 pub async fn digest_badges(state: State<'_, AppState>) -> ApiResult<Badges> {
     Ok(state
-        .reading(Readable::EveryCompany)
+        .reading(Readable::OwnerData)
         .await?
         .digest
         .badges(aai_digest::OWNER, &BadgeOptions::default())
@@ -45,7 +45,7 @@ pub async fn digest_today(
     let date = chrono::NaiveDate::parse_from_str(&date, "%Y-%m-%d")
         .map_err(|_| CoreError::Invalid(format!("{date:?} is not a date (YYYY-MM-DD)")))?;
     Ok(state
-        .reading(Readable::EveryCompany)
+        .reading(Readable::OwnerData)
         .await?
         .digest
         .today(

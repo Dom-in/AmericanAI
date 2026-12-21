@@ -9,6 +9,7 @@ use aai_app::change_audit::ChangeRecord;
 use aai_bundle::{ImportPlan, ImportReport, InputRequest};
 use aai_core::CoreError;
 use aai_core::id::CompanyId;
+use aai_security::Action;
 use serde::Serialize;
 use serde_json::json;
 use tauri::State;
@@ -80,7 +81,7 @@ fn not_found(id: u64) -> ApiError {
 
 #[tauri::command]
 pub async fn bundle_preview(state: State<'_, AppState>, json: String) -> ApiResult<PlanView> {
-    state.owner.current().await?;
+    state.app_action(Action::CompanyCreate).await?;
     let plan = state.core.bundle.preview_text(&json).await?;
     let plan_id = state.bundle_plans.lock().await.insert(plan.clone());
     Ok(PlanView::new(plan_id, &plan))
@@ -91,7 +92,7 @@ async fn edit(
     plan_id: u64,
     f: impl FnOnce(&mut ImportPlan) -> aai_bundle::BundleResult<()>,
 ) -> ApiResult<PlanView> {
-    state.owner.current().await?;
+    state.app_action(Action::CompanyCreate).await?;
     let mut plans = state.bundle_plans.lock().await;
     let plan = plans.get_mut(plan_id).ok_or_else(|| not_found(plan_id))?;
     f(plan)?;

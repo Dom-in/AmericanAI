@@ -1,8 +1,9 @@
 //! Source test: every Tauri command asks who is signed in.
 //!
 //! A command passes when its body (or a helper of this crate it calls with
-//! the state) does one of [`MARKERS`]. The few that must work with nobody
-//! signed in are in [`ALLOWED`], each with its reason. The test also fails
+//! the state) does one of [`MARKERS`] and keeps the answer ([`kept`]). The
+//! few that must work with nobody signed in are in [`ALLOWED`], each with
+//! its reason. The test also fails
 //! when an allowed command starts asking, so the list stays short and true.
 
 /// What counts as asking for the signed-in person. Each either refuses with
@@ -89,9 +90,6 @@ const ALLOWED: &[(&str, &str)] = &[
         "company_template",
         "one company template built into the app",
     ),
-    // Being fixed in #128; remove these two when it merges.
-    ("assistant_staff_proposals", "#128 adds the company check"),
-    ("job_hire_proposals_list", "#128 adds the company check"),
 ];
 
 /// Whole files allowed, with the reason.
@@ -111,6 +109,8 @@ In the command body, use one of:
   - state.app_action(Action::...)        app-wide settings, accounts, backups, the audit trail
   - state.signed_in()                    reads that show no company's content (model catalogue, app status)
 A helper of this crate that does one of these counts when the command calls it.
+The answer must be used: `let _ = ...`, a check without `?`, or `state.owner.current()`
+without `.actor()` (which proves only that someone is signed in) do not count.
 Only if the command must work with nobody signed in (the lock screen, stopping, start-up, a
 built-in catalogue): add it to ALLOWED in apps/desktop/src-tauri/src/commands/sign_in_check.rs
 with the reason.";
@@ -197,6 +197,37 @@ fn functions(file: &str, src: &str) -> Vec<Func> {
     out
 }
 
+/// The statement around byte `at` of `body`: from the end of the previous
+/// statement or block edge to the next `;`.
+fn statement(body: &str, at: usize) -> &str {
+    let start = body[..at].rfind([';', '{', '}']).map_or(0, |i| i + 1);
+    let end = body[at..].find(';').map_or(body.len(), |i| at + i);
+    body[start..end].trim()
+}
+
+/// Whether `body` asks with `marker` and keeps the answer. The answer is
+/// thrown away by `let _ = ...`, by `.owner.current()` without taking the
+/// actor (that only proves someone is signed in, not what they may do),
+/// and by a check whose error is not passed on with `?`.
+fn kept(body: &str, marker: &str) -> bool {
+    body.match_indices(marker).any(|(at, _)| {
+        let s = statement(body, at);
+        let named = s
+            .strip_prefix("let ")
+            .map(|rest| ident_at(rest.trim_start_matches("mut ")))
+            .filter(|n| !n.is_empty() && !n.starts_with('_'));
+        if s.starts_with("let _") {
+            return false;
+        }
+        if marker == ".owner.current()" {
+            return s.contains(".actor()")
+                || named.is_some_and(|n| body.contains(&format!("{n}.actor()")));
+        }
+        let after = &s[s.find(marker.trim_start_matches('.')).unwrap_or(0)..];
+        after.contains('?') || named.is_some() || s.starts_with("Ok(") || s.starts_with("match")
+    })
+}
+
 fn rust_files(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
     for entry in std::fs::read_dir(dir).expect("read the source folder") {
         let path = entry.expect("a source folder entry").path();
@@ -234,7 +265,7 @@ fn every_command_asks_who_is_signed_in() {
     // Functions that ask, directly or through helpers that ask.
     let mut asks: std::collections::HashSet<String> = funcs
         .iter()
-        .filter(|f| MARKERS.iter().any(|m| f.body.contains(m)))
+        .filter(|f| MARKERS.iter().any(|m| kept(&f.body, m)))
         .map(|f| f.name.clone())
         .collect();
     loop {

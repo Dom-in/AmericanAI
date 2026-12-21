@@ -13,7 +13,7 @@ use tauri::ipc::Channel;
 #[tauri::command]
 pub async fn conversations_list(state: State<'_, AppState>) -> ApiResult<Vec<Conversation>> {
     Ok(state
-        .reading(Readable::EveryCompany)
+        .reading(Readable::OwnerData)
         .await?
         .conversations()
         .list()
@@ -39,7 +39,7 @@ pub async fn conversation_get(
     id: ConversationId,
 ) -> ApiResult<ConversationThread> {
     Ok(state
-        .reading(Readable::EveryCompany)
+        .reading(Readable::OwnerData)
         .await?
         .conversation_thread(id)
         .await?)

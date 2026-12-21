@@ -53,8 +53,9 @@ pub struct ProjectSetup {
     /// Runs the fixed prerequisite probes, here and in the gatekeeper.
     /// Tests replace it with a scripted one through [`gate::ProberSlot::set`].
     pub prober: Arc<gate::ProberSlot>,
-    /// Which company owns the repository a tool was reported missing for.
-    missing_owner: Arc<Mutex<HashMap<String, CompanyId>>>,
+    /// The companies owning the repositories a tool was reported missing
+    /// for; the first owns the install request.
+    missing_owner: Arc<Mutex<HashMap<String, Vec<CompanyId>>>>,
 }
 
 /// The gatekeeper's grant check with install pre-approvals in front of `inner`.
