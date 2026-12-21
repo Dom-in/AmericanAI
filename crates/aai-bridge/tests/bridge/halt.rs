@@ -717,3 +717,44 @@ async fn many_offers_on_a_slow_database_do_not_close_the_session() {
         assert!(!matches!(event, HubEvent::DeviceOffline { .. }));
     }
 }
+
+/// Answers sent before any stop do not count for a later one.
+#[tokio::test]
+async fn an_answer_sent_in_advance_does_not_confirm_a_later_stop() {
+    let hub = TestHub::new().await;
+    let node = paired_node(&hub, "laptop").await;
+    disconnect(&hub, &node).await;
+    let mut peer = silent_session(&hub, &node, PROTOCOL_MAX).await;
+    for _ in 0..3 {
+        peer.send(Message::HaltAck).await;
+    }
+    // Read in order: once this is answered the acks were handled.
+    peer.send(Message::Heartbeat {
+        seq: 1,
+        leases: Vec::new(),
+    })
+    .await;
+    peer.recv_until("heartbeat ack", |m| {
+        matches!(m, Message::HeartbeatAck { .. }).then_some(())
+    })
+    .await;
+    assert!(
+        hub.hub.is_online(node.id()),
+        "an early answer is no reason to close"
+    );
+
+    let report = hub.hub.halt("stop").await;
+    assert_eq!(whys(&report), [("laptop", WhyUnconfirmed::NoAnswer)]);
+    // A real answer after it still counts for the next one.
+    let halting = tokio::spawn({
+        let h = hub.hub.clone();
+        async move { h.halt("stop").await }
+    });
+    // The first halt's answer is late; then the second is answered.
+    for _ in 0..2 {
+        peer.recv_until("halt", |m| matches!(m, Message::Halt { .. }).then_some(()))
+            .await;
+        peer.send(Message::HaltAck).await;
+    }
+    assert!(halting.await.unwrap().unconfirmed.is_empty());
+}

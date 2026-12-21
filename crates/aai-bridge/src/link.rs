@@ -350,8 +350,18 @@ impl Link {
         }
     }
 
-    pub(crate) fn halt_answered(&self) {
-        self.halts_answered.send_modify(|n| *n += 1);
+    /// Count the peer's answer to a halt. An answer to a halt that was never
+    /// sent is not counted (returns false): sent in advance, it would make
+    /// a later halt look confirmed.
+    pub(crate) fn halt_answered(&self) -> bool {
+        let sent = *self.halts_sent.lock();
+        self.halts_answered.send_if_modified(|answered| {
+            let expected = *answered < sent;
+            if expected {
+                *answered += 1;
+            }
+            expected
+        })
     }
 
     /// Send the emergency stop and wait up to `limit` for the answer. When

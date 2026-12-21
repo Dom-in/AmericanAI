@@ -1966,7 +1966,9 @@ impl HubInner {
                 Ok(())
             }
             Message::HaltAck => {
-                link.halt_answered();
+                if !link.halt_answered() {
+                    tracing::warn!(%device, "ignored an answer to a halt that was not sent");
+                }
                 Ok(())
             }
             Message::LeaseRelease { lease_id, reason } => {
