@@ -8,8 +8,10 @@ use aai_app::AppCore;
 use aai_app::company_delete::CompanyDeletion;
 use aai_app::repos::sync::{RemoteMode, SettingsPatch};
 use aai_app::repos::{ConnectRepositoryInput, PullRequestView};
+use aai_app::review_inbox::{InboxItem, task_key};
 use aai_core::id::{CompanyId, EmployeeId, TaskId};
-use aai_core::{ApprovalPolicy, CoreError, RefusalCode};
+use aai_core::{ApprovalPolicy, CoreError, RefusalCode, RiskLevel};
+use aai_digest::review_risk::RiskFactor;
 use aai_extagent::{
     Allowance, AuthConfig, AuthMode, ExternalAgentSpec, OutputFormat, PERM_EXTERNAL_AGENT,
     PromptDelivery, RunStyle,
@@ -22,6 +24,7 @@ use aai_org::{CompanyPatch, NewCompany, NewEmployee, RoleKind};
 use aai_projectkit::{CheckStep, StepKind, StepShell, Trigger};
 use aai_security::{Actor, AuditQuery};
 use aai_tasks::{NewTask, TaskStatus};
+use aai_undo::{ChangeKind, Diff};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -474,7 +477,6 @@ impl World {
         )
     }
 
-    #[cfg(windows)]
     async fn work_folder(&self, id: TaskId) -> PathBuf {
         let path: String =
             aai_storage::sqlx::query_scalar("SELECT path FROM git_worktrees WHERE task_id=?")
@@ -523,6 +525,14 @@ impl World {
         .filter(|b| !["main", "dev"].contains(b))
         .map(str::to_string)
         .collect()
+    }
+
+    /// The task as the owner sees it before accepting it.
+    async fn review(&self, id: TaskId) -> InboxItem {
+        let inbox = self.core.review_inbox(&self.owner, None).await.unwrap();
+        let mut items = inbox.items.into_iter();
+        let found = items.find(|i| i.key == task_key(id));
+        found.unwrap_or_else(|| panic!("not waiting for review"))
     }
 
     async fn audited(&self, action: &str) -> usize {
@@ -1355,4 +1365,83 @@ async fn the_page_says_when_employees_push_without_asking() {
             assert_eq!(real, decision, "{line} {itself} {policy:?}");
         }
     }
+}
+
+/// The files come from git: those already committed, and those the agent did
+/// not mention, too.
+#[tokio::test]
+async fn the_review_shows_what_an_outside_agent_changed() {
+    let w = world(false).await;
+    w.agent_will(json!({"files": {"hello.txt": "one\ntwo\n"}, "say": "Nothing changed."}));
+    let id = w.task("Say hello").await;
+    let folder = w.work_folder(id).await;
+    std::fs::write(folder.join("dev.txt"), "dev\nmore\n").unwrap();
+    std::fs::write(folder.join("new.txt"), "new\n").unwrap();
+    std::fs::write(folder.join("logo.bin"), [0u8, 1, 2]).unwrap();
+    std::fs::remove_file(folder.join("README.md")).unwrap();
+
+    let item = w.review(id).await;
+    assert!(item.problems.is_empty(), "{:?}", item.problems);
+    assert!(!item.diff.files_unknown);
+    let mut seen: Vec<_> = item.diff.files.iter().collect();
+    seen.sort_by(|a, b| a.path.cmp(&b.path));
+    let short: Vec<_> = seen
+        .iter()
+        .map(|f| (f.path.as_str(), f.kind, f.lines_changed))
+        .collect();
+    assert_eq!(
+        short,
+        [
+            ("README.md", ChangeKind::Deleted, Some(1)),
+            ("dev.txt", ChangeKind::Modified, Some(1)),
+            ("hello.txt", ChangeKind::Created, Some(2)),
+            ("logo.bin", ChangeKind::Created, None),
+            ("new.txt", ChangeKind::Created, Some(1)),
+        ]
+    );
+    let text = |n: usize| match &seen[n].diff {
+        Some(Diff::Text { unified }) => unified.clone(),
+        other => panic!("{other:?}"),
+    };
+    assert!(text(1).contains("\n+more\n"), "{}", text(1));
+    assert!(text(2).ends_with("+one\n+two\n"), "{}", text(2));
+    assert!(text(4).ends_with("@@ -0,0 +1,1 @@\n+new\n"), "{}", text(4));
+    assert!(matches!(seen[3].diff, Some(Diff::Summary { .. })));
+    assert!(item.risk.level > RiskLevel::Low, "{:?}", item.risk);
+    let factor = RiskFactor::OutsideAgent { count: 5 };
+    assert!(item.risk.reasons.iter().any(|r| r.factor == factor));
+
+    // The same files are the same item, and another content is not.
+    assert_eq!(w.review(id).await.fingerprint, item.fingerprint);
+    for (file, content) in [
+        ("new.txt", "now"),
+        ("logo.bin", "\0\0\0"),
+        ("dev.txt", "x\n"),
+    ] {
+        let before = w.review(id).await.fingerprint;
+        std::fs::write(folder.join(file), content).unwrap();
+        assert_ne!(w.review(id).await.fingerprint, before, "{file}");
+    }
+    let refused = w
+        .core
+        .review_inbox_complete(&w.owner, id, &item.fingerprint, vec![])
+        .await;
+    assert!(matches!(refused, Err(CoreError::Conflict(_))));
+}
+
+#[tokio::test]
+async fn an_outside_agents_files_that_cannot_be_read_are_unknown() {
+    let w = world(false).await;
+    w.agent_will(json!({"files": {"hello.txt": "one\n"}, "say": "Done."}));
+    let id = w.task("Say hello").await;
+    let folder = w.work_folder(id).await;
+    std::fs::remove_file(folder.join(".git")).unwrap();
+    std::fs::write(folder.join(".git"), "gitdir: nowhere\n").unwrap();
+
+    let item = w.review(id).await;
+    assert!(item.diff.files_unknown && item.diff.files.is_empty());
+    assert!(!item.problems.is_empty());
+    assert!(item.risk.level > RiskLevel::Low, "{:?}", item.risk);
+    let reasons = &item.risk.reasons;
+    assert!(reasons.iter().any(|r| r.factor == RiskFactor::FilesUnknown));
 }

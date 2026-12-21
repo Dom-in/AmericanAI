@@ -5,7 +5,7 @@ import { Link } from "react-router";
 import { RiskMark } from "@/components/work";
 import { Badge, Button, ErrorState, Spinner } from "@/components/ui";
 import { reviewInboxApi, type DiffFile, type InboxItem } from "@/lib/api-review-inbox";
-import { undoApi } from "@/lib/api-undo";
+import { undoApi, type FileDiff } from "@/lib/api-undo";
 import { queryKeys } from "@/lib/events";
 import { CHANGE_TONE, UNDO_KEY, changeLabel, noDiffText, shownDiff } from "@/lib/undo";
 import "@/features/undo/undo.css";
@@ -37,13 +37,20 @@ export function InboxEntry({ item, onStep }: { item: InboxItem; onStep: (from: H
   );
 }
 
+/** The risk level; "unknown" while an AI app's files could not be read, unless what is known is already high. */
+export function InboxRiskMark({ item }: { item: InboxItem }) {
+  const known = item.risk.level === "high" || item.risk.level === "critical";
+  if (item.diff.files_unknown && !known) return <Badge tone="warn">{tt("reviewInbox.riskUnknown")}</Badge>;
+  return <RiskMark risk={item.risk.level} />;
+}
+
 /** The rank, every reason with its points, the run report's checks, and the seen state. */
 export function InboxRisk({ item, onMarkSeen, busy = false }: { item: InboxItem; onMarkSeen?: () => void; busy?: boolean }) {
   const { risk, report } = item;
   return (
     <section className="inbox-risk" aria-label={tt("reviewInbox.whyTitle")}>
       <header className="inbox-risk-head">
-        <RiskMark risk={risk.level} />
+        <InboxRiskMark item={item} />
         {item.seen === "unseen" && <Badge tone="accent">{tt("reviewInbox.seen.unseen")}</Badge>}
         {item.seen === "seen" && <Badge>{tt("reviewInbox.seen.seen", { when: item.seen_at ? formatRelative(item.seen_at) : "" })}</Badge>}
         {item.seen === "changed_since_seen" && <Badge tone="warn">{tt("reviewInbox.seen.changed")}</Badge>}
@@ -95,8 +102,8 @@ export function InboxRisk({ item, onMarkSeen, busy = false }: { item: InboxItem;
 }
 
 /**
- * The changed files with their size and sensitive kind; each diff loads from the undo
- * snapshots when opened. With `comments` (handed-in work), the owner can comment on files
+ * The changed files with their size and sensitive kind; each diff comes with the file (an AI
+ * app's files, read with git) or loads from the undo snapshots when opened. With `comments` (handed-in work), the owner can comment on files
  * and on the whole; the comments are sent back together when the work is sent back.
  */
 export function InboxFiles({ item, comments, onComments }: { item: InboxItem; comments: readonly ReviewComment[] | null; onComments: (next: ReviewComment[]) => void }) {
@@ -113,7 +120,8 @@ export function InboxFiles({ item, comments, onComments }: { item: InboxItem; co
   return (
     <section className="inbox-files" aria-label={tt("reviewInbox.files")}>
       <h3>{item.diff.lines_changed === null ? tt("reviewInbox.files") : tt("reviewInbox.filesWithLines", { lines: formatNumber(item.diff.lines_changed) })}</h3>
-      {files.length === 0 && <p className="muted">{tt("reviewInbox.noFiles")}</p>}
+      {item.diff.files_unknown && <p className="tone-warn">{tt("reviewInbox.filesUnknown")}</p>}
+      {files.length === 0 && !item.diff.files_unknown && <p className="muted">{tt("reviewInbox.noFiles")}</p>}
       {files.length > 0 && (
         <ul className="fact-list">
           {files.map((f) => (
@@ -184,14 +192,29 @@ export function InboxFiles({ item, comments, onComments }: { item: InboxItem; co
   );
 }
 
-/** One file's diff, read from the run's undo snapshots (the existing `undo_changes` command, shown as on the Undo screen). */
+/** Why a file's change is not shown line by line. */
+function noTextWhy(reason: string): string {
+  if (reason === "leads out of the work folder") return tt("reviewInbox.diffLeadsOut");
+  if (reason === "could not be read") return tt("reviewInbox.diffUnreadable");
+  return noDiffText(reason);
+}
+
+/** One file's diff: the one that came with it, or the run's undo snapshots (the existing `undo_changes` command, shown as on the Undo screen). */
 function FileDiffView({ file }: { file: DiffFile }) {
+  if (file.diff) return <ShownDiff diff={file.diff} />;
+  return <UndoDiffView file={file} />;
+}
+
+function ShownDiff({ diff }: { diff: FileDiff }) {
+  if (diff.kind === "summary") return <p className="faint">{noTextWhy(diff.reason)}</p>;
+  return <pre className="undo-diff mono selectable">{shownDiff(diff.unified) || tt("reviewInbox.diffEmpty")}</pre>;
+}
+
+function UndoDiffView({ file }: { file: DiffFile }) {
   const changes = useQuery({ queryKey: [...UNDO_KEY, "changes", file.run_id], queryFn: () => undoApi.changes(file.run_id) });
   if (changes.isPending) return <Spinner />;
   if (changes.error) return <ErrorState compact error={changes.error} title={tt("reviewInbox.diffFailed")} />;
   const change = changes.data.files.find((c) => c.file.rel_path === file.path);
   if (!change) return <p className="muted">{tt("reviewInbox.diffMissing")}</p>;
-  const d = change.diff;
-  if (d.kind === "summary") return <p className="faint">{noDiffText(d.reason)}</p>;
-  return <pre className="undo-diff mono selectable">{shownDiff(d.unified) || tt("reviewInbox.diffEmpty")}</pre>;
+  return <ShownDiff diff={change.diff} />;
 }

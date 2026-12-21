@@ -20,6 +20,7 @@ export function reasonText(reason: RiskReason): string {
     case "files_touched":
     case "contradicted_claims":
     case "unconfirmed_calls":
+    case "outside_agent":
       return t(`reviewInbox.reason.${reason.factor}`, { count: formatNumber(reason.count), points });
     case "lines_changed":
       return t("reviewInbox.reason.lines_changed", { lines: formatNumber(reason.lines), points });

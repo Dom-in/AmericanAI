@@ -7,7 +7,7 @@
  * Same mirroring rules as `api.ts`.
  */
 import { call, type ApprovalId, type ApprovalOutcome, type ApprovalView, type CompanyId, type CriterionVerdict, type IsoDateTime, type RiskLevel, type RunId, type Task, type TaskId, type TaskView } from "./api";
-import type { ChangeKind } from "./api-undo";
+import type { ChangeKind, FileDiff } from "./api-undo";
 
 export type InboxKind = "tool_approval" | "work_review";
 export type SeenState = "unseen" | "seen" | "changed_since_seen";
@@ -27,6 +27,8 @@ export type RiskReason = { points: number } & (
   | { factor: "no_tests" }
   | { factor: "contradicted_claims"; count: number }
   | { factor: "unconfirmed_calls"; count: number }
+  | { factor: "outside_agent"; count: number }
+  | { factor: "files_unknown" }
 );
 
 export interface RiskRank {
@@ -43,12 +45,16 @@ export interface DiffFile {
   /** Lines added plus removed; null for binary or oversized files. */
   lines_changed: number | null;
   sensitive: PathKind | null;
+  /** The change itself, read with git, for an AI app's files; null: in the run's undo record. */
+  diff: FileDiff | null;
 }
 
 export interface DiffSummary {
   files: DiffFile[];
   lines_changed: number | null;
   unmeasured_files: number;
+  /** An AI app worked and its files could not all be read: there may be more than `files`. */
+  files_unknown: boolean;
 }
 
 export interface ReportSummary {

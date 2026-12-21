@@ -172,3 +172,23 @@ fn only_hunk_lines_are_counted_as_changed() {
     assert_eq!(unified_lines_changed(diff), 3);
     assert_eq!(unified_lines_changed(""), 0);
 }
+
+#[test]
+fn an_outside_agents_changes_are_never_low_read_or_not() {
+    let changed = rank(&ReviewFacts {
+        outside_agent_files: 1,
+        tests: TestEvidence::Passed,
+        ..Default::default()
+    });
+    let unknown = rank(&ReviewFacts {
+        files_unknown: true,
+        ..Default::default()
+    });
+    for r in [&changed, &unknown] {
+        assert_eq!((r.score, r.level), (15, RiskLevel::Medium));
+    }
+    let json = serde_json::to_value(&unknown).unwrap();
+    assert_eq!(json["reasons"][0]["factor"], "files_unknown");
+    let nothing = rank(&ReviewFacts::default());
+    assert_eq!(nothing.level, RiskLevel::Low);
+}

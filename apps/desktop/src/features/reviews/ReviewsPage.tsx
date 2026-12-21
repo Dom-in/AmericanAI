@@ -2,7 +2,6 @@ import { ClipboardCheck, Inbox, ShieldQuestion } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Link } from "react-router";
 import { Badge, EmptyState, ErrorState, Kbd, Page, Panel, Segmented, Skeleton } from "@/components/ui";
-import { RiskMark } from "@/components/work";
 import { List, ListRow } from "@/components/ListRow";
 import { SplitView } from "@/components/SplitView";
 import { EditedText } from "@/features/draft-cards/DraftText";
@@ -17,7 +16,7 @@ import { MoreOptions } from "@/features/tasks/MoreOptions";
 import { LaunchQuestions } from "@/features/external-agents/LaunchQuestions";
 import { useLaunchQuestions } from "@/features/external-agents/waitingLaunches";
 import { UnclearJobRules } from "@/features/organisation/AskRule";
-import { InboxEntry } from "./InboxEntry";
+import { InboxEntry, InboxRiskMark } from "./InboxEntry";
 import { filterInbox, keepSelection, type InboxTab } from "./inbox-logic";
 
 export function ReviewsPage() {
@@ -175,7 +174,7 @@ function InboxRow({ item, selected, onSelect }: { item: InboxItem; selected: boo
       }
       trailing={
         <span className="inbox-row-end">
-          <RiskMark risk={item.risk.level} />
+          <InboxRiskMark item={item} />
           {item.seen === "unseen" && <Badge tone="accent">{tt("reviewInbox.seen.unseen")}</Badge>}
           {item.seen === "changed_since_seen" && <Badge tone="warn">{tt("reviewInbox.changedShort")}</Badge>}
         </span>
