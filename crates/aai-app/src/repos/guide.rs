@@ -13,7 +13,7 @@ use aai_extagent::{ConnectionStatus, PERM_EXTERNAL_AGENT};
 use aai_git::pr::{ProposalState, TracePrState, TraceRecord};
 use aai_git::provider::ProviderKind;
 use aai_git::service::{AccountAccess, RightState, TokenRight};
-use aai_git::{ConnectedRepo, GitAccount, GitCli, RepositoryId};
+use aai_git::{ConnectedRepo, GitAccount, GitError, RepositoryId};
 use aai_org::Employee;
 use aai_org::model::EmploymentStatus;
 use aai_reposync::{PollState, RepoSyncSettings};
@@ -370,7 +370,8 @@ impl AppCore {
                 .or(looked.first()),
         };
 
-        let git = GitCli::new().version().await.is_ok();
+        let git =
+            !matches!(self.git.cli().version().await, Err(e) if !matches!(e, GitError::Updating));
         let (account, access) = self.guide_account(&accounts, chosen).await?;
         let github = match &account {
             None => Some(GuideProblem::NotConnected),

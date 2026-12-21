@@ -10,7 +10,7 @@ use aai_core::{CoreError, CoreResult};
 use aai_extagent::{OwnFolder, Worktree};
 use aai_git::pr::TemplateVars;
 use aai_git::worktree::{NewWorktree, WorktreeStatus};
-use aai_git::{ConnectedRepo, GitCli, ManagedWorktree, RepositoryId, WorktreeManager};
+use aai_git::{ConnectedRepo, ManagedWorktree, RepositoryId, WorktreeManager};
 use aai_reposync::BranchVars;
 use aai_runtime::{AgentStatus, Run, StopCause};
 use aai_security::{Action, Actor, Resource};
@@ -208,7 +208,7 @@ impl AppCore {
             }))
         };
         // Every kind of work folder needs it; nothing is made before it is there.
-        if let Err(e) = GitCli::new().version().await {
+        if let Err(e) = self.git.cli().version().await {
             tracing::warn!(error = %e, "git could not be started for an agent app's work folder");
             return no_place(
                 "git is not installed on this computer",
@@ -218,7 +218,7 @@ impl AppCore {
         let company_git = CompanyGit::new(
             self.db.clone(),
             self.git.clone(),
-            GitCli::new(),
+            self.git.cli().clone(),
             self.workspaces_dir(),
         );
         let root = company_git.worktree_root(task.company)?;
@@ -376,7 +376,7 @@ impl AppCore {
             if self.is_task_running(task.id)
                 || matches!(self.decide_place(&task).await?, Decision::Ask(_))
                 || (run.state.stop_cause == Some(StopCause::GitMissing)
-                    && GitCli::new().version().await.is_err())
+                    && self.git.cli().version().await.is_err())
             {
                 continue;
             }
