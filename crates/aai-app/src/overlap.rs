@@ -20,12 +20,13 @@ use crate::AppCore;
 use aai_codeindex::{CodeIndex, IndexOptions, RepoMapOptions, SymbolQuery};
 use aai_core::id::{CompanyId, TaskId};
 use aai_core::{CoreResult, Event, EventKind};
-use aai_tasks::Task;
 use aai_tasks::overlap::{
     Admission, Footprint, OverlapNotices, WorkLeases, admit, overlap_between,
 };
+use aai_tasks::{Task, TaskStatus};
+use chrono::{DateTime, Utc};
 use serde_json::json;
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -35,6 +36,10 @@ use std::time::Duration;
 /// (see `aai_git::WorktreeManager::create`). Paths inside a worktree are
 /// compared without that prefix, so two worktrees of one repository overlap.
 const WORKTREES_PREFIX: &str = "worktrees/";
+
+/// Settings key: tasks held behind another one up to this time do not start by
+/// themselves. Set when the emergency stop is released.
+const SETTING_OWNER_STARTS_UNTIL: &str = "overlap_owner_starts_until";
 
 /// Longest the code index may take before the text-only prediction is used.
 const INDEX_WAIT: Duration = Duration::from_secs(20);
@@ -335,20 +340,138 @@ impl AppCore {
             let waiting = match self.overlap_notices().ended(task).await {
                 Ok(w) => w,
                 Err(e) => {
-                    // Those tasks are decided again at their next start.
+                    // `start_ended_overlap_waits` picks them up.
                     tracing::warn!(task = %task, error = %e, "could not read the tasks held behind a task that ended");
                     Vec::new()
                 }
             };
+            if waiting.is_empty() || self.is_stopped() {
+                return;
+            }
+            let held = match self.overlap_notices().held().await {
+                Ok(h) => h,
+                Err(e) => {
+                    tracing::warn!(task = %task, error = %e, "could not read why tasks wait; they are looked at again soon");
+                    return;
+                }
+            };
             for waiting in waiting {
-                if self.is_task_running(waiting) || self.is_stopped() {
-                    continue;
-                }
-                if let Err(e) = self.start_task_work(waiting).await {
-                    tracing::info!(task = %waiting, error = %e, "a task held for an overlap was not started yet");
-                }
+                let why = held.iter().filter(|n| n.task_id == waiting);
+                self.start_overlap_waiter(waiting, why.cloned().collect())
+                    .await;
             }
         })
+    }
+
+    /// Start a task held behind work that has ended. When it cannot start, its
+    /// notice stays and says why, and [`Self::start_ended_overlap_waits`]
+    /// tries again. `why` are its `held` notices.
+    async fn start_overlap_waiter(&self, waiting: TaskId, why: Vec<OverlapNotice>) -> bool {
+        if self.is_task_running(waiting) || self.is_stopped() {
+            return false;
+        }
+        match self.tasks.get_task(waiting).await {
+            Ok(t) if t.status.is_terminal() => {
+                if let Err(e) = self.overlap_notices().set_start(waiting, &[]).await {
+                    tracing::warn!(task = %waiting, error = %e, "could not clear the notices of a finished task");
+                }
+                return false;
+            }
+            // Put back by a person: not started behind their back.
+            Ok(t) if t.status == TaskStatus::Backlog => return false,
+            Ok(_) => {}
+            Err(e) => {
+                tracing::warn!(task = %waiting, error = %e, "could not read a task held for an overlap");
+                return false;
+            }
+        }
+        let refused = match self.start_task_work(waiting).await {
+            Ok(_) => return true,
+            Err(_) if self.is_task_running(waiting) || self.is_stopped() => return false,
+            Err(e) => e,
+        };
+        tracing::info!(task = %waiting, error = %refused, "a task held for an overlap was not started yet");
+        let stored = match self.overlap_notices().held().await {
+            Ok(all) => all
+                .into_iter()
+                .filter(|n| n.task_id == waiting)
+                .collect::<Vec<_>>(),
+            Err(e) => {
+                tracing::warn!(task = %waiting, error = %e, "could not read why a task waits");
+                return false;
+            }
+        };
+        if stored.iter().any(|n| !why.contains(n)) {
+            return false; // held again, by other work
+        }
+        let kept: Vec<OverlapNotice> = why
+            .into_iter()
+            .map(|n| OverlapNotice {
+                reason: format!(
+                    "Waited for \"{}\", which has ended, but cannot start yet: {refused}. It is tried again by itself.",
+                    n.other_title
+                ),
+                ..n
+            })
+            .collect();
+        if kept != stored
+            && let Err(e) = self.overlap_notices().set_start(waiting, &kept).await
+        {
+            tracing::warn!(task = %waiting, error = %e, "could not store why a task waits");
+        }
+        false
+    }
+
+    /// Start the held tasks whose other work is over. Every end of work does
+    /// this for its own waiters; this catches the ones that were missed (the
+    /// database was locked, the employee was busy, the app was closed).
+    /// Nothing starts during the emergency stop, and what was held before its
+    /// release waits for the owner. Returns the tasks that started.
+    pub async fn start_ended_overlap_waits(&self) -> CoreResult<Vec<TaskId>> {
+        let mut started = Vec::new();
+        if self.is_stopped() {
+            return Ok(started);
+        }
+        let mut by_task: BTreeMap<TaskId, Vec<OverlapNotice>> = BTreeMap::new();
+        for n in self.overlap_notices().held().await? {
+            by_task.entry(n.task_id).or_default().push(n);
+        }
+        if by_task.is_empty() {
+            return Ok(started);
+        }
+        let owner_line = self.overlap_owner_line().await?;
+        'tasks: for (task, why) in by_task {
+            if why.iter().any(|n| owner_line.is_some_and(|l| n.at <= l))
+                || self.work.held(None).iter().any(|h| h.task_id == task)
+            {
+                continue;
+            }
+            for n in &why {
+                if self.is_task_running(n.other_task_id)
+                    || self.dispatcher.open_run(n.other_task_id).await?.is_some()
+                {
+                    continue 'tasks;
+                }
+            }
+            if self.start_overlap_waiter(task, why).await {
+                started.push(task);
+            }
+        }
+        Ok(started)
+    }
+
+    /// Tasks held up to now are for the owner to start. Called on the way out
+    /// of the emergency stop.
+    pub(crate) async fn overlap_waits_for_owner(&self) -> CoreResult<()> {
+        self.db
+            .settings()
+            .set(SETTING_OWNER_STARTS_UNTIL, &aai_core::now())
+            .await?;
+        Ok(())
+    }
+
+    async fn overlap_owner_line(&self) -> CoreResult<Option<DateTime<Utc>>> {
+        Ok(self.db.settings().get(SETTING_OWNER_STARTS_UNTIL).await?)
     }
 
     /// Startup: no run is working yet, so leases of tasks without a worker
@@ -364,6 +487,13 @@ impl AppCore {
     /// leases meet.
     pub async fn work_overlaps(&self, company: CompanyId) -> CoreResult<Vec<OverlapNotice>> {
         let mut out = self.overlap_notices().for_company(company).await?;
+        let owner_line = self.overlap_owner_line().await?;
+        for n in out.iter_mut().filter(|n| n.kind == OverlapKind::Held) {
+            if self.is_stopped() || owner_line.is_some_and(|l| n.at <= l) {
+                n.kind = OverlapKind::OwnerStart;
+                n.reason = "Waited for another task when everything was stopped. It does not start by itself any more: start it when you are ready.".into();
+            }
+        }
         let under_way = self.leases().footprints(company, aai_core::now()).await?;
         let running: HashSet<TaskId> = self.work_running().into_iter().map(|w| w.task_id).collect();
         for (i, (a, fa)) in under_way.iter().enumerate() {

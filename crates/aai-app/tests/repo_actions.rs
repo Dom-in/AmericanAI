@@ -125,6 +125,7 @@ async fn world() -> World {
         .git
         .connect_repository(NewConnectedRepo {
             account_id: None,
+            company_id: None,
             project_id: None,
             owner: "acme".into(),
             name: "demo".into(),
@@ -959,6 +960,7 @@ async fn without_its_host_a_repository_with_an_account_gets_no_folder() {
 fn same_clone(w: &World, name: &str) -> NewConnectedRepo {
     NewConnectedRepo {
         account_id: None,
+        company_id: None,
         project_id: None,
         owner: "acme".into(),
         name: name.into(),

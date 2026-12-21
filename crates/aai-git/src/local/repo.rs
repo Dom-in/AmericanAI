@@ -998,6 +998,20 @@ impl Repo {
         Ok(())
     }
 
+    /// `git worktree add <path> <branch>`: a new directory on a branch that
+    /// exists. Git refuses when another worktree has it checked out.
+    pub async fn worktree_add_existing(&self, path: &Path, branch: &str) -> GitResult<()> {
+        check_ref(branch, "branch")?;
+        self.cli
+            .run(
+                self.cmd(["worktree", "add", "--quiet"])
+                    .arg(path)
+                    .arg(branch),
+            )
+            .await?;
+        Ok(())
+    }
+
     pub async fn worktree_list(&self) -> GitResult<Vec<WorktreeInfo>> {
         let out = self.git(["worktree", "list", "--porcelain", "-z"]).await?;
         let mut list = Vec::new();

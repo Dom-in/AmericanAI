@@ -75,6 +75,6 @@ work interrupted when the app closed), then what is in progress.
 ## Coming soon
 
 These screens appear in the navigation marked as planned and do nothing yet:
-Communication, Bridge Network, Development, Testing and the
+Testing and the
 Marketplace **Agents** tab. The Marketplace **Skills** and **Apps**
 tabs work; the root [README](../../README.md#marketplace) describes them.

@@ -6,7 +6,7 @@ import { Button, EmptyState, ErrorState, Skeleton, StatusDot, cx } from "@/compo
 import { api, type AppNotification } from "@/lib/api";
 import { queryKeys } from "@/lib/events";
 import { formatRelative } from "@/lib/format";
-import { useNotifications, useUnreadNotifications } from "@/lib/queries";
+import { useCompanies, useNotifications, useUnreadNotifications } from "@/lib/queries";
 import { toast } from "@/lib/toast";
 import { t, useT } from "@/lib/i18n";
 import { backendLine } from "@/lib/backendText";
@@ -41,7 +41,10 @@ export function NotificationBell() {
   const pop = useRef<HTMLDivElement>(null);
   const unread = useUnreadNotifications();
   const list = useNotifications(open);
+  const companies = useCompanies();
   const count = unread.data ?? 0;
+  // With one company the name says nothing new.
+  const companyOf = (n: AppNotification) => ((companies.data?.length ?? 0) > 1 ? companies.data?.find((c) => c.id === n.entities.company)?.name : undefined);
 
   // Opening moves focus into the popover, so keyboard users land on what they opened.
   useEffect(() => {
@@ -112,6 +115,7 @@ export function NotificationBell() {
                       <strong>{backendLine(n.title)}</strong>
                       {n.body && <span className="muted">{backendLine(n.body)}</span>}
                       <span className="faint">
+                        {companyOf(n) ? `${companyOf(n)} · ` : ""}
                         {formatRelative(n.created_at)}
                         {n.read_at ? "" : ` · ${t("app.unread")}`}
                       </span>

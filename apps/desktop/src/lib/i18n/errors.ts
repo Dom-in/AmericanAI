@@ -83,7 +83,8 @@ const LEGACY: Legacy[] = [
   [/emergency stop is engaged/i, "policy.emergency_stop"],
   // crates/aai-app/src/helper_apps.rs
   [/^(.+) was not updated, because .+; update it when that has finished$/, "helper.work_running", (m) => ({ app: m[1] ?? "" })],
-  [/^(.+) is being updated; try again when that has finished$/, "helper.updating", (m) => ({ app: m[1] ?? "" })],
+  [/^(.+) was not updated, because a sign-in is running; finish or cancel it first$/, "helper.sign_in_running", (m) => ({ app: m[1] ?? "" })],
+  [/(?:^|: )([^:]+) is being updated; try again when that has finished$/, "helper.updating", (m) => ({ app: m[1] ?? "" })],
   [/^(this company is outside your access|company \S+ is outside this person's companies)$/, "policy.outside_scope"],
   [/^(only a person can .+; a \w+ actor cannot|budget changes need a signed-in person.*)$/, "policy.human_only"],
   [/^a (\w+) cannot /, "policy.role_cannot", (m) => ({ role: m[1] ?? "" })],

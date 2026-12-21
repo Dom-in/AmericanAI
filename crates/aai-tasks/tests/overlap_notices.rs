@@ -76,8 +76,15 @@ async fn notices_survive_a_restart_and_an_ended_task_still_names_its_waiters() {
             .is_empty()
     );
 
-    // A ends: B was held behind it and is named; every notice about A goes.
+    // A ends: B was held behind it and is named. B's wait is kept until B
+    // starts, in case it cannot start now; the other notices about A go.
     assert_eq!(notices.ended(a).await.unwrap(), vec![b]);
+    assert_eq!(
+        notices.for_company(company).await.unwrap(),
+        vec![held.clone()]
+    );
+    assert_eq!(notices.held().await.unwrap(), vec![held]);
+    notices.set_start(b, &[]).await.unwrap();
     assert!(notices.for_company(company).await.unwrap().is_empty());
     assert!(notices.ended(a).await.unwrap().is_empty());
 }

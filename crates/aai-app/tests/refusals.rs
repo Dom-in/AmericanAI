@@ -81,14 +81,19 @@ async fn connect_as(core: &AppCore, provider: ProviderKind, delay: Duration) -> 
 }
 
 async fn world(delay: Duration) -> World {
+    let mut w = world_without_ai().await;
+    w.mock = connect(&w.core, delay).await;
+    w
+}
+
+async fn world_without_ai() -> World {
     let dir = tempfile::tempdir().unwrap();
     let core = AppCore::open_in_memory_at(dir.path()).await.unwrap();
-    let mock = connect(&core, delay).await;
     let company = core.org.create_company(NewCompany::named("Studio")).await;
     let owner = owner_of(&core).await;
     World {
         core,
-        mock,
+        mock: MockProvider::new(&["m"]),
         company: company.unwrap().id,
         owner,
         _dir: dir,
@@ -491,4 +496,50 @@ async fn a_new_owner_is_led_to_a_boss_and_then_to_an_ai() {
     let session = plan().await.unwrap();
     assert_eq!(session.objective, "A page for the shop");
     assert!(!mock.requests().is_empty());
+}
+
+/// Work that waited for an AI goes on when one is connected. What finds the
+/// employee or the company busy then is tried again soon, not forgotten.
+#[tokio::test]
+async fn waiting_work_that_finds_everyone_busy_is_tried_again() {
+    for company_full in [false, true] {
+        let w = world_without_ai().await;
+        let ada = w.employee("Ada").await;
+        let other = match company_full {
+            true => w.employee("Bob").await,
+            false => ada,
+        };
+        let tasks = [w.task("One", ada).await, w.task("Two", other).await];
+        for task in tasks {
+            w.core.start_task_work(task).await.unwrap();
+            assert!(w.core.wait_for_idle(WAIT).await);
+        }
+        if company_full {
+            w.policy(|p| p.max_concurrent_working = 1).await;
+        }
+
+        connect(&w.core, Duration::from_secs(3)).await;
+        let first = w.core.resume_waiting_if_resources_changed().await.unwrap();
+        assert_eq!(first.len(), 2);
+        assert_eq!(first.iter().filter(|a| a.started).count(), 1, "{first:?}");
+        let held = first.iter().find(|a| !a.started).unwrap().task_id.unwrap();
+        let code = match company_full {
+            true => RefusalCode::CompanyFull,
+            false => RefusalCode::EmployeeBusy,
+        };
+        refused(w.core.start_task_work(held).await, code);
+
+        // Nothing changed about the AI, and it is still asked for again.
+        let again = w.core.resume_waiting_if_resources_changed().await.unwrap();
+        assert_eq!(again.len(), 1, "{again:?}");
+        assert_eq!(again[0].task_id, Some(held));
+        assert!(!again[0].started);
+
+        assert!(w.core.wait_for_idle(WAIT).await);
+        let last = w.core.resume_waiting_if_resources_changed().await.unwrap();
+        assert!(last.len() == 1 && last[0].started, "{last:?}");
+        for task in tasks {
+            w.finishes(task).await;
+        }
+    }
 }

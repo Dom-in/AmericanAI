@@ -38,10 +38,14 @@ pub async fn update_download(
 
 /// Closes the app and runs the verified installer, which restarts it.
 /// Automations and MCP servers are stopped first, as on a normal exit.
+/// `without_check`: the owner chose to go on although the release could not be
+/// asked again (`update.recheck_failed`).
 #[tauri::command]
 pub async fn update_install(
+    app: AppHandle,
     updates: State<'_, UpdaterState>,
     state: State<'_, AppState>,
+    without_check: bool,
 ) -> ApiResult<()> {
     // Replacing the app is a settings-level decision by the signed-in owner.
     let actor = state.owner.current().await?.actor();
@@ -52,11 +56,14 @@ pub async fn update_install(
             &actor,
             aai_security::Action::SettingsChange,
             &aai_security::Resource::App,
-            serde_json::json!({ "update_install": updates.pending_version().await }),
+            serde_json::json!({
+                "update_install": updates.pending_version().await,
+                "without_check": without_check,
+            }),
         )
         .await
         .map_err(aai_core::CoreError::from)?;
-    updater::install(&updates, async {
+    updater::install(&app, &updates, without_check, async {
         state.stop_automation().await;
         state.core.shutdown_mcp().await;
     })

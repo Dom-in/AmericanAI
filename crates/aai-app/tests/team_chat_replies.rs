@@ -266,6 +266,29 @@ async fn a_pause_holds_messages_and_says_so() {
     w.until(ada, |p| p.messages.len() == 2).await;
 }
 
+#[tokio::test]
+async fn messages_to_a_suspended_employee_are_held_until_they_are_back() {
+    let w = world().await;
+    let ada = w.hire("Ada").await;
+    w.core
+        .admin_set_employee_status(&w.owner, ada, aai_org::EmploymentStatus::Suspended)
+        .await
+        .unwrap();
+    let sent = w.say(ada, "Are you there?").await;
+    let page = w
+        .until(ada, |p| p.deliveries[0].state == MessageDelivery::Held)
+        .await;
+    assert_eq!(cause(&page, &sent), Some(HoldCause::Suspended));
+    assert!(w.core.team_chat_send_held(&w.owner, ada).await.is_err());
+    assert!(w.tasks().await.is_empty() && w.mock.requests().is_empty());
+    w.core
+        .admin_reinstate_employee(&w.owner, ada)
+        .await
+        .unwrap();
+    w.core.team_chat_send_held(&w.owner, ada).await.unwrap();
+    w.until(ada, |p| p.messages.len() == 2).await;
+}
+
 /// S141: what the owner sends is checked again after it was put back, so a
 /// hold that comes between the check and the put-back (the emergency stop
 /// takes no turn lock) keeps the messages held with its reason. A pause that

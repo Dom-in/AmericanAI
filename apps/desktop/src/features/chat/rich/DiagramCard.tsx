@@ -7,6 +7,7 @@ import { CardButton } from "./CardButton";
 import { CodeText } from "./CodeCard";
 import { DiagramError, type DiagramProblem } from "./diagramRules";
 import { knownDrawing, renderDiagram, themeKey, type Drawing } from "./renderDiagram";
+import { ViewSwitch, type CardView } from "./ViewSwitch";
 
 const PROBLEM_KEY = { tooLarge: "rich.diagramTooLarge", blocked: "rich.diagramBlocked", syntax: "rich.diagramSyntax", timeout: "rich.diagramTimeout" } as const satisfies Record<DiagramProblem, string>;
 
@@ -37,7 +38,7 @@ export function DiagramCard({ source, open }: { source: string; open: boolean })
   const t = useT();
   const ref = useRef<HTMLDivElement>(null);
   const theme = useSyncExternalStore(watchTheme, themeKey, () => "");
-  const [view, setView] = useState<"preview" | "code">("preview");
+  const [view, setView] = useState<CardView>("preview");
   const [drawing, setDrawing] = useState<Drawing | undefined>(() => (open || typeof document === "undefined" ? undefined : knownDrawing(source)));
   const [problem, setProblem] = useState<DiagramProblem | null>(null);
   const [writtenHere] = useState(open);
@@ -70,15 +71,7 @@ export function DiagramCard({ source, open }: { source: string; open: boolean })
       <div className="rr-card-head">
         <span className="rr-card-label">{t("rich.diagram")}</span>
         <span className="rr-card-actions">
-          {!open && problem === null && (
-            <span className="rr-switch" role="group" aria-label={t("rich.view")}>
-              {(["preview", "code"] as const).map((v) => (
-                <button key={v} type="button" className="rr-card-btn" aria-pressed={view === v} onClick={() => setView(v)}>
-                  {t(v === "preview" ? "rich.preview" : "rich.code")}
-                </button>
-              ))}
-            </span>
-          )}
+          {!open && problem === null && <ViewSwitch view={view} onChange={setView} label={t("rich.view")} />}
           <CardButton icon={Copy} onClick={() => void copyText(source, t("rich.diagramCopied"))}>
             {t("workspace.copy")}
           </CardButton>

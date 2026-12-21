@@ -35,10 +35,14 @@ pub const DB_FILE_NAME: &str = "americanai.db";
 pub const BACKUPS_DIR_NAME: &str = "backups";
 /// Company workspaces: the files employees read and write.
 pub const WORKSPACES_DIR_NAME: &str = "workspaces";
+/// Folders of further agent-app accounts (`ext_agents`). The vendor's app
+/// keeps its login there: never part of a backup.
+pub const AGENT_ACCOUNTS_DIR_NAME: &str = "agent-accounts";
 
 /// What a backup of this installation contains: the database, the company
 /// workspaces and the files attached to messages. Build output and dependency folders inside workspaces are left
-/// out (they can be rebuilt and are often large). Logs are not backed up.
+/// out (they can be rebuilt and are often large). Logs and the sign-ins of agent apps
+/// ([`AGENT_ACCOUNTS_DIR_NAME`]) are not backed up.
 pub fn data_layout(data_dir: &Path) -> DataLayout {
     DataLayout::new(data_dir.join(DB_FILE_NAME))
         .with_root(

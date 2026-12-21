@@ -2,6 +2,7 @@
 
 mod common;
 
+use aai_core::id::AccountId;
 use aai_gateway::*;
 use common::*;
 use std::sync::Arc;
@@ -203,4 +204,61 @@ async fn account_default_model_must_be_a_known_model_and_can_return_to_auto() {
         gw.update_account(acc.id, auto).await.unwrap().default_model,
         None
     );
+}
+
+struct Device(MockProvider);
+
+#[async_trait::async_trait]
+impl PairedDevices for Device {
+    async fn list_models(&self, _: AccountId) -> Result<Vec<ModelInfo>, ProviderError> {
+        self.0.list_models().await
+    }
+    async fn chat(&self, _: AccountId, req: &ChatRequest) -> Result<ChatResponse, ProviderError> {
+        self.0.chat(req).await
+    }
+}
+
+#[tokio::test]
+async fn the_account_of_a_paired_computer_comes_and_goes_with_the_pairing() {
+    let (gw, _db, _) = gateway().await;
+    let by_hand = account(ProviderKind::PairedDevice, "http://192.168.1.2", None);
+    assert!(gw.add_account(by_hand).await.is_err());
+    let id = AccountId::new();
+    let acc = gw.put_device_account(id, "gpu-box", false).await.unwrap();
+    assert!(acc.enabled && !acc.has_secret && acc.base_url.is_none());
+
+    // Nothing reaches the computer yet: said as it is, and another account helps.
+    let offline = gw.discover_models(id).await.unwrap_err();
+    assert!(offline.to_string().contains("not available"), "{offline}");
+    gw.set_paired_devices(Arc::new(Device(MockProvider::new(&["llama"]))));
+    gw.discover_models(id).await.unwrap();
+    assert_eq!(gw.models(Some(id)).await.unwrap().len(), 1);
+
+    // It gets no key or address, and is not removed like other accounts.
+    for patch in [
+        AccountPatch {
+            api_key: Some("sk-x".into()),
+            ..Default::default()
+        },
+        AccountPatch {
+            base_url: Some(Some("http://127.0.0.1:1".into())),
+            ..Default::default()
+        },
+    ] {
+        assert!(gw.update_account(id, patch).await.is_err());
+    }
+    assert!(gw.remove_account(id).await.is_err());
+
+    // Switched off with the connection; the owner's own accounts are safe from this.
+    gw.drop_device_account(id, false).await.unwrap();
+    assert!(!gw.account(id).await.unwrap().enabled);
+    let kept = gw.put_device_account(id, "gpu-box", false).await.unwrap();
+    assert!(!kept.enabled, "switched on only when asked");
+    let own = gw
+        .add_account(account(ProviderKind::Mock, "", None))
+        .await
+        .unwrap();
+    assert!(gw.drop_device_account(own.id, true).await.is_err());
+    gw.drop_device_account(id, true).await.unwrap();
+    assert!(gw.account(id).await.is_err());
 }

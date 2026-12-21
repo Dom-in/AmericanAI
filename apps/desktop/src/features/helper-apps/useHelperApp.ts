@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tansta
 import { useEffect } from "react";
 import { hasBackend } from "@/lib/api";
 import { helperAppsApi, type HelperApp, type HelperAppId, type HelperJob } from "@/lib/api-helper-apps";
-import { updatable, updateAll, type UpdateAllState } from "./logic";
+import { isRunning, updatable, updateAll, type UpdateAllState } from "./logic";
 
 export const HELPER_APPS_KEY = ["helper-apps"] as const;
 const UPDATE_ALL_KEY = ["helper-apps-update-all"] as const;
@@ -10,8 +10,6 @@ const NOT_UPDATING: UpdateAllState = { active: false, waiting: [], errors: {} };
 const jobKey = (id: HelperAppId) => ["helper-app-job", id] as const;
 const JOB_POLL_MS = 1000;
 const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
-
-export const isRunning = (job: HelperJob | null | undefined): job is HelperJob => job?.state === "running" || job?.state === "checking";
 
 /** Every helper app as it is on this computer. `look: false` only reads what another part of the app already loaded. */
 export function useHelperApps(look = true) {

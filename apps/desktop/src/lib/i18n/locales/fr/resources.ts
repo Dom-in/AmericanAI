@@ -95,6 +95,8 @@ export default {
   "access.open_endpoint.note": "Une adresse utilisée sans clé. C'est la personne qui la gère qui décide si elle est payante.",
   "access.local_server.label": "Sur cet ordinateur",
   "access.local_server.note": "Fonctionne sur cet ordinateur. Aucun coût par message n'est enregistré.",
+  "access.paired_computer.label": "Sur un autre de vos PC",
+  "access.paired_computer.note": "Fonctionne sur votre propre ordinateur. Aucun coût par message n'est enregistré.",
   "access.demo.label": "Mode d'essai (sans IA)",
   "access.demo.note": "Intégré pour essayer l'application. Il répond avec un texte tout prêt et ne contacte jamais personne.",
   "limitSource.configured_monthly_budget": "Budget mensuel que vous avez fixé",

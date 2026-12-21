@@ -16,6 +16,7 @@
 
 mod actions;
 mod approvals;
+mod company;
 mod connect;
 mod events;
 mod github_account;
@@ -28,6 +29,7 @@ pub use aai_ciwatch as ci;
 pub use aai_reposync as sync;
 pub use actions::RepoApprovalOutcome;
 pub use approvals::{RepoApproval, RepoApprovalKind, RepoApprovalStatus};
+pub use company::{RepositoryAssignment, RepositoryHold};
 pub use connect::{ConnectRepositoryInput, ConnectedRepository};
 pub use events::{ci_failed_event, pr_opened_signal};
 pub use github_account::{GithubConnection, GithubPage, GithubRefusal};
@@ -266,6 +268,18 @@ impl AppCore {
         match self.github_watch_tick(now).await {
             Ok(report) => tracing::debug!(?report, "GitHub automations tick"),
             Err(e) => tracing::warn!(error = %e, "GitHub automations tick failed"),
+        }
+        match self.start_waiting_for_repository().await {
+            Ok(started) if !started.is_empty() => {
+                tracing::info!(
+                    count = started.len(),
+                    "tasks that waited for a repository started again"
+                )
+            }
+            Ok(_) => {}
+            Err(e) => {
+                tracing::warn!(error = %e, "tasks waiting for a repository could not be checked")
+            }
         }
         match self.merge_tick(now).await {
             Ok(report) => tracing::debug!(?report, "merge tick"),

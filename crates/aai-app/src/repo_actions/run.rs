@@ -17,7 +17,7 @@ use aai_tools::{CancellationToken, ToolError};
 use serde_json::json;
 use std::collections::BTreeSet;
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 use uuid::Uuid;
 
@@ -60,6 +60,18 @@ impl LiveRuns {
     /// Emergency stop: every action run ends, servers too.
     pub fn stop_all(&self) {
         self.lock().values().for_each(|l| l.cancel.cancel());
+    }
+
+    /// The runs in progress in `folder`.
+    pub(crate) fn in_folder(&self, folder: &Path) -> Vec<Uuid> {
+        let runs = self.lock();
+        let mut ids: Vec<Uuid> = runs
+            .iter()
+            .filter(|(_, l)| l.folder == folder)
+            .map(|(id, _)| *id)
+            .collect();
+        ids.sort();
+        ids
     }
 
     pub(crate) fn any(&self) -> bool {
@@ -134,7 +146,7 @@ impl AppCore {
         let action = store.get(action_id).await?;
         let repo = self.git.get_repository(action.repository_id).await?;
         // Allowed to look first: a refusal must not tell whether the task exists.
-        self.repo_action_require_view(actor, self.repo_company(&repo).await?)
+        self.repo_action_require_view(actor, repo.company_id)
             .await?;
         let (folder, company, commit) = self.repo_action_folder(actor, &repo, task).await?;
         let clone = clone_of(&repo)?;
@@ -318,7 +330,7 @@ impl AppCore {
             Some(t) => Some(self.tasks.get_task(t).await?.company),
             None => {
                 let repo = self.git.get_repository(run.repository_id).await?;
-                self.repo_company(&repo).await?
+                repo.company_id
             }
         };
         self.repo_action_require_view(actor, company).await?;

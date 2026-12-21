@@ -46,4 +46,5 @@ export default {
   instead: "Det här fungerar i stället: en gratis nyckel, en AI på den här datorn, ett annat ChatGPT-konto eller Claude.",
   insteadFreeKey: "Skaffa en gratis nyckel",
   insteadLocal: "Använd en AI på den här datorn",
+  noSwitchAtLimit: "OpenAI tillåter inte att man byter konto för att komma runt en gräns.",
 };

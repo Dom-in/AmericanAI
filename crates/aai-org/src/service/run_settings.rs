@@ -32,6 +32,10 @@ const UPSERT_WAKE: &str = "INSERT INTO employee_wake_rules (employee_id, timer_e
         updated_by_user = excluded.updated_by_user,
         updated_at = excluded.updated_at";
 
+const TIMER_OFF: &str =
+    "UPDATE employee_wake_rules SET timer_enabled = 0, updated_by_user = ?, updated_at = ?
+     WHERE employee_id = ? AND timer_enabled <> 0";
+
 const SELECT_QUIET: &str =
     "SELECT amber_minutes, red_minutes FROM company_quiet_thresholds WHERE company_id = ?";
 
@@ -89,6 +93,22 @@ async fn read_quiet(conn: &mut SqliteConnection, company: CompanyId) -> OrgResul
         amber_minutes: stored_u32("amber_minutes", r.try_get("amber_minutes")?)?,
         red_minutes: stored_u32("red_minutes", r.try_get("red_minutes")?)?,
     })
+}
+
+/// Switch the timer of `employee` off, keeping their other wake rules.
+pub(super) async fn timer_off_in(
+    conn: &mut SqliteConnection,
+    employee: EmployeeId,
+    by: &ActingHuman,
+    at: DateTime<Utc>,
+) -> OrgResult<()> {
+    sqlx::query(TIMER_OFF)
+        .bind(&by.user_id)
+        .bind(ts(at))
+        .bind(employee.to_string())
+        .execute(conn)
+        .await?;
+    Ok(())
 }
 
 impl OrgService {

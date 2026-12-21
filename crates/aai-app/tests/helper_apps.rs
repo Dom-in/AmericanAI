@@ -49,6 +49,10 @@ impl HelperHost for Fake {
     }
 
     async fn refresh_path(&self) {}
+
+    fn elevated(&self) -> bool {
+        false
+    }
 }
 
 async fn ended(core: &AppCore) -> HelperJob {

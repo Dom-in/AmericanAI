@@ -63,6 +63,8 @@ export function nextLink(line: RunStatusLine): NextLink | null {
     case "budget_unchecked":
     case "no_token_limit_sent":
       return { to: "/budgets", label: t("runStatus.link.budget") };
+    case "repository_company":
+      return { to: "/repositories", label: t("runStatus.link.repositoryCompany") };
     case "model_sign_in":
     case "model_limit":
     case "no_model":
