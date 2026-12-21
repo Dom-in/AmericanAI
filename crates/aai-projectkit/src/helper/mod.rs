@@ -1,6 +1,7 @@
 //! Helper apps: the programs AmericanAI and its employees use (Claude Code,
-//! Codex CLI, Git). Install or update one after the signed-in owner clicked,
-//! and say when a newer version is published.
+//! Codex CLI, Git, and the project tools of [`crate::install`]). Install or
+//! update one after the signed-in owner clicked, and say when a newer version
+//! is published.
 //!
 //! Unlike [`crate::install`], which hands a missing project tool to an
 //! employee, this needs no company or employee, so it works in first run.

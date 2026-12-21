@@ -1,7 +1,7 @@
 //! The programs AmericanAI may offer to install or update: fixed data,
 //! reviewed by a person. Nothing here comes from a model, a page or a
-//! repository. What an install recipe of [`crate::install`] says about a
-//! package (publisher, page) is not repeated here.
+//! repository. The project tools are the ones of [`crate::install`]; what is
+//! said there (package, publisher, page) is not repeated here.
 //!
 //! winget does the work, from its official `winget` source. It checks the
 //! downloaded file's SHA-256 against the package manifest and stops on a
@@ -10,7 +10,7 @@
 //! microsoft/winget-pkgs and the publishers' own documentation.
 
 use super::{HelperAction, Scope};
-use crate::install::{GIT, InstallRecipe, command_sha256};
+use crate::install::{DOTNET_SDK_8, GIT, InstallRecipe, NODE_LTS, PWSH, RUST, command_sha256};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct HelperApp {
@@ -46,9 +46,12 @@ pub struct HelperApp {
     /// Who signs the installer, as Windows names them in that question, when
     /// it was checked. It can differ from the publisher.
     pub signer: Option<&'static str>,
+    /// Its version is the newest of the `--list-sdks` lines that start with
+    /// this, instead of what `--version` says.
+    pub sdk_line: Option<&'static str>,
 }
 
-/// A program with an install recipe, updated here when it is on this computer.
+/// A project tool, updated here when it is on this computer.
 const fn tool(
     r: &InstallRecipe,
     program: &'static str,
@@ -71,6 +74,7 @@ const fn tool(
         install_here: false,
         elevates_itself: true,
         signer,
+        sdk_line: None,
     }
 }
 
@@ -90,6 +94,7 @@ pub const HELPER_APPS: &[HelperApp] = &[
         install_here: true,
         elevates_itself: false,
         signer: None,
+        sdk_line: None,
     },
     HelperApp {
         id: "codex",
@@ -106,6 +111,7 @@ pub const HELPER_APPS: &[HelperApp] = &[
         install_here: true,
         elevates_itself: false,
         signer: None,
+        sdk_line: None,
     },
     HelperApp {
         ask_user_scope: true,
@@ -117,6 +123,42 @@ pub const HELPER_APPS: &[HelperApp] = &[
             "github.com",
             "https://github.com/git-for-windows/git/blob/HEAD/COPYING",
             Some("Johannes Schindelin"),
+        )
+    },
+    tool(
+        &NODE_LTS,
+        "node",
+        "nodejs.org",
+        "https://github.com/nodejs/node/blob/HEAD/LICENSE",
+        Some("OpenJS Foundation"),
+    ),
+    // The package is rustup. It leaves the installed compilers alone.
+    HelperApp {
+        name: "Rust (rustup)",
+        elevates_itself: false,
+        ..tool(
+            &RUST,
+            "rustup",
+            "static.rust-lang.org",
+            "https://github.com/rust-lang/rustup/blob/HEAD/LICENSE-MIT",
+            None,
+        )
+    },
+    tool(
+        &PWSH,
+        "pwsh",
+        "download.microsoft.com",
+        "https://github.com/PowerShell/PowerShell/blob/HEAD/LICENSE.txt",
+        None,
+    ),
+    HelperApp {
+        sdk_line: Some("8."),
+        ..tool(
+            &DOTNET_SDK_8,
+            "dotnet",
+            "download.microsoft.com",
+            "https://dotnet.microsoft.com/dotnet_library_license.htm",
+            Some(".NET"),
         )
     },
 ];
@@ -170,6 +212,16 @@ impl HelperApp {
             self.command(action, scope),
             self.terms_url
         ))
+    }
+
+    /// The arguments that make the program say its version.
+    pub(super) fn own_version_args(&self) -> Vec<String> {
+        let arg = if self.sdk_line.is_some() {
+            "--list-sdks"
+        } else {
+            "--version"
+        };
+        vec![arg.to_string()]
     }
 
     /// winget's arguments for "is this package installed in this scope".

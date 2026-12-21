@@ -94,7 +94,7 @@ impl HelperHost for Pc {
             text: text.into(),
         };
         self.calls.lock().unwrap().push(args.join(" "));
-        if args == ["--version"] {
+        if args == ["--version"] || args == ["--list-sdks"] {
             let programs = self.programs.lock().unwrap();
             let (_, says) = programs.values().find(|(p, _)| p == program).unwrap();
             return ok(says);
@@ -199,6 +199,18 @@ fn the_list_is_fixed_and_official() {
         codex.iter().any(|a| a == "--skip-dependencies"),
         "its dependencies need administrator rights"
     );
+}
+
+#[test]
+fn every_install_recipe_is_in_the_list_once() {
+    use aai_projectkit::install::RECIPES;
+    for r in RECIPES {
+        let app = helper_app(r.prereq_id).expect(r.id);
+        assert_eq!((app.package, app.publisher), (r.package, r.publisher));
+        assert_eq!(app.official_url, r.fallback_url);
+    }
+    let packages: std::collections::HashSet<_> = HELPER_APPS.iter().map(|a| a.package).collect();
+    assert_eq!(packages.len(), HELPER_APPS.len());
 }
 
 #[tokio::test]
@@ -354,6 +366,48 @@ async fn no_to_windows_is_a_cancelled_update_and_can_be_tried_again() {
         assert_eq!(view.installed.unwrap().version.as_deref(), Some("2.55.0"));
         assert!(view.offer.is_some(), "the button is back");
     }
+}
+
+#[tokio::test]
+async fn project_tools_are_updated_but_not_installed_from_here() {
+    let svc = HelperService::new(Pc::new(&[WINGET], Winget::Nothing, PUBLISHED));
+    assert_eq!(svc.view("node").await.unwrap().offer, None);
+
+    let pc = Pc::known(
+        &[
+            WINGET,
+            (
+                "rustup",
+                "D:/Rust/cargo/bin/rustup.exe",
+                "rustup 1.29.2 (edbc831ce 2026-11-02)",
+            ),
+        ],
+        Winget::Updates("rustup", "rustup 1.29.3 (edbc831ce 2026-11-02)"),
+        "X\nVersion\n-------\n1.29.3\n",
+        Some("user"),
+    );
+    let svc = HelperService::new(pc);
+    svc.check_updates().await;
+    assert_eq!(offer(&svc, "rust").await.scope, Scope::User);
+    let done = svc.run(click(&svc, "rust").await).await;
+    assert_eq!(done.state, HelperJobState::Done);
+}
+
+#[tokio::test]
+async fn another_dotnet_is_not_the_dotnet_8_sdk() {
+    let path = "C:/Program Files/dotnet/dotnet.exe";
+    let look = async |says| {
+        let pc = Pc::new(
+            &[WINGET, ("dotnet", path, says)],
+            Winget::Nothing,
+            PUBLISHED,
+        );
+        let view = HelperService::new(pc).view("dotnet-sdk-8").await.unwrap();
+        view.installed.and_then(|i| i.version)
+    };
+    assert_eq!(look("10.0.100 [C:/d/sdk]").await, None);
+    let both = "8.0.428 [C:/d/sdk]\n10.0.100 [C:/d/sdk]";
+    assert_eq!(look(both).await.as_deref(), Some("8.0.428"));
 }
 
 #[tokio::test]

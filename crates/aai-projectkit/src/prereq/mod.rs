@@ -5,6 +5,7 @@
 
 mod probe;
 
+pub(crate) use probe::quiet_env;
 pub use probe::{PROBE_TIMEOUT, PROBES, ProbeOutcome, Prober, SystemProber};
 
 use crate::plan::{CheckPlan, StepShell};

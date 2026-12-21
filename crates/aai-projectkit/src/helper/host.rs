@@ -1,5 +1,6 @@
 //! What the helper-app service needs from the computer. Tests use fakes.
 
+use crate::prereq::quiet_env;
 use aai_tools::CancellationToken;
 use aai_tools::process::{ProcessSpec, find_program, run_process, tool_env};
 use async_trait::async_trait;
@@ -56,11 +57,13 @@ async fn run_confined(
     timeout: Duration,
     cancel: &CancellationToken,
 ) -> HostRun {
+    let mut env = tool_env();
+    env.extend(quiet_env());
     let spec = ProcessSpec {
         program: program.to_path_buf(),
         args,
         cwd: std::env::temp_dir(),
-        env: tool_env(),
+        env,
         timeout,
         max_output_bytes: MAX_OUTPUT,
     };
