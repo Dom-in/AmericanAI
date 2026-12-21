@@ -24,7 +24,7 @@ describe("the rail a new user sees", () => {
 
   it("keeps the chat with a model under its old links and pins, beside the chat with employees", () => {
     expect(rail("/workspace/abc").extra).toMatchObject([{ key: "workspace", to: "/workspace", active: true }]);
-    expect(moreGroups().find((g) => g.hub.id === "chat")?.areas.map((a) => a.id)).toEqual(["workspace"]);
+    expect(moreGroups().find((g) => g.hub.id === "chat")?.areas.map((a) => a.id)).toEqual(["workspace", "communication"]);
     expect(rail("/chat", { showAll: true }).main[0]).toMatchObject({ key: "hub-chat", to: CHAT_PATH, active: true });
   });
 

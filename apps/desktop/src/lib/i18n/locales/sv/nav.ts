@@ -51,7 +51,7 @@ export default {
   "area.workflows.label": "Automatiseringar",
   "area.workflows.description": "Schemalagda och händelsestyrda automatiseringar från mallar: slå på eller av, kör nu, besluta om pausade steg och se varje körning.",
   "area.communication.label": "Kommunikation",
-  "area.communication.description": "Kanaler och direktmeddelanden mellan dig och dina medarbetare, och mellan medarbetare, med bestående historik.",
+  "area.communication.description": "Kanaler, meddelanden till alla och allt dina medarbetare skrivit till varandra, lätt att söka i.",
   "area.resources.label": "AI-status och gränser",
   "area.resources.description": "Alla konton och modeller på den här datorn: om de fungerar, senaste fel, registrerad användning, kända gränser och vem som använder dem nu; även reservordningen.",
   "area.models.label": "AI-modeller",

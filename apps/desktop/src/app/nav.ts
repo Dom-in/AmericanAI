@@ -28,6 +28,7 @@ import {
   GitBranch,
   History,
   HardDrive,
+  Hash,
   Home,
   Hourglass,
   KeyRound,
@@ -154,8 +155,8 @@ export const NAV_AREAS: readonly NavArea[] = [
     description: "Everything your employees made or changed, newest first.", keywords: "library documents deliverables results output made produced" },
   { id: "undo", path: "/undo", label: "Undo changes", icon: History, hub: "work", status: "live", phase: 3,
     description: "Files each run changed, and putting one file or a whole run back as it was before, with confirmation.", keywords: "undo restore revert snapshot files rollback" },
-  { id: "communication", path: "/communication", label: "Communication", icon: MessagesSquare, hub: "later", status: "planned", phase: 3,
-    description: "Channels and direct messages between you and your employees, and between employees, with a durable record.", keywords: "messages channels" },
+  { id: "communication", path: "/communication", label: "Communication", icon: Hash, hub: "chat", status: "live", phase: 3,
+    description: "Channels, announcements and everything your employees wrote to each other, easy to search.", keywords: "messages channels announcements record history search" },
 
   // /accounts redirects here. The run pages keep /agents (labelled "Who is working").
   { id: "connections", path: "/connections", label: "AI accounts", icon: KeyRound, hub: "resources", status: "live", phase: 1,

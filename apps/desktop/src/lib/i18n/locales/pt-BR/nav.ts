@@ -51,7 +51,7 @@ export default {
   "area.workflows.label": "Automações",
   "area.workflows.description": "Automações agendadas e por eventos a partir de modelos: ligue ou desligue, execute agora, decida sobre etapas retidas e veja cada execução.",
   "area.communication.label": "Comunicação",
-  "area.communication.description": "Canais e mensagens diretas entre você e seus funcionários, e entre funcionários, com registro permanente.",
+  "area.communication.description": "Canais, avisos e tudo o que seus funcionários escreveram uns aos outros, com busca.",
   "area.resources.label": "Estado e limites da IA",
   "area.resources.description": "Todas as contas e modelos neste computador: se funcionam, erros recentes, uso registrado, limites conhecidos e quem está usando agora; também a ordem de reserva.",
   "area.models.label": "Modelos de IA",
