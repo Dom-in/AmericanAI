@@ -14,7 +14,7 @@
 //! that waits. Whether the app is locked or stopped is the app's check
 //! ([`super::ChatCommands`]).
 
-use super::command::{ChatCommand, HELP, parse};
+use super::command::{ChatCommand, HELP, HELP_APPROVALS, parse};
 use super::link::DiscordLink;
 use super::outbound::Place;
 use super::store::{Ask, Conversation, Person};
@@ -39,6 +39,7 @@ const PAIRED_ALREADY: &str = "This account is paired already. Write **help** to 
 const STOPPED: &str =
     "The emergency stop is on. All work is halted. Release it in the app on your PC.";
 const LATE: &str = "That message reached me late, so I did nothing with it. Please send it again.";
+const BUSY: &str = "Too many of your commands are still waiting, so I did nothing with that one. Please send it again in a minute.";
 
 /// A command from a paired person, to be carried out in order.
 #[derive(Debug)]
@@ -251,6 +252,13 @@ impl DiscordLink {
             at: self.now(),
         };
         self.base.hooks().stop.engage(&request).await;
+        // Every approval code dies with the stop, as Telegram's buttons do.
+        let voided = self.base.store();
+        let voided = voided.void_all_tokens(ChannelKind::Discord, self.now());
+        if let Err(e) = voided.await {
+            // The stop holds; the app refuses approvals while it does.
+            tracing::error!(error = %e, "the Discord approval codes could not be voided");
+        }
         self.base
             .log(
                 "ownerlink.stop",
@@ -260,6 +268,28 @@ impl DiscordLink {
             )
             .await;
         self.say(place, STOPPED, false).await
+    }
+
+    /// An admitted command that found too many others waiting: it is not
+    /// carried out, and whoever wrote it is told so.
+    pub(crate) async fn busy(&self, a: Admitted) -> LinkResult<()> {
+        let person = self.store.person(&a.user_id).await?;
+        let Some(person) = person.filter(|p| p.paired_at.is_some()) else {
+            return Ok(());
+        };
+        self.base
+            .log(
+                "ownerlink.command_refused",
+                Some(&person.sender_hash),
+                None,
+                format!("{:?}: too many commands were waiting", a.command.name()),
+            )
+            .await;
+        let place = Place {
+            person,
+            channel_id: a.channel_id,
+        };
+        self.say(&place, BUSY, false).await
     }
 
     /// Carry out an admitted command and queue what there is to say.
@@ -290,7 +320,15 @@ impl DiscordLink {
             )
             .await;
         if a.command == ChatCommand::Help {
+            if self.is_approver(&place.person.user_id).await? && place.channel_id.is_none() {
+                return self
+                    .say(&place, &format!("{HELP}{HELP_APPROVALS}"), false)
+                    .await;
+            }
             return self.say(&place, HELP, false).await;
+        }
+        if let ChatCommand::Decide { verdict, code } = &a.command {
+            return self.decide(&place, *verdict, code).await;
         }
         let caller = ChatCaller {
             user_id: place.person.user_id.clone(),

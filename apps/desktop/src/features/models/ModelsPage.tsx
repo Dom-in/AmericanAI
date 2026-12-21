@@ -179,7 +179,8 @@ function modelState(m: ModelEntry): { label: string; tone: "ok" | "warn" | "neut
   return state("usable", "ok");
 }
 
-function ModelRow({ model: m, index, onOpen }: { model: ModelEntry; index: number; onOpen: () => void }) {
+/** Exported for its accessibility test. */
+export function ModelRow({ model: m, index, onOpen }: { model: ModelEntry; index: number; onOpen: () => void }) {
   const t = useT();
   const state = modelState(m);
   const overridden = m.overrides.display_name != null || m.overrides.context_window != null || m.overrides.capabilities != null || m.overrides.pricing != null;
@@ -188,21 +189,23 @@ function ModelRow({ model: m, index, onOpen }: { model: ModelEntry; index: numbe
     <tr
       data-index={index}
       className={`is-clickable${state.tone === "ok" ? "" : " is-dim"}`}
-      tabIndex={0}
-      role="button"
-      aria-label={t("models.editDetails", { model: m.info.display_name })}
+      // The row stays a table row (a role="button" row hides its cells from screen readers); the name is the button.
       onClick={onOpen}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onOpen();
-        }
-      }}
     >
       <td>
         <div className="cell-stack">
           <span className="model-name">
-            <span className="truncate">{m.info.display_name}</span>
+            <button
+              type="button"
+              className="model-name-btn truncate"
+              aria-label={t("models.editDetails", { model: m.info.display_name })}
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpen();
+              }}
+            >
+              {m.info.display_name}
+            </button>
             {m.provider === "mock" && <Badge tone="warn">{t("ui.mock")}</Badge>}
             {overridden && <Badge tone="accent" title={t("models.editedTitle")}>{t("models.edited")}</Badge>}
           </span>

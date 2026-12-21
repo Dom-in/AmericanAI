@@ -10,6 +10,7 @@ import { ArrowLeft, ArrowRight, Building2, HardDrive, KeyRound, LogIn, Plug, Ref
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useAnnounce } from "@/components/Announcer";
 import { Button, EmptyState, ErrorState, Field, Skeleton, Status, cx } from "@/components/ui";
+import { TemplateIcon } from "@/features/companies/TemplateIcon";
 import { FallbackChainEditor } from "@/features/fallback-blocks/FallbackChainEditor";
 import { TIER_LABEL } from "@/features/fallback-blocks/logic";
 import { plural, t as translate, useT } from "@/lib/i18n";
@@ -310,9 +311,9 @@ function BasicsStep({ templates, onRetry, draft, setDraft, showNameError, onSubm
           </p>
         )}
         <div className="cw-options cw-options-templates">
-          <RadioCard name="cw-template" checked={draft.basics.template_id === null} onChange={() => pick(null)} title={t("companyWizard.blankCompany")} meta={t("companyWizard.blankCompanyMeta")} />
+          <RadioCard name="cw-template" checked={draft.basics.template_id === null} onChange={() => pick(null)} title={t("companyWizard.blankCompany")} icon={<TemplateIcon size={16} />} meta={t("companyWizard.blankCompanyMeta")} />
           {list.map((tpl) => (
-            <RadioCard key={tpl.id} name="cw-template" checked={draft.basics.template_id === tpl.id} onChange={() => pick(tpl.id)} title={tpl.name} meta={tpl.departments.length > 0 ? plural("companyWizard.peopleIn", tpl.headcount, { departments: tpl.departments.join(", ") }) : plural("companyWizard.people", tpl.headcount)} body={tpl.description} />
+            <RadioCard key={tpl.id} name="cw-template" checked={draft.basics.template_id === tpl.id} onChange={() => pick(tpl.id)} title={tpl.name} icon={<TemplateIcon icon={tpl.icon} size={16} />} meta={tpl.departments.length > 0 ? plural("companyWizard.peopleIn", tpl.headcount, { departments: tpl.departments.join(", ") }) : plural("companyWizard.people", tpl.headcount)} body={tpl.description} />
           ))}
         </div>
       </fieldset>
@@ -454,7 +455,7 @@ function ReviewStep({ draft, ctx, onEdit }: { draft: WizardDraft; ctx: WizardCon
 
 // ---- Shared ------------------------------------------------------------------------------
 
-function RadioCard({ name, checked, disabled, onChange, title, meta, body, badges, reason }: { name: string; checked: boolean; disabled?: boolean; onChange: () => void; title: string; meta?: string | null; body?: string | null; badges?: ReactNode; reason?: string | null }) {
+function RadioCard({ name, checked, disabled, onChange, title, icon, meta, body, badges, reason }: { name: string; checked: boolean; disabled?: boolean; onChange: () => void; title: string; icon?: ReactNode; meta?: string | null; body?: string | null; badges?: ReactNode; reason?: string | null }) {
   const t = useT();
   const id = useId();
   // The label names the radio by its title; the rest of the card describes it, so it is read once, in order.
@@ -464,6 +465,7 @@ function RadioCard({ name, checked, disabled, onChange, title, meta, body, badge
       <input type="radio" className="cw-radio" name={name} checked={checked} disabled={disabled} onChange={onChange} aria-labelledby={`${id}-title`} aria-describedby={describedBy} />
       <span className="cw-option-text">
         <span className="cw-option-title" id={`${id}-title`}>
+          {icon}
           {title}
         </span>
         {meta && (

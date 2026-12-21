@@ -19,7 +19,10 @@ use aai_core::{CoreError, CoreResult};
 use aai_runtime::{AgentStatus, Run, StopCause};
 use aai_security::{Action, Actor, Resource};
 use aai_tasks::{Task, TaskStatus};
-use aai_workforce::{BUDGET_BLOCKED, BUDGET_CHECK_FAILED, ORG_PAUSE_PREFIX, parked_by_pause};
+use aai_workforce::{
+    BUDGET_BLOCKED, BUDGET_CHECK_FAILED, CALL_LIMITED, NO_TOKEN_LIMIT_SENT, ORG_PAUSE_PREFIX,
+    parked_by_pause,
+};
 use chrono::{DateTime, Utc};
 use serde::Serialize;
 use serde_json::json;
@@ -76,6 +79,9 @@ pub enum RunReason {
     /// An external agent did not start: a token limit applies and it has
     /// no documented way to hold a run to a number of tokens.
     NoRunLimit,
+    /// No AI was called: a token limit applies, and the account cannot be
+    /// held to a number of output tokens (a ChatGPT plan).
+    NoTokenLimitSent,
     Rewound,
     /// Work could not be driven; see `detail`.
     WorkError,
@@ -203,6 +209,9 @@ fn model_reason(code: &str) -> (RunPhase, RunReason) {
     match code {
         c if c == BUDGET_BLOCKED => (RunPhase::Stopped, RunReason::BudgetCap),
         c if c == BUDGET_CHECK_FAILED => (RunPhase::Stopped, RunReason::BudgetUnchecked),
+        // A job's own spending limit ("Own this result"): no AI was asked.
+        c if c == CALL_LIMITED => (RunPhase::Stopped, RunReason::BudgetCap),
+        c if c == NO_TOKEN_LIMIT_SENT => (RunPhase::Stopped, RunReason::NoTokenLimitSent),
         "rate_limited" | "quota_exhausted" => (RunPhase::Waiting, RunReason::ModelLimit),
         "auth" | "missing_credential" | "account_missing" => {
             (RunPhase::Stopped, RunReason::ModelSignIn)
@@ -513,7 +522,13 @@ mod tests {
             ),
             ("auth", (RunPhase::Stopped, RunReason::ModelSignIn)),
             ("no_route", (RunPhase::Waiting, RunReason::NoModel)),
+            (
+                NO_TOKEN_LIMIT_SENT,
+                (RunPhase::Stopped, RunReason::NoTokenLimitSent),
+            ),
             ("server", (RunPhase::Stopped, RunReason::ModelError)),
+            // A job's own spending limit refused the call: no AI was asked.
+            (CALL_LIMITED, (RunPhase::Stopped, RunReason::BudgetCap)),
         ] {
             assert_eq!(model_reason(code), want, "{code}");
         }

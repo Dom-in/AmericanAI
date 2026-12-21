@@ -141,3 +141,38 @@ async fn a_chat_answer_has_no_known_cost() {
     let c = &f.gate.status(f.company, None).await.unwrap()[0];
     assert_eq!((c.recorded, c.unknown_requests), (0, 1));
 }
+
+/// S140: an answer that was started but never reported (stopped, crashed, the
+/// app closed) counts as one use of unknown size, and a chat answer stays in
+/// the company's total after its employee is deleted.
+#[tokio::test]
+async fn an_unreported_answer_counts_and_stays_after_its_employee_is_deleted() {
+    let f = Fixture::new().await;
+    f.cap(
+        f.company_scope(),
+        Period::Monthly,
+        Limit::Tokens { tokens: 10_000 },
+    )
+    .await;
+    chat_answer(&f, f.bob, Some((700, 300)), true).await;
+    // Started, never reported: no tokens, no duration.
+    chat_answer(&f, f.bob, None, true).await;
+    let c = &f.gate.status(f.company, None).await.unwrap()[0];
+    assert_eq!((c.recorded, c.unknown_requests), (1_000, 1));
+
+    sqlx::query("PRAGMA foreign_keys = OFF")
+        .execute(f.db.pool())
+        .await
+        .unwrap();
+    sqlx::query("DELETE FROM employees WHERE id = ?")
+        .bind(f.bob.to_string())
+        .execute(f.db.pool())
+        .await
+        .unwrap();
+    let c = &f.gate.status(f.company, None).await.unwrap()[0];
+    assert_eq!(
+        (c.recorded, c.unknown_requests),
+        (1_000, 1),
+        "the company's total keeps what a deleted employee used"
+    );
+}

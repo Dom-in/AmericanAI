@@ -144,6 +144,7 @@ export default {
   departmentHead: "The department's head",
   model: "Model",
   modelSummary: "{name} ({source}), {tier}",
+  modelSummaryPractice: "{name}, {tier}",
   notChosen: "Not chosen",
   approvalTitle: "Approval",
   tools: "Tools",

@@ -51,6 +51,12 @@ pub(crate) struct HealthRow {
     pub last_skip_reason: Option<String>,
 }
 
+/// A stored error as it may be shown: rows written before errors were
+/// redacted on the way in are redacted on the way out.
+fn redacted(stored: Option<String>) -> Option<String> {
+    stored.map(|e| aai_security::redact(&e))
+}
+
 fn small(n: i64) -> u32 {
     u32::try_from(n).unwrap_or(if n < 0 { 0 } else { u32::MAX })
 }
@@ -71,7 +77,7 @@ fn health_from_row(r: &SqliteRow) -> AutomationResult<(WorkflowId, HealthRow)> {
             failure_streak: small(r.get("failure_streak")),
             last_success_at: opt_ts(r.get("last_success_at"))?,
             last_failure_at: opt_ts(r.get("last_failure_at"))?,
-            last_error: r.get("last_error"),
+            last_error: redacted(r.get("last_error")),
             last_skip_at: opt_ts(r.get("last_skip_at"))?,
             last_skip_reason: r.get("last_skip_reason"),
         },
@@ -86,9 +92,9 @@ fn incident_from_row(r: &SqliteRow) -> AutomationResult<Incident> {
         id: parse_id("incident id", r.get("id"))?,
         workflow_id: parse_id("workflow id", r.get("workflow_id"))?,
         fingerprint: r.get("fingerprint"),
-        signature: r.get("signature"),
+        signature: aai_security::redact(r.get("signature")),
         failed_step: r.get("failed_step"),
-        last_error: r.get("last_error"),
+        last_error: aai_security::redact(r.get("last_error")),
         occurrences,
         first_seen_at: parse_ts(r.get("first_seen_at"))?,
         last_seen_at: parse_ts(r.get("last_seen_at"))?,
@@ -141,7 +147,8 @@ impl HealthStore {
         error: &str,
         at: DateTime<Utc>,
     ) -> AutomationResult<FailureRecord> {
-        let error = clip(error, MAX_ERROR_LEN);
+        // Redact before clipping, so a key cut in half still matches.
+        let error = clip(&aai_security::redact(error), MAX_ERROR_LEN);
         let (fp, signature) = fingerprint(step, &error);
         let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
         let streak: i64 = sqlx::query(UPSERT_FAILURE)

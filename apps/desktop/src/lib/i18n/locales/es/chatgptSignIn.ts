@@ -23,7 +23,7 @@ export default {
   problem: "Falló la última petición",
   problemHint: "Inténtalo de nuevo. Si sigue fallando, cierra sesión y vuelve a iniciarla.",
   background: "Permitir que tus empleados lo usen",
-  backgroundHint: "Su trabajo se descuenta de tu plan, también cuando no estás. Desactivado: no pueden usar tu plan, ni siquiera para responderte.",
+  backgroundHint: "Su trabajo se descuenta de tu plan, también cuando no estás. Desactivado: no pueden usar tu plan, ni siquiera para responderte. Mientras esté activado, cualquiera que pueda cambiar la IA de un empleado (administradores, y gerentes en sus empresas) puede poner a cualquier empleado en tu plan.",
   signOut: "Cerrar sesión",
   signOutTitle: "¿Cerrar sesión en ChatGPT?",
   signOutBody: "AmericanAI olvida este inicio de sesión y deja de usar tu plan. ChatGPT sigue abierto en tu navegador.",

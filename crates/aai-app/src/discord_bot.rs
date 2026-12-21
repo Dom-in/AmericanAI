@@ -10,8 +10,15 @@
 //! [`ChannelActors::chat_actor`]: a session for this one command that may
 //! read tasks, write to employees, create tasks and pause work. The same
 //! checks, audit, budgets, pauses and holds apply as to the owner's own
-//! clicks. Nothing here decides an approval.
+//! clicks. Such a session decides no approval.
+//!
+//! Approvals from Discord are off until the owner chooses one confirmed
+//! account at the desk. Then [`approvals`] tells that account about held
+//! tool calls, as the phone link does, and its "approve CODE" or "deny CODE"
+//! reaches [`CoreDecisions`] exactly like a phone's button: as the owner
+//! through [`ChannelActors::actor`], below Critical, never while locked.
 
+mod approvals;
 mod commands;
 mod names;
 
@@ -32,12 +39,19 @@ use tokio::sync::broadcast::error::RecvError;
 /// Answers are looked for when a conversation changes, and this often.
 const RELAY_EVERY: Duration = Duration::from_secs(15);
 
+/// The connection, the relay of answers and the approval feed.
+type Tasks = (
+    DiscordHandle,
+    tokio::task::JoinHandle<()>,
+    tokio::task::JoinHandle<()>,
+);
+
 /// The bot and its background tasks.
 pub struct DiscordBot {
     link: Arc<DiscordLink>,
     actors: Arc<dyn ChannelActors>,
     clock: Arc<dyn Clock>,
-    tasks: tokio::sync::Mutex<Option<(DiscordHandle, tokio::task::JoinHandle<()>)>>,
+    tasks: tokio::sync::Mutex<Option<Tasks>>,
 }
 
 impl AppCore {
@@ -60,8 +74,8 @@ impl AppCore {
         cfg: LinkConfig,
     ) -> DiscordBot {
         let hooks = Hooks {
-            // Never asked: there are no buttons on Discord, and the security
-            // service makes no approving session for it.
+            // Asked only for the account chosen for approvals, after the
+            // link checked its one-time code (`aai_ownerlink::discord`).
             decisions: Arc::new(CoreDecisions::new(self.clone(), actors.clone())),
             stop: Arc::new(CoreStop::new(self.clone())),
             audit: Arc::new(CoreAudit::new(self.clone())),
@@ -102,13 +116,24 @@ impl DiscordBot {
             actors: self.actors.clone(),
             clock: self.clock.clone(),
         };
-        *tasks = Some((discord::spawn(self.link.clone()), tokio::spawn(relay.run())));
+        let feeder = approvals::spawn(
+            core.clone(),
+            self.link.clone(),
+            self.actors.clone(),
+            self.clock.clone(),
+        );
+        *tasks = Some((
+            discord::spawn(self.link.clone()),
+            tokio::spawn(relay.run()),
+            feeder,
+        ));
     }
 
     /// Stop everything (on exit).
     pub async fn shutdown(&self) {
-        if let Some((handle, relay)) = self.tasks.lock().await.take() {
+        if let Some((handle, relay, feeder)) = self.tasks.lock().await.take() {
             relay.abort();
+            feeder.abort();
             handle.shutdown().await;
         }
     }
@@ -170,7 +195,19 @@ impl Relay {
                 self.link.close(ask).await?;
                 continue;
             };
-            let (news, reply) = self.news(employee, message).await?;
+            // One question that cannot be looked up holds up no other: it is
+            // passed over this time and looked at again on the next pass.
+            let (news, reply) = match self.news(employee, message).await {
+                Ok(found) => found,
+                Err(e) => {
+                    tracing::warn!(
+                        error = %e,
+                        message = %ask.message_id,
+                        "the answer to a Discord question could not be looked up; passing over it"
+                    );
+                    continue;
+                }
+            };
             match news {
                 News::Nothing => {}
                 News::Waits(why) => self.link.waiting(ask, &why, silent).await?,

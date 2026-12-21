@@ -103,6 +103,11 @@ pub struct NotifyPrefs {
     /// toast during quiet hours. Off unless the owner turns it on.
     #[serde(default)]
     pub critical_bypasses_quiet_hours: bool,
+    /// Approvals ([`NotifyKind::is_approval`]) toast during quiet hours.
+    /// Off unless the owner turns it on, so stored preferences keep
+    /// holding them until the window ends.
+    #[serde(default)]
+    pub approvals_bypass_quiet_hours: bool,
     /// No toast for an item whose screen is open in the focused window.
     #[serde(default = "yes")]
     pub suppress_when_focused: bool,
@@ -142,6 +147,7 @@ impl Default for NotifyPrefs {
             kinds: BTreeMap::new(),
             quiet_hours: None,
             critical_bypasses_quiet_hours: false,
+            approvals_bypass_quiet_hours: false,
             suppress_when_focused: true,
             focus: FocusMode::Digest,
             digest_every_mins: DEFAULT_DIGEST_MINS,
@@ -187,6 +193,18 @@ impl NotifyPrefs {
 
     pub fn is_quiet(&self, local: NaiveDateTime) -> bool {
         self.quiet_hours.is_some_and(|q| q.contains(local.time()))
+    }
+
+    /// Whether `kind` may toast during quiet hours: critical items and
+    /// approvals, each only if the owner turned that on.
+    pub fn bypasses_quiet_hours(&self, kind: NotifyKind) -> bool {
+        (kind.is_critical() && self.critical_bypasses_quiet_hours)
+            || (kind.is_approval() && self.approvals_bypass_quiet_hours)
+    }
+
+    /// Quiet hours hold `kind` back at `local`.
+    pub fn holds_for_quiet(&self, kind: NotifyKind, local: NaiveDateTime) -> bool {
+        self.is_quiet(local) && !self.bypasses_quiet_hours(kind)
     }
 
     /// Rejects settings the policy cannot honour, so a bad value is reported
@@ -241,6 +259,7 @@ mod tests {
         let p: NotifyPrefs = serde_json::from_str("{}").unwrap();
         assert!(p.enabled && p.suppress_when_focused);
         assert!(!p.critical_bypasses_quiet_hours);
+        assert!(!p.approvals_bypass_quiet_hours);
         assert!(p.for_kind(NotifyKind::ToolApproval).toast);
         assert!(!p.for_kind(NotifyKind::TaskCompleted).toast);
         assert_eq!(p.focus, FocusMode::Off);
@@ -262,6 +281,7 @@ mod tests {
                 end: NaiveTime::from_hms_opt(7, 0, 0).unwrap(),
             }),
             critical_bypasses_quiet_hours: true,
+            approvals_bypass_quiet_hours: true,
             focus: FocusMode::Digest,
             digest_every_mins: 60,
             remind_after_hours: Some(12),

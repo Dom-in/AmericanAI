@@ -189,6 +189,23 @@
   min-width: 0;
   font-weight: 600;
 }
+/* The model's name opens its details: a button that looks like the name. */
+.model-name-btn {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+@media (hover: hover) and (pointer: fine) {
+  .model-name-btn:hover {
+    color: var(--accent-text);
+    text-decoration: underline;
+  }
+}
 .table-foot {
   font-size: var(--t-12);
 }

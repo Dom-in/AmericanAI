@@ -297,7 +297,7 @@ impl AppCore {
             employee.id,
             &employee.profile.tool_permissions,
         )
-        .await?;
+        .await;
         if let Some(source) = &package {
             // Their runs are confined to the package's hosts through this
             // record; without it they must not work.

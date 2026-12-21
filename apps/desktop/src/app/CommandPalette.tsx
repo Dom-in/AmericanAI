@@ -5,8 +5,9 @@ import { Announcer } from "@/components/Announcer";
 import { Kbd, cx } from "@/components/ui";
 import { debouncedAnnouncer, resultCountText } from "@/lib/announce";
 import { captureFocus } from "@/lib/focusReturn";
-import { cycleIndex, filterCommands, groupBySection, type PaletteCommand } from "@/lib/palette";
+import { cycleIndex, filterCommands, groupBySection, paletteKey, type PaletteCommand } from "@/lib/palette";
 import { usePreferenceState, useWorkCounts } from "@/lib/queries";
+import { useQuickSearch } from "@/features/quick-search/useQuickSearch";
 import { useSearchCommands } from "@/features/search/useSearchCommands";
 import { useAppActions } from "./actions";
 import { NAV_AREAS, ROADMAP, hubById } from "./nav";
@@ -41,6 +42,7 @@ export function CommandPalette({ open, onClose, stopEngaged, onEngageStop, onReq
       { id: "act-new-conversation", section: t("app.sectionActions"), title: t("app.newConversation"), shortcut: "Ctrl+N", keywords: "chat start", run: actions.writeToSomeone },
       { id: "act-add-account", section: t("app.sectionActions"), title: t("app.addAccount"), keywords: "provider api key connect", run: actions.openAddAccount },
       { id: "act-discover", section: t("app.sectionActions"), title: t("app.discoverAll"), keywords: "refresh test connection sync", run: () => void actions.discoverAll() },
+      { id: "act-settings", section: t("app.sectionActions"), title: t("quickSearch.openSettings"), shortcut: "Ctrl+,", keywords: "preferences options", run: () => navigate("/settings") },
       { id: "act-theme", section: t("app.sectionActions"), title: darkNow ? t("app.lightTheme") : t("app.darkTheme"), keywords: "toggle theme appearance dark light", run: () => update({ theme: darkNow ? "light" : "dark" }) },
       ...(onShowShortcuts ? [{ id: "act-shortcuts", section: t("app.sectionActions"), title: t("app.shortcutsTitle"), shortcut: "Ctrl+/", keywords: "keys keyboard help hotkeys", run: onShowShortcuts }] : []),
       { id: "act-sidebar", section: t("app.sectionActions"), title: preferences.nav_collapsed ? t("app.showSectionList") : t("app.hideSectionList"), shortcut: "Ctrl+B", keywords: "sidebar navigation collapse expand", run: onToggleSidebar },
@@ -48,7 +50,10 @@ export function CommandPalette({ open, onClose, stopEngaged, onEngageStop, onReq
         ? { id: "act-resume", section: t("app.sectionActions"), title: t("app.releaseEmergencyStop"), keywords: "resume allow", run: onRequestResume }
         : { id: "act-stop", section: t("app.sectionActions"), title: t("app.engageEmergencyStop"), hint: t("app.haltsNow"), shortcut: "Ctrl+Shift+E", keywords: "halt kill panic", run: onEngageStop },
     ];
+    // Plain actions: each only opens the screen where it is done.
     const create: PaletteCommand[] = [
+      { id: "new-hire", section: t("app.sectionCreate"), title: t("quickSearch.hire"), keywords: "hire employee person agent add team", run: () => navigate("/employees") },
+      { id: "new-task", section: t("app.sectionCreate"), title: t("quickSearch.newTask"), keywords: "create task work job", run: () => navigate("/tasks") },
       { id: "new-company", section: t("app.sectionCreate"), title: t("app.newCompany"), keywords: "create company organisation template", run: () => navigate("/companies/new") },
     ];
     const go: PaletteCommand[] = NAV_AREAS.map((a) => ({
@@ -64,12 +69,14 @@ export function CommandPalette({ open, onClose, stopEngaged, onEngageStop, onReq
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [actions, navigate, update, preferences.nav_collapsed, stopEngaged, onEngageStop, onRequestResume, onToggleSidebar, onShowShortcuts, open]);
 
-  // Records found by global search follow the matching commands and areas.
+  // Records come first: chats, then what the backend search found, then Marketplace apps and
+  // skills, then the matching commands and areas.
   const search = useSearchCommands(query, open);
+  const quick = useQuickSearch(query, open);
   const results = useMemo(() => {
     const now = Date.now();
     if (query.trim() !== "") {
-      const matched = [...filterCommands(commands, query, (c) => usageBoost(usage[c.id], now)), ...search.commands];
+      const matched = [...quick.chats, ...search.commands, ...quick.market, ...filterCommands(commands, query, (c) => usageBoost(usage[c.id], now))];
       if (matched.length > 0) return matched;
       // Nothing matched: offer to ask the main assistant instead of a dead end.
       const question = query.trim();
@@ -90,7 +97,7 @@ export function CommandPalette({ open, onClose, stopEngaged, onEngageStop, onReq
     if (counts?.reviewing_tasks) needs.push({ id: "needs-review", section: t("app.sectionNeedsYou"), title: t("app.workToCheck", { count: counts.reviewing_tasks }), run: () => navigate("/reviews") });
     if (counts?.blocked_tasks) needs.push({ id: "needs-blocked", section: t("app.sectionNeedsYou"), title: t("app.tasksBlocked", { count: counts.blocked_tasks }), run: () => navigate("/tasks") });
     return [...recent, ...needs, ...commands];
-  }, [commands, query, search.commands, usage, counts, navigate, t]);
+  }, [commands, query, search.commands, quick, usage, counts, navigate, t]);
   const groups = useMemo(() => groupBySection(results), [results]);
   // Grouping can reorder relative to `results`; index against the rendered order.
   const ordered = useMemo(() => groups.flatMap((g) => g.commands), [groups]);
@@ -147,7 +154,7 @@ export function CommandPalette({ open, onClose, stopEngaged, onEngageStop, onReq
     <dialog
       ref={dialogRef}
       className="palette"
-      aria-label={t("app.cmdPalette")}
+      aria-label={t("quickSearch.title")}
       onCancel={(e) => {
         e.preventDefault();
         onClose();
@@ -161,7 +168,7 @@ export function CommandPalette({ open, onClose, stopEngaged, onEngageStop, onReq
             className="palette-input"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={t("app.palettePlaceholder")}
+            placeholder={t("quickSearch.placeholder")}
             role="combobox"
             aria-expanded
             aria-controls="palette-list"
@@ -170,28 +177,15 @@ export function CommandPalette({ open, onClose, stopEngaged, onEngageStop, onReq
             autoFocus
             spellCheck={false}
             onKeyDown={(e) => {
-              if (e.key === "ArrowDown") {
-                e.preventDefault();
-                setActive((i) => cycleIndex(i, 1, ordered.length));
-              } else if (e.key === "ArrowUp") {
-                e.preventDefault();
-                setActive((i) => cycleIndex(i, -1, ordered.length));
-              } else if (e.key === "Tab" && !e.shiftKey && !e.ctrlKey && !e.altKey) {
-                // Tab switches the search scope between every company and the current one.
-                e.preventDefault();
-                search.cycleScope();
-              } else if (e.key === "Enter") {
-                e.preventDefault();
-                runCommand(ordered[active]);
-              } else if (e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
-                // Ctrl+K toggles the palette; global shortcuts are off while a dialog is open.
-                e.preventDefault();
-                onClose();
-              } else if (e.ctrlKey && !e.altKey && !e.shiftKey && /^[1-9]$/.test(e.key)) {
-                // Ctrl+1..9 runs the nth result directly.
-                e.preventDefault();
-                runCommand(ordered[Number(e.key) - 1]);
-              }
+              const action = paletteKey(e);
+              if (!action) return;
+              e.preventDefault();
+              if (action.kind === "move") setActive((i) => cycleIndex(i, action.delta, ordered.length));
+              else if (action.kind === "run") runCommand(ordered[action.index ?? active]);
+              // Tab switches the search scope between every company and the current one.
+              else if (action.kind === "scope") search.cycleScope();
+              // Esc and Ctrl+K close; global shortcuts are off while a dialog is open.
+              else onClose();
             }}
           />
         </div>

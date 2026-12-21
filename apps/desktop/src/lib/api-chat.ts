@@ -120,6 +120,8 @@ export interface ChatRow {
   last_message: ChatLastMessage | null;
   unread: number;
   activity: ChatActivity;
+  /** This person archived it and nothing newer came since: kept out of their list until they look for it. */
+  archived: boolean;
 }
 
 /** aai-app `ChatCompany`. */
@@ -133,6 +135,7 @@ export interface ChatCompany {
 /** aai-app `ChatList`. */
 export interface ChatList {
   companies: ChatCompany[];
+  /** Unread messages in the conversations that are not archived. */
   unread: number;
 }
 

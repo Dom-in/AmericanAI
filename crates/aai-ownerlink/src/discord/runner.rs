@@ -120,6 +120,8 @@ async fn sent(link: Arc<DiscordLink>, mut stopped: watch::Receiver<bool>) {
         tokio::select! {
             () = tokio::time::sleep(wait.unwrap_or(IDLE_RECHECK)) => {}
             () = link.outbox.notified(), if wait.is_none() => {}
+            // A held action queued on the owner link under the bot.
+            () = link.base.woken(), if wait.is_none() => {}
             _ = stopped.changed() => {}
         }
     }

@@ -26,6 +26,10 @@ employee are made all the same. Nothing answers: the chat says so, with one butt
 again, then "Connect to <name>" calls `simple_start_connect`, and work that waited
 goes on. A message sent before that waits; the chat's status line has the same one button.
 
+**In practice mode** the first chat and the chat's header have "Connect a real AI", which opens
+the same page. `simple_start_connect` replaces a fallback chain only when every model in it is
+practice mode, as a new version of the chain; a real AI chosen before is never replaced.
+
 **No model is called before the owner sends a message.** The key test asks the
 service for its model list, which costs nothing.
 

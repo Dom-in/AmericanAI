@@ -113,3 +113,11 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* "While you were away": a short recap card above "Needs you". */
+.away-recap-since {
+  margin: 0;
+  padding: var(--s2) var(--s4) 0;
+  font-size: var(--t-12);
+  color: var(--text-muted);
+}

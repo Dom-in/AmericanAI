@@ -23,7 +23,7 @@ export default {
   problem: "Last request failed",
   problemHint: "Try again. If it keeps failing, sign out and sign in again.",
   background: "Let your employees use it",
-  backgroundHint: "Their work counts against your plan, also when you are away. Off: they can't use your plan at all, not even to answer you.",
+  backgroundHint: "Their work counts against your plan, also when you are away. Off: they can't use your plan at all, not even to answer you. While it is on, anyone who may change an employee's AI (admins, and managers in their companies) can put any employee on your plan.",
   signOut: "Sign out",
   signOutTitle: "Sign out of ChatGPT?",
   signOutBody: "AmericanAI forgets this sign-in and stops using your plan. ChatGPT itself stays signed in in your browser.",

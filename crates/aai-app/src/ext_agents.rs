@@ -440,12 +440,17 @@ impl AppCore {
     /// other program (or one no longer saved) needs the critical right: the
     /// owner or an admin. Approving one that works on the owner's own
     /// sign-in is for the owner only. Anyone with the right may say no.
+    /// Approving is refused while the emergency stop is engaged; the request
+    /// stays waiting for the owner after the release.
     pub async fn ext_agent_decide(
         &self,
         actor: &Actor,
         id: &str,
         approve: bool,
     ) -> CoreResult<ApprovalRecord> {
+        if approve {
+            self.ensure_running()?;
+        }
         require_human(actor, "decide an external agent launch")?;
         let request = self.ext_agents.store.get_approval(id).await?;
         let saved = self.ext_agents.store.get_spec(&request.spec_id).await?;

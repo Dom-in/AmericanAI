@@ -30,6 +30,7 @@ export default {
   youSaid: "You: {text}",
   trialReply: "Practice mode: this is not a real AI, so nothing read your message and this is not an answer. Connect an AI to get real answers.",
   practiceMode: "Practice mode (not a real AI)",
+  connectReal: "Connect a real AI",
   "presence.idle": "Free",
   "presence.on_hold": "On hold",
   "presence.working": "Working",

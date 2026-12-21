@@ -56,6 +56,7 @@ export default {
   missionHint: "La raison d'être de l'entreprise. Les employés la voient comme contexte.",
   createFailed: "Impossible de créer l'entreprise",
   leadership: "Direction",
+  firstTasks: "Premières tâches à essayer",
   updated: "Entreprise mise à jour",
   name: "Nom",
   budgetLabel: "Budget mensuel (USD)",

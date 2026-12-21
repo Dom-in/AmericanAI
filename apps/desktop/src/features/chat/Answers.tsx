@@ -14,6 +14,7 @@ import { useLiveText } from "./data";
 import { RichReply } from "./rich/RichReply";
 import { causeKey, tokensOf, type Held } from "./replies";
 import { backendLine } from "@/lib/backendText";
+import { BackendReason } from "@/components/BackendReason";
 
 /** Text an employee is writing right now. It is replaced by the finished message. */
 export function DraftBubble({ employeeId, reply, fresh }: { employeeId: string; reply: ChatReply; fresh: boolean }) {
@@ -102,7 +103,7 @@ export function ReplyLine({ name, reply: r }: { name: string; reply: ChatReply }
           ) : (
             <>
               {t("chat.replyWaiting", { name })}
-              {r.reason && <span className="selectable"> {r.reason}</span>}
+              {r.reason && <> <BackendReason className="selectable" text={r.reason} /></>}
             </>
           )}
         </>
@@ -116,7 +117,7 @@ export function EndedSilently({ name, reply: r }: { name: string; reply: ChatRep
   return (
     <p className="chat-notice" role="note">
       {t(r.state === "stopped" ? "chat.answerStopped" : "chat.answerEmpty", { name })}
-      {r.state === "stopped" && r.reason && <span className="selectable"> {r.reason}</span>}
+      {r.state === "stopped" && r.reason && <> <BackendReason className="selectable" text={r.reason} /></>}
     </p>
   );
 }

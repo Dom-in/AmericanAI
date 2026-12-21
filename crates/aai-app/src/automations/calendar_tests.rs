@@ -116,3 +116,26 @@ fn a_wake_timer_that_has_not_fired_is_due_now_and_skips_to_the_range() {
         ["2026-12-21T00:30:00Z", "2026-12-21T01:00:00Z"]
     );
 }
+
+#[test]
+fn a_run_at_the_first_moment_of_the_range_is_listed() {
+    // Every day at midnight UTC; the day view of tomorrow asks for
+    // [tomorrow 00:00, the day after 00:00).
+    let s = Schedule::daily_at("00:00").compile().unwrap();
+    let now = utc("2026-12-20T10:00:00Z");
+    let (times, _) = upcoming(
+        &s,
+        now,
+        utc("2026-12-21T00:00:00Z"),
+        utc("2026-12-22T00:00:00Z"),
+    );
+    assert_eq!(iso(&times)[0], "2026-12-21T00:00:00Z");
+    // Before now nothing is listed, also when the range began earlier.
+    let (today, _) = upcoming(
+        &s,
+        now,
+        utc("2026-12-20T00:00:00Z"),
+        utc("2026-12-21T00:00:00Z"),
+    );
+    assert_eq!(iso(&today), ["2026-12-21T00:00:00Z"]);
+}

@@ -15,9 +15,11 @@
 //!   - outbound per-minute cap and the server's `retry_after` honoured;
 //!   - unpaired senders are rate limited, their events capped, and each
 //!     gets only a few pairing guesses.
-//! * **Discord** ([`discord`]) is a conversation with the employees, not an
-//!   approval channel. It shares the pairing codes, credential store, limits,
-//!   stranger guard, events and emergency stop above.
+//! * **Discord** ([`discord`]) is a conversation with the employees. It
+//!   shares the pairing codes, credential store, limits, stranger guard,
+//!   events and emergency stop above. It decides approvals only for the one
+//!   account the owner chose at the desk, by the rules above, with a typed
+//!   one-time code in place of a button.
 //! * **App seams.** [`DecisionSink`], [`EmergencyStop`] and [`AuditSink`] are
 //!   implemented by the app. See `WIRING.md`.
 

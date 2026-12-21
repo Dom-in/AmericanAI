@@ -23,7 +23,7 @@ export default {
   problem: "Ostatnia prośba się nie udała",
   problemHint: "Spróbuj ponownie. Jeśli to nie pomoże, wyloguj się i zaloguj jeszcze raz.",
   background: "Pozwól pracownikom z niego korzystać",
-  backgroundHint: "Ich praca zużywa Twój plan, także pod Twoją nieobecność. Wyłączone: nie mogą wcale z niego korzystać, nawet żeby Ci odpowiedzieć.",
+  backgroundHint: "Ich praca zużywa Twój plan, także pod Twoją nieobecność. Wyłączone: nie mogą wcale z niego korzystać, nawet żeby Ci odpowiedzieć. Gdy to jest włączone, każdy, kto może zmienić AI pracownika (administratorzy oraz menedżerowie w swoich firmach), może przełączyć dowolnego pracownika na Twój plan.",
   signOut: "Wyloguj",
   signOutTitle: "Wylogować z ChatGPT?",
   signOutBody: "AmericanAI zapomni to logowanie i przestanie używać Twojego planu. W przeglądarce ChatGPT pozostanie zalogowany.",

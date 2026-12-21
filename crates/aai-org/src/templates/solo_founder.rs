@@ -5,8 +5,14 @@ use super::spec::{FOUNDER, Org, Role};
 pub(super) static ORG: Org = Org {
     id: super::SOLO_FOUNDER,
     name: "Solo Founder",
+    icon: "person",
     about: "Just a CEO. Start with one capable generalist and recruit the rest of the company as the work demands.",
     mission: "Turn the owner's goals into shipped results, growing the team only when the work requires it.",
+    starter_tasks: &[
+        "Turn my goal into a short plan with the first three steps",
+        "Do the first step and report what you found",
+        "Tell me which hire would help most, and why",
+    ],
     ceo: Role {
         title: "Chief Executive Officer",
         about: "A hands-on founder who plans the work, does much of it personally and decides when the company \

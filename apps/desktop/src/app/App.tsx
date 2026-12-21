@@ -1,11 +1,13 @@
+import { MapPinOff } from "lucide-react";
 import { Suspense, lazy, useEffect, useState } from "react";
-import { Navigate, Route, Routes, useNavigate } from "react-router";
-import { ErrorState, Skeleton } from "@/components/ui";
+import { Link, Navigate, Route, Routes, useNavigate } from "react-router";
+import { EmptyState, Skeleton } from "@/components/ui";
 import { hasBackend } from "@/lib/api";
 import { useBackendEvents, useCompanies, usePreferences, useSessionState } from "@/lib/queries";
 import { firstRunDone, shouldShowFirstRun } from "@/features/first-run/gate";
 import { migrateFirstRunExtras } from "@/features/first-run/backend";
 import { LifecycleHost } from "@/features/lifecycle/LifecycleHost";
+import { WhatsNewHost } from "@/features/whatsnew/WhatsNew";
 import { LockScreen } from "./LockScreen";
 import { AppShell } from "./AppShell";
 import { applyAppearance } from "./appearance";
@@ -63,48 +65,64 @@ function ConnectedApp() {
   // While locked the backend refuses everything but signing in; show the lock screen instead of the app.
   if (session.data?.locked) return <LockScreen key={locale} state={session.data} />;
 
+  // "What's new" after an update: only once signed in; during first-run setup it only stores the version.
+  const inSetup = firstRun === true && !firstRunDone();
   return (
-    <Routes key={locale}>
-      <Route element={<AppShell />}>
-        <Route
-          path="/"
-          element={
-            firstRun === null && !companies.isError ? (
-              <Skeleton />
-            ) : firstRun && !firstRunDone() ? (
-              // First launch with no company: the setup flow, until it is finished.
-              <Suspense fallback={null}>
-                <FirstRunScreen
-                  firstLaunch
-                  onFinish={(path) => {
-                    setFirstRun(false);
-                    void navigate(path);
-                  }}
-                />
-              </Suspense>
-            ) : (
-              // The app opens in the chat.
-              <Navigate to={CHAT_PATH} replace />
-            )
-          }
-        />
-        {LIVE_ROUTES.map((r) => (
-          <Route key={r.path} path={r.path} element={r.element} />
-        ))}
-        {NAV_AREAS.filter((a) => a.status === "planned").map((a) => (
-          <Route key={a.id} path={a.path} element={<PlannedPage area={a} />} />
-        ))}
-        <Route path="*" element={<NotFound />} />
-      </Route>
-    </Routes>
+    <>
+      {firstRun !== null && <WhatsNewHost screen={inSetup ? "setup" : "main"} />}
+      <Routes key={locale}>
+        <Route element={<AppShell />}>
+          <Route
+            path="/"
+            element={
+              firstRun === null && !companies.isError ? (
+                <Skeleton />
+              ) : firstRun && !firstRunDone() ? (
+                // First launch with no company: the setup flow, until it is finished.
+                <Suspense fallback={null}>
+                  <FirstRunScreen
+                    firstLaunch
+                    onFinish={(path) => {
+                      setFirstRun(false);
+                      void navigate(path);
+                    }}
+                  />
+                </Suspense>
+              ) : (
+                // The app opens in the chat.
+                <Navigate to={CHAT_PATH} replace />
+              )
+            }
+          />
+          {LIVE_ROUTES.map((r) => (
+            <Route key={r.path} path={r.path} element={r.element} />
+          ))}
+          {NAV_AREAS.filter((a) => a.status === "planned").map((a) => (
+            <Route key={a.id} path={a.path} element={<PlannedPage area={a} />} />
+          ))}
+          <Route path="*" element={<NotFound />} />
+        </Route>
+      </Routes>
+    </>
   );
 }
 
+/** An address that is no screen (an old link or pin): say so plainly, with one way on. */
 function NotFound() {
   return (
     <div className="page-scroll">
       <div className="page">
-        <ErrorState error={new Error(t("app.notFoundDetail"))} title={t("app.notFound")} />
+        <EmptyState
+          icon={MapPinOff}
+          title={t("app.notFound")}
+          actions={
+            <Link to={CHAT_PATH} className="btn btn-primary">
+              {t("app.notFoundBack")}
+            </Link>
+          }
+        >
+          <p>{t("app.notFoundDetail")}</p>
+        </EmptyState>
       </div>
     </div>
   );

@@ -105,7 +105,7 @@ function AgendaColumns({ days, byDay, schedules, today }: GridProps) {
         const key = dayKey(d);
         const items = byDay.get(key) ?? [];
         return (
-          <section key={key} className={cx("cal-col", key === today && "is-today", key < today && "is-past")} aria-label={formatDate(d, { weekday: "long", month: "long", day: "numeric" })}>
+          <section key={key} className={cx("cal-col", key === today && "is-today", key < today && "is-past")} aria-current={key === today ? "date" : undefined} aria-label={formatDate(d, { weekday: "long", month: "long", day: "numeric" })}>
             <h3 className="cal-col-head">{formatDate(d, days.length === 1 ? { weekday: "long" } : { weekday: "short", day: "numeric" })}</h3>
             {items.length === 0 ? (
               <p className="faint cal-empty">{key < today ? t("scheduleCalendar.past") : t("scheduleCalendar.nothing")}</p>
@@ -123,15 +123,18 @@ function AgendaColumns({ days, byDay, schedules, today }: GridProps) {
   );
 }
 
-function MonthGrid({ days, byDay, schedules, today }: GridProps) {
+/** Exported for its accessibility test. */
+export function MonthGrid({ days, byDay, schedules, today }: GridProps) {
   const first = days[0];
   // Monday-first: blank cells before the 1st.
   const lead = first ? (first.getDay() + 6) % 7 : 0;
   const weekdays = Array.from({ length: 7 }, (_, i) => formatDate(new Date(2024, 0, 1 + i), { weekday: "short" }));
   return (
-    <div className="cal-month" role="grid" aria-label={t("scheduleCalendar.month")}>
+    // Not an ARIA grid: it has no rows and no arrow-key movement. Each day is a named group, so a
+    // screen reader hears "Monday, 21 December" rather than a bare "21"; the weekday heads are visual.
+    <div className="cal-month" role="group" aria-label={t("scheduleCalendar.month")}>
       {weekdays.map((w) => (
-        <div key={w} className="cal-month-wd" role="columnheader">
+        <div key={w} className="cal-month-wd" aria-hidden="true">
           {w}
         </div>
       ))}
@@ -143,8 +146,10 @@ function MonthGrid({ days, byDay, schedules, today }: GridProps) {
         const items = byDay.get(key) ?? [];
         const more = items.length - MONTH_CHIPS;
         return (
-          <div key={key} role="gridcell" className={cx("cal-cell", key === today && "is-today", key < today && "is-past")}>
-            <span className="cal-cell-day">{d.getDate()}</span>
+          <div key={key} role="group" aria-label={formatDate(d, { weekday: "long", month: "long", day: "numeric" })} aria-current={key === today ? "date" : undefined} className={cx("cal-cell", key === today && "is-today", key < today && "is-past")}>
+            <span className="cal-cell-day" aria-hidden="true">
+              {d.getDate()}
+            </span>
             <ul className="cal-chips">
               {items.slice(0, MONTH_CHIPS).map((o) => (
                 <Chip key={`${o.schedule}-${o.at.getTime()}`} o={o} schedules={schedules} />

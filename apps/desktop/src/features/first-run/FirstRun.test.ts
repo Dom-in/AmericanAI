@@ -115,6 +115,13 @@ describe("without an AI", () => {
     expect(text).not.toContain("Step 1 of 3");
   });
 
+  it("offers practice mode only to an employee not already in it", () => {
+    const fresh = ways(render({ connectFor: { employeeId: "e", name: "Ola", onConnected: never } }));
+    const practising = ways(render({ connectFor: { employeeId: "e", name: "Ola", practice: true, onConnected: never } }));
+    expect(fresh.some((w) => w === "Just look around")).toBe(true);
+    expect(practising.some((w) => w === "Just look around")).toBe(false);
+  });
+
   it("asks to connect the chosen AI to the employee, with one button", () => {
     const html = render({ models: [model("m", "a")], connectFor: { employeeId: "e", name: "Ola", onConnected: never }, initialProgress: at("connect") });
     const text = textOf(html);
@@ -129,7 +136,7 @@ describe("practice mode", () => {
   it("has its plain name on the card, never the model's", () => {
     const html = render({ models: [model("mock-fast", "t", "test_only")], initialProgress: at("hire", { pick: { accountId: "t", modelId: "mock-fast" } }) });
     const text = textOf(html);
-    expect(text).toContain("Answers in practice mode (not a real AI)");
+    expect(text).toContain("Uses practice mode until you connect a real AI");
     expect(text).not.toContain("mock");
   });
 });
@@ -140,6 +147,11 @@ describe("step 2, what is needed", () => {
     expect(html.match(/<textarea/g)).toHaveLength(1);
     expect(html.match(/class="start-example"/g)).toHaveLength(4);
     expect(textOf(html)).toContain("Nothing is sent yet");
+  });
+
+  it("does not show the question twice: the box's label is read out, not shown", () => {
+    const html = render({ initialProgress: at("goal") });
+    expect(html).toMatch(/<label class="sr-only" for="[^"]+">What you want help with<\/label>/);
   });
 });
 
@@ -258,6 +270,14 @@ describe("the first chat", () => {
     expect(page.match(/<a /g)).toHaveLength(1);
     expect(page).toContain('href="/connect-ai/e"');
     expect(page).not.toContain("start-job");
+  });
+
+  it("in practice mode, also offers to connect a real AI", () => {
+    expect(html()).not.toContain('href="/connect-ai/e"');
+    const page = html({ demo: true });
+    expect(page).toContain('href="/connect-ai/e"');
+    expect(textOf(page)).toContain("Connect a real AI");
+    expect(page, "the first jobs stay").toContain("start-job");
   });
 
   it("builds each job from the owner's own words", () => {

@@ -373,6 +373,9 @@ fn usage_from(r: &SqliteRow) -> Option<ReplyUsage> {
         r.get::<Option<i64>, _>(col)
             .and_then(|n| u64::try_from(n).ok())
     };
+    // No report yet (or never, for an answer that was cut off): nothing to
+    // show, though the launch still counts as one use in the limits.
+    let duration_ms = n("duration_ms")?;
     Some(ReplyUsage {
         agent_id: r.get::<Option<String>, _>("agent_id")?,
         input_tokens: n("input_tokens"),
@@ -380,7 +383,7 @@ fn usage_from(r: &SqliteRow) -> Option<ReplyUsage> {
         cache_read_tokens: n("cache_read_tokens"),
         cache_write_tokens: n("cache_write_tokens"),
         api_list_price_usd: r.get("reported_cost_usd"),
-        duration_ms: n("duration_ms").unwrap_or(0),
+        duration_ms,
         counted_in_limits: true,
     })
 }
@@ -509,15 +512,8 @@ impl ChatStore {
 
     /// Employees with messages that go out by themselves.
     pub async fn employees_waiting(&self) -> Res<Vec<EmployeeId>> {
-        let rows: Vec<(String,)> = sqlx::query_as(
-            "SELECT d.employee_id FROM chat_deliveries d
-             JOIN comms_messages m ON m.id = d.message_id AND m.deleted_at IS NULL
-             WHERE d.state = 'waiting' GROUP BY d.employee_id ORDER BY MIN(m.seq)",
-        )
-        .fetch_all(&self.pool)
-        .await
-        .map_err(db)?;
-        rows.iter().map(|(e,)| id("employee id", e)).collect()
+        let mut conn = self.pool.acquire().await.map_err(db)?;
+        employees_waiting_in(&mut conn).await
     }
 
     /// Move messages that are still `from` to a state without a run
@@ -531,6 +527,8 @@ impl ChatStore {
         to: Delivery,
         why: Option<&Why>,
     ) -> Res<()> {
+        // All or none: a failure part way leaves every message as it was.
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await.map_err(db)?;
         for m in messages {
             sqlx::query(
                 "UPDATE chat_deliveries SET state = ?, reason = ?, cause = ?, needs = ?, note_id = NULL,
@@ -543,11 +541,11 @@ impl ChatStore {
             .bind(ts(aai_core::now()))
             .bind(m.message_id.to_string())
             .bind(from.as_str())
-            .execute(&self.pool)
+            .execute(&mut *tx)
             .await
             .map_err(db)?;
         }
-        Ok(())
+        tx.commit().await.map_err(db)
     }
 
     /// Hold messages that are still `from` until the owner sends them,
@@ -696,8 +694,12 @@ impl ChatStore {
     }
 
     /// Every message that would go out by itself now waits for a person.
+    /// Returns the employees whose messages it held, read in the same
+    /// transaction, so a message sent meanwhile is either held and its
+    /// employee named, or still waiting.
     pub async fn hold_all(&self, why: &Why) -> Res<Vec<EmployeeId>> {
-        let employees = self.employees_waiting().await?;
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await.map_err(db)?;
+        let employees = employees_waiting_in(&mut tx).await?;
         sqlx::query(
             "UPDATE chat_deliveries SET state = 'held', reason = ?, cause = ?, needs = ?, updated_at = ?
              WHERE state = 'waiting'",
@@ -706,9 +708,10 @@ impl ChatStore {
         .bind(why.cause.as_str())
         .bind(why.cause.needs().map(ChatNeed::as_str))
         .bind(ts(aai_core::now()))
-        .execute(&self.pool)
+        .execute(&mut *tx)
         .await
         .map_err(db)?;
+        tx.commit().await.map_err(db)?;
         Ok(employees)
     }
 
@@ -778,6 +781,33 @@ impl ChatStore {
         .await
         .map_err(db)?;
         Ok(reply)
+    }
+
+    /// The program is about to start for `reply`: from now on the answer
+    /// counts as one use of unknown size, until its report replaces that
+    /// ([`Self::add_usage`]). Nothing else changes.
+    pub async fn mark_launched(&self, reply: &str, agent_id: &str) -> Res<()> {
+        sqlx::query("UPDATE chat_replies SET agent_id = ? WHERE id = ? AND path = 'cli'")
+            .bind(agent_id)
+            .bind(reply)
+            .execute(&self.pool)
+            .await
+            .map_err(db)?;
+        Ok(())
+    }
+
+    /// The program never started for `reply` after all (refused, busy, not
+    /// installed): it used nothing.
+    pub async fn unmark_launched(&self, reply: &str) -> Res<()> {
+        sqlx::query(
+            "UPDATE chat_replies SET agent_id = NULL WHERE id = ? AND input_tokens IS NULL
+                AND output_tokens IS NULL AND duration_ms IS NULL",
+        )
+        .bind(reply)
+        .execute(&self.pool)
+        .await
+        .map_err(db)?;
+        Ok(())
     }
 
     pub async fn add_usage(&self, reply: &str, u: &ReplyUsage) -> Res<()> {
@@ -946,6 +976,19 @@ fn pending_from(r: &SqliteRow) -> Res<Pending> {
     })
 }
 
+/// Employees with messages that go out by themselves, on `conn`.
+async fn employees_waiting_in(conn: &mut sqlx::SqliteConnection) -> Res<Vec<EmployeeId>> {
+    let rows: Vec<(String,)> = sqlx::query_as(
+        "SELECT d.employee_id FROM chat_deliveries d
+         JOIN comms_messages m ON m.id = d.message_id AND m.deleted_at IS NULL
+         WHERE d.state = 'waiting' GROUP BY d.employee_id ORDER BY MIN(m.seq)",
+    )
+    .fetch_all(&mut *conn)
+    .await
+    .map_err(db)?;
+    rows.iter().map(|(e,)| id("employee id", e)).collect()
+}
+
 /// One take-back inside a transaction: the note goes only if no run has read
 /// it, and then its message is set to `to`.
 async fn take_back_in(
@@ -1017,4 +1060,72 @@ async fn in_run_in(
         return Err(CoreError::Conflict(MOVED.into()));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    async fn state(pool: &SqlitePool, m: MessageId) -> String {
+        sqlx::query_scalar("SELECT state FROM chat_deliveries WHERE message_id = ?")
+            .bind(m.to_string())
+            .fetch_one(pool)
+            .await
+            .unwrap()
+    }
+
+    /// Putting messages back is all or none: when one of them cannot be
+    /// moved, none is.
+    #[tokio::test]
+    async fn putting_messages_back_is_all_or_none() {
+        let db = aai_storage::Db::open_in_memory().await.unwrap();
+        let pool = db.pool().clone();
+        // Rows of their own, without the messages and people around them.
+        sqlx::query("PRAGMA foreign_keys = OFF")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let store = ChatStore::new(pool.clone());
+        let mut messages = Vec::new();
+        for _ in 0..2 {
+            let m = MessageId::new();
+            store
+                .add(
+                    m,
+                    EmployeeId::new(),
+                    CompanyId::new(),
+                    Participant::Owner,
+                    "owner",
+                    None,
+                )
+                .await
+                .unwrap();
+            messages.push(Pending {
+                message_id: m,
+                body: String::new(),
+                author: Participant::Owner,
+                sent_by: "owner".into(),
+                sender: None,
+                note_id: None,
+            });
+        }
+        // The second cannot change.
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "CREATE TRIGGER refuse BEFORE UPDATE ON chat_deliveries
+             WHEN OLD.message_id = '{}' BEGIN SELECT RAISE(ABORT, 'refused'); END",
+            messages[1].message_id
+        )))
+        .execute(&pool)
+        .await
+        .unwrap();
+        let why = Why::new(HoldCause::Paused, "paused");
+        assert!(
+            store
+                .hold(&messages, Delivery::Waiting, &why)
+                .await
+                .is_err()
+        );
+        assert_eq!(state(&pool, messages[0].message_id).await, "waiting");
+        assert_eq!(state(&pool, messages[1].message_id).await, "waiting");
+    }
 }

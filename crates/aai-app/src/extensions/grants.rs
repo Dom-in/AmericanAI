@@ -158,7 +158,7 @@ impl AppCore {
             && let Some(e) = employee
             && kind_of(tool) == Some(ExtensionKind::AgentApps)
         {
-            crate::ext_agents::confirm_if_owner(&self.db, actor, e, &[tool.to_string()]).await?;
+            crate::ext_agents::confirm_if_owner(&self.db, actor, e, &[tool.to_string()]).await;
         }
         if let Err(e) = &r {
             let entry = AuditEntry::new(actor, action, &resource, AuditOutcome::Failed)

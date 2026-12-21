@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Department, EmployeeRow, RoleKind } from "@/lib/api";
-import { NO_FILTER, activeFilters, filterPeople, groupPeople } from "./people";
+import type { Department, Employee, EmployeeRow, RoleKind, RunSummary } from "@/lib/api";
+import { NO_FILTER, activeFilters, filterPeople, groupPeople, lastActiveAt } from "./people";
 
 const dept = (id: string) => ({ id, name: id }) as Department;
 const person = (name: string, role_kind: RoleKind, department_id: string | null, extra: { working?: boolean; skills?: string[]; status?: string } = {}) =>
@@ -45,5 +45,23 @@ describe("filterPeople", () => {
   it("counts only the filters that are out of sight", () => {
     expect(activeFilters({ ...NO_FILTER, text: "a" }, false)).toBe(0);
     expect(activeFilters({ ...NO_FILTER, status: "available" }, true)).toBe(2);
+  });
+});
+
+describe("lastActiveAt", () => {
+  const run = (updated_at: string) => ({ updated_at }) as RunSummary;
+  const view = (last_active_at: string | null, runs: RunSummary[], current: RunSummary | null = null) => ({ employee: { last_active_at } as Employee, current_run: current, recent_runs: runs });
+
+  it("counts a finished run, so an employee who answered in the chat is not shown as never active", () => {
+    expect(lastActiveAt(view(null, [run("2026-12-21T07:49:00Z")]))).toBe("2026-12-21T07:49:00Z");
+  });
+
+  it("takes the latest of the status change, the current run and past runs", () => {
+    expect(lastActiveAt(view("2026-12-21T08:00:00Z", [run("2026-12-21T07:00:00Z")], run("2026-12-21T07:30:00Z")))).toBe("2026-12-21T08:00:00Z");
+    expect(lastActiveAt(view("2026-12-20T08:00:00Z", [run("2026-12-21T07:00:00Z"), run("2026-12-21T09:00:00Z")]))).toBe("2026-12-21T09:00:00Z");
+  });
+
+  it("is nothing for someone who has never done anything", () => {
+    expect(lastActiveAt(view(null, []))).toBeNull();
   });
 });

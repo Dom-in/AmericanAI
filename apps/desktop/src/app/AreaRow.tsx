@@ -5,7 +5,7 @@ import { t } from "@/lib/i18n";
 import type { NavArea, NavBadge } from "./nav";
 
 export function badgeLabel(b: NavBadge): string {
-  return b.kind === "waiting" ? t("app.navWaiting", { count: b.count }) : t("app.navWorking", { count: b.count });
+  return t(b.kind === "waiting" ? "app.navWaiting" : b.kind === "unread" ? "app.navUnread" : "app.navWorking", { count: b.count });
 }
 
 /** One screen in a list: icon, name, live count, and a pin that appears on hover and focus. */

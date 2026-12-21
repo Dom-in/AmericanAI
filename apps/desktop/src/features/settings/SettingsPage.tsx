@@ -1,8 +1,9 @@
 import { Copy } from "lucide-react";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { NAV_AREAS, pinnedAreas, togglePinned } from "@/app/nav";
 import { SHORTCUT_HELP } from "@/app/shortcuts";
-import { ErrorState, IconButton, Kbd, Page, Panel, Segmented, Skeleton, Status, Switch, cx } from "@/components/ui";
+import { ShortcutSheet } from "@/app/ShortcutSheet";
+import { Button, ErrorState, IconButton, Kbd, Page, Panel, Segmented, Skeleton, Status, Switch, cx } from "@/components/ui";
 import { ACCENTS, hasBackend, type Accent, type Theme } from "@/lib/api";
 import { copyText } from "@/lib/clipboard";
 import { toast } from "@/lib/toast";
@@ -41,6 +42,7 @@ export function SettingsPage() {
   const pins = pinnedAreas(preferences.pinned);
   const display = useDisplay();
   const backend = hasBackend();
+  const [sheetOpen, setSheetOpen] = useState(false);
   const sections = useMemo<SettingsSection[]>(
     () =>
       [
@@ -171,7 +173,15 @@ export function SettingsPage() {
           </Section>
 
           <Section id="settings-sec-keys">
-            <Panel title={t("settings.shortcuts")} flush>
+            <Panel
+              title={t("settings.shortcuts")}
+              flush
+              actions={
+                <Button size="sm" onClick={() => setSheetOpen(true)} aria-keyshortcuts="Control+/">
+                  {t("settings.allShortcuts")}
+                </Button>
+              }
+            >
               <table aria-label={t("settings.shortcuts")} className="table">
                 <thead>
                   <tr>
@@ -191,6 +201,7 @@ export function SettingsPage() {
                 </tbody>
               </table>
             </Panel>
+            <ShortcutSheet open={sheetOpen} onClose={() => setSheetOpen(false)} />
           </Section>
 
           <Section id="settings-sec-data">

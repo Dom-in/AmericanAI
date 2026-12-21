@@ -20,6 +20,7 @@ export default {
   "line.blocker": "Gestoppt: {name} meldet ein Problem und braucht Ihre Hilfe.",
   "line.launch_refused": "Gestoppt: Die externe KI-App durfte nicht starten.",
   "line.no_run_limit": "Gestoppt: Es gilt ein Token-Limit, und diese externe KI-App hat keinen dokumentierten Weg, einen ganzen Lauf in einer Zahl von Tokens zu halten. Deshalb ist sie nicht gestartet.",
+  "line.no_token_limit_sent": "Gestoppt: Es gilt ein Token-Limit, und dieses KI-Konto lässt sich nicht auf eine Zahl von Tokens begrenzen. Deshalb wurde keine KI aufgerufen.",
   "line.rewound": "Gestoppt: Diese Arbeit wurde auf einen früheren Schritt zurückgesetzt.",
   "line.work_error": "Gestoppt: Die Arbeit konnte nicht weitergehen.",
   "line.task_closed": "Gestoppt: Diese Aufgabe ist geschlossen.",

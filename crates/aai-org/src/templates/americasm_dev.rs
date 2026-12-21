@@ -42,12 +42,18 @@ const REVIEW: &[&str] = &[
 pub(super) static ORG: Org = Org {
     id: super::AMERICASM_DEV,
     name: "AmericasM dev team",
+    icon: "branch",
     about: "A focused team for the Vonsek/AmericasM game-modding platform: Rust engineers for the 17-crate \
             workspace, a Lua/resource scripter who works from the official AmericasM documentation, a \
             reviewer, a CI fixer and a researcher. Works on branches off dev and opens pull requests into dev.",
     mission: "Ship small, reviewed, green pull requests into AmericasM's dev branch: every change on its own \
               branch, every check passing on Windows and Linux, and every Lua API claim backed by the official \
               documentation at americasm.tech.",
+    starter_tasks: &[
+        "Read the repository and list five small, useful changes",
+        "Make the smallest one on its own branch and show me before any pull request",
+        "Write down which checks a change must pass before it is proposed",
+    ],
     ceo: Role {
         title: "Chief Executive Officer",
         about: "Owns the AmericasM roadmap for the team, turns the owner's goals and the repository's issues \

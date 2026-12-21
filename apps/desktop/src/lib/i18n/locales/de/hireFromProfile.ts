@@ -144,6 +144,7 @@ export default {
   departmentHead: "Leitung der Abteilung",
   model: "Modell",
   modelSummary: "{name} ({source}), {tier}",
+  modelSummaryPractice: "{name}, {tier}",
   notChosen: "Nicht gewählt",
   approvalTitle: "Freigabe",
   tools: "Werkzeuge",

@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import type { AutomationRunView, AutomationView, CalendarSchedule } from "@/lib/api-automations";
+import type { AutomationHealth, AutomationRunView, AutomationView, CalendarSchedule } from "@/lib/api-automations";
 import { AutomationRow } from "./AutomationsPage";
 import { RunRow } from "./RunHistory";
 import { ScheduleRow } from "./ScheduleCalendar";
@@ -57,6 +57,37 @@ describe("automation rows", () => {
     expect(html).toContain("More for Weekly review");
     expect(html).toContain("Not available in this version: no email.");
     expect(html).not.toContain("Delete automation");
+  });
+
+  it("shows the last success, the last failure with its reason, and the repeated-failure badge", () => {
+    const view = {
+      workflow: { id: "w1", name: "Weekly review", enabled: true, steps: [] },
+      company_name: null,
+      trigger: "Every Monday at 09:00",
+      availability: { unavailable: [], trigger_note: null, needs_company: false },
+      stats: { workflow_id: "w1", total: 4, by_status: {}, average_duration_ms: null, last_run_at: null, last_status: null },
+      next_run_at: null,
+    } as unknown as AutomationView;
+    const health: AutomationHealth = {
+      workflow_id: "w1",
+      status: "needs_attention",
+      failure_streak: 3,
+      last_success_at: "2026-12-01T09:00:00Z",
+      last_failure_at: "2026-12-14T09:00:00Z",
+      last_error: "The account reached its request limit.\ndetails",
+    };
+    const html = render(createElement(AutomationRow, { view, health, onHistory: () => {} }));
+    expect(html).toContain("Last worked");
+    expect(html).toContain("Last failed");
+    expect(html).toContain("The account reached its request limit.");
+    expect(html).not.toContain("details");
+    expect(html).toContain("Failing repeatedly");
+    expect(html).toContain("Failed 3 times in a row");
+
+    const recovered = render(createElement(AutomationRow, { view, health: { ...health, failure_streak: 0, status: "healthy" }, onHistory: () => {} }));
+    expect(recovered).not.toContain("Failing repeatedly");
+    expect(recovered).not.toContain("tone-warn");
+    expect(render(createElement(AutomationRow, { view, onHistory: () => {} }))).not.toContain("Last worked");
   });
 
   it("lists every way to start a new automation as its own button", () => {

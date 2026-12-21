@@ -7,6 +7,7 @@ import { formatDateTime, formatRelative } from "@/lib/format";
 import { ROLE_LABEL } from "@/lib/work";
 import { EmployeePauseButton, EmployeePausedMark } from "@/features/pauses/EmployeePause";
 import { t as tt } from "@/lib/i18n";
+import { lastActiveAt } from "./people";
 
 /** A change to the employee: `what` is toasted on success, `refused` titles the error otherwise. */
 export interface EmployeeAction {
@@ -59,6 +60,7 @@ export function EmployeeDetailsPanel({ view, org, busy, onAct }: HeadProps) {
   const e = view.employee;
   const retired = e.status === "retired";
   const others = (org?.employees ?? []).filter((r) => r.employee.id !== e.id);
+  const lastActive = lastActiveAt(view);
 
   return (
     <Panel title={tt("companyScreens.placeInCompany")}>
@@ -137,7 +139,7 @@ export function EmployeeDetailsPanel({ view, org, busy, onAct }: HeadProps) {
         <dt>{tt("org.hiredLabel")}</dt>
         <dd>{formatDateTime(e.created_at)}</dd>
         <dt>{tt("org.lastActive")}</dt>
-        <dd>{e.last_active_at ? formatRelative(e.last_active_at) : <span className="muted">{tt("org.never")}</span>}</dd>
+        <dd>{lastActive ? formatRelative(lastActive) : <span className="muted">{tt("org.never")}</span>}</dd>
       </dl>
     </Panel>
   );

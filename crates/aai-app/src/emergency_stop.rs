@@ -90,6 +90,7 @@ impl AppCore {
         let core = self.clone();
         let saving = tokio::spawn(async move {
             core.save_stop().await;
+            core.void_remote_approvals().await;
             if core.stop.incomplete() {
                 // The windows read the state again and say so.
                 core.stop_changed("The emergency stop is in force but could not be saved yet");
@@ -106,6 +107,16 @@ impl AppCore {
         }
     }
 
+    /// Every approval button (Telegram) and code (Discord) dies with the stop,
+    /// whoever engaged it, so none works again after the stop is released.
+    /// The app refuses approvals while the stop holds in any case.
+    async fn void_remote_approvals(&self) {
+        let store = aai_ownerlink::store::Store::new(self.db.pool().clone());
+        if let Err(e) = store.void_every_channel(chrono::Utc::now()).await {
+            tracing::error!(error = %e, "the approval buttons and codes off the desk could not be voided");
+        }
+    }
+
     /// The stop itself: memory only, nothing here can wait or fail.
     fn halt_everything(&self) {
         let mut engaged = self.stop.engaged();
@@ -117,6 +128,8 @@ impl AppCore {
         // External agent CLIs and their visible windows are killed too.
         self.ext_agents.stop_all();
         self.helper_apps.stop_all();
+        // Approved repository actions that are running (see `repo_actions`).
+        self.repo_action_runs.stop_all();
         let halted = self.turns.cancel_all(CancelReason::EmergencyStop);
         if halted > 0 {
             tracing::warn!(halted, "emergency stop halted running chat turns");

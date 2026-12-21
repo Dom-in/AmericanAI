@@ -180,6 +180,16 @@
 .people-stack ~ .people-chevron {
   margin-left: 0;
 }
+.people-group-icon {
+  flex: none;
+  color: var(--text-faint);
+}
+.people-group-hint {
+  padding: 0 var(--s3) var(--s2);
+  color: var(--text-faint);
+  font-size: var(--t-12);
+  line-height: 1.4;
+}
 .people-group > ul {
   display: grid;
   gap: 2px;
@@ -534,6 +544,13 @@
   align-items: center;
   gap: var(--s1);
   max-width: 40%;
+}
+/* With "Connect a real AI" beside the model name, the end may take more room. */
+.chat-head-end:has(> .btn) {
+  max-width: 60%;
+}
+.chat-head-end > .btn {
+  flex: none;
 }
 .chat-model {
   display: flex;
@@ -1234,6 +1251,15 @@
   color: var(--text-muted);
   font-size: var(--t-12);
 }
+.bubble-meta {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--s1h);
+  margin-top: var(--s1);
+  font-size: var(--t-12);
+  line-height: 16px;
+  opacity: 0.72;
+}
 .bubble-incomplete {
   margin-top: var(--s2);
   color: var(--warn);
@@ -1263,4 +1289,18 @@
 .conversation-column > .run-status,
 .conversation-column > .panel {
   margin-top: var(--s4);
+}
+
+/* "While you were away" above the conversation, the screen the app opens in. */
+.chat-away-recap:empty {
+  display: none;
+}
+.chat-away-recap {
+  flex: none;
+  padding: var(--s3) var(--s4) 0;
+  max-height: 50%;
+  overflow-y: auto;
+}
+.chat-away-recap .panel {
+  margin: 0;
 }

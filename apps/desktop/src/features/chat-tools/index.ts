@@ -1,5 +1,5 @@
 /**
- * Small chat tools: quote, pin, mark unread. How the chat screen uses them:
+ * Small chat tools: quote, pin, archive, mark unread. How the chat screen uses them:
  *
  * - Quote: `const [quote, setQuote] = useQuote(employeeId)`. Put `data-message-id={m.id}` on the
  *   element that holds a message's text and `<QuoteSelection container={scroller} onQuote={setQuote} />`
@@ -13,7 +13,7 @@
 export { MessageTools } from "./ChatTools";
 export { QuoteDraft, QuotedText } from "./QuoteParts";
 export { QuoteSelection } from "./QuoteSelection";
-export { useChatPins, useMarkUnread, useQuote, useSetPinned } from "./data";
+export { useChatPins, useMarkUnread, useQuote, useSetArchived, useSetPinned } from "./data";
 export { heldUnread, keyed, quotes } from "./keyed";
 export { splitPinned } from "./pins";
 export { quoteText, splitQuote } from "./quote";

@@ -136,12 +136,15 @@ impl AppCore {
             .into_iter()
             .map(|w| (w.id, w))
             .collect();
+        let links = self.automation.run_after_links().await?;
         for w in watches {
             let Some(wf) = workflows.get(&w.workflow_id) else {
                 gh.store.delete(w.workflow_id).await?;
                 continue;
             };
-            if !wf.spec.enabled {
+            // Off, or following another automation (its own trigger is set
+            // aside): nothing is read, and on again it starts from then.
+            if !wf.spec.enabled || links.contains_key(&w.workflow_id) {
                 if w.baseline_at.is_some() || w.last_error.is_some() {
                     gh.store.reset(w.workflow_id).await?;
                 }

@@ -138,6 +138,26 @@ pub async fn discord_bot_remove_channel(
     l.status().await.map_err(api)
 }
 
+/// Let one confirmed account decide approvals in its direct messages with the
+/// bot (`user_id`), or nobody (`None`, the default). Choosing needs the
+/// owner; turning it off is open to everyone.
+#[tauri::command]
+pub async fn discord_bot_set_approver(
+    state: State<'_, AppState>,
+    phone: Phone<'_>,
+    user_id: Option<String>,
+) -> ApiResult<DiscordStatus> {
+    let l = link(&phone)?;
+    match user_id {
+        Some(id) => {
+            let actor = state.owner.current().await?.actor();
+            l.set_approver(&actor, &id).await.map_err(api)?;
+        }
+        None => l.approvals_off().await.map_err(api)?,
+    }
+    l.status().await.map_err(api)
+}
+
 #[tauri::command]
 pub async fn discord_bot_pause(phone: Phone<'_>) -> ApiResult<DiscordStatus> {
     let l = link(&phone)?;

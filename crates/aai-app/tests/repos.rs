@@ -239,6 +239,21 @@ async fn template_suggests_skills_and_cleanup_waits_for_approval() {
     assert_eq!(early.code(), "permission_denied", "{early}");
     let pending = core.repo_approvals(&rid, 10).await.unwrap();
     assert_eq!(pending.len(), 1);
+    // Under the emergency stop approving is refused and the item stays waiting.
+    core.set_emergency_stop(true).await.unwrap();
+    let stopped = core
+        .repo_approval_decide(&owner, &pending[0].id, true)
+        .await
+        .unwrap_err();
+    assert_eq!(stopped.code(), "permission_denied", "{stopped}");
+    core.set_emergency_stop(false).await.unwrap();
+    let still = core.repo_approvals(&rid, 10).await.unwrap();
+    assert_eq!(
+        still[0].status,
+        aai_app::repos::RepoApprovalStatus::Pending,
+        "not decided under the stop"
+    );
+    assert_eq!(core.repo_sync_stale_branches(&rid).await.unwrap().len(), 1);
     let approved = core
         .repo_approval_decide(&owner, &pending[0].id, true)
         .await

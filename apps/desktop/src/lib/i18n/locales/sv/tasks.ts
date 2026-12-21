@@ -119,6 +119,7 @@ export default {
   failed: "underkänt",
   resultFailed: "Resultat: misslyckades",
   result: "Resultat",
+  workReport: "Rapport om arbetet",
   runs: "Arbete hittills",
   nobodyWorked: "Ingen har arbetat med det här än",
   chooseStart: "Välj Starta arbetet så börjar den tilldelade medarbetaren.",

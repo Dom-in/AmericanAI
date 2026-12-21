@@ -116,6 +116,17 @@ impl NotifyKind {
         )
     }
 
+    /// An approval the owner gives or refuses: a held tool call, an
+    /// automation held at a step, a plan awaiting approval. The owner can let
+    /// these through quiet hours
+    /// ([`crate::NotifyPrefs::approvals_bypass_quiet_hours`]).
+    pub fn is_approval(self) -> bool {
+        matches!(
+            self,
+            Self::ToolApproval | Self::AutomationApproval | Self::PlanDecision
+        )
+    }
+
     /// Always notified at once, whatever the focus mode: decisions, budget
     /// stops and critical items (the emergency stop and its failures, every
     /// account failing to sign in). Everything else may be batched.
@@ -139,7 +150,7 @@ impl NotifyKind {
             RunStalled => "Run stalled",
             TaskFailed => "Task failed",
             TaskBlocked => "Task blocked",
-            BudgetIncident => "Budget limit hit",
+            BudgetIncident => "Budget alert",
             MissingTool => "Missing tool",
             UsageLimit => "Usage limit reached",
             AccountProblem => "Account problem",
@@ -170,7 +181,7 @@ impl NotifyKind {
             RunStalled => "runs stalled",
             TaskFailed => "tasks failed",
             TaskBlocked => "tasks blocked",
-            BudgetIncident => "budget limits hit",
+            BudgetIncident => "budget alerts",
             MissingTool => "tools missing",
             UsageLimit => "usage limits reached",
             AccountProblem => "account problems",
@@ -201,7 +212,7 @@ impl NotifyKind {
             RunStalled => "run stalled",
             TaskFailed => "task failed",
             TaskBlocked => "task blocked",
-            BudgetIncident => "budget limit hit",
+            BudgetIncident => "budget alert",
             MissingTool => "tool missing",
             UsageLimit => "usage limit reached",
             AccountProblem => "account problem",

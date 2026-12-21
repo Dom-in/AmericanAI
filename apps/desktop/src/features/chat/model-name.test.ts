@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { ConversationMessage, ModelEntry } from "@/lib/api";
 import { setLocale } from "@/lib/i18n";
 import { MessageView } from "@/features/workspace/MessageView";
+import { offeredModel } from "@/lib/modelName";
 import { modelName } from "./data";
 
 const entry = (model_id: string, display_name: string, provider: string, account_id = "a") => ({ account_id, provider, account_name: "x", info: { model_id, display_name } }) as unknown as ModelEntry;
@@ -25,6 +26,17 @@ describe("the model named in the chat header", () => {
   it("is the listed name of a real model, or its id when it is not listed", () => {
     expect(modelName(models, "gpt-4o", "a")).toBe("GPT-4o");
     expect(modelName(models, "unknown")).toBe("unknown");
+  });
+});
+
+describe("a model offered when hiring", () => {
+  it("is practice mode by name, without the backend's own label", async () => {
+    await setLocale("pl");
+    expect(offeredModel({ provider: "mock", display_name: "mock-fast", source_label: "Mock (offline test provider), Practice" })).toEqual({ name: "Tryb próbny (nie prawdziwa AI)", source: null });
+  });
+
+  it("is a real model with where it is offered", () => {
+    expect(offeredModel({ provider: "anthropic", display_name: "Claude", source_label: "Anthropic, Work key" })).toEqual({ name: "Claude", source: "Anthropic, Work key" });
   });
 });
 

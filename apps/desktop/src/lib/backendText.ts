@@ -38,6 +38,11 @@ const RULES: Rule[] = [
   [/^the agent run failed$/, () => ({ key: "run.failed", detail: false })],
   [/^the agent reported a blocker$/, () => ({ key: "run.blocker", detail: false })],
   [/^Paused: \S/, () => ({ key: "wait.paused", detail: true })],
+  // A pause with no reason of its own: nothing more to show.
+  [/^Paused:\s*$/, () => ({ key: "wait.paused", detail: false })],
+  [/^Work finished; awaiting verification of acceptance criteria$/, () => ({ key: "wait.verify", detail: false })],
+  // The rest is the task's own error: kept as the detail.
+  [/^Work finished, but \S/, () => ({ key: "wait.finishedBut", detail: true })],
   // aai-app team_chat/replies.rs: why an answer stopped or waits, and a reply that never began
   [/^The reply did not start$/, () => ({ key: "reply.notStarted", detail: false })],
   [/^the run failed$/, () => ({ key: "run.failed", detail: false })],
@@ -46,6 +51,9 @@ const RULES: Rule[] = [
   [/^blocked; it needs your help$/, () => ({ key: "reply.blocked", detail: false })],
   [/^no model is available$/, () => ({ key: "wait.model", detail: false })],
   [/^interrupted$/, () => ({ key: "reply.interrupted", detail: false })],
+  // aai-app team_chat/view.rs and replies.rs: a reply whose task was cancelled, an answer held back
+  [/^its task was cancelled$/, () => ({ key: "reply.cancelled", detail: false })],
+  [/^the answer was not posted: too many messages in a short time; it is in the run$/, () => ({ key: "reply.notPosted", detail: false })],
   // src-tauri commands/system.rs, lifecycle/mod.rs: how the emergency stop was turned on
   // (aai-app emergency_stop.rs adds "; recorded late, engaged at <time>" when it was written later)
   [/^engaged from the desktop app(;.*)?$/s, (m) => ({ key: "stop.fromApp", detail: m[1] !== undefined })],
@@ -54,6 +62,22 @@ const RULES: Rule[] = [
   [/^Emergency stop activated$/, () => ({ key: "stop.title", detail: false })],
   [/^Emergency stop engaged: all agent activity halted$/, () => ({ key: "stop.body", detail: false })],
   [/^Work resumed after emergency stop$/, () => ({ key: "stop.resumed", detail: false })],
+  // aai-app emergency_stop.rs: the resume event's own line
+  [/^Emergency stop released$/, () => ({ key: "stop.released", detail: false })],
+  // aai-comms notification/mapping.rs: titles, "<title>" or "<title>: <name>"
+  ...(
+    [
+      ["Task completed", "notify.taskDone"],
+      ["Task failed", "notify.taskFailed"],
+      ["Task blocked", "notify.taskBlocked"],
+      ["Approval needed", "notify.approval"],
+      ["Agent failed", "notify.agentFailed"],
+      ["Agent blocked", "notify.agentBlocked"],
+      ["Agent resumed", "notify.agentResumed"],
+    ] as const
+  ).map(([title, key]): Rule => [new RegExp(`^${title}(?:: ([^\\n]+))?$`), (m) => (m[1] ? { key: "notify.named", params: { title: t(`backend.${key}`), name: taskTitle(m[1]) }, detail: false } : { key, detail: false })]),
+  // aai-workforce: an agent_completed summary, "<name> completed: <task>" (the bell's body)
+  [/^([^\n:]{1,80}) completed: ([^\n]+)/, (m) => ({ key: "notify.finished", params: { name: m[1] ?? "", task: taskTitle(m[2] ?? "") }, detail: true })],
 ];
 
 /** "Waiting for an available model: <why>" (aai-workforce dispatch.rs). */
@@ -116,6 +140,12 @@ function field(payload: unknown, key: string): string | null {
   return typeof v === "string" && v !== "" ? v : null;
 }
 
+function number(payload: unknown, key: string): number | null {
+  if (typeof payload !== "object" || payload === null) return null;
+  const v = (payload as Record<string, unknown>)[key];
+  return typeof v === "number" && Number.isFinite(v) ? v : null;
+}
+
 /** A status label from `lib.*Status.<status>.label`, or null when there is none. */
 function statusLabel(ns: "taskStatus" | "agentStatus", status: string | null): string | null {
   if (!status) return null;
@@ -168,6 +198,75 @@ export function eventText(event: Pick<AppEvent, "kind" | "summary" | "payload">)
       const name = field(p, "name");
       const status = statusLabel("agentStatus", field(p, "status"));
       if (name && status) return t("backend.event.agentStatus", { name, status });
+      break;
+    }
+    case "settings_changed": {
+      const action = field(p, "action");
+      if (action === "package_fetched") return t("backend.event.skillsFetched");
+      if (action === "package_pending_review") return t("backend.event.skillsReview");
+      if (action === "package_approved") return t("backend.event.skillsApproved");
+      if (field(p, "key") || field(p, "subsystem")) return t("backend.event.settings");
+      break;
+    }
+    case "messages_read": {
+      const unread = number(p, "unread");
+      if (unread !== null) return unread === 0 ? t("backend.event.read") : t("backend.event.unread", { n: unread });
+      break;
+    }
+    case "message_updated":
+      if (field(p, "employee_id")) return t("backend.event.chatChanged");
+      break;
+    case "message_posted":
+      if (field(p, "employee_id")) return t("backend.event.chatPosted");
+      break;
+    case "employee_hired": {
+      const title = field(p, "title");
+      if (title) return t("backend.event.hired", { title });
+      break;
+    }
+    case "company_created":
+      if (field(p, "company_id")) return t("backend.event.companyCreated");
+      break;
+    case "catalog_models_added": {
+      const models = (p as { models?: unknown } | null)?.models;
+      if (Array.isArray(models)) return t("backend.event.modelsAdded", { n: models.length });
+      break;
+    }
+    case "models_discovered": {
+      const count = number(p, "count");
+      if (count !== null) return t("backend.event.modelsFound", { n: count });
+      break;
+    }
+    case "account_health_changed": {
+      const status = field(p, "status");
+      if (status) return t(status === "healthy" ? "backend.event.connectionWorks" : "backend.event.connectionProblem");
+      break;
+    }
+    case "account_connected": {
+      const provider = field(p, "provider");
+      if (provider) return t(provider === "mock" ? "backend.event.practiceOn" : "backend.event.aiConnected");
+      break;
+    }
+    case "task_assigned": {
+      const title = field(p, "title");
+      if (title) return t("backend.event.taskAssigned", { title: taskTitle(title) });
+      break;
+    }
+    case "agent_started":
+      if (field(p, "run_id")) return t("backend.event.workStarted");
+      break;
+    case "agent_completed":
+      if (field(p, "employee_id")) return t("backend.event.workDone");
+      break;
+    case "model_request_completed": {
+      const ok = (p as { success?: unknown } | null)?.success;
+      if (typeof ok === "boolean") return t(ok ? "backend.event.aiAnswered" : "backend.event.aiFailed");
+      break;
+    }
+    case "task_updated": {
+      const change = field(p, "change");
+      if (change === "work_ended") return t("backend.event.workEnded");
+      if (change === "task_result_recorded") return t("backend.event.resultRecorded");
       break;
     }
     case "emergency_stop":

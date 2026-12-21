@@ -462,6 +462,45 @@ async fn rejecting_a_held_action_never_runs_it() {
 }
 
 #[tokio::test]
+async fn the_emergency_stop_holds_a_waiting_approval_until_it_is_released() {
+    let w = world().await;
+    let task = held_delete(&w).await;
+    let id = w.core.approvals_pending(None).await.unwrap()[0].request.id;
+    let asked = w.mock.requests().len();
+
+    w.core.set_emergency_stop(true).await.unwrap();
+    // Approving while stopped is refused before anything is decided or run.
+    let approved = w.core.approve_tool_call(&w.owner, id, None).await;
+    assert!(
+        matches!(approved, Err(CoreError::PermissionDenied(_))),
+        "{approved:?}"
+    );
+    w.idle().await;
+    let still = w.core.tools.approvals().get(id).await.unwrap().unwrap();
+    assert_eq!(still.status, ApprovalStatus::Pending);
+    assert_eq!(still.decided_by, None);
+    assert!(
+        w.workspace().join("old.txt").exists(),
+        "nothing ran under the stop"
+    );
+    assert_eq!(w.mock.requests().len(), asked, "the model was not asked");
+    assert_eq!(w.status(task).await, TaskStatus::Waiting);
+    // Releasing does not approve it either: it waits for the owner again.
+    w.core.set_emergency_stop(false).await.unwrap();
+    w.idle().await;
+    assert!(w.workspace().join("old.txt").exists());
+    assert_eq!(
+        w.core.approvals_pending(None).await.unwrap().len(),
+        1,
+        "still waiting for the owner after the release"
+    );
+
+    let outcome = w.core.approve_tool_call(&w.owner, id, None).await.unwrap();
+    assert_eq!(outcome.request.status, ApprovalStatus::Executed);
+    assert!(!w.workspace().join("old.txt").exists());
+}
+
+#[tokio::test]
 async fn emergency_stop_is_one_switch_for_chat_work_runs_and_tools() {
     let w = world().await;
     let ada = w.employee("Ada", &["fs.read", "fs.write"]).await;

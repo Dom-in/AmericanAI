@@ -38,6 +38,13 @@ describe("the rail a new user sees", () => {
     // Pinned as well: still one button.
     expect(keys(rail("/reviews", { badges, pinned: ["reviews"] }).extra)).toEqual(["reviews"]);
   });
+
+  it("shows how many conversations are unread on Chat, also with every group on the rail", () => {
+    const badges = navBadges(undefined, 3);
+    expect(rail("/tasks", { badges }).main.find((i) => i.key === "chat")?.badge).toEqual({ count: 3, kind: "unread" });
+    expect(rail("/tasks", { badges, showAll: true }).main.find((i) => i.key === "hub-chat")?.badge).toEqual({ count: 3, kind: "unread" });
+    expect(navBadges(undefined, 0).size).toBe(0);
+  });
 });
 
 describe("show all features", () => {

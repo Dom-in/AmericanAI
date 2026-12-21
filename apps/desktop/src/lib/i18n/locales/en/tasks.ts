@@ -119,6 +119,7 @@ export default {
   failed: "failed",
   resultFailed: "Result: failed",
   result: "Result",
+  workReport: "Report of the work",
   runs: "Work so far",
   nobodyWorked: "Nobody has worked on this yet",
   chooseStart: "Choose Start work to put the assignee on it.",

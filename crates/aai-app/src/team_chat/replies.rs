@@ -183,6 +183,15 @@ impl AppCore {
             store
                 .put_back(&held, Delivery::Held, Delivery::Waiting, None)
                 .await?;
+            // The emergency stop takes no turn lock, so it may have come
+            // between the check above and the put-back, after its own hold
+            // of what was waiting. Asked again now, a stop (or anything else
+            // that holds) keeps them held with its reason.
+            if let Some(why) = self.chat_hold_reason(&to).await? {
+                store.hold(&held, Delivery::Waiting, &why).await?;
+                self.chat_changed(employee);
+                return Err(CoreError::Conflict(format!("not sent: {}", why.detail)));
+            }
             let ids: Vec<_> = held.iter().map(|m| m.message_id).collect();
             if !ids.is_empty() {
                 self.record_change(
@@ -798,6 +807,7 @@ fn cause_of_run(run: &aai_runtime::Run) -> HoldCause {
         R::OwnerPause | R::Paused => HoldCause::Paused,
         R::StoppedByOwner | R::Stopping => HoldCause::StoppedByYou,
         R::BudgetCap | R::BudgetUnchecked => HoldCause::Budget,
+        R::NoTokenLimitSent => HoldCause::NoTokenCount,
         R::ModelLimit => HoldCause::UsageLimit,
         R::NoModel | R::ModelSignIn => HoldCause::NoModel,
         R::Approval | R::Decided => HoldCause::Approval,

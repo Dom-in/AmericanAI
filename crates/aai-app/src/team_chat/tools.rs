@@ -1,5 +1,5 @@
 //! Small tools on the owner's conversations: pin one, mark one unread again,
-//! and answer a quoted passage. They add to the conversations of the parent
+//! and answer a quoted passage. Archiving is in the sibling `archive`. They add to the conversations of the parent
 //! module and store no message of their own.
 //!
 //! All of them are authorised as `employee.message`, like reading. A quoted
@@ -66,7 +66,8 @@ impl AppCore {
     }
 
     /// Pin or unpin the conversation with an employee for `actor` only.
-    /// Returns the pins as they are afterwards.
+    /// Pinning takes the conversation out of the archive. Returns the pins
+    /// as they are afterwards.
     pub async fn team_chat_set_pinned(
         &self,
         actor: &Actor,
@@ -75,6 +76,9 @@ impl AppCore {
     ) -> CoreResult<Vec<EmployeeId>> {
         self.chat_employee(actor, employee).await?;
         let user = signed_in(actor)?;
+        if pinned {
+            self.chat_unarchive(&user, employee).await?;
+        }
         let query = if pinned {
             sqlx::query(
                 "INSERT INTO chat_pins (user_id, employee_id, pinned_at) VALUES (?, ?, ?)
@@ -185,16 +189,16 @@ fn quote_block(text: &str) -> CoreResult<String> {
     Ok(lines.join("\n"))
 }
 
-/// Pins belong to a person, so there must be one.
-fn signed_in(actor: &Actor) -> CoreResult<String> {
+/// Pins and archives belong to a person, so there must be one.
+pub(super) fn signed_in(actor: &Actor) -> CoreResult<String> {
     actor
         .human()
         .map(|h| h.user_id().to_string())
-        .ok_or_else(|| CoreError::PermissionDenied("sign in to use pinned conversations".into()))
+        .ok_or_else(|| CoreError::PermissionDenied("sign in to arrange your conversations".into()))
 }
 
-fn corrupt(e: impl std::fmt::Display) -> CoreError {
-    CoreError::Internal(format!("chat_pins holds an unreadable id: {e}"))
+pub(super) fn corrupt(e: impl std::fmt::Display) -> CoreError {
+    CoreError::Internal(format!("the chat list holds an unreadable id: {e}"))
 }
 
 #[cfg(test)]

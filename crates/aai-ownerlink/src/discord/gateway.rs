@@ -68,6 +68,9 @@ enum End {
     Quiet,
     /// Only the owner can fix it.
     Stop(String),
+    /// Too few starts are left today: try again after so many seconds.
+    /// Only connecting waits; sending messages has limits of its own.
+    Later(u64),
 }
 
 pub(crate) struct Gateway {
@@ -176,6 +179,8 @@ impl Gateway {
                 self.link.give_up(&why).await;
                 Ok(false)
             }
+            // Not through `failed`: that would hold up the outbox as well.
+            Ok(End::Later(secs)) => Err(ChannelError::RateLimited(secs).into()),
             Err(LinkError::Channel(e)) => Err(self.link.failed(e).await),
             Err(e) => Err(e),
         }
@@ -201,7 +206,7 @@ impl Gateway {
                 let g = rest.gateway().await?;
                 let limit = g.session_start_limit;
                 if limit.remaining <= KEEP_STARTS {
-                    return Err(ChannelError::RateLimited(limit.reset_after.div_ceil(1000)).into());
+                    return Ok(End::Later(limit.reset_after.div_ceil(1000)));
                 }
                 g.url
             }
@@ -360,11 +365,21 @@ impl Gateway {
                     return Ok(());
                 };
                 match self.link.receive(m).await {
-                    Ok(Some(a)) => {
-                        if self.commands.try_send(a).is_err() {
-                            tracing::warn!("too many Discord commands wait; one was dropped");
+                    Ok(Some(a)) => match self.commands.try_send(a) {
+                        Ok(()) => {}
+                        // Not carried out, and whoever wrote it is told.
+                        Err(mpsc::error::TrySendError::Full(a)) => {
+                            tracing::warn!("too many Discord commands wait; one was turned away");
+                            if let Err(e) = self.link.busy(a).await {
+                                tracing::warn!(error = %e, "a turned-away Discord command could not be answered");
+                            }
                         }
-                    }
+                        Err(mpsc::error::TrySendError::Closed(_)) => {
+                            tracing::warn!(
+                                "the Discord commands are no longer carried out; one was dropped"
+                            );
+                        }
+                    },
                     Ok(None) => {}
                     // Not handled, and not tried again: nothing was done.
                     Err(e) => {

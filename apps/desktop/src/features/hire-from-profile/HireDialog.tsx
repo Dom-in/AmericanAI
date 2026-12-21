@@ -12,7 +12,8 @@ import { Dialog } from "@/components/Dialog";
 import { Button, EmptyState, ErrorState, Field, Skeleton, Status, cx } from "@/components/ui";
 import { rich } from "@/components/RichText";
 import { formatDate } from "@/lib/format";
-import { useT } from "@/lib/i18n";
+import { t as tt, useT } from "@/lib/i18n";
+import { offeredModel } from "@/lib/modelName";
 import { focusProgrammatically } from "@/lib/focusReturn";
 import { useRoving } from "@/lib/roving";
 import {
@@ -212,7 +213,7 @@ export function HireFlow({ api, org, profiles, initial, initialModels, onClose, 
         setDraft((d) => ({ ...d, model: refOf(model) }));
         // The button that was pressed is gone.
         if (headingRef.current) focusProgrammatically(headingRef.current);
-        announce(t("hireFromProfile.toolsPassed", { name: model.display_name }));
+        announce(t("hireFromProfile.toolsPassed", { name: offeredModel(model).name }));
       } else announce(`${t("hireFromProfile.toolsFailed", { date: formatDate(run.tested.at) })} ${t("hireFromProfile.toolsConnectOther")}`);
     } catch (error) {
       setCheckNote({ key, error });
@@ -374,7 +375,7 @@ export function HireFlow({ api, org, profiles, initial, initialModels, onClose, 
             <dt>{t("hireFromProfile.manager")}</dt>
             <dd>{org.managers.find((m) => m.id === draft.manager_id)?.name ?? t("hireFromProfile.departmentHead")}</dd>
             <dt>{t("hireFromProfile.model")}</dt>
-            <dd>{chosen ? t("hireFromProfile.modelSummary", { name: chosen.model.display_name, source: chosen.model.source_label, tier: TIER_LABEL[chosen.model.tier] }) : t("hireFromProfile.notChosen")}</dd>
+            <dd>{chosen ? modelSummary(chosen.model) : t("hireFromProfile.notChosen")}</dd>
             <dt>{t("hireFromProfile.approvalTitle")}</dt>
             <dd>{APPROVAL_LABEL[profile.spec.approval_policy]}</dd>
             <dt>{t("hireFromProfile.tools")}</dt>
@@ -382,7 +383,7 @@ export function HireFlow({ api, org, profiles, initial, initialModels, onClose, 
           </dl>
           {chosen?.unrated && (
             <p className="hfp-model-reason">
-              <strong>{chosen.model.display_name}</strong>: {chosen.reason} {t("hireFromProfile.changeAiLater")}
+              <strong>{offeredModel(chosen.model).name}</strong>: {chosen.reason} {t("hireFromProfile.changeAiLater")}
             </p>
           )}
           <p className="hfp-faint">{t("hireFromProfile.toolsWithheldNote")}</p>
@@ -502,10 +503,10 @@ function ModelPicker({ models, wantKey, choices, chosen, checking, checkNote, on
                   />
                   <span className="hfp-model-text">
                     <span className="hfp-model-name">
-                      {c.model.display_name} <TierBadge tier={c.model.tier} />
+                      {offeredModel(c.model).name} <TierBadge tier={c.model.tier} />
                       {c.model.local && <span className="hfp-faint"> {t("hireFromProfile.onThisComputer")}</span>}
                     </span>
-                    <span className="hfp-faint">{c.model.source_label}</span>
+                    {offeredModel(c.model).source && <span className="hfp-faint">{offeredModel(c.model).source}</span>}
                     {c.model.tools_tested?.passed && <span className="hfp-faint">{t("hireFromProfile.toolsTested", { date: formatDate(c.model.tools_tested.at) })}</span>}
                     {c.reason && (
                       <span className="hfp-model-reason" id={reasonId}>
@@ -552,4 +553,11 @@ function leadParts(profile: JobProfile): Record<string, ReactNode> {
   const title = <strong>{profile.spec.title}</strong>;
   const tier = <TierBadge tier={profile.spec.min_tier} />;
   return { title, tier };
+}
+
+/** The chosen model in the review: name, where it is offered, and its rating. Practice mode has no "where". */
+function modelSummary(model: EligibleModel): string {
+  const { name, source } = offeredModel(model);
+  const tier = TIER_LABEL[model.tier];
+  return source ? tt("hireFromProfile.modelSummary", { name, source, tier }) : tt("hireFromProfile.modelSummaryPractice", { name, tier });
 }

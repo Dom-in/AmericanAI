@@ -155,3 +155,76 @@ fn critical_held_overnight_is_released_alone_not_in_a_summary() {
     assert_eq!(out[1].body, "1 approval waiting, 1 run failed");
     assert_eq!(out[1].link, DeepLink::screen(Screen::Home));
 }
+
+#[test]
+fn approvals_held_overnight_unless_the_owner_lets_them_through() {
+    let bg = FocusState::background();
+    // 23:30 and 02:00 are inside a 22:00 to 07:00 window, on either side of midnight.
+    let late = at(0, 2026, 3, 10, 23, 30);
+    let small_hours = at(0, 2026, 3, 11, 2, 0);
+    let failed = || Candidate::new(NotifyKind::RunFailed, "r1", "Build");
+
+    // Default: approvals wait for the morning like everything else.
+    let mut p = NotifyPolicy::new(night()).unwrap();
+    assert!(!p.prefs().approvals_bypass_quiet_hours);
+    assert_eq!(
+        p.offer(approval("a"), late, &bg),
+        Decision::Held(HoldReason::QuietHours)
+    );
+
+    let mut prefs = night();
+    prefs.approvals_bypass_quiet_hours = true;
+    let mut p = NotifyPolicy::new(prefs).unwrap();
+    for (now, id) in [(late, "a"), (small_hours, "b")] {
+        assert!(
+            matches!(p.offer(approval(id), now, &bg), Decision::Show(_)),
+            "{id}"
+        );
+    }
+    for kind in [NotifyKind::AutomationApproval, NotifyKind::PlanDecision] {
+        assert!(matches!(
+            p.offer(Candidate::new(kind, "x", "Deploy"), small_hours, &bg),
+            Decision::Show(_)
+        ));
+    }
+    // Everything else still waits, critical items included (their own switch is off).
+    assert_eq!(
+        p.offer(failed(), small_hours, &bg),
+        Decision::Held(HoldReason::QuietHours)
+    );
+    let question = Candidate::new(NotifyKind::Question, "q", "Which branch?");
+    assert_eq!(
+        p.offer(question, small_hours, &bg),
+        Decision::Held(HoldReason::QuietHours)
+    );
+    let stop = Candidate::new(NotifyKind::EmergencyStop, "estop", "Emergency stop");
+    assert_eq!(
+        p.offer(stop, small_hours, &bg),
+        Decision::Held(HoldReason::QuietHours)
+    );
+    // Held items still wait for 07:00.
+    assert!(p.flush(at(0, 2026, 3, 11, 6, 59), &bg).is_empty());
+    assert!(!p.flush(at(0, 2026, 3, 11, 7, 0), &bg).is_empty());
+}
+
+#[test]
+fn approval_held_while_coalescing_is_released_during_quiet_hours_when_allowed() {
+    let bg = FocusState::background();
+    let mut prefs = night();
+    prefs.approvals_bypass_quiet_hours = true;
+    let mut p = NotifyPolicy::new(prefs).unwrap();
+    let first = at(0, 2026, 3, 10, 23, 50);
+    assert!(matches!(
+        p.offer(approval("a"), first, &bg),
+        Decision::Show(_)
+    ));
+    // A second approval right after is coalesced, not held for the night.
+    assert!(matches!(
+        p.offer(approval("b"), at(0, 2026, 3, 10, 23, 51), &bg),
+        Decision::Held(HoldReason::Coalescing { .. })
+    ));
+    // Released after the coalescing window, past midnight and still quiet.
+    let out = p.flush(at(0, 2026, 3, 11, 0, 5), &bg);
+    assert_eq!(out.len(), 1);
+    assert_eq!(out[0].kind, Some(NotifyKind::ToolApproval));
+}
