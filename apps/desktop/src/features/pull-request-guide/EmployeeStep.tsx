@@ -79,6 +79,13 @@ const LINKS: Partial<Record<GuideBlocker, (e: GuideEmployee) => string>> = {
   app_off: () => "/external-agents",
 };
 
+/** What is given here, each with a button of its own that says what it gives. */
+const GIVE: Partial<Record<GuideBlocker, (company: string, employee: string, repo: string) => Promise<unknown>>> = {
+  app_not_allowed: (company, employee) => allowAgentApps(company, employee),
+  files_not_allowed: (_, employee) => extAgentsApi.allowFiles(employee),
+  repository_not_trusted: (company, _, repo) => extAgentsApi.setRepoTrusted(company, repo, true),
+};
+
 /** One employee who cannot do it yet: why, and what helps. */
 function Blocked({ employee, repo, first, onRefresh, onGo }: { employee: GuideEmployee; repo: GuideRepository; first: boolean; onRefresh: () => Promise<void>; onGo: () => void }) {
   const t = useT();
@@ -88,7 +95,7 @@ function Blocked({ employee, repo, first, onRefresh, onGo }: { employee: GuideEm
   if (!blocker || !company) return null;
   const words = { name, app: employee.app ?? "", repo: repo.name };
   const link = LINKS[blocker]?.(employee);
-  const give = () => (blocker === "app_not_allowed" ? allowAgentApps(company, employee.id) : extAgentsApi.setRepoTrusted(company, repo.id, true));
+  const give = GIVE[blocker];
   return (
     <li className="guide-form">
       <span>
@@ -103,7 +110,7 @@ function Blocked({ employee, repo, first, onRefresh, onGo }: { employee: GuideEm
         <>
           <p className="muted">{t(`prGuide.gives.${blocker}`, words)}</p>
           <div className="guide-actions">
-            <Button variant={first ? "primary" : "secondary"} busy={act.busy} onClick={() => act.run(give)}>
+            <Button variant={first ? "primary" : "secondary"} busy={act.busy} onClick={() => give && act.run(() => give(company, employee.id, repo.id))}>
               {t(`prGuide.unblock.${blocker}`, words)}
             </Button>
           </div>

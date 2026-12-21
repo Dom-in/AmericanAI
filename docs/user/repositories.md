@@ -90,8 +90,8 @@ An employee changes code in a repository when all of this is true:
 - They may change files and use Git. You choose this when you hire them, and
   see it again under **What AI may do**.
 - They have an AI. If they work through an agent app such as Claude Code, the
-  app is installed and signed in, you allow them to use it, and you have said
-  that you trust the repository.
+  app is installed and signed in, you allow them to use it and to change files
+  with it, and you have said that you trust the repository.
 
 If something is missing, the step **Choose who may work on it** names it for
 each employee.

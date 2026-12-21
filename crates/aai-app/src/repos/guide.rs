@@ -9,7 +9,7 @@ use super::{PullRequestView, RepoFinishChoice};
 use crate::AppCore;
 use aai_core::id::{CompanyId, EmployeeId, ProjectId, RunId, TaskId};
 use aai_core::{CoreError, CoreResult};
-use aai_extagent::{ConnectionStatus, PERM_EXTERNAL_AGENT};
+use aai_extagent::{ConnectionStatus, PERM_CHANGE_FILES, PERM_EXTERNAL_AGENT};
 use aai_git::pr::{ProposalState, TracePrState, TraceRecord};
 use aai_git::provider::ProviderKind;
 use aai_git::service::{AccountAccess, RightState, TokenRight};
@@ -113,6 +113,8 @@ pub enum GuideBlocker {
     NoCodeTools,
     /// The agent app they work through is not allowed for them.
     AppNotAllowed,
+    /// They may use the app, but not change files with it.
+    FilesNotAllowed,
     AppMissing,
     AppSignedOut,
     /// Switched off, or it cannot work without a person at its window.
@@ -695,8 +697,14 @@ impl AppCore {
         }
         let tools = self.org.effective_tools(e.id).await?;
         if through_app {
-            let allowed = tools.iter().any(|t| t == PERM_EXTERNAL_AGENT);
-            return Ok((!allowed).then_some(GuideBlocker::AppNotAllowed));
+            let has = |perm| tools.iter().any(|t| t == perm);
+            return Ok(if !has(PERM_EXTERNAL_AGENT) {
+                Some(GuideBlocker::AppNotAllowed)
+            } else if !has(PERM_CHANGE_FILES) {
+                Some(GuideBlocker::FilesNotAllowed)
+            } else {
+                None
+            });
         }
         let may = permissions_for(&tools);
         if !CODE_TOOLS.iter().all(|p| may.has(p)) {

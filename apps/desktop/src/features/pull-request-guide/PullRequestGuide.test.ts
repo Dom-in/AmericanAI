@@ -135,9 +135,13 @@ describe("the checklist", () => {
 
   it("says what a permission gives before its button", () => {
     const allow = blocked("app_not_allowed");
-    expect(allow.indexOf("They read and change files")).toBeGreaterThan(-1);
-    expect(allow.indexOf("They read and change files")).toBeLessThan(allow.indexOf("Allow agent apps for Ada"));
+    expect(allow.indexOf("agent apps set up on this computer")).toBeGreaterThan(-1);
+    expect(allow.indexOf("agent apps set up on this computer")).toBeLessThan(allow.indexOf("Allow agent apps for Ada"));
     expect(allow).toContain("it is allowed there too");
+    const files = blocked("files_not_allowed");
+    expect(files.indexOf("read and change files in the folders")).toBeGreaterThan(-1);
+    expect(files.indexOf("read and change files in the folders")).toBeLessThan(files.indexOf("Allow Ada to change files"));
+    expect(files).toContain("changes your company&#x27;s rules");
     const trust = blocked("repository_not_trusted");
     expect(trust.indexOf("Only trust code")).toBeGreaterThan(-1);
     expect(trust.indexOf("Only trust code")).toBeLessThan(trust.indexOf("I trust example/shop"));
