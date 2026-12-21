@@ -158,3 +158,20 @@ const MONTHS: &[&str] = &[
 pub(super) fn is_month(word: &str) -> bool {
     MONTHS.contains(&word)
 }
+
+/// Small words written before a date: "for March", "za marzec", "für März".
+const BEFORE_DATES: &[&str] = &[
+    "for", "in", "of", "on", "from", "by", "the", // en
+    "za", "z", "ze", "w", "we", "na", "od", "do", // pl
+    "för", "i", "från", "den", // sv
+    "für", "im", "vom", "von", "am", "zum", "bis", // de
+    "de", "del", "en", "para", // es
+    "du", "pour", "le", // fr
+    "за", "з", "із", "в", "у", "від", "до", "на", // uk
+    "em", "do", "no", // pt-BR
+];
+
+/// Whether a lower-case word at the end of a title only led to its date.
+pub(super) fn leads_to_date(word: &str) -> bool {
+    BEFORE_DATES.contains(&word)
+}
