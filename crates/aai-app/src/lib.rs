@@ -540,6 +540,7 @@ impl AppCore {
         // Kept on AppCore for repository sync, CI watching and connecting
         // repositories (GitService is Clone and shares its state).
         let git = git_service.clone();
+        git.set_work_branches(Arc::new(aai_reposync::SettingsReader::new(&db)));
         let guard_extras = aai_tools::GuardExtras::default();
         guard_extras.set(guard_settings::stored_patterns(&db).await);
         let mut toolkit = ToolkitServices::new(db.clone());
@@ -644,6 +645,20 @@ impl AppCore {
             &project_setup,
             Arc::new(grant_check::PolicyGrants::new(grant_policy.clone())),
         ));
+        // Where the owner lets pull requests be opened by themselves, the
+        // engine's employees need not ask for exactly that either.
+        let grant_check: Arc<dyn aai_tools::GrantCheck> =
+            Arc::new(repos::publish_grants::PublishGrants {
+                inner: grant_check,
+                permission: repos::finish::FinishPermission::new(db.clone(), grant_policy.clone()),
+                git: git.clone(),
+                runs: aai_runtime::RunStore::new(&db),
+                worktrees: aai_git::WorktreeManager::new(
+                    db.pool().clone(),
+                    git.cli().clone(),
+                    &workspaces,
+                ),
+            });
         // What the owner put under "ask me first" in a job is held before any
         // grant is asked; it can only add a question (see `outcomes`).
         let grant_check: Arc<dyn aai_tools::GrantCheck> = Arc::new(outcomes::JobGrants {

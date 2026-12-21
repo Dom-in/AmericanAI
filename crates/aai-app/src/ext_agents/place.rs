@@ -10,14 +10,15 @@ use aai_core::{CoreError, CoreResult};
 use aai_extagent::{OwnFolder, Worktree};
 use aai_git::pr::TemplateVars;
 use aai_git::worktree::{NewWorktree, WorktreeStatus};
-use aai_git::{ConnectedRepo, ManagedWorktree, RepositoryId};
+use aai_git::{ConnectedRepo, ManagedWorktree, RepositoryId, WorktreeManager};
+use aai_reposync::BranchVars;
 use aai_runtime::{AgentStatus, Run, StopCause};
 use aai_security::{Action, Actor, Resource};
 use aai_tasks::{Task, TaskFilter, TaskStatus};
 use aai_workforce::{CompanyGit, ExternalOutcome};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// What the owner chose for a task.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -70,15 +71,15 @@ enum Decision {
 /// Where a run works, ready for the launch.
 pub(super) struct WorkPlace {
     pub worktree: ManagedWorktree,
-    repository: Option<RepositoryId>,
+    /// `None`: the task has no repository, so nothing is ever pushed or
+    /// proposed as a pull request.
+    pub repository: Option<Box<ConnectedRepo>>,
     pub own: Option<OwnFolder>,
     root: PathBuf,
 }
 
 impl WorkPlace {
-    /// `false`: the task has no repository, so nothing is ever pushed or
-    /// proposed as a pull request.
-    pub(super) fn publishes(&self) -> bool {
+    fn publishes(&self) -> bool {
         self.repository.is_some()
     }
 
@@ -89,7 +90,8 @@ impl WorkPlace {
     /// What the launch gate knows the place by.
     pub(super) fn repository_ref(&self) -> String {
         self.repository
-            .map_or_else(|| "own-folder".into(), |id| id.to_string())
+            .as_ref()
+            .map_or_else(|| "own-folder".into(), |r| r.id.to_string())
     }
 
     /// What the agent is told about the place.
@@ -103,13 +105,18 @@ impl WorkPlace {
         }
     }
 
-    /// The line about the changes under the agent's report.
-    pub(super) fn changes_note(&self, files: usize) -> String {
+    /// The line about the changes under the agent's report. `published`:
+    /// what became of them as a pull request.
+    pub(super) fn changes_note(&self, files: usize, published: Option<&str>) -> String {
         if self.publishes() {
             format!(
-                "Worktree {} (branch {}): {files} changed file(s), uncommitted.",
+                "Worktree {} (branch {}): {files} changed file(s){}",
                 self.worktree.path.display(),
-                self.worktree.branch
+                self.worktree.branch,
+                match published {
+                    Some(said) => format!(". {said}"),
+                    None => ", uncommitted.".to_string(),
+                }
             )
         } else {
             format!("{files} changed file(s) in the task's folder.")
@@ -217,12 +224,17 @@ impl AppCore {
                     root,
                 }))
             }
-            Decision::Repository(repo) => Ok(Ok(WorkPlace {
-                worktree: worktree_for(&company_git, task, run, &repo).await?,
-                repository: Some(repo.id),
-                own: None,
-                root,
-            })),
+            Decision::Repository(repo) => Ok(
+                match worktree_for(self, &company_git, task, run, &repo).await? {
+                    Ok(worktree) => Ok(WorkPlace {
+                        worktree,
+                        repository: Some(repo),
+                        own: None,
+                        root,
+                    }),
+                    Err(reason) => Err(ExternalOutcome::Denied { reason }),
+                },
+            ),
             Decision::Ask(cause) => no_place(
                 match cause {
                     StopCause::RepositoryCompany => {
@@ -371,40 +383,104 @@ impl AppCore {
     }
 }
 
-/// The task's own worktree, or a new one from the repository's default branch.
+/// The task's own worktree, or a new one from the branch the owner chose to
+/// work on, as the host has it now. `Err` says why there can be none.
 async fn worktree_for(
+    core: &AppCore,
     company_git: &CompanyGit,
     task: &Task,
     run: &Run,
     repo: &ConnectedRepo,
-) -> CoreResult<ManagedWorktree> {
+) -> CoreResult<Result<ManagedWorktree, String>> {
     let root = repo
         .local_path
-        .clone()
+        .as_deref()
         .ok_or_else(|| CoreError::Internal(format!("{} has no local clone", repo.full_name())))?;
     let manager = company_git.worktrees(task.company)?;
     if let Some(w) = manager
-        .list(&root)
+        .list(root)
         .await?
         .into_iter()
         .find(|w| w.task_id == Some(task.id) && w.status == WorktreeStatus::Active)
     {
-        return Ok(w);
+        return Ok(Ok(w));
     }
-    Ok(manager
+    let settings = core
+        .repos
+        .sync
+        .settings(repo.id)
+        .await
+        .map_err(crate::repos::sync_err)?;
+    let branch = match (settings.selected_for_agents, settings.allow_new_branches) {
+        (true, false) => {
+            return Ok(Err(format!(
+                "employees may not make new branches in {}; allow it in the repository's settings",
+                repo.full_name()
+            )));
+        }
+        (true, true) => Some(
+            core.repos
+                .sync
+                .new_branch_name(
+                    repo.id,
+                    &BranchVars {
+                        employee: run.state.identity.name.clone(),
+                        task_id: task.id,
+                        task_title: aai_security::redact(&task.title),
+                    },
+                )
+                .await
+                .map_err(crate::repos::sync_err)?,
+        ),
+        (false, _) => None,
+    };
+    let base = settings.effective_work_branch(repo);
+    start_from_host(core, &manager, repo, root, &base).await?;
+    Ok(Ok(manager
         .create(NewWorktree {
-            repo_root: root,
+            repo_root: root.to_path_buf(),
             repository_id: Some(repo.id),
-            base_ref: repo.default_branch.clone(),
+            base_ref: base,
             vars: TemplateVars {
                 task_id: Some(task.id),
-                title: task.title.clone(),
+                title: aai_security::redact(&task.title),
                 employee: run.state.identity.name.clone(),
                 employee_id: Some(run.employee_id),
                 issue_number: None,
                 summary: String::new(),
             },
-            branch: None,
+            branch,
         })
-        .await?)
+        .await?))
+}
+
+/// Read where the work branch is from its host (the original repository for
+/// a fork), so new work starts from today's code. When the host does not
+/// answer, the start point read before is used if there is one.
+async fn start_from_host(
+    core: &AppCore,
+    manager: &WorktreeManager,
+    repo: &ConnectedRepo,
+    root: &Path,
+    branch: &str,
+) -> CoreResult<()> {
+    let read = async {
+        let target = core.publish_target(repo).await?;
+        let Some((url, auth)) = core.git.base_address(repo, &target).await? else {
+            return Ok(());
+        };
+        manager
+            .refresh_start_point(root, repo.id, branch, Some((&url, auth.as_ref())))
+            .await?;
+        Ok::<_, CoreError>(())
+    }
+    .await;
+    match read {
+        Ok(()) => Ok(()),
+        Err(e) if manager.start_point(repo.id, branch).await?.is_some() => {
+            tracing::warn!(error = %e, repository = %repo.id, branch, "the work branch could not be read from its host; starting from the commit read before");
+            Ok(())
+        }
+        Err(e) => Err(e),
+    }
 }

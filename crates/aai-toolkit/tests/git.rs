@@ -483,6 +483,61 @@ async fn there_is_no_merge_tool() {
     assert_ne!(r.status, ToolStatus::Success);
 }
 
+/// Git follows a Windows junction and would commit the files behind it.
+#[cfg(windows)]
+#[tokio::test]
+async fn a_commit_leaves_out_files_behind_a_junction_and_says_so() {
+    let g = git_fx().await;
+    g.start().await;
+    let wt = g.alice_worktree().await;
+    let outside = tempfile::tempdir().unwrap();
+    std::fs::write(outside.path().join("private.txt"), "private").unwrap();
+    std::fs::write(wt.join("importer.rs"), "pub fn import() {}\n").unwrap();
+    let link = wt.join("linked");
+    let out = std::process::Command::new("cmd")
+        .args(["/C", "mklink", "/J"])
+        .arg(link.to_string_lossy().trim_start_matches(r"\\?\"))
+        .arg(outside.path())
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{out:?}");
+
+    let commit = async |args: serde_json::Value| {
+        let ctx = g.fx.alice(ALL_GIT);
+        g.fx.call(&ctx, "git.commit", args).await
+    };
+    let left_out = |r: &ToolResult| {
+        let said = r.render_for_model();
+        assert!(said.contains("outside your worktree: "), "{said}");
+    };
+    // By name, in any spelling: nothing is left to commit.
+    for path in [
+        "linked/private.txt",
+        "LINKED/private.txt",
+        "linked",
+        "linked/",
+    ] {
+        let r = commit(json!({"message": "Add it", "paths": [path]})).await;
+        assert_ne!(r.status, ToolStatus::Success, "{path}: {r:?}");
+        left_out(&r);
+    }
+    // Beside a real file, inside a wider path, or staged before.
+    let git = g.cli.open(&wt).await.unwrap();
+    git.add(&["linked"]).await.unwrap();
+    let r = commit(json!({"message": "Add importer", "paths": [".", "linked/private.txt"]})).await;
+    ok(&r);
+    left_out(&r);
+    git.add(&["linked"]).await.unwrap();
+    left_out(&commit(json!({"message": "What is staged"})).await);
+    std::fs::write(wt.join("second.rs"), "\n").unwrap();
+    let r = commit(json!({"message": "Add second", "all": true})).await;
+    ok(&r);
+    left_out(&r);
+    let tree = g.cli.open(&wt).await.unwrap().ls_tree("HEAD").await;
+    let names: Vec<_> = tree.unwrap().into_iter().map(|e| e.path).collect();
+    assert_eq!(names, ["README.md", "importer.rs", "second.rs"]);
+}
+
 // ---- secrets in what leaves ----------------------------------------------------------
 
 /// Assembled at run time: no secret scanner should flag this file.

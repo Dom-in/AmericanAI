@@ -381,3 +381,55 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+/* ---- Finished work and pull requests -------------------------------------------- */
+
+.rp-choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+.rp-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2);
+  padding: var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  cursor: pointer;
+}
+.rp-choice.is-picked {
+  border-color: var(--accent);
+  background: var(--bg-selected);
+}
+.rp-choice input {
+  margin: 2px 0 0;
+  accent-color: var(--accent);
+}
+.rp-notice,
+.rp-pr-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s3);
+  flex-wrap: wrap;
+}
+.rp-notice {
+  align-items: center;
+  margin-top: var(--s3);
+}
+.rp-notice-actions {
+  display: flex;
+  gap: var(--s2);
+  flex-wrap: wrap;
+}
+.rp-pr {
+  gap: var(--s2);
+}
+.rp-pr + .rp-pr {
+  padding-top: var(--s4);
+  border-top: 1px solid var(--border);
+}
+.rp-pr-text {
+  white-space: pre-wrap;
+}

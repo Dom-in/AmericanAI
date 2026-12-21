@@ -42,6 +42,8 @@ typed_id!(
     TraceId,
     WatchId,
     ClaimId,
+    /// The pull request prepared for one task branch.
+    ProposalId,
 );
 
 /// Parse an id column, reporting corruption instead of defaulting.
