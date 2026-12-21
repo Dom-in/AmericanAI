@@ -186,6 +186,13 @@ impl Engine {
                     run.state.pending_handover = false;
                     run.state.input_tokens += u64::from(resp.usage.input_tokens.unwrap_or(0));
                     run.state.output_tokens += u64::from(resp.usage.output_tokens.unwrap_or(0));
+                    if resp.stop_reason == StopReason::MaxTokens {
+                        // Shown in the run's details: this answer is not whole.
+                        run.state.cut_offs.push(crate::state::CutOff {
+                            step: run.state.steps,
+                            output_tokens: resp.usage.output_tokens,
+                        });
+                    }
                     if resp.stop_reason == StopReason::MaxTokens
                         && resp.tool_calls().next().is_some()
                     {

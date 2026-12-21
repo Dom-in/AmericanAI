@@ -27,6 +27,7 @@
 
 pub mod clock;
 pub mod context;
+pub mod cost_ceiling;
 pub mod error;
 pub mod fallback;
 pub mod policy;

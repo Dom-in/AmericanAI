@@ -142,6 +142,36 @@ pub fn counted_output(kind: ProviderKind, req: &ChatRequest, default: u32) -> u3
         .unwrap_or(default)
 }
 
+/// The output limit set on a request when a spending cap or a routing cost
+/// ceiling applies and nothing else set one, so the estimate is a true
+/// ceiling: what the level allows, else this.
+pub const CAPPED_DEFAULT_MAX_TOKENS: u32 = 8192;
+
+/// The output limit to send under a spending cap or a routing cost ceiling:
+/// `None` when the request already sets its own (it is left as it is);
+/// otherwise what the level allows, else [`CAPPED_DEFAULT_MAX_TOKENS`],
+/// lowered to the model's own output limit when that is known and smaller.
+/// Lowering only, so the number counted for it stays a ceiling.
+pub fn capped_output_limit(req: &ChatRequest, model_max: Option<u32>) -> Option<u32> {
+    if req.max_tokens.is_some() {
+        return None;
+    }
+    let limit = output_limit(req.effort).unwrap_or(CAPPED_DEFAULT_MAX_TOKENS);
+    Some(match model_max {
+        Some(max) if max > 0 => limit.min(max),
+        _ => limit,
+    })
+}
+
+/// `req` with [`capped_output_limit`] set as its `max_tokens`. Every adapter
+/// sends `max_tokens` as its provider's output limit.
+pub fn with_capped_output(req: &ChatRequest, model_max: Option<u32>) -> Option<ChatRequest> {
+    capped_output_limit(req, model_max).map(|limit| ChatRequest {
+        max_tokens: Some(limit),
+        ..req.clone()
+    })
+}
+
 /// Levels from a provider's list of names. Unknown names are left out.
 fn reported(levels: &Value, default: &Value) -> Option<EffortSupport> {
     let levels = levels.as_array()?;
@@ -360,6 +390,59 @@ mod tests {
             counted_output(ProviderKind::OpenAi, &req(None, None), 1024),
             1024
         );
+    }
+
+    /// Under a cap or a cost ceiling every adapter sends the set limit, and
+    /// that is the number counted.
+    #[test]
+    fn a_capped_request_sends_and_counts_one_limit_in_every_adapter() {
+        use crate::providers::OpenAiCompatProvider;
+        use crate::providers::bedrock::convert;
+        let req = |effort, max_tokens| ChatRequest {
+            model: "some-model".into(),
+            messages: vec![crate::types::Message::user("q")],
+            effort,
+            max_tokens,
+            ..Default::default()
+        };
+        let openai = |kind| {
+            OpenAiCompatProvider::new(reqwest::Client::new(), "http://x/v1", None).kind(kind)
+        };
+        let cases = [
+            (None, None, 8192),
+            (Some(Low), None, 8192),
+            (Some(High), None, 32_000),
+            (Some(Max), None, 64_000),
+            (Some(Max), Some(16_000), 16_000),
+            (None, Some(4096), 4096),
+        ];
+        for (effort, model_max, want) in cases {
+            let capped = with_capped_output(&req(effort, None), model_max).unwrap();
+            assert_eq!(capped.max_tokens, Some(want), "{effort:?} {model_max:?}");
+            let body = crate::providers::AnthropicProvider::encode(&capped, false);
+            assert_eq!(body["max_tokens"], json!(want));
+            for kind in [
+                ProviderKind::OpenAi,
+                ProviderKind::Ollama,
+                ProviderKind::DeepSeek,
+            ] {
+                let body = openai(kind).encode(&capped, false);
+                assert_eq!(body.get("max_tokens"), Some(&json!(want)), "{kind:?}");
+            }
+            let body = convert::encode(&capped).unwrap();
+            assert_eq!(body["inferenceConfig"]["maxTokens"], json!(want));
+            for kind in [
+                ProviderKind::Anthropic,
+                ProviderKind::OpenAi,
+                ProviderKind::Ollama,
+                ProviderKind::DeepSeek,
+                ProviderKind::Bedrock,
+            ] {
+                assert_eq!(counted_output(kind, &capped, 1024), want, "{kind:?}");
+            }
+        }
+        // A request's own limit is left as it is.
+        assert!(with_capped_output(&req(Some(Max), Some(700)), None).is_none());
     }
 
     #[test]

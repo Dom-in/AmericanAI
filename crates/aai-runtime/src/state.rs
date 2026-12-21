@@ -84,6 +84,18 @@ pub struct RunState {
     /// now"): how far. The stored transcript keeps them all.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub compaction: Option<CompactionMark>,
+    /// Steps whose answer stopped at its output limit, oldest first.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cut_offs: Vec<CutOff>,
+}
+
+/// A step whose answer was cut off because it reached the most output the
+/// request allowed (the provider said so with its stop reason).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CutOff {
+    pub step: u32,
+    /// The output tokens the provider reported for that answer, if it did.
+    pub output_tokens: Option<u32>,
 }
 
 /// Transcript messages before `messages` are sent to the model as a summary.

@@ -61,10 +61,16 @@ impl Router {
                 continue;
             }
             let model = candidate.model_ref();
-            let original = ChatRequest {
+            let mut original = ChatRequest {
                 model: candidate.model_id.clone(),
                 ..request.chat.clone()
             };
+            // Under a cost ceiling the limit counted for this model is sent.
+            if let Some(limit) =
+                crate::cost_ceiling::capped_limit(request, candidate.max_output_tokens)
+            {
+                original.max_tokens = Some(limit);
+            }
             let fail_over = |reason: &str, message: String| PendingFallback {
                 from: model.clone(),
                 from_account_name: candidate.account_name.clone(),

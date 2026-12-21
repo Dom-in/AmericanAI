@@ -1482,6 +1482,14 @@ export interface RunDetail {
   project_notes: RunProjectNotes | null;
   /** Tokens, time and cost per step, as recorded (aai-app/src/run_trace.rs). */
   trace: RunTrace;
+  /** Steps whose answer stopped at its output limit (aai-runtime RunState.cut_offs). */
+  cut_offs: CutOff[];
+}
+
+/** A step whose answer was cut off at its output limit. `output_tokens`: as the provider reported, `null` if it did not. */
+export interface CutOff {
+  step: number;
+  output_tokens: number | null;
 }
 
 /** One model request a run step made, as the gateway recorded it. `null`: the provider did not report it. */

@@ -203,6 +203,8 @@ pub struct RunDetail {
     pub project_notes: Option<aai_workforce::RunProjectNotes>,
     /// Tokens, time and cost per step, as recorded.
     pub trace: crate::run_trace::RunTrace,
+    /// Steps whose answer stopped at its output limit.
+    pub cut_offs: Vec<aai_runtime::CutOff>,
 }
 
 const WORKING: &[AgentStatus] = &[
@@ -801,6 +803,7 @@ impl AppCore {
             objective: run.objective.clone(),
             notes: run.state.notes.clone(),
             result: run.state.result.clone(),
+            cut_offs: run.state.cut_offs.clone(),
             transcript: store.messages(id).await?,
             executions: store.executions(id).await?,
             handovers: store.handovers(id).await?,
