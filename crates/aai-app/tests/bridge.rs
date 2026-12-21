@@ -447,8 +447,12 @@ async fn a_removed_computer_is_cut_off_at_once_and_stays_out() {
     })
     .await;
     // Removing works on the other side too, and a new code links them again.
-    let id = other.other().await.id;
-    other.core.bridge_remove(&other.owner, id).await.unwrap();
+    // Here from the finding of the security check.
+    let fix = aai_checkup::FixAction::RevokeBridgePeer {
+        device_id: other.other().await.id.to_string(),
+    };
+    let fixed = other.core.checkup_apply_fix(&other.owner, &fix).await;
+    fixed.unwrap();
     assert!(other.status().await.main.is_none());
     linked(&main, &other).await;
     assert!(!main.other().await.models_allowed, "nothing is remembered");

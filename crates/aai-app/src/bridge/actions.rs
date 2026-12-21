@@ -143,17 +143,26 @@ impl AppCore {
         .await?;
         let _change = self.bridge.change.lock().await;
         let mut s = self.bridge_settings().await?;
+        s.on = true;
+        s.address = Some(ip);
         // The other computers remember the port, so it is kept.
-        if s.port.is_none() {
+        if s.port.is_some() {
+            self.save_bridge_settings(&s).await?;
+            return self.bridge_apply().await;
+        }
+        for _ in 0..PORTS_TRIED {
             let port = free_port(ip)
                 .await
                 .ok_or_else(|| CoreError::Conflict(format!("no free port was found on {ip}")))?;
             s.port = Some(port);
+            self.save_bridge_settings(&s).await?;
+            self.bridge_apply().await?;
+            // Another program can take it between the look and the use.
+            if self.bridge.parts().problem != Some(BridgeProblem::PortInUse) {
+                break;
+            }
         }
-        s.on = true;
-        s.address = Some(ip);
-        self.save_bridge_settings(&s).await?;
-        self.bridge_apply().await
+        Ok(())
     }
 
     /// The main switch. Off closes the port and every connection at once and
