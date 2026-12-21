@@ -347,7 +347,7 @@ impl AppCore {
         employee: EmployeeId,
         page: Page,
     ) -> CoreResult<ChatPage> {
-        self.chat_employee(actor, employee).await?;
+        let company = self.chat_employee(actor, employee).await?.company_id;
         let me = speaker(actor)?;
         let mut out = ChatPage {
             employee_id: employee,
@@ -377,6 +377,7 @@ impl AppCore {
         out.unread = self.comms.unread_count(channel.id, me).await?;
         let ids: Vec<MessageId> = out.messages.iter().map(|m| m.id).collect();
         (out.deliveries, out.replies) = self.chat_outcomes(employee, me, &ids).await?;
+        self.chat_sources(actor, company, &mut out.replies).await?;
         out.queue = self.chat_queue(employee, me).await?;
         Ok(out)
     }

@@ -16,6 +16,7 @@ use aai_extagent::{ApprovalState, ExternalRunReport, RunOutcome, Worktree};
 use aai_git::pr::TemplateVars;
 use aai_git::worktree::{NewWorktree, WorktreeStatus};
 use aai_git::{GitCli, ManagedWorktree};
+use aai_memory::knowledge::Work;
 use aai_runtime::Run;
 use aai_tasks::Task;
 use aai_workforce::{CompanyGit, ExternalOutcome, ExternalWork};
@@ -178,7 +179,12 @@ impl ExternalWork for ExtWork {
         // about the task goes along.
         let about = format!("{} {}", task.title, task.description);
         let known = core
-            .knowledge_for_cli(task.company, run.employee_id, &about)
+            .knowledge_for_cli(
+                task.company,
+                run.employee_id,
+                Some(&Work::Run(run.id)),
+                &about,
+            )
             .await;
         let permissions = core
             .ext_run_permissions(run, task.company, agent, &wt.path)

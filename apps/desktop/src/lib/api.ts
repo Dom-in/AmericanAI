@@ -5,6 +5,7 @@
  * Rust field names; enums are serde `snake_case`). The Rust source of each type
  * is named beside it. Nothing else in the app calls `invoke` directly.
  */
+import type { AnswerSources } from "./api-knowledge";
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import type { ActivityNames } from "./activity";
 
@@ -1491,6 +1492,8 @@ export interface RunDetail {
   trace: RunTrace;
   /** Steps whose answer stopped at its output limit (aai-runtime RunState.cut_offs). */
   cut_offs: CutOff[];
+  /** Knowledge Base documents the app gave the employee for this work. */
+  sources: AnswerSources;
 }
 
 /** A step whose answer was cut off at its output limit. `output_tokens`: as the provider reported, `null` if it did not. */

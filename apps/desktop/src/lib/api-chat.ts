@@ -11,6 +11,7 @@
  * Keep it fresh with the bus events `message_posted`, `message_updated` and
  * `messages_read` (query keys under `queryKeys.teamChat`).
  */
+import type { AnswerSources } from "./api-knowledge";
 import {
   call,
   type CompanyId,
@@ -259,6 +260,8 @@ export interface ChatReply {
   tools: { tool: string; calls: number; not_succeeded: number }[];
   /** `cli` only, as the program reported it; show it apart from billed spend. */
   usage: ChatReplyUsage | null;
+  /** Knowledge Base documents the app gave the employee for this answer; what the answer names is only its words. */
+  sources: AnswerSources;
   started_at: IsoDateTime;
   ended_at: IsoDateTime | null;
 }
