@@ -486,6 +486,8 @@ voice_message_finish
 voice_message_attach
 voice_messages
 voice_message_play
+voice_hands_free_start
+voice_hands_free_next
 voice_message_remove
 helper_apps_list
 helper_apps_check

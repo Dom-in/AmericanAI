@@ -18,6 +18,9 @@ const ANSWER_WITHIN: Duration = Duration::from_secs(300);
 /// Something that turns 16 kHz sound into text. `None`: nobody spoke.
 pub trait Ears: Send {
     fn transcribe(&mut self, sound: Vec<f32>) -> BoxFuture<'_, Result<Option<String>, String>>;
+    /// The next sound of a microphone that stays open: for every 512 samples,
+    /// how likely they hold speech.
+    fn watch(&mut self, sound: Vec<f32>) -> BoxFuture<'_, Result<Vec<f32>, String>>;
 }
 
 /// Starts [`Ears`]. Tests have their own.
@@ -118,6 +121,16 @@ impl Ears for Worker {
                 .0
             {
                 Answer::Text { text } => Ok(text),
+                other => Err(unexpected(other)),
+            }
+        })
+    }
+
+    fn watch(&mut self, sound: Vec<f32>) -> BoxFuture<'_, Result<Vec<f32>, String>> {
+        Box::pin(async move {
+            let steps = sound.len().div_ceil(crate::turns::STEP);
+            match self.ask(&Request::Watch, &frames::bytes(&sound)).await?.0 {
+                Answer::Speech { likely } if likely.len() == steps => Ok(likely),
                 other => Err(unexpected(other)),
             }
         })

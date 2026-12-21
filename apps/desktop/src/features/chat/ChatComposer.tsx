@@ -5,6 +5,8 @@ import { getSendKey, isSendKeyEvent } from "@/app/appearance";
 import { Spinner, cx } from "@/components/ui";
 import { RecordingDraft } from "@/features/voice/VoicePlayer";
 import { recordings, useRecording } from "@/features/voice/recordings";
+import { ConversationBar } from "@/features/voice/ConversationBar";
+import { useConversing } from "@/features/voice/conversing";
 import { RecordButton, TalkButton, TalkLine } from "@/features/voice/TalkButton";
 import { joinWords } from "@/features/voice/talk";
 import { useTalk } from "@/features/voice/useTalk";
@@ -55,6 +57,7 @@ export function ChatComposer({ conversationId = "", boxRef: ref, name, placehold
 
   const checkFirst = useVoiceSettings().data?.check_before_sending ?? false;
   const recording = useRecording(conversationId);
+  const byVoice = useConversing(conversationId);
   const speech = useTalk({
     // Words added to a message that was already begun are never sent by themselves.
     onWords: (words, { send: wanted, recording: made }) => {
@@ -95,12 +98,17 @@ export function ChatComposer({ conversationId = "", boxRef: ref, name, placehold
           {note}
         </p>
       )}
+      {byVoice && <ConversationBar conversationId={conversationId} handle={speech} />}
       <TalkLine {...speech} />
       {recording && <RecordingDraft recording={recording} onRemove={() => recordings.discard(conversationId)} />}
       <div className="chat-box">
         <textarea ref={ref} rows={1} value={draft} placeholder={placeholder} aria-label={placeholder} onChange={(e) => onDraft(e.target.value)} onKeyDown={onKeyDown} />
-        {conversationId && <RecordButton {...speech} disabled={recording !== null} />}
-        <TalkButton {...speech} />
+        {!byVoice && (
+          <>
+            {conversationId && <RecordButton {...speech} disabled={recording !== null} />}
+            <TalkButton {...speech} />
+          </>
+        )}
         {stops ? (
           <button type="button" className="chat-go is-stop" onClick={onStop} disabled={stopping} aria-label={t("chat.stopPerson", { name })} title={t("chat.stopPerson", { name })}>
             {stopping ? <Spinner label="" /> : <Square size={13} fill="currentColor" aria-hidden />}

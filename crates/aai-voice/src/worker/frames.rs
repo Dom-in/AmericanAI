@@ -13,6 +13,8 @@ const MAX_DATA: usize = 64 << 20;
 pub enum Request {
     /// Data: 16 kHz mono samples.
     Transcribe,
+    /// Data: the next 16 kHz mono samples of a microphone that stays open.
+    Watch,
     /// No data. `text` is ready to be read out: no signs, no long numbers.
     Say {
         text: String,
@@ -33,6 +35,10 @@ pub enum Answer {
     /// Data: mono samples at this rate.
     Sound {
         rate: u32,
+    },
+    /// For every 32 ms, how likely it holds speech.
+    Speech {
+        likely: Vec<f32>,
     },
     Failed {
         message: String,

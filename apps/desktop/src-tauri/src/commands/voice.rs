@@ -213,6 +213,29 @@ pub async fn voice_message_play(
     Ok(played.into())
 }
 
+/// Hands-free: the microphone stays open until `voice_listen_cancel`.
+#[tauri::command]
+pub async fn voice_hands_free_start(
+    state: State<'_, AppState>,
+) -> ApiResult<VoiceAnswer<ListenId>> {
+    let actor = state.owner.current().await?.actor();
+    let id = state.core.voice_hands_free(&actor).await?;
+    open_only_for_the_owner(&state).await?;
+    Ok(id.into())
+}
+
+/// Waits for the owner's next words. `not_listening`: it has ended.
+#[tauri::command]
+pub async fn voice_hands_free_next(
+    state: State<'_, AppState>,
+    id: ListenId,
+) -> ApiResult<VoiceAnswer<String>> {
+    let said = state.signed_in().await?.voice.next_turn(id).await;
+    // The app may have been locked meanwhile.
+    state.signed_in().await?;
+    Ok(said.into())
+}
+
 /// Windows Settings, at the microphone switches.
 #[tauri::command]
 pub async fn voice_open_microphone_settings(state: State<'_, AppState>) -> ApiResult<()> {

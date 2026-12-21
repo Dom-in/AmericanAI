@@ -20,7 +20,7 @@ pub use aai_voice::packs::PackId;
 pub use aai_voice::service::{EndReason, PackStatus};
 pub use aai_voice::worker::run_if_asked;
 pub use aai_voice::{
-    Heard, ListenId, Listened, SpeakId, SpeakState, SpeakWith, VoiceEvent, VoiceProblem,
+    Heard, ListenId, Listened, SpeakId, SpeakState, SpeakWith, TurnState, VoiceEvent, VoiceProblem,
     VoiceService, VoiceStatus,
 };
 
@@ -41,6 +41,9 @@ pub struct VoiceSettings {
     pub voice: Option<String>,
     /// In percent; 100 is the voice's own speed.
     pub speed: u16,
+    /// Headphones are worn: hands-free listens while the voice speaks, so
+    /// that speaking interrupts it.
+    pub headphones: bool,
 }
 
 impl Default for VoiceSettings {
@@ -50,6 +53,7 @@ impl Default for VoiceSettings {
             speak_answers: false,
             voice: None,
             speed: 100,
+            headphones: false,
         }
     }
 }
@@ -95,6 +99,7 @@ impl AppCore {
         }
         self.db.settings().set(KEY, &settings).await?;
         self.voice.set_speed(f32::from(settings.speed) / 100.0);
+        self.voice.set_headphones(settings.headphones);
         self.bus.publish(Event::new(
             EventKind::SettingsChanged,
             "Voice settings updated",
@@ -205,6 +210,27 @@ impl AppCore {
             likely: likely.chars().take(16).collect(),
         });
         // The stop may have come in between.
+        if self.is_stopped() {
+            self.voice.stop_all();
+            return Ok(Err(VoiceProblem::Stopped));
+        }
+        Ok(id)
+    }
+
+    /// Keep the microphone open and talk back and forth. Only for a press by
+    /// the person at this computer. Each turn is fetched with `voice.next_turn`.
+    pub async fn voice_hands_free(
+        &self,
+        actor: &Actor,
+    ) -> CoreResult<Result<ListenId, VoiceProblem>> {
+        person(actor)?;
+        if self.is_stopped() {
+            return Ok(Err(VoiceProblem::Stopped));
+        }
+        let settings = self.voice_settings().await?;
+        self.voice.set_headphones(settings.headphones);
+        let id = self.voice.hands_free().await;
+        // The stop may have come while the microphone was opening.
         if self.is_stopped() {
             self.voice.stop_all();
             return Ok(Err(VoiceProblem::Stopped));

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-voice-hands-free-start"
+description = "Enables the voice_hands_free_start command without any pre-configured scope."
+commands.allow = ["voice_hands_free_start"]
+
+[[permission]]
+identifier = "deny-voice-hands-free-start"
+description = "Denies the voice_hands_free_start command without any pre-configured scope."
+commands.deny = ["voice_hands_free_start"]

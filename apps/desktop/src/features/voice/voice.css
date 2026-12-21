@@ -225,3 +225,59 @@
   margin: 0;
   font-size: var(--t-12);
 }
+
+/* A conversation held by voice: floats over the message box. */
+.talk-bar {
+  display: grid;
+  gap: var(--s1h);
+  margin-bottom: var(--s2);
+  padding: var(--s2) var(--s2) var(--s2) var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-bubble);
+  background: var(--bg-raised);
+  box-shadow: var(--shadow-1);
+  font-size: var(--t-13);
+}
+.chat-composer > .talk-bar {
+  margin-bottom: 0;
+}
+.talk-bar-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s3);
+}
+.talk-bar p {
+  margin: 0;
+}
+.talk-bar-status {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: var(--s2);
+  min-width: 120px;
+}
+.talk-bar-note {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  padding-inline: var(--s1);
+  color: var(--text-muted);
+  font-size: var(--t-12);
+}
+.talk-bar-note.is-problem {
+  color: var(--warn);
+}
+.talk-bar-level {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin: 11px;
+  border-radius: var(--r-full);
+  background: var(--danger);
+  transition: transform var(--d-fast) var(--ease-out);
+}
+.thread-head > .voice-converse {
+  margin-left: auto;
+}

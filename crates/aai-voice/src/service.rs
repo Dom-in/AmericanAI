@@ -10,15 +10,20 @@ use crate::speaker::{SpeakId, SpeakState, SpeakWith, Speaker};
 use crate::store::{DownloadProblem, Packs, VoiceFiles};
 use crate::worker::{Ears, OpenEars, WorkerEars};
 use crate::{VoiceProblem, failed, lock};
+use futures::future::BoxFuture;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::sync::{broadcast, oneshot};
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
+
+mod hands_free;
+use hands_free::HandsFree;
+pub use hands_free::{LONGEST_QUIET, TurnState};
 
 /// The microphone closes by itself after this long, whatever the screen does.
 pub const LONGEST_RECORDING: Duration = Duration::from_secs(5 * 60);
@@ -68,6 +73,10 @@ pub enum EndReason {
     MicrophoneLost,
     /// Stop everything, or the app was locked.
     Stopped,
+    /// Hands-free, and nobody spoke for a long time.
+    Quiet,
+    /// The speech program did not work.
+    Failed,
 }
 
 /// Told to the screens. Never contains what was said.
@@ -78,6 +87,8 @@ pub enum VoiceEvent {
     Level { id: ListenId, level: f32 },
     /// The microphone closed without being asked to by the screen.
     Ended { id: ListenId, reason: EndReason },
+    /// Hands-free: whose turn it is.
+    Turn { id: ListenId, state: TurnState },
     /// A download moved on, ended or was deleted.
     Pack { status: PackStatus },
     /// Reading out began, was heard for the first time or ended.
@@ -162,12 +173,14 @@ struct Inner {
     uses: AtomicU64,
     next: AtomicU64,
     listening: Mutex<Option<Listening>>,
+    hands_free: Mutex<Option<HandsFree>>,
     /// Ended, but the owner can still take back what they said.
     writing: Mutex<Vec<(ListenId, CancellationToken)>>,
     opening: tokio::sync::Mutex<()>,
     job: Mutex<Option<Job>>,
     problems: Mutex<HashMap<PackId, PackProblem>>,
     speaker: Speaker,
+    headphones: AtomicBool,
     /// Cancelled and replaced by every stop.
     halt: Mutex<CancellationToken>,
     events: broadcast::Sender<VoiceEvent>,
@@ -250,7 +263,9 @@ impl VoiceService {
             ears: tokio::sync::Mutex::new(None),
             uses: AtomicU64::new(0),
             next: AtomicU64::new(1),
+            headphones: AtomicBool::new(false),
             listening: Mutex::default(),
+            hands_free: Mutex::default(),
             writing: Mutex::default(),
             opening: tokio::sync::Mutex::default(),
             job: Mutex::default(),
@@ -267,7 +282,10 @@ impl VoiceService {
     pub fn status(&self) -> VoiceStatus {
         VoiceStatus {
             packs: PackId::ALL.iter().map(|id| self.pack(*id)).collect(),
-            listening: lock(&self.0.listening).as_ref().map(|l| l.id),
+            listening: lock(&self.0.listening)
+                .as_ref()
+                .map(|l| l.id)
+                .or_else(|| lock(&self.0.hands_free).as_ref().map(|h| h.id)),
             speaking: self.0.speaker.current(),
         }
     }
@@ -428,7 +446,7 @@ impl VoiceService {
         }
         let halt = lock(&self.0.halt).clone();
         let _one = self.0.opening.lock().await;
-        if lock(&self.0.listening).is_some() {
+        if lock(&self.0.listening).is_some() || lock(&self.0.hands_free).is_some() {
             return Err(VoiceProblem::AlreadyListening);
         }
         // The microphone would hear the voice.
@@ -520,6 +538,16 @@ impl VoiceService {
     /// Close the microphone and forget the sound, also when it is already being
     /// written down. `None`: whatever there is.
     pub fn cancel(&self, id: Option<ListenId>) {
+        {
+            let mut hands_free = lock(&self.0.hands_free);
+            if hands_free
+                .as_ref()
+                .is_some_and(|h| id.is_none_or(|id| h.id == id))
+                && let Some(h) = hands_free.take()
+            {
+                h.cancel.cancel();
+            }
+        }
         let mut listening = lock(&self.0.listening);
         if listening
             .as_ref()
@@ -563,9 +591,10 @@ impl VoiceService {
     }
 
     /// Play a recording. It is followed and stopped like something read out.
+    /// Not hands-free, where the microphone would take it for the owner.
     pub fn play(&self, sound: Sound) -> Result<SpeakId, VoiceProblem> {
         let listening = lock(&self.0.listening);
-        if listening.is_some() {
+        if listening.is_some() || lock(&self.0.hands_free).is_some() {
             return Err(VoiceProblem::AlreadyListening);
         }
         Ok(self.0.speaker.play(sound))
@@ -587,6 +616,7 @@ impl VoiceService {
         std::mem::take(&mut *lock(&self.0.halt)).cancel();
         // The recording ends itself and says so; nobody will ask for it.
         lock(&self.0.listening).take();
+        lock(&self.0.hands_free).take();
         // Busy models are dropped by whoever uses them.
         if let Ok(mut ears) = self.0.ears.try_lock() {
             ears.take();
@@ -628,6 +658,16 @@ impl VoiceService {
         sound: Vec<f32>,
         halt: &CancellationToken,
     ) -> Result<Option<String>, VoiceProblem> {
+        let result = self.with_ears(halt, |ears| ears.transcribe(sound)).await;
+        self.unload_when_idle();
+        result
+    }
+
+    async fn with_ears<T>(
+        &self,
+        halt: &CancellationToken,
+        work: impl FnOnce(&mut Box<dyn Ears>) -> BoxFuture<'_, Result<T, String>>,
+    ) -> Result<T, VoiceProblem> {
         let mut ears = tokio::select! {
             biased;
             () = halt.cancelled() => return Err(VoiceProblem::Stopped),
@@ -636,13 +676,12 @@ impl VoiceService {
         let result = tokio::select! {
             biased;
             () = halt.cancelled() => Err(VoiceProblem::Stopped),
-            result = async { self.loaded(&mut ears, halt).await?.transcribe(sound).await.map_err(failed) } => result,
+            result = async { work(self.loaded(&mut ears, halt).await?).await.map_err(failed) } => result,
         };
         if result.is_err() {
             // It may be in the middle of something: the next one starts afresh.
             ears.take();
         }
-        self.unload_when_idle();
         result
     }
 

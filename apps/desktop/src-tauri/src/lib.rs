@@ -715,6 +715,8 @@ pub fn run() {
             commands::voice::voice_message_attach,
             commands::voice::voice_messages,
             commands::voice::voice_message_play,
+            commands::voice::voice_hands_free_start,
+            commands::voice::voice_hands_free_next,
             commands::voice::voice_message_remove,
             commands::helper_apps::helper_apps_list,
             commands::helper_apps::helper_apps_check,

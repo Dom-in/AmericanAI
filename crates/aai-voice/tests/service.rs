@@ -69,7 +69,10 @@ impl Microphone for Room {
 }
 impl Room {
     fn say(&self, seconds: f32) {
-        let sound = vec![0.25; (16_000.0 * seconds) as usize];
+        self.hear(0.25, seconds);
+    }
+    fn hear(&self, loud: f32, seconds: f32) {
+        let sound = vec![loud; (16_000.0 * seconds) as usize];
         self.sound
             .lock()
             .unwrap()
@@ -83,7 +86,11 @@ impl Room {
     }
 }
 
+/// This loud, the microphone hears the app's own voice.
+const VOICE: f32 = 0.5;
+
 /// Says how long the sound was, or `None` for silence; or never answers.
+/// Hears the words of [`VOICE`].
 struct Counting {
     stuck: bool,
 }
@@ -99,9 +106,16 @@ impl Ears for Counting {
             if self.stuck {
                 std::future::pending::<()>().await;
             }
+            if sound.contains(&VOICE) && !sound.contains(&0.25) {
+                return Ok(Some("pierwsze zdanie".into()));
+            }
             let tenths = sound.iter().filter(|s| **s != 0.0).count() / 1600;
             Ok((tenths > 0).then(|| format!("{tenths} tenths")))
         })
+    }
+    fn watch(&mut self, sound: Vec<f32>) -> BoxFuture<'_, Result<Vec<f32>, String>> {
+        let likely = |step: &[f32]| if step[0] != 0.0 { 0.9 } else { 0.0 };
+        Box::pin(async move { Ok(sound.chunks(512).map(likely).collect()) })
     }
 }
 
@@ -510,6 +524,146 @@ async fn an_unplugged_loudspeaker_ends_it() {
     desk.hall.queue.lock().unwrap().as_ref().unwrap().lose();
     let problem = Some(VoiceProblem::NoLoudspeaker);
     until(&mut events, id, SpeakState::Ended { problem }).await;
+}
+
+// ---- hands-free ----------------------------------------------------------------------------
+
+#[tokio::test]
+async fn hands_free_every_turn_becomes_text_until_it_is_closed() {
+    let desk = desk(false).ready();
+    let mut events = desk.voice.subscribe();
+    let id = desk.voice.hands_free().await.unwrap();
+    assert_eq!(desk.voice.status().listening, Some(id));
+    let busy = Err(VoiceProblem::AlreadyListening);
+    assert_eq!(desk.voice.listen().await, busy);
+    assert_eq!(desk.voice.hands_free().await, busy);
+    for (seconds, text) in [(0.5, "5 tenths"), (0.8, "8 tenths")] {
+        desk.room.say(seconds);
+        desk.room.hear(0.0, 1.2);
+        assert_eq!(desk.voice.next_turn(id).await.as_deref(), Ok(text));
+        assert!(desk.room.open.load(SeqCst));
+    }
+    // Closing it forgets what is being said.
+    desk.room.say(0.5);
+    let (next, ()) = tokio::join!(desk.voice.next_turn(id), async {
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        desk.voice.cancel(Some(id));
+    });
+    assert_eq!(next, Err(VoiceProblem::NotListening));
+    assert_eq!(
+        desk.voice.next_turn(id).await,
+        Err(VoiceProblem::NotListening)
+    );
+    let mut states = Vec::new();
+    loop {
+        match events.recv().await.unwrap() {
+            VoiceEvent::Turn { state, .. } => states.push(state),
+            VoiceEvent::Ended { reason, .. } => {
+                assert_eq!(reason, EndReason::Stopped);
+                break;
+            }
+            event => assert!(!serde_json::to_string(&event).unwrap().contains("tenths")),
+        }
+    }
+    use aai_voice::TurnState::{Speaking, Waiting, Writing};
+    let turn = [Speaking, Writing, Waiting];
+    assert_eq!(states, [&turn[..], &turn, &[Speaking]].concat());
+    assert!(!desk.room.open.load(SeqCst));
+    // "Stop everything" ends it too.
+    let id = desk.voice.hands_free().await.unwrap();
+    desk.voice.stop_all();
+    assert_eq!(
+        desk.voice.next_turn(id).await,
+        Err(VoiceProblem::NotListening)
+    );
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert!(!desk.room.open.load(SeqCst));
+}
+
+#[tokio::test]
+async fn without_headphones_nothing_is_heard_while_the_voice_speaks() {
+    let desk = desk(false).ready();
+    let mut events = desk.voice.subscribe();
+    let turn = desk.voice.hands_free().await.unwrap();
+    let id = desk.voice.speak(with("natural:F1")).unwrap();
+    desk.voice.speak_more(id, "Pierwsze zdanie.");
+    until(&mut events, id, SpeakState::Speaking).await;
+    // The voice, words nobody knows because the room changed them, and the owner.
+    desk.room.hear(VOICE, 1.0);
+    desk.room.hear(0.0, 1.2);
+    desk.room.say(2.0);
+    desk.room.hear(0.0, 1.2);
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(desk.voice.status().speaking, Some(id));
+    // What is still in the air after "Interrupt" is the voice as well.
+    desk.voice.hush(Some(id));
+    desk.room.say(0.3);
+    tokio::time::sleep(Duration::from_millis(900)).await;
+    // The first thing that is handed over was said after that.
+    desk.room.say(0.5);
+    desk.room.hear(0.0, 1.2);
+    let next = tokio::time::timeout(Duration::from_secs(5), desk.voice.next_turn(turn));
+    assert_eq!(next.await.unwrap().as_deref(), Ok("5 tenths"));
+}
+
+#[tokio::test]
+async fn the_voice_does_not_begin_while_the_owner_speaks() {
+    let desk = desk(false).ready();
+    let mut events = desk.voice.subscribe();
+    let turn = desk.voice.hands_free().await.unwrap();
+    desk.room.say(0.5);
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    let id = desk.voice.speak(with("natural:F1")).unwrap();
+    desk.voice.speak_more(id, "Pierwsze zdanie.");
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert!(!desk.hall.open.load(SeqCst));
+    desk.room.say(0.5);
+    desk.room.hear(0.0, 1.2);
+    assert_eq!(desk.voice.next_turn(turn).await.as_deref(), Ok("10 tenths"));
+    // What it wanted to say is out of date now.
+    until(&mut events, id, DONE).await;
+    assert!(!desk.hall.open.load(SeqCst));
+}
+
+#[tokio::test]
+async fn with_headphones_the_owner_interrupts_the_voice_and_the_voice_does_not_interrupt_itself() {
+    let desk = desk(false).ready();
+    desk.voice.set_headphones(true);
+    let mut events = desk.voice.subscribe();
+    let turn = desk.voice.hands_free().await.unwrap();
+    let id = desk.voice.speak(with("natural:F1")).unwrap();
+    desk.voice.speak_more(id, "Pierwsze zdanie.");
+    until(&mut events, id, SpeakState::Speaking).await;
+    // The sound below arrives at once, but is counted as lasting until now.
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    desk.room.hear(VOICE, 1.0);
+    desk.room.hear(0.0, 1.2);
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!(desk.voice.status().speaking, Some(id));
+    // The voice stops while the owner is still speaking.
+    desk.room.say(1.0);
+    tokio::time::timeout(Duration::from_secs(5), until(&mut events, id, DONE))
+        .await
+        .unwrap();
+    assert!(!desk.hall.open.load(SeqCst));
+    desk.room.say(0.5);
+    desk.room.hear(0.0, 1.2);
+    // The first thing that is handed over is the owner's.
+    assert_eq!(desk.voice.next_turn(turn).await.as_deref(), Ok("15 tenths"));
+}
+
+#[tokio::test(start_paused = true)]
+async fn hands_free_closes_by_itself_when_nobody_speaks() {
+    let desk = desk(false).ready();
+    let id = desk.voice.hands_free().await.unwrap();
+    let mut events = desk.voice.subscribe();
+    tokio::time::sleep(aai_voice::service::LONGEST_QUIET + Duration::from_secs(1)).await;
+    let reason = EndReason::Quiet;
+    assert_eq!(
+        events.recv().await.unwrap(),
+        VoiceEvent::Ended { id, reason }
+    );
+    assert!(!desk.room.open.load(SeqCst));
 }
 
 // ---- downloads -----------------------------------------------------------------------------

@@ -6,6 +6,11 @@ use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
+/// Taken off the loudness while somebody may be speaking.
+const LOW: f32 = 0.7;
+/// Per sample; about 20 ms from one to the other.
+const FADE: f32 = 0.001;
+
 /// Sound that waits for its turn. The device takes from the front.
 #[derive(Default)]
 pub struct Queue(Mutex<Waiting>);
@@ -13,6 +18,10 @@ pub struct Queue(Mutex<Waiting>);
 #[derive(Default)]
 struct Waiting {
     samples: VecDeque<f32>,
+    /// Softer, while somebody may be speaking.
+    low: bool,
+    /// Moves towards what `low` asks for, so that it does not click.
+    down: f32,
     /// The device went away.
     lost: bool,
 }
@@ -31,6 +40,10 @@ impl Queue {
         self.lock().samples.len()
     }
 
+    pub fn lower(&self, low: bool) {
+        self.lock().low = low;
+    }
+
     pub fn is_lost(&self) -> bool {
         self.lock().lost
     }
@@ -42,8 +55,11 @@ impl Queue {
     /// Fill `out` with what comes next, and silence after that.
     pub fn take(&self, out: &mut [f32]) {
         let mut waiting = self.lock();
+        let wanted = if waiting.low { LOW } else { 0.0 };
         for sample in out {
-            *sample = waiting.samples.pop_front().unwrap_or(0.0);
+            waiting.down += (wanted - waiting.down).clamp(-FADE, FADE);
+            let next = waiting.samples.pop_front().unwrap_or(0.0);
+            *sample = next * (1.0 - waiting.down);
         }
     }
 }

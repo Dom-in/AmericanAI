@@ -7,7 +7,7 @@ use ort::value::Tensor;
 use std::path::Path;
 
 /// Samples per decision at 16 kHz: 32 ms.
-pub const STEP: usize = 512;
+pub use crate::turns::STEP;
 /// The model also wants the end of the step before.
 const BEFORE: usize = 64;
 

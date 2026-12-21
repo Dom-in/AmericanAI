@@ -1,7 +1,7 @@
 //! Speech to text with Parakeet: sound, to features, to an encoding, to words.
 
 use super::engine;
-use super::speech::SpeechDetector;
+use super::speech::{STEP, SpeechDetector};
 use ort::environment::Environment;
 use ort::session::Session;
 use ort::value::Tensor;
@@ -23,6 +23,8 @@ pub struct Hearing {
     encoder: Session,
     decoder: Session,
     speech: SpeechDetector,
+    /// For a microphone that stays open: it remembers what came before.
+    open: SpeechDetector,
     words: Vec<String>,
     /// The token for "nothing new here".
     blank: usize,
@@ -42,9 +44,15 @@ impl Hearing {
             encoder: engine::model(library, &at("encoder.onnx"), engine::threads())?,
             decoder: engine::model(library, &at("decoder.onnx"), 1)?,
             speech: SpeechDetector::load(library, folder)?,
+            open: SpeechDetector::load(library, folder)?,
             words,
             blank,
         })
+    }
+
+    /// How likely each next step of an open microphone holds speech.
+    pub fn watch(&mut self, sound: &[f32]) -> Result<Vec<f32>, String> {
+        sound.chunks(STEP).map(|s| self.open.step(s)).collect()
     }
 
     /// `None` when nobody spoke.

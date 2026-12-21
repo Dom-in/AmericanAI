@@ -1,17 +1,18 @@
 //! Reading text out. It comes in pieces while an answer is still being
 //! written; the first piece is heard while the next ones are being made.
 
-use crate::audio::{Loudspeaker, OpenLoudspeaker, Resampler};
+use crate::audio::{Loudspeaker, OpenLoudspeaker, Queue, Resampler};
 use crate::mouth::{Choice, Family, Line, Mouth, OpenMouth, Sound, WindowsVoice};
 use crate::packs::PackId;
 use crate::service::VoiceEvent;
 use crate::spoken::{self, Lang};
 use crate::store::VoiceFiles;
+use crate::turns::Said;
 use crate::{VoiceProblem, language, lock};
 use serde::{Deserialize, Serialize};
-use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tokio::sync::{broadcast, mpsc};
 use tokio_util::sync::CancellationToken;
 
@@ -19,6 +20,9 @@ use tokio_util::sync::CancellationToken;
 const KEEP_LOADED: Duration = Duration::from_secs(5 * 60);
 /// Sound made ahead of the voice. More would be work for nothing when it is stopped.
 const AHEAD: Duration = Duration::from_secs(8);
+/// The voice can still be heard for this long after its end: in the devices'
+/// buffers, on the way to wireless loudspeakers, and in the room.
+const TAIL: Duration = Duration::from_millis(700);
 const PAUSE: Duration = Duration::from_millis(220);
 /// The first sound comes sooner when there is less to say in it.
 const FIRST_PART: usize = 90;
@@ -76,10 +80,31 @@ struct Inner {
     mouth: tokio::sync::Mutex<Option<(Family, Box<dyn Mouth>)>>,
     windows: Mutex<Option<Vec<WindowsVoice>>>,
     current: Mutex<Option<Current>>,
+    /// What the open loudspeaker plays from.
+    playing: Mutex<Option<Arc<Queue>>>,
+    low: AtomicBool,
+    audible: Mutex<Audible>,
+    said: Mutex<Said>,
     next: AtomicU64,
     uses: AtomicU64,
     halt: Mutex<CancellationToken>,
     events: broadcast::Sender<VoiceEvent>,
+}
+
+#[derive(Default)]
+struct Audible {
+    open: usize,
+    until: Option<Instant>,
+}
+
+/// Kept with an open loudspeaker.
+struct Playing(Arc<Inner>);
+impl Drop for Playing {
+    fn drop(&mut self) {
+        let mut audible = lock(&self.0.audible);
+        audible.open -= 1;
+        audible.until = Some(Instant::now() + TAIL);
+    }
 }
 
 #[derive(Clone)]
@@ -99,6 +124,10 @@ impl Speaker {
             mouth: tokio::sync::Mutex::new(None),
             windows: Mutex::default(),
             current: Mutex::default(),
+            playing: Mutex::default(),
+            low: AtomicBool::new(false),
+            audible: Mutex::default(),
+            said: Mutex::default(),
             next: AtomicU64::new(1),
             uses: AtomicU64::new(0),
             halt: Mutex::default(),
@@ -163,6 +192,7 @@ impl Speaker {
         });
         if let Some(before) = before {
             before.quiet.cancel();
+            lock(&self.0.said).stopped(Instant::now());
         }
         self.tell(id, SpeakState::Preparing);
         let me = self.clone();
@@ -217,7 +247,27 @@ impl Speaker {
             && let Some(c) = current.take()
         {
             c.quiet.cancel();
+            lock(&self.0.said).stopped(Instant::now());
         }
+    }
+
+    /// Whether a microphone in the room could hear the voice now.
+    pub(crate) fn is_audible(&self) -> bool {
+        let audible = lock(&self.0.audible);
+        audible.open > 0 || audible.until.is_some_and(|until| Instant::now() < until)
+    }
+
+    /// While somebody may be speaking the voice is softer and does not begin.
+    pub(crate) fn lower(&self, low: bool) {
+        self.0.low.store(low, Ordering::Relaxed);
+        if let Some(queue) = &*lock(&self.0.playing) {
+            queue.lower(low);
+        }
+    }
+
+    /// Whether these words were only the voice, heard by the microphone.
+    pub(crate) fn is_echo(&self, heard: &str, from: Instant, to: Instant) -> bool {
+        lock(&self.0.said).is_echo(heard, from, to)
     }
 
     /// Silence, and the voice's process ends too. Never waits.
@@ -311,6 +361,11 @@ impl Speaker {
                     Some(out) => out,
                     None => out.insert(self.open_loudspeaker(id, quiet).await?),
                 };
+                let before = out.queue.waiting() as f32 / out.rate as f32;
+                let from = Instant::now() + Duration::from_secs_f32(before);
+                let long = sound.samples.len() as f32 / sound.rate as f32;
+                let to = from + Duration::from_secs_f32(long) + out.delay;
+                lock(&self.0.said).add(from, to, part);
                 let mut resampler = Resampler::new(sound.rate, out.rate);
                 out.queue.push(&resampler.push(&sound.samples));
                 out.queue.push(&resampler.finish());
@@ -334,13 +389,26 @@ impl Speaker {
         id: SpeakId,
         quiet: &CancellationToken,
     ) -> Result<OpenLoudspeaker, VoiceProblem> {
+        // Not into the middle of what the owner is saying.
+        while self.0.low.load(Ordering::Relaxed) {
+            tokio::select! {
+                biased;
+                () = quiet.cancelled() => return Err(VoiceProblem::Stopped),
+                () = tokio::time::sleep(Duration::from_millis(40)) => {}
+            }
+        }
+        lock(&self.0.audible).open += 1;
+        let playing = Playing(self.0.clone());
         let loudspeaker = self.0.loudspeaker.clone();
-        let opened = tokio::task::spawn_blocking(move || loudspeaker.open())
+        let mut opened = tokio::task::spawn_blocking(move || loudspeaker.open())
             .await
             .map_err(|_| VoiceProblem::EngineFailed)??;
+        opened.device = Box::new((opened.device, playing));
         if quiet.is_cancelled() {
             return Err(VoiceProblem::Stopped);
         }
+        opened.queue.lower(self.0.low.load(Ordering::Relaxed));
+        *lock(&self.0.playing) = Some(opened.queue.clone());
         self.tell(id, SpeakState::Speaking);
         Ok(opened)
     }
