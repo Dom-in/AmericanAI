@@ -519,14 +519,33 @@ mod tests {
         }
         git(&["add", "--all"]);
         git(&["commit", "-q", "-m", "first"]);
-        // What a checkout with these settings leaves on disk.
+        // A checkout with these settings: CRLF on disk, LF in the commit.
+        for name in ["same.txt", "f.txt", "changed.txt"] {
+            std::fs::remove_file(work.join(name)).unwrap();
+        }
+        git(&["-c", "core.autocrlf=true", "checkout", "--", "."]);
+        assert_eq!(
+            std::fs::read_to_string(work.join("same.txt")).unwrap(),
+            "one\r\ntwo\r\n"
+        );
+        // Touched since (or written in the second the index was): git then
+        // compares the content, and only then do the settings matter.
+        let later = std::time::SystemTime::now() + std::time::Duration::from_secs(10);
         for name in ["same.txt", "f.txt"] {
-            std::fs::write(work.join(name), "one\r\ntwo\r\n").unwrap();
+            let file = std::fs::File::options().write(true).open(work.join(name));
+            file.unwrap().set_modified(later).unwrap();
         }
         std::fs::write(work.join("changed.txt"), "one\r\nthree\r\n").unwrap();
         std::fs::write(work.join("new.txt"), "new\r\n").unwrap();
 
         let worktree = Worktree::open(&work, dir.path()).unwrap();
+        let without: Vec<(OsString, OsString)> = vec![
+            ("GIT_CONFIG_NOSYSTEM".into(), "1".into()),
+            ("GIT_CONFIG_GLOBAL".into(), NULL_DEVICE.into()),
+        ];
+        let blind = change_set_as(&worktree, 64 * 1024, &without).await;
+        let blind: Vec<String> = blind.unwrap().files.into_iter().map(|f| f.path).collect();
+        assert!(blind.contains(&"same.txt".to_string()), "{blind:?}");
         let mut env = settings_env();
         env.retain(|(name, _)| !name.to_string_lossy().starts_with("GIT_CONFIG"));
         env.push(("GIT_CONFIG_NOSYSTEM".into(), "1".into()));
