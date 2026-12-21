@@ -243,7 +243,6 @@ mod tests {
         assert!(!echo("Tak, przygotuj raport", 5, 9));
         // The same words long after the voice said them are the owner's.
         assert!(!echo("Plan na piątek jest gotowy", 20, 23));
-        let mut said = said;
         said.stopped(at(2));
         assert!(!said.is_echo("czy mam przygotować też raport", at(5), at(8)));
         assert!(!Said::default().is_echo("", at(0), at(1)));
