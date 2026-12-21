@@ -374,6 +374,25 @@ impl GitService {
         Ok(repo)
     }
 
+    /// Where `repo` lives on its host, from the app's own record (its
+    /// provider account), and the credential for it; `None` without an
+    /// account. Never read from the clone's git settings.
+    pub async fn host_address(
+        &self,
+        repo: &ConnectedRepo,
+    ) -> GitResult<Option<(String, Option<GitAuth>)>> {
+        if repo.account_id.is_none() {
+            return Ok(None);
+        }
+        let url = self
+            .provider(repo)
+            .await?
+            .get_repository(&repo.repo_ref())
+            .await?
+            .clone_url;
+        Ok(Some((url, self.git_auth(repo).await?)))
+    }
+
     /// Save changed settings (mode, policy, templates, local path, project).
     pub async fn update_repository(&self, repo: &ConnectedRepo) -> GitResult<()> {
         repo.policy.validate()?;
@@ -867,6 +886,14 @@ fn web_origin(account: &GitAccount) -> String {
             };
             format!("{scheme}://{host}/")
         }
+    }
+}
+
+#[async_trait::async_trait]
+impl crate::worktree::HostAddress for GitService {
+    async fn host_address(&self, id: RepositoryId) -> GitResult<Option<(String, Option<GitAuth>)>> {
+        let repo = self.get_repository(id).await?;
+        GitService::host_address(self, &repo).await
     }
 }
 

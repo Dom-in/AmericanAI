@@ -329,6 +329,38 @@ async fn protected_and_foreign_branches_are_off_limits() {
 }
 
 #[tokio::test]
+async fn a_default_branch_moved_from_a_worktree_is_not_where_new_work_starts() {
+    let g = git_fx().await;
+    g.start().await;
+    // Alice commits in her worktree and moves the shared default branch to it.
+    let path = g.alice_worktree().await;
+    let mine = g.cli.open(&path).await.unwrap();
+    std::fs::write(path.join("README.md"), "# Widgets, changed\n").unwrap();
+    mine.add_all().await.unwrap();
+    let commit = mine
+        .commit(
+            "docs: tidy",
+            &Identity::new("Alice", "alice@example.invalid"),
+        )
+        .await
+        .unwrap();
+    let moved = std::process::Command::new("git")
+        .args(["update-ref", "refs/heads/main", &commit])
+        .current_dir(&path)
+        .output()
+        .unwrap();
+    assert!(moved.status.success(), "{moved:?}");
+
+    // Bob's new worktree is refused, in plain words, not started from it.
+    let bob = g.fx.ctx(g.fx.bob, Some(g.fx.bob_task), ALL_GIT);
+    let r =
+        g.fx.call(&bob, "git.branch", json!({"action": "start"}))
+            .await;
+    assert_ne!(r.status, ToolStatus::Success);
+    assert!(message(&r).contains("was moved"), "{}", message(&r));
+}
+
+#[tokio::test]
 async fn runs_without_a_project_repository_cannot_use_git() {
     let g = git_fx().await;
     let r =

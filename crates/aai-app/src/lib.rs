@@ -80,6 +80,7 @@ pub mod jobs;
 pub mod plan_first;
 pub mod project_setup;
 pub mod recovery;
+pub mod repo_actions;
 pub mod repos;
 pub mod run_hooks;
 pub mod run_report_hooks;
@@ -290,6 +291,8 @@ pub struct AppCore {
     pub helper_apps: helper_apps::HelperService,
     /// External agent CLIs: specs, approvals, the runner and sign-in windows (aai-extagent).
     pub ext_agents: ext_agents::ExtAgents,
+    /// Approved repository actions that are running now (see `repo_actions`).
+    repo_action_runs: repo_actions::LiveRuns,
     /// Repository sync, CI watch and their approval queue (see `repos`).
     pub repos: repos::RepoServices,
 }
@@ -884,6 +887,7 @@ impl AppCore {
             project_setup,
             helper_apps: helper_apps::HelperService::new(Arc::new(helper_apps::ThisComputer)),
             ext_agents,
+            repo_action_runs: repo_actions::LiveRuns::default(),
             repos,
         };
         automation_starter.bind(core.clone());

@@ -21,6 +21,8 @@
 //!   notes for a run's instructions.
 //! - [`buildres`]: shared build folder, concurrent-build limit and free-disk
 //!   guard for huge workspaces.
+//! - [`actions`]: the owner's approved setup script and commands, pinned by
+//!   hash, and their runs (migration `0101_repo_actions.sql`).
 //! - [`store`]: persistence (migration `0045_project_profiles.sql`).
 //!
 //! Repository content is untrusted throughout: it is parsed or fenced as
@@ -32,6 +34,7 @@
 #[cfg(all(feature = "test-profile", not(debug_assertions)))]
 compile_error!("test-profile is for debug builds only; a release must never contain it");
 
+pub mod actions;
 pub mod agentfiles;
 pub mod buildres;
 pub mod commit;
