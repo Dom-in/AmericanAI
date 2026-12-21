@@ -24,13 +24,18 @@ export interface BackendText {
 type Rule = [RegExp, (m: RegExpExecArray) => { key: string; params?: Record<string, string>; detail: boolean }];
 
 /** Prefixes the backend's error types put before the message. */
-const PREFIX = /^(?:invalid input|conflict|permission denied|provider error|internal error|routing failed): /i;
+const PREFIX = /^(?:invalid input|conflict|permission denied|provider error|internal error|storage error|routing failed|planner model failed): /i;
 
 const RULES: Rule[] = [
   // aai-router fallback/plan.rs OptionsExhausted / NoEligibleOption
   [/^all options exhausted: no models are registered/, () => ({ key: "router.noModels", detail: false })],
   [/^all options exhausted\b/, () => ({ key: "router.exhausted", detail: true })],
   [/^no eligible option, waiting for the owner\b/, () => ({ key: "router.notAllowed", detail: true })],
+  // aai-router selection/types.rs: a request that is not work, for example drafting a plan
+  [/^no model can serve this request: no models are registered/, () => ({ key: "router.noModels", detail: false })],
+  [/^no model can serve this request\b/, () => ({ key: "router.exhausted", detail: true })],
+  // aai-planner service/draft.rs
+  [/^the model produced no valid output in \d+ attempt/, () => ({ key: "plan.noValidOutput", detail: true })],
   // aai-workforce dispatch.rs: why a task waits or stopped
   [/^Waiting for a person to approve `([^`]+)`$/, (m) => ({ key: "wait.approve", params: { what: m[1] ?? "" }, detail: false })],
   [/^Waiting for a person to approve an action$/, () => ({ key: "wait.approveAction", detail: false })],
@@ -76,6 +81,19 @@ const RULES: Rule[] = [
       ["Agent resumed", "notify.agentResumed"],
     ] as const
   ).map(([title, key]): Rule => [new RegExp(`^${title}(?:: ([^\\n]+))?$`), (m) => (m[1] ? { key: "notify.named", params: { title: t(`backend.${key}`), name: taskTitle(m[1]) }, detail: false } : { key, detail: false })]),
+  // aai-backup error.rs, seen when a backup is checked or restored
+  [/^not an AmericanAI backup archive: | is not a backup file$/, () => ({ key: "backup.notArchive", detail: true })],
+  [/^(?:the archive is (?:truncated|corrupt|missing)\b|checksum mismatch for |the archive contains an entry|invalid manifest: |unsafe archive entry |database check failed: |the encrypted archive failed authentication)/, () => ({ key: "backup.damaged", detail: true })],
+  [/^wrong passphrase$/, () => ({ key: "backup.wrong", detail: false })],
+  [/^the archive is encrypted; a passphrase is required$/, () => ({ key: "backup.needs", detail: false })],
+  [/^(?:the backup was made by a newer version of AmericanAI|unsupported archive format version )/, () => ({ key: "backup.newer", detail: true })],
+  [/^a staged restore is already pending /, () => ({ key: "backup.pending", detail: true })],
+  [/^restore confirmation rejected: /, () => ({ key: "backup.expired", detail: true })],
+  // aai-backup restore.rs (a warning of the plan) and aai-app backups/startup.rs (notices at the start)
+  [/^data root .+ was backed up without content matching /, () => ({ key: "backup.skipped", detail: true })],
+  [/^The restore you staged was not applied because the staged data could not be trusted /, () => ({ key: "backup.unusable", detail: true })],
+  [/^The restore you staged could not be applied and was undone;/, () => ({ key: "backup.undone", detail: true })],
+  [/^The restore you staged could not be applied; your data was not changed\./, () => ({ key: "backup.failed", detail: true })],
   // aai-workforce: an agent_completed summary, "<name> completed: <task>" (the bell's body)
   [/^([^\n:]{1,80}) completed: ([^\n]+)/, (m) => ({ key: "notify.finished", params: { name: m[1] ?? "", task: taskTitle(m[2] ?? "") }, detail: true })],
 ];
@@ -84,7 +102,8 @@ const RULES: Rule[] = [
 const WAITING_FOR_MODEL = /^Waiting for an available model(?::\s*(.*))?$/s;
 
 function translate(text: string): { key: string; params: Record<string, string>; detail: boolean } | null {
-  const body = text.replace(PREFIX, "");
+  let body = text;
+  while (PREFIX.test(body)) body = body.replace(PREFIX, "");
   for (const [re, pick] of RULES) {
     const m = re.exec(body);
     if (m) {

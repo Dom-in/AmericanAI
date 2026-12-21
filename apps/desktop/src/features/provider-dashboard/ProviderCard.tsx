@@ -8,6 +8,7 @@ import { Disclosure } from "@/components/Disclosure";
 import { Badge, Button, IconButton, Status, cx } from "@/components/ui";
 import { announce } from "@/lib/announce";
 import { usageLines } from "@/lib/ext-usage";
+import { Link } from "react-router";
 import { localizeFields, useT } from "@/lib/i18n";
 import { AccountDetails, type RunAction } from "./AccountDetails";
 import { BillingFacts } from "./BillingFacts";
@@ -41,6 +42,8 @@ export function ProviderCard({ api, provider, accounts, externalAgent = null, ex
   const another = accounts.length > 0;
   /** Gateway accounts need an adapter; a sign-in through the vendor's app does not. */
   const canAdd = provider.adapter_ready || login?.allowed === true;
+  /** This plan is signed in to on the Connect an AI page, not added here with a key. */
+  const chatGptPlan = provider.kind === "chat_gpt_plan";
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const [dragOver, setDragOver] = useState<number | null>(null);
 
@@ -207,10 +210,16 @@ export function ProviderCard({ api, provider, accounts, externalAgent = null, ex
       )}
 
       <footer className="pd-card-foot">
-        <Button size="sm" icon={Plus} onClick={onAdd} disabled={!canAdd} aria-label={t(another ? "aiProviders.connectAnotherLabel" : "aiProviders.connectLabel", { name: provider.name })} aria-describedby={canAdd ? undefined : addReasonId}>
-          {t(another ? "aiProviders.connectAnother" : "aiProviders.connect")}
-        </Button>
-        {!canAdd && <span className="pd-muted" id={addReasonId}>{t("providerDashboard.noAdapter", { name: provider.name })}</span>}
+        {chatGptPlan ? (
+          <Link to="/accounts" className="btn btn-secondary btn-sm">
+            {t("chatgptSignIn.continue")}
+          </Link>
+        ) : (
+          <Button size="sm" icon={Plus} onClick={onAdd} disabled={!canAdd} aria-label={t(another ? "aiProviders.connectAnotherLabel" : "aiProviders.connectLabel", { name: provider.name })} aria-describedby={canAdd ? undefined : addReasonId}>
+            {t(another ? "aiProviders.connectAnother" : "aiProviders.connect")}
+          </Button>
+        )}
+        {!canAdd && !chatGptPlan && <span className="pd-muted" id={addReasonId}>{t("providerDashboard.noAdapter", { name: provider.name })}</span>}
         {accounts.length > 1 && <span className="pd-muted">{t("providerDashboard.orderHint")}</span>}
       </footer>
     </article>

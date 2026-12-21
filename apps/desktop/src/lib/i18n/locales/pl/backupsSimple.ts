@@ -10,4 +10,5 @@ export default {
   notChecked: "Niesprawdzona",
   showAll: "Pokaż wszystkie ({count})",
   more: "Więcej: przywracanie z pliku, wcześniejsze próby, gdzie są kopie",
+  createDesc: "Zapisuje kopię Twoich danych w folderze kopii i sprawdza, czy da się ją odczytać.",
 };

@@ -201,3 +201,14 @@ describe("backend messages", () => {
     }
   });
 });
+
+describe("why a plan could not be drafted", () => {
+  afterEach(() => setLocale("en"));
+  it("is translated through every prefix, with the AI's own words kept as the detail", async () => {
+    await setLocale("pl");
+    expect(backendLine("planner model failed: provider error: no model can serve this request: no models are registered (connect an account and discover its models)")).toContain("Nie ma jeszcze żadnych modeli AI");
+    const bad = "the model produced no valid output in 3 attempt(s); errors of the last attempt: missing field `tasks`";
+    expect(backendText(bad)).toMatchObject({ key: "plan.noValidOutput", detail: bad });
+    expect(backendText("no model can serve this request: every account is off")).toMatchObject({ key: "router.exhausted" });
+  });
+});

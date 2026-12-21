@@ -10,4 +10,5 @@ export default {
   notChecked: "Not checked",
   showAll: "Show all {count}",
   more: "More: restore from a file, past tries, where backups are kept",
+  createDesc: "Saves a copy of your data in the backups folder and checks that it can be read.",
 };
