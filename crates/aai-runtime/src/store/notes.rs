@@ -130,17 +130,6 @@ impl RunStore {
         Ok(note)
     }
 
-    /// Take back a note no run has read. `false` when one has (or it does
-    /// not exist): it then stays as it is.
-    pub async fn withdraw_note(&self, id: &str) -> Result<bool, RuntimeError> {
-        let gone = sqlx::query("DELETE FROM owner_notes WHERE id=? AND status='queued'")
-            .bind(id)
-            .execute(&self.pool)
-            .await?
-            .rows_affected();
-        Ok(gone > 0)
-    }
-
     /// Change a note no run has read; it keeps its place. `false` when one has.
     pub async fn rewrite_note(&self, id: &str, body: &str) -> Result<bool, RuntimeError> {
         let body = body.trim();

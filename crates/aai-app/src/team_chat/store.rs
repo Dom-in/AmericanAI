@@ -601,28 +601,31 @@ impl ChatStore {
     /// failure leaves both as they were. `false` when a run read the note.
     pub async fn take_back_note(&self, message: MessageId, note: &str) -> Res<bool> {
         let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await.map_err(db)?;
-        let gone = sqlx::query("DELETE FROM owner_notes WHERE id = ? AND status = 'queued'")
-            .bind(note)
-            .execute(&mut *tx)
-            .await
-            .map_err(db)?
-            .rows_affected();
-        if gone == 0 {
-            return Ok(false);
-        }
-        sqlx::query(
-            "UPDATE chat_deliveries SET state = 'waiting', reason = NULL, cause = NULL, needs = NULL,
-                    note_id = NULL, task_id = NULL, reply_id = NULL, updated_at = ?
-             WHERE message_id = ? AND note_id = ?",
-        )
-        .bind(ts(aai_core::now()))
-        .bind(message.to_string())
-        .bind(note)
-        .execute(&mut *tx)
-        .await
-        .map_err(db)?;
+        let back = take_back_in(&mut tx, message, note, Delivery::Waiting, None).await?;
         tx.commit().await.map_err(db)?;
-        Ok(true)
+        Ok(back)
+    }
+
+    /// [`Self::take_back_note`] for several messages at once, all or none:
+    /// each whose note no run has read goes back to `to`. A note read in the
+    /// meantime stays read. Returns the messages taken back.
+    pub async fn take_back_notes(
+        &self,
+        messages: &[Pending],
+        to: Delivery,
+        why: Option<&Why>,
+    ) -> Res<Vec<MessageId>> {
+        let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await.map_err(db)?;
+        let mut back = Vec::new();
+        for m in messages {
+            if let Some(note) = &m.note_id
+                && take_back_in(&mut tx, m.message_id, note, to, why).await?
+            {
+                back.push(m.message_id);
+            }
+        }
+        tx.commit().await.map_err(db)?;
+        Ok(back)
     }
 
     pub async fn in_run(
@@ -899,4 +902,39 @@ fn pending_from(r: &SqliteRow) -> Res<Pending> {
         sender: r.get("sender"),
         note_id: r.get("note_id"),
     })
+}
+
+/// One take-back inside a transaction: the note goes only if no run has read
+/// it, and then its message is set to `to`.
+async fn take_back_in(
+    tx: &mut sqlx::SqliteConnection,
+    message: MessageId,
+    note: &str,
+    to: Delivery,
+    why: Option<&Why>,
+) -> Res<bool> {
+    let gone = sqlx::query("DELETE FROM owner_notes WHERE id = ? AND status = 'queued'")
+        .bind(note)
+        .execute(&mut *tx)
+        .await
+        .map_err(db)?
+        .rows_affected();
+    if gone == 0 {
+        return Ok(false);
+    }
+    sqlx::query(
+        "UPDATE chat_deliveries SET state = ?, reason = ?, cause = ?, needs = ?, note_id = NULL,
+                task_id = NULL, reply_id = NULL, updated_at = ? WHERE message_id = ? AND note_id = ?",
+    )
+    .bind(to.as_str())
+    .bind(why.map(|w| w.detail.as_str()))
+    .bind(why.map(|w| w.cause.as_str()))
+    .bind(why.and_then(|w| w.cause.needs()).map(ChatNeed::as_str))
+    .bind(ts(aai_core::now()))
+    .bind(message.to_string())
+    .bind(note)
+    .execute(&mut *tx)
+    .await
+    .map_err(db)?;
+    Ok(true)
 }

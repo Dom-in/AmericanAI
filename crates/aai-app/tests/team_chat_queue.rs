@@ -224,6 +224,111 @@ async fn when_even_the_old_text_cannot_go_back_the_owner_is_told() {
     );
 }
 
+/// Notes ever made from a text: all of them, and those no run has read yet.
+async fn notes_with(w: &World, text: &str) -> (i64, i64) {
+    let row: (i64, i64) = aai_storage::sqlx::query_as(
+        "SELECT COUNT(*), COALESCE(SUM(status = 'queued'), 0) FROM owner_notes WHERE body LIKE '%' || ? || '%'",
+    )
+    .bind(text)
+    .fetch_one(w.core.db.pool())
+    .await
+    .unwrap();
+    row
+}
+
+#[tokio::test]
+async fn the_stop_takes_notes_back_all_or_none() {
+    let w = world().await;
+    let ada = w.hire("Ada").await;
+    let [one, two] = writing(&w, ada).await;
+    // The second message cannot be held: neither note may be taken back.
+    let sql = format!(
+        "BEFORE UPDATE OF state ON chat_deliveries WHEN NEW.state = 'held' AND OLD.message_id = '{}'",
+        two.id
+    );
+    refuse(&w, "no_hold", &sql).await;
+    w.core.set_emergency_stop(true).await.unwrap();
+    w.open();
+    assert!(w.core.wait_for_idle(WAIT).await);
+    w.settle().await;
+    assert_eq!(
+        notes_with(&w, "follow-up").await,
+        (2, 2),
+        "both still with the run"
+    );
+    assert!(
+        w.page(ada)
+            .await
+            .queue
+            .iter()
+            .all(|q| q.state == MessageDelivery::NextStep)
+    );
+
+    // At the next start both come back, once each, and stay held.
+    allow(&w, "no_hold").await;
+    w.core.recover_interrupted_work().await.unwrap();
+    let page = w.page(ada).await;
+    let ids: Vec<_> = page.queue.iter().map(|q| q.message_id).collect();
+    assert_eq!(ids, [one.id, two.id]);
+    assert!(page.queue.iter().all(|q| q.state == MessageDelivery::Held));
+    assert_eq!(notes_with(&w, "follow-up").await, (0, 0));
+    assert!(!w.model_saw("follow-up"));
+}
+
+#[tokio::test]
+async fn a_removal_that_fails_partway_loses_nothing_and_sends_nothing_twice() {
+    let w = world().await;
+    let ada = w.hire("Ada").await;
+    let [one, _] = writing(&w, ada).await;
+    // The note cannot be taken back: nothing changes.
+    refuse(
+        &w,
+        "no_waiting",
+        "BEFORE UPDATE OF state ON chat_deliveries WHEN NEW.state = 'waiting'",
+    )
+    .await;
+    assert!(
+        w.core
+            .team_chat_remove(&w.owner, ada, one.id)
+            .await
+            .is_err()
+    );
+    allow(&w, "no_waiting").await;
+    assert_eq!(notes_with(&w, "First follow-up").await, (1, 1));
+    assert!(w.page(ada).await.messages.iter().any(|m| m.id == one.id));
+
+    // The note is taken back, but the message cannot be removed: it waits again.
+    refuse(
+        &w,
+        "no_removing",
+        "BEFORE UPDATE OF deleted_at ON comms_messages",
+    )
+    .await;
+    assert!(
+        w.core
+            .team_chat_remove(&w.owner, ada, one.id)
+            .await
+            .is_err()
+    );
+    allow(&w, "no_removing").await;
+    let page = w.page(ada).await;
+    assert_eq!(
+        page.queue.iter().filter(|q| q.message_id == one.id).count(),
+        1
+    );
+    assert!(
+        changes(&w).await.is_empty(),
+        "a removal that failed is not on record"
+    );
+
+    w.open();
+    w.until(ada, |p| p.queue.is_empty()).await;
+    w.settle().await;
+    assert!(w.model_saw("First follow-up"), "nothing lost");
+    let (all, queued) = notes_with(&w, "First follow-up").await;
+    assert_eq!((all, queued), (1, 0), "read once, never handed over twice");
+}
+
 #[tokio::test]
 async fn a_take_back_that_cannot_finish_changes_nothing() {
     let w = world().await;

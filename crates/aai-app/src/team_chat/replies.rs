@@ -443,15 +443,10 @@ impl AppCore {
     /// the meantime stays read.
     async fn chat_reclaim(&self, task: TaskId, to: Delivery, why: Option<&Why>) -> CoreResult<()> {
         let store = self.chat_store();
-        let mut back = Vec::new();
-        for m in store.unread_in(task).await? {
-            if let Some(note) = &m.note_id
-                && self.engine.store().withdraw_note(note).await?
-            {
-                back.push(m);
-            }
-        }
-        store.put_back(&back, to, why).await
+        // All in one step: a note is never gone while its message still counts as with the run.
+        let unread = store.unread_in(task).await?;
+        store.take_back_notes(&unread, to, why).await?;
+        Ok(())
     }
 
     async fn continue_reply(&self, reply: &ReplyRow, waiting: Vec<Pending>) -> CoreResult<()> {
