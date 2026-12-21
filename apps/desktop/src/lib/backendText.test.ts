@@ -54,6 +54,23 @@ describe("backend text", () => {
   });
 });
 
+describe("notifications in the bell", () => {
+  it("says the backend's titles and lines in the owner's language", async () => {
+    await setLocale("pl");
+    expect(backendLine("Task completed")).toBe("Zadanie ukończone");
+    expect(backendLine("Task completed: Answer a message in the chat")).toBe("Zadanie ukończone: Odpowiedz na wiadomość na czacie");
+    expect(backendLine("Approval needed: Alex")).toBe("Potrzebna zgoda: Alex");
+    expect(backendLine("Emergency stop released")).toBe("Wyłączono zatrzymanie awaryjne");
+    expect(backendText("Alex completed: Napisz odpowiedź\n\nThe owner is talking with you")).toMatchObject({ text: "Alex ma gotowe: Napisz odpowiedź", key: "notify.finished" });
+  });
+
+  it("leaves other text as it is", async () => {
+    await setLocale("pl");
+    expect(backendLine("Task completed early, see notes")).toBe("Task completed early, see notes");
+    expect(backendLine("Agent failedover")).toBe("Agent failedover");
+  });
+});
+
 describe("activity lines", () => {
   it("builds the line from kind and payload", async () => {
     await setLocale("pl");
