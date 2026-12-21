@@ -177,5 +177,12 @@ is one. Nothing is updated until you click.
   Windows may ask for each one.
 
 Updates are refused while an employee, a chat reply or a repository action is
-running. New tasks wait until the update ends. Updating rustup does not change
+running. New tasks wait until the update ends. While Git itself is updated, other
+Git work, such as a clone you start, is refused with the reason. After **Stop**,
+an installer that already has administrator permission may go on, so AmericanAI
+waits until it has ended, or one minute if it cannot see it.
+
+If AmericanAI was started as administrator, Windows would ask nothing. Programs
+installed for everyone are then not updated here: start AmericanAI normally.
+Updating rustup does not change
 the Rust compiler versions you have.

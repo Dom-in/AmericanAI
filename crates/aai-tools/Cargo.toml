@@ -33,10 +33,11 @@ sha2 = "0.11"
 tokio-util = "0.7"
 
 [target.'cfg(windows)'.dependencies]
-# Job Objects (kill the whole process tree on timeout) and suspended-start process control.
+# Job Objects (kill the whole process tree on timeout), suspended-start process control, and what `process::system` asks Windows.
 windows-sys = { version = "0.101", features = [
     "Win32_Foundation",
     "Win32_Security",
+    "Win32_Storage_Packaging_Appx",
     "Win32_System_JobObjects",
     "Win32_System_Threading",
     "Win32_System_Diagnostics_ToolHelp",
