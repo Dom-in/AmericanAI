@@ -66,6 +66,10 @@ pub struct TaskFolder {
     /// The folder to open: the task's own, or the project's once kept.
     pub path: PathBuf,
     pub state: FolderState,
+    /// Accepted, but not added to the project's folder: what
+    /// [`Workspace::resolve`] refuses, such as a link that leads out of it.
+    #[serde(default)]
+    pub left_out: Vec<String>,
 }
 
 fn folder_key(company: CompanyId, project: Option<ProjectId>) -> String {
@@ -89,10 +93,22 @@ async fn files_of(repo: &Repo, commit: &str) -> CoreResult<BTreeMap<String, Stri
         .collect())
 }
 
-/// Commit everything in `repo`'s folder except agent files, on top of what
-/// is there, and return the commit.
-async fn commit_all(repo: &Repo, message: &str) -> CoreResult<String> {
-    repo.add_all().await?;
+/// The part of `path` that `folder` refuses, for example a link or junction
+/// that leads out of it. `None` when the path stays inside.
+fn refused(folder: &Workspace, path: &str) -> Option<String> {
+    folder.resolve(path).err()?;
+    let ends = path.match_indices('/').map(|(i, _)| i);
+    ends.map(|i| &path[..i])
+        .find(|p| folder.resolve(p).is_err())
+        .or(Some(path))
+        .map(str::to_owned)
+}
+
+/// Commit everything in `repo`'s folder except agent files and what lies
+/// behind a link that leads out of it, on top of what is there. Returns the
+/// commit and those links.
+async fn commit_all(repo: &Repo, message: &str) -> CoreResult<(String, BTreeSet<String>)> {
+    let left_out = repo.add_all_inside().await?.into_iter().collect();
     let mut agent: Vec<String> = repo
         .status()
         .await?
@@ -108,7 +124,7 @@ async fn commit_all(repo: &Repo, message: &str) -> CoreResult<String> {
     if repo.status().await?.entries.iter().any(|e| e.is_staged()) {
         repo.commit(message, &identity()).await?;
     }
-    Ok(repo.head_commit().await?)
+    Ok((repo.head_commit().await?, left_out))
 }
 
 fn io_error(doing: &str, path: &Path, e: std::io::Error) -> CoreError {
@@ -241,6 +257,7 @@ impl AppCore {
         let folder = TaskFolder {
             path: worktree.path.clone(),
             state: FolderState::Task,
+            left_out: Vec::new(),
         };
         self.set_folder(task.id, folder).await?;
         let company = self.company_folder(task.company)?;
@@ -363,9 +380,10 @@ impl AppCore {
 
     /// Copy what `task` changed into the project's folder, all or nothing.
     async fn keep_task(&self, task: &Task, record: &mut FolderRecord) -> CoreResult<TaskFolder> {
-        let kept = TaskFolder {
+        let kept = |left_out: BTreeSet<String>| TaskFolder {
             path: record.path.clone(),
             state: FolderState::Kept,
+            left_out: left_out.into_iter().collect(),
         };
         let manager = self.own_company_git().worktrees(task.company)?;
         let Some(w) = manager
@@ -374,19 +392,25 @@ impl AppCore {
             .into_iter()
             .find(|w| w.task_id == Some(task.id))
         else {
-            return Ok(kept);
+            return Ok(kept(BTreeSet::new()));
         };
         let theirs = self.own_git().at(&w.path);
-        let tip = commit_all(&theirs, &task.title).await?;
+        let (tip, mut left_out) = commit_all(&theirs, &task.title).await?;
         let before = files_of(&theirs, &w.base_commit).await?;
         let after = files_of(&theirs, &tip).await?;
         let main = Workspace::new(&record.path)?;
+        let own = Workspace::new(&w.path)?;
 
         let mut writes = Vec::new();
         let mut clash = Vec::new();
         for path in before.keys().chain(after.keys()).collect::<BTreeSet<_>>() {
             let (old, new) = (before.get(path), after.get(path));
             if old == new || is_agent_file(path) {
+                continue;
+            }
+            // The run may have committed such files itself.
+            if let Some(p) = refused(&own, path).or_else(|| refused(&main, path)) {
+                left_out.insert(p);
                 continue;
             }
             let at = main.resolve(path)?.abs().to_path_buf();
@@ -409,6 +433,7 @@ impl AppCore {
             return Ok(TaskFolder {
                 path: w.path,
                 state: FolderState::Apart { files: clash },
+                left_out: left_out.into_iter().collect(),
             });
         }
         for (at, bytes) in writes {
@@ -424,7 +449,9 @@ impl AppCore {
         let ours = self.own_git().at(&record.path);
         // A run may have moved the branch; what is on disk stays.
         ours.reset_to(&record.head).await?;
-        record.head = commit_all(&ours, &task.title).await?;
+        let kept = kept(left_out);
+        // A link the owner put there is theirs: not stored, and left as it is.
+        (record.head, _) = commit_all(&ours, &task.title).await?;
         Ok(kept)
     }
 }

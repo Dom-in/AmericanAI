@@ -799,3 +799,34 @@ async fn files_leave_the_history_and_the_history_moves_without_touching_the_disk
     assert!(dir.join("a1.txt").is_file());
     assert!(repo.reset_to("--hard").await.is_err());
 }
+
+#[cfg(windows)]
+#[tokio::test]
+async fn files_behind_a_junction_that_leads_out_are_not_staged() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().join("repo");
+    let repo = init_repo(&cli(tmp.path()), &dir).await;
+    let outside = tmp.path().join("outside");
+    write(&outside, "private.txt", "private");
+    write(&dir, "docs/real.txt", "mine");
+    let out = std::process::Command::new("cmd")
+        .args(["/C", "mklink", "/J"])
+        .arg(dir.join("docs").join("linked"))
+        .arg(&outside)
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{out:?}");
+    let staged = async || {
+        let entries = repo.status().await.unwrap().entries;
+        let mut paths: Vec<_> = entries.into_iter().filter(|e| e.is_staged()).collect();
+        paths.sort_by(|a, b| a.path.cmp(&b.path));
+        paths.into_iter().map(|e| e.path).collect::<Vec<_>>()
+    };
+    // Plain `git add --all` takes them: the reason for this function.
+    repo.add_all().await.unwrap();
+    assert!(staged().await.contains(&"docs/linked/private.txt".into()));
+
+    assert_eq!(repo.add_all_inside().await.unwrap(), ["docs/linked"]);
+    assert_eq!(staged().await, ["docs/real.txt"]);
+    assert!(outside.join("private.txt").is_file());
+}

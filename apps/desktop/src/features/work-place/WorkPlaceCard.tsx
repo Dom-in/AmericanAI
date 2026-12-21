@@ -105,6 +105,16 @@ export function PlaceQuestion({ repositories, busy, onChoose }: { repositories: 
   );
 }
 
+const PathList = ({ paths }: { paths: readonly string[] }) => (
+  <ul className="selectable">
+    {paths.map((p) => (
+      <li key={p} className="mono">
+        {p}
+      </li>
+    ))}
+  </ul>
+);
+
 export function FolderCard({ folder, onOpen }: { folder: TaskFolder; onOpen: () => void }) {
   const t = useT();
   const { state } = folder;
@@ -118,14 +128,12 @@ export function FolderCard({ folder, onOpen }: { folder: TaskFolder; onOpen: () 
       }
     >
       <p className={state.kind === "apart" ? "tone-warn" : undefined}>{t(`tasks.place.state.${state.kind}`)}</p>
-      {state.kind === "apart" && (
-        <ul className="selectable">
-          {state.files.map((f) => (
-            <li key={f} className="mono">
-              {f}
-            </li>
-          ))}
-        </ul>
+      {state.kind === "apart" && <PathList paths={state.files} />}
+      {folder.left_out.length > 0 && (
+        <>
+          <p className="tone-warn">{t("tasks.place.leftOut")}</p>
+          <PathList paths={folder.left_out} />
+        </>
       )}
     </Panel>
   );

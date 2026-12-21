@@ -159,7 +159,8 @@ your computer.
 - When you accept the work, the files are added to the project's folder. The
   next tasks of the project start from there. If you or another task changed
   the same file meanwhile, nothing is overwritten: the task says which files
-  it kept apart.
+  it kept apart. Links that lead out of the task's folder are never followed;
+  the task lists what was left out.
 - Nothing in these folders is sent to GitHub, and no pull request is opened.
 - The history of the files is kept with Git. If Git is missing, the task
   offers to install it.
