@@ -33,7 +33,7 @@ export function CodeText({ code }: { code: string }) {
   const long = lines.length > LINES_SHOWN;
   return (
     <>
-      <pre tabIndex={0} className="selectable">
+      <pre tabIndex={0} className="selectable" role="region" aria-label={t("rich.code")}>
         <code>{long && !all ? lines.slice(0, LINES_SHOWN).join("\n") : code}</code>
       </pre>
       {long && (

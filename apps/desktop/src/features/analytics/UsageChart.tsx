@@ -4,6 +4,7 @@ import { axisTicks, labelIndices, niceMax } from "@/lib/chart";
 import { formatCompact, formatInt, formatUsd } from "@/lib/format";
 import { bucketAxisLabel } from "@/lib/ranges";
 import { t as tt } from "@/lib/i18n";
+import { useRoving } from "@/lib/roving";
 
 export type ChartMetric = "requests" | "tokens" | "cost";
 
@@ -24,6 +25,9 @@ function formatValue(v: number, metric: ChartMetric): string {
 export function UsageChart({ points, metric }: { points: readonly UsagePoint[]; metric: ChartMetric }) {
   const [view, setView] = useState<"chart" | "table">("chart");
   const [active, setActive] = useState<number | null>(null);
+  // The bars are one Tab stop (the newest, or the last one visited); the arrow keys, Home and End move along them.
+  const [cursor, setCursor] = useState<number | null>(null);
+  const bar = useRoving({ count: points.length, selectedIndex: cursor ?? points.length - 1, onMove: setCursor, orientation: "horizontal" });
   const top = niceMax(Math.max(...points.map((p) => valueOf(p, metric)), 0), metric !== "cost");
   const ticks = axisTicks(top);
   const labelled = new Set(labelIndices(points.length, 10));
@@ -64,18 +68,21 @@ export function UsageChart({ points, metric }: { points: readonly UsagePoint[]; 
                 <span key={t} />
               ))}
             </div>
-            <div className="chart-bars" role="list" onMouseLeave={() => setActive(null)}>
+            <div className="chart-bars" role="list" aria-label={tt("analytics.usagePerPeriod")} onMouseLeave={() => setActive(null)}>
               {points.map((p, i) => {
                 const v = valueOf(p, metric);
                 return (
                   <div
                     key={p.bucket}
                     role="listitem"
-                    tabIndex={0}
+                    {...bar(i)}
                     className={`chart-col${active === i ? " is-active" : ""}`}
                     aria-label={`${bucketAxisLabel(p.bucket)}: ${formatValue(v, metric)}`}
                     onMouseEnter={() => setActive(i)}
-                    onFocus={() => setActive(i)}
+                    onFocus={() => {
+                      setActive(i);
+                      setCursor(i);
+                    }}
                     onBlur={() => setActive(null)}
                   >
                     {v > 0 && <span className="chart-fill" style={{ height: `${Math.max((v / top) * 100, 1)}%` }} />}

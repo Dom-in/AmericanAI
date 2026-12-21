@@ -23,8 +23,10 @@
 .fr-lang:hover {
   background: var(--bg-hover);
 }
+/* The ring is a box-shadow (base.css); the outline stays transparent so forced colours can show it. */
 .fr-lang:focus-visible {
-  outline: var(--focus-ring);
+  outline: 2px solid transparent;
+  box-shadow: var(--focus-ring);
 }
 .fr-lang.is-selected {
   border-color: var(--accent-line);
@@ -97,11 +99,10 @@
   font-weight: var(--w-bold);
   text-wrap: balance;
 }
+/* Focus lands here on each step only so a screen reader says it; like every page title
+   (base.css, h1[tabindex="-1"]) it is not a control and gets no ring. */
 .start-title:focus {
   outline: none;
-}
-.start-title:focus-visible {
-  outline: var(--focus-ring);
 }
 .start-lead {
   color: var(--text-muted);
@@ -146,7 +147,8 @@
 .start-way:focus-visible,
 .start-example:focus-visible,
 .start-job:focus-visible {
-  outline: var(--focus-ring);
+  outline: 2px solid transparent;
+  box-shadow: var(--focus-ring);
 }
 .start-way:disabled {
   cursor: default;
