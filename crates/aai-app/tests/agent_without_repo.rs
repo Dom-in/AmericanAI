@@ -337,7 +337,8 @@ async fn stopping_the_company_ends_a_running_outside_agent() {
         .ext_agent_decide(&w.owner, &asked[0].id, true)
         .await
         .unwrap();
-    w.core.start_task_work(task).await.unwrap();
+    // The background worker may have continued it already.
+    let _ = w.core.start_task_work(task).await;
     while !beat.exists() {
         assert!(w.core.is_task_running(task), "it ended before it started");
         tokio::time::sleep(std::time::Duration::from_millis(20)).await;
