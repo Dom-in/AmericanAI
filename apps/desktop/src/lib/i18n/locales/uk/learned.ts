@@ -96,4 +96,9 @@ export default {
   "chat.done": "Збережено як урок.",
   notMeasuredChat: "Це ваша власна вказівка. Порівнювати немає з чим.",
   "reason.corrected": "ви написали це в чаті",
+  "best.usual": "Звичайне завдання: {figures}",
+  "best.tokens": { one: "{tokens} токен", few: "{tokens} токени", many: "{tokens} токенів", other: "{tokens} токена" },
+  "best.timeUnknown": "час невідомий",
+  "best.tokensUnknown": "токени невідомі",
+  "best.costUnknown": "вартість невідома",
 };

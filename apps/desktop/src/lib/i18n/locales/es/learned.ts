@@ -96,4 +96,9 @@ export default {
   "chat.done": "Recordado como lección.",
   notMeasuredChat: "Lo pediste tú. No hay nada que comparar.",
   "reason.corrected": "lo escribiste en el chat",
+  "best.usual": "Una tarea habitual: {figures}",
+  "best.tokens": { one: "{tokens} token", other: "{tokens} tokens" },
+  "best.timeUnknown": "tiempo desconocido",
+  "best.tokensUnknown": "tokens desconocidos",
+  "best.costUnknown": "coste desconocido",
 };

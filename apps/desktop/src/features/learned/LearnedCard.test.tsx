@@ -85,12 +85,14 @@ describe("Repeated work", () => {
 });
 
 describe("Who does what best", () => {
-  const best: BestFor = { work_kind: "bug", compared: "employees", options: [{ id: "e1", name: "Ada", tally: { with_problem: 1, tasks: 10 } }, { id: "e2", name: "Bob", tally: { with_problem: 5, tasks: 10 } }], verdict: "first", needed: 10 };
+  const best: BestFor = { work_kind: "bug", compared: "employees", options: [{ id: "e1", name: "Ada", tally: { with_problem: 1, tasks: 10 }, usual: { seconds: 240, tokens: 12_000, cost_usd: 0.03 } }, { id: "e2", name: "Bob", tally: { with_problem: 5, tasks: 10 }, usual: { seconds: null, tokens: null, cost_usd: null } }], verdict: "first", needed: 10 };
   it("names someone only when the counts say so, and shows the counts", () => {
     const out = html(<Compared best={best} />);
     expect(out).toContain("Ada had clearly fewer problems");
     expect(out).toContain("9 of 10 tasks without problems");
     expect(out).toContain("5 of 10 tasks without problems");
+    expect(out).toContain("A usual task: 4m · 12K tokens · $0.03");
+    expect(out).toContain("A usual task: time not known · tokens not known · cost not known");
     const early = html(<Compared best={{ ...best, verdict: "not_enough_data" }} />);
     expect(early).toContain("Not enough data yet");
     expect(early).not.toContain("fewer problems");

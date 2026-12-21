@@ -8,6 +8,7 @@
 //! Below [`ENOUGH_TASKS`] on either side, or without a clear difference, that
 //! is what is said.
 
+use super::effort::Effort;
 use super::measure::Tally;
 use super::store::{CHAT_REPLY, ImproveStore, RECORDED, WORK_KIND, internal};
 use crate::learning::LessonRecorder;
@@ -40,16 +41,19 @@ pub enum Best {
     First,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Candidate {
     /// The employee's id, or the model's name.
     pub id: String,
     pub name: String,
     pub tally: Tally,
+    /// What a usual one of these tasks took. For the owner to see; it does
+    /// not count in the verdict.
+    pub usual: Effort,
 }
 
 /// One kind of work that several employees, or several models, have done.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct BestFor {
     pub work_kind: String,
     pub compared: Compared,
@@ -97,24 +101,34 @@ fn compare(work_kind: String, compared: Compared, mut options: Vec<Candidate>) -
     }
 }
 
+/// By id, with what each of their tasks took.
+type Options = BTreeMap<String, (Candidate, Vec<Effort>)>;
+
 impl LessonRecorder {
     /// Side by side, for every kind of work more than one employee or model
     /// has done in the company. Kinds with something to say come first.
     pub async fn who_does_best(&self, company: CompanyId) -> CoreResult<Vec<BestFor>> {
-        let mut groups: BTreeMap<(Compared, String), BTreeMap<String, Candidate>> = BTreeMap::new();
+        let effort = self.improve.effort(company).await?;
+        let mut groups: BTreeMap<(Compared, String), Options> = BTreeMap::new();
         for t in self.improve.finished_work(company).await? {
+            // Without a record of its calls, what a task took is not known.
+            let took = effort.get(&t.task).copied().unwrap_or_default();
             let mut add = |compared, id: String, name: String| {
-                groups
+                let (one, all) = groups
                     .entry((compared, t.work_kind.clone()))
                     .or_default()
                     .entry(id.clone())
-                    .or_insert_with(|| Candidate {
-                        id,
-                        name,
-                        tally: Tally::default(),
-                    })
-                    .tally
-                    .add(t.problem);
+                    .or_insert_with(|| {
+                        let one = Candidate {
+                            id,
+                            name,
+                            tally: Tally::default(),
+                            usual: Effort::default(),
+                        };
+                        (one, Vec::new())
+                    });
+                one.tally.add(t.problem);
+                all.push(took);
             };
             add(Compared::Employees, t.employee, t.employee_name);
             if let Some(model) = t.model {
@@ -125,7 +139,11 @@ impl LessonRecorder {
             .into_iter()
             .filter(|(_, options)| options.len() > 1)
             .map(|((compared, kind), options)| {
-                compare(kind, compared, options.into_values().collect())
+                let options = options.into_values().map(|(one, all)| Candidate {
+                    usual: Effort::usual(&all),
+                    ..one
+                });
+                compare(kind, compared, options.collect())
             })
             .collect();
         out.sort_by_key(|b| match b.verdict {
@@ -139,6 +157,7 @@ impl LessonRecorder {
 
 /// A task with an outcome that one employee worked on alone.
 struct Finished {
+    task: String,
     work_kind: String,
     employee: String,
     employee_name: String,
@@ -176,6 +195,7 @@ impl ImproveStore {
                     n("models")? == n("runs")? && n("different")? == 1 && n("switches")? == 0;
                 let model: Option<String> = r.try_get("model").map_err(internal)?;
                 Ok(Finished {
+                    task: get("id")?,
                     work_kind: get("work_kind")?,
                     employee: get("employee_id")?,
                     employee_name: get("employee_name")?,
@@ -201,6 +221,7 @@ mod tests {
                     with_problem: *with_problem,
                     tasks: *tasks,
                 },
+                usual: Effort::default(),
             })
             .collect();
         let b = compare("bug".into(), Compared::Employees, options);

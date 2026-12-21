@@ -95,13 +95,21 @@ export interface RepeatedWork {
   skill_name: string;
 }
 
+/** What a usual task took; `null`: not known. Only shown, it does not decide who is named. */
+export interface Effort {
+  /** Without waiting and review. */
+  seconds: number | null;
+  tokens: number | null;
+  cost_usd: number | null;
+}
+
 /** Employees or models side by side for one kind of work. */
 export interface BestFor {
   /** A task category, or the word a plan used. */
   work_kind: string;
   compared: "employees" | "models";
   /** Best first; those with too little work last. */
-  options: { id: string; name: string; tally: Tally }[];
+  options: { id: string; name: string; tally: Tally; usual: Effort }[];
   verdict: "not_enough_data" | "no_clear_difference" | "first";
   /** Tasks each needs before anything is said. */
   needed: number;
