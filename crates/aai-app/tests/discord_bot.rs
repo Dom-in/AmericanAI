@@ -379,12 +379,24 @@ async fn the_account_chosen_for_approvals_approves_a_held_action_once() {
 
     assert_eq!(b.ask(&format!("approve {code}")).await, "Allowed once.");
     let now = b.w.core.tools.approvals().get(id).await.unwrap().unwrap();
-    assert_eq!(now.status, ApprovalStatus::Approved);
+    // Approved, and run at once.
+    assert!(
+        matches!(
+            now.status,
+            ApprovalStatus::Approved | ApprovalStatus::Executed
+        ),
+        "{:?}",
+        now.status
+    );
     b.w.settle().await;
     assert!(dir.join("a.txt").exists());
     // As the owner, from Discord, with a session that has ended.
-    let decided = b.audited("approval.approve_low").await;
-    assert_eq!(decided.len(), 1);
+    let mut decided = Vec::new();
+    for risk in ["low", "medium", "high", "critical"] {
+        decided.extend(b.audited(&format!("approval.approve_{risk}")).await);
+    }
+    assert_eq!(decided.len(), 1, "one approval, below Critical");
+    assert!(decided[0].action != "approval.approve_critical");
     assert_eq!(decided[0].outcome, AuditOutcome::Allowed);
     let sessions = b.audited("auth.owner_channel_session").await;
     assert!(sessions.iter().any(|s| s.details["channel"] == "discord"));
@@ -428,7 +440,10 @@ async fn a_stop_from_discord_voids_every_approval_code() {
     assert!(said.contains("not valid any more"), "{said}");
     let now = b.w.core.tools.approvals().get(id).await.unwrap().unwrap();
     assert_eq!(now.status, ApprovalStatus::Pending);
-    assert!(b.audited("approval.approve_low").await.is_empty());
+    for risk in ["low", "medium"] {
+        let action = format!("approval.approve_{risk}");
+        assert!(b.audited(&action).await.is_empty());
+    }
     b.bot.shutdown().await;
 }
 

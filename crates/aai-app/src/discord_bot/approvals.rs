@@ -8,6 +8,7 @@
 use crate::AppCore;
 use crate::phone_link::ChannelActors;
 use crate::phone_link::feed::Feed;
+use aai_comms::NotificationKind;
 use aai_ownerlink::discord::DiscordLink;
 use aai_security::Clock;
 use std::sync::Arc;
@@ -32,7 +33,7 @@ pub(super) fn spawn(
             tokio::select! {
                 _ = tick.tick() => {}
                 d = deliveries.recv() => match d {
-                    Ok(d) if d.notification.kind == "approval_needed" => {}
+                    Ok(d) if matches!(d.notification.kind, NotificationKind::ApprovalNeeded) => {}
                     Ok(_) | Err(RecvError::Lagged(_)) => continue,
                     Err(RecvError::Closed) => break,
                 },
