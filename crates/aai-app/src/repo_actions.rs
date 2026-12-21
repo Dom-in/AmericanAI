@@ -448,6 +448,8 @@ impl AppCore {
             run,
             tool: "shell.run".into(),
             action: GrantAction::Execute,
+            // As the registry's gate decides it for this tool.
+            goes_online: tool.descriptor().environment == aai_tools::ExecEnvironment::Network,
             risk: RiskLevel::High,
             arguments: args.clone(),
             working_folder: ctx.workspace.root().display().to_string(),
