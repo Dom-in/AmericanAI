@@ -612,7 +612,9 @@
 }
 .palette-foot {
   display: flex;
-  gap: var(--s4);
+  /* Longer languages wrap whole hints onto a second row, never a hint's own words. */
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s4);
   padding: var(--s2) var(--s4);
   border-top: 1px solid var(--border);
   background: var(--bg-raised);
@@ -623,6 +625,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--s1);
+  white-space: nowrap;
 }
 
 /* ---- Planned and no-backend states ---------------------------------------- */
