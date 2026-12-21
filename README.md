@@ -75,6 +75,9 @@ the job in one sentence, or pick a ready-made profile from the Marketplace.
 
 **Updates.** If you turn on update checks, the app tells you when there is a new
 version. It checks the update's signature and installs it only after you click.
+<!-- TODO(B13 #293): when the "What's new" popup is in dev, add:
+After an update, the app shows a short "What's new" window once, with a few
+highlights and a link to the full release notes. A new install does not show it. -->
 
 ## What you can do
 
@@ -180,33 +183,31 @@ service's own pages. Most apps were not tried with real accounts, so use
   models if the first one fails.
 - Outside tools through MCP, and outside agents through the Agent Client
   Protocol (ACP). Each permission an outside agent asks for needs your yes.
+<!-- TODO(B13 #267, #268): when repository actions are in dev, add:
+- **Repository actions**: save a setup script and named commands for a
+  repository, such as "run tests" or "start the dev server". Before you approve
+  one, you see exactly what will run, in which folder and with which files.
+  After that it runs with one click, and a passing run can be the proof for a
+  task. If a file it uses changes, it asks you again. -->
 
 ## What it cannot do yet
 
 - **It runs on Windows only.** There is no Mac or Linux version.
 - **Plan sign-in is new.** Signing in with Claude or ChatGPT was not tried with
   a real account yet. In the chat, an answer through Claude Code uses no tools.
-- **Only you can use your own ChatGPT plan.** Another person or a linked device
-  is refused.
-  <!-- TODO(B12 #289): when bundle 12 (#292) is in dev, replace the point above with:
 - **Only you can put your own plan to work.** Your Claude Code sign-in and your
   ChatGPT plan work only when you, the owner, set them up and allow them.
   Nobody else, not even an admin, can connect them, switch them on or give them
-  to an employee. -->
+  to an employee. A linked device can never use your ChatGPT plan.
 - **A plan is not an API key.** A Claude or ChatGPT plan does not give you one.
   The vendor decides what your plan allows.
-- **Spending limits do not see everything.** Work through Claude Code, Codex
-  and other AI apps on this PC is not counted towards spending limits, and a
-  task run through one of these apps does not check the limits before it
-  starts. In the chat, under a spending limit, an answer through Claude Code is
-  held to one turn and 8,192 output tokens. Prices are estimates.
-  <!-- TODO(B12 #286, #290): when bundle 12 (#292) is in dev, replace the point above with:
 - **Spending limits and AI apps on this PC.** Task runs and chat answers through
   Claude Code, Codex and other AI apps on this PC count towards spending limits,
   but their cost is always "unknown". So under a money limit they wait for you,
   unless you allowed work with no known price. Under a token limit they do not
   start at all, because these apps cannot promise to stay within a number of
-  tokens. Prices are estimates. -->
+  tokens. In the chat, under a money limit, an answer through Claude Code is
+  held to one turn and 8,192 output tokens. Prices are estimates.
 - **Browser sign-in apps wait.** The 39 Marketplace apps that only sign in
   through the browser cannot be connected yet.
 - **The phone link does not chat.** Telegram handles approvals and the
@@ -249,8 +250,13 @@ service's own pages. Most apps were not tried with real accounts, so use
 
 ### What the command guard does not stop
 
-Employees' commands run as your Windows user and can read what you can read.
-The guard checks names and settings. It is not a wall. It does **not** stop:
+Employees' commands cannot start ssh or PuTTY programs or set git's ssh
+command. They get a home folder of their own, and their git does not see your
+global git config, credential helper or extra web headers.
+
+But employees' commands still run as your Windows user and can read what you
+can read. The guard checks names and settings. It is not a wall. It does
+**not** stop:
 
 - a script that builds a program name while it runs (running any script needs
   the unrestricted shell permission and your approval);
@@ -273,11 +279,6 @@ The guard checks names and settings. It is not a wall. It does **not** stop:
 Only running employees' commands under a separate Windows account would close
 these gaps. Until then, approve an unrestricted command only when you understand
 its command line.
-
-<!-- TODO(B12 #283, #285): when bundle 12 (#292) is in dev, add before the list:
-Employees' commands cannot start ssh or PuTTY programs or set git's ssh command.
-They get a home folder of their own, and their git does not see your global git
-config, credential helper or extra web headers. -->
 
 **"This PC only".** A connected app counts as going online, so a result with
 "ask me first before it goes online" asks before each of its tools. If an app

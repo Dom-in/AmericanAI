@@ -53,28 +53,37 @@ your own Claude or ChatGPT plan.
 - **ssh addresses for repositories are refused.** Employees' git uses https and
   your token. A repository that was set up with an ssh address shows what to do
   in plain words (#278).
-- **Under a spending limit, a chat answer through Claude Code is shorter.** It is
-  held to one turn and 8,192 output tokens, and the limit check counts those
-  8,192. A small token limit can now stop such an answer before it starts
-  (#284). Requests to other AI services carry the output limit that the
-  spending check counted (#277).
-- **AmericasM Expert is no longer a built-in skill.** It is a download in the
-  Marketplace. If you used it, you keep it (#222).
-- **AmericanAI is now open source** under AGPL-3.0-only, with a paid commercial
-  licence for companies that want other terms. Versions up to v0.1.1 keep "all
-  rights reserved" (#145).
-
-<!-- TODO(B12 #286, #290, #289): when bundle 12 (#292) is in dev, add these points:
 - **AI apps on this PC now go through spending limits.** Task runs and chat
   answers through Claude Code, Codex and other AI apps on this PC count towards
   the company's and the employee's limits. Their cost is always "unknown". Under
   a money limit, with "allow work with no known price" off (the default), they
   wait for you. Under a token limit a task run does not start, and a chat answer
   does not start either, because these apps cannot promise to stay within a
-  number of tokens. Before v0.1.2 these runs skipped the limits (#286, #290).
+  number of tokens. Under a money limit a chat answer through Claude Code is
+  held to one turn and 8,192 output tokens. Before v0.1.2 these task runs
+  skipped the limits, and the chat showed an invented estimate (#284, #286,
+  #290). Requests to other AI services carry the output limit that the spending
+  check counted (#277).
 - **Only the owner can put their own plan to work.** An admin can no longer
   connect, switch on or staff an employee on the owner's own Claude Code
-  sign-in or ChatGPT plan. Anyone with the right can still switch it off (#289). -->
+  sign-in or ChatGPT plan. Anyone with the right can still switch it off. The
+  employee page and the chat say when an employee works on the owner's own
+  account (#289).
+- **AmericasM Expert is no longer a built-in skill.** It is a download in the
+  Marketplace. If you used it, you keep it (#222).
+- **AmericanAI is now open source** under AGPL-3.0-only, with a paid commercial
+  licence for companies that want other terms. Versions up to v0.1.1 keep "all
+  rights reserved" (#145).
+
+<!-- TODO(B13 #293, #267, #268): when these are in dev, add:
+- **"What's new" after an update.** After an update the app shows a short window
+  once, with a few highlights and a link to the full release notes. A new
+  install does not show it (#293).
+- **Repository actions.** Save a setup script and named commands for a
+  repository. You approve each one after seeing exactly what will run, in which
+  folder and with which files; then it runs with one click, and a passing run
+  can be the proof for a task. A changed file means a new approval (#267, #268).
+-->
 
 ### Chat
 
@@ -88,7 +97,8 @@ your own Claude or ChatGPT plan.
 - Steps, plans, approvals and questions are inside the conversation (#150).
 - Messages to someone who is busy wait. You can change or take back your
   message until the employee reads it. A held message says why it waits, with
-  the button that fixes it (#174, #240, #250, #258, #261, #276).
+  the button that fixes it, and stays held until you send it (#174, #240, #250,
+  #258, #261, #276, #288).
 - Attach pictures and text files: pick, paste or drop them. Files from earlier
   in a chat go to a newly chosen AI only after you were told. At most 20 files
   or 40 MiB can wait unsent per person (#191, #252).
@@ -109,6 +119,9 @@ your own Claude or ChatGPT plan.
 
 - The first start connects an AI, asks what you need and introduces one employee.
   Nothing is sent before you press Send (#121, #183, #239).
+- Practice mode is called by its name everywhere, Start says in plain words when
+  work waits for an AI, and after you connect an AI, work that waited goes on
+  (#280, #281, #287).
 - **Use your Claude account.** You sign in on Anthropic's website through
   Anthropic's Claude Code app. A missing Claude Code can be installed from the
   card (#127, #129, #192, #226). *Not tried with a real account yet.*
@@ -119,8 +132,9 @@ your own Claude or ChatGPT plan.
 - **Choose who may use your account**: on the account card, under AI apps on
   this PC, and on the company and employee pages. Taking it back stops running
   work that relied on it (#226, #239).
-- Your ChatGPT plan answers only you. Another signed-in person or a linked
-  device is refused (#275).
+- Your own plan answers only you. Another signed-in person cannot use your
+  ChatGPT plan, and a linked device never can. Only you can put your Claude
+  Code sign-in or ChatGPT plan to work for an employee (#275, #289).
 - A simpler page for connecting an AI, with a guide for getting a key (#162).
 - Simpler pages for models, local AI and AI services (#161, #180, #182).
 - **Check it now**: test in the hire step whether an AI can use tools. The step
@@ -312,8 +326,12 @@ your own Claude or ChatGPT plan.
   #251).
 - Letting a company use the AI apps on this PC is the owner's decision, also
   for a company made from a template (#226).
+- **Employees' shell.** Commands cannot start ssh or PuTTY programs or set git's
+  ssh command. They get a home folder of their own, and their git does not see
+  your global git config, credential helper or extra web headers. The deny list
+  also reaches script hosts, interpreters and git aliases (#283, #285).
 - Limits of the command guard are written down in the README: it checks names
-  and settings, and commands still run as your Windows user.
+  and settings, and commands still run as your Windows user (#285).
 
 ### For developers
 
