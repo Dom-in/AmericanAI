@@ -32,6 +32,7 @@ export default {
   "wait.approveApp": "Waiting for you to allow the AI app this employee works through to start.",
   "start.goesRound": "The work was started again several times and came back each time without doing anything. It is held now. Start it yourself to try once more.",
   "wait.answer": "Waiting for your answer.",
+  "wait.outsideWork": "The work is finished and waits for your check.",
   "wait.paused": "Paused.",
   "wait.verify": "The work is finished and waits for a check against its acceptance criteria.",
   "wait.finishedBut": "The work is finished, but it needs your decision.",

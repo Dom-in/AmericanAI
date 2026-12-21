@@ -32,6 +32,7 @@ export default {
   "wait.approveApp": "Espera a que permitas iniciar la aplicación de IA con la que trabaja este empleado.",
   "start.goesRound": "El trabajo se reinició varias veces y siempre volvió sin hacer nada. Ahora está en espera. Inícialo tú para intentarlo otra vez.",
   "wait.answer": "Esperando tu respuesta.",
+  "wait.outsideWork": "El trabajo está terminado y espera tu revisión.",
   "wait.paused": "En pausa.",
   "wait.verify": "El trabajo está terminado y espera una revisión según sus criterios de aceptación.",
   "wait.finishedBut": "El trabajo está terminado, pero necesita tu decisión.",

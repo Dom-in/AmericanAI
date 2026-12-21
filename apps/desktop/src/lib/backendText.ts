@@ -149,6 +149,7 @@ const RULES: Rule[] = [
   // The same file: work an AI app could not start
   [/^the owner has not allowed this employee to change files$/, () => ({ key: "perm.files", detail: false })],
   [/^([\w.-]+) on this computer is too old to keep its changes inside the work folder \(/, (m) => ({ key: "start.appTooOld", params: { app: m[1] ?? "" }, detail: true })],
+  [/^[\w.-]+ finished; its changes await review$/, () => ({ key: "wait.outsideWork", detail: false })],
   // aai-app work.rs GOES_ROUND
   [/^it was started again several times and each time came back to wait for an approval without doing anything\b/, () => ({ key: "start.goesRound", detail: false })],
   [/^waiting for your answer$/, () => ({ key: "wait.answer", detail: false })],

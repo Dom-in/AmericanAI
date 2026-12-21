@@ -1,3 +1,4 @@
+import { ResultText } from "@/components/ResultText";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Check, CircleHelp, Files, Pencil, Play, Square, X } from "lucide-react";
 import { useState } from "react";
@@ -216,11 +217,16 @@ function TaskBody({ view }: { view: TaskView }) {
         {task.result.failure && <div className="tone-danger selectable"><BackendReason text={task.result.failure.message} /></div>}
         {summary &&
           (open && task.assignee ? (
-            <OwnerNoteComments id={`result:${task.id}`} title={task.title} passages={summary.split("\n")} runId={null} taskId={task.id}>
-              <p className="prose selectable">{summary}</p>
-            </OwnerNoteComments>
+            <ResultText
+              text={summary}
+              around={(words, lines) => (
+                <OwnerNoteComments id={`result:${task.id}`} title={task.title} passages={lines} runId={null} taskId={task.id}>
+                  {words}
+                </OwnerNoteComments>
+              )}
+            />
           ) : (
-            <p className="prose selectable">{summary}</p>
+            <ResultText text={summary} />
           ))}
         {task.result.deliverables.length > 0 && (
           <ul className="plain-list">

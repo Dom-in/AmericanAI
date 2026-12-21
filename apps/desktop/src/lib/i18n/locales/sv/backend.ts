@@ -32,6 +32,7 @@ export default {
   "wait.approveApp": "Väntar på att du tillåter att AI-appen som medarbetaren arbetar genom startar.",
   "start.goesRound": "Arbetet startades om flera gånger och kom tillbaka varje gång utan att göra något. Nu hålls det. Starta det själv för att försöka igen.",
   "wait.answer": "Väntar på ditt svar.",
+  "wait.outsideWork": "Arbetet är klart och väntar på din kontroll.",
   "wait.paused": "Pausad.",
   "wait.verify": "Arbetet är klart och väntar på en kontroll mot sina godkännandekriterier.",
   "wait.finishedBut": "Arbetet är klart, men det behöver ditt beslut.",
