@@ -92,6 +92,9 @@ const LEGACY: Legacy[] = [
   [/^an import is applied by a signed-in person$/, "bundle.human_only"],
   [/^"(.+)" is not a date \(YYYY-MM-DD\)$/, "digest.bad_date", (m) => ({ date: m[1] ?? "" })],
   [/^planning decisions are made by a signed-in person$/, "planning.human_only"],
+  // crates/aai-app/src/ext_agents.rs OWNERS_OWN_ACCOUNT
+  [/^only the owner can do this: the agent app works on the owner's own account and plan/, "ext_agent.owners_own"],
+  [/^only the owner can do this: it uses the owner's own ChatGPT plan/, "ext_agent.owners_plan"],
   // src-tauri/src/updater.rs
   [/^Updates are not configured for this build/, "update.not_configured"],
   [/^The update public key in this build is not a valid minisign key/, "update.bad_public_key"],

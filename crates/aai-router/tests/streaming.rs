@@ -175,7 +175,7 @@ async fn an_error_as_the_first_stream_event_still_falls_back() {
     );
     assert_eq!(flaky.calls(), 1);
     let (text, _) = text_of(routed.stream).await;
-    assert_eq!(text, "[mock:model-b] hello there");
+    assert_eq!(text, format!("[mock:model-b] {}", aai_gateway::TRIAL_REPLY));
 }
 
 #[tokio::test]

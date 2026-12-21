@@ -10,6 +10,7 @@ export default {
   account: "Обліковий запис ChatGPT",
   connected: "Підключено",
   using: "Використовується план ChatGPT",
+  sharedThroughEmployee: "Усі, хто може дати цьому працівникові роботу або написати йому в чаті, користуються планом ChatGPT власника.",
   manageUsage: "Керувати використанням",
   notAllowed: "Ще не дозволено",
   notAllowedHint: "Ви ввійшли, але не дозволили AmericanAI використовувати ваш план. Продовжте, щоб дозволити.",

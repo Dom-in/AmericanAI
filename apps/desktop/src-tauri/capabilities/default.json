@@ -147,6 +147,7 @@
     "allow-company-goal-link",
     "allow-simple-start-models",
     "allow-simple-start-begin",
+    "allow-simple-start-connect",
     "allow-task-merge-status",
     "allow-task-merge-check",
     "allow-merge-waits",

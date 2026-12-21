@@ -139,6 +139,8 @@ describe("settings", () => {
     expect(validateMode({ mode: "direct" })).toBeNull();
     expect(validateMode({ mode: "fork", upstream_remote: "upstream", upstream_url: "https://github.com/a/b.git" })).toBeNull();
     expect(validateMode({ mode: "fork", upstream_remote: "upstream", upstream_url: "ftp://x" })).toMatch(/https/);
+    expect(validateMode({ mode: "fork", upstream_remote: "upstream", upstream_url: " https://github.com/a/b.git" })).toMatch(/https/);
+    expect(validateMode({ mode: "fork", upstream_remote: "upstream", upstream_url: "https://github.com/a/b.git\n" })).toMatch(/https/);
     for (const url of ["git@github.com:a/b.git", "ssh://git@github.com/a/b.git", "git+ssh://host/a/b"]) {
       expect(validateMode({ mode: "fork", upstream_remote: "upstream", upstream_url: url })).toBe(
         "AmericanAI cannot use ssh addresses. Use the https address (like https://github.com/owner/name.git) and connect a git account with a token.",

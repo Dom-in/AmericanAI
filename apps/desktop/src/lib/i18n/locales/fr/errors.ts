@@ -52,6 +52,8 @@ export default {
   "bundle.human_only": "Une importation doit être appliquée par une personne connectée.",
   "digest.bad_date": "« {date} » n’est pas une date (AAAA-MM-JJ).",
   "planning.human_only": "Les décisions de planification sont prises par une personne connectée.",
+  "ext_agent.owners_own": "Seul le propriétaire peut faire cela. L'application d'agent utilise le compte et l'abonnement personnels du propriétaire : demandez-lui.",
+  "ext_agent.owners_plan": "Seul le propriétaire peut faire cela. Cela utilise le forfait ChatGPT personnel du propriétaire : demandez-lui.",
   "update.not_configured": "Les mises à jour ne sont pas configurées pour cette version. Installez les nouvelles versions à la main.",
   "update.bad_public_key": "La clé de mise à jour de cette version n’est pas valide ; les mises à jour sont désactivées.",
   "update.insecure_endpoint": "L’adresse de mise à jour {url} n’utilise pas HTTPS ; les mises à jour sont désactivées.",

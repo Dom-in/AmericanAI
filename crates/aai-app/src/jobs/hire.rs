@@ -291,6 +291,13 @@ impl AppCore {
             | RecruitmentDecision::Approved { proposal: p } => p,
         };
         let employee = recruiter.execute(&ready, Some(Approver::Owner)).await?;
+        crate::ext_agents::confirm_if_owner(
+            &self.db,
+            actor,
+            employee.id,
+            &employee.profile.tool_permissions,
+        )
+        .await?;
         if let Some(source) = &package {
             // Their runs are confined to the package's hosts through this
             // record; without it they must not work.

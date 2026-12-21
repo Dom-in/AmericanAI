@@ -179,7 +179,26 @@ impl World {
     /// Everything sent so far was looked at: a command after it is done.
     async fn settled(&self) {
         let before = self.fake.posted(OWNER_DM).len();
+        let tasks = |w: &Self| {
+            w.commands()
+                .iter()
+                .filter(|c| **c == ChatCommand::Tasks)
+                .count()
+        };
+        let asked = tasks(self);
         self.dm("tasks");
+        // Messages act in order, so once this "tasks" has acted, every earlier
+        // one has too. A late answer to an earlier message must not count.
+        for _ in 0..1500 {
+            if tasks(self) > asked {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        assert!(
+            tasks(self) > asked,
+            "it did not happen: a later command acts"
+        );
         let done = |s: &Inner| s.posts.iter().filter(|(c, _)| c == OWNER_DM).count() > before;
         self.fake.until("a later command is answered", done).await;
     }

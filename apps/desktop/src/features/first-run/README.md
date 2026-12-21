@@ -17,7 +17,14 @@ and it continues where it stopped after the app was closed.
 
 "Start" calls `simple_start_begin`, which creates the company and one employee
 without tools, and opens `/chat/<employee>`. The chat opens with a fixed welcome and three
-first jobs (`FirstJobs.tsx`); a click only fills the message box.
+first jobs (`FirstJobs.tsx`); a click only fills the message box. The owner's goal
+becomes the company's mission; it is never put in the message box.
+
+**Without an AI** ("Go on without an AI", always shown on step 1) the company and the
+employee are made all the same. Nothing answers: the chat says so, with one button,
+"Connect an AI", which opens `/connect-ai/<employee>` (`ConnectAiPage.tsx`): step 1
+again, then "Connect to <name>" calls `simple_start_connect`, and work that waited
+goes on. A message sent before that waits; the chat's status line has the same one button.
 
 **No model is called before the owner sends a message.** The key test asks the
 service for its model list, which costs nothing.
@@ -33,7 +40,9 @@ service for its model list, which costs nothing.
   the plan and says so first, because answering in the chat counts as work.
 - When "Start" also changes the rules of a company that is already there
   (allowing the apps on this PC), the last step says so in one line.
-- The test provider is always called a test: its replies are not a real AI.
+- The test provider is always called practice mode, by that name, never by its
+  model ids: it is not a real AI and never pretends to answer.
+- Never fake an answer: without an AI the work waits.
 - Progress is kept in local storage (`flow.ts`) and never holds a key.
 - Every failure is a `Problem`: what happened, and one button that helps.
 - Plain words only. `FirstRun.test.ts` checks every language for technical ones.

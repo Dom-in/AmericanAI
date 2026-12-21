@@ -175,6 +175,7 @@ export default {
   workStoppedError: "Work on a task stopped with an error",
   interruptedOnClose: "{name}: interrupted when the app closed",
   notContinued: "not continued",
+  waitsForAi: "Waits until an AI can take this work. Connect one, or check your AI accounts.",
   "mapGroup.working.label": "Working",
   "mapGroup.working.meaning": "A run is moving: planning, doing, checking or handing over.",
   "mapGroup.needs_you.label": "Waiting for your OK",

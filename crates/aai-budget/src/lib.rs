@@ -15,7 +15,10 @@
 //! company can allow it ([`BudgetGate::set_allow_unpriced`]).
 //!
 //! Spend is read from `model_usage`, which `aai-gateway` writes for every
-//! request it makes. This crate never estimates or fills in a cost. Runs in
+//! request it makes, and from what external agent CLIs reported: one
+//! `ext_run_usage` row per task launch and one `chat_replies` row per chat
+//! answer (their reported tokens; their cost is always unknown).
+//! This crate never estimates or fills in a cost. Runs in
 //! progress hold budget with [`BudgetGate::reserve`] and release it with
 //! [`BudgetGate::settle`].
 //!

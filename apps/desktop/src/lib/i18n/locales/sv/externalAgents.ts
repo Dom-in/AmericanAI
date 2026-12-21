@@ -41,6 +41,7 @@ export default {
   staffingNote: "En anställd som arbetar genom en app gör sina uppgifter där, i en egen kopia av koden. Dina regler, pauser och nödstoppet gäller fortfarande, och första användningen kräver ditt godkännande. Färdigt arbete väntar på din kontroll.",
   engine: "AmericanAI:s egen motor",
   worksThrough: "Hur {name} arbetar",
+  onOwnersAccount: "{name} arbetar via {app}, på ägarens eget konto och abonnemang. Alla som kan ge {name} arbete eller skriva till {name} i chatten använder det abonnemanget.",
   staffFailed: "Kunde inte ändra hur {name} arbetar",
   notYetAllowed: "{name} får inte använda appar på den här datorn än, så uppgifterna skulle nekas.",
   notYetAllowedCompany: "{name} får inte använda appar på den här datorn än, så uppgifterna skulle nekas. Att tillåta det ändrar också företagets regler, så att fler medarbetare kan få tillåtelse.",

@@ -175,6 +175,7 @@ export default {
   workStoppedError: "Робота над завданням зупинилася з помилкою",
   interruptedOnClose: "{name}: перервано під час закриття застосунку",
   notContinued: "не продовжено",
+  waitsForAi: "Чекає, доки якийсь ШІ зможе взяти цю роботу. Підключіть ШІ або перевірте свої облікові записи ШІ.",
   "mapGroup.working.label": "Працює",
   "mapGroup.working.meaning": "Запуск триває: планування, виконання, перевірка чи передача.",
   "mapGroup.needs_you.label": "Чекає на вашу згоду",

@@ -20,11 +20,13 @@ export function useOpenUsage() {
   });
 }
 
-export function PlanNote({ account, onManage }: { account: ChatGptPlanAccount; onManage: () => void }) {
+/** `shared`: for an employee, also say that whoever gives them work uses the plan. */
+export function PlanNote({ account, onManage, shared = false }: { account: ChatGptPlanAccount; onManage: () => void; shared?: boolean }) {
   const limited = account.state === "limit_reached";
   return (
     <p className="chatgpt-plan-note" role={limited ? "status" : undefined}>
       <span>{t(limited ? "chatgptSignIn.limitTitle" : "chatgptSignIn.using")}</span>
+      {shared && <span>{t("chatgptSignIn.sharedThroughEmployee")}</span>}
       <Button size="sm" variant={limited ? "primary" : "ghost"} icon={ExternalLink} onClick={onManage}>
         {t("chatgptSignIn.manageUsage")}
       </Button>
@@ -32,11 +34,11 @@ export function PlanNote({ account, onManage }: { account: ChatGptPlanAccount; o
   );
 }
 
-/** `accountId`: the account the next message will use. */
-export function ChatGptPlanNote({ accountId }: { accountId: string | null }) {
+/** `accountId`: the account the next message will use. `shared`: see `PlanNote`. */
+export function ChatGptPlanNote({ accountId, shared = false }: { accountId: string | null; shared?: boolean }) {
   useLocale();
   const accounts = useChatGptAccounts(accountId !== null);
   const usage = useOpenUsage();
   const account = accounts.data?.find((a) => a.account_id === accountId && a.active);
-  return account ? <PlanNote account={account} onManage={() => usage.mutate()} /> : null;
+  return account ? <PlanNote account={account} onManage={() => usage.mutate()} shared={shared} /> : null;
 }

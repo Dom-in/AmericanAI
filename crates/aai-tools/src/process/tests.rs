@@ -304,3 +304,71 @@ fn an_employees_ssh_is_anonymous() {
             .any(|(k, v)| k == "GIT_SSH_COMMAND" && v.to_string_lossy() == ssh[0])
     );
 }
+
+/// An employee's command gets its own home and no global git config, but
+/// keeps the installed Rust toolchain.
+#[test]
+fn an_employees_home_is_not_the_owners() {
+    let owner = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(owner.path().join(".cargo")).unwrap();
+    let mine = tempfile::tempdir().unwrap();
+    let env = with_employee_home(
+        vec![
+            ("Path".into(), "x".into()),
+            ("USERPROFILE".into(), owner.path().into()),
+            ("home".into(), owner.path().into()),
+            ("HOMEDRIVE".into(), "C:".into()),
+            ("HOMEPATH".into(), "\\Users\\owner".into()),
+            (
+                "GIT_CONFIG_GLOBAL".into(),
+                "C:\\Users\\owner\\.gitconfig".into(),
+            ),
+        ],
+        mine.path(),
+    );
+    let all = |name: &str| -> Vec<OsString> {
+        env.iter()
+            .filter(|(k, _)| k.to_string_lossy().eq_ignore_ascii_case(name))
+            .map(|(_, v)| v.clone())
+            .collect()
+    };
+    assert_eq!(all("HOME"), vec![mine.path().as_os_str().to_owned()]);
+    assert_eq!(all("USERPROFILE"), vec![mine.path().as_os_str().to_owned()]);
+    assert!(all("HOMEDRIVE").is_empty() && all("HOMEPATH").is_empty());
+    let global = all("GIT_CONFIG_GLOBAL");
+    assert_eq!(global.len(), 1);
+    assert!(global[0] == "NUL" || global[0] == "/dev/null");
+    assert_eq!(
+        all("CARGO_HOME"),
+        vec![owner.path().join(".cargo").into_os_string()]
+    );
+    // No .rustup there: not invented.
+    assert!(all("RUSTUP_HOME").is_empty());
+    // An existing CARGO_HOME is kept as it is.
+    let kept = with_employee_home(vec![("CARGO_HOME".into(), "D:\\cargo".into())], mine.path());
+    assert!(
+        kept.iter()
+            .any(|(k, v)| k == "CARGO_HOME" && v == "D:\\cargo")
+    );
+}
+
+#[test]
+fn every_employee_has_a_home_folder_of_its_own() {
+    let a = employee_home("0195d2c8-0000-7000-8000-0000000000a1").unwrap();
+    let b = employee_home("0195d2c8-0000-7000-8000-0000000000b2").unwrap();
+    assert!(a.is_dir() && b.is_dir() && a != b);
+    #[cfg(windows)]
+    assert!(a.starts_with(std::env::temp_dir()));
+    // Elsewhere not in the shared /tmp, and closed to others.
+    #[cfg(not(windows))]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert!(!a.starts_with("/tmp"));
+        let mode = std::fs::metadata(&a).unwrap().permissions().mode();
+        assert_eq!(mode & 0o077, 0, "{mode:o}");
+    }
+    // Nothing in the id can leave the folder.
+    let odd = employee_home("../../x").unwrap();
+    assert_eq!(odd.file_name().unwrap(), "x");
+    assert!(employee_home("..").is_err());
+}

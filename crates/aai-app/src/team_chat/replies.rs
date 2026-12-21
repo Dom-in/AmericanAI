@@ -28,7 +28,7 @@
 use super::context::cut;
 use super::speaker;
 use super::store::{
-    ChatStore, Delivery, HoldCause, Pending, ReplyPath, ReplyRow, ReplyState, RunRow, Why,
+    ChatStore, Delivery, HoldCause, Pending, ReplyPath, ReplyRow, ReplyState, RunRow, Why, moved,
 };
 use crate::AppCore;
 use crate::change_audit::ChangeRecord;
@@ -180,7 +180,9 @@ impl AppCore {
             let me = speaker(actor)?;
             let mut held = store.pending(employee, Delivery::Held).await?;
             held.retain(|m| m.author == me);
-            store.put_back(&held, Delivery::Waiting, None).await?;
+            store
+                .put_back(&held, Delivery::Held, Delivery::Waiting, None)
+                .await?;
             let ids: Vec<_> = held.iter().map(|m| m.message_id).collect();
             if !ids.is_empty() {
                 self.record_change(
@@ -273,14 +275,25 @@ impl AppCore {
         Box::pin(async move {
             let turn = self.chat.turn(employee);
             let _turn = turn.lock().await;
-            if let Err(e) = self.chat_take_up(employee, asked).await {
+            let took = self.chat_take_up(employee, asked).await;
+            if let Err(e) = &took
+                && moved(e)
+            {
+                // A message was held or removed meanwhile: nothing was handed
+                // over, and what still waits is taken up afresh.
+                self.chat_pump_later(employee);
+            } else if let Err(e) = took {
                 tracing::error!(employee = %employee, error = %e, "messages to an employee could not be sent on");
                 let store = self.chat_store();
                 let waiting = store.pending(employee, Delivery::Waiting).await;
                 let held = match waiting {
                     Ok(w) => {
                         store
-                            .hold(&w, &Why::new(HoldCause::Failed, reason_of(&e)))
+                            .hold(
+                                &w,
+                                Delivery::Waiting,
+                                &Why::new(HoldCause::Failed, reason_of(&e)),
+                            )
                             .await
                     }
                     Err(e) => Err(e),
@@ -301,7 +314,9 @@ impl AppCore {
         }
         let e = self.org.get_employee(employee).await?;
         if let Some(why) = self.chat_hold_reason(&e).await? {
-            return store.put_back(&waiting, Delivery::Held, Some(&why)).await;
+            return store
+                .put_back(&waiting, Delivery::Waiting, Delivery::Held, Some(&why))
+                .await;
         }
         let cli = crate::ext_agents::staffed_on(&self.db, employee)
             .await?
@@ -336,7 +351,7 @@ impl AppCore {
             let why = Why::new(HoldCause::Busy, why);
             async move {
                 store
-                    .put_back(&waiting, Delivery::Waiting, Some(&why))
+                    .put_back(&waiting, Delivery::Waiting, Delivery::Waiting, Some(&why))
                     .await
             }
         };
@@ -364,14 +379,14 @@ impl AppCore {
         }
         if cli {
             if !asked && !self.team_chat_wakes().await? {
-                return store.hold(&waiting, &not_woken()).await;
+                return store.hold(&waiting, Delivery::Waiting, &not_woken()).await;
             }
             return self.start_cli_reply(e, author, waiting).await;
         }
         match self.open_engine_reply(e.id, author).await? {
             Some(reply) => self.continue_reply(&reply, waiting).await,
             None if !asked && !self.team_chat_wakes().await? => {
-                store.hold(&waiting, &not_woken()).await
+                store.hold(&waiting, Delivery::Waiting, &not_woken()).await
             }
             None => self.start_engine_reply(e, author, waiting).await,
         }
@@ -427,7 +442,7 @@ impl AppCore {
                     body: note_body(&m.body, reply.is_some()),
                     sent_by: m.sent_by.clone(),
                     sender: m.sender.clone(),
-                    channel: NoteChannel::Desk,
+                    channel: NoteChannel::Chat,
                 };
                 (m.message_id, new)
             })
@@ -510,6 +525,10 @@ impl AppCore {
         }
         self.work.release_held(task);
         tasks.cancel(task, "The reply did not start").await?;
+        // What still waits is looked at again.
+        if moved(&error) {
+            return Err(error);
+        }
         Ok(())
     }
 
@@ -614,13 +633,8 @@ impl AppCore {
             // They are read when the run goes on: after the decision, or
             // when a model is available again.
             AgentStatus::WaitingForApproval | AgentStatus::WaitingForResources => {
-                for m in store.unread_in(task).await? {
-                    if let Some(note) = &m.note_id {
-                        let reply = reply.as_ref().map(|r| r.id.as_str());
-                        store.in_run(m.message_id, task, note, reply, why).await?;
-                    }
-                }
-                Ok(())
+                let reply = reply.as_ref().map(|r| r.id.as_str());
+                store.still_in_run(task, reply, why).await
             }
             // Sent just as the run finished: they get a reply of their own.
             AgentStatus::Completed => self.chat_reclaim(task, Delivery::Waiting, None).await,
@@ -631,7 +645,9 @@ impl AppCore {
                 if let Some(r) = &reply {
                     waiting.retain(|m| m.author == r.with);
                 }
-                store.put_back(&waiting, Delivery::Held, why).await
+                store
+                    .put_back(&waiting, Delivery::Waiting, Delivery::Held, why)
+                    .await
             }
             // Sending them on by itself could repeat the failure without end.
             _ => self.chat_reclaim(task, Delivery::Held, why).await,
@@ -673,13 +689,18 @@ impl AppCore {
     /// The emergency stop is on: nothing that has not been read goes out by
     /// itself any more, also not when the stop is released.
     pub(crate) async fn chat_hold_everything(&self) -> bool {
+        // Waiting messages first: a hand-over that read them before the stop
+        // finds them held and undoes itself, and one that finished before is
+        // in the notes taken back next. No employee's turn is waited for, so
+        // the stop never waits on work in progress.
         let held = async {
             let store = self.chat_store();
+            let employees = store.hold_all(&stopped()).await?;
             for task in store.tasks_with_unread().await? {
                 self.chat_reclaim(task, Delivery::Held, Some(&stopped()))
                     .await?;
             }
-            store.hold_all(&stopped()).await
+            Ok::<_, CoreError>(employees)
         }
         .await;
         match held {

@@ -30,6 +30,7 @@ export const RUN_REASONS = [
   "loop_breaker",
   "blocker",
   "launch_refused",
+  "no_run_limit",
   "rewound",
   "work_error",
   "task_closed",

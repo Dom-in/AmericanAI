@@ -10,7 +10,8 @@ import { call, type IsoDateTime, type RunId, type TaskId } from "./api";
 export type NoteState = "queued" | "delivered" | "not_delivered";
 /** aai-app `NoteReach`: when a note will be read, as far as is known on sending. */
 export type NoteReach = "next_step" | "next_run" | "cli_next_run";
-export type NoteChannel = "desk" | "phone";
+/** `chat`: a message written in the team chat. */
+export type NoteChannel = "desk" | "phone" | "chat";
 
 /** aai-app `NoteView` (aai-runtime `OwnerNote` flattened in). */
 export interface NoteView {
