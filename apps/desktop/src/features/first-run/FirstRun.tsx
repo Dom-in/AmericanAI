@@ -1,8 +1,10 @@
 /**
  * The guided start: connect one AI, say what you need help with, start with
  * one employee. It can be skipped and picked up again where it was left.
- * Nothing here sends a message: the chat opens with the owner's own words in
- * the message box, and only their click on Send calls an AI.
+ * Without an AI the owner can still go on: the company and the employee are
+ * made, and the employee's work waits until an AI is connected. With
+ * `connectFor` only the first step is shown, to connect one for that employee.
+ * Nothing here sends a message: only the owner's click on Send calls an AI.
  */
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui";
@@ -11,11 +13,11 @@ import type { Company, LocalProbe, ProviderDescriptor } from "@/lib/api";
 import type { SimpleStarted } from "@/lib/api-simple-start";
 import { focusProgrammatically } from "@/lib/focusReturn";
 import { t } from "@/lib/i18n";
-import { begin, connectDemo, connectKey, connectLocal, type Outcome, type StartBackend } from "./actions";
+import { attach, begin, connectDemo, connectKey, connectLocal, type Outcome, type StartBackend } from "./actions";
 import { ConnectStep, useConnectPanels, type AccountSlot } from "./ConnectStep";
-import { STEPS, clearProgress, exampleOf, findPick, loadProgress, saveProgress, type StartOption } from "./flow";
+import { EMPTY_PROGRESS, STEPS, clearProgress, exampleOf, findPick, loadProgress, saveProgress, type StartOption } from "./flow";
 import { GoalStep } from "./GoalStep";
-import { HireStep } from "./HireStep";
+import { AttachStep, HireStep } from "./HireStep";
 import { LanguageMenu, ProblemNote } from "./parts";
 import type { Chosen, LocaleAdapter, Problem, Progress } from "./types";
 import "./first-run.css";
@@ -37,8 +39,10 @@ export interface FirstRunProps {
   onRefresh: () => Promise<unknown>;
   onFreeKey: () => void;
   onOther: () => void;
-  onStarted: (made: SimpleStarted, who: { name: string; title: string; goal: string; demo: boolean }) => void;
+  onStarted: (made: SimpleStarted, who: { name: string; title: string; goal: string; demo: boolean; noAi: boolean }) => void;
   onSkip: () => void;
+  /** Connect an AI for this employee, made earlier without one, instead of the whole start. */
+  connectFor?: { employeeId: string; name: string; onConnected: (demo: boolean) => void };
   /** Rendering tests: where to start, and a problem to show. */
   initialProgress?: Progress;
   initialProblem?: Problem;
@@ -46,7 +50,8 @@ export interface FirstRunProps {
 
 export function FirstRun(props: FirstRunProps) {
   const { backend, models } = props;
-  const [progress, setProgress] = useState<Progress>(() => props.initialProgress ?? loadProgress());
+  const connectFor = props.connectFor;
+  const [progress, setProgress] = useState<Progress>(() => props.initialProgress ?? (connectFor ? EMPTY_PROGRESS : loadProgress()));
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<Problem | null>(props.initialProblem ?? null);
   const [keyTry, setKeyTry] = useState({ n: 0, service: "" });
@@ -59,14 +64,15 @@ export function FirstRun(props: FirstRunProps) {
   const update = (patch: Partial<Progress>) =>
     setProgress((p) => {
       const next = { ...p, ...patch };
-      saveProgress(next);
+      // Connecting for an employee is a single step, not the start to pick up again.
+      if (!connectFor) saveProgress(next);
       return next;
     });
 
-  // A chosen AI that has gone away leaves only the first step to do.
+  // A chosen AI that has gone away leaves only the first step to do, unless the owner goes on without one.
   const model = findPick(models, progress.pick);
-  const step = progress.step === "hire" && !model ? "connect" : progress.step;
-  const n = STEPS.indexOf(step) + 1;
+  const step = connectFor ? (model ? "attach" : "connect") : progress.step === "hire" && !model && !progress.later ? "connect" : progress.step;
+  const n = step === "attach" ? 1 : STEPS.indexOf(step) + 1;
 
   useEffect(() => {
     if (first.current) {
@@ -74,10 +80,10 @@ export function FirstRun(props: FirstRunProps) {
       return;
     }
     setProblem(null);
-    announce(t("firstRun.stepOf", { n, total: STEPS.length }));
+    if (!connectFor) announce(t("firstRun.stepOf", { n, total: STEPS.length }));
     // A step with a text box focuses that itself.
     if (step !== "goal" && heading.current) focusProgrammatically(heading.current);
-  }, [step, n]);
+  }, [step, n, connectFor]);
 
   const run = async <T,>(id: string, work: () => Promise<Outcome<T>>, done: (value: T) => void) => {
     setBusy(id);
@@ -88,7 +94,7 @@ export function FirstRun(props: FirstRunProps) {
     if (r.ok) done(r.value);
     else setProblem(r.problem);
   };
-  const connected = (pick: Chosen) => void props.onRefresh().then(() => update({ pick, step: progress.goal.trim() ? "hire" : "goal" }));
+  const connected = (pick: Chosen) => void props.onRefresh().then(() => update({ pick, later: false, step: progress.goal.trim() ? "hire" : "goal" }));
 
   const fix = (what: Problem["fix"]) => {
     setProblem(null);
@@ -108,34 +114,46 @@ export function FirstRun(props: FirstRunProps) {
   const title = progress.title ?? suggested.title;
   const company = progress.company ?? suggested.company;
 
-  const start = (m: StartOption) =>
+  const start = (m: StartOption | null) =>
     void run(
       "start",
-      () => begin(backend, { company_id: null, company_name: company.trim(), employee_name: name.trim(), employee_title: title.trim(), goal: progress.goal.trim(), ai: m.ai }, m.asks_plan ? m.account_id : null),
+      () => begin(backend, { company_id: null, company_name: company.trim(), employee_name: name.trim(), employee_title: title.trim(), goal: progress.goal.trim(), ai: m ? m.ai : { kind: "later" } }, m?.asks_plan ? m.account_id : null),
       (made) => {
         clearProgress();
-        props.onStarted(made, { name: name.trim(), title: title.trim(), goal: progress.goal.trim(), demo: m.cost === "test_only" });
+        props.onStarted(made, { name: name.trim(), title: title.trim(), goal: progress.goal.trim(), demo: m?.cost === "test_only", noAi: !m });
       },
     );
+  const give = (m: StartOption, to: NonNullable<FirstRunProps["connectFor"]>) =>
+    void run(
+      "attach",
+      () => attach(backend, to.employeeId, m.ai, m.asks_plan ? m.account_id : null),
+      () => to.onConnected(m.cost === "test_only"),
+    );
+  const headline = connectFor ? t(`firstRun.attach.${step === "attach" ? "ready" : "title"}`, { name: connectFor.name }) : t(`firstRun.${step}.title`);
+  const lead = connectFor ? t("firstRun.attach.lead", { name: connectFor.name }) : t(`firstRun.${step}.lead`);
 
   return (
     <section className="start" aria-labelledby="start-heading">
       <header className="start-top">
-        <p className="start-count">
-          {t("firstRun.stepOf", { n, total: STEPS.length })}
-          <span className="start-dots" aria-hidden>
-            {STEPS.map((s, i) => (
-              <span key={s} data-on={i < n || undefined} />
-            ))}
-          </span>
-        </p>
+        {connectFor ? (
+          <span />
+        ) : (
+          <p className="start-count">
+            {t("firstRun.stepOf", { n, total: STEPS.length })}
+            <span className="start-dots" aria-hidden>
+              {STEPS.map((s, i) => (
+                <span key={s} data-on={i < n || undefined} />
+              ))}
+            </span>
+          </p>
+        )}
         <LanguageMenu adapter={props.locale} />
       </header>
 
       <h1 id="start-heading" ref={heading} className="start-title">
-        {t(`firstRun.${step}.title`)}
+        {headline}
       </h1>
-      <p className="start-lead">{t(`firstRun.${step}.lead`)}</p>
+      <p className="start-lead">{lead}</p>
 
       {problem && <ProblemNote problem={problem} onFix={fix} />}
 
@@ -160,6 +178,7 @@ export function FirstRun(props: FirstRunProps) {
             again.current = () => fix("other_key");
           }}
           onDemo={() => void run("demo", () => connectDemo(backend, models, t("firstRun.connect.demoAccount")), connected)}
+          onLater={connectFor ? undefined : () => update({ pick: null, later: true, step: progress.goal.trim() ? "hire" : "goal" })}
           onKeyOpen={panels.setKeyOpen}
           onMore={() => panels.setMoreOpen(true)}
           onLookAgain={() => void props.onRefresh()}
@@ -168,7 +187,8 @@ export function FirstRun(props: FirstRunProps) {
         />
       )}
       {step === "goal" && <GoalStep goal={progress.goal} onGoal={(goal) => update({ goal })} onNext={() => update({ step: "hire" })} onBack={() => update({ step: "connect" })} />}
-      {step === "hire" && model && (
+      {step === "attach" && model && connectFor && <AttachStep name={connectFor.name} model={model} busy={busy === "attach"} onUse={() => give(model, connectFor)} onBack={() => update({ pick: null })} />}
+      {step === "hire" && (model || progress.later) && (
         <HireStep
           name={name}
           title={title}
@@ -179,7 +199,7 @@ export function FirstRun(props: FirstRunProps) {
           companies={props.companies}
           onCompanies={props.onCompanies}
           onChange={update}
-          onModel={(m) => update({ pick: { accountId: m.account_id, modelId: m.model_id } })}
+          onModel={(m) => update(m ? { pick: { accountId: m.account_id, modelId: m.model_id }, later: false } : { pick: null, later: true })}
           onStart={() => start(model)}
           onBack={() => update({ step: "goal" })}
         />
@@ -187,9 +207,9 @@ export function FirstRun(props: FirstRunProps) {
 
       <footer className="start-foot">
         <Button variant="ghost" size="sm" onClick={props.onSkip}>
-          {t("firstRun.skip")}
+          {t(connectFor ? "firstRun.attach.notNow" : "firstRun.skip")}
         </Button>
-        <span className="start-note">{t("firstRun.skipNote")}</span>
+        <span className="start-note">{t(connectFor ? "firstRun.attach.notNowNote" : "firstRun.skipNote", { name: connectFor?.name ?? "" })}</span>
       </footer>
     </section>
   );

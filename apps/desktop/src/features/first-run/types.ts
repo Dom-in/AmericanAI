@@ -16,6 +16,8 @@ export interface Chosen {
 export interface Progress {
   step: Step;
   pick: Chosen | null;
+  /** The owner goes on without an AI: the employee's work waits until one is connected. */
+  later: boolean;
   goal: string;
   /** null: the suggestion in the app language. */
   name: string | null;

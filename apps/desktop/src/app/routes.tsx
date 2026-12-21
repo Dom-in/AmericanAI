@@ -37,6 +37,8 @@ export const LIVE_ROUTES: readonly { path: string; element: ReactElement }[] = [
   // "/" is not a screen: App.tsx sends it to the chat, or to the setup on first launch.
   { path: "/home", element: lazyPage(() => import("@/features/home/HomePage"), (m) => m.HomePage) },
   { path: "/welcome", element: lazyPage(() => import("@/features/onboarding/OnboardingPage"), (m) => m.OnboardingPage) },
+  // "Connect an AI" for an employee made without one.
+  { path: "/connect-ai/:employeeId", element: lazyPage(() => import("@/features/first-run/ConnectAiPage"), (m) => m.ConnectAiPage) },
   // The messenger. `/chat/<employee id>` opens that conversation with the message box focused.
   { path: "/chat", element: <ChatPage /> },
   { path: "/chat/:employeeId", element: <ChatPage /> },

@@ -5,7 +5,7 @@
  */
 import type { DiscoveryReport, LocalProbe, NewAccount, ProviderAccount, ProviderDescriptor } from "@/lib/api";
 import { toAppError } from "@/lib/api";
-import type { SimpleStarted, SimpleStartRequest, StartModel } from "@/lib/api-simple-start";
+import type { SimpleStarted, SimpleStartRequest, StartAi, StartModel } from "@/lib/api-simple-start";
 import { failureCopy } from "@/lib/failures";
 import { t } from "@/lib/i18n";
 import type { StartOption } from "./flow";
@@ -18,6 +18,8 @@ export interface StartBackend {
   discover: (id: string) => Promise<DiscoveryReport>;
   models: () => Promise<StartModel[]>;
   begin: (r: SimpleStartRequest) => Promise<SimpleStarted>;
+  /** Gives an employee made without an AI the one connected since. */
+  connect: (employeeId: string, ai: StartAi) => Promise<unknown>;
   /** Lets employees use the owner's ChatGPT plan, or takes that back. */
   allowPlan: (accountId: string, allowed: boolean) => Promise<unknown>;
 }
@@ -97,5 +99,32 @@ export async function begin(b: StartBackend, request: SimpleStartRequest, plan: 
     }
     // Refused before anything was made, usually because the AI went away.
     return no(t("firstRun.problem.begin"), detail, err.code === "invalid" ? "other_ai" : "retry");
+  }
+}
+
+/**
+ * "Connect to <name>": the employee made without an AI answers with this one from now on.
+ * `plan` as for `begin`.
+ */
+export async function attach(b: StartBackend, employeeId: string, ai: StartAi, plan: string | null = null): Promise<Outcome<null>> {
+  let allowed = false;
+  try {
+    if (plan) {
+      await b.allowPlan(plan, true);
+      allowed = true;
+    }
+    await b.connect(employeeId, ai);
+    return ok(null);
+  } catch (e) {
+    const err = toAppError(e);
+    let detail = err.message;
+    if (plan && allowed) {
+      try {
+        await b.allowPlan(plan, false);
+      } catch (undo) {
+        detail += ` ${t("firstRun.problem.planLeft", { reason: toAppError(undo).message })}`;
+      }
+    }
+    return no(t("firstRun.problem.attach"), detail, err.code === "invalid" ? "other_ai" : "retry");
   }
 }
