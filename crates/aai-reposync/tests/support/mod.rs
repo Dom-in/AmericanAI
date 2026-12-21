@@ -256,7 +256,8 @@ impl Fx {
             .unwrap();
     }
 
-    /// An agent worktree on `branch` from `origin/main` with one commit
+    /// An agent worktree on `branch` from `main` (the default branch, as the
+    /// app asks for it; here the same commit as `origin/main`) with one commit
     /// touching `file` (none when empty). `employee: None` makes it the owner's.
     pub async fn agent_branch(
         &self,
@@ -269,7 +270,7 @@ impl Fx {
             .create(NewWorktree {
                 repo_root: self.clone.dir().to_path_buf(),
                 repository_id: Some(self.repo.id),
-                base_ref: "origin/main".into(),
+                base_ref: "main".into(),
                 vars: TemplateVars {
                     task_id: Some(TaskId::new()),
                     title: "Work".into(),
