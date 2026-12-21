@@ -1,8 +1,7 @@
 /** What the delete dialog says and what the window forgets afterwards. */
 import type { QueryClient } from "@tanstack/react-query";
-import type { Company } from "@/lib/api";
 import type { CompanyContents } from "@/lib/api-company-delete";
-import { queryKeys } from "@/lib/events";
+import { forgetCompanyQueries } from "@/lib/forgetCompany";
 import { t } from "@/lib/i18n";
 import { closedGroups, drafts, openTabs } from "../chat/stored";
 import { markFirstRunDone } from "../first-run/gate";
@@ -37,7 +36,7 @@ export function forgetCompany(client: QueryClient, companyId: string, employeeId
   closedGroups.set((keys) => keys.filter((k) => !k.includes(companyId)));
   // Whoever deletes the last company has used the app: the first-launch setup is not shown again.
   markFirstRunDone();
-  // The list first, so no screen asks for the deleted company while the rest is read again.
-  client.setQueryData<Company[]>(queryKeys.companyList, (list) => list?.filter((c) => c.id !== companyId));
+  // Nothing asks about the company or its people again; everything else is read again.
+  forgetCompanyQueries(client, companyId, employeeIds);
   void client.invalidateQueries();
 }
