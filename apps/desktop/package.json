@@ -1,7 +1,7 @@
 {
   "name": "americanai-desktop",
   "private": true,
-  "version": "0.1.1",
+  "version": "0.1.2",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,12 +10,14 @@
     "test": "vitest run",
     "lint:tokens": "node scripts/check-tokens.mjs",
     "tauri": "tauri",
-    "lint:i18n": "node tools/check-i18n.mjs"
+    "lint:i18n": "node tools/check-i18n.mjs",
+    "notices": "node ../../tools/third-party-notices.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.7",
     "@tauri-apps/api": "^2.13.0",
     "lucide-react": "^1.93.0",
+    "mermaid": "12.4.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-markdown": "^10.1.0",

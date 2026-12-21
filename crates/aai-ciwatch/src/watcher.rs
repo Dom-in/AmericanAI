@@ -1,9 +1,11 @@
 //! The scheduler entry point: [`CiWatcher::tick`].
 
+use crate::comments::{CommentOutcome, CommentSettings};
 use crate::error::{CiError, CiResult, truncate};
 use crate::model::{CiState, WatchConfig, WatchSettings};
 use crate::seams::{ClientFactory, FixTaskSink, OwnerNotifier, RepoSelection, WorkGate};
 use crate::store::{CiStore, EnabledRepo, PrRow};
+use crate::users::{GitHubUser, find_user};
 use aai_core::id::TaskId;
 use aai_git::RepositoryId;
 use chrono::{DateTime, Utc};
@@ -36,6 +38,8 @@ pub struct TickReport {
     /// Another tick was still running; this one did nothing.
     pub busy: bool,
     pub prs: Vec<(RepositoryId, u64, Result<PrOutcome, String>)>,
+    /// What checking each PR's review comments led to.
+    pub comments: Vec<(RepositoryId, u64, Result<CommentOutcome, String>)>,
     /// Repositories skipped because GitHub asked us to back off.
     pub rate_limited: Vec<RepositoryId>,
     /// Repository-level errors (no client, storage).
@@ -98,8 +102,49 @@ impl CiWatcher {
         self.store.set_settings(repo, settings, now).await
     }
 
-    /// Poll every due PR on enabled, selected repositories once. Bounded by
-    /// `max_prs_per_tick`; never loops on its own. Overlapping calls return
+    /// Owner settings for tasks from review comments. Checks them, and looks
+    /// up on GitHub every login that was not listed before; nothing is saved
+    /// when one cannot be found. A login that stays listed keeps the account
+    /// it was looked up as. Only comments written from now on count for
+    /// accounts that were not active before.
+    pub async fn set_comment_settings(
+        &self,
+        repo: RepositoryId,
+        settings: CommentSettings,
+        now: DateTime<Utc>,
+    ) -> CiResult<()> {
+        let s = settings.checked()?;
+        let (was_enabled, _, before) = self
+            .store
+            .stored_comment_settings(repo)
+            .await?
+            .unwrap_or_default();
+        let mut users = Vec::with_capacity(s.reviewers.len());
+        let mut api = None;
+        for login in &s.reviewers {
+            if let Some((id, known)) = before.known(login).and_then(|r| Some((r.id?, r))) {
+                users.push(GitHubUser {
+                    login: known.login.clone(),
+                    id,
+                });
+                continue;
+            }
+            if api.is_none() {
+                api = Some(self.clients.client_for(repo).await?.1);
+            }
+            if let Some(api) = &api {
+                users.push(find_user(api.as_ref(), login).await?);
+            }
+        }
+        let reviewers = before.updated(was_enabled, users, now);
+        self.store
+            .save_comment_settings(repo, s.enabled, s.max_fix_tasks, &reviewers, now)
+            .await
+    }
+
+    /// Poll every due PR on enabled, selected repositories once: first CI,
+    /// then review comments. Each is bounded by `max_prs_per_tick`; never
+    /// loops on its own. Overlapping calls return
     /// `busy` instead of running twice.
     pub async fn tick(&self, now: DateTime<Utc>) -> CiResult<TickReport> {
         let mut report = TickReport::default();
@@ -137,6 +182,12 @@ impl CiWatcher {
                 report.errors.push((er.repository_id, e.to_string()));
             }
         }
+        if !report.stopped {
+            // Never at the cost of the CI outcomes already in the report.
+            if let Err(e) = self.tick_comments(now, &mut report).await {
+                tracing::warn!(error = %e, "review comments could not be checked");
+            }
+        }
         Ok(report)
     }
 
@@ -171,16 +222,29 @@ impl CiWatcher {
                     self.record_error(snapshot, &e, now).await?;
                     report.prs.push((repo_id, pr, Err(e.to_string())));
                     if let CiError::RateLimited { reset_at } = e {
-                        let until = reset_at
-                            .filter(|t| *t > now)
-                            .unwrap_or_else(|| after(now, Duration::from_secs(900)));
-                        self.store.set_rate_limited(repo_id, Some(until)).await?;
-                        report.rate_limited.push(repo_id);
+                        self.back_off_repo(repo_id, reset_at, now, report).await?;
                         return Ok(());
                     }
                 }
             }
         }
+        Ok(())
+    }
+
+    /// GitHub asked us to slow down: leave the whole repository alone until
+    /// its reset time.
+    pub(crate) async fn back_off_repo(
+        &self,
+        repo: RepositoryId,
+        reset_at: Option<DateTime<Utc>>,
+        now: DateTime<Utc>,
+        report: &mut TickReport,
+    ) -> CiResult<()> {
+        let until = reset_at
+            .filter(|t| *t > now)
+            .unwrap_or_else(|| after(now, Duration::from_secs(900)));
+        self.store.set_rate_limited(repo, Some(until)).await?;
+        report.rate_limited.push(repo);
         Ok(())
     }
 
@@ -190,13 +254,7 @@ impl CiWatcher {
         tracing::warn!(pr = row.pr_number, error = %e, "CI watch poll failed");
         row.consecutive_errors = row.consecutive_errors.saturating_add(1);
         row.last_error = Some(truncate(&e.to_string(), 500));
-        let factor = 2u32.saturating_pow(row.consecutive_errors.min(16));
-        let wait = self
-            .config
-            .pending_interval
-            .saturating_mul(factor)
-            .min(self.config.max_backoff);
-        row.next_check_at = Some(after(now, wait));
+        row.next_check_at = Some(after(now, self.config.backoff(row.consecutive_errors)));
         row.last_checked_at = Some(now);
         self.store.save_poll(&row, now).await
     }

@@ -11,8 +11,9 @@ use aai_core::id::{AccountId, CompanyId, EmployeeId};
 use aai_core::{CoreError, CoreResult};
 use aai_staffing::{
     Chain, ChainProblem, ChainProposal, ChainStep, ConnectedPool, EligibilityReport,
-    ModelCatalogue, PolicySnapshot, Position, ProposalPrefs, StaffingError, StaffingSubject,
-    account_index, eligibility_report, facts_by_key, propose_chain, validate_chain,
+    ModelCatalogue, ModelKey, PolicySnapshot, Position, ProposalPrefs, StaffingError,
+    StaffingSubject, account_index, eligibility_report, facts_by_key, propose_chain, resolve,
+    validate_chain,
 };
 use serde::{Deserialize, Serialize};
 
@@ -43,12 +44,16 @@ pub(crate) fn staffing_err(e: StaffingError) -> CoreError {
 }
 
 fn draft_subject(position: Position) -> StaffingSubject {
+    draft_subject_using(position, true)
+}
+
+fn draft_subject_using(position: Position, uses_tools: bool) -> StaffingSubject {
     StaffingSubject {
         employee_id: draft_employee_id(),
         company_id: CompanyId::from(uuid::Uuid::nil()),
         name: format!("New {}", position.as_str()),
         position,
-        uses_tools: true,
+        uses_tools,
         needs_vision: false,
     }
 }
@@ -107,6 +112,32 @@ impl AppCore {
         };
         let accounts = account_index(&pool.available_models());
         Ok(validate_chain(&chain, &subject, &snap, &accounts))
+    }
+
+    /// Every connected model the staffing rules allow a new employee in
+    /// `position`, in the order "Auto set up" would put them. Nothing is saved.
+    pub(crate) async fn staffing_draft_order(
+        &self,
+        position: Position,
+        uses_tools: bool,
+    ) -> CoreResult<Vec<ModelKey>> {
+        let subject = draft_subject_using(position, uses_tools);
+        let pool = self.connected_pool().await?;
+        let snap = self.draft_snapshot(&subject, &pool).await?;
+        let stats = self.staffing_review_stats().await?;
+        let available = pool.available_models();
+        let accounts = account_index(&available);
+        let prefs = ProposalPrefs {
+            max_steps: usize::MAX,
+            ..Default::default()
+        };
+        Ok(propose_chain(&subject, &available, &snap, &stats, &prefs)
+            .steps
+            .iter()
+            .filter_map(ChainStep::as_try)
+            .filter_map(|t| resolve(&t.target, &accounts).ok())
+            .map(|r| r.key)
+            .collect())
     }
 
     /// "Auto set up" for a new boss: a proposal from connected models only,

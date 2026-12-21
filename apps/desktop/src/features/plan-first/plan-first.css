@@ -5,9 +5,8 @@
   min-width: 0;
 }
 .plan-first-form {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
+  display: grid;
+  justify-items: start;
   gap: var(--s3);
 }
 .plan-first-subtitle {

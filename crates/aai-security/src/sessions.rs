@@ -136,6 +136,7 @@ fn auth_str(a: AuthStrength) -> &'static str {
         AuthStrength::Unlocked => "unlocked",
         AuthStrength::Password => "password",
         AuthStrength::PairedChannel => "paired_channel",
+        AuthStrength::PairedChat => "paired_chat",
     }
 }
 
@@ -144,6 +145,7 @@ fn parse_auth(s: &str) -> SecurityResult<AuthStrength> {
         "unlocked" => Ok(AuthStrength::Unlocked),
         "password" => Ok(AuthStrength::Password),
         "paired_channel" => Ok(AuthStrength::PairedChannel),
+        "paired_chat" => Ok(AuthStrength::PairedChat),
         other => Err(StorageError::Corrupt(format!("session auth {other:?}")).into()),
     }
 }

@@ -1,21 +1,26 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Info, KeyRound, Pencil, PlugZap, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import { useAppActions } from "@/app/actions";
 import { ConfirmDialog } from "@/components/Dialog";
-import { HealthDetail, HealthStatusMark, ProviderMark } from "@/components/domain";
-import { Badge, Button, EmptyState, ErrorState, IconButton, Page, Skeleton, Switch } from "@/components/ui";
-import { api, toAppError, type AccountPatch, type ModelEntry, type ProviderAccount, type ProviderDescriptor } from "@/lib/api";
-import { connectionApi, needsPaidConsent, plannedTestBilling, testBillingText } from "@/lib/api-connection";
+import { Button, ErrorState, Page, Section, Skeleton } from "@/components/ui";
+import { ChatGptSignIn } from "@/features/chatgpt-sign-in";
+import { api, toAppError, type AccountPatch, type ModelEntry, type ProviderAccount } from "@/lib/api";
+import { connectionApi, needsPaidConsent, testBillingText } from "@/lib/api-connection";
 import { queryKeys } from "@/lib/events";
 import { failureCopy } from "@/lib/failures";
-import { formatUsd } from "@/lib/format";
 import { useAccounts, useCatalog, useModels } from "@/lib/queries";
 import { toast } from "@/lib/toast";
+import { GitHubAccounts } from "@/features/github-account/GitHubAccounts";
 import { AccountDialog } from "./AccountDialog";
+import { AccountItem } from "./AccountItem";
+import { ConnectWays } from "./ConnectWays";
+import { FreeKeyDialog } from "./FreeKeyDialog";
 import { t as tt } from "@/lib/i18n";
+import "./accounts.css";
 
+/** "Connect an AI": what is connected and whether it works, then the ways to connect another. */
 export function AccountsPage() {
   const catalog = useCatalog();
   const accounts = useAccounts();
@@ -23,6 +28,7 @@ export function AccountsPage() {
   const actions = useAppActions();
   const [params, setParams] = useSearchParams();
   const [adding, setAdding] = useState(false);
+  const [freeKey, setFreeKey] = useState(false);
   const [editing, setEditing] = useState<ProviderAccount | null>(null);
   const [removing, setRemoving] = useState<ProviderAccount | null>(null);
   const [testing, setTesting] = useState<ReadonlySet<string>>(new Set());
@@ -101,9 +107,10 @@ export function AccountsPage() {
     return counts;
   }, [models.data]);
 
-  const sections = useMemo(() => {
+  // Catalogue order, so accounts of one service stay together.
+  const rows = useMemo(() => {
     const list = accounts.data ?? [];
-    return (catalog.data ?? []).map((descriptor) => ({ descriptor, accounts: list.filter((a) => a.provider === descriptor.kind) })).filter((s) => s.accounts.length > 0);
+    return (catalog.data ?? []).flatMap((descriptor) => list.filter((a) => a.provider === descriptor.kind).map((account) => ({ account, descriptor })));
   }, [catalog.data, accounts.data]);
 
   const loading = accounts.isPending || catalog.isPending;
@@ -111,92 +118,54 @@ export function AccountsPage() {
 
   return (
     <Page
-      title={tt("accounts.title")}
-      description={tt("accounts.description")}
+      title={tt("connectAi.title")}
+      description={tt("connectAi.description")}
       actions={
-        <Button variant="primary" icon={Plus} onClick={() => setAdding(true)}>
-          {tt("accounts.addAccount")}
-        </Button>
+        rows.length > 0 && (
+          <Button variant="primary" icon={Plus} onClick={() => setAdding(true)}>
+            {tt("accounts.addAccount")}
+          </Button>
+        )
       }
     >
-      {error && <ErrorState error={error} title={tt("accounts.loadFailed")} onRetry={() => void accounts.refetch()} />}
-      {loading && !error && (
-        <div className="panel">
-          <Skeleton lines={4} />
-        </div>
+      {error && (
+        <ErrorState
+          error={error}
+          title={tt("accounts.loadFailed")}
+          onRetry={() => {
+            void accounts.refetch();
+            void catalog.refetch();
+          }}
+        />
+      )}
+      {loading && !error && <Skeleton lines={4} />}
+
+      {!loading && !error && rows.length > 0 && (
+        <Section title={tt("connectAi.connected")} count={rows.length}>
+          <ul className="account-list">
+            {rows.map(({ account: a, descriptor }) => (
+              <AccountItem
+                key={a.id}
+                account={a}
+                descriptor={descriptor}
+                modelCount={modelCounts.get(a.id) ?? 0}
+                testing={testing.has(a.id)}
+                onTest={() => void test(a)}
+                onEdit={() => setEditing(a)}
+                onRemove={() => setRemoving(a)}
+                onReset={() => resetHealth.mutate(a.id)}
+                onToggle={(enabled) => update.mutate({ id: a.id, patch: { enabled } })}
+              />
+            ))}
+          </ul>
+        </Section>
       )}
 
-      {!loading && !error && sections.length === 0 && (
-        <div className="panel">
-          <EmptyState
-            icon={KeyRound}
-            title={tt("accounts.noneTitle")}
-            actions={
-              <>
-                <Button variant="primary" icon={Plus} onClick={() => setAdding(true)}>
-                  {tt("accounts.addAccount")}
-                </Button>
-                <Button onClick={() => void actions.addMockAccount()}>{tt("accounts.useMock")}</Button>
-              </>
-            }
-          >
-            <p>{tt("accounts.noneBody")}</p>
-            <p>{tt("accounts.subscriptionNote")}</p>
-          </EmptyState>
-        </div>
+      {!loading && !error && (
+        <ConnectWays connected={rows.length > 0} onEnterKey={() => setAdding(true)} onFreeKey={() => setFreeKey(true)} onPractice={() => void actions.addMockAccount()} />
       )}
 
-      {sections.map(({ descriptor, accounts: list }) => (
-        <section className="panel" key={descriptor.kind} aria-label={descriptor.name}>
-          <header className="provider-head">
-            <div className="provider-title">
-              <h2>{descriptor.name}</h2>
-              <ProviderMark descriptor={descriptor} />
-              <span className="faint">{tt("accounts.nAccounts", { count: list.length })}</span>
-            </div>
-            <p className="provider-notes">
-              <Info size={13} aria-hidden />
-              {descriptor.notes}
-            </p>
-          </header>
-          <div className="table-wrap">
-            <table aria-label={tt("accounts.tableLabel", { name: descriptor.name })} className="table accounts-table">
-              <thead>
-                <tr>
-                  <th scope="col">{tt("accounts.col.account")}</th>
-                  <th scope="col">{tt("accounts.col.connection")}</th>
-                  <th scope="col">{tt("accounts.col.health")}</th>
-                  <th scope="col" className="col-num">{tt("accounts.col.models")}</th>
-                  <th scope="col" className="col-num" title={tt("accounts.lowerPreferred")}>
-                    {tt("accounts.priority")}
-                  </th>
-                  <th scope="col" className="col-num">{tt("accounts.col.monthlyLimit")}</th>
-                  <th scope="col">{tt("accounts.col.enabled")}</th>
-                  <th scope="col">
-                    <span className="sr-only">{tt("backups.col.actions")}</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {list.map((a) => (
-                  <AccountRow
-                    key={a.id}
-                    account={a}
-                    descriptor={descriptor}
-                    modelCount={modelCounts.get(a.id) ?? 0}
-                    testing={testing.has(a.id)}
-                    onTest={() => void test(a)}
-                    onEdit={() => setEditing(a)}
-                    onRemove={() => setRemoving(a)}
-                    onReset={() => resetHealth.mutate(a.id)}
-                    onToggle={(enabled) => update.mutate({ id: a.id, patch: { enabled } })}
-                  />
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      ))}
+      <GitHubAccounts />
 
       {(adding || editing) && catalog.data && (
         <AccountDialog
@@ -208,6 +177,17 @@ export function AccountsPage() {
             setEditing(null);
           }}
           onAdded={(account) => void discover(account)}
+          signIn={<ChatGptSignIn compact onConnected={() => setAdding(false)} />}
+        />
+      )}
+
+      {freeKey && (
+        <FreeKeyDialog
+          onClose={() => setFreeKey(false)}
+          onAdded={(account) => {
+            void client.invalidateQueries({ queryKey: queryKeys.accounts });
+            void discover(account);
+          }}
         />
       )}
 
@@ -241,76 +221,4 @@ export function AccountsPage() {
       </ConfirmDialog>
     </Page>
   );
-}
-
-interface RowProps {
-  account: ProviderAccount;
-  descriptor: ProviderDescriptor;
-  modelCount: number;
-  testing: boolean;
-  onTest: () => void;
-  onEdit: () => void;
-  onRemove: () => void;
-  onReset: () => void;
-  onToggle: (enabled: boolean) => void;
-}
-
-function AccountRow({ account: a, descriptor, modelCount, testing, onTest, onEdit, onRemove, onReset, onToggle }: RowProps) {
-  const endpoint = a.base_url ?? descriptor.default_base_url;
-  const needsReset = a.health.status === "degraded" || a.health.status === "unavailable";
-  return (
-    <tr className={a.enabled ? undefined : "is-dim"}>
-      <td>
-        <div className="cell-stack">
-          <span className="account-name">
-            <span className="truncate">{a.display_name}</span>
-            {a.account_group && <Badge title={tt("accounts.accountGroup")}>{a.account_group}</Badge>}
-          </span>
-          {a.default_model && <small className="truncate">{tt("accounts.prefers", { model: a.default_model })}</small>}
-        </div>
-      </td>
-      <td>
-        <div className="cell-stack">
-          <span className="mono truncate selectable" title={endpoint ?? undefined}>
-            {endpoint ?? (descriptor.protocol === "mock" ? tt("accounts.inProcess") : tt("accounts.noEndpoint"))}
-          </span>
-          <small>{keyStatus(a, descriptor)}</small>
-        </div>
-      </td>
-      <td>
-        <div className="cell-stack">
-          <HealthStatusMark account={a} />
-          <small className="selectable" title={a.health.last_error ?? undefined}>
-            <HealthDetail health={a.health} />
-          </small>
-        </div>
-      </td>
-      <td className="col-num">{modelCount}</td>
-      <td className="col-num">{a.priority}</td>
-      <td className="col-num">{a.monthly_limit_usd == null ? <span className="faint">{tt("reviews.noneLower")}</span> : formatUsd(a.monthly_limit_usd)}</td>
-      <td>
-        <Switch compact checked={a.enabled} onChange={onToggle} label={a.enabled ? tt("accounts.disableName", { name: a.display_name }) : tt("accounts.enableName", { name: a.display_name })} />
-      </td>
-      <td>
-        <div className="row-actions">
-          <Button size="sm" icon={PlugZap} onClick={onTest} busy={testing} title={tt("accounts.testHint")} aria-describedby={`test-billing-${a.id}`}>
-            {tt("accounts.test")}
-          </Button>
-          {needsReset && <IconButton icon={RotateCcw} label={tt("accounts.clearError")} onClick={onReset} />}
-          <IconButton icon={Pencil} label={tt("org.editEmployee", { name: a.display_name })} onClick={onEdit} />
-          <IconButton icon={Trash2} label={tt("accounts.removeName", { name: a.display_name })} onClick={onRemove} />
-        </div>
-        {/* Said before the owner clicks Test, as the gateway's test plan decides it: never "free" for a cloud provider. */}
-        <small id={`test-billing-${a.id}`} className="faint">
-          {testBillingText(plannedTestBilling(descriptor))}
-        </small>
-      </td>
-    </tr>
-  );
-}
-
-function keyStatus(a: ProviderAccount, d: ProviderDescriptor): string {
-  if (a.has_secret) return tt("accounts.keyStored");
-  if (d.requires_api_key) return tt("accounts.keyMissing");
-  return tt("accounts.noKeyRequired");
 }

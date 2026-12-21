@@ -7,6 +7,10 @@ use aai_gateway::StopReason;
 pub(crate) const CUT_OFF_CALL: &str = "Not run: your reply reached its output limit (max_tokens) before this call was complete, \
      so its arguments may be cut off. Make the call again; if it carries a lot of content, split it into smaller calls.";
 
+/// Why a run pauses when its running tool call was cancelled and the control
+/// names no reason of its own.
+pub const CALL_CANCELLED: &str = "a running tool call was cancelled";
+
 impl Engine {
     /// Drive a run until it completes, fails, blocks, pauses or has to wait.
     /// Safe to call again later: it continues from the last checkpoint.
@@ -86,7 +90,7 @@ impl Engine {
                         let reason = self
                             .control
                             .should_pause(&run)
-                            .unwrap_or_else(|| "a running tool call was cancelled".to_string());
+                            .unwrap_or_else(|| CALL_CANCELLED.to_string());
                         self.pause(&mut run, reason, &mut act).await?;
                         break;
                     }
@@ -100,12 +104,22 @@ impl Engine {
                 continue;
             }
 
+            // The step boundary: notes the owner sent are read now, between
+            // model calls and never during a tool call.
+            if !self.deliver_notes(&run).await?.is_empty() {
+                continue;
+            }
+
+            // Also here: "Compact now", asked for while the run was working.
+            self.settle_compaction_request(&mut run, &transcript)
+                .await?;
+
             if run.state.steps >= self.cfg.max_steps {
                 let reason = format!(
                     "step limit of {} reached without completing",
                     self.cfg.max_steps
                 );
-                self.fail(&mut run, &reason).await?;
+                self.fail(&mut run, &reason, StopCause::StepLimit).await?;
                 break;
             }
 
@@ -159,6 +173,12 @@ impl Engine {
                         .clone()
                         .unwrap_or_else(|| "agent_run".into()),
                 ),
+                // The step this request is for; recorded with its usage so
+                // the run's per-step trace reads the gateway's own rows.
+                run_id: Some(run.id),
+                run_step: Some(run.state.steps.saturating_add(1)),
+                // An employee's own work: nobody clicked.
+                by_owner: None,
             };
 
             match self.models.call(&model, &req, &ctx).await {
@@ -168,6 +188,13 @@ impl Engine {
                     run.state.pending_handover = false;
                     run.state.input_tokens += u64::from(resp.usage.input_tokens.unwrap_or(0));
                     run.state.output_tokens += u64::from(resp.usage.output_tokens.unwrap_or(0));
+                    if resp.stop_reason == StopReason::MaxTokens {
+                        // Shown in the run's details: this answer is not whole.
+                        run.state.cut_offs.push(crate::state::CutOff {
+                            step: run.state.steps,
+                            output_tokens: resp.usage.output_tokens,
+                        });
+                    }
                     if resp.stop_reason == StopReason::MaxTokens
                         && resp.tool_calls().next().is_some()
                     {
@@ -190,7 +217,7 @@ impl Engine {
                             EventKind::AgentCompleted,
                             format!("{} completed: {}", run.state.identity.name, short(&run.objective)),
                             &run,
-                            json!({"steps": run.state.steps, "model_switches": run.state.model_switches}),
+                            json!({"steps": run.state.steps, "model_switches": run.state.model_switches, "task_kind": run.state.needs.task_kind}),
                         );
                         break;
                     }
@@ -203,8 +230,12 @@ impl Engine {
                     break;
                 }
                 Err(f) if f.kind == FailureKind::Fatal => {
-                    self.fail(&mut run, &format!("model request rejected: {}", f.message))
-                        .await?;
+                    self.fail(
+                        &mut run,
+                        &format!("model request rejected: {}", f.message),
+                        StopCause::RequestRejected { code: f.code },
+                    )
+                    .await?;
                     break;
                 }
                 Err(f) => {
@@ -214,7 +245,7 @@ impl Engine {
                             &mut run,
                             &ModelFailure::new(
                                 FailureKind::NoRoute,
-                                "switch_limit",
+                                f.code.as_str(),
                                 format!("every candidate model failed; last error: {}", f.message),
                             ),
                             &act,
@@ -250,6 +281,9 @@ impl Engine {
                     }
                 }
             }
+        }
+        if run.status.is_terminal() {
+            self.drop_compaction_request(run.id)?;
         }
         Ok(report(run, act))
     }

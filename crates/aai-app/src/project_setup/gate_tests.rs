@@ -87,6 +87,7 @@ impl T {
             run: RunId::new(),
             tool: "shell.run".into(),
             action: GrantAction::Execute,
+            goes_online: false,
             risk: RiskLevel::High,
             arguments,
             working_folder: "C:\\work".into(),

@@ -1,0 +1,23 @@
+/* Files screen. Design tokens only. */
+.file-library-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+.file-library-path {
+  margin: 0 0 var(--s2);
+  overflow-wrap: anywhere;
+}
+.file-library-text {
+  max-block-size: 55vh;
+  overflow: auto;
+  margin: 0;
+  padding: var(--s3);
+  background: var(--bg-sunken);
+  border-radius: var(--r-sm);
+  font-size: var(--t-12);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

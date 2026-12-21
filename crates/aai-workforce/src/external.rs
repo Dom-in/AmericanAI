@@ -37,6 +37,17 @@ pub enum ExternalOutcome {
     /// Refused (no permission, untrusted repository, no repository, the
     /// emergency stop, ...). Needs a person; not retried on its own.
     Denied { reason: String },
+    /// A spending limit stopped it before the CLI started, or the limits
+    /// could not be read (`unchecked`). Waits like a model call the budget
+    /// gate stopped, and tries again after `retry_at` or the back-off.
+    OverBudget {
+        reason: String,
+        retry_at: Option<DateTime<Utc>>,
+        unchecked: bool,
+    },
+    /// A token limit applies and the CLI documents no way to hold a run to
+    /// a number of tokens. Needs a person: not retried on its own.
+    NoRunLimit { reason: String },
 }
 
 /// Implemented by the application over its external agent runner.

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-outcome-job-start"
+description = "Enables the outcome_job_start command without any pre-configured scope."
+commands.allow = ["outcome_job_start"]
+
+[[permission]]
+identifier = "deny-outcome-job-start"
+description = "Denies the outcome_job_start command without any pre-configured scope."
+commands.deny = ["outcome_job_start"]

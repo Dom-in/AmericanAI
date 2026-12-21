@@ -46,8 +46,9 @@ pub struct GitTools {
 impl GitTools {
     pub fn new(service: GitService, worktrees: WorktreeManager) -> Self {
         Self {
+            // A repository's first start point is read from its host.
+            worktrees: worktrees.with_hosts(std::sync::Arc::new(service.clone())),
             service,
-            worktrees,
             commit_email_domain: "employees.americanai.invalid".to_string(),
         }
     }
@@ -929,6 +930,10 @@ impl GitOpenPullRequest {
 impl Tool for GitOpenPullRequest {
     fn descriptor(&self) -> &ToolDescriptor {
         &self.descriptor
+    }
+
+    fn outgoing_text(&self) -> Vec<String> {
+        vec!["summary".into()]
     }
 
     fn assess(&self, ctx: &ToolContext, args: &Value) -> Result<CallAssessment, ToolError> {

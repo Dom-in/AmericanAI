@@ -35,7 +35,7 @@ pub(crate) fn accepts_sampling(model: &str) -> bool {
 /// `(major, minor)` from ids such as `claude-opus-4-7`, `claude-sonnet-4-5-20250929`,
 /// `claude-3-5-sonnet-20241022`, `claude-opus-4-20250514` or `claude-fable-5`.
 /// Eight-digit date stamps are not minor versions.
-fn version(id: &str) -> Option<(u32, u32)> {
+pub(crate) fn version(id: &str) -> Option<(u32, u32)> {
     let id = id.rsplit('/').next()?; // tolerate "anthropic/claude-..." forms
     let id = id.strip_prefix("claude-")?;
     let mut parts = id.split(['-', '.', '@']);

@@ -39,19 +39,39 @@ pub struct StartupReport {
 /// Steps 1 and 2 of the startup order. `Err` means the database must not be
 /// opened: the message says why and what state the data is in. `marker_key`
 /// verifies the staged restore's marker (see [`super::marker`]); a marker it
-/// does not verify is set aside without being acted on.
+/// does not verify is set aside without being acted on. So is one for any
+/// other restore than `expected_restore` (see [`super::marker::expect_restore`]).
 pub async fn prepare_data_folder(
     db_path: &Path,
     backups_dir: &Path,
     marker_key: &MarkerKey,
+    expected_restore: Option<&str>,
 ) -> Result<StartupReport, CoreError> {
     let mut report = StartupReport::default();
 
     if pending_marker_path(db_path).exists() {
         wait_until_released(db_path, RELEASE_WAIT).await;
     }
-    match apply_staged_at_startup(db_path, marker_key).await {
+    match apply_staged_at_startup(db_path, marker_key, expected_restore).await {
         Ok(ApplyOutcome::NothingPending) => {}
+        Ok(ApplyOutcome::SetAside(aside)) => {
+            report.notices.push(format!(
+                "A restore marker was found that is not the restore staged last; it may be an old one that was put back. It was not applied and your data was not changed. The marker was kept as {}; {}",
+                aside.kept_as.display(),
+                if aside.staged_data_removed {
+                    "the copy of the data it would have put in place was deleted."
+                } else {
+                    "the copy of the data it would have put in place could not be deleted and is still in the .aai-restore folder."
+                }
+            ));
+        }
+        Err(BackupError::RestoreNotExpected(reason)) => {
+            return Err(CoreError::Storage(format!(
+                "a restore marker says data is being swapped in, but it is not the restore staged last ({reason}). \
+                 It may be an old one that was put back. Nothing was done with it and the database was not opened. \
+                 Look at restore-pending.json and the .aai-restore folder in the data folder before starting again."
+            )));
+        }
         Ok(ApplyOutcome::Applied(applied)) => {
             tracing::warn!(restore = %applied.restore_id, backup = %applied.backup_id, replaced = ?applied.replaced, "a staged restore was applied");
             report.restore_applied = true;
@@ -166,6 +186,7 @@ mod tests {
             &dir.path().join("americanai.db"),
             &dir.path().join("backups"),
             &key,
+            None,
         )
         .await
         .unwrap();

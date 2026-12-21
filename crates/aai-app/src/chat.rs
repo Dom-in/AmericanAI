@@ -6,10 +6,13 @@
 //! nothing here knows how those reach a user interface.
 
 use crate::AppCore;
+use crate::attachments::AttachmentId;
+use crate::change_audit::ChangeRecord;
 use crate::conversations::{
     Conversation, ConversationId, ConversationMessage, DEFAULT_TITLE, ReplyMeta, TurnError,
     title_from,
 };
+use crate::thinking::ThinkingScope;
 use aai_core::id::AccountId;
 use aai_core::{CoreError, CoreResult};
 use aai_gateway::{
@@ -17,6 +20,7 @@ use aai_gateway::{
     ProviderError, Role, StreamEvent,
 };
 use aai_router::{ModelPreferences, RouterError, RoutingRequest};
+use aai_security::{Action, Actor, Resource};
 use futures::StreamExt;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -33,6 +37,14 @@ pub struct TurnRequest {
     pub text: Option<String>,
     pub account_id: AccountId,
     pub model_id: String,
+    /// Files picked for the new message (see `attachments`). They go to
+    /// `account_id` only: no other account is tried for this turn.
+    #[serde(default)]
+    pub attachments: Vec<AttachmentId>,
+    /// The person was told that files already in the conversation go to
+    /// `account_id` for the first time. Without it such a turn is refused.
+    #[serde(default)]
+    pub older_files_ok: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -229,21 +241,58 @@ fn text_parts(text: &str) -> Vec<ContentPart> {
     }
 }
 
+/// Who clicked, for [`CallContext::by_owner`]: whether a person asking is the
+/// owner; `None` when no person asked.
+pub(crate) fn clicked_by_owner(actor: &Actor) -> Option<bool> {
+    match actor {
+        Actor::Human(h) => Some(h.role() == aai_security::Role::Owner),
+        Actor::Device(_) => Some(false),
+        Actor::Employee(_) | Actor::System => None,
+    }
+}
+
 impl AppCore {
-    /// Run one chat turn to its end, emitting progress through `sink`.
+    /// Run one chat turn to its end, emitting progress through `sink`, as the
+    /// application itself. Only the tests use it; people go through
+    /// [`Self::run_turn_as`].
     ///
     /// Returns the assistant message that was persisted, whatever the outcome:
     /// a completed reply, a classified provider failure (`error` set) or a
     /// stopped partial reply (`reply.cancelled`). `Err` is reserved for turns
     /// that could not start or could not be recorded.
-    pub async fn run_turn<F>(
+    #[cfg(test)]
+    pub(crate) async fn run_turn<F>(
         &self,
+        req: TurnRequest,
+        sink: F,
+    ) -> CoreResult<ConversationMessage>
+    where
+        F: FnMut(TurnEvent) + Send,
+    {
+        self.run_turn_as(&Actor::System, req, sink).await
+    }
+
+    /// Run one chat turn for `actor`, who may also send files.
+    ///
+    /// Model chats are the owner's own and spend the owner's accounts, so a
+    /// person needs both `owner_data.view` and `settings.change` (owner and
+    /// admin); a refusal is audited before anything about the conversation
+    /// is looked up. Only the application itself (`Actor::System`, never
+    /// reachable from the webview) runs a turn without that check.
+    pub async fn run_turn_as<F>(
+        &self,
+        actor: &Actor,
         req: TurnRequest,
         mut sink: F,
     ) -> CoreResult<ConversationMessage>
     where
         F: FnMut(TurnEvent) + Send,
     {
+        if !matches!(actor, Actor::System) {
+            for action in [Action::OwnerDataView, Action::SettingsChange] {
+                self.security.require(actor, action, &Resource::App).await?;
+            }
+        }
         self.ensure_running()?;
         let store = self.conversations();
         let conv_id = req.conversation_id;
@@ -258,25 +307,58 @@ impl AppCore {
                 account.display_name
             )));
         }
+        let by_owner = clicked_by_owner(actor);
+        if account.provider.is_personal_plan() && by_owner == Some(false) {
+            return Err(CoreError::PermissionDenied(
+                aai_gateway::PLAN_IS_THE_OWNERS.into(),
+            ));
+        }
         let model_id = req.model_id.trim().to_string();
         if model_id.is_empty() {
             return Err(CoreError::Invalid("a model must be chosen".into()));
         }
-        let (mut cancel_rx, _guard) = self.turns.register(&req.request_id, conv_id)?;
+        let (mut cancel_rx, _guard) = {
+            let _not_compacting = self.work.starts.read().await;
+            self.turns.register(&req.request_id, conv_id)?
+        };
 
+        if !req.older_files_ok {
+            self.require_told_about_files(conv_id, &account, &model_id)
+                .await?;
+        }
         let user_message = match &req.text {
             Some(text) => {
-                if text.trim().is_empty() {
+                if text.trim().is_empty() && req.attachments.is_empty() {
                     return Err(CoreError::Invalid("message is empty".into()));
                 }
+                let by = actor.human().map(|h| h.user_id());
+                let files = self
+                    .files_to_send(by, &req.attachments, &account, &model_id)
+                    .await?;
                 if conversation.message_count == 0 && conversation.title == DEFAULT_TITLE {
-                    store.rename(conv_id, &title_from(text)).await?;
+                    let title = match files.first() {
+                        Some(file) if text.trim().is_empty() => &file.name,
+                        _ => text,
+                    };
+                    store.rename(conv_id, &title_from(title)).await?;
                 }
-                Some(
-                    store
-                        .append(conv_id, Role::User, text_parts(text), None, None)
-                        .await?,
-                )
+                Some(match by.filter(|_| !files.is_empty()) {
+                    Some(by) => {
+                        store
+                            .append_with_files(conv_id, text_parts(text), &req.attachments, by)
+                            .await?
+                    }
+                    None => {
+                        store
+                            .append(conv_id, Role::User, text_parts(text), None, None)
+                            .await?
+                    }
+                })
+            }
+            None if !req.attachments.is_empty() => {
+                return Err(CoreError::Invalid(
+                    "files can only be sent with a new message".into(),
+                ));
             }
             None => {
                 store.trim_trailing_replies(conv_id).await?;
@@ -284,7 +366,7 @@ impl AppCore {
             }
         };
         store.set_model(conv_id, account.id, &model_id).await?;
-        let history = store.messages(conv_id).await?;
+        let mut history = store.messages(conv_id).await?;
         if history.last().is_none_or(|m| m.role != Role::User) {
             return Err(CoreError::Invalid(
                 "there is no user message to answer".into(),
@@ -294,7 +376,28 @@ impl AppCore {
             .get(conv_id)
             .await?
             .ok_or_else(|| CoreError::not_found("conversation", conv_id))?;
-        let chat_req = build_request(&conversation, &history, &model_id);
+        let files = self
+            .add_files_to(&mut history, conv_id, &account, &model_id)
+            .await?;
+        if !files.sent.is_empty() {
+            self.record_change(
+                actor,
+                ChangeRecord::new("attachment.send", "conversation")
+                    .id(conv_id)
+                    .details(serde_json::json!({
+                        "files": files.sent,
+                        "provider": account.provider,
+                        "account_id": account.id,
+                        "model": model_id,
+                    })),
+            )
+            .await;
+        }
+        let mut chat_req = build_request(&conversation, &history, &model_id);
+        chat_req.effort = self
+            .thinking()
+            .get(ThinkingScope::Conversation(conv_id))
+            .await?;
         sink(TurnEvent::Started {
             conversation,
             user_message,
@@ -305,12 +408,15 @@ impl AppCore {
         // preferred model, health and monthly limit.
         let ctx = CallContext {
             purpose: Some("chat".into()),
+            by_owner,
             ..Default::default()
         };
         let routing = RoutingRequest::new(chat_req, "chat")
             .with_preferences(ModelPreferences {
                 pinned_account: Some(account.id),
                 pinned_model: Some(model_id.clone()),
+                // The owner was told where the files go; nobody else gets them.
+                excluded_accounts: files.excluded_accounts,
                 ..Default::default()
             })
             .with_context(ctx);
@@ -477,7 +583,12 @@ impl AppCore {
                     retry_after_secs,
                 }
             }
-            RouterError::NoRoute(_) => TurnError {
+            // The employee's walk found nothing usable: the same failure as no
+            // route, so the chat shows it in the owner's language (the list of
+            // options and reasons stays in `message`).
+            RouterError::NoRoute(_)
+            | RouterError::OptionsExhausted(_)
+            | RouterError::NoEligibleOption(_) => TurnError {
                 kind: "no_route".into(),
                 class: "account_unavailable".into(),
                 message: e.to_string(),
@@ -549,6 +660,8 @@ mod tests {
             text: text.map(str::to_string),
             account_id: account,
             model_id: model.into(),
+            attachments: vec![],
+            older_files_ok: false,
         }
     }
 
@@ -570,7 +683,10 @@ mod tests {
             .await
             .unwrap();
 
-        assert_eq!(reply.text(), "[mock:mock-fast] hello there world");
+        assert_eq!(
+            reply.text(),
+            format!("[mock:mock-fast] {}", aai_gateway::TRIAL_REPLY)
+        );
         let meta = reply.reply.clone().unwrap();
         assert_eq!(meta.provider, ProviderKind::Mock);
         assert_eq!(meta.output_tokens, Some(8));
@@ -637,9 +753,9 @@ mod tests {
         assert_eq!(
             texts,
             vec![
-                "question one",
-                "[mock:mock-fast] question one",
-                "question two"
+                "question one".to_string(),
+                format!("[mock:mock-fast] {}", aai_gateway::TRIAL_REPLY),
+                "question two".to_string()
             ]
         );
         assert_eq!(sent.model, "mock-smart");

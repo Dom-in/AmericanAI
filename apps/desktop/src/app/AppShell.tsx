@@ -5,9 +5,11 @@ import { Announcer } from "@/components/Announcer";
 import { ConfirmDialog } from "@/components/Dialog";
 import { Toasts } from "@/components/Toasts";
 import { PrereqPopup } from "@/features/prereq-popup/PrereqPopup";
+import { UpdateBanner } from "@/features/updates/UpdateBanner";
 import { prereqApi } from "@/lib/api-prereqs";
 import { Button } from "@/components/ui";
 import { focusProgrammatically } from "@/lib/focusReturn";
+import { StopNotSaved } from "@/features/emergency-stop/StopNotSaved";
 import { useEmergencyStop, usePreferenceState, useSetEmergencyStop } from "@/lib/queries";
 import { useAppActions } from "./actions";
 import { AuditBanner } from "./AuditBanner";
@@ -15,7 +17,8 @@ import { CommandPalette } from "./CommandPalette";
 import { useIdleLock } from "./idle";
 import { useRouteFocus } from "./routeFocus";
 import { useNotifyFocus } from "@/lib/notifyFocus";
-import { useShortcuts } from "./shortcuts";
+import { ShortcutSheet } from "./ShortcutSheet";
+import { useChords, useShortcuts } from "./shortcuts";
 import { Sidebar } from "./Sidebar";
 import { StatusBar } from "./StatusBar";
 import { TitleBar } from "./TitleBar";
@@ -38,6 +41,7 @@ export function AppShell() {
   const setStop = useSetEmergencyStop();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [confirmResume, setConfirmResume] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
   useIdleLock();
   useRouteFocus("main");
   useNotifyFocus();
@@ -51,7 +55,9 @@ export function AppShell() {
   const shortcuts = useMemo(
     () => [
       { combo: "Ctrl+K", description: t("app.cmdPalette"), run: () => setPaletteOpen((o) => !o) },
-      { combo: "Ctrl+N", description: t("app.newConversation"), run: () => void actions.newConversation() },
+      { combo: "Ctrl+/", description: t("app.shortcutsTitle"), run: () => setSheetOpen((o) => !o) },
+      { combo: "Shift+?", description: t("app.shortcutsTitle"), run: () => setSheetOpen(true) },
+      { combo: "Ctrl+N", description: t("app.newConversation"), run: actions.writeToSomeone },
       { combo: "Ctrl+B", description: t("app.toggleSectionList"), run: toggleSidebar },
       { combo: "Ctrl+,", description: t("app.settings"), run: () => navigate("/settings") },
       { combo: "Ctrl+Shift+E", description: t("app.emergencyStop"), run: engageStop, inDialogs: true },
@@ -59,6 +65,7 @@ export function AppShell() {
     [actions, toggleSidebar, navigate, engageStop, t],
   );
   useShortcuts(shortcuts);
+  useChords(navigate);
 
   return (
     <div className="app" data-stopped={engaged || undefined}>
@@ -73,13 +80,22 @@ export function AppShell() {
         onRequestResume={requestResume}
       />
       <div className="app-body">
-        <Sidebar collapsed={preferences.nav_collapsed} onToggle={toggleSidebar} pinned={preferences.pinned} onPinnedChange={(pinned) => update({ pinned })} />
+        <Sidebar
+          collapsed={preferences.nav_collapsed}
+          onToggle={toggleSidebar}
+          showAll={preferences.show_all_features}
+          onShowAllChange={(show_all_features) => update({ show_all_features })}
+          pinned={preferences.pinned}
+          onPinnedChange={(pinned) => update({ pinned })}
+          onOpenSearch={() => setPaletteOpen(true)}
+        />
         <main className="app-main" id="main">
           {engaged && (
             <div className="stop-banner">
               <OctagonX size={16} aria-hidden />
               <div>
                 <strong>{t("app.stopEngaged")}</strong> {t("app.stopEngagedDetail")}
+                <StopNotSaved state={stop.data} />
               </div>
               <Button size="sm" onClick={requestResume}>
                 {t("app.releaseStop")}
@@ -87,12 +103,13 @@ export function AppShell() {
             </div>
           )}
           <AuditBanner />
+          <UpdateBanner />
           <div className="app-content">
             <Outlet />
           </div>
         </main>
       </div>
-      <StatusBar />
+      <StatusBar showAll={preferences.show_all_features} />
       <CommandPalette
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}
@@ -100,7 +117,9 @@ export function AppShell() {
         onEngageStop={engageStop}
         onRequestResume={requestResume}
         onToggleSidebar={toggleSidebar}
+        onShowShortcuts={() => setSheetOpen(true)}
       />
+      <ShortcutSheet open={sheetOpen} onClose={() => setSheetOpen(false)} />
       <ConfirmDialog
         open={confirmResume}
         onClose={() => setConfirmResume(false)}

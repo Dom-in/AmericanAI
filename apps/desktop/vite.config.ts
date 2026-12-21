@@ -13,15 +13,25 @@ export default defineConfig({
     port: 1420,
     strictPort: true,
     watch: { ignored: ["**/src-tauri/**"] },
+    // LICENSE is in the repository root; Settings > About shows it.
+    fs: { allow: [".", "../../LICENSE"] },
   },
   build: {
     target: "es2022",
     sourcemap: false,
+    rolldownOptions: {
+      // recovery.html is the window shown instead of the app after repeated failed starts.
+      input: ["index.html", "recovery.html"].map((page) => fileURLToPath(new URL(page, import.meta.url))),
+    },
     // The bundle is loaded from disk inside the app, not over a network.
     chunkSizeWarningLimit: 900,
   },
   test: {
     environment: "node",
-    include: ["src/**/*.test.ts"],
+    // Tests that load all eight languages are slow on a busy PC; 5 seconds is not enough there.
+    testTimeout: 30_000,
+    include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
+    // Style tests read CSS as text (?raw); CSS imported by components stays unprocessed.
+    css: { include: [/tokens\.css/, /\.css\?raw$/] },
   },
 });

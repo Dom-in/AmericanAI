@@ -10,7 +10,7 @@
 //! [`AppCore::job_hire_confirm`] with the owner's edits.
 
 use super::{HireOutcome, ProfileHire, jobs_err};
-use crate::AppCore;
+use crate::{AppCore, Readable};
 use aai_assistant::{
     StaffAction, StaffFilter, StaffProposal, StaffProposalId, StaffProposalStatus,
 };
@@ -52,8 +52,14 @@ fn profile_for<'a>(profiles: &'a [JobProfile], p: &StaffProposal) -> Option<&'a 
 }
 
 impl AppCore {
-    /// Pending hire proposals for `company` that name a job profile, newest first.
-    pub async fn job_hire_proposals(&self, company: CompanyId) -> CoreResult<Vec<SuggestedHire>> {
+    /// Pending hire proposals for `company` that name a job profile, newest
+    /// first, for whoever may view the company.
+    pub async fn job_hire_proposals(
+        &self,
+        actor: &Actor,
+        company: CompanyId,
+    ) -> CoreResult<Vec<SuggestedHire>> {
+        self.reading(actor, Readable::Company(company)).await?;
         let profiles = self.jobs.list().await.map_err(jobs_err)?;
         let pending = self
             .assistant

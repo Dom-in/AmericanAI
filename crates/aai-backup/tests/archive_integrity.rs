@@ -7,7 +7,7 @@ use aai_backup::{
     SchemaCompatibility, StageOptions, verify_archive,
 };
 use common::*;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 
 async fn make_backup(
@@ -143,33 +143,43 @@ async fn a_flipped_byte_anywhere_in_an_archive_is_detected() {
         );
     }
 
-    // 2. The bare archive file without its descriptor: every flip that
-    //    changes what the archive decompresses to is detected. A flip of a
-    //    bit the compression format ignores (padding, a redundant bit of the
-    //    encoding) cannot be: the decompressed stream, of which every byte is
-    //    checked, is then identical. Nothing else may pass.
+    // 2. The bare archive file without its descriptor. Exactly the flips that
+    //    leave the decompressed data as it was pass: see `common::deflate` for
+    //    which bits those are and why. Every byte that could be restored is
+    //    then still the same. Some of those bits are flipped on purpose, so
+    //    both halves of the claim are tested on every run.
     let bare = env.dir.path().join("flipped.aaibak");
     let original_stream = gunzip(&report.path);
-    let mut harmless = 0;
-    for &position in &positions {
+    let no_matter = deflate::bits_that_do_not_matter(&bytes, &original_stream);
+    let mut harmless: Vec<usize> = no_matter.iter().copied().collect();
+    harmless.sort_unstable();
+    let step = (harmless.len() / 50).max(1);
+    let flips: BTreeSet<usize> = positions
+        .iter()
+        .map(|byte| byte * 8 + 5) // 0x20, as above
+        .chain(harmless.into_iter().step_by(step))
+        .collect();
+    for bit in flips {
         let mut copy = bytes.clone();
-        copy[position] ^= 0x20;
+        copy[bit / 8] ^= 1 << (bit % 8);
         std::fs::write(&bare, &copy).unwrap();
-        if let Ok(report) = verify(&env, &bare, None).await {
+        let result = verify(&env, &bare, None).await;
+        assert_eq!(
+            result.is_ok(),
+            no_matter.contains(&bit),
+            "flipping bit {} of byte {} of {}: {result:?}",
+            bit % 8,
+            bit / 8,
+            bytes.len()
+        );
+        if let Ok(report) = result {
             assert!(!report.descriptor_checked);
             assert!(
                 gunzip(&bare) == original_stream,
-                "flipping byte {position} of {} changed the content and went unnoticed",
-                bytes.len()
+                "flipping bit {bit} changed the content and went unnoticed"
             );
-            harmless += 1;
         }
     }
-    assert!(
-        harmless <= 3,
-        "{harmless} of {} flips passed",
-        positions.len()
-    );
     db.close().await;
 }
 

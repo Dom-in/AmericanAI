@@ -1,92 +1,184 @@
 /**
- * Mounts the first-run setup with the app's real backend. Shown by App on first
- * launch when there is no company yet; stays until the owner clicks Finish.
+ * The guided start over the app's real backend. Shown by App on first launch
+ * while there is no company, and by `/welcome` for as long as there is none.
+ * With `connectFor`, its first step only: connect an AI for an employee the
+ * start made without one (`/connect-ai/<employee>`).
  */
-import { useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Dialog } from "@/components/Dialog";
 import { AccountDialog } from "@/features/accounts/AccountDialog";
-import { CreateCompanyDialog } from "@/features/companies/CreateCompanyDialog";
-import { FREE_KEY_PROVIDERS } from "@/features/free-key-guide/data";
-import { findProvider, newAccountFor } from "@/features/free-key-guide/logic";
+import { useChatGptAccounts } from "@/features/chatgpt-sign-in";
+import { FreeKeyGuide } from "@/features/free-key-guide/FreeKeyGuide";
 import { api } from "@/lib/api";
+import { chatgptApi } from "@/lib/api-chatgpt";
+import { simpleStartApi } from "@/lib/api-simple-start";
+import { vendorSignInApi } from "@/lib/api-vendor-sign-in";
 import { setCurrentCompanyId } from "@/lib/company";
 import { queryKeys } from "@/lib/events";
 import { t } from "@/lib/i18n";
-import { useCatalog } from "@/lib/queries";
-import { FirstRun } from "./FirstRun";
+import { setOnboardingDismissed } from "@/lib/onboarding";
+import { useCatalog, useCompanies, useLocalProbes } from "@/lib/queries";
+import { runStatusApi } from "@/lib/api-run-status";
+import { saveStarter, starterFor } from "@/lib/starter";
+import { ErrorState, Skeleton } from "@/components/ui";
+import { toast } from "@/lib/toast";
+import { carryOn, connectKey, type StartBackend } from "./actions";
+import type { AccountSlot } from "./ConnectStep";
 import { extrasBackend } from "./backend";
-import { saveExtras } from "./extras";
-import { connectionsFrom, markFirstRunDone } from "./gate";
+import { presenceOffForNewInstall } from "./extras";
+import { FirstRun } from "./FirstRun";
+import { EMPTY_PROGRESS, accountOption, hasProgress, loadProgress, planOption, saveProgress, withPlans } from "./flow";
+import { markFirstRunDone } from "./gate";
 import { appLocaleAdapter } from "./locale";
-import type { FirstRunAdapter } from "./types";
+import { OwnAccount } from "./OwnAccount";
+import { OwnChatGpt } from "./OwnChatGpt";
 
-type Overlay = "account" | "company" | null;
+/**
+ * The vendor app whose account the owner can use. One belongs here only when an
+ * employee on it can answer in the chat (`CHAT_AGENT` in simple_start.rs); a
+ * sign-in that leads nowhere is worse than none.
+ */
+const OWN_ACCOUNT = "claude-code";
 
-export function FirstRunScreen({ onFinish }: { onFinish: () => void }) {
+const backend: StartBackend = {
+  addAccount: api.accountAdd,
+  removeAccount: api.accountRemove,
+  discover: api.modelsDiscover,
+  models: simpleStartApi.models,
+  begin: simpleStartApi.begin,
+  connect: simpleStartApi.connect,
+  allowPlan: (id, allowed) => chatgptApi.setBackgroundUse(id, allowed),
+};
+
+
+export function FirstRunScreen({ onFinish, firstLaunch = false, connectFor }: { onFinish: (path: string) => void; firstLaunch?: boolean; connectFor?: { employeeId: string; name: string; practice?: boolean } }) {
   const client = useQueryClient();
   const catalog = useCatalog();
-  const [overlay, setOverlay] = useState<Overlay>(null);
-  const closed = useRef<(() => void) | null>(null);
+  const probes = useLocalProbes();
+  const models = useQuery({ queryKey: [...queryKeys.models, "simple-start"], queryFn: simpleStartApi.models });
+  // The same entry as the sign-in card's, which asks again while a sign-in runs.
+  const own = useQuery({ queryKey: [...queryKeys.extAgents, "vendor-sign-in", OWN_ACCOUNT], queryFn: () => vendorSignInApi.get(OWN_ACCOUNT) });
+  const account = accountOption(own.data, t("firstRun.hire.yourAccount"));
+  const plans = useChatGptAccounts();
+  const companies = useCompanies();
+  const options = useMemo(() => withPlans(models.data ?? [], plans.data ?? []), [models.data, plans.data]);
+  const slots: AccountSlot[] = own.isPending ? [] : [{ id: OWN_ACCOUNT, render: (use) => <OwnAccount agentId={OWN_ACCOUNT} title={own.data && !own.data.installed ? t("vendorSignIn.use", { account: own.data.account_name }) : null} option={account} onUse={use} /> }];
+  if (!plans.isPending) slots.push({ id: "chatgpt", render: (use) => <OwnChatGpt option={planOption(options, plans.data ?? [])} onConnected={() => void refresh()} onUse={use} /> });
+  const [overlay, setOverlay] = useState<"free-key" | "account" | null>(null);
 
-  /** Opens a dialog and resolves when it closes. */
-  const openOverlay = (which: Exclude<Overlay, null>) =>
-    new Promise<void>((resolve) => {
-      closed.current = resolve;
-      setOverlay(which);
-    });
-  const closeOverlay = () => {
+  const checked = useRef(false);
+  useEffect(() => {
+    if (!firstLaunch || checked.current || hasProgress()) return;
+    checked.current = true;
+    presenceOffForNewInstall(extrasBackend).then(
+      () => saveProgress(loadProgress() ?? EMPTY_PROGRESS),
+      (e: unknown) => console.warn("Discord presence could not be switched off for a new install; trying again next launch", e),
+    );
+  }, [firstLaunch]);
+
+  const refresh = async () => {
+    void probes.refetch();
+    void client.invalidateQueries({ queryKey: queryKeys.accounts });
+    // Also the chat's own model list, so the employee's AI is there when the chat opens.
+    void client.invalidateQueries({ queryKey: queryKeys.models });
+    await models.refetch();
+  };
+  const close = () => {
     setOverlay(null);
-    closed.current?.();
-    closed.current = null;
-    void client.invalidateQueries();
+    void refresh();
+  };
+  const leave = (path: string) => {
+    if (!connectFor) markFirstRunDone();
+    onFinish(path);
+  };
+  const connectedFor = connectFor && {
+    ...connectFor,
+    onConnected: (demo: boolean) => {
+      const starter = starterFor(connectFor.employeeId);
+      if (starter) saveStarter({ ...starter, demo, noAi: false });
+      void carryOn(runStatusApi, connectFor.employeeId).then((what) => {
+        // Said plainly either way: what goes on now, or what to do next.
+        toast(what === "not_yet" ? "info" : "success", t("firstRun.attach.done", { name: connectFor.name }), t(`firstRun.attach.carried.${what}`, { name: connectFor.name }));
+        for (const key of [queryKeys.org, queryKeys.staffing, queryKeys.teamChatList, queryKeys.work, queryKeys.tasks]) void client.invalidateQueries({ queryKey: key });
+        onFinish(`/chat/${connectFor.employeeId}`);
+      });
+    },
   };
 
-  const adapter: FirstRunAdapter = {
-    ...appLocaleAdapter(),
-    getConnections: async () => {
-      const [accounts, probes] = await Promise.all([api.accountsList(), api.localProbeAll()]);
-      return connectionsFrom(accounts, probes);
-    },
-    addApiKey: () => {
-      // The provider list must be loaded to add a key; until then the button reports why.
-      if (!catalog.data) throw catalog.error ?? new Error(t("firstRun.catalogLoading"));
-      return openOverlay("account");
-    },
-    saveApiKey: async (kind, key) => {
-      const provider = findProvider(FREE_KEY_PROVIDERS, kind);
-      if (!provider) throw new Error(kind);
-      await api.accountAdd(newAccountFor(provider, key));
-    },
-    openExternal: (url) => {
-      window.open(url, "_blank", "noopener,noreferrer");
-    },
-    startCompanyWizard: () => openOverlay("company"),
-    saveExtras: async (extras) => {
-      await saveExtras(extrasBackend, extras);
-      void client.invalidateQueries({ queryKey: queryKeys.settings });
-    },
-    finish: () => {
-      // The extras were saved to the backend when the owner left the Extras step.
-      markFirstRunDone();
-      onFinish();
-    },
-  };
+  if (models.isPending || catalog.isPending) return <Skeleton lines={6} />;
+  const broken = models.error ?? catalog.error;
+  if (broken && !(models.data && catalog.data)) {
+    return (
+      <ErrorState
+        error={broken}
+        title={t("firstRun.problem.open")}
+        onRetry={() => {
+          void models.refetch();
+          void catalog.refetch();
+        }}
+      />
+    );
+  }
 
   return (
     <div className="page-scroll">
-      <div className="page">
-        <FirstRun adapter={adapter} />
-        {overlay === "account" && catalog.data && <AccountDialog catalog={catalog.data} account={null} models={[]} onClose={closeOverlay} onAdded={closeOverlay} />}
-        {overlay === "company" && (
-          <CreateCompanyDialog
-            onClose={closeOverlay}
-            onCreated={(c) => {
-              setCurrentCompanyId(c.id);
-              closeOverlay();
+      <FirstRun
+        backend={backend}
+        locale={appLocaleAdapter()}
+        accounts={slots}
+        models={account ? [account, ...options] : options}
+        probes={probes.data ?? []}
+        looking={probes.isFetching || own.isPending || plans.isPending}
+        catalog={catalog.data ?? []}
+        companies={companies.data}
+        onCompanies={companies.error ? () => void companies.refetch() : undefined}
+        onRefresh={refresh}
+        onFreeKey={() => setOverlay("free-key")}
+        onOther={() => setOverlay("account")}
+        onStarted={(made, who) => {
+          for (const key of [queryKeys.companies, queryKeys.org, queryKeys.staffing, queryKeys.teamChatList]) void client.invalidateQueries({ queryKey: key });
+          setCurrentCompanyId(made.company_id);
+          // The checklist would ask for the same things again; Settings still has it.
+          setOnboardingDismissed(true);
+          // The goal is the company's (its mission), not a message: the box stays empty until the owner writes.
+          saveStarter({ employeeId: made.employee_id, employee: who.name, title: who.title, goal: who.goal, demo: who.demo, noAi: who.noAi });
+          leave(`/chat/${made.employee_id}`);
+        }}
+        onSkip={() => leave(connectFor ? `/chat/${connectFor.employeeId}` : "/")}
+        connectFor={connectedFor}
+      />
+      {overlay === "free-key" && (
+        <Dialog open onClose={close} title={t("firstRun.key.free")}>
+          <FreeKeyGuide
+            onClose={close}
+            adapter={{
+              openExternal: (url) => {
+                window.open(url, "_blank", "noopener,noreferrer");
+              },
+              onKeyReady: async (kind, key) => {
+                const service = catalog.data?.find((d) => d.kind === kind);
+                if (!service) throw new Error(kind);
+                const r = await connectKey(backend, service, key);
+                if (!r.ok) throw new Error(`${r.problem.title}. ${r.problem.detail}`);
+              },
             }}
           />
-        )}
-      </div>
+        </Dialog>
+      )}
+      {overlay === "account" && catalog.data && (
+        <AccountDialog
+          catalog={catalog.data}
+          account={null}
+          models={[]}
+          onClose={() => setOverlay(null)}
+          onAdded={(a) => {
+            setOverlay(null);
+            // Without its model list the new account could answer nothing.
+            api.modelsDiscover(a.id).then(refresh, refresh);
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -11,7 +11,7 @@ use super::spec::*;
 use crate::tools::*;
 use serde::Serialize;
 
-/// Id of the built-in skill (in `aai-skills`) that teaches the AmericasM API
+/// Official marketplace skill (`marketplace/skills/`) that teaches the AmericasM API
 /// from the live documentation at `https://americasm.tech/llms-full.txt`.
 pub const AMERICASM_EXPERT_SKILL: &str = "americasm-expert";
 
@@ -42,12 +42,18 @@ const REVIEW: &[&str] = &[
 pub(super) static ORG: Org = Org {
     id: super::AMERICASM_DEV,
     name: "AmericasM dev team",
+    icon: "branch",
     about: "A focused team for the Vonsek/AmericasM game-modding platform: Rust engineers for the 17-crate \
             workspace, a Lua/resource scripter who works from the official AmericasM documentation, a \
             reviewer, a CI fixer and a researcher. Works on branches off dev and opens pull requests into dev.",
     mission: "Ship small, reviewed, green pull requests into AmericasM's dev branch: every change on its own \
               branch, every check passing on Windows and Linux, and every Lua API claim backed by the official \
               documentation at americasm.tech.",
+    starter_tasks: &[
+        "Read the repository and list five small, useful changes",
+        "Make the smallest one on its own branch and show me before any pull request",
+        "Write down which checks a change must pass before it is proposed",
+    ],
     ceo: Role {
         title: "Chief Executive Officer",
         about: "Owns the AmericasM roadmap for the team, turns the owner's goals and the repository's issues \
@@ -145,7 +151,7 @@ const ENGINEERING: Dept = Dept {
             title: "Lua & Resource Scripter",
             about: "Writes and fixes AmericasM resources: Lua 5.4 scripts, resource.toml manifests, events, \
                     exports, natives and NUI pages, working from the official documentation rather than memory \
-                    (built-in skill: americasm-expert).",
+                    (Marketplace skill: AmericasM Expert).",
             skills: &[
                 ("AmericasM Expert", 5),
                 ("Lua", 5),
@@ -259,7 +265,8 @@ pub struct RepoDefaults {
     pub checks: &'static [RepoCheck],
     /// What CI runs that the local checks above do not fully cover.
     pub ci_notes: &'static [&'static str],
-    /// Built-in `aai-skills` skills to enable per role title.
+    /// Official marketplace skills per role title. Given to the role only when
+    /// the owner has downloaded the skill.
     pub skill_assignments: &'static [(&'static str, &'static str)],
 }
 
@@ -353,7 +360,7 @@ mod tests {
         assert!(cmds.iter().any(|c| c.ends_with("conflicts resources")));
         serde_json::to_string(d).unwrap();
 
-        // Skill assignments point at roles that exist and at the built-in skill.
+        // Skill assignments point at roles that exist and at the marketplace skill.
         let t = find(AMERICASM_DEV).unwrap();
         for (title, skill) in d.skill_assignments {
             assert_eq!(*skill, "americasm-expert");

@@ -5,6 +5,7 @@ import { Monogram, Wordmark } from "@/components/Logo";
 import { Kbd, cx } from "@/components/ui";
 import type { EmergencyStopState } from "@/lib/api";
 import { toast } from "@/lib/toast";
+import { WorkBar } from "@/features/work-bar/WorkBar";
 import { NotificationBell } from "./NotificationBell";
 import { t, useT } from "@/lib/i18n";
 
@@ -25,14 +26,16 @@ export function TitleBar({ onOpenPalette, stopState, stopPending, onEngageStop, 
         <Monogram size={18} />
         <Wordmark />
       </div>
+      <div className="titlebar-slot" data-tauri-drag-region />
       <div className="titlebar-center" data-tauri-drag-region>
-        <button type="button" className="palette-trigger" onClick={onOpenPalette} aria-keyshortcuts="Control+K">
-          <Search size={13} aria-hidden />
-          <span>{t("app.searchOrRun")}</span>
+        <button type="button" className="palette-trigger" onClick={onOpenPalette} aria-keyshortcuts="Control+K" aria-label={t("app.searchOrRun")} title={`${t("app.searchOrRun")} (Ctrl+K)`}>
+          <Search size={15} aria-hidden />
+          <span>{t("app.search")}</span>
           <Kbd>Ctrl+K</Kbd>
         </button>
       </div>
       <div className="titlebar-end" data-tauri-drag-region>
+        <WorkBar />
         <NotificationBell />
         <StopControl state={stopState} pending={stopPending} onEngage={onEngageStop} onRequestResume={onRequestResume} />
         <WindowControls />

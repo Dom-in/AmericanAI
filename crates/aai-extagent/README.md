@@ -65,10 +65,12 @@ config defines filters, textconv/diff commands, includes or fsmonitor.
 
 ## Sign-in
 
-- **Vendor login** (subscription): the CLI holds the login. AmericanAI opens
-  the CLI's own login command in a visible terminal (only for a verified
-  human, never during an emergency stop, in a job object) and asks the CLI's
-  own status command whether it is signed in. It never reads, copies or moves
+- **Vendor login** (subscription): the CLI holds the login. AmericanAI starts
+  the CLI's own login command (only for a verified human, never during an
+  emergency stop, in a job object) and asks the CLI's own status command
+  whether it is signed in. `signin` does this with one button and no window
+  where the CLI opens the browser itself; `terminal` opens a visible window,
+  also for a vendor page that shows a code to paste back. It never reads, copies or moves
   the CLI's token or cookie files, and never offers its own vendor login.
   The child keeps `USERPROFILE`/`APPDATA`/`LOCALAPPDATA` so the CLI finds its
   own login; all vendor key variables (`ANTHROPIC_API_KEY`, `GEMINI_API_KEY`,
@@ -96,6 +98,33 @@ config defines filters, textconv/diff commands, includes or fsmonitor.
   around a limit and never switches accounts.
 - One launch is one whole task. A CLI is never used as a per-turn model
   endpoint for AmericanAI's own loop.
+
+## Agent Client Protocol
+
+`OutputFormat::AgentClientProtocol` (with `PromptDelivery::Protocol`) runs an
+agent that speaks the open Agent Client Protocol v1: JSON-RPC, one message per
+line, over the program's own stdin and stdout (`src/acp/`). Everything above
+still holds: the same worktree, launch approval, process tree, output limits,
+fence and diff review. What the protocol adds is that the agent can *ask*
+before it does something:
+
+- A request goes to `RunRequest::permissions`, and from there to the app's
+  normal approvals. Nothing is ever accepted automatically. Without somebody
+  to ask, the answer is no.
+- Only a one-time yes (`allow_once`) is ever given. A request that offers only
+  "always" is declined, and so is one whose details are missing, too large to
+  show whole, unclear about its choices, or changed while the question was
+  open.
+- **Asking is up to the agent.** It carries out its own work, so a program
+  that does not ask is not held back. This is a courtesy of the agent, not a
+  boundary; the boundaries are the ones listed above.
+- AmericanAI offers the agent no file or terminal service and no MCP servers.
+- The time limit stands still while a question waits for a person (up to 12
+  hours for one question, 24 hours in total for a run).
+
+No program is listed as supported: no vendor's terms have been checked for
+this way of running, and it has only been tested against the fake agent in
+`fake_cli/acp.rs`.
 
 ## Presets
 

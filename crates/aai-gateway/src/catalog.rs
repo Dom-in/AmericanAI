@@ -24,6 +24,8 @@ pub enum Protocol {
     Bedrock,
     /// IBM watsonx.ai: needs an IAM token exchange and a project id. No adapter yet.
     Watsonx,
+    /// OpenAI Responses API with a ChatGPT plan sign-in (`providers/chatgpt_plan`).
+    ChatGptPlan,
     /// Deterministic in-process provider for tests and offline demos.
     Mock,
 }
@@ -83,6 +85,9 @@ pub enum ProviderKind {
     Jan,
     #[serde(rename = "gpt4all")]
     Gpt4All,
+    /// The user's ChatGPT plan through "Sign in with ChatGPT" (`crate::chatgpt`).
+    /// Not an OpenAI API key: the two are never exchanged for one another.
+    ChatGptPlan,
 }
 
 /// One region or site of a provider. Keys usually do not cross regions.
@@ -236,7 +241,7 @@ impl ProviderDescriptor {
 }
 
 impl ProviderKind {
-    pub const ALL: [ProviderKind; 45] = [
+    pub const ALL: [ProviderKind; 46] = [
         Self::Anthropic,
         Self::OpenAi,
         Self::Gemini,
@@ -282,7 +287,14 @@ impl ProviderKind {
         Self::Baseten,
         Self::Jan,
         Self::Gpt4All,
+        Self::ChatGptPlan,
     ];
+
+    /// A person's own consumer subscription, signed in to rather than keyed:
+    /// only its owner may use it.
+    pub fn is_personal_plan(self) -> bool {
+        matches!(self, Self::ChatGptPlan)
+    }
 
     pub fn descriptor(self) -> ProviderDescriptor {
         cloud::descriptor(self)

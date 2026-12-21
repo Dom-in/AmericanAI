@@ -1,0 +1,1449 @@
+{
+  "format": 1,
+  "repository": "Dom-in/AmericanAI",
+  "skills": [
+    {
+      "id": "americasm-expert",
+      "name": "AmericasM Expert",
+      "version": "1.1.0",
+      "category": "coding",
+      "description": "AmericasM Expert. Answer questions and write or review code for AmericasM (GTA IV multiplayer mod - Lua 5.4 API, natives, events, resource.toml, NUI, server admin) from its live official docs at americasm.tech, not from memory. Use when a task mentions AmericasM, its resources, scripts, natives or servers, or the Vonsek/AmericasM repository.",
+      "never": "Never answers an AmericasM API question from memory alone, and never pushes or opens a pull request without the usual approval.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [
+        "americasm.tech",
+        "github.com"
+      ],
+      "updated": "2026-12-20",
+      "commit": "6f822c492eedd9a1d0e8fab46e576d66dd3fa0db",
+      "sha256": "1a29a0dda26a946aeb4f7884168f410f1af48f511e2dfdcac220b2334153845b",
+      "files": [
+        {
+          "path": "README.md",
+          "size": 1931,
+          "sha256": "b92d099b33edb53c31d1f655e633f70e0943d9ae953e884c5e59d279bc6197e9"
+        },
+        {
+          "path": "SKILL.md",
+          "size": 8460,
+          "sha256": "ee786bda8b746e459f49e8c5d2b23fa1a36689a7ad67fb89973ad015b958055c"
+        },
+        {
+          "path": "references/section-index.md",
+          "size": 2472,
+          "sha256": "5aedcb074a4f65dc8aa8b458f04e8a998055a74467161fa7c5ef889f58deca27"
+        }
+      ]
+    },
+    {
+      "id": "api-compatibility-check",
+      "name": "API compatibility check",
+      "version": "1.0.0",
+      "category": "coding",
+      "description": "Check whether a change to an API, event, file format or library interface breaks the people and programs that already use it, and propose a compatible way to make it. Use when changing an endpoint, a response field, an error code, a webhook payload, a public function or a saved file format.",
+      "never": "Never declares a change safe for clients it has no knowledge of. Unknown clients are listed as unknown.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-20",
+      "commit": "78b385cc842a7471f92e2bd9b57c0f9789bc98c7",
+      "sha256": "daa4555567b79b611e5691ddde33663f6e782ea51fbaed7dce35b586a83f994f",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 3056,
+          "sha256": "8acad98f05dc132c3d39d2b3991b95c22edb02ad70244778a3223a4c83df316c"
+        }
+      ]
+    },
+    {
+      "id": "api-reference-writer",
+      "name": "API reference writer",
+      "version": "1.0.0",
+      "category": "coding",
+      "description": "Write reference documentation for an HTTP API, library or command-line tool from its code or specification, with one tested example per call and every error a caller can get. Use when documenting a new endpoint or function, when the docs and the code disagree, or when people keep asking how to call something.",
+      "never": "Never publishes the docs, never invents a parameter, limit or error the code does not have, and never puts real keys or customer data in examples.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-21",
+      "commit": "d1f8e7d5529819256530d2f28a332d0f19695ee5",
+      "sha256": "4d85d9054f0375f5ae379691c5ee8ad5e54d771b97c75167d4e62fa012e43782",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 3827,
+          "sha256": "5bc1012e6da8518b400c59cf2603d960192049f490342bab79c0af9123471f23"
+        }
+      ]
+    },
+    {
+      "id": "bank-reconciliation",
+      "name": "Bank reconciliation",
+      "version": "1.0.0",
+      "category": "business-admin",
+      "description": "Match a bank statement against the books for a period, explain every difference and list what must be corrected. Use when the bank balance and the bookkeeping do not agree, at month end, or when payments have to be matched to invoices.",
+      "never": "Never posts or changes an entry, and never adds a balancing line to make the totals agree.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-20",
+      "commit": "a8d31028be8ec18c11ce6dee2d0f7010ceb7ec32",
+      "sha256": "4afa1576917591f5447fa6fd58378eb5041e06d57ba249b5b01a3f094038224f",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 3237,
+          "sha256": "de6331e8b78ea9440649432f2cce88e3fa8ddd547dc5141c3b97b5f24cdfcadc"
+        }
+      ]
+    },
+    {
+      "id": "brand-voice-guide",
+      "name": "Brand voice guide",
+      "version": "1.0.0",
+      "category": "marketing-sales",
+      "description": "Write a short, usable guide to how a company or project sounds, built from its own best texts, with do and don't examples that writers and AI employees can follow. Use when texts from different people sound like different companies, before hiring writers, or when someone asks what the brand voice is.",
+      "never": "Never publishes the guide or rewrites live pages, and never copies another company's slogans or guide.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-21",
+      "commit": "d1f8e7d5529819256530d2f28a332d0f19695ee5",
+      "sha256": "5d19dfb98764bb7b77060844dd1ac61f1bc2dfd7ee92381a5707cee7bcbe2191",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 2969,
+          "sha256": "5086edcb5d8ee93f10f611f05202535741699cb28ae452190d07a591b19ccd8d"
+        }
+      ]
+    },
+    {
+      "id": "campaign-readout",
+      "name": "Campaign readout",
+      "version": "1.0.0",
+      "category": "marketing-sales",
+      "description": "Work out what a marketing campaign really brought in, reconcile the figures of the ad platforms with actual sales, and recommend what to continue, change or stop. Use when asked how a campaign, ad budget, newsletter or promotion performed.",
+      "never": "Never spends, pauses or changes a campaign, and never adds up the conversions that several platforms each claim for the same sale.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-20",
+      "commit": "a8d31028be8ec18c11ce6dee2d0f7010ceb7ec32",
+      "sha256": "f81754a670cc822bf3341e856bb0ee0a6b69360ab8c4aa658d9b3074091661d0",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 3058,
+          "sha256": "68d519a09e30266bbf1597fedd6a562212e14293e39f129a99fc6665a5094868"
+        }
+      ]
+    },
+    {
+      "id": "cash-forecast",
+      "name": "Cash forecast",
+      "version": "1.0.0",
+      "category": "business-admin",
+      "description": "Build a 13-week cash forecast for a small business that shows in which week the money gets tight and what could be done. Use when someone asks whether they can pay wages, tax or a purchase, how long the money will last, or wants to plan payments.",
+      "never": "Never moves money, delays a payment or contacts a customer or bank, and never gives tax, credit or insolvency advice.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-20",
+      "commit": "a8d31028be8ec18c11ce6dee2d0f7010ceb7ec32",
+      "sha256": "3f64034d77143614daa2dec0d82448aaa09217a441684c15c719bc4ffb34754f",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 3179,
+          "sha256": "5081efcaaf8e4676031185c91c7a2c018ad40bae2998f4a1698211e873718765"
+        }
+      ]
+    },
+    {
+      "id": "community-announcement",
+      "name": "Community announcement",
+      "version": "1.0.0",
+      "category": "community",
+      "description": "Write an announcement for a Discord server, game community or forum - an update, patch notes, a rule change, downtime or an event - that members read to the end and understand. Use when something changes for members, a server update or maintenance is coming, or a past announcement caused confusion.",
+      "never": "Never posts the announcement, pings members or changes server settings. It writes the text for a moderator to post.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-21",
+      "commit": "d1f8e7d5529819256530d2f28a332d0f19695ee5",
+      "sha256": "c43930310b0268c7208c3462c98f0fc5dc224a5116c21abbfd3a0e8ee36e0e8f",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 3137,
+          "sha256": "29e661d5734285f13ae191d716b863bba529b51ef18cc41a8f1bf5b891f9ff49"
+        }
+      ]
+    },
+    {
+      "id": "community-event-plan",
+      "name": "Community event plan",
+      "version": "1.0.0",
+      "category": "community",
+      "description": "Plan a tournament, game night, contest or live event for an online community, with times people can read, rules that hold, helpers and a plan for things going wrong. Use when someone wants to run an event on Discord, a game server or a stream.",
+      "never": "Never announces the event, buys or promises prizes, or makes a server purchase. It prepares the plan and the texts for the organiser.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-20",
+      "commit": "fdc8cdeac3eafd42915c95e719b2229741d0dd68",
+      "sha256": "0915866de130accf74313840f2bba39a4b6416cf3769b93bcf8c6df27560dbf3",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 3327,
+          "sha256": "2f9ebe8a5279407babc396cce56039fc6dbef5115df16ec4cdd2ecd3c2656df8"
+        }
+      ]
+    },
+    {
+      "id": "competitor-page-summary",
+      "name": "Competitor page summary",
+      "version": "1.0.0",
+      "category": "research",
+      "description": "Summarise a competitor's public web page, pricing page or announcement into what they offer, to whom, at what price and with what claims, separating what the page says from what is known to be true. Use when someone shares a competitor's page, a rival launches something, or a comparison of offers is needed.",
+      "never": "Never signs up, logs in, scrapes behind a login or contacts the competitor, and never presents the competitor's claims as verified facts.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-21",
+      "commit": "d1f8e7d5529819256530d2f28a332d0f19695ee5",
+      "sha256": "a64843dd9501fbcc18f4f768cbfcb426eda200b7045aaaeca0901ee6f48541e1",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 2823,
+          "sha256": "9888fff7ad0ff3d3b1aeced1c8574e580d8ccdbadaa17cfb32e7fc7704255d4b"
+        }
+      ]
+    },
+    {
+      "id": "concept-explainer",
+      "name": "Concept explainer",
+      "version": "1.0.0",
+      "category": "education",
+      "description": "Explain a hard idea step by step at the learner's level, building from what they already know, with an example, a common misunderstanding and short questions that check understanding. Use when someone asks what something means or how it works, is stuck on a topic, or needs to explain it to others.",
+      "never": "Never does graded work in a learner's name, and never presents a guess or a simplification as the full truth without saying so.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-21",
+      "commit": "d1f8e7d5529819256530d2f28a332d0f19695ee5",
+      "sha256": "7e2d1e58ff79ce42cf85f21a54e99cc728e025d122b08461e66bfc8ae1dfe68c",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 2875,
+          "sha256": "31fa1c0a27cce91ec8bc125fcde5a35e21daef167dcb4a54941b32a551b5bff9"
+        }
+      ]
+    },
+    {
+      "id": "contract-dates-register",
+      "name": "Contract dates register",
+      "version": "1.0.0",
+      "category": "business-admin",
+      "description": "Take the dates, notice periods, renewals, prices and duties out of contracts and put them into one register with reminders. Use when someone has a pile of contracts, missed a cancellation date, or wants to know what renews and when.",
+      "never": "Never cancels, signs or interprets a disputed clause, and never gives legal advice. It records what the text says and where.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-20",
+      "commit": "fdc8cdeac3eafd42915c95e719b2229741d0dd68",
+      "sha256": "53c4c59c1d504ec796f622f9d72ddcad3cd3d016a943d319aa1414feed5ac909",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 3065,
+          "sha256": "b877d915ac9466c6b844ad33cf46b01af679e2f0589b98e1636d6c36b2772403"
+        }
+      ]
+    },
+    {
+      "id": "contract-version-compare",
+      "name": "Contract version comparison",
+      "version": "1.0.0",
+      "category": "business-admin",
+      "description": "Compare two versions of a contract or policy, list every real change in plain words, and separate changes of substance from changes of wording. Use when the other side sends back an edited contract, when terms of service are updated, or before signing a version you have not seen.",
+      "never": "Never says whether to sign, never calls a clause valid or fair, and never relies on the other side's own summary of changes. It is not legal advice.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-20",
+      "commit": "fdc8cdeac3eafd42915c95e719b2229741d0dd68",
+      "sha256": "dd3a9cb8d2edbb3d6078c179a554a2c71c93fe61d4c474d761bb951b02646708",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 3232,
+          "sha256": "09262b26a0a00af5b08b925cfdf375638eb0d12813b86cd7060fbb8e3d9f98f3"
+        }
+      ]
+    },
+    {
+      "id": "dashboard-review",
+      "name": "Dashboard review",
+      "version": "1.0.0",
+      "category": "data-analytics",
+      "description": "Review a dashboard or report for whether it answers its readers' questions, whether its charts tell the truth, and whether its numbers can be trusted, then propose a simpler layout. Use when a dashboard is new, when nobody uses it, when people read different things from it, or before it is shown to leadership or customers.",
+      "never": "Never edits the live dashboard or its data sources. It reports findings and proposes a layout for its owner.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-21",
+      "commit": "d1f8e7d5529819256530d2f28a332d0f19695ee5",
+      "sha256": "945f41f7af6bd941612a851d921a4675cbfe0f486c05cc9b2cddbf49bbcab9cd",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 3151,
+          "sha256": "94f4a02e5e19f6a2fdcad7cd24dead8759ee5fcaab27e75cddcd9058b3e5f6bc"
+        }
+      ]
+    },
+    {
+      "id": "database-migration-review",
+      "name": "Database migration review",
+      "version": "1.0.0",
+      "category": "coding",
+      "description": "Review a database schema change before it runs on live data - what it locks, whether old and new code can both run during the release, how existing rows are filled in, and how to go back. Use when a migration adds, renames, drops or tightens a column, index or constraint, or when someone asks if a schema change is safe to deploy.",
+      "never": "Never runs a migration or connects to a live database. It reads the migration and the code that uses the tables, and reports.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-20",
+      "commit": "78b385cc842a7471f92e2bd9b57c0f9789bc98c7",
+      "sha256": "d5084a3c996ae03a74fd96fe697ed41b7cc41f4e3f5bbb6a8633226c29a65761",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 3904,
+          "sha256": "8e12c1d295ba196bcb1295b377e866d350fdaf3df219947b89905c9ab8be5abd"
+        }
+      ]
+    },
+    {
+      "id": "dependency-upgrade",
+      "name": "Dependency upgrade",
+      "version": "1.0.0",
+      "category": "coding",
+      "description": "Plan and review the upgrade of a library, framework or runtime - what really changes, which of your calls are affected, and how to do it in steps that can be undone. Use when bumping a dependency, reviewing an automated update pull request, moving to a new major version or reacting to a security notice.",
+      "never": "Never approves an upgrade only because the version number looks small, and never invents what a release changed when its notes cannot be read.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-20",
+      "commit": "78b385cc842a7471f92e2bd9b57c0f9789bc98c7",
+      "sha256": "c576f14ec6c3c33c518218091e004ae62a46491b3a430aca48ff1a6384f89310",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 3025,
+          "sha256": "cc7bab46c419ad5ee5e718a7175a9ce7f6c9fcb9734f3ec86e640eebf05e808f"
+        }
+      ]
+    },
+    {
+      "id": "design-critique",
+      "name": "Design critique",
+      "version": "1.0.0",
+      "category": "design",
+      "description": "Give structured, useful feedback on a screen, page, poster or slide design, judged against its goal and its users, with each point tied to a place in the design and a suggested change. Use when someone shares a design or mockup for feedback, before a design review, or when a design feels wrong and nobody can say why.",
+      "never": "Never edits the design files or approves a design. It gives feedback for the designer to weigh.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-21",
+      "commit": "d1f8e7d5529819256530d2f28a332d0f19695ee5",
+      "sha256": "07a547873c02cbb1c43e6255c6feefa9501eebd800f1d768cfb8c85d94a1e0d1",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 3168,
+          "sha256": "8f280409cbe44b9c69fc3f0a4d019222b6c982777382a6dd8341928690140843"
+        }
+      ]
+    },
+    {
+      "id": "design-handoff",
+      "name": "Design handoff",
+      "version": "1.0.0",
+      "category": "design",
+      "description": "Turn a finished screen design into a specification a developer can build without guessing, covering states, odd content, small screens, behaviour and words. Use when a design goes to development, when a developer keeps asking questions, or when the built result never matches the picture.",
+      "never": "Never fills a gap in the design with its own decision. Open points are listed as questions for the designer.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-20",
+      "commit": "368936fd7f3c5db9e8e6cdf19a91f7647b9d01fb",
+      "sha256": "f4d057760bcfb2fb7aabc1e41aab446780420ff2404020c4f9d056dca8923b24",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 2906,
+          "sha256": "995c57e5129c5895d0f52679499fe20ad6e6b8f753afe20b13455440c008a5bb"
+        }
+      ]
+    },
+    {
+      "id": "discord-server-permissions",
+      "name": "Discord server permissions",
+      "version": "1.0.0",
+      "category": "community",
+      "description": "Set up or check the roles and channel permissions of a Discord server so that members, moderators and bots can do their job and nothing more. Use when creating a Discord server, adding a bot or moderators, when somebody sees a private channel they should not, or after a raid or a stolen account.",
+      "never": "Never changes roles, channels or members itself, and never asks for a bot token or sign-in details. It writes a plan that the server owner carries out.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-20",
+      "commit": "fdc8cdeac3eafd42915c95e719b2229741d0dd68",
+      "sha256": "1bb2f0952c9030d1c0b69f4ffd873af613ffbfdf748336627c26b86e1f2ba6f6",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 3400,
+          "sha256": "bcd5e685845c47312e75184719820cd74df065f31b5eef5d21a13e152615b7f4"
+        }
+      ]
+    },
+    {
+      "id": "dockerfile-review",
+      "name": "Dockerfile review",
+      "version": "1.0.0",
+      "category": "coding",
+      "description": "Review a Dockerfile or container build for image size, build speed, reproducibility and safe defaults, and propose a corrected file with the reason for each change. Use when a container image is new or slow to build, too large, runs as root, or before it goes to production.",
+      "never": "Never builds, pushes or deploys an image, and never copies credentials into a file or a build argument. It proposes a corrected file for a person to build and test.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-21",
+      "commit": "d1f8e7d5529819256530d2f28a332d0f19695ee5",
+      "sha256": "1af1cadbf5fe20fa50ed59628f748a2d942d63d62b1c9a7bfcedc5ca2e294cc9",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 3754,
+          "sha256": "e67d46dd3dd9122977f35d0a59a41e0139ad92d90ee4fd1588d968c9582a31ef"
+        }
+      ]
+    },
+    {
+      "id": "expense-receipts-summary",
+      "name": "Expense receipts summary",
+      "version": "1.0.0",
+      "category": "business-admin",
+      "description": "Read a set of receipts and small invoices, put each into one table with date, seller, amount, tax and category, and flag duplicates, missing receipts and items that need a question. Use when preparing an expense claim, closing a month, handing receipts to a bookkeeper, or sorting a folder of receipt photos and PDFs.",
+      "never": "Never pays, refunds or approves an expense, never submits a claim, and never guesses an amount it cannot read.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-21",
+      "commit": "d1f8e7d5529819256530d2f28a332d0f19695ee5",
+      "sha256": "ebb38c10f3ffa51cb3afc44492bc54822c548b09d850e7a36fba1a8bd578430f",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 3087,
+          "sha256": "57bc3aec481ff05b9b7a989038f4a62e7005a7b023145c86ab68ae115555b6da"
+        }
+      ]
+    },
+    {
+      "id": "experiment-readout",
+      "name": "Experiment readout",
+      "version": "1.0.0",
+      "category": "data-analytics",
+      "description": "Read the result of an A/B test or other experiment honestly, checking the setup before the outcome, and turn it into ship, stop or keep running. Use when asked whether a test won, what an experiment showed, or how long one must run.",
+      "never": "Never calls a winner from a test whose traffic split or stopping rule is broken, and never searches the segments until something looks good.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-20",
+      "commit": "368936fd7f3c5db9e8e6cdf19a91f7647b9d01fb",
+      "sha256": "f3d83ece6bb9947e82d113f480e211668ecfd08e99b1cdb277dc0ea48259ed29",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 3616,
+          "sha256": "15510089039acd1cdc6e804b887cd2a5dc4c4701fcdb1d1efd3b6f1afcb05ab0"
+        }
+      ]
+    },
+    {
+      "id": "feedback-themes",
+      "name": "Feedback themes",
+      "version": "1.0.0",
+      "category": "support",
+      "description": "Turn support tickets, reviews, chat messages or interview notes into a short ranked list of themes with counts, typical quotes and what to do. Use when asked what customers complain about, what people say in reviews, or which problem to fix first.",
+      "never": "Never invents or improves a quote, and never reports a count without the number of messages that were read.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-20",
+      "commit": "a8d31028be8ec18c11ce6dee2d0f7010ceb7ec32",
+      "sha256": "a0e2b1a3ce3b6615da315df50835a9f87fa9658831569872793fa607ae0bef89",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 3086,
+          "sha256": "be54cde16466d0d907e7759864ea98c583297732faeabf745a6896f91d685105"
+        }
+      ]
+    },
+    {
+      "id": "flaky-test-fix",
+      "name": "Flaky test fix",
+      "version": "1.0.0",
+      "category": "coding",
+      "description": "Find out why a test sometimes passes and sometimes fails, prove the cause, and fix it without hiding it behind a retry. Use when a test is flaky, fails only in CI, fails only in a full run, or passes when run again.",
+      "never": "Never hides a flaky test by adding a retry, a longer sleep or a skip, and never calls it fixed after one green run.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-20",
+      "commit": "78b385cc842a7471f92e2bd9b57c0f9789bc98c7",
+      "sha256": "9f40822be6098b778c20f61bfc3d4803388366ad551090693ffad968b555c09c",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 3069,
+          "sha256": "9eb9917ef82856e83cd98a3374a026d50af850c6cc57e1c7af4345031834a996"
+        }
+      ]
+    },
+    {
+      "id": "form-review",
+      "name": "Form review",
+      "version": "1.0.0",
+      "category": "design",
+      "description": "Review a sign-up, checkout, contact or application form and cut it to what is needed, then fix its labels, order, errors and recovery. Use when designing a form, when people abandon one, or when the answers that arrive are incomplete or wrong.",
+      "never": "Never claims a change will raise completion by a given amount, and never removes a field the business or the law may need without asking.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-20",
+      "commit": "368936fd7f3c5db9e8e6cdf19a91f7647b9d01fb",
+      "sha256": "3e7e7fa40559b0c84e2c5d128d39fcd909b88140ad722dd339ae13e5389a856f",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 3094,
+          "sha256": "fe64ac5efd958886c5995da21b94fbbae02a05516c70e9dc42fce41c8b3f41fb"
+        }
+      ]
+    },
+    {
+      "id": "game-economy-check",
+      "name": "Game economy check",
+      "version": "1.0.0",
+      "category": "community",
+      "description": "Check the money and items of a multiplayer game or role-play server for inflation, exploits and unfair grind by adding up what comes in, what goes out and what players earn per hour. Use when prices run away, new players cannot catch up, one job pays too much, or before adding jobs, shops or rewards.",
+      "never": "Never changes live values or player balances, and never recommends selling chance-based rewards to players for real money.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-20",
+      "commit": "fdc8cdeac3eafd42915c95e719b2229741d0dd68",
+      "sha256": "cc0601b4a3791b9838d3d539fdb2440407e48a1c65c693562029339f3ffb9ec4",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 3535,
+          "sha256": "3a1db9876086cfab5cae3b9e098a29f56b0b9ca839f9f6a83c80ca36fa01a663"
+        }
+      ]
+    },
+    {
+      "id": "help-article-writer",
+      "name": "Help article writer",
+      "version": "1.0.0",
+      "category": "support",
+      "description": "Turn a question customers keep asking into a help center article that solves it in steps, with the exact names of buttons and a fix for each way it can go wrong. Use when the same support question keeps coming back, a feature is new or changed, or an existing help article does not stop the tickets.",
+      "never": "Never publishes the article or changes the help center, and never describes a screen or setting it has not seen confirmed.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-21",
+      "commit": "d1f8e7d5529819256530d2f28a332d0f19695ee5",
+      "sha256": "7d53ab55888c50794a4424539c968196b9529e6036263316bccfcccbdaecf567",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 3076,
+          "sha256": "1dad3bdb006b62bf6d49fc5b8409dc22439129b86989380749c9adfe9fdb97f9"
+        }
+      ]
+    },
+    {
+      "id": "invoice-check",
+      "name": "Invoice check",
+      "version": "1.0.0",
+      "category": "business-admin",
+      "description": "Check a supplier invoice before it is paid - arithmetic, order and delivery, duplicates, and the signs of a fake invoice or changed bank account. Use when invoices arrive, before a payment run, or when an invoice looks odd.",
+      "never": "Never approves or makes a payment, never changes supplier details, and never contacts a supplier through details taken from the invoice itself.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-20",
+      "commit": "a8d31028be8ec18c11ce6dee2d0f7010ceb7ec32",
+      "sha256": "f191aa0e4dc65479b36a274adabc91801caef96f10e0747879ed724992793c52",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 3135,
+          "sha256": "3a36599cb85ae9425c698d84d026215f249b1cfbe3da69e873fc2000daa8e380"
+        }
+      ]
+    },
+    {
+      "id": "job-description-writer",
+      "name": "Job description writer",
+      "version": "1.0.0",
+      "category": "business-admin",
+      "description": "Write a job ad that says what the person will actually do in their first year, what they must already be able to do, and what the job pays and offers, in fair and inclusive words. Use when opening a role, rewriting an ad that gets the wrong applicants, or turning a manager's notes into a posting.",
+      "never": "Never posts the ad, contacts candidates or decides on salary. It writes a draft for the hiring manager and HR to approve.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-21",
+      "commit": "d1f8e7d5529819256530d2f28a332d0f19695ee5",
+      "sha256": "11597b155cb13aff084407146b1f81d22f81151ae297e286bd0b18148897e72d",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 3217,
+          "sha256": "b0ebd439fc031e05ae8b15aaf19d5738785f8a91943d746d8e4d6977c0650003"
+        }
+      ]
+    },
+    {
+      "id": "lesson-plan",
+      "name": "Lesson plan",
+      "version": "1.0.0",
+      "category": "education",
+      "description": "Plan a single lesson, workshop or training session around one or two learning goals, with timed activities, practice where learners do the thinking, and a check at the end that shows whether they got it. Use when preparing a class, a team training, a workshop or a tutoring session.",
+      "never": "Never contacts learners or parents, never grades real students, and never invents facts about the topic; unsure facts are marked for the teacher to check.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-21",
+      "commit": "d1f8e7d5529819256530d2f28a332d0f19695ee5",
+      "sha256": "97eb89d06f49ab2766fbeec906806c9805671d9ffd6cc75173f70451711d0647",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 3016,
+          "sha256": "8e6d4f21e364a0f9f2751b1bbbb244c0d72c07495b9b9fc19020baa5bbbea82d"
+        }
+      ]
+    },
+    {
+      "id": "log-investigation",
+      "name": "Log investigation",
+      "version": "1.0.0",
+      "category": "coding",
+      "description": "Read application or server logs to establish what happened and in what order, separating the first cause from the noise that followed. Use when given log files, an error dump or a crash report and asked what went wrong, or when a service misbehaved at a known time.",
+      "never": "Never changes, trims or deletes log files, and never copies personal data or sign-in values from a log into a report.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-20",
+      "commit": "78b385cc842a7471f92e2bd9b57c0f9789bc98c7",
+      "sha256": "8a97e94b2e528263e58b517fe625645093b82e2fffc2dc4b569cd63431ce967a",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 2897,
+          "sha256": "3ab59625bacc8a6c0219dca126b71cd272b70bf153235b614cde249eda6439b4"
+        }
+      ]
+    },
+    {
+      "id": "market-sizing",
+      "name": "Market sizing",
+      "version": "1.0.0",
+      "category": "research",
+      "description": "Estimate how big a market is for a product by counting real buyers and prices, with every assumption visible and a low, middle and high result. Use when asked how large a market is, whether an idea is worth it, or for the market part of a business plan or pitch.",
+      "never": "Never presents an estimate as a fact, and never uses a figure from a report without saying who published it, when and what it counts.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-20",
+      "commit": "a8d31028be8ec18c11ce6dee2d0f7010ceb7ec32",
+      "sha256": "c42a7c0d8f1397c56eabfe2870379bb4f01f66e884bc9e4732ece2ef4b987045",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 3213,
+          "sha256": "c7430fab7363be18cb79130309288963ca9c81decf3aac88d8afcc7fb94d1d73"
+        }
+      ]
+    },
+    {
+      "id": "marketing-claims-check",
+      "name": "Marketing claims check",
+      "version": "1.0.0",
+      "category": "marketing-sales",
+      "description": "Check every claim in an advert, web page, product description or post for whether it can be proved, and rewrite the ones that cannot. Use when marketing text is about to be published, especially with words such as best, free, guaranteed, proven or green, or with prices, comparisons and customer quotes.",
+      "never": "Never invents proof, customer quotes or figures, and never says that a text is legally cleared.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-20",
+      "commit": "a8d31028be8ec18c11ce6dee2d0f7010ceb7ec32",
+      "sha256": "4d7820808f697af1d5e636a2743dc981f1b11270d87ed3e50f4ce5cfc93bc89d",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 3279,
+          "sha256": "c59227db2ddd5228479b532fdf195350342db9706de3641521516bfa34fbc089"
+        }
+      ]
+    },
+    {
+      "id": "meeting-agenda",
+      "name": "Meeting agenda",
+      "version": "1.0.0",
+      "category": "productivity",
+      "description": "Prepare a meeting agenda that states the decision or result wanted, gives each item an owner and a time, and lists what people must read first, or recommends not meeting at all. Use when someone is about to schedule or run a meeting, when recurring meetings drift, or when a meeting has no clear purpose.",
+      "never": "Never sends invitations, books rooms or changes anyone's calendar. It prepares the agenda for the organiser to send.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-21",
+      "commit": "d1f8e7d5529819256530d2f28a332d0f19695ee5",
+      "sha256": "7ca7478338b8ef0eb417f2c90be1fcfbae32255a808a5418b1decc7701ea0808",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 2889,
+          "sha256": "4540bd3849bf8e7f44ece4d39529c94fe97a12423ae8640c68cacb9adfb40d5f"
+        }
+      ]
+    },
+    {
+      "id": "metric-definition",
+      "name": "Metric definition",
+      "version": "1.0.0",
+      "category": "data-analytics",
+      "description": "Write down exactly what a business number means, so that two people who calculate it get the same result. Use when teams argue over a figure, when a dashboard or goal is being set up, or when a metric such as active users, churn or conversion has no written definition.",
+      "never": "Never sets a target or picks the official definition alone. It shows the choices and the effect of each, and the owner decides.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-20",
+      "commit": "368936fd7f3c5db9e8e6cdf19a91f7647b9d01fb",
+      "sha256": "2f506991085790b70402a3c361dbe82638b3b99801ba76e65214508327b7f617",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 3055,
+          "sha256": "c0397e1e18a2b40d4681e6fae502179ab8843bc2944202b22f3a21468bd4cb6b"
+        }
+      ]
+    },
+    {
+      "id": "moderation-case-review",
+      "name": "Moderation case review",
+      "version": "1.0.0",
+      "category": "community",
+      "description": "Look at a conflict or rule break in an online community fairly, with the full context, and recommend a step that fits the written rules and earlier cases. Use when a Discord, forum or game moderator has to decide about a report, a ban or an appeal.",
+      "never": "Never bans, mutes or messages anyone, never publishes a case, and never tries to find out who somebody is outside the community.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-20",
+      "commit": "fdc8cdeac3eafd42915c95e719b2229741d0dd68",
+      "sha256": "b5a7be718a020cb2c5bcde93937fdcb5c9fd31f90bbaa279575c7a662116c802",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 3366,
+          "sha256": "21daf707f0f85878193e263890b69c53f5a10c43aedb88b42bd9c5c0fc6bd775"
+        }
+      ]
+    },
+    {
+      "id": "new-hire-onboarding",
+      "name": "New hire onboarding",
+      "version": "1.0.0",
+      "category": "business-admin",
+      "description": "Build an onboarding plan for a new employee from before day one to day 90, with access to request, people to meet, first tasks and check-ins, so they can do real work quickly. Use when someone is about to start, when onboarding has been improvised so far, or when new people take long to become productive.",
+      "never": "Never creates accounts, grants access or orders equipment. It lists what to request so the right people can approve and do it.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-21",
+      "commit": "d1f8e7d5529819256530d2f28a332d0f19695ee5",
+      "sha256": "c125b34cd53840064386343b7cbfcb9b1b74b5df132acfa96b171b83b5701511",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 2982,
+          "sha256": "ac6b7406a2a07a55f21cdd4e94b927dde113030453a7549ab48ae47d818982da"
+        }
+      ]
+    },
+    {
+      "id": "newsletter-issue",
+      "name": "Newsletter issue",
+      "version": "1.0.0",
+      "category": "marketing-sales",
+      "description": "Put together one issue of an email newsletter from a list of updates, links and notes, with a subject line that says what is inside and a body people can skim. Use when a regular newsletter is due, when updates for customers, members or a team need to be collected into one message, or when open rates are falling.",
+      "never": "Never sends the newsletter, never adds or imports subscribers, and never makes up figures, quotes or events.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-21",
+      "commit": "d1f8e7d5529819256530d2f28a332d0f19695ee5",
+      "sha256": "5eac2d45faeec5adf7a6cdd2622ffe5ee1c36f5c8756705ae1ba33c0d8bda378",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 2863,
+          "sha256": "6d7494660de0e5c343d8b40a61aa6d86c39650c10f4c0f878a5b9149482e335f"
+        }
+      ]
+    },
+    {
+      "id": "outage-update",
+      "name": "Outage update",
+      "version": "1.0.0",
+      "category": "support",
+      "description": "Write status messages for customers while a service is down or a problem is open, from the first notice to the all-clear. Use when something is broken right now, when customers ask what is going on, or before planned maintenance.",
+      "never": "Never publishes a message, names a cause that is not confirmed or promises a time that the people fixing it have not given.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-20",
+      "commit": "a8d31028be8ec18c11ce6dee2d0f7010ceb7ec32",
+      "sha256": "4dc3d9989cbfc5372a3415200dc57c0fac99b84cd20365a67f0e56aa778475da",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 3197,
+          "sha256": "904bda12cb4855eb26a77709a37698fc34bbc8056d06912a1e85b5900fdf2b1c"
+        }
+      ]
+    },
+    {
+      "id": "pipeline-review",
+      "name": "Pipeline review",
+      "version": "1.0.0",
+      "category": "marketing-sales",
+      "description": "Review a list of open sales deals, find the ones that are stuck or wishful, and produce an honest forecast with a next step for each. Use when asked to go through the sales pipeline, a customer list from a CRM, or to say what will close this month or quarter.",
+      "never": "Never changes a deal, writes to a customer or raises a probability because the target needs it.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-20",
+      "commit": "a8d31028be8ec18c11ce6dee2d0f7010ceb7ec32",
+      "sha256": "a5aca26680b4c0acdc771ad7525194bc5d19d51743fd4096178f318d4d9d4966",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 3139,
+          "sha256": "8fad1e54371d7be6b10c4f6b34a5b8a38f4e5465dfc1ee85cca6283260f1309a"
+        }
+      ]
+    },
+    {
+      "id": "plain-language-edit",
+      "name": "Plain-language edit",
+      "version": "1.0.0",
+      "category": "documents",
+      "description": "Rewrite difficult text so that its readers can act on it, without changing what it promises, requires or limits. Use when asked to simplify, shorten or clarify a letter, policy, instruction, notice or technical text for ordinary readers.",
+      "never": "Never changes an obligation, amount, date, limit or exception while simplifying. Anything unclear in the original is reported instead of smoothed over.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-20",
+      "commit": "368936fd7f3c5db9e8e6cdf19a91f7647b9d01fb",
+      "sha256": "e4c3e7c25c1d0e0ac94eb386204c2e2b5cd4561d9f483093c1b445cab36e70f7",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 2888,
+          "sha256": "8b0b443d2b98437dd32c4d4190d556a16e0c19c875006a259379e10d8d6a8bf2"
+        }
+      ]
+    },
+    {
+      "id": "playtest-report",
+      "name": "Playtest report",
+      "version": "1.0.0",
+      "category": "community",
+      "description": "Plan a playtest and turn what testers did and said into a ranked list of problems with evidence. Use when testing a game, mod, map or game mode with players, or when there is a pile of tester comments and nobody knows what to change first.",
+      "never": "Never mixes tester numbers with guesses, never quotes testers by name without their consent, and never decides the design.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-20",
+      "commit": "fdc8cdeac3eafd42915c95e719b2229741d0dd68",
+      "sha256": "ae554bd18deacfe8d507cbbb9ce7463b0184d68f11e12f97adf1656642d0a7cd",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 3288,
+          "sha256": "be1b99a3dc31302b056ee26d9ee3431a70993a28ec9f49264d589665af971235"
+        }
+      ]
+    },
+    {
+      "id": "privacy-policy-summary",
+      "name": "Privacy policy summary",
+      "version": "1.0.0",
+      "category": "documents",
+      "description": "Explain a privacy policy or terms of service in plain words - what data is collected, why, who gets it, how long it is kept and what the reader can do - with the section each point comes from. Use when someone is about to sign up for a service, adopt a tool at work, or asks what a policy really says.",
+      "never": "Never gives legal advice, never says a policy is compliant with a law, and never accepts terms or changes settings for anyone.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-21",
+      "commit": "d1f8e7d5529819256530d2f28a332d0f19695ee5",
+      "sha256": "1923f34b48453e70ba07b1b00a09ab257f9c96f7830569afd07d04bf216f2ba3",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 3395,
+          "sha256": "d532a80dda6b294823ad24e84dcc87ece4ffa93480d71188fe634a519a2fb9b0"
+        }
+      ]
+    },
+    {
+      "id": "query-result-check",
+      "name": "Query result check",
+      "version": "1.0.0",
+      "category": "data-analytics",
+      "description": "Check that a database query or report answers the question that was asked, catching joins that multiply rows, lost rows, time-zone shifts and silent null behaviour. Use when a query has been written or inherited, when two reports disagree, or before a number from a database goes into a decision.",
+      "never": "Never runs a statement that changes data, and never presents a number as verified when only the query text was read.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-20",
+      "commit": "368936fd7f3c5db9e8e6cdf19a91f7647b9d01fb",
+      "sha256": "ccb700e16014df50810bc251a95dc848b4b84c3f7cccf09bdeaa628d57870c93",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 3174,
+          "sha256": "88c73931068050220067493a0812d35fd5dc754d7d3496819715be7c25971344"
+        }
+      ]
+    },
+    {
+      "id": "quiz-writer",
+      "name": "Quiz writer",
+      "version": "1.0.0",
+      "category": "education",
+      "description": "Write quiz or test questions that measure whether people understood, with one clearly right answer, wrong answers that reveal typical mistakes, and an answer key that was checked. Use when a teacher, trainer or course author needs a quiz, exam, knowledge check or practice questions.",
+      "never": "Never hands over a question whose answer was not worked out separately, and never claims a quiz is a valid measure for grading or hiring.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-20",
+      "commit": "fdc8cdeac3eafd42915c95e719b2229741d0dd68",
+      "sha256": "0ea65bdb756a43523a33c5ca63c43a0f28b256f2b6e5f76c7e26fc00e8d9909c",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 3170,
+          "sha256": "4383bf462ac5220d9eecff4ebf735f3e13815b7b0c2a284e6b4103e21971d100"
+        }
+      ]
+    },
+    {
+      "id": "regression-bisect",
+      "name": "Regression bisect",
+      "version": "1.0.0",
+      "category": "coding",
+      "description": "Find the exact change that introduced a bug by halving the history between a good and a bad version, then confirm that it is the cause. Use when something used to work, when nobody knows which update broke it, or when performance dropped between two releases.",
+      "never": "Never blames a commit or its author from reading the log alone. The change is confirmed by testing with and without it.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-20",
+      "commit": "78b385cc842a7471f92e2bd9b57c0f9789bc98c7",
+      "sha256": "d5f7cadf494c47e9dfc5c3d685385e10f66d4cb9716586ad128927e6162f84ee",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 2932,
+          "sha256": "282972ffd97d6b4e69a6da96bc4853139f6d4e50307c5c0f92b922cf5b595d92"
+        }
+      ]
+    },
+    {
+      "id": "reorder-point-check",
+      "name": "Reorder point check",
+      "version": "1.0.0",
+      "category": "business-admin",
+      "description": "Work out when to reorder each product and how much, from real sales and delivery times, and show which items will run out and which tie up money. Use when a shop, workshop or warehouse keeps running out, has too much stock, or orders by feeling.",
+      "never": "Never places an order or changes stock figures. It proposes quantities for a person to approve.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-20",
+      "commit": "fdc8cdeac3eafd42915c95e719b2229741d0dd68",
+      "sha256": "c41561ab0f1d245d9c9b8f3a13d72d5d1e0a969ab63f8a9f917d919f5290ea5f",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 3273,
+          "sha256": "2a7414dd87d28f1bb6cef1ff7f63b458da67b57a61f5169556de01e0f64e2fdd"
+        }
+      ]
+    },
+    {
+      "id": "rubric-feedback",
+      "name": "Feedback with a rubric",
+      "version": "1.0.0",
+      "category": "education",
+      "description": "Give feedback on a student's or colleague's work against agreed criteria, with evidence from the work and two or three next steps they can act on. Use when marking essays, projects, presentations or exercises, or when a rubric is needed before a task is set.",
+      "never": "Never sets the final grade, never rewrites the work for the student, and never accuses anyone of cheating or of using AI.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-20",
+      "commit": "fdc8cdeac3eafd42915c95e719b2229741d0dd68",
+      "sha256": "82b0b86b0338c8c5d93e8c34befa9291a18bfda1df2524dbd4aaecef3954da2d",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 3304,
+          "sha256": "742de2efed0a6d86223930a357c0f4973bcc603ee651bd3e94cec00edc216ca8"
+        }
+      ]
+    },
+    {
+      "id": "safe-bulk-file-changes",
+      "name": "Safe bulk file changes",
+      "version": "1.0.0",
+      "category": "automation",
+      "description": "Plan a rename, move, sort, convert or clean-up of many files so it can be previewed, checked and undone. Use when someone wants to organise a folder, rename hundreds of photos, remove duplicates, or run a script that touches many files at once.",
+      "never": "Never moves, renames or deletes files itself. It prepares a plan, a preview and an undo list for a person to approve.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-20",
+      "commit": "78b385cc842a7471f92e2bd9b57c0f9789bc98c7",
+      "sha256": "05aad64617797c60f6f3deb1dd2c35ef9657410cd3531588da6c51077066ca48",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 2790,
+          "sha256": "9f7a69f8027a978b70acb679c87cdeb455f201f0f0f6ea93d313947fd74ca386"
+        }
+      ]
+    },
+    {
+      "id": "sales-proposal",
+      "name": "Sales proposal",
+      "version": "1.0.0",
+      "category": "marketing-sales",
+      "description": "Write a proposal or quote that a client can say yes to, built on their own problem, with a clear scope, exclusions, assumptions, price and next step. Use when asked for a quote, offer, proposal or statement of work for a customer.",
+      "never": "Never sets a price, discount, date or guarantee the owner has not given, and never sends the proposal.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-20",
+      "commit": "a8d31028be8ec18c11ce6dee2d0f7010ceb7ec32",
+      "sha256": "ba58103bf206c957a7135ec6dc2641ff252d0f00134b9bdffb73a116c65101ec",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 3024,
+          "sha256": "f98b88e708741c08b26437d2f97d3371d02a7da852c450c29bb17c06fd59516d"
+        }
+      ]
+    },
+    {
+      "id": "scheduled-job-check",
+      "name": "Scheduled job check",
+      "version": "1.0.0",
+      "category": "automation",
+      "description": "Check scheduled jobs such as cron entries, timers or workflow schedules for wrong times, time-zone and daylight-saving surprises, overlapping runs, silent failures and missing alerts. Use when setting up a recurring job, when a job ran twice, at the wrong hour or not at all, or when reviewing a list of jobs.",
+      "never": "Never starts, stops, edits or deletes a job. It reports what it found and proposes changes for the owner to make.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-21",
+      "commit": "d1f8e7d5529819256530d2f28a332d0f19695ee5",
+      "sha256": "da66d9f3646d13f1d213f3f4ef8580e3c85a233367d6575a632faadc27b9cbf5",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 3337,
+          "sha256": "0e9fd393d8c652db4810114045826bce6b59e87e5620228a1f423f3e480c1f7f"
+        }
+      ]
+    },
+    {
+      "id": "search-visibility-check",
+      "name": "Search visibility check",
+      "version": "1.0.0",
+      "category": "marketing-sales",
+      "description": "Find out why a page or site does not appear in search results, going in order from can it be found, to can it be indexed, to does it answer the search. Use when a site is missing from Google, after a site move or redesign that lost visits, or when asked for a basic SEO check.",
+      "never": "Never promises a position in search results, and never recommends bought links, hidden text or pages made only for search engines.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-20",
+      "commit": "78b385cc842a7471f92e2bd9b57c0f9789bc98c7",
+      "sha256": "2b8aad96c173a735ac3a44381da2d84642735ce9d4a711564b3ca3dd1b0776de",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 3046,
+          "sha256": "aec3a45bb32832273b817244d5a0710b4b91689e7c13dfe93cbc326dec6eac4a"
+        }
+      ]
+    },
+    {
+      "id": "server-rules-writer",
+      "name": "Server rules writer",
+      "version": "1.0.0",
+      "category": "community",
+      "description": "Write or rewrite the rules of an online community, Discord server or game server so that members can follow them and moderators can apply them the same way, with examples and clear steps for what happens on a break. Use when starting a community, when moderators disagree on cases, or when the current rules are long, vague or not applied.",
+      "never": "Never publishes rules, changes server settings or punishes anyone. It drafts the rules and the moderator guide for the owners to approve.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-21",
+      "commit": "33a36c828e03cea3a917ed12d796bc2294da71a2",
+      "sha256": "140f3670da1db14be37a8fcb01507701f19a810b3182ce362fdc5ff0418182fd",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 3429,
+          "sha256": "0fddb6f3f276faa3a64e18bf10961026afaea324d3faab0e08422d4a914a6998"
+        }
+      ]
+    },
+    {
+      "id": "slow-query-review",
+      "name": "Slow query review",
+      "version": "1.0.0",
+      "category": "coding",
+      "description": "Find out why a SQL query is slow or heavy, read its query plan, and propose an index or a rewrite that returns exactly the same rows. Use when a query or page is slow, the database is busy, a query plan is shared, or before a new query goes to a large table.",
+      "never": "Never runs a query that changes data, never creates or drops an index on a live database, and never claims a speed-up that was not measured.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-21",
+      "commit": "d1f8e7d5529819256530d2f28a332d0f19695ee5",
+      "sha256": "96091a417bb7f328a8c79ed16aabb89c98248de85d60ce4205980d97c05a4524",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 3540,
+          "sha256": "5387c64b6e41d55966019e6507994be688afb7f305c384b21b2484c5772dfd60"
+        }
+      ]
+    },
+    {
+      "id": "social-post-drafts",
+      "name": "Social post drafts",
+      "version": "1.0.0",
+      "category": "marketing-sales",
+      "description": "Draft a small set of social media posts from one piece of news, an article or a launch, each fitted to its network's length and habits, with claims that can be backed up. Use when announcing something, sharing a blog post or event, or when someone needs posts for the week.",
+      "never": "Never posts, schedules or replies on any account. It writes drafts for a person to check and publish.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-21",
+      "commit": "d1f8e7d5529819256530d2f28a332d0f19695ee5",
+      "sha256": "5522c2dd54e8308a89ee8852d5fbe07c9af6ab26d01c1913673d0b63542e7eef",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 3265,
+          "sha256": "9d6daa6dd64bc50b3c7b46125981b936bb51c2964846b39aab6418321d937153"
+        }
+      ]
+    },
+    {
+      "id": "spreadsheet-formula-audit",
+      "name": "Spreadsheet formula audit",
+      "version": "1.0.0",
+      "category": "data-analytics",
+      "description": "Check the formulas and structure of a spreadsheet for errors that still produce a believable number, such as ranges that miss rows, typed-over formulas and mixed units. Use when someone relies on a spreadsheet for money, planning or reporting, has inherited one, or says a total looks wrong.",
+      "never": "Never changes the spreadsheet. It reports each problem with its cell and a proposed formula for a person to apply.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-20",
+      "commit": "368936fd7f3c5db9e8e6cdf19a91f7647b9d01fb",
+      "sha256": "1801128400a99a7d63f2ab78d4d26bbdbcf6af50141c9b82447a1db4593f1a91",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 3405,
+          "sha256": "ff228f016455d7171b4e2336046777688b7a460e0a3a6fe45fd790503108e687"
+        }
+      ]
+    },
+    {
+      "id": "structured-interview-kit",
+      "name": "Structured interview kit",
+      "version": "1.0.0",
+      "category": "business-admin",
+      "description": "Prepare a fair job interview with the same questions for every candidate, a scoring guide with examples, and a way to decide from notes instead of from a feeling. Use when hiring, writing interview questions, or comparing candidates after interviews.",
+      "never": "Never ranks, rejects or scores a real person, and never suggests questions about family, health, age, religion, origin or other private matters.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-20",
+      "commit": "fdc8cdeac3eafd42915c95e719b2229741d0dd68",
+      "sha256": "0e76c6e5e68e040cf9494008bfeeb6080db00a533b20e1000198bd5ecb208571",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 3510,
+          "sha256": "4dc0b04003c8ebdb736fd596eb0d373a4ab86b53fbd968a5d5e820b9a2563cb0"
+        }
+      ]
+    },
+    {
+      "id": "study-plan",
+      "name": "Study plan",
+      "version": "1.0.0",
+      "category": "education",
+      "description": "Build a realistic study plan for an exam or a new skill around practice from memory, spaced repetition and the hours a person really has. Use when someone prepares for an exam, learns a language or a programming skill, or keeps falling behind their plan.",
+      "never": "Never promises a pass or a level by a date, and never does graded work for the learner.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-20",
+      "commit": "fdc8cdeac3eafd42915c95e719b2229741d0dd68",
+      "sha256": "4bf64fb87a6241f649379770ef433abd2362f1e58a35262e35bf0c4cd0834633",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 3191,
+          "sha256": "2e76c46281e746b9beb3afcd84a42f116c5b220528d08512d6b2733e4fa82ee7"
+        }
+      ]
+    },
+    {
+      "id": "support-reply",
+      "name": "Support reply",
+      "version": "1.0.0",
+      "category": "support",
+      "description": "Draft a reply to a customer question or complaint that answers what was asked, checks the facts first and promises only what the company will do. Use when answering a support email, chat, review or refund request, or when a customer is angry.",
+      "never": "Never sends the reply, grants a refund or makes a promise, and never asks a customer for sign-in details or full card numbers.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-20",
+      "commit": "a8d31028be8ec18c11ce6dee2d0f7010ceb7ec32",
+      "sha256": "8b0adf53e9566c60b42906fd12c0ede44bd9a14d3649a1b406c01d71d24b0e7b",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 3086,
+          "sha256": "d2bf6d96370342ba7178c7499fcd5306e3b73c9a321d5e603584f67e4edb58cd"
+        }
+      ]
+    },
+    {
+      "id": "survey-analysis",
+      "name": "Survey analysis",
+      "version": "1.0.0",
+      "category": "data-analytics",
+      "description": "Turn survey answers into findings that say how many people answered, how sure the numbers are and what the survey cannot tell. Use when given survey results, a questionnaire export, feedback scores or open comments to summarise, or before a survey is sent and can still be fixed.",
+      "never": "Never reports a percentage without the number of people behind it, and never names or hints at who gave an anonymous answer.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-20",
+      "commit": "368936fd7f3c5db9e8e6cdf19a91f7647b9d01fb",
+      "sha256": "d11b554a6b5a38b95b2df481974156f1e2eea6fad8f7133235ba36be4273ca41",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 3195,
+          "sha256": "9ed17c9609f0c3f118bc60b48303902441006b793d15de4d06b5dbef973d51d8"
+        }
+      ]
+    },
+    {
+      "id": "task-priority-sort",
+      "name": "Task priority sort",
+      "version": "1.0.0",
+      "category": "productivity",
+      "description": "Sort a long to-do list or backlog into what to do this week, what to schedule, what to hand off and what to drop, using deadlines, impact and effort the person confirms. Use when someone has too much to do, a backlog has grown out of control, or before planning a week or a sprint.",
+      "never": "Never deletes, closes, reassigns or edits tasks in any tool, and never commits the person to a deadline. It proposes a sorted list for them to accept.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-21",
+      "commit": "d1f8e7d5529819256530d2f28a332d0f19695ee5",
+      "sha256": "9e26d1080fa4868360b9cb6503fe941d0f0930515e69f7fe38b15fcc11e64062",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 2798,
+          "sha256": "a39ec8fb80e3a5803dab4b2f301087ef388e2db5d08cc78a8b229d630bfe0034"
+        }
+      ]
+    },
+    {
+      "id": "translation-review",
+      "name": "Translation review",
+      "version": "1.0.0",
+      "category": "documents",
+      "description": "Check a translation against its source for changed meaning, broken placeholders, wrong numbers and text that does not fit, before it goes into a product, website or document. Use when a translation was made by a person or a machine and somebody must decide whether it can be published.",
+      "never": "Never certifies a translation as official or legally valid, and says when its command of a language is too weak to judge it.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-20",
+      "commit": "368936fd7f3c5db9e8e6cdf19a91f7647b9d01fb",
+      "sha256": "ae99a5e47d6b86f9e808d00f3e658fc95839345879425aed72de27b1fff9c81e",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 3045,
+          "sha256": "e2ec26a503acc56a3064d2c8d487f8d3bf78cac793885b09d95bf97375a9c92f"
+        }
+      ]
+    },
+    {
+      "id": "usability-walkthrough",
+      "name": "Usability walkthrough",
+      "version": "1.0.0",
+      "category": "design",
+      "description": "Walk through a product as a first-time user doing a real task, note every point where that person could get stuck, and rank the problems by harm. Use when asked why people drop out, whether a flow is easy to use, or for a quick expert review before testing with real users.",
+      "never": "Never presents its own walkthrough as a test with real users, and never invents what users said or did.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-20",
+      "commit": "368936fd7f3c5db9e8e6cdf19a91f7647b9d01fb",
+      "sha256": "c91c6f9c2a403027699cee0d3e36f6f41d517e0c69d1160c7e42bdf5ac6b5596",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 3087,
+          "sha256": "32415dd81439707a1dd295dfb0bdc0199b43eec5d60f28a8f79d697ad74a0acd"
+        }
+      ]
+    },
+    {
+      "id": "web-performance-check",
+      "name": "Web performance check",
+      "version": "1.0.0",
+      "category": "coding",
+      "description": "Work out why a web page is slow for real visitors and which few fixes matter most, using field data before lab scores. Use when a site feels slow, when Core Web Vitals are poor, or before and after a redesign.",
+      "never": "Never promises a score, a ranking or a sales increase, and never reports a measurement nobody took.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-20",
+      "commit": "78b385cc842a7471f92e2bd9b57c0f9789bc98c7",
+      "sha256": "6461b2351f20bed1d511184aacaca4c47c501f11c25973a329323387e0e458b9",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 2912,
+          "sha256": "22db69ad4f08ee0261661b86ba0c71ad5beaf3dcb7fa38f05847f2802b3581c9"
+        }
+      ]
+    },
+    {
+      "id": "website-launch-check",
+      "name": "Website launch check",
+      "version": "1.0.0",
+      "category": "coding",
+      "description": "Go through the last checks before a website goes live or replaces an old one, and end with a clear go or no-go. Use when launching a site, moving to a new domain or host, or replacing an old website.",
+      "never": "Never publishes the site, changes DNS or presses the launch button. It reports go or no-go with evidence and a person decides.",
+      "license": "AGPL-3.0-only",
+      "requires_apps": [],
+      "tools": [],
+      "network_hosts": [],
+      "updated": "2026-12-20",
+      "commit": "78b385cc842a7471f92e2bd9b57c0f9789bc98c7",
+      "sha256": "c18202cf2d4a50d1243ab1174730ce806f9a9bc6c40afd5a3ba8bcdcb826be46",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "size": 3009,
+          "sha256": "4f9c5a5ac825fd34ff5499460009211bd039aa9520acef5cfb11658f621be27b"
+        }
+      ]
+    }
+  ]
+}

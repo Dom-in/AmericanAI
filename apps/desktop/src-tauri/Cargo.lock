@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "aai-analytics"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "aai-core",
  "aai-storage",
@@ -18,7 +18,7 @@ dependencies = [
 
 [[package]]
 name = "aai-app"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "aai-analytics",
  "aai-assistant",
@@ -42,6 +42,7 @@ dependencies = [
  "aai-memory",
  "aai-models",
  "aai-notify",
+ "aai-oauth",
  "aai-org",
  "aai-ownerlink",
  "aai-planner",
@@ -62,6 +63,7 @@ dependencies = [
  "aai-undo",
  "aai-workforce",
  "async-trait",
+ "base64 0.23.1",
  "chrono",
  "futures",
  "getrandom 0.4.4",
@@ -76,7 +78,7 @@ dependencies = [
 
 [[package]]
 name = "aai-assistant"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "aai-core",
  "aai-gateway",
@@ -98,9 +100,10 @@ dependencies = [
 
 [[package]]
 name = "aai-automation"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "aai-core",
+ "aai-security",
  "aai-storage",
  "async-trait",
  "chrono",
@@ -119,7 +122,7 @@ dependencies = [
 
 [[package]]
 name = "aai-backup"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "aai-core",
  "aai-storage",
@@ -140,7 +143,7 @@ dependencies = [
 
 [[package]]
 name = "aai-bridge"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "aai-core",
  "aai-storage",
@@ -151,7 +154,7 @@ dependencies = [
  "getrandom 0.4.4",
  "hmac",
  "keyring",
- "parking_lot",
+ "parking_lot 0.13.0",
  "serde",
  "serde_json",
  "sha2",
@@ -167,7 +170,7 @@ dependencies = [
 
 [[package]]
 name = "aai-browser"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "aai-core",
  "aai-storage",
@@ -189,7 +192,7 @@ dependencies = [
 
 [[package]]
 name = "aai-budget"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "aai-core",
  "aai-security",
@@ -204,7 +207,7 @@ dependencies = [
 
 [[package]]
 name = "aai-bundle"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "aai-automation",
  "aai-core",
@@ -212,6 +215,7 @@ dependencies = [
  "aai-org",
  "aai-security",
  "aai-skills",
+ "async-trait",
  "chrono",
  "serde",
  "serde_json",
@@ -222,7 +226,7 @@ dependencies = [
 
 [[package]]
 name = "aai-checkup"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "aai-backup",
  "aai-bridge",
@@ -241,7 +245,7 @@ dependencies = [
 
 [[package]]
 name = "aai-ciwatch"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "aai-core",
  "aai-git",
@@ -263,7 +267,7 @@ dependencies = [
 
 [[package]]
 name = "aai-codeindex"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "aai-core",
  "aai-tools",
@@ -278,7 +282,7 @@ dependencies = [
 
 [[package]]
 name = "aai-comms"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "aai-core",
  "aai-storage",
@@ -295,17 +299,18 @@ dependencies = [
 
 [[package]]
 name = "aai-context"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "aai-gateway",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
+ "unicode-normalization",
 ]
 
 [[package]]
 name = "aai-core"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "chrono",
  "serde",
@@ -318,7 +323,7 @@ dependencies = [
 
 [[package]]
 name = "aai-digest"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "aai-core",
  "aai-storage",
@@ -329,7 +334,7 @@ dependencies = [
 
 [[package]]
 name = "aai-extagent"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "aai-core",
  "aai-gateway",
@@ -350,21 +355,24 @@ dependencies = [
  "tokio-util",
  "tracing",
  "uuid",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
 name = "aai-gateway"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "aai-core",
+ "aai-oauth",
  "aai-storage",
  "async-trait",
+ "aws-lc-rs",
+ "base64 0.23.1",
  "bytes",
  "chrono",
  "futures",
  "keyring",
- "parking_lot",
+ "parking_lot 0.13.0",
  "reqwest",
  "serde",
  "serde_json",
@@ -376,7 +384,7 @@ dependencies = [
 
 [[package]]
 name = "aai-git"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "aai-core",
  "aai-storage",
@@ -398,7 +406,7 @@ dependencies = [
 
 [[package]]
 name = "aai-jobs"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "aai-core",
  "aai-security",
@@ -413,17 +421,18 @@ dependencies = [
 
 [[package]]
 name = "aai-mcp"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "aai-core",
  "aai-gateway",
+ "aai-oauth",
  "aai-storage",
  "async-trait",
- "base64 0.22.1",
+ "base64 0.23.1",
  "bytes",
  "chrono",
  "futures",
- "parking_lot",
+ "parking_lot 0.13.0",
  "reqwest",
  "serde",
  "serde_json",
@@ -433,15 +442,17 @@ dependencies = [
  "tokio",
  "tokio-util",
  "tracing",
+ "url",
  "uuid",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
 name = "aai-memory"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "aai-core",
+ "aai-security",
  "aai-storage",
  "async-trait",
  "chrono",
@@ -456,7 +467,7 @@ dependencies = [
 
 [[package]]
 name = "aai-models"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "aai-core",
  "aai-gateway",
@@ -471,7 +482,7 @@ dependencies = [
 
 [[package]]
 name = "aai-notify"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "aai-storage",
  "chrono",
@@ -481,8 +492,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "aai-oauth"
+version = "0.1.2"
+dependencies = [
+ "base64 0.23.1",
+ "getrandom 0.4.4",
+ "sha2",
+ "thiserror 2.0.21",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "aai-org"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "aai-core",
  "aai-security",
@@ -499,7 +522,7 @@ dependencies = [
 
 [[package]]
 name = "aai-ownerlink"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "aai-core",
  "aai-gateway",
@@ -508,21 +531,24 @@ dependencies = [
  "async-trait",
  "chrono",
  "data-encoding",
+ "futures",
  "getrandom 0.4.4",
  "reqwest",
  "serde",
  "serde_json",
+ "sha1",
  "sha2",
  "sqlx",
  "subtle",
  "thiserror 2.0.21",
  "tokio",
+ "tokio-tungstenite",
  "tracing",
 ]
 
 [[package]]
 name = "aai-planner"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "aai-core",
  "aai-gateway",
@@ -540,7 +566,7 @@ dependencies = [
 
 [[package]]
 name = "aai-presence"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "aai-storage",
  "serde",
@@ -552,7 +578,7 @@ dependencies = [
 
 [[package]]
 name = "aai-projectkit"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "aai-core",
  "aai-git",
@@ -562,10 +588,12 @@ dependencies = [
  "async-trait",
  "chrono",
  "globset",
+ "hmac",
  "regex",
  "serde",
  "serde_json",
  "serde_yaml_ng",
+ "sha1",
  "sha2",
  "sqlx",
  "sysinfo",
@@ -578,7 +606,7 @@ dependencies = [
 
 [[package]]
 name = "aai-reposync"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "aai-core",
  "aai-git",
@@ -598,7 +626,7 @@ dependencies = [
 
 [[package]]
 name = "aai-researchkit"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "aai-core",
  "aai-storage",
@@ -615,7 +643,7 @@ dependencies = [
 
 [[package]]
 name = "aai-retools"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "aai-core",
  "aai-tools",
@@ -631,7 +659,7 @@ dependencies = [
 
 [[package]]
 name = "aai-router"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "aai-core",
  "aai-gateway",
@@ -649,7 +677,7 @@ dependencies = [
 
 [[package]]
 name = "aai-runreport"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "aai-core",
  "aai-gateway",
@@ -665,7 +693,7 @@ dependencies = [
 
 [[package]]
 name = "aai-runtime"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "aai-core",
  "aai-gateway",
@@ -683,7 +711,7 @@ dependencies = [
 
 [[package]]
 name = "aai-security"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "aai-core",
  "aai-storage",
@@ -707,7 +735,7 @@ dependencies = [
 
 [[package]]
 name = "aai-skills"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "aai-core",
  "aai-security",
@@ -733,7 +761,7 @@ dependencies = [
 
 [[package]]
 name = "aai-staffing"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "aai-core",
  "aai-security",
@@ -749,7 +777,7 @@ dependencies = [
 
 [[package]]
 name = "aai-storage"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "aai-core",
  "chrono",
@@ -763,7 +791,7 @@ dependencies = [
 
 [[package]]
 name = "aai-tasks"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "aai-core",
  "aai-storage",
@@ -780,7 +808,7 @@ dependencies = [
 
 [[package]]
 name = "aai-toolkit"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "aai-browser",
  "aai-comms",
@@ -802,7 +830,7 @@ dependencies = [
 
 [[package]]
 name = "aai-tools"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "aai-core",
  "aai-gateway",
@@ -819,13 +847,14 @@ dependencies = [
  "tokio",
  "tokio-util",
  "tracing",
+ "unicode-normalization",
  "uuid",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
 name = "aai-undo"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "aai-core",
  "aai-security",
@@ -841,7 +870,7 @@ dependencies = [
 
 [[package]]
 name = "aai-wintest"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "aai-core",
  "aai-storage",
@@ -862,7 +891,7 @@ dependencies = [
 
 [[package]]
 name = "aai-workforce"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "aai-automation",
  "aai-bridge",
@@ -877,6 +906,7 @@ dependencies = [
  "aai-projectkit",
  "aai-router",
  "aai-runtime",
+ "aai-security",
  "aai-skills",
  "aai-storage",
  "aai-tasks",
@@ -1018,7 +1048,7 @@ checksum = "57b212daf2e827b1ccdd778b7eb48ba433e58cb0e4f27b43cd6b7a608425a014"
 
 [[package]]
 name = "americanai-desktop"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "aai-app",
  "aai-assistant",
@@ -1035,6 +1065,7 @@ dependencies = [
  "aai-jobs",
  "aai-models",
  "aai-notify",
+ "aai-oauth",
  "aai-org",
  "aai-ownerlink",
  "aai-planner",
@@ -1054,12 +1085,14 @@ dependencies = [
  "serde_json",
  "tauri",
  "tauri-build",
+ "tauri-plugin-dialog",
  "tauri-plugin-notification",
  "tauri-plugin-updater",
  "tokio",
  "tracing",
  "tracing-appender",
  "tracing-subscriber",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -2566,8 +2599,8 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1d930c203dd0b6ff06e0201a4a2fe9149b43c684fd4420555b26d21b1a02956f"
 dependencies = [
  "futures-core",
- "lock_api",
- "parking_lot",
+ "lock_api 0.4.14",
+ "parking_lot 0.12.5",
 ]
 
 [[package]]
@@ -3194,7 +3227,7 @@ dependencies = [
  "i18n-embed-impl",
  "intl-memoizer",
  "log",
- "parking_lot",
+ "parking_lot 0.12.5",
  "rust-embed",
  "thiserror 1.0.69",
  "unic-langid",
@@ -3734,6 +3767,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "lock_api"
+version = "0.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "65d91b22da179613dcf4d6ec8349563f52a363f6849e03b00dd0a185ec4a59af"
+dependencies = [
+ "scopeguard",
+]
+
+[[package]]
 name = "log"
 version = "0.4.35"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4058,6 +4100,7 @@ dependencies = [
  "objc2-core-foundation",
  "objc2-foundation",
  "objc2-quartz-core",
+ "objc2-uniform-type-identifiers",
 ]
 
 [[package]]
@@ -4241,6 +4284,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "objc2-uniform-type-identifiers"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7902ac02859fc1f7045f8b598c63f1ae0cc7efeaa06a9bc9f3d9a3c955974fa4"
+dependencies = [
+ "objc2",
+ "objc2-foundation",
+]
+
+[[package]]
 name = "objc2-user-notifications"
 version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4386,8 +4439,18 @@ version = "0.12.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "93857453250e3077bd71ff98b6a65ea6621a19bb0f559a85248955ac12c45a1a"
 dependencies = [
- "lock_api",
- "parking_lot_core",
+ "lock_api 0.4.14",
+ "parking_lot_core 0.9.12",
+]
+
+[[package]]
+name = "parking_lot"
+version = "0.13.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a9cf937ca4e1d0b7578784559063422fc39ae7c5a00f02471f2614d5486fd226"
+dependencies = [
+ "lock_api 0.5.0",
+ "parking_lot_core 0.10.0",
 ]
 
 [[package]]
@@ -4398,7 +4461,19 @@ checksum = "2621685985a2ebf1c516881c026032ac7deafcda1a2c9b7850dc81e3dfcb64c1"
 dependencies = [
  "cfg-if",
  "libc",
- "redox_syscall",
+ "redox_syscall 0.5.18",
+ "smallvec",
+ "windows-link 0.2.1",
+]
+
+[[package]]
+name = "parking_lot_core"
+version = "0.10.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9cfff060068cc18aa7815010fcaf80c68c7fb9e85fc7f5c0f9bf142c21d19826"
+dependencies = [
+ "libc",
+ "redox_syscall 0.9.5",
  "smallvec",
  "windows-link 0.2.1",
 ]
@@ -4840,6 +4915,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "redox_syscall"
+version = "0.9.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "580c875845b41ecb1564ad1ae4703044cef774145e3d7a94dc2b3fa7c97868fd"
+dependencies = [
+ "bitflags",
+]
+
+[[package]]
 name = "redox_users"
 version = "0.5.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4916,6 +5000,33 @@ dependencies = [
  "wasm-bindgen-futures",
  "wasm-streams",
  "web-sys",
+]
+
+[[package]]
+name = "rfd"
+version = "0.18.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c4b9d4857b10297ffb0f64cae711e983a7aeaee561848d56d429d3858bd8ed93"
+dependencies = [
+ "block2",
+ "dispatch2",
+ "glib-sys",
+ "gobject-sys",
+ "gtk-sys",
+ "js-sys",
+ "libc",
+ "log",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-core-foundation",
+ "objc2-foundation",
+ "objc2-uniform-type-identifiers",
+ "percent-encoding",
+ "raw-window-handle",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -5588,7 +5699,7 @@ version = "0.9.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3763264f6b73151db08c50ff20d7d8a0b8796e021cdea7ceedad07b80155fa0e"
 dependencies = [
- "lock_api",
+ "lock_api 0.4.14",
 ]
 
 [[package]]
@@ -5808,7 +5919,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ffa8a5dbe8b3f0bbe29d4c3225daafaeead63afdc1b65fc4c01a1384166038e6"
 dependencies = [
  "new_debug_unreachable",
- "parking_lot",
+ "parking_lot 0.12.5",
  "phf_shared 0.14.0",
  "precomputed-hash",
 ]
@@ -5997,7 +6108,7 @@ dependencies = [
  "objc2-app-kit",
  "objc2-foundation",
  "objc2-ui-kit",
- "parking_lot",
+ "parking_lot 0.12.5",
  "percent-encoding",
  "raw-window-handle",
  "tao-macros",
@@ -6160,6 +6271,48 @@ dependencies = [
  "serde_json",
  "tauri-utils",
  "walkdir",
+]
+
+[[package]]
+name = "tauri-plugin-dialog"
+version = "2.9.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "96f4dcf1a6c6009f4a58928e8a523b95465e982d12c58db054a1ea7c6c8e1a0f"
+dependencies = [
+ "log",
+ "raw-window-handle",
+ "rfd",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-plugin",
+ "tauri-plugin-fs",
+ "thiserror 2.0.21",
+ "url",
+]
+
+[[package]]
+name = "tauri-plugin-fs"
+version = "2.8.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4a1649dc7e9429b2f32164fb6614abff8bc10ed8802fa186cef72df4276eed20"
+dependencies = [
+ "anyhow",
+ "dunce",
+ "glob",
+ "log",
+ "objc2-foundation",
+ "percent-encoding",
+ "schemars",
+ "serde",
+ "serde_json",
+ "serde_repr",
+ "tauri",
+ "tauri-plugin",
+ "tauri-utils",
+ "thiserror 2.0.21",
+ "toml 1.2.3+spec-1.1.0",
+ "url",
 ]
 
 [[package]]
@@ -6492,6 +6645,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "tokio-tungstenite"
+version = "0.30.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "17a073bfed563fa236697a068031408a93cd9522e08abf9933ead3e73411bd71"
+dependencies = [
+ "futures-util",
+ "log",
+ "tokio",
+ "tungstenite",
+]
+
+[[package]]
 name = "tokio-util"
 version = "0.7.20"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6709,6 +6874,18 @@ name = "try-lock"
 version = "0.2.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e421abadd41a4225275504ea4d6566923418b7f05506fbc9c0fe86ba7396114b"
+
+[[package]]
+name = "tungstenite"
+version = "0.30.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e48ac77174b19c110a50ab2128b24215ac9cb40e0e12e093fb602d175c569d22"
+dependencies = [
+ "bytes",
+ "log",
+ "rand",
+ "thiserror 2.0.21",
+]
 
 [[package]]
 name = "turboshake"

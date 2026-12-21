@@ -1,11 +1,12 @@
 export default {
   title: "Marketplace",
-  description: "Skills and apps published by others, with who made them, what they can do and what they need from you. Nothing is installed or connected until you say so.",
+  description: "Find an employee, teach your team a skill, or connect an app. Nothing is added until you say so.",
   tabs: "Marketplace sections",
   search: "Search",
-  searchPlaceholder: "Search {tab}",
+  searchPlaceholder: "Search agents, skills and apps",
+  matches: "Matches: {count}",
   categories: "Categories",
-  allCategories: "All",
+  allCategories: "All categories",
   by: "by {publisher}",
   back: "Back to the Marketplace",
   information: "Information",
@@ -22,4 +23,5 @@ export default {
   "provenanceHint.community": "Made by someone other than the company behind the service. Check it before you use it.",
   "provenanceHint.unverified": "Listed by a third party; nobody has checked who published it.",
   "provenanceHint.builtin": "Part of AmericanAI.",
+  detailsInEnglish: "Only the short summary is translated. The details below are in English.",
 };

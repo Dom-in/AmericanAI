@@ -4,8 +4,10 @@
 
 use crate::desk_notify::NotifyState;
 use crate::error::{ApiError, ApiResult};
+use crate::state::AppState;
 use aai_core::CoreError;
-use aai_notify::{FocusState, NotifyError, NotifyPrefs};
+use aai_notify::{DigestStatus, FocusState, NotifyError, NotifyPrefs};
+use aai_security::Action;
 use tauri::State;
 
 pub(crate) fn api(e: NotifyError) -> ApiError {
@@ -21,16 +23,22 @@ pub(crate) fn api(e: NotifyError) -> ApiError {
 /// The stored preferences, or why they cannot be read (then toasts are off
 /// until they are saved again or reset).
 #[tauri::command]
-pub async fn notify_prefs_get(state: State<'_, NotifyState>) -> ApiResult<NotifyPrefs> {
+pub async fn notify_prefs_get(
+    app: State<'_, AppState>,
+    state: State<'_, NotifyState>,
+) -> ApiResult<NotifyPrefs> {
+    app.signed_in().await?;
     state.notifier.prefs().await.map_err(api)
 }
 
 /// Save and apply. `null` resets to the defaults.
 #[tauri::command]
 pub async fn notify_prefs_set(
+    app: State<'_, AppState>,
     state: State<'_, NotifyState>,
     prefs: Option<NotifyPrefs>,
 ) -> ApiResult<NotifyPrefs> {
+    app.app_action(Action::SettingsChange).await?;
     state.notifier.set_prefs(prefs).await.map_err(api)
 }
 
@@ -45,6 +53,26 @@ pub async fn notify_focus(
     let link = aai_app::desktop_notify::focus_link(&screen, id.as_deref());
     state.notifier.set_open(link);
     Ok(state.notifier.focus())
+}
+
+/// What the next focus-mode digest holds and when it goes out.
+#[tauri::command]
+pub async fn notify_digest_status(
+    app: State<'_, AppState>,
+    state: State<'_, NotifyState>,
+) -> ApiResult<DigestStatus> {
+    app.signed_in().await?;
+    Ok(state.notifier.digest_status())
+}
+
+/// Send the digest now. `false` when nothing was waiting.
+#[tauri::command]
+pub async fn notify_digest_now(
+    app: State<'_, AppState>,
+    state: State<'_, NotifyState>,
+) -> ApiResult<bool> {
+    app.signed_in().await?;
+    Ok(state.notifier.digest_now())
 }
 
 #[cfg(test)]

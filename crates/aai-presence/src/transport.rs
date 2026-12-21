@@ -19,7 +19,12 @@ pub trait Connector: Send + Sync + 'static {
 pub struct IpcConnector;
 
 /// Discord numbers its endpoints 0 to 9 (several clients can run at once).
-const SLOTS: u32 = 10;
+// None in a test profile: it must not show up on the owner's Discord.
+const SLOTS: u32 = if cfg!(feature = "test-profile") {
+    0
+} else {
+    10
+};
 
 #[cfg(windows)]
 impl Connector for IpcConnector {

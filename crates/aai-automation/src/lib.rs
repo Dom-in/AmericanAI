@@ -16,12 +16,14 @@
 //! | [`condition`] | The condition language: parse, statically check, evaluate |
 //! | [`template`] | `{{ path }}` substitution in action parameters |
 //! | [`path`] | Field paths shared by both |
+//! | [`phrase`] | Schedules in plain words (English, Polish), read without a model |
 //! | [`cron`], [`schedule`] | Cron expressions, presets, time zones and daylight saving |
 //! | [`action`] | [`ActionExecutor`], [`ActionCatalog`], [`SecretLookup`], [`EmergencyStop`] |
 //! | [`validate`] | Save-time validation returning every problem |
 //! | [`webhook`] | Tokens, HMAC verification, [`WebhookResult`] |
 //! | [`service`] | [`AutomationService`]: CRUD, triggers, durable execution, scheduler |
 //! | [`templates`] | Starter workflows as data |
+//! | [`cost_check`] | The owner's per-run cost limit and the estimate it is checked against |
 //! | [`precheck`] | Cheap, model-free checks that decide whether a run's steps run at all |
 //! | [`health`] | Failure streaks, incidents, the health summary |
 //! | [`clock`] | Injectable time |
@@ -56,8 +58,11 @@
 //!   they are announced; a lost bus event never loses a run.
 
 pub mod action;
+pub mod after;
+pub mod ask;
 pub mod clock;
 pub mod condition;
+pub mod cost_check;
 pub mod cron;
 pub mod error;
 mod gate_store;
@@ -67,6 +72,7 @@ pub mod hooks;
 pub mod ids;
 pub mod model;
 pub mod path;
+pub mod phrase;
 pub mod precheck;
 pub mod schedule;
 pub mod service;
@@ -83,6 +89,7 @@ pub use action::{
 pub use chrono_tz::Tz;
 pub use clock::{Clock, ManualClock, SystemClock};
 pub use condition::{Condition, ConditionError, Expr};
+pub use cost_check::{NoCostEstimate, RunCostEstimate};
 pub use error::{AutomationError, AutomationResult};
 pub use health::{
     AutomationHealth, CheckHealth, CheckOutcome, CompanyModelRuns, FailureRecord, HealthStatus,
@@ -91,15 +98,16 @@ pub use health::{
 pub use ids::{IncidentId, WorkflowId, WorkflowRunId};
 pub use model::{
     ApprovalDecisionRecord, ApprovalSource, ApprovalState, ConcurrencyPolicy, Edge, EdgeLabel,
-    Position, RetryPolicy, RunStatus, SCHEMA_VERSION, Step, StepKind, StepRun, StepStatus,
-    StopOutcome, Trigger, TriggerInfo, TriggerKind, Workflow, WorkflowRun, WorkflowSpec,
+    IfUnanswered, Position, RetryPolicy, RunStatus, SCHEMA_VERSION, Step, StepKind, StepRun,
+    StepStatus, StopOutcome, Trigger, TriggerInfo, TriggerKind, Workflow, WorkflowRun,
+    WorkflowSpec,
 };
 pub use precheck::{CheckOutput, CheckProbe, NoProbes, PreCheck, ProbeContext, ProbeFindings};
 pub use schedule::{MissedRunPolicy, Schedule, ScheduleSpec, Weekday};
 pub use service::{
     AutomationService, AutomationServiceBuilder, EngineConfig, EventDispatch, PendingApproval,
-    RecoveryReport, RunDetail, Signal, SkipReason, TickReport, TriggerOutcome, UpcomingRun,
-    VerificationDecision,
+    RecoveryReport, RunDetail, RunOptions, Signal, SkipReason, TickReport, TriggerOutcome,
+    UpcomingRun, VerificationDecision,
 };
 pub use store::{Page, RunFilter, WorkflowFilter, WorkflowStats};
 pub use templates::WorkflowTemplate;

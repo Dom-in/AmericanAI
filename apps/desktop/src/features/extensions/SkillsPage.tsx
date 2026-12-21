@@ -1,19 +1,26 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Plus, Trash2 } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { GraduationCap, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/Dialog";
 import { Badge, Button, EmptyState, ErrorState, IconButton, Page, Panel, Skeleton, Status, Switch } from "@/components/ui";
 import { extensionsApi, type SkillPackageView, type SkillReview } from "@/lib/api-extensions";
 import { queryKeys } from "@/lib/events";
+import { MoreOptions } from "@/features/tasks/MoreOptions";
 import { PACKAGE_STATUS, VERSION_STATE, permissionItems } from "@/lib/extensions";
+import { EarlierVersionsButton } from "@/features/skill-versions/EarlierVersions";
+import { SkillTestsButton } from "@/features/skill-versions/SkillTests";
 import { useCompanies, useSkillPackages } from "@/lib/queries";
 import { toast } from "@/lib/toast";
 import { SkillAssignments } from "./SkillAssignments";
 import { SkillInstallDialog } from "./SkillInstallDialog";
 import { SkillProposalsPanel } from "./SkillProposalsPanel";
+import { isOfficialPackage } from "@/features/marketplace/skills/logic";
+import { marketKeys, skillMarketApi } from "@/features/marketplace/skills/api";
+import { detailsAreForeign, ownSkillSummaries } from "@/features/marketplace/localized";
+import { hasBackend } from "@/lib/api";
 import { SkillReviewDialog } from "./SkillReviewDialog";
 import "./extensions.css";
-import { useT } from "@/lib/i18n";
+import { useLocale, useT } from "@/lib/i18n";
 
 export function SkillsPage() {
   const t = useT();
@@ -22,24 +29,38 @@ export function SkillsPage() {
   const [installing, setInstalling] = useState(false);
   const [review, setReview] = useState<SkillReview | null>(null);
   const names = new Map((companies.data ?? []).map((c) => [c.id, c.name] as const));
+  // AmericanAI's own skills have their one-line summary in every language; the Marketplace list has them.
+  const locale = useLocale();
+  const market = useQuery({ queryKey: marketKeys.marketplace, queryFn: skillMarketApi.marketplace, enabled: detailsAreForeign(locale) && hasBackend() });
+  const translated = ownSkillSummaries(market.data?.items ?? [], locale);
+  const installButton = (
+    <Button variant="primary" icon={Plus} onClick={() => setInstalling(true)}>
+      {t("extensions.installFromComputer")}
+    </Button>
+  );
   return (
     <Page
       wide
       title={t("extensions.skillsTitle")}
       description={t("extensions.skillsDescription")}
-      actions={
-        <Button variant="primary" icon={Plus} onClick={() => setInstalling(true)}>
-          {t("extensions.installFromComputer")}
-        </Button>
-      }
+      actions={packages.data && packages.data.length > 0 ? installButton : undefined}
     >
       <SkillProposalsPanel />
       {packages.error && <ErrorState error={packages.error} title={t("extensions.skillsLoadFailed")} onRetry={() => void packages.refetch()} />}
       {packages.isPending && <Skeleton lines={4} />}
-      {packages.data && packages.data.length === 0 && <EmptyState title={t("extensions.noPackages")} />}
+      {packages.data && packages.data.length === 0 && (
+        <EmptyState icon={GraduationCap} title={t("extensions.noPackages")} actions={installButton}>
+          {t("extensions.noPackagesBody")}
+        </EmptyState>
+      )}
       {packages.data?.map((p) => (
-        <PackagePanel key={p.package.id} view={p} names={names} onReview={setReview} />
+        <PackagePanel key={p.package.id} view={p} names={names} translated={translated} onReview={setReview} />
       ))}
+      {packages.data && packages.data.length > 0 && (
+        <MoreOptions label={t("extensions.skillsRulesTitle")}>
+          <p className="muted">{t("extensions.skillsRules")}</p>
+        </MoreOptions>
+      )}
       <SkillInstallDialog
         open={installing}
         onClose={() => setInstalling(false)}
@@ -54,7 +75,10 @@ export function SkillsPage() {
   );
 }
 
-function PackagePanel({ view, names, onReview }: { view: SkillPackageView; names: ReadonlyMap<string, string>; onReview: (r: SkillReview) => void }) {
+/** The name employees' permissions use for a skill. */
+const toolId = (packageId: string, skill: string) => `skill.${packageId}/${skill}`;
+
+function PackagePanel({ view, names, translated, onReview }: { view: SkillPackageView; names: ReadonlyMap<string, string>; translated: ReadonlyMap<string, string>; onReview: (r: SkillReview) => void }) {
   const t = useT();
   const client = useQueryClient();
   const p = view.package;
@@ -94,7 +118,7 @@ function PackagePanel({ view, names, onReview }: { view: SkillPackageView; names
     <Panel
       title={
         <>
-          {p.name} {p.first_party ? <Badge>{t("extensions.builtIn")}</Badge> : <Badge tone="warn">{t("extensions.fromPublisher", { publisher: p.publisher || t("extensions.unknownPublisher") })}</Badge>} <Status tone={status.tone}>{status.label}</Status>
+          {p.name} {p.first_party ? <Badge>{t("extensions.builtIn")}</Badge> : isOfficialPackage(p.id) ? <Badge tone="ok">{t("marketplace.provenance.official")}</Badge> : <Badge tone="warn">{t("extensions.fromPublisher", { publisher: p.publisher || t("extensions.unknownPublisher") })}</Badge>} <Status tone={status.tone}>{status.label}</Status>
         </>
       }
       flush
@@ -119,6 +143,7 @@ function PackagePanel({ view, names, onReview }: { view: SkillPackageView; names
             ))}
           </div>
         )}
+        {!p.first_party && older.some((v) => v.state === "superseded") && <EarlierVersionsButton packageId={p.id} packageName={p.name} />}
         {older.length > 0 && (
           <p className="faint">
             {t("extensions.otherVersions")}{" "}
@@ -142,15 +167,17 @@ function PackagePanel({ view, names, onReview }: { view: SkillPackageView; names
           {view.skills.map((s) => (
             <li key={s.skill.name}>
               <span>
-                <strong>{s.skill.name}</strong> <span className="mono faint">{`skill.${p.id}/${s.skill.name}`}</span>
+                <strong title={toolId(p.id, s.skill.name)}>{s.skill.name}</strong>
                 <br />
-                <span className="muted selectable">{s.description}</span>
+                <span className="muted selectable">{translated.get(`${p.id}/${s.skill.name}`) ?? s.description}</span>
                 {s.allowed_tools.length > 0 && (
                   <>
                     <br />
                     <span className="faint">{t("extensions.namesTools", { tools: s.allowed_tools.join(", ") })}</span>
                   </>
                 )}
+                <br />
+                <SkillTestsButton packageId={p.id} skill={s.skill.name} />
               </span>
               <SkillAssignments packageId={p.id} name={s.skill.name} assignments={view.assignments.filter((a) => a.skill.name === s.skill.name)} names={names} />
             </li>

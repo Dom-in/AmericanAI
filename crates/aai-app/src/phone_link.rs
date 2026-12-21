@@ -14,19 +14,21 @@
 //! Critical and nothing else) and goes through the same `decide_approval`
 //! check and audit as a decision at the desk.
 
+pub(crate) mod feed;
+
 use crate::AppCore;
 use aai_core::EventKind;
 use aai_core::RiskLevel;
 use aai_ownerlink::{
-    ApprovalNotice, AuditSink, ChannelDecision, ChannelFactory, DecisionOutcome, DecisionSink,
-    EmergencyStop, Hooks, LinkConfig, LinkEvent, Notice, OwnerLink, PhoneVerdict, RunnerHandle,
+    AuditSink, ChannelDecision, ChannelFactory, DecisionOutcome, DecisionSink, EmergencyStop,
+    Hooks, LinkConfig, LinkEvent, Notice, OwnerLink, PhoneVerdict, RunnerHandle, StopReport,
     StopRequest, TelegramFactory,
 };
 use aai_security::{Actor, ActorRef, AuditEntry, AuditOutcome, Clock, SystemClock};
 use aai_tools::{ApprovalId, ApprovalStatus, Effect};
 use async_trait::async_trait;
+use feed::Feed;
 use serde_json::json;
-use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::broadcast::error::RecvError;
@@ -42,6 +44,16 @@ pub type ActorFuture<'a, T> = std::pin::Pin<Box<dyn std::future::Future<Output =
 pub trait ChannelActors: Send + Sync {
     fn actor(&self, channel: String, sender_hash: String)
     -> ActorFuture<'_, Result<Actor, String>>;
+    /// The owner's actor for one command from a chat service (the Discord
+    /// bot). The desktop implements it over
+    /// `SessionAuthority::owner_chat_actor`; by default there is none.
+    fn chat_actor(
+        &self,
+        _chat: String,
+        _sender_hash: String,
+    ) -> ActorFuture<'_, Result<Actor, String>> {
+        Box::pin(async { Err("commands from a chat service are not available".into()) })
+    }
     /// End the session behind `actor` once the decision is applied.
     fn end(&self, actor: Actor) -> ActorFuture<'_, ()>;
     /// Whether the desktop app is locked now. While it is, no approval or
@@ -53,6 +65,7 @@ pub trait ChannelActors: Send + Sync {
 /// The owner link and its background tasks.
 pub struct PhoneLink {
     link: Arc<OwnerLink>,
+    feed: Arc<tokio::sync::Mutex<Feed>>,
     tasks: tokio::sync::Mutex<Option<(RunnerHandle, tokio::task::JoinHandle<()>)>>,
 }
 
@@ -68,8 +81,16 @@ impl PhoneLink {
             return;
         }
         let runner = aai_ownerlink::spawn(self.link.clone());
-        let feeder = spawn_feeder(core.clone(), self.link.clone());
+        let feeder = spawn_feeder(core.clone(), self.link.clone(), self.feed.clone());
         *tasks = Some((runner, feeder));
+    }
+
+    /// Compare held tool calls with what the phone was told, now. The feeder
+    /// does this every few seconds and when an approval is needed; the
+    /// first call also takes the approvals held at start, which are offered
+    /// to the phone again once the app is unlocked and outside quiet hours.
+    pub async fn sync_feed(&self, core: &AppCore) {
+        self.feed.lock().await.sync(core, &self.link).await;
     }
 
     /// Stop both loops (on exit).
@@ -102,10 +123,11 @@ impl AppCore {
         cfg: LinkConfig,
     ) -> PhoneLink {
         let hooks = Hooks {
-            decisions: Arc::new(CoreDecisions::new(self.clone(), actors)),
+            decisions: Arc::new(CoreDecisions::new(self.clone(), actors.clone())),
             stop: Arc::new(CoreStop { core: self.clone() }),
             audit: Arc::new(CoreAudit { core: self.clone() }),
         };
+        let feed = Feed::new(actors.clone(), clock.clone());
         let link = OwnerLink::new(
             self.db.pool().clone(),
             self.secrets.clone(),
@@ -116,6 +138,7 @@ impl AppCore {
         );
         PhoneLink {
             link: Arc::new(link),
+            feed: Arc::new(tokio::sync::Mutex::new(feed)),
             tasks: tokio::sync::Mutex::new(None),
         }
     }
@@ -222,24 +245,15 @@ impl CoreStop {
 
 #[async_trait]
 impl EmergencyStop for CoreStop {
-    async fn engage(&self, r: &StopRequest) {
-        if let Err(e) = self.core.set_emergency_stop(true).await {
-            tracing::error!(error = %e, "the emergency stop from the phone could not be engaged");
-            return;
-        }
+    async fn engage(&self, r: &StopRequest) -> StopReport {
+        let stop = self.core.engage_emergency_stop().await;
         let reason = format!(
             "engaged from paired {} sender {}",
             r.channel.as_str(),
             r.sender_hash
         );
-        let receipt = self
-            .core
-            .security
-            .record_emergency_stop(None, &reason)
-            .await;
-        if let Some(e) = receipt.audit_error {
-            tracing::error!(error = %e, "the phone emergency stop is engaged but not on record");
-        }
+        self.core.record_emergency_stop(None, reason).await;
+        StopReport { saved: stop.saved }
     }
 }
 
@@ -258,7 +272,9 @@ impl CoreAudit {
 impl AuditSink for CoreAudit {
     async fn record(&self, e: &LinkEvent) {
         let outcome = match e.kind {
-            "ownerlink.rejected_sender" | "ownerlink.decision_refused" => AuditOutcome::Denied,
+            "ownerlink.rejected_sender"
+            | "ownerlink.decision_refused"
+            | "ownerlink.command_refused" => AuditOutcome::Denied,
             _ => AuditOutcome::Allowed,
         };
         let entry = AuditEntry::custom(ActorRef::system(), e.kind, "owner_link", outcome)
@@ -274,22 +290,25 @@ impl AuditSink for CoreAudit {
     }
 }
 
-fn spawn_feeder(core: AppCore, link: Arc<OwnerLink>) -> tokio::task::JoinHandle<()> {
+fn spawn_feeder(
+    core: AppCore,
+    link: Arc<OwnerLink>,
+    feed: Arc<tokio::sync::Mutex<Feed>>,
+) -> tokio::task::JoinHandle<()> {
     let mut deliveries = core.notifications.subscribe();
     let mut bus = core.bus.subscribe();
     tokio::spawn(async move {
-        let mut feed = Feed::default();
         let mut tick = tokio::time::interval(FEED_EVERY);
         loop {
             tokio::select! {
-                _ = tick.tick() => feed.sync(&core, &link).await,
+                _ = tick.tick() => feed.lock().await.sync(&core, &link).await,
                 d = deliveries.recv() => match d {
                     Ok(d) => {
                         let n = &d.notification;
                         let finished = match n.kind.as_str() {
                             "task_completed" => Some(true),
                             "agent_failed" => Some(false),
-                            "approval_needed" => { feed.sync(&core, &link).await; None }
+                            "approval_needed" => { feed.lock().await.sync(&core, &link).await; None }
                             _ => None,
                         };
                         if let Some(succeeded) = finished {
@@ -301,7 +320,7 @@ fn spawn_feeder(core: AppCore, link: Arc<OwnerLink>) -> tokio::task::JoinHandle<
                             queue(&link, &notice).await;
                         }
                     }
-                    Err(RecvError::Lagged(_)) => feed.sync(&core, &link).await,
+                    Err(RecvError::Lagged(_)) => feed.lock().await.sync(&core, &link).await,
                     Err(RecvError::Closed) => break,
                 },
                 e = bus.recv() => match e {
@@ -319,52 +338,5 @@ fn spawn_feeder(core: AppCore, link: Arc<OwnerLink>) -> tokio::task::JoinHandle<
 async fn queue(link: &OwnerLink, notice: &Notice) {
     if let Err(e) = link.notify(notice).await {
         tracing::warn!(error = %e, kind = notice.kind(), "a phone notice could not be queued");
-    }
-}
-
-/// Which held tool calls the phone was told about.
-#[derive(Default)]
-struct Feed {
-    told: BTreeSet<String>,
-    /// The first sync only records what is pending at start, so a restart
-    /// does not send every held call again.
-    primed: bool,
-}
-
-impl Feed {
-    async fn sync(&mut self, core: &AppCore, link: &OwnerLink) {
-        let pending = match core.approvals_pending(None).await {
-            Ok(p) => p,
-            Err(e) => {
-                tracing::warn!(error = %e, "could not list held tool calls for the phone");
-                return;
-            }
-        };
-        let ids: BTreeSet<String> = pending.iter().map(|v| v.request.id.to_string()).collect();
-        for gone in self.told.difference(&ids) {
-            if let Err(e) = link.approval_closed(gone).await {
-                tracing::warn!(error = %e, "could not void the phone buttons of a decided call");
-            }
-        }
-        if self.primed {
-            for v in pending
-                .iter()
-                .filter(|v| !self.told.contains(&v.request.id.to_string()))
-            {
-                let r = &v.request;
-                let notice = Notice::Approval(ApprovalNotice {
-                    approval_id: r.id.to_string(),
-                    approval_kind: "tool_call".into(),
-                    title: v.task_title.clone().unwrap_or_else(|| r.tool.clone()),
-                    employee: v.employee_name.clone().unwrap_or_default(),
-                    action_summary: r.summary.clone(),
-                    risk: r.risk,
-                    destructive: destructive(r.risk, r.effect),
-                });
-                queue(link, &notice).await;
-            }
-        }
-        self.primed = true;
-        self.told = ids;
     }
 }

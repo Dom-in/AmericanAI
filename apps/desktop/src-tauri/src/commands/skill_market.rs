@@ -6,19 +6,20 @@
 use crate::error::ApiResult;
 use crate::state::AppState;
 use aai_app::extensions::skill_market::{MarketAdd, SuggestedSource};
+use aai_app::extensions::skill_official::{SkillPlacement, SkillTarget};
 use aai_skills::{Marketplace, RefreshReport, Source, SourceId, SourceKind};
 use tauri::State;
 
 #[tauri::command]
 pub async fn skill_marketplace(state: State<'_, AppState>) -> ApiResult<Marketplace> {
-    Ok(state.core.skill_marketplace().await?)
+    Ok(state.signed_in().await?.skill_marketplace().await?)
 }
 
 #[tauri::command]
 pub async fn skill_suggested_sources(
     state: State<'_, AppState>,
 ) -> ApiResult<Vec<SuggestedSource>> {
-    Ok(state.core.skill_suggested_sources())
+    Ok(state.signed_in().await?.skill_suggested_sources())
 }
 
 #[tauri::command]
@@ -64,7 +65,8 @@ pub async fn skill_source_refresh(
     Ok(state.core.skill_source_refresh(&actor, id).await?)
 }
 
-/// Built-in: switch it on for everyone. A source's package: fetch it into review.
+/// Built-in: switch it on for everyone. An official skill or a source's package:
+/// fetch it into review.
 #[tauri::command]
 pub async fn skill_market_add(state: State<'_, AppState>, key: String) -> ApiResult<MarketAdd> {
     let actor = state.owner.current().await?.actor();
@@ -88,4 +90,54 @@ pub async fn skill_market_remove_builtin(
 pub async fn skill_essentials_add(state: State<'_, AppState>) -> ApiResult<Vec<String>> {
     let actor = state.owner.current().await?.actor();
     Ok(state.core.skill_essentials_add(&actor).await?)
+}
+
+/// Give a downloaded skill to everybody in a company, or to one employee.
+#[tauri::command]
+pub async fn skill_add_to(
+    state: State<'_, AppState>,
+    package_id: String,
+    name: String,
+    target: SkillTarget,
+) -> ApiResult<Vec<SkillPlacement>> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .skill_add_to(&actor, &package_id, &name, target)
+        .await?)
+}
+
+#[tauri::command]
+pub async fn skill_remove_from(
+    state: State<'_, AppState>,
+    package_id: String,
+    name: String,
+    target: SkillTarget,
+) -> ApiResult<Vec<SkillPlacement>> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .skill_remove_from(&actor, &package_id, &name, target)
+        .await?)
+}
+
+/// Who has a skill, by company. Reads only.
+#[tauri::command]
+pub async fn skill_placements(
+    state: State<'_, AppState>,
+    package_id: String,
+    name: String,
+) -> ApiResult<Vec<SkillPlacement>> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .skill_placements(&actor, &package_id, &name)
+        .await?)
+}
+
+/// Take an official skill away from everybody and delete the download.
+#[tauri::command]
+pub async fn skill_official_remove(state: State<'_, AppState>, skill: String) -> ApiResult<()> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.skill_official_remove(&actor, &skill).await?)
 }

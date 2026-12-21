@@ -230,6 +230,12 @@ impl LessonRecorder {
         &self.config
     }
 
+    /// The memory service lessons are kept in (the same one the employees'
+    /// memory tools write to), for the owner's memory editor.
+    pub fn memory(&self) -> &MemoryService {
+        &self.memory
+    }
+
     /// Learn from a review of `task_id`'s work, on behalf of `by`.
     ///
     /// `by` must be the owner, the system, or the task's responsible manager

@@ -18,7 +18,9 @@ mod actions;
 mod approvals;
 mod connect;
 mod events;
+mod github_account;
 mod guard;
+mod pr_comments;
 mod template;
 
 /// The crates' types, for the command layer (which does not depend on them directly).
@@ -28,6 +30,7 @@ pub use actions::RepoApprovalOutcome;
 pub use approvals::{RepoApproval, RepoApprovalKind, RepoApprovalStatus};
 pub use connect::{ConnectRepositoryInput, ConnectedRepository};
 pub use events::{ci_failed_event, pr_opened_signal};
+pub use github_account::{GithubConnection, GithubPage, GithubRefusal};
 pub use template::{TemplateExtrasReport, defaults_for_repository, settings_patch};
 
 use crate::AppCore;
@@ -53,6 +56,10 @@ pub const REPO_TICK_INTERVAL: Duration = Duration::from_secs(60);
 pub struct RepoServices {
     pub sync: Arc<RepoSync>,
     pub ci: Arc<CiWatcher>,
+    /// Automations started by GitHub (see `automations::github`).
+    pub(crate) github: crate::automations::github::GitHubWatches,
+    /// Updates posted to Discord channels (see `update_posts`).
+    pub(crate) posts: crate::update_posts::UpdatePostState,
     approvals: approvals::ApprovalStore,
 }
 
@@ -87,9 +94,12 @@ impl RepoServices {
             guards.clone(),
             rebase_tasks,
         ));
+        let clients = Arc::new(StoredAccountClients::new(pool.clone(), p.tokens));
+        let github = crate::automations::github::GitHubWatches::new(pool.clone(), clients.clone());
+        let posts = crate::update_posts::UpdatePostState::new(pool.clone(), clients.clone());
         let ci = Arc::new(CiWatcher::new(
             pool.clone(),
-            Arc::new(StoredAccountClients::new(pool.clone(), p.tokens)),
+            clients,
             Arc::new(TaskServiceSink::new(p.tasks, pool.clone())),
             guards.clone(),
             guards,
@@ -98,6 +108,8 @@ impl RepoServices {
         Self {
             sync,
             ci,
+            github,
+            posts,
             approvals,
         }
     }
@@ -141,7 +153,7 @@ fn parse_repo(id: &str) -> CoreResult<RepositoryId> {
 
 impl AppCore {
     /// Only a person with the settings permission changes repository sync.
-    async fn require_repo_owner(&self, actor: &Actor) -> CoreResult<()> {
+    pub(crate) async fn require_repo_owner(&self, actor: &Actor) -> CoreResult<()> {
         if !matches!(actor, Actor::Human(_)) {
             return Err(CoreError::PermissionDenied(
                 "repository settings are changed by a signed-in person".into(),
@@ -224,7 +236,7 @@ impl AppCore {
 
     // ---- background -------------------------------------------------------------
 
-    /// One pass of both ticks. Each is bounded and returns; errors are logged.
+    /// One pass of every tick. Each is bounded and returns; errors are logged.
     pub async fn repo_tick(&self) {
         let now = aai_core::now();
         match self.repos.sync.tick(now).await {
@@ -241,10 +253,23 @@ impl AppCore {
                         tracing::warn!(%repo, pr, %error, "CI watch could not check a pull request");
                     }
                 }
+                for (repo, pr, outcome) in &report.comments {
+                    if let Err(error) = outcome {
+                        tracing::warn!(%repo, pr, %error, "review comments could not be checked");
+                    }
+                }
                 self.announce_ci_failures(&report);
                 tracing::debug!(?report, "CI watch tick");
             }
             Err(e) => tracing::warn!(error = %e, "CI watch tick failed"),
+        }
+        match self.github_watch_tick(now).await {
+            Ok(report) => tracing::debug!(?report, "GitHub automations tick"),
+            Err(e) => tracing::warn!(error = %e, "GitHub automations tick failed"),
+        }
+        match self.merge_tick(now).await {
+            Ok(report) => tracing::debug!(?report, "merge tick"),
+            Err(e) => tracing::warn!(error = %e, "merge tick failed"),
         }
     }
 

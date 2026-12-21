@@ -10,9 +10,15 @@ use services::*;
 pub(super) static ORG: Org = Org {
     id: super::SOFTWARE_STUDIO,
     name: "Software Studio",
+    icon: "code",
     about: "A complete software company: research, development, QA, design, operations, security and \
             documentation, each led by a director.",
     mission: "Design, build and ship reliable software that does exactly what the owner asked for.",
+    starter_tasks: &[
+        "Read the project and write a one-page overview of how it is built",
+        "Find the three riskiest parts of the code and suggest how to test them",
+        "Plan the next small feature as a list of tasks, with who would do each",
+    ],
     ceo: Role {
         title: "Chief Executive Officer",
         about: "Owns the company's direction: turns the owner's goals into projects, delegates them to the \

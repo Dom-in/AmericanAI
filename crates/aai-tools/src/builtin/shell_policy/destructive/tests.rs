@@ -299,3 +299,76 @@ fn package_managers_removing_software() {
     harmless("choco upgrade all -y");
     harmless("apt-get install -y curl");
 }
+
+fn with(script: &str, cx: &Context) -> Vec<DestructiveKind> {
+    in_script_with(script, cx)
+        .into_iter()
+        .map(|f| f.kind)
+        .collect()
+}
+
+#[test]
+fn repository_git_aliases_are_followed_and_only_add() {
+    let cx = Context {
+        git_aliases: gitconfig::parse_aliases(
+            "[alias]\n tidy = clean -fdx\n nuke = !rm -rf build\n self = self\n push = status\n",
+        ),
+        ..Context::default()
+    };
+    assert!(with("git tidy", &cx).contains(&CleanUntracked));
+    assert!(with("git -C sub nuke", &cx).contains(&RecursiveDelete));
+    // git ignores an alias that shadows its own command; so does the guard.
+    assert!(with("git push --force", &cx).contains(&ForcePush));
+    // An alias of itself ends instead of looping.
+    assert!(with("git self", &cx).is_empty());
+    assert!(with("git status", &cx).is_empty());
+    // `-c` aliases that shadow a command no longer hide it either.
+    flags("git -c alias.push=status push --force", ForcePush);
+}
+
+#[test]
+fn extra_patterns_match_after_wrappers_and_aliases() {
+    let cx = Context {
+        extra: Arc::new(
+            parse_patterns(&[
+                "terraform destroy".into(),
+                "kubectl delete * ".into(),
+                "  ".into(),
+                "Terraform  DESTROY".into(),
+            ])
+            .unwrap(),
+        ),
+        ..Context::default()
+    };
+    assert_eq!(cx.extra.len(), 2, "blank dropped, duplicate merged");
+    for cmd in [
+        "terraform destroy",
+        "C:\\tools\\terraform.exe -chdir=x destroy",
+        "sudo terraform destroy",
+        "cmd /c \"terraform destroy\"",
+        "Set-Alias tf terraform; tf destroy",
+        "kubectl -n prod delete pod web",
+    ] {
+        assert!(with(cmd, &cx).contains(&OwnerPattern), "{cmd}");
+    }
+    for cmd in ["terraform plan", "kubectl delete", "destroy terraform"] {
+        assert!(!with(cmd, &cx).contains(&OwnerPattern), "{cmd}");
+    }
+    let f = in_script_with("terraform destroy", &cx);
+    assert!(f[0].summary().contains("`terraform destroy`"));
+    // Built-in rules still apply alongside.
+    assert!(with("rm -rf build", &cx).contains(&RecursiveDelete));
+}
+
+#[test]
+fn bad_patterns_are_refused() {
+    use extra::PatternError::*;
+    let p = |s: &str| ExtraPattern::parse(s).unwrap_err();
+    assert_eq!(p(""), Empty);
+    assert_eq!(p("* destroy"), WildcardProgram);
+    assert_eq!(p("a b c d e f g h i"), TooManyWords);
+    assert_eq!(p(&"x".repeat(65)), WordTooLong);
+    assert_eq!(p("rm\n-rf"), Control);
+    let many: Vec<String> = (0..51).map(|i| format!("tool{i} go")).collect();
+    assert_eq!(parse_patterns(&many).unwrap_err(), TooMany);
+}

@@ -14,8 +14,10 @@ impl Gateway {
         ctx: &CallContext,
     ) -> Result<ChatResponse, GatewayError> {
         let a = self.account(id).await?;
+        self.check_plan_use(&a, ctx).await?;
         let provider = self.provider(&a)?;
         self.recheck_local(&a).await?;
+        let req = &*self.fit_effort(&a, req, ctx).await?;
         let started = Instant::now();
         let result = provider.chat(req).await;
         self.finish(
@@ -37,8 +39,10 @@ impl Gateway {
         ctx: &CallContext,
     ) -> Result<EventStream, GatewayError> {
         let a = self.account(id).await?;
+        self.check_plan_use(&a, ctx).await?;
         let provider = self.provider(&a)?;
         self.recheck_local(&a).await?;
+        let req = &*self.fit_effort(&a, req, ctx).await?;
         let started = Instant::now();
         let stream = match provider.chat_stream(req).await {
             Ok(s) => s,

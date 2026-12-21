@@ -85,6 +85,22 @@ export interface Incident {
   note: string | null;
 }
 
+/**
+ * `SpendWarning`: a money cap whose known spend this period reached 70% or 85%.
+ * Only recorded costs count; with `unpriced_requests > 0` the share is a lower bound.
+ */
+export interface SpendWarning {
+  cap: Cap;
+  span: Span;
+  /** The highest threshold reached: 70 or 85. */
+  threshold: number;
+  /** Known spend as a whole percentage of the cap, rounded down. */
+  known_pct: number;
+  spent_micros: number;
+  cap_micros: number;
+  unpriced_requests: number;
+}
+
 export const budgetApi = {
   /** Caps of one company, or of every company when `companyId` is null. */
   caps: (companyId: CompanyId | null) => call<Cap[]>("budget_caps", { companyId }),
@@ -95,5 +111,9 @@ export const budgetApi = {
   setAllowUnpriced: (companyId: CompanyId, allow: boolean) => call<null>("budget_set_allow_unpriced", { companyId, allow }),
   /** Newest first. */
   incidents: (companyId: CompanyId | null, openOnly: boolean) => call<Incident[]>("budget_incidents", { companyId, openOnly }),
+  /** Spend warnings nobody closed yet, for one company or every company. */
+  spendWarnings: (companyId: CompanyId | null) => call<SpendWarning[]>("budget_spend_warnings", { companyId }),
+  /** Close a warning's notice for its period (and any lower threshold). Changes no limit. */
+  dismissSpendWarning: (capId: Uuid, periodStart: IsoDateTime, threshold: number) => call<null>("budget_dismiss_spend_warning", { capId, periodStart, threshold }),
   resolveIncident: (incidentId: Uuid, choice: Resolution, note: string | null) => call<Incident>("budget_resolve_incident", { incidentId, choice, note }),
 };

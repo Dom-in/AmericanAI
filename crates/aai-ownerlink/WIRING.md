@@ -53,9 +53,11 @@ The Paired, Paused and Error states also offer **Pause/Resume**, **Re-pair**, **
 
 None of these can be reached from the phone. Each needs a signed-in desktop session (`gate.rs`, owner role).
 Every call that sets up, pairs, unpairs, resumes or turns off the channel takes the
-caller's `&Actor` (the session actor from `gate.rs`) and refuses anything that is not
-a verified person (`actor.is_human()`) with `LinkError::NotAuthorised`. Never pass an
-employee, agent or system actor. Pause takes no actor: stopping must always be possible.
+caller's `&Actor` (the session actor from `gate.rs`) and refuses anything but the
+owner signed in at the desk (role Owner, password or unlocked session) with
+`LinkError::NotAuthorised`: whoever pairs decides held actions as the owner, so an
+Admin, Manager, Member or Viewer may not, and neither may a session made from the
+phone. Pause takes no actor: stopping must always be possible.
 
 | Command | Calls | Notes |
 |---|---|---|
@@ -150,6 +152,8 @@ The same events are kept in `owner_link_events`.
 - **Decisions only via buttons.** Each button carries `t:<22-char random token>`. Only the SHA-256 of the token is stored. Free text never approves; it gets a short help reply. `/stop` is the only command.
 - **Off-desk limits.** Critical or destructive actions show "approve at your desk" and offer only **Deny**.
 - **Locked desk.** While the desktop app is locked, the app answers `DecisionOutcome::Locked`: neither Allow nor Deny is applied, the phone is told "The app is locked; unlock it at the desk.", and the refusal is logged as `ownerlink.decision_refused` (audited as denied). `/stop` still works.
+- **Held at start.** Approvals already held when the app starts are not queued as new. The app's feeder (`aai_app::phone_link` `Feed`) keeps them and, once the desk is unlocked and the owner's notification quiet hours are over, hands each one once to `OwnerLink::resend_approval`. That skips any approval that still has a queued message or live (unused, unexpired) buttons on the phone, so nothing is sent twice; buttons that ran out while the app was closed are replaced once. Queued messages go out through the outbox under the usual per-minute limit, and each is logged as `ownerlink.resent`. Decided approvals leave the backlog. With the link off or no phone paired, the backlog is dropped. While paused or in error it waits.
+- **Still waiting.** Buttons run out after their TTL, so an approval nobody answered would leave dead buttons on the phone. After the hours set for reminders in the notification settings (`NotifyPrefs::remind_after_hours`, shared with the desktop toast), and again at that interval, the feeder hands each held approval to `OwnerLink::remind_approval`, which queues "Still waiting for you (N h)" with fresh buttons and logs `ownerlink.reminded`. When the phone was last told is read from the database, so a restart does not repeat a reminder. The feeder skips reminders while the desk is locked, during quiet hours and while the emergency stop is on. A reminder never approves, denies or closes anything.
 - **Rate limits.** At most 20 messages per minute (configurable). A 429 `retry_after` blocks every request until it passes (<https://core.telegram.org/bots/api#responseparameters>). Errors back off from 1 s to 60 s, and an early empty poll is followed by a 1 s pause, so the loop never spins. A 401 or 409 stops the loop with an Error status.
 - **No secrets anywhere.** The token is kept only in the keyring. The DB holds only the keyring entry name. Telegram puts the token in the request URL, so errors are built with `reqwest::Error::without_url()`, the token is scrubbed from server descriptions, and redirects are refused.
 - **Long polling only.** `getUpdates` uses `offset` (the last `update_id` + 1, stored), `timeout=25` and `allowed_updates=[message, callback_query]`. There is no webhook, because a desktop app has no public endpoint.
@@ -168,3 +172,24 @@ in `src/channels/phone_app/`, and add `ChannelKind::PhoneApp` handling to the
 factory. Pairing, tokens, the off-desk limits, /stop, rate limits and audit come
 from `OwnerLink` unchanged. `ChannelKind::PhoneApp` and the `phone_app` value of
 the `channel` CHECK constraint already exist.
+
+## The Discord bot
+
+`aai_ownerlink::discord` lets the owner write to the AI employees from Discord
+through a bot that the owner made. It uses the pairing codes, credential store,
+limits for strangers, events, pause and emergency stop above, with its own
+connection. `aai_app::discord_bot` runs the commands; the desk commands are in
+`src-tauri/src/commands/discord_bot.rs`; migration 0110 holds its tables.
+Official bot API only (<https://docs.discord.com/developers>, read 2026-12-20),
+never a user account.
+
+- **Connection.** The Gateway: one outgoing WebSocket, no open port. The host must be `discord.gg` or below it, over TLS. Intents: direct messages, and server messages only once a channel is chosen. No privileged intent, so Discord only hands over the text of direct messages and of messages that mention the bot. It is not connected before somebody is paired or a code is live.
+- **Who is heard.** At most 10 numeric user ids, entered at the desk, each of which must send a one-time code by direct message. Names are never compared. Everybody else, every bot, every webhook and every system message gets no answer.
+- **Where.** Direct messages, and at most 20 chosen channels when the message starts with a mention of the bot. Threads are separate channels and are not heard. Answers go to the direct message unless the owner switched on answers for that channel.
+- **What.** A closed list (`ChatCommand`): help, status, tasks, ask, new task, pause, stop. No text is run as a program. Each command but the stop runs as the owner in a `PairedChat` session that the permission check limits to viewing and creating tasks, writing to an employee and pausing; it ends after the command. Nothing on Discord resumes, releases the stop or changes a setting, and nothing approves unless the owner turned that on (next point).
+- **Approvals (off by default).** The owner may choose ONE confirmed account at the desk (`DiscordLink::set_approver`, owner only; `approvals_off` is open to everyone). It becomes the owner link's one paired sender for `discord`, so the app's approval feed (`aai_app::discord_bot::approvals`, the phone link's `Feed`) queues held tool calls for it through the same `notify`, `resend_approval`, `remind_approval` and `approval_closed`. Each message carries a fresh 8-character code, stored only as two digests (one per verdict) in `owner_link_tokens`, bound to that account's direct message and expiring like a button. "approve CODE" or "deny CODE" counts only from that account, in that direct message, once (`consume_token`); anything `phone_may_approve` refuses gets only the deny code, and the bot says the desk must approve it. A decision in a server channel or from another account is refused and logged. The decision reaches the app's `DecisionSink` as a `ChannelDecision` with channel `discord`, made as the owner through `SessionAuthority::owner_channel_actor("discord", ..)`, a `PairedChannel` session below Critical, and refused while the app is locked or stopped. The stop from Discord voids every code. Taking the account off the list, setting the bot up again or turning it off ends it.
+- **Once.** Ids only grow, so the newest id acted on is kept per conversation. A repeat, an edit, or a message older than ten minutes does nothing; a late stop still stops.
+- **Lock and stop.** With the app locked, or with the emergency stop on, every command is refused, except the stop.
+- **What leaves.** Answers to questions that came from Discord, with secrets redacted, mentions off and previews off. What is written in the app stays there.
+- **Tested against a stand-in only** (`tests/discord_fake`), written from Discord's documentation. It has not been tried with the real Discord.
+- **Only the owner changes it.** Everybody on the list acts as the owner, so setting up, replacing the token, adding or removing people and channels, pairing, answers in a channel, resuming and turning off need the owner signed in at the desk (`require_owner`). Pausing and keeping answers out of a channel stay open to everyone.

@@ -1,11 +1,12 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Files } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { ConfirmDialog } from "@/components/Dialog";
+import { Disclosure } from "@/components/Disclosure";
 import { TaskBriefRow } from "@/features/companies/TaskBriefRow";
 import { RunRow } from "@/components/work";
-import { EmptyState, ErrorState, Page, Panel, Skeleton } from "@/components/ui";
+import { Button, EmptyState, ErrorState, Page, Panel, Skeleton } from "@/components/ui";
 import { api, type EmployeeProfileView } from "@/lib/api";
 import { queryKeys } from "@/lib/events";
 import { useEmployeeProfile, useOrgView } from "@/lib/queries";
@@ -13,6 +14,8 @@ import { toast } from "@/lib/toast";
 import { ROLE_LABEL } from "@/lib/work";
 import { LessonsPanel } from "./LessonsPanel";
 import { ExtensionGrantsPanel } from "@/features/extensions/ExtensionGrantsPanel";
+import { EmployeePlanNote } from "@/features/chatgpt-sign-in";
+import { ContextMeter } from "@/features/context-meter/ContextMeter";
 import { WakeRulesPanel } from "@/features/pauses/WakeRulesPanel";
 import { FallbackChainEditor } from "@/features/fallback-blocks/FallbackChainEditor";
 import { fallbackChainApi } from "@/lib/api-staffing";
@@ -20,8 +23,10 @@ import { t as tt } from "@/lib/i18n";
 import { EditEmployeeDialog } from "./EditEmployeeDialog";
 import { EmployeeAbilitiesPanel } from "./EmployeeAbilitiesPanel";
 import { PlanFirstSetting } from "@/features/plan-first/PlanFirstSetting";
-import { EmployeeDetailsPanel, type EmployeeAction } from "./EmployeeDetailsPanel";
+import { ThinkingControl } from "@/features/thinking/ThinkingControl";
+import { EmployeeDetailsPanel, EmployeeHero, type EmployeeAction } from "./EmployeeDetailsPanel";
 import { EmployeeHistoryPanels } from "./EmployeeHistoryPanels";
+import "./employee.css";
 
 export function EmployeePage() {
   const { employeeId } = useParams();
@@ -31,12 +36,20 @@ export function EmployeePage() {
   return (
     <Page
       title={p ? p.employee.name : tt("org.employee")}
-      description={p ? `${p.employee.title} · ${ROLE_LABEL[p.employee.role_kind]} at ${p.company_name}` : undefined}
+      description={p ? tt("org.roleAtCompany", { title: p.employee.title, role: ROLE_LABEL[p.employee.role_kind], company: p.company_name }) : undefined}
       actions={
-        <Link to="/employees" className="btn btn-ghost">
-          <ArrowLeft size={14} aria-hidden />
-          <span>{tt("org.allEmployees")}</span>
-        </Link>
+        <>
+          {p && (
+            <Link to={`/files?employee=${p.employee.id}`} className="btn btn-ghost">
+              <Files size={14} aria-hidden />
+              <span>{tt("fileLibrary.title")}</span>
+            </Link>
+          )}
+          <Link to="/employees" className="btn btn-ghost">
+            <ArrowLeft size={14} aria-hidden />
+            <span>{tt("org.allEmployees")}</span>
+          </Link>
+        </>
       }
     >
       {profile.error && <ErrorState error={profile.error} title={tt("org.employeeLoadFailed")} onRetry={() => void profile.refetch()} />}
@@ -83,11 +96,9 @@ function Profile({ view }: { view: EmployeeProfileView }) {
 
   return (
     <>
+      <EmployeeHero view={view} org={org.data} busy={act.isPending} onAct={(action) => act.mutate(action)} onEdit={() => setEditing(true)} />
+      {!retired && <EmployeePlanNote employeeId={e.id} name={e.name} profile={view} />}
       {failure && <ErrorState error={failure.error} title={failure.what} />}
-      <div className="profile-grid">
-        <EmployeeDetailsPanel view={view} org={org.data} busy={act.isPending} onAct={(action) => act.mutate(action)} onEdit={() => setEditing(true)} onRetire={() => setRetiring(true)} />
-        <EmployeeAbilitiesPanel view={view} />
-      </div>
 
       <Panel title={tt("tasks.runs")} flush>
         {view.recent_runs.length === 0 && !view.current_run ? (
@@ -103,6 +114,8 @@ function Profile({ view }: { view: EmployeeProfileView }) {
         )}
       </Panel>
 
+      <ContextMeter target={{ employee: e.id }} />
+
       <Panel title={tt("org.openTasks")} flush>
         {view.open_tasks.length === 0 ? (
           <EmptyState compact title={tt("org.noOpenTasks")} />
@@ -115,22 +128,52 @@ function Profile({ view }: { view: EmployeeProfileView }) {
         )}
       </Panel>
 
-      <Panel title={tt("planFirst.title")}>
-        <PlanFirstSetting scope={{ scope: "employee", id: e.id }} />
-      </Panel>
+      <div className="profile-grid">
+        <EmployeeAbilitiesPanel view={view} />
+        <EmployeeDetailsPanel view={view} org={org.data} busy={act.isPending} onAct={(action) => act.mutate(action)} />
+      </div>
 
-      <LessonsPanel employeeId={e.id} name={e.name} names={names} />
-
+      <Disclosure title={tt("org.lessons")} summary={tt("companyScreens.lessonsHint")}>
+        <LessonsPanel employeeId={e.id} name={e.name} names={names} />
+      </Disclosure>
       {!retired && (
-        <Panel title={tt("companies.chainPanelTitle")}>
+        <Disclosure title={tt("companies.chainPanelTitle")} summary={tt("companyScreens.modelsHint")}>
           <FallbackChainEditor api={fallbackChainApi} employeeId={e.id} onSaved={() => void client.invalidateQueries({ queryKey: queryKeys.staffing })} />
-        </Panel>
+        </Disclosure>
       )}
-
-      {!retired && <ExtensionGrantsPanel companyId={e.company_id} employeeId={e.id} name={e.name} />}
-      {!retired && <WakeRulesPanel employeeId={e.id} />}
-
-      <EmployeeHistoryPanels view={view} />
+      {!retired && <ThinkingControl scope={{ scope: "employee", id: e.id }} />}
+      <Disclosure title={tt("planFirst.title")} summary={tt("companyScreens.planFirstHint")}>
+        <PlanFirstSetting scope={{ scope: "employee", id: e.id }} />
+      </Disclosure>
+      {!retired && (
+        <Disclosure title={tt("companyScreens.extensionsTitle")} summary={tt("companyScreens.extensionsHintPerson", { name: e.name })}>
+          <ExtensionGrantsPanel companyId={e.company_id} employeeId={e.id} name={e.name} />
+        </Disclosure>
+      )}
+      {!retired && (
+        <Disclosure title={tt("pauses.wakeTitle")} summary={tt("companyScreens.wakeHint")}>
+          <WakeRulesPanel employeeId={e.id} />
+        </Disclosure>
+      )}
+      {(view.handovers.length > 0 || view.recent_tool_calls.length > 0) && (
+        <Disclosure title={tt("companyScreens.historyTitle")} summary={tt("companyScreens.historyHint")}>
+          <EmployeeHistoryPanels view={view} />
+        </Disclosure>
+      )}
+      {!retired && (
+        <Disclosure title={tt("companyScreens.leaveTitle")} summary={tt("companyScreens.leaveHint", { name: e.name })}>
+          <div className="quick-links">
+            {e.status !== "suspended" && (
+              <Button onClick={() => act.mutate({ what: tt("org.suspended", { name: e.name }), refused: tt("org.suspendRefused"), run: () => api.employeeSetStatus(e.id, "suspended") })} busy={act.isPending}>
+                {tt("org.suspend")}
+              </Button>
+            )}
+            <Button variant="danger-quiet" onClick={() => setRetiring(true)}>
+              {tt("org.retire")}
+            </Button>
+          </div>
+        </Disclosure>
+      )}
 
       {editing && <EditEmployeeDialog employee={e} onClose={() => setEditing(false)} />}
       <ConfirmDialog

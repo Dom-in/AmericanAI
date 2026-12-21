@@ -151,8 +151,11 @@ export const RE_TOOLS: readonly string[] = ["re.analyze"];
  */
 export const RE_TOOL_IDS: readonly string[] = ["re.identify", "re.headers", "re.strings", "re.hexdump", "re.entropy", "re.diff", "re.archive_list", "re.tools_detect"];
 
+/** `aai_jobs::tools::researchkit::ALL`: the research notebook. */
+export const RESEARCH_TOOLS: readonly string[] = ["research.notebook"];
+
 /** `aai_jobs::tools::known_tools()`: every tool id a profile may name. */
-export const KNOWN_TOOLS: readonly string[] = [...STANDARD_TOOLS, ...RE_TOOLS];
+export const KNOWN_TOOLS: readonly string[] = [...STANDARD_TOOLS, ...RE_TOOLS, ...RESEARCH_TOOLS];
 
 /** Limits from `aai_jobs::profile` and `aai_jobs::authorisation`. */
 export const LIMITS = {
@@ -193,6 +196,21 @@ export interface HireOrg {
 }
 
 /** One model offered for a hire, with the backend's verdict (aai-staffing eligibility). */
+/** `aai_app::jobs::ToolsTested`. */
+export interface ToolsTested {
+  passed: boolean;
+  at: string;
+}
+
+/** `aai_app::jobs::CheckCost`: what one check costs, said before the click. */
+export type CheckCost = { kind: "free" } | { kind: "plan" } | { kind: "usd"; at_most: number } | { kind: "unknown" };
+
+/** `aai_app::jobs::ToolCheckRun`. */
+export type ToolCheckRun =
+  | { status: "checked"; tested: ToolsTested }
+  /** Nothing was learned about the model. `why` is an `AiSkip`. */
+  | { status: "not_checked"; why: string; detail: string | null; request_sent: boolean };
+
 export interface EligibleModel {
   provider: string;
   model_id: string;
@@ -205,6 +223,14 @@ export interface EligibleModel {
   vision: boolean;
   local: boolean;
   eligible: boolean;
+  /** Not eligible only because nobody has rated it yet: the person hiring may choose it, told so (`accept_unrated`). */
+  unrated_choice: boolean;
+  /** Nobody knows whether it can use tools, or the last check failed, and only that (and perhaps a missing rating) is against it: the person may have it checked (`HireApi.checkTools`). */
+  can_check_tools: boolean;
+  /** The last such check, when that is what counts. Apart from what the provider reports. */
+  tools_tested: ToolsTested | null;
+  /** What a check would cost, when one may be asked for. */
+  check_cost?: CheckCost | null;
   /** Plain-language reason when not eligible. */
   reason: string | null;
 }
@@ -236,6 +262,8 @@ export interface HireRequest {
   model: ModelRef;
   /** Required when the profile has `requires_authorisation`. */
   stated_purpose: StatedPurpose | null;
+  /** The person was told that `model` is not rated yet and chose it anyway. */
+  accept_unrated: boolean;
 }
 
 /** Result of a hire, after `Recruiter::evaluate` / `execute` (aai-org `RecruitmentDecision`). */
@@ -277,6 +305,8 @@ export interface HireApi {
   updateProfile(id: string, version: number, spec: JobSpec): Promise<JobProfile>;
   deleteProfile(id: string, version: number): Promise<void>;
   listEligibleModels(profileId: string, companyId: string, departmentId: string | null): Promise<EligibleModel[]>;
+  /** One small real request to this model, so only ever on the person's click; may cost a little. */
+  checkTools(companyId: string, model: ModelRef): Promise<ToolCheckRun>;
   hire(request: HireRequest): Promise<HireOutcome>;
   listHireProposals(companyId: string): Promise<SuggestedHire[]>;
   /** Accept runs the hire (with the owner's edits); reject records the decision. */

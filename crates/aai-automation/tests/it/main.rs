@@ -3,6 +3,7 @@
 
 mod approvals;
 mod caps;
+mod cost_checks;
 mod events;
 mod execution;
 mod health;
@@ -10,6 +11,7 @@ mod hooks;
 mod precheck_faults;
 mod prechecks;
 mod recovery;
+mod run_options;
 mod scheduling;
 mod webhooks;
 mod workflows;
@@ -148,6 +150,28 @@ impl SecretLookup for MapSecrets {
     }
 }
 
+/// A per-run cost estimate the test sets.
+pub struct FixedCost(pub Mutex<Result<Option<f64>, String>>);
+
+impl Default for FixedCost {
+    fn default() -> Self {
+        Self(Mutex::new(Ok(None)))
+    }
+}
+
+impl FixedCost {
+    pub fn set(&self, estimate: Result<Option<f64>, String>) {
+        *self.0.lock().unwrap() = estimate;
+    }
+}
+
+#[async_trait]
+impl RunCostEstimate for FixedCost {
+    async fn per_run_high_usd(&self, _workflow: WorkflowId) -> Result<Option<f64>, String> {
+        self.0.lock().unwrap().clone()
+    }
+}
+
 pub fn test_catalog() -> ActionCatalog {
     let c = ActionCatalog::new();
     c.register(ActionSpec::new("test.echo", "Echo the parameters").idempotent(true));
@@ -173,6 +197,7 @@ pub struct Parts {
     pub clock: ManualClock,
     pub estop: Arc<AtomicBool>,
     pub secrets: Arc<MapSecrets>,
+    pub cost: Arc<FixedCost>,
     pub catalog: ActionCatalog,
     pub config: EngineConfig,
     pub bus: EventBus,
@@ -186,6 +211,7 @@ impl Parts {
             clock: ManualClock::new(utc(START)),
             estop: Arc::new(AtomicBool::new(false)),
             secrets: Arc::new(MapSecrets::default()),
+            cost: Arc::new(FixedCost::default()),
             catalog: test_catalog(),
             config: EngineConfig::default(),
             bus: EventBus::new(256),
@@ -198,6 +224,7 @@ impl Parts {
             .secrets(self.secrets.clone())
             .clock(Arc::new(self.clock.clone()))
             .emergency_stop(self.estop.clone())
+            .cost_estimate(self.cost.clone())
             .config(self.config.clone())
             .build()
     }

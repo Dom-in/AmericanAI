@@ -1,0 +1,185 @@
+/* Connect an AI: connected accounts and the ways to connect. Tokens only (pnpm lint:tokens). */
+
+.account-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  background: var(--bg-surface);
+  list-style: none;
+  overflow: hidden;
+}
+.account-item + .account-item {
+  border-top: 1px solid var(--border-subtle);
+}
+.account-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-height: 64px;
+  padding: var(--s2) var(--s4);
+}
+.account-mark,
+.connect-way-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r-lg);
+  background: var(--bg-hover);
+  color: var(--text);
+  font-size: var(--t-16);
+  font-weight: var(--w-strong);
+}
+.account-text {
+  display: grid;
+  flex: 1;
+  gap: var(--s0);
+  min-width: 0;
+}
+.account-title,
+.account-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+}
+.account-title {
+  font-size: var(--t-14);
+}
+.account-meta {
+  color: var(--text-muted);
+  font-size: var(--t-12);
+}
+.account-meta > .num {
+  flex: none;
+}
+.account-item.is-off .account-mark,
+.account-item.is-off .account-title {
+  color: var(--text-faint);
+}
+.account-more svg {
+  transition: transform var(--d-fast) var(--ease-out);
+}
+.account-more[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+/* Both sit under the name, past the mark. */
+.account-next,
+.account-details {
+  padding: 0 var(--s4) var(--s4) calc(var(--s4) + 40px + var(--s3));
+}
+.account-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s3);
+}
+.account-problem {
+  flex: 1 1 100%;
+  font-size: var(--t-13);
+  overflow-wrap: anywhere;
+}
+.account-details:not([hidden]) {
+  display: grid;
+  gap: var(--s4);
+}
+
+/* ---- Ways to connect ------------------------------------------------------- */
+
+.connect-ways {
+  display: grid;
+  gap: var(--s2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* Signing in with an own account: side by side, apart from the ways below that need a key. */
+.connect-ways:has(.connect-sign-in) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.connect-sign-in {
+  display: grid;
+  align-content: start;
+  gap: var(--s3);
+  padding: var(--s4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  background: var(--bg-surface);
+}
+.connect-sign-in h3 {
+  font-size: var(--t-14);
+}
+.connect-sign-in .vendor-signin {
+  padding: 0;
+  border: 0;
+}
+/* The key has its own way in this list. */
+.connect-sign-in .vendor-signin-key {
+  display: none;
+}
+.connect-way {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+  padding: var(--s4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  background: var(--bg-surface);
+}
+.connect-way-text {
+  display: grid;
+  flex: 1;
+  gap: var(--s0);
+  min-width: 0;
+}
+.connect-way-text h3 {
+  font-size: var(--t-14);
+}
+.connect-way-text p {
+  max-width: 92ch;
+  color: var(--text-muted);
+}
+.connect-way > .btn {
+  flex: none;
+  min-width: 128px;
+}
+.connect-foot {
+  max-width: 110ch;
+  color: var(--text-muted);
+  font-size: var(--t-12);
+}
+
+/* ---- Add and edit dialog ----------------------------------------------------- */
+
+.account-options > summary {
+  width: fit-content;
+  color: var(--text-muted);
+  font-weight: var(--w-medium);
+  cursor: pointer;
+}
+.account-options[open] > summary {
+  margin-bottom: var(--s3);
+}
+
+@media (max-width: 760px) {
+  .connect-ways:has(.connect-sign-in) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .account-row,
+  .connect-way {
+    flex-wrap: wrap;
+  }
+  .account-text,
+  .connect-way-text {
+    flex-basis: calc(100% - 80px);
+  }
+  .account-next,
+  .account-details {
+    padding-left: var(--s4);
+  }
+}

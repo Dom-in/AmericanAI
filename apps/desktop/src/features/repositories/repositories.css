@@ -112,6 +112,31 @@
   border-radius: var(--r-sm);
 }
 
+/* Sections of the open repository sit on its card: a hairline between them, no box in a box. */
+.rp-tabpanel .panel {
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.rp-tabpanel .panel + .panel {
+  padding-top: var(--s2);
+  border-top: 1px solid var(--border);
+}
+.rp-tabpanel .panel-head {
+  padding: 0;
+  border-bottom: 0;
+}
+.rp-tabpanel .panel-body:not(.panel-body-flush) {
+  padding: 0 0 var(--s3);
+}
+.rp-list .rp-sub,
+.rp-when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s3);
+}
+
 /* ---- Text bits ------------------------------------------------------------------ */
 
 .rp-branch {
@@ -185,6 +210,13 @@
 }
 
 /* ---- Forms ---------------------------------------------------------------------- */
+
+.rp-offered {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+}
 
 .rp-form {
   display: flex;

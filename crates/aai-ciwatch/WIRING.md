@@ -147,3 +147,30 @@ download cap) into `GitProvider` and implement `ClientFactory` over
   `aai_security::redact::redact` before it is fenced and stored in the task.
 - One task per (PR, head SHA), claimed in `BEGIN IMMEDIATE`; a failed task
   creation un-claims and does not count the attempt.
+
+## Review comments (`comments/`, migration 0100)
+
+`CiWatcher::tick` checks review comments after CI, with the same client, gate,
+repository selection and back-off; there is no second timer. It has its own
+switch (`pr_comment_settings`), so it works with CI watch off.
+
+- Who counts: the accounts the owner listed, from the moment they were listed.
+  A login is looked up once, when it is listed (`users::find_user`), and
+  authors are matched by GitHub's numeric id. An entry without an id matches
+  nobody and is not shown; the owner lists it again.
+- What is read: `GET /pulls/{n}/reviews` and `GET /pulls/{n}/comments`, all
+  pages up to 1000 entries (past that the PR reports an error instead of
+  silently missing the newest). The general conversation is not read. GitHub's
+  REST API does not say whether a thread was resolved, so a resolved comment
+  that was never handled still becomes a task.
+- When: after 2 quiet minutes (15 at most), and not while the last comment
+  task is still ready, assigned or in progress.
+- Cap: `max_fix_tasks` per PR, then one owner notification. An approval by a
+  listed reviewer resets the count. The text of an approval is not a request.
+- Once per comment: `pr_comment_handled`. A later edit of a handled comment is
+  not read again.
+- App side: `aai-app/src/repos/pr_comments.rs`, commands `pr_comments_*`.
+
+Another feature that reads GitHub lists can use `api::GitHubApi`,
+`comments::parse::fetch_list` (conditional, all pages) and
+`comments::Reviewers` (allow-list with a start time).

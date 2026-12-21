@@ -1,17 +1,18 @@
 import { Bot, Plus, RefreshCw, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useAppActions } from "@/app/actions";
-import { CapabilityLegend, CapabilityRow } from "@/components/domain";
 import { GapRow } from "@/components/GapRow";
-import { Badge, Button, EmptyState, ErrorState, Page, Skeleton, Switch } from "@/components/ui";
-import type { CapabilityKey, ModelEntry, ProviderKind } from "@/lib/api";
-import { PRICING_SOURCE_LABEL, formatContext, formatPricing, formatRelative } from "@/lib/format";
+import { Disclosure } from "@/components/Disclosure";
+import { Badge, Button, EmptyState, ErrorState, Page, Skeleton, Status, Switch } from "@/components/ui";
+import type { Capabilities, CapabilityKey, ModelEntry, ProviderKind } from "@/lib/api";
+import { PRICING_SOURCE_LABEL, formatPricing } from "@/lib/format";
 import { t as translate, useT } from "@/lib/i18n";
 import { CAPABILITIES, DEFAULT_MODEL_FILTER, filterModels, modelKey, type ModelFilter } from "@/lib/models";
 import { useAccounts, useModels } from "@/lib/queries";
 import { useWindowedList } from "@/lib/useWindowedList";
 import { ManualModelDialog } from "./ManualModelDialog";
 import { OverrideDialog } from "./OverrideDialog";
+import "./models.css";
 
 export function ModelsPage() {
   const t = useT();
@@ -50,49 +51,60 @@ export function ModelsPage() {
     <Page
       wide
       title={t("nav.area.models.label")}
-      description={t("models.description")}
+      description={t("aiModels.description")}
       actions={
-        <>
-          <Button icon={Plus} onClick={() => setAddingManual(true)} disabled={!hasAccounts}>
-            {t("models.addManual")}
-          </Button>
-          <Button variant="primary" icon={RefreshCw} onClick={() => void discover()} busy={discovering} disabled={!hasAccounts}>
-            {t("models.discover")}
-          </Button>
-        </>
+        hasAccounts && (
+          <>
+            <Button variant="ghost" icon={Plus} onClick={() => setAddingManual(true)}>
+              {t("aiModels.addByHand")}
+            </Button>
+            {/* With an empty list the same button stands in the middle of the page. */}
+            {all.length > 0 && (
+              <Button variant="primary" icon={RefreshCw} onClick={() => void discover()} busy={discovering}>
+                {t("aiModels.refresh")}
+              </Button>
+            )}
+          </>
+        )
       }
     >
-      <div className="toolbar">
-        <div className="search">
-          <Search size={14} aria-hidden />
-          <input className="input" placeholder={t("models.searchPlaceholder")} value={filter.search} onChange={(e) => patch({ search: e.target.value })} aria-label={t("models.searchModels")} />
+      {all.length > 0 && (
+        <div className="models-tools">
+          <div className="toolbar">
+            <div className="search">
+              <Search size={14} aria-hidden />
+              <input className="input" placeholder={t("models.searchPlaceholder")} value={filter.search} onChange={(e) => patch({ search: e.target.value })} aria-label={t("models.searchModels")} />
+            </div>
+            <Switch checked={!filter.includeInactive} onChange={(v) => patch({ includeInactive: !v })} label={t("models.usableOnly")} />
+          </div>
+          <Disclosure inline title={t("aiModels.moreFilters")}>
+            <div className="toolbar">
+              <select className="select" value={filter.provider} onChange={(e) => patch({ provider: e.target.value as ModelFilter["provider"] })} aria-label={t("models.provider")}>
+                <option value="all">{t("models.allProviders")}</option>
+                {providers.map(([kind, name]) => (
+                  <option key={kind} value={kind}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+              <select className="select" value={filter.capability} onChange={(e) => patch({ capability: e.target.value as CapabilityKey | "any" })} aria-label={t("models.capability")}>
+                <option value="any">{t("models.anyCapability")}</option>
+                {CAPABILITIES.map((c) => (
+                  <option key={c.key} value={c.key}>
+                    {t("models.knownToSupport", { capability: c.label })}
+                  </option>
+                ))}
+              </select>
+              <button type="button" className="chip" aria-pressed={filter.localOnly} onClick={() => patch({ localOnly: !filter.localOnly })}>
+                {t("models.local")}
+              </button>
+              <button type="button" className="chip" aria-pressed={filter.freeOnly} onClick={() => patch({ freeOnly: !filter.freeOnly })} title={t("models.freeTitle")}>
+                {t("models.free")}
+              </button>
+            </div>
+          </Disclosure>
         </div>
-        <select className="select" value={filter.provider} onChange={(e) => patch({ provider: e.target.value as ModelFilter["provider"] })} aria-label={t("models.provider")}>
-          <option value="all">{t("models.allProviders")}</option>
-          {providers.map(([kind, name]) => (
-            <option key={kind} value={kind}>
-              {name}
-            </option>
-          ))}
-        </select>
-        <select className="select" value={filter.capability} onChange={(e) => patch({ capability: e.target.value as CapabilityKey | "any" })} aria-label={t("models.capability")}>
-          <option value="any">{t("models.anyCapability")}</option>
-          {CAPABILITIES.map((c) => (
-            <option key={c.key} value={c.key}>
-              {t("models.knownToSupport", { capability: c.label })}
-            </option>
-          ))}
-        </select>
-        <button type="button" className="chip" aria-pressed={filter.localOnly} onClick={() => patch({ localOnly: !filter.localOnly })}>
-          {t("models.local")}
-        </button>
-        <button type="button" className="chip" aria-pressed={filter.freeOnly} onClick={() => patch({ freeOnly: !filter.freeOnly })} title={t("models.freeTitle")}>
-          {t("models.free")}
-        </button>
-        <Switch checked={!filter.includeInactive} onChange={(v) => patch({ includeInactive: !v })} label={t("models.usableOnly")} />
-        <span className="toolbar-spacer" />
-        <CapabilityLegend />
-      </div>
+      )}
 
       {models.error && <ErrorState error={models.error} title={t("models.loadFailed")} onRetry={() => void models.refetch()} />}
 
@@ -102,23 +114,23 @@ export function ModelsPage() {
         ) : all.length === 0 ? (
           <EmptyState
             icon={Bot}
-            title={t(hasAccounts ? "models.noneDiscovered" : "models.noAccounts")}
+            title={t("modelCatalog.noModelsYet")}
             actions={
               hasAccounts ? (
                 <Button variant="primary" icon={RefreshCw} onClick={() => void discover()} busy={discovering}>
-                  {t("models.discover")}
+                  {t("aiModels.refresh")}
                 </Button>
               ) : (
                 <>
                   <Button variant="primary" onClick={actions.openAddAccount}>
-                    {t("models.addAccount")}
+                    {t("aiModels.connect")}
                   </Button>
-                  <Button onClick={() => void actions.addMockAccount()}>{t("models.useMock")}</Button>
+                  <Button variant="ghost" onClick={() => void actions.addMockAccount()}>{t("models.useMock")}</Button>
                 </>
               )
             }
           >
-            <p>{t(hasAccounts ? "models.discoverBody" : "models.noAccountsBody")}</p>
+            <p>{t(hasAccounts ? "aiModels.emptyBody" : "aiModels.emptyNoAccount")}</p>
           </EmptyState>
         ) : visible.length === 0 ? (
           <EmptyState title={t("models.noMatchTitle")} actions={<Button onClick={() => setFilter(DEFAULT_MODEL_FILTER)}>{t("models.clearFilters")}</Button>}>
@@ -130,20 +142,15 @@ export function ModelsPage() {
               <thead>
                 <tr>
                   <th scope="col">{t("models.col.model")}</th>
-                  <th scope="col">{t("models.account")}</th>
-                  <th scope="col" className="col-num">{t("models.col.context")}</th>
-                  <th scope="col">{t("models.col.capabilities")}</th>
-                  <th scope="col" title={t("models.col.priceTitle")}>{t("models.col.price")}</th>
-                  <th scope="col" className="col-num" title={t("models.col.tierTitle")}>
-                    {t("models.col.tier")}
-                  </th>
-                  <th scope="col">{t("models.col.lastVerified")}</th>
+                  <th scope="col">{t("aiModels.colFrom")}</th>
+                  <th scope="col">{t("aiModels.colCanDo")}</th>
+                  <th scope="col" title={t("models.col.priceTitle")}>{t("modelCatalog.price")}</th>
                   <th scope="col">{t("models.col.state")}</th>
                 </tr>
               </thead>
               <tbody ref={win.ref} {...win.focusProps}>
                 {win.slots.map((s) => {
-                  if (s.kind === "gap") return <GapRow key={s.key} size={s.size} span={8} />;
+                  if (s.kind === "gap") return <GapRow key={s.key} size={s.size} span={5} />;
                   const m = visible[s.index];
                   return m && <ModelRow key={modelKey(m.account_id, m.info.model_id)} index={s.index} model={m} onOpen={() => setEditingKey(modelKey(m.account_id, m.info.model_id))} />;
                 })}
@@ -172,7 +179,8 @@ function modelState(m: ModelEntry): { label: string; tone: "ok" | "warn" | "neut
   return state("usable", "ok");
 }
 
-function ModelRow({ model: m, index, onOpen }: { model: ModelEntry; index: number; onOpen: () => void }) {
+/** Exported for its accessibility test. */
+export function ModelRow({ model: m, index, onOpen }: { model: ModelEntry; index: number; onOpen: () => void }) {
   const t = useT();
   const state = modelState(m);
   const overridden = m.overrides.display_name != null || m.overrides.context_window != null || m.overrides.capabilities != null || m.overrides.pricing != null;
@@ -181,21 +189,23 @@ function ModelRow({ model: m, index, onOpen }: { model: ModelEntry; index: numbe
     <tr
       data-index={index}
       className={`is-clickable${state.tone === "ok" ? "" : " is-dim"}`}
-      tabIndex={0}
-      role="button"
-      aria-label={t("models.editDetails", { model: m.info.display_name })}
+      // The row stays a table row (a role="button" row hides its cells from screen readers); the name is the button.
       onClick={onOpen}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onOpen();
-        }
-      }}
     >
       <td>
         <div className="cell-stack">
           <span className="model-name">
-            <span className="truncate">{m.info.display_name}</span>
+            <button
+              type="button"
+              className="model-name-btn truncate"
+              aria-label={t("models.editDetails", { model: m.info.display_name })}
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpen();
+              }}
+            >
+              {m.info.display_name}
+            </button>
             {m.provider === "mock" && <Badge tone="warn">{t("ui.mock")}</Badge>}
             {overridden && <Badge tone="accent" title={t("models.editedTitle")}>{t("models.edited")}</Badge>}
           </span>
@@ -212,23 +222,44 @@ function ModelRow({ model: m, index, onOpen }: { model: ModelEntry; index: numbe
           </small>
         </div>
       </td>
-      <td className="col-num">{m.info.context_window == null ? <span className="faint">{t("common.unknown")}</span> : formatContext(m.info.context_window)}</td>
       <td>
-        <CapabilityRow capabilities={m.info.capabilities} />
+        <CanDo capabilities={m.info.capabilities} />
       </td>
       <td>
-        <div className="cell-stack">
-          <span className="num">{m.info.pricing ? formatPricing(m.info.pricing) : <span className="faint">{t("common.unknown")}</span>}</span>
-          <small>{m.info.pricing ? PRICING_SOURCE_LABEL[m.info.pricing.source] : t("models.costNotComputable")}</small>
-        </div>
+        {m.info.pricing ? (
+          <div className="cell-stack">
+            <span className="num">{formatPricing(m.info.pricing)}</span>
+            <small>
+              {t("modelCatalog.perMillion")} · {PRICING_SOURCE_LABEL[m.info.pricing.source]}
+            </small>
+          </div>
+        ) : (
+          <span className="faint" title={t("models.costNotComputable")}>
+            {t("aiModels.priceUnknown")}
+          </span>
+        )}
       </td>
-      <td className="col-num">{m.overrides.tier ?? <span className="faint">–</span>}</td>
-      <td>{m.last_verified_at ? formatRelative(m.last_verified_at) : <span className="faint">{t("models.neverUsed")}</span>}</td>
       <td>
-        <Badge tone={state.tone} title={state.title}>
+        <Status tone={state.tone} title={state.title}>
           {state.label}
-        </Badge>
+        </Status>
       </td>
     </tr>
+  );
+}
+
+/** What the model is known to do, in words. What it cannot do, or nobody reported, is in the details dialog. */
+function CanDo({ capabilities }: { capabilities: Capabilities }) {
+  const t = useT();
+  const known = CAPABILITIES.filter((c) => capabilities[c.key] === "yes");
+  if (known.length === 0) return <span className="faint">{CAPABILITIES.every((c) => capabilities[c.key] === "unknown") ? t("aiModels.nothingReported") : "–"}</span>;
+  return (
+    <span className="models-can-do">
+      {known.map((c) => (
+        <Badge key={c.key} title={c.label}>
+          {c.short}
+        </Badge>
+      ))}
+    </span>
   );
 }

@@ -5,6 +5,10 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 
+[features]
+# Off by default and never in a release: see apps/desktop/src-tauri/src/test_profile.rs.
+test-profile = []
+
 [dependencies]
 aai-storage.workspace = true
 serde.workspace = true

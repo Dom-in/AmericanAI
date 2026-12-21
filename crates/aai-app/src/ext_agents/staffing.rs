@@ -2,27 +2,117 @@
 //! repositories the owner trusts for CLIs that load repository
 //! configuration. Both are set only by a verified person and audited.
 
-use super::{gate, require_human};
+use super::{gate, require_human, require_owner_for};
 use crate::AppCore;
 use aai_core::CoreResult;
+use aai_core::event::EventBus;
 use aai_core::id::{CompanyId, EmployeeId};
+use aai_extagent::PERM_EXTERNAL_AGENT;
 use aai_git::ConnectedRepo;
+use aai_org::OrgService;
 use aai_security::{Action, Actor, Resource};
 use aai_storage::Db;
-use serde::Serialize;
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 fn staffing_key(employee: EmployeeId) -> String {
     format!("ext_agent.staffing.{employee}")
 }
 
-/// The external agent an employee is staffed on, if any.
-pub(crate) async fn staffed_on(db: &Db, employee: EmployeeId) -> CoreResult<Option<String>> {
+const DEFAULT_KEY: &str = "ext_agent.default_for_new";
+
+/// The owner hired this employee, or gave them agent apps, themselves: the
+/// default may reach them (S136).
+fn owner_confirmed_key(employee: EmployeeId) -> String {
+    format!("ext_agent.owner_confirmed.{employee}")
+}
+
+/// Mark `employee` as the owner's own decision when `actor` is the owner and
+/// the employee was given agent apps (`external_agent.run`) by that same
+/// decision; nothing for anyone else.
+///
+/// Called after the hire or grant is done, so it never turns that into an
+/// error (S144): if the mark cannot be written, the hire or grant stands and
+/// is reported as done, and the owner's default agent app just does not
+/// reach this employee (it fails closed) until it is set for them by hand.
+/// The failure is logged.
+pub(crate) async fn confirm_if_owner(
+    db: &Db,
+    actor: &Actor,
+    employee: EmployeeId,
+    tools: &[String],
+) {
+    if super::require_owner(actor).is_ok()
+        && tools.iter().any(|t| t == PERM_EXTERNAL_AGENT)
+        && let Err(error) = db
+            .settings()
+            .set(&owner_confirmed_key(employee), &true)
+            .await
+    {
+        tracing::error!(
+            employee = %employee,
+            %error,
+            "the owner's own hire could not be marked; the default agent app does not reach this employee until it is set for them"
+        );
+    }
+}
+
+/// The agent the owner chose for new employees, and since when.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub(super) struct DefaultAgent {
+    pub agent: String,
+    since: DateTime<Utc>,
+}
+
+pub(super) async fn default_agent(db: &Db) -> CoreResult<Option<DefaultAgent>> {
     Ok(db
+        .settings()
+        .get::<Option<DefaultAgent>>(DEFAULT_KEY)
+        .await?
+        .flatten())
+}
+
+pub(super) async fn set_default_agent(db: &Db, agent: Option<&str>) -> CoreResult<()> {
+    let value = agent.map(|agent| DefaultAgent {
+        agent: agent.to_string(),
+        since: Utc::now(),
+    });
+    db.settings().set(DEFAULT_KEY, &value).await?;
+    Ok(())
+}
+
+/// The external agent an employee works through, if any: what was set for
+/// them, or else the owner's default if they were hired after it was chosen,
+/// may run agent apps (anyone else would only be refused at the launch gate),
+/// and were hired or given agent apps by the owner. An employee someone else
+/// hired or gave agent apps never reaches the owner's sign-in this way.
+pub(crate) async fn staffed_on(db: &Db, employee: EmployeeId) -> CoreResult<Option<String>> {
+    if let Some(set) = db
         .settings()
         .get::<Option<String>>(&staffing_key(employee))
         .await?
-        .flatten())
+    {
+        return Ok(set);
+    }
+    let Some(default) = default_agent(db).await? else {
+        return Ok(None);
+    };
+    let org = OrgService::new(db.clone(), EventBus::default());
+    let e = org.get_employee(employee).await?;
+    let confirmed = db
+        .settings()
+        .get::<bool>(&owner_confirmed_key(employee))
+        .await?
+        .unwrap_or(false);
+    let allowed = confirmed
+        && e.created_at >= default.since
+        && org
+            .effective_tools(employee)
+            .await?
+            .iter()
+            .any(|t| t == PERM_EXTERNAL_AGENT);
+    Ok(allowed.then_some(default.agent))
 }
 
 /// A connected repository as the external-agents screen shows it.
@@ -57,7 +147,9 @@ impl AppCore {
         let e = self.org.get_employee(employee).await?;
         if let Some(agent) = agent {
             // A saved spec or a preset; the launch gate checks it is enabled.
-            self.ext_agent_spec(agent).await?;
+            let (spec, _, _) = self.ext_agent_spec(agent).await?;
+            // On the owner's own sign-in: their account and plan.
+            require_owner_for(actor, &spec)?;
         }
         self.security
             .require_and_record(

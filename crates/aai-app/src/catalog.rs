@@ -25,7 +25,7 @@ pub struct RefreshResult {
     pub outcomes: Vec<ScopeOutcome>,
 }
 
-fn catalog_err(e: CatalogError) -> CoreError {
+pub(crate) fn catalog_err(e: CatalogError) -> CoreError {
     match e {
         CatalogError::Invalid(m) => CoreError::Invalid(m),
         CatalogError::NotFound { model_id } => CoreError::NotFound {

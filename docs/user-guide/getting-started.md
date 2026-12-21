@@ -37,8 +37,10 @@ replies are scripted echoes, labelled **Mock**, not AI output.
 1. Open **Company > Companies** and choose **New company** (or **Create a
    company**).
 2. Under **How to start**, keep **From a template**.
-3. Pick a template. The right side shows who will be hired. Templates in this
-   build: Solo Founder, Software Studio, Game Studio and Research Lab.
+3. Pick a template. The right side shows who will be hired and a few first
+   tasks to try. New to this? Pick a small team such as Small Online Shop,
+   Content Creator, Freelance Developer, Study Helper, Local Business or
+   Research Team; the bigger studios hire 13 to 27 people.
 4. Optionally type a **Company name** and **Mission** (leave them empty to use the
    template's).
 5. Choose **Create company**.

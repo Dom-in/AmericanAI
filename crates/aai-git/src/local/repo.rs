@@ -1,6 +1,6 @@
 //! Typed operations on one working directory (a repository or one of its worktrees).
 
-use super::cli::{Cmd, GitAuth, GitCli, check_ref, validate_remote_url};
+use super::cli::{Cmd, GitAuth, GitCli, check_ref, refuse_ssh_remote, validate_remote_url};
 use super::diff::{ChangedFile, Diff, DiffOptions, DiffTarget, parse_name_status, parse_numstat};
 use super::status::{Status, parse_porcelain_v2};
 use crate::error::{GitError, GitResult};
@@ -197,6 +197,7 @@ impl GitCli {
     /// Clone `url` into `dest`. Credentials go in `opts.auth`, never in the URL.
     pub async fn clone_repo(&self, url: &str, dest: &Path, opts: &CloneOptions) -> GitResult<Repo> {
         validate_remote_url(url)?;
+        refuse_ssh_remote(url)?;
         let mut cmd = Cmd::new(["clone", "--quiet"]);
         if let Some(b) = &opts.branch {
             check_ref(b, "branch")?;
@@ -233,6 +234,18 @@ impl GitCli {
         repo.git(["rev-parse", "--git-dir"]).await?;
         Ok(repo)
     }
+}
+
+/// One file of a commit's tree (see [`Repo::ls_tree`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TreeEntry {
+    /// `100644`, `100755`, `120000` (link) or `160000` (submodule).
+    pub mode: String,
+    /// `blob` or `commit`.
+    pub kind: String,
+    pub id: String,
+    /// Forward slashes, from the top of the repository.
+    pub path: String,
 }
 
 impl Repo {
@@ -302,6 +315,75 @@ impl Repo {
             )
             .await?;
         parse_porcelain_v2(&out.text())
+    }
+
+    /// Paths git ignores that are present in the working tree, a whole
+    /// ignored folder as one entry ending in `/`. Forward slashes.
+    pub async fn ignored(&self) -> GitResult<Vec<String>> {
+        let out = self
+            .cli
+            .run(
+                self.cmd([
+                    "ls-files",
+                    "--others",
+                    "--ignored",
+                    "--exclude-standard",
+                    "--directory",
+                    "-z",
+                ])
+                .env("GIT_OPTIONAL_LOCKS", "0"),
+            )
+            .await?;
+        Ok(out
+            .text()
+            .split('\0')
+            .filter(|p| !p.is_empty())
+            .map(str::to_string)
+            .collect())
+    }
+
+    /// Every file of `commit`'s tree, as stored (no filters, attributes or
+    /// index involved): `git ls-tree -r --full-tree`.
+    pub async fn ls_tree(&self, commit: &str) -> GitResult<Vec<TreeEntry>> {
+        check_ref(commit, "revision")?;
+        let out = self
+            .git(["ls-tree", "-r", "-z", "--full-tree", commit])
+            .await?;
+        Ok(out
+            .split('\0')
+            .filter_map(|record| {
+                let (meta, path) = record.split_once('\t')?;
+                let mut parts = meta.split(' ');
+                Some(TreeEntry {
+                    mode: parts.next()?.to_string(),
+                    kind: parts.next()?.to_string(),
+                    id: parts.next()?.to_string(),
+                    path: path.to_string(),
+                })
+            })
+            .collect())
+    }
+
+    /// Tracked paths git is told not to look at: `--skip-worktree` (tag `S`)
+    /// or `--assume-unchanged` (lower-case tag) in `git ls-files -v`. Edits
+    /// to them do not show in `status` or `diff`. Forward slashes.
+    pub async fn masked(&self) -> GitResult<Vec<String>> {
+        let out = self
+            .cli
+            .run(
+                self.cmd(["ls-files", "-v", "-z"])
+                    .env("GIT_OPTIONAL_LOCKS", "0"),
+            )
+            .await?;
+        Ok(out
+            .text()
+            .split('\0')
+            .filter_map(|e| {
+                let (tag, path) = e.split_once(' ')?;
+                let masked = tag == "S" || tag.chars().any(|c| c.is_ascii_lowercase());
+                masked.then(|| path.to_string())
+            })
+            .collect())
     }
 
     /// Current branch name, or `None` when HEAD is detached.
@@ -631,6 +713,7 @@ impl Repo {
     pub async fn add_remote(&self, name: &str, url: &str) -> GitResult<()> {
         check_ref(name, "remote")?;
         validate_remote_url(url)?;
+        refuse_ssh_remote(url)?;
         self.git(["remote", "add", name, url]).await?;
         Ok(())
     }
@@ -642,6 +725,60 @@ impl Repo {
             .run(self.cmd(["remote", "get-url", name]).allow_failure())
             .await?;
         Ok(out.success().then(|| out.trimmed()))
+    }
+
+    /// The commit `refs/heads/<branch>` names on `url`, as the remote itself
+    /// reports it; `None` when it has no such branch.
+    pub async fn ls_remote_branch(
+        &self,
+        url: &str,
+        branch: &str,
+        auth: Option<&GitAuth>,
+    ) -> GitResult<Option<String>> {
+        check_ref(url, "remote")?;
+        check_ref(branch, "branch")?;
+        let wanted = format!("refs/heads/{branch}");
+        let out = self
+            .cli
+            .run(
+                self.cmd(["ls-remote", "--quiet", url, wanted.as_str()])
+                    .auth(auth),
+            )
+            .await?;
+        Ok(String::from_utf8_lossy(&out.stdout).lines().find_map(|l| {
+            let (id, name) = l.split_once('\t')?;
+            (name == wanted).then(|| id.to_string())
+        }))
+    }
+
+    /// Fetch `branch` from `remote` into the ref `into` (forced), and
+    /// nothing else: no tags, no `FETCH_HEAD`, no remote-tracking refs.
+    pub async fn fetch_branch(
+        &self,
+        remote: &str,
+        branch: &str,
+        into: &str,
+        auth: Option<&GitAuth>,
+    ) -> GitResult<()> {
+        check_ref(remote, "remote")?;
+        check_ref(branch, "branch")?;
+        check_ref(into, "ref")?;
+        let refspec = format!("+refs/heads/{branch}:{into}");
+        self.cli
+            .run(
+                self.cmd([
+                    "fetch",
+                    "--quiet",
+                    "--no-tags",
+                    "--no-recurse-submodules",
+                    "--no-write-fetch-head",
+                    remote,
+                    refspec.as_str(),
+                ])
+                .auth(auth),
+            )
+            .await?;
+        Ok(())
     }
 
     /// Fetch from `remote`, pruning deleted remote branches.

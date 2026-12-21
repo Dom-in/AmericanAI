@@ -10,8 +10,18 @@ pub const ALLOWED_WHILE_LOCKED: &[&str] = &[
     // Stopping is never blocked; releasing still needs a signed-in person.
     "emergency_stop_get",
     "emergency_stop_set",
+    // The lock screen is the app showing: the start worked. Leaving a safe
+    // start only restarts the app, which anyone at the desk can do anyway.
+    "startup_ready",
+    "safe_mode_active",
+    "safe_mode_leave",
     // The lock screen follows the chosen theme.
     "settings_get",
+    // Closing the app stays possible; the status then holds counts, no names,
+    // and remembering a choice still needs a signed-in person.
+    "lifecycle_status",
+    "lifecycle_close",
+    "lifecycle_texts_set",
 ];
 
 pub fn allowed_while_locked(command: &str) -> bool {
@@ -41,6 +51,7 @@ mod tests {
             "session_lock",
             "lock_disable",
             "report_build",
+            "lifecycle_prefs_set",
         ] {
             assert!(
                 !allowed_while_locked(cmd),

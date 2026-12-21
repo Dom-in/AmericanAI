@@ -175,7 +175,7 @@ async fn other_repositories_keep_the_plain_defaults() {
 }
 
 #[tokio::test]
-async fn template_assigns_skills_and_cleanup_waits_for_approval() {
+async fn template_suggests_skills_and_cleanup_waits_for_approval() {
     let (core, owner, tmp) = world().await;
     let Some(url) = origin(tmp.path()).await else {
         return;
@@ -194,28 +194,10 @@ async fn template_assigns_skills_and_cleanup_waits_for_approval() {
         .await
         .unwrap();
     assert!(report.roles_missing.is_empty(), "{report:?}");
-    assert_eq!(report.skills_assigned.len(), 2, "{report:?}");
-    assert!(
-        report
-            .skills_assigned
-            .iter()
-            .all(|(_, s)| s == "americasm-expert")
-    );
+    // The skill is not downloaded: nobody gets it and the report says so.
+    assert!(report.skills_assigned.is_empty(), "{report:?}");
+    assert_eq!(report.skills_to_download, ["americasm-expert"]);
     assert_eq!(report.repositories_configured, vec![repo.full_name()]);
-    let assigned = core.skills.assignments(None).await.unwrap();
-    for e in created
-        .employees
-        .iter()
-        .filter(|e| e.title == "Researcher" || e.title == "Lua & Resource Scripter")
-    {
-        assert!(
-            assigned.iter().any(|a| a.skill.name == "americasm-expert"
-                && a.enabled
-                && a.scope == aai_skills::Scope::Employee(e.id.to_string())),
-            "{} has the skill",
-            e.title
-        );
-    }
 
     // A merged agent branch still on the remote is stale. Cleaning it up
     // files an approval item; nothing is deleted until a person approves.
@@ -257,6 +239,21 @@ async fn template_assigns_skills_and_cleanup_waits_for_approval() {
     assert_eq!(early.code(), "permission_denied", "{early}");
     let pending = core.repo_approvals(&rid, 10).await.unwrap();
     assert_eq!(pending.len(), 1);
+    // Under the emergency stop approving is refused and the item stays waiting.
+    core.set_emergency_stop(true).await.unwrap();
+    let stopped = core
+        .repo_approval_decide(&owner, &pending[0].id, true)
+        .await
+        .unwrap_err();
+    assert_eq!(stopped.code(), "permission_denied", "{stopped}");
+    core.set_emergency_stop(false).await.unwrap();
+    let still = core.repo_approvals(&rid, 10).await.unwrap();
+    assert_eq!(
+        still[0].status,
+        aai_app::repos::RepoApprovalStatus::Pending,
+        "not decided under the stop"
+    );
+    assert_eq!(core.repo_sync_stale_branches(&rid).await.unwrap().len(), 1);
     let approved = core
         .repo_approval_decide(&owner, &pending[0].id, true)
         .await

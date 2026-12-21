@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-work-review-waits"
+description = "Enables the work_review_waits command without any pre-configured scope."
+commands.allow = ["work_review_waits"]
+
+[[permission]]
+identifier = "deny-work-review-waits"
+description = "Denies the work_review_waits command without any pre-configured scope."
+commands.deny = ["work_review_waits"]

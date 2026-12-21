@@ -25,9 +25,13 @@ import { Link } from "react-router";
 import type { AgentStatus, EmploymentStatus, Priority, RiskLevel, RunSummary, TaskStatus } from "@/lib/api";
 import { useCurrentCompany } from "@/lib/company";
 import { formatRelative, formatTokens } from "@/lib/format";
-import { AGENT_STATUS, EMPLOYMENT, PRIORITY, RISK, TASK_STATUS, hueSlot, initials } from "@/lib/work";
+import { modelName } from "@/lib/modelName";
+import { useModels } from "@/lib/queries";
+import { AGENT_STATUS, EMPLOYMENT, PRIORITY, RISK, TASK_STATUS } from "@/lib/work";
+import { CompanyAvatar, EmployeeAvatar, UnknownAvatar } from "./avatar";
 import { Badge, Button, EmptyState, ErrorState, Skeleton, Status, cx } from "./ui";
 import { t } from "@/lib/i18n";
+import { backendLine, backendText, taskTitle } from "@/lib/backendText";
 
 const AGENT_ICON: Record<string, LucideIcon> = {
   idle: Moon,
@@ -49,13 +53,16 @@ const AGENT_ICON: Record<string, LucideIcon> = {
   failed: XCircle,
 };
 
-/** Monogram tile for a person or company. The colour slot is derived from the name, so it is stable. */
-export function Avatar({ name, size = "md", square }: { name: string; size?: "sm" | "md" | "lg"; square?: boolean }) {
-  return (
-    <span className={cx("avatar", `avatar-${size}`, `avatar-hue-${hueSlot(name)}`, square && "avatar-square")} aria-hidden>
-      {initials(name)}
-    </span>
-  );
+/**
+ * The picture beside a person's or company's written name: a bird, or with `square` a birdhouse.
+ * Pass `id`: the same person then has the same picture on every screen, also after a rename. Without it the name decides.
+ */
+export function Avatar({ name, id, size = "md", square }: { name: string; id?: string; size?: "sm" | "md" | "lg"; square?: boolean }) {
+  const seed = id ?? name.trim();
+  // Screens pass "?" while a name is missing: that is nobody, so it gets no face.
+  if (seed === "" || seed === "?") return <UnknownAvatar size={size} />;
+  const Picture = square ? CompanyAvatar : EmployeeAvatar;
+  return <Picture id={seed} name={name} size={size} decorative />;
 }
 
 /** One of the sixteen run statuses: its own icon and label, coloured by tone. */
@@ -148,9 +155,10 @@ export function CompanyGate({ children }: { children: (companyId: string, compan
 
 /** One run as a row: who, on what, in which state, with which model. */
 export function RunRow({ run, onStop, stopping }: { run: RunSummary; onStop?: (run: RunSummary) => void; stopping?: boolean }) {
+  const models = useModels();
   return (
     <li className="run-row">
-      <Avatar name={run.employee_name} />
+      <Avatar id={run.employee_id} name={run.employee_name} />
       <div className="run-row-main">
         <div className="run-row-title">
           <Link to={`/employees/${run.employee_id}`} className="strong-link truncate">
@@ -161,18 +169,18 @@ export function RunRow({ run, onStop, stopping }: { run: RunSummary; onStop?: (r
         <div className="run-row-sub">
           {run.task_id ? (
             <Link to={`/tasks/${run.task_id}`} className="link-btn truncate">
-              {run.task_title ?? t("ui.task")}
+              {taskTitle(run.task_title) ?? t("ui.task")}
             </Link>
           ) : (
             <span className="muted">{t("ui.noTask")}</span>
           )}
-          {run.status_reason && <span className="muted truncate selectable">· {run.status_reason}</span>}
+          {run.status_reason && <span className="muted truncate selectable" title={backendText(run.status_reason).detail ?? undefined}>· {backendLine(run.status_reason)}</span>}
         </div>
       </div>
       <div className="run-row-facts">
         <AgentStatusMark status={run.status} />
         <span className="faint num">
-          {run.current_model ? <span className="mono">{run.current_model.model_id}</span> : t("ui.modelNotChosen")} · {t("ui.step", { n: run.steps })}
+          {run.current_model ? modelName(models.data, run.current_model.model_id, run.current_model.account_id) : t("ui.modelNotChosen")} · {t("ui.step", { n: run.steps })}
           {run.model_switches > 0 ? ` · ${t("ui.modelSwitches", { count: run.model_switches })}` : ""} · {t("ui.tokens", { n: formatTokens(run.input_tokens + run.output_tokens) })} ·{" "}
           {formatRelative(run.updated_at)}
         </span>

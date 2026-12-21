@@ -2,7 +2,7 @@ export default {
   title: "Najpierw plan, potem praca",
   when: "Kiedy plan musi zostać najpierw zatwierdzony",
   whenHint: "Pracownik może tylko czytać i badać, dopóki osoba nie zatwierdzi jego planu.",
-  "choice.inherit": "Użyj ustawienia nadrzędnego",
+  "choice.inherit": "Jak zwykle",
   "choice.off": "Nigdy",
   "choice.always": "Każde zadanie",
   "choice.large": "Duże lub krytyczne zadania",

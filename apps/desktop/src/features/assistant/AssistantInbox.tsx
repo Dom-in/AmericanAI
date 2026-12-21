@@ -13,11 +13,14 @@ import { Link } from "react-router";
 import { Badge, Button, ErrorState, Skeleton, Status, Switch } from "@/components/ui";
 import { hasBackend, type CompanyId } from "@/lib/api";
 import { assistantApi, type Today, type TodayItem } from "@/lib/api-assistant";
+import { SuggestionCard } from "@/features/suggested-work/SuggestionCard";
+import { isTaskSuggestion } from "@/lib/api-suggested-work";
 import { assistantStaffApi, canPickCompany, type Clarification, type StaffProposal } from "@/lib/api-assistant-staff";
 import { staffDetail, staffOutcome, todayIsEmpty, todayTarget } from "@/lib/assistantStaff";
 import { formatRelative } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
+import { backendLine, taskTitle } from "@/lib/backendText";
 
 export const inboxKeys = {
   today: ["assistant", "today"] as const,
@@ -81,11 +84,11 @@ export function TodayPanel({ today }: { today: Today }) {
             <ul>
               {items.map((item) => (
                 <li key={`${item.kind}:${item.id}`} className="conv-row">
-                  <Link to={todayTarget(item)} className="conv-item" title={`${item.title}: ${item.detail}`}>
-                    <span className="truncate conv-title">{item.title}</span>
+                  <Link to={todayTarget(item)} className="conv-item" title={`${taskTitle(item.title)}: ${backendLine(item.detail)}`}>
+                    <span className="truncate conv-title">{taskTitle(item.title)}</span>
                     <span className="conv-meta truncate">
                       {item.company_name}
-                      {item.detail ? ` · ${item.detail}` : ""}
+                      {item.detail ? ` · ${backendLine(item.detail)}` : ""}
                     </span>
                   </Link>
                 </li>
@@ -160,9 +163,14 @@ export function StaffProposalList({ items, companies }: { items: StaffProposal[]
   const names = new Map(companies.map((c) => [c.id, c.name]));
   return (
     <div className="assistant-inbox-group">
-      {items.map((p) => (
-        <StaffProposalCard key={p.id} proposal={p} companyName={names.get(p.company_id) ?? null} />
-      ))}
+      {items.map((p) => {
+        const companyName = names.get(p.company_id) ?? null;
+        return p.status === "pending" && isTaskSuggestion(p) ? (
+          <SuggestionCard key={p.id} proposal={p} companyName={companyName} />
+        ) : (
+          <StaffProposalCard key={p.id} proposal={p} companyName={companyName} />
+        );
+      })}
     </div>
   );
 }
@@ -231,7 +239,7 @@ export function ReviewCompany({ companies }: { companies: InboxCompany[] }) {
   const chosen = company || companies[0]!.id;
   return (
     <div className="assistant-card-actions">
-      <select aria-label={t("assistant.reviewCompanyLabel")} value={chosen} onChange={(e) => setCompany(e.target.value)} disabled={review.isPending}>
+      <select className="select" aria-label={t("assistant.reviewCompanyLabel")} value={chosen} onChange={(e) => setCompany(e.target.value)} disabled={review.isPending}>
         {companies.map((c) => (
           <option key={c.id} value={c.id}>
             {c.name}

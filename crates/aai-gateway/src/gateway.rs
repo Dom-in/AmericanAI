@@ -21,11 +21,14 @@ use std::sync::Arc;
 use std::time::Instant;
 
 mod build;
+mod chatgpt;
 mod connection;
+mod effort;
 mod models;
 mod probe;
 mod requests;
 
+pub use chatgpt::{BACKGROUND_USE_NOT_ALLOWED, PLAN_IS_THE_OWNERS};
 pub use connection::{
     ConnectionTestOptions, ConnectionTestPlan, ConnectionTestReport, PAID_TEST_NEEDS_CONSENT,
     TestBilling,
@@ -105,11 +108,22 @@ struct Inner {
     secrets: Arc<dyn SecretStore>,
     bus: EventBus,
     client: reqwest::Client,
+    /// For requests that carry a sign-in token: follows no redirects.
+    direct_client: reqwest::Client,
+    pool: sqlx::SqlitePool,
+    chatgpt: RwLock<crate::chatgpt::ChatGptPlans>,
     providers: RwLock<HashMap<AccountId, Arc<dyn ModelProvider>>>,
 }
 
 impl Gateway {
     pub fn new(db: &Db, secrets: Arc<dyn SecretStore>, bus: EventBus) -> Self {
+        let direct_client = crate::http::direct_client();
+        let chatgpt = crate::chatgpt::ChatGptPlans::new(
+            db.pool().clone(),
+            secrets.clone(),
+            direct_client.clone(),
+            Default::default(),
+        );
         Self {
             inner: Arc::new(Inner {
                 accounts: AccountRepo::new(db.pool().clone()),
@@ -118,6 +132,9 @@ impl Gateway {
                 secrets,
                 bus,
                 client: crate::http::client(),
+                direct_client,
+                pool: db.pool().clone(),
+                chatgpt: RwLock::new(chatgpt),
                 providers: RwLock::new(HashMap::new()),
             }),
         }
@@ -206,6 +223,7 @@ impl Gateway {
         patch: AccountPatch,
     ) -> Result<ProviderAccount, GatewayError> {
         let mut a = self.account(id).await?;
+        self.check_plan_patch(&a, &patch).await?;
         let previous_server = a.effective_base_url();
         let new_key = patch
             .api_key
@@ -293,6 +311,7 @@ impl Gateway {
 
     pub async fn remove_account(&self, id: AccountId) -> Result<(), GatewayError> {
         let a = self.account(id).await?;
+        self.end_plan_session(&a).await?;
         self.inner.accounts.delete(id).await?;
         self.inner.secrets.delete(&a.secret_ref())?;
         self.inner.providers.write().remove(&id);

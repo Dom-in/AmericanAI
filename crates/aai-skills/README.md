@@ -158,6 +158,12 @@ access = "read"                  # read | write
 ```
 
 Unknown keys are rejected. Ids starting with `americanai.` are reserved for built-in content.
+
+**Agent profiles.** A role template whose JSON says `"kind": "americanai.agent"` is an agent profile
+for the Marketplace's Agents tab (format and validation: `aai_jobs::market`). The scan reports a tool an
+agent asks for that the manifest does not request (medium) and any key that would pick a model,
+provider or price (high): an agent package names a model class only. Listings carry the agent files
+in `ListingDetails::agents` (index entries may list names under `agents`).
 Role, company and workflow templates are JSON files that this crate stores, hashes and serves as
 opaque bytes (`list_contents`, `read_content`); it does not depend on `aai-org` and does not
 validate their shape beyond "parses as JSON" (a finding if not).
@@ -210,9 +216,12 @@ fetch and review again, roll back, or uninstall.
 `PackageDiff`: files added, removed and changed, skills added and removed, permissions newly
 requested and no longer requested, publisher-name and signing-key changes, a downgrade flag and a
 one-paragraph summary. The installed version keeps being served until the new one is approved.
-The same version number with different content is refused. `rollback(id)` restores the previous
-approved version together with the permissions that were granted to *it*, after verifying its
-files; the last two approved versions are kept on disk.
+The same version number with different content is refused. `restore(id, RestoreRequest)` makes any
+kept earlier approved version the installed one again, together with the permissions that were
+granted to *it*, after verifying its files. The request names the content hash and the permissions
+the person was shown; anything else is refused. `rollback(id)` does the same for the previous
+version. The installed version and up to `KEPT_VERSIONS` (5) earlier approved ones are kept on disk.
+Built-in packages follow the application's version and cannot be restored.
 
 **Uninstall.** `uninstall(id)` deletes the package's rows (versions, skills, assignments, usage) and
 its directory. Built-in packages can be disabled, not uninstalled.
@@ -296,6 +305,13 @@ applicable assignment means not effective: installing a package gives nobody its
 Scope ids are opaque strings. `usage(&SkillRef)` returns times loaded and last used, in total and
 per caller, recorded when `load` or `load_for` is given a caller id.
 
+## Saved tests
+
+`add_test`, `update_test`, `delete_test` and `tests` keep typical requests for a skill, each with
+texts a good answer contains. A test belongs to the package, so it is tried again after an update or
+a restore. This crate never starts work: the application creates an ordinary task per try and
+records it with `record_test_run`; `check_expects` looks for the expected texts in its answer.
+
 ## Sources
 
 `add_source(name, kind, location)` persists a `LocalFolder`, `Archive`, `Git` or `HttpIndex` source.
@@ -359,8 +375,8 @@ needs, permissions and network hosts, version, source, trust state and whether i
 review or added. Skills describe themselves with `metadata` keys in `SKILL.md`: `category`, `never`,
 `requires-apps`, `network-hosts` and `display-name`.
 
-- Only built-in skills are `official` and shown with the publisher "AmericanAI". A third-party
-  package whose publisher, name or skill author claims to be AmericanAI is flagged as impersonation.
+- Only built-in skills and official downloads (below) are `official` and shown with the publisher
+  "AmericanAI". A third-party package whose publisher, name or skill author claims to be AmericanAI is flagged as impersonation.
   The scan reports it as a high-severity provenance finding.
 - Featured items are a fixed list of built-ins (`BUILTIN_FEATURED`). There are no popularity counts
   or ratings.
@@ -376,7 +392,7 @@ review or added. Skills describe themselves with `metadata` keys in `SKILL.md`: 
 ## Built-in starter skills
 
 `install_builtin_skills()` installs package `americanai.starter-skills` ("AmericanAI Essentials",
-version 1.1.0) from data embedded in the binary (`builtin/`). Its 32 skills cover productivity,
+version 1.2.0) from data embedded in the binary (`builtin/`). Its 31 skills cover productivity,
 documents, design, research, data and analytics, automation and coding, including "Working in
 AmericanAI". Each says what it never does. They are written for AmericanAI, contain instructions
 only, request no permissions and are granted none. They go through the same copy,
@@ -386,11 +402,32 @@ Safe to call at every start. Each skill in `BUILTIN_DEFAULT_ON` gets a global "e
 assignment the first time it is seen. The others are added from the Marketplace; a skill or package the user disabled stays disabled. If the installed files do not match the
 embedded content they are reinstalled from the binary (`builtin_repaired`).
 
+## Official downloads
+
+Skills this project offers for download live in `marketplace/skills/` and are not in the binary. The
+binary holds only `marketplace/skills-index.json` (`OfficialIndex`): per skill the version, category,
+requested tools and hosts, the commit, the size and SHA-256 of every file and the package's content
+hash. `marketplace/README.md` has the format and the folder rules.
+
+- `stage_official(id, fetcher)` gets the files from this repository at that commit through
+  `Fetcher::fetch_document`, refuses any file or package that differs from the index, and then uses
+  the same staging, scan, review and approval as every other package.
+- The package id is `americanai.market.<id>`. The `americanai.` prefix is reserved, so no other source
+  can use it. Like built-ins, these packages are not limited to a list of network hosts when an
+  employee uses them; the hosts they name are shown for information.
+- They are never switched on for everybody. `aai-app` gives one to a company or an employee.
+- `MOVED_BUILTINS` lists skills that used to be built in. For somebody who uses one,
+  `keep_moved_builtin` takes the copy left by the older built-in pack, checks its hash and keeps it
+  installed under the new id, without a download.
+- `tests/official_index.rs` proves that the index and the folders match and that every skill passes
+  the rules. With `AAI_WRITE_INDEX=1` it writes the index.
+
 ## Storage
 
 Migration `crates/aai-storage/migrations/0017_skills.sql`: `skill_packages`,
 `skill_package_versions`, `skills`, `skill_assignments`, `skill_usage`, `skill_sources`,
-`skill_source_packages`, `skill_trusted_publishers`, `skill_audit`.
+`skill_source_packages`, `skill_trusted_publishers`, `skill_audit`. Migration
+`0102_skill_tests.sql`: `skill_tests`, `skill_test_runs`.
 
 Files live under the data directory given to `SkillService::new`:
 

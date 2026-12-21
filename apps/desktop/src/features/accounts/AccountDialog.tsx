@@ -1,6 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { Info, Lock, Search } from "lucide-react";
-import { useEffect, useId, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useId, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Dialog } from "@/components/Dialog";
 import { ProviderMark } from "@/components/domain";
 import { Button, Field, cx } from "@/components/ui";
@@ -11,6 +11,7 @@ import { parseOptionalNumber } from "@/lib/models";
 import { cycleIndex } from "@/lib/palette";
 import { toast } from "@/lib/toast";
 import { t as tt } from "@/lib/i18n";
+import "./accounts.css";
 
 interface Props {
   catalog: readonly ProviderDescriptor[];
@@ -20,7 +21,11 @@ interface Props {
   models: readonly ModelEntry[];
   onClose: () => void;
   onAdded: (account: ProviderAccount) => void;
+  /** Signing in with an own account, offered beside the services until one is chosen. */
+  signIn?: ReactNode;
 }
+
+const CHATGPT_PLAN = "chat_gpt_plan";
 
 interface FormState {
   displayName: string;
@@ -46,7 +51,7 @@ export function validateAccountForm(form: FormState, descriptor: ProviderDescrip
   return errors;
 }
 
-export function AccountDialog({ catalog, account, models, onClose, onAdded }: Props) {
+export function AccountDialog({ catalog, account, models, onClose, onAdded, signIn }: Props) {
   const editing = account;
   const [kind, setKind] = useState<ProviderKind | null>(editing?.provider ?? null);
   const [filter, setFilter] = useState("");
@@ -61,6 +66,8 @@ export function AccountDialog({ catalog, account, models, onClose, onAdded }: Pr
     defaultModel: editing?.default_model ?? "",
   }));
   const [submitted, setSubmitted] = useState(false);
+  // Everything with a working default sits under "More options"; editing is where those are changed.
+  const [more, setMore] = useState(editing !== null);
   const set = (key: keyof FormState) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
   const errors = useMemo(() => (descriptor ? validateAccountForm(form, descriptor, editing) : {}), [form, descriptor, editing]);
@@ -106,6 +113,8 @@ export function AccountDialog({ catalog, account, models, onClose, onAdded }: Pr
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setSubmitted(true);
+    // A problem in a closed section would be invisible.
+    if (errors.priority || errors.monthlyLimit || (errors.baseUrl && descriptor?.default_base_url)) setMore(true);
     if (Object.keys(errors).length === 0) save.mutate();
   };
 
@@ -116,7 +125,8 @@ export function AccountDialog({ catalog, account, models, onClose, onAdded }: Pr
     setForm((f) => ({ ...f, displayName: f.displayName || d.name.replace(/\s*\(.*\)$/, ""), baseUrl: "" }));
   };
 
-  const visible = catalog.filter((d) => `${d.name} ${d.notes}`.toLowerCase().includes(filter.trim().toLowerCase()));
+  // A ChatGPT plan has no key and no address: it is connected by signing in, never from this list.
+  const visible = catalog.filter((d) => d.kind !== CHATGPT_PLAN && `${d.name} ${d.notes}`.toLowerCase().includes(filter.trim().toLowerCase()));
   const groups: { label: string; items: ProviderDescriptor[] }[] = [
     { label: tt("accounts.group.cloud"), items: visible.filter((d) => !d.local && d.kind !== "custom") },
     { label: tt("accounts.group.local"), items: visible.filter((d) => d.local && d.kind !== "mock") },
@@ -139,6 +149,18 @@ export function AccountDialog({ catalog, account, models, onClose, onAdded }: Pr
   useEffect(() => () => countAnnouncer.cancel(), [countAnnouncer]);
 
   const formId = "account-form";
+  // With no default address the owner must give one, so it is asked up front.
+  const needsAddress = descriptor !== null && descriptor.protocol !== "mock" && !descriptor.default_base_url;
+  const addressField = descriptor && descriptor.kind !== CHATGPT_PLAN && (
+    <Field
+      label={tt("accounts.baseUrl")}
+      optional={!!descriptor.default_base_url}
+      error={shown.baseUrl}
+      hint={descriptor.default_base_url ? tt("accounts.baseUrlDefault", { url: descriptor.default_base_url }) : tt("accounts.baseUrlHint")}
+    >
+      {(p) => <input className="input mono" spellCheck={false} placeholder={descriptor.default_base_url ?? "https://"} value={form.baseUrl} onChange={set("baseUrl")} {...p} />}
+    </Field>
+  );
   return (
     <Dialog
       open
@@ -237,10 +259,6 @@ export function AccountDialog({ catalog, account, models, onClose, onAdded }: Pr
               </p>
             </div>
 
-            <Field label={tt("accounts.accountName")} error={shown.displayName} hint={tt("accounts.accountNameHint")}>
-              {(p) => <input className="input" value={form.displayName} onChange={set("displayName")} {...p} />}
-            </Field>
-
             {(descriptor.requires_api_key || descriptor.protocol === "open_ai_chat") && descriptor.kind !== "mock" && (
               <Field
                 label={tt("accounts.apiKey")}
@@ -261,44 +279,45 @@ export function AccountDialog({ catalog, account, models, onClose, onAdded }: Pr
               </Field>
             )}
 
-            {descriptor.protocol !== "mock" && (
-              <Field
-                label={tt("accounts.baseUrl")}
-                optional={!!descriptor.default_base_url}
-                error={shown.baseUrl}
-                hint={descriptor.default_base_url ? tt("accounts.baseUrlDefault", { url: descriptor.default_base_url }) : tt("accounts.baseUrlHint")}
-              >
-                {(p) => <input className="input mono" spellCheck={false} placeholder={descriptor.default_base_url ?? "https://"} value={form.baseUrl} onChange={set("baseUrl")} {...p} />}
-              </Field>
-            )}
+            {needsAddress && addressField}
 
-            <div className="form-row form-row-3">
-              <Field label={tt("accounts.group")} optional hint={tt("accounts.groupHint")}>
-                {(p) => <input className="input" value={form.group} onChange={set("group")} {...p} />}
-              </Field>
-              <Field label={tt("accounts.priority")} error={shown.priority} hint={tt("accounts.priorityHint")}>
-                {(p) => <input className="input num" inputMode="numeric" value={form.priority} onChange={set("priority")} {...p} />}
-              </Field>
-              <Field label={tt("accounts.monthlyLimit")} optional error={shown.monthlyLimit} hint={tt("accounts.monthlyLimitHint")}>
-                {(p) => <input className="input num" inputMode="decimal" placeholder={tt("reviews.noneLower")} value={form.monthlyLimit} onChange={set("monthlyLimit")} {...p} />}
-              </Field>
-            </div>
+            <Field label={tt("accounts.accountName")} error={shown.displayName} hint={tt("accounts.accountNameHint")}>
+              {(p) => <input className="input" value={form.displayName} onChange={set("displayName")} {...p} />}
+            </Field>
 
-            {editing && (
-              <Field label={tt("accounts.preferredModel")} optional hint={models.length === 0 ? tt("accounts.noModelsYet") : tt("accounts.automaticHint")}>
-                {(p) => (
-                  <select className="select" value={form.defaultModel} onChange={set("defaultModel")} disabled={models.length === 0 && !form.defaultModel} {...p}>
-                    <option value="">{tt("accounts.automatic")}</option>
-                    {form.defaultModel && !models.some((m) => m.info.model_id === form.defaultModel) && <option value={form.defaultModel}>{form.defaultModel} (not in the current listing)</option>}
-                    {models.map((m) => (
-                      <option key={m.info.model_id} value={m.info.model_id}>
-                        {m.info.display_name}
-                      </option>
-                    ))}
-                  </select>
+            <details className="account-options" open={more} onToggle={(e) => setMore(e.currentTarget.open)}>
+              <summary>{tt("connectAi.moreOptions")}</summary>
+              <div className="form">
+                {!needsAddress && descriptor.protocol !== "mock" && addressField}
+                <div className="form-row form-row-3">
+                  <Field label={tt("accounts.group")} optional hint={tt("accounts.groupHint")}>
+                    {(p) => <input className="input" value={form.group} onChange={set("group")} {...p} />}
+                  </Field>
+                  <Field label={tt("accounts.priority")} error={shown.priority} hint={tt("accounts.priorityHint")}>
+                    {(p) => <input className="input num" inputMode="numeric" value={form.priority} onChange={set("priority")} {...p} />}
+                  </Field>
+                  <Field label={tt("accounts.monthlyLimit")} optional error={shown.monthlyLimit} hint={tt("accounts.monthlyLimitHint")}>
+                    {(p) => <input className="input num" inputMode="decimal" placeholder={tt("reviews.noneLower")} value={form.monthlyLimit} onChange={set("monthlyLimit")} {...p} />}
+                  </Field>
+                </div>
+
+                {editing && (
+                  <Field label={tt("accounts.preferredModel")} optional hint={models.length === 0 ? tt("accounts.noModelsYet") : tt("accounts.automaticHint")}>
+                    {(p) => (
+                      <select className="select" value={form.defaultModel} onChange={set("defaultModel")} disabled={models.length === 0 && !form.defaultModel} {...p}>
+                        <option value="">{tt("accounts.automatic")}</option>
+                        {form.defaultModel && !models.some((m) => m.info.model_id === form.defaultModel) && <option value={form.defaultModel}>{tt("connectAi.notListed", { model: form.defaultModel })}</option>}
+                        {models.map((m) => (
+                          <option key={m.info.model_id} value={m.info.model_id}>
+                            {m.info.display_name}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </Field>
                 )}
-              </Field>
-            )}
+              </div>
+            </details>
 
             {save.error && (
               <p className="field-error selectable" role="alert">
@@ -310,6 +329,7 @@ export function AccountDialog({ catalog, account, models, onClose, onAdded }: Pr
           <div className="provider-empty">
             <p className="muted">{tt("accounts.chooseOnLeft")}</p>
             <p className="faint">{tt("accounts.keyNeedNote")}</p>
+            {signIn}
           </div>
         )}
       </div>

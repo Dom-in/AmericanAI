@@ -135,6 +135,9 @@ pub enum ApprovalSource {
     Risk,
     /// The action itself answered `NeedsApproval`.
     Action,
+    /// The owner's per-run cost limit ([`crate::cost_check`]): the estimate is
+    /// above it, or there is none. Only the owner may decide it.
+    Cost,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -157,6 +160,9 @@ pub struct ApprovalState {
     /// What the approver is asked.
     pub prompt: String,
     pub requested_at: DateTime<Utc>,
+    /// How often the owner was asked again since `requested_at`.
+    #[serde(default)]
+    pub reminders: u32,
     #[serde(default)]
     pub decision: Option<ApprovalDecisionRecord>,
 }

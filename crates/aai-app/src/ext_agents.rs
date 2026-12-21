@@ -9,14 +9,21 @@
 //! verified human and is audited.
 
 mod gate;
+mod permission;
 mod service;
+mod sign_in;
 mod staffing;
 mod usage;
 mod work;
 
+pub(crate) use permission::{HidePermissionTool, PermissionTool, Waiting};
+pub use permission::{RunPermissions, TOOL_ID as PERMISSION_TOOL};
 pub use service::ExtAgents;
+pub use sign_in::{SignInResult, SignInRunning, VendorPage, VendorSignInView};
 pub use staffing::ExtAgentRepo;
+pub(crate) use staffing::{confirm_if_owner, staffed_on};
 pub use usage::ObservedUsage;
+pub(crate) use usage::{observed, reported_reset, waiting_for_reset};
 pub(crate) use work::ExtWork;
 
 use crate::AppCore;
@@ -24,14 +31,16 @@ use aai_core::id::{CompanyId, EmployeeId};
 use aai_core::{CoreError, CoreResult};
 use aai_extagent::{
     API_KEY_EXPOSURE_WARNING, ApprovalRecord, AuthMode, CUSTOM_CLI_WARNING, ConnectionStatus,
-    Detection, ExternalAgentSpec, RunOutcome, StoredSpec, Worktree, connection_status, detect,
-    open_login_window, presets,
+    Detection, ExternalAgentSpec, PERM_EXTERNAL_AGENT, RunOutcome, StoredSpec, Worktree,
+    connection_status, detect, open_login_window, presets,
 };
-use aai_security::{Action, Actor, Resource};
+use aai_security::{Action, Actor, Resource, Role};
 use serde::Serialize;
 use serde_json::json;
+use std::sync::Arc;
 
 /// Types the command layer passes through.
+pub use aai_extagent::signin::{AccountState, Billing, SignInOptions, SignInVia};
 pub use aai_extagent::{ApprovalRecord as ExtApproval, ExternalAgentSpec as ExtAgentSpec};
 pub use aai_extagent::{StoredSpec as StoredExtAgent, presets as ext_presets};
 
@@ -67,6 +76,9 @@ pub struct ExtAgentView {
     pub saved: bool,
     pub enabled: bool,
     pub access: AccessKind,
+    /// A run may use the owner's own sign-in, account and plan (S138): only
+    /// the owner sets it up, and the screens say so (S139).
+    pub owners_sign_in: bool,
     pub detection: Detection,
     pub connection: ConnectionStatus,
     /// The usage windows the CLI last reported in a run, and when; null
@@ -84,6 +96,67 @@ pub struct LoginWindow {
     pub pid: u32,
     /// The spec's instructions for the owner, shown next to the window.
     pub instructions: String,
+}
+
+/// Whether `new` runs exactly what `old` runs: only the name and the sign-in
+/// mode may differ.
+fn runs_the_same(old: &ExternalAgentSpec, new: &ExternalAgentSpec) -> bool {
+    let mut same = new.clone();
+    same.display_name.clone_from(&old.display_name);
+    same.auth.mode = old.auth.mode;
+    &same == old
+}
+
+/// Refusal when someone other than the owner would put an agent app that
+/// works on the owner's own sign-in (their account and plan) to work.
+/// Shown as is; the app translates it.
+pub const OWNERS_OWN_ACCOUNT: &str = "only the owner can do this: the agent app works on the owner's own account and plan, so ask the owner";
+
+/// Refusal when someone other than the owner would put the owner's own
+/// ChatGPT plan to work. Shown as is; the app translates it.
+pub const OWNERS_OWN_PLAN: &str =
+    "only the owner can do this: it uses the owner's own ChatGPT plan, so ask the owner";
+
+/// [`require_owner`] with the reason for a ChatGPT plan.
+pub(crate) fn require_owner_of_plan(actor: &Actor) -> CoreResult<()> {
+    require_owner(actor).map_err(|_| CoreError::PermissionDenied(OWNERS_OWN_PLAN.into()))
+}
+
+/// The owner, signed in: no admin, manager or member may connect, switch
+/// on, approve or allow an agent app that runs on the owner's own sign-in.
+pub(crate) fn require_owner(actor: &Actor) -> CoreResult<()> {
+    match actor.human() {
+        Some(h) if h.role() == Role::Owner => Ok(()),
+        _ => Err(CoreError::PermissionDenied(OWNERS_OWN_ACCOUNT.into())),
+    }
+}
+
+/// [`require_owner`] when a run of `spec` may use the owner's own sign-in.
+fn require_owner_for(actor: &Actor, spec: &ExternalAgentSpec) -> CoreResult<()> {
+    if may_use_owners_sign_in(spec) {
+        require_owner(actor)?;
+    }
+    Ok(())
+}
+
+/// Whether a run of `spec` may end up on the owner's own sign-in. Always on
+/// the vendor's sign-in. With an API key too, unless the CLI is known to
+/// ignore any stored sign-in: a CLI that finds no usable key may otherwise
+/// fall back to the one in the owner's user profile (S138). Shown today
+/// only for Claude Code with `--bare`, which never reads the claude.ai
+/// login; anything else is treated as the owner's.
+pub(crate) fn may_use_owners_sign_in(spec: &ExternalAgentSpec) -> bool {
+    match spec.auth.mode {
+        AuthMode::VendorLogin => true,
+        AuthMode::ApiKey => !key_run_ignores_sign_in(spec),
+    }
+}
+
+fn key_run_ignores_sign_in(spec: &ExternalAgentSpec) -> bool {
+    let claude = std::path::Path::new(&spec.executable)
+        .file_stem()
+        .is_some_and(|s| s.to_string_lossy().eq_ignore_ascii_case("claude"));
+    claude && spec.args.iter().any(|a| a == "--bare")
 }
 
 fn require_human(actor: &Actor, what: &str) -> CoreResult<()> {
@@ -121,11 +194,38 @@ pub struct ExtRunInput {
     pub prompt: String,
     /// The branch the PR targets, e.g. `origin/dev`.
     pub base_ref: Option<String>,
+    /// How an Agent Client Protocol agent asks the owner for permission.
+    /// `None`: it is told no every time.
+    pub permissions: Option<Arc<RunPermissions>>,
 }
 
 impl AppCore {
+    /// Stop the external work in `company` whose employee may no longer use
+    /// the agent apps: the permission was taken back, the company stopped
+    /// allowing it, or the employee was suspended or retired. Call it after
+    /// such a change is saved: work is listed before the gate reads the
+    /// permission, so work that starts in between is either seen here or
+    /// refused there. Work whose permission cannot be read is stopped too.
+    pub(crate) async fn stop_ext_work_no_longer_allowed(&self, company: CompanyId) {
+        for (employee, cancel) in self.ext_agents.running_in(company) {
+            let allowed = match self.org.effective_tools(employee).await {
+                Ok(tools) => tools.iter().any(|t| t == PERM_EXTERNAL_AGENT),
+                Err(e) => {
+                    tracing::warn!(error = %e, "could not read an employee's permissions; stopping their outside-app work");
+                    false
+                }
+            };
+            if !allowed {
+                cancel.cancel();
+            }
+        }
+    }
+
     /// A saved spec, or else the preset with that id.
-    async fn ext_agent_spec(&self, id: &str) -> CoreResult<(ExternalAgentSpec, bool, bool)> {
+    pub(crate) async fn ext_agent_spec(
+        &self,
+        id: &str,
+    ) -> CoreResult<(ExternalAgentSpec, bool, bool)> {
         if let Some(s) = self.ext_agents.store.get_spec(id).await? {
             return Ok((s.spec, true, s.enabled));
         }
@@ -158,6 +258,7 @@ impl AppCore {
         ExtAgentView {
             warnings: warnings_of(&spec),
             access: AccessKind::of(spec.auth.mode),
+            owners_sign_in: may_use_owners_sign_in(&spec),
             spec,
             saved,
             enabled,
@@ -201,22 +302,37 @@ impl AppCore {
         Ok(())
     }
 
-    /// Add or change an agent. The spec is validated (warnings must have been
-    /// acknowledged) before anything is recorded; a changed spec needs a new
-    /// first-use approval.
+    /// Add an agent, or rename one or change its sign-in mode. Only the owner
+    /// or an admin may (`account.manage`). What a saved agent runs cannot be
+    /// changed in place: remove it and add it again under a new id. The spec
+    /// is validated (warnings must have been acknowledged) before anything is
+    /// recorded; a changed spec needs a new first-use approval.
     pub async fn ext_agent_save(
         &self,
         actor: &Actor,
         spec: ExternalAgentSpec,
     ) -> CoreResult<StoredSpec> {
         require_human(actor, "add or change an external agent")?;
+        require_owner_for(actor, &spec)?;
         spec.validate()?;
+        let existing = self.ext_agents.store.get_spec(&spec.id).await?;
+        let change = match &existing {
+            None => "save",
+            Some(old) if runs_the_same(&old.spec, &spec) => "save",
+            Some(_) => "save_refused_changes_the_program",
+        };
         self.ext_agent_audit(
             actor,
-            json!({ "external_agent": spec.id, "change": "save",
+            json!({ "external_agent": spec.id, "change": change,
                     "executable": spec.executable, "auth": spec.auth.mode.label() }),
         )
         .await?;
+        if change != "save" {
+            return Err(CoreError::Conflict(format!(
+                "{} is already saved and this would change what it runs; remove it and add it again under a new name",
+                spec.id
+            )));
+        }
         Ok(self.ext_agents.store.save_spec(&spec).await?)
     }
 
@@ -227,6 +343,10 @@ impl AppCore {
         enabled: bool,
     ) -> CoreResult<StoredSpec> {
         require_human(actor, "turn an external agent on or off")?;
+        if enabled {
+            let (spec, _, _) = self.ext_agent_spec(id).await?;
+            require_owner_for(actor, &spec)?;
+        }
         self.ext_agent_audit(
             actor,
             json!({ "external_agent": id, "change": "set_enabled", "enabled": enabled }),
@@ -260,6 +380,7 @@ impl AppCore {
         let human = actor.human().ok_or_else(|| {
             CoreError::PermissionDenied("only the signed-in owner can sign in to an agent".into())
         })?;
+        require_owner(actor)?;
         let (spec, _, _) = self.ext_agent_spec(id).await?;
         self.ext_agent_audit(
             actor,
@@ -314,18 +435,36 @@ impl AppCore {
         Ok(self.ext_agents.store.pending_approvals().await?)
     }
 
-    /// Approve or reject a launch request. Launching an external agent is a
-    /// medium-risk action, so approving needs the medium approval right.
+    /// Approve or reject a launch request. Launching a known vendor CLI is a
+    /// medium-risk action, so approving needs the medium approval right. Any
+    /// other program (or one no longer saved) needs the critical right: the
+    /// owner or an admin. Approving one that works on the owner's own
+    /// sign-in is for the owner only. Anyone with the right may say no.
+    /// Approving is refused while the emergency stop is engaged; the request
+    /// stays waiting for the owner after the release.
     pub async fn ext_agent_decide(
         &self,
         actor: &Actor,
         id: &str,
         approve: bool,
     ) -> CoreResult<ApprovalRecord> {
+        if approve {
+            self.ensure_running()?;
+        }
         require_human(actor, "decide an external agent launch")?;
         let request = self.ext_agents.store.get_approval(id).await?;
-        let action = if approve {
+        let saved = self.ext_agents.store.get_spec(&request.spec_id).await?;
+        if approve && let Some(s) = &saved {
+            require_owner_for(actor, &s.spec)?;
+        }
+        let known = match &saved {
+            Some(s) => aai_extagent::argcheck::is_known_vendor(&s.spec.executable),
+            None => false,
+        };
+        let action = if approve && known {
             Action::ApproveMedium
+        } else if approve {
+            Action::ApproveCritical
         } else {
             Action::ApprovalReject
         };

@@ -25,11 +25,15 @@
 //! - Logs are untrusted: they reach the task only inside
 //!   `aai_tools::fence_untrusted`.
 //!
+//! The same tick also turns review comments by listed GitHub logins into fix
+//! tasks; see [`comments`].
+//!
 //! Entry point: [`CiWatcher::tick`]; read side: [`CiWatcher::status`].
 //! See `WIRING.md` for the application side.
 
 pub mod api;
 pub mod classify;
+pub mod comments;
 pub mod error;
 mod failure;
 pub mod logs;
@@ -39,9 +43,13 @@ pub mod seams;
 mod status;
 pub mod store;
 pub mod text;
+pub mod users;
 mod watcher;
 
 pub use api::{Fetched, GitHubApi, LogTail, RestGitHub};
+pub use comments::{
+    CommentAlert, CommentOutcome, CommentSettings, CommentTaskRequest, PrCommentStatus,
+};
 pub use error::{CiError, CiResult};
 pub use model::{CiState, FlakyRecord, PrCiStatus, WatchConfig, WatchSettings};
 pub use seams::{
@@ -50,4 +58,5 @@ pub use seams::{
 };
 pub use store::{CiStore, Claim};
 pub use text::{FENCE_SOURCE, FixTaskRequest, OwnerAlert};
+pub use users::{GitHubUser, find_user};
 pub use watcher::{CiWatcher, PrOutcome, TickReport};

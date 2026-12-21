@@ -23,6 +23,9 @@ pub enum CiState {
     Infrastructure,
     /// A maintainer must approve the workflow run.
     ActionRequired,
+    /// Nothing that could be read failed or is running, but GitHub does not
+    /// let this token read all results. Never to be taken for `Passed`.
+    PartlyRead,
 }
 
 impl CiState {
@@ -36,6 +39,7 @@ impl CiState {
             Self::Cancelled => "cancelled",
             Self::Infrastructure => "infrastructure",
             Self::ActionRequired => "action_required",
+            Self::PartlyRead => "partly_read",
         }
     }
 
@@ -49,6 +53,7 @@ impl CiState {
             "cancelled" => Self::Cancelled,
             "infrastructure" => Self::Infrastructure,
             "action_required" => Self::ActionRequired,
+            "partly_read" => Self::PartlyRead,
             _ => return None,
         })
     }
@@ -66,8 +71,8 @@ pub struct RunInfo {
     pub attempt: u32,
 }
 
-/// A check run from an app other than GitHub Actions (Actions jobs are
-/// covered through their workflow runs).
+/// A result from outside GitHub Actions: another app's check run, or a commit
+/// status (Actions jobs are covered through their workflow runs).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CheckInfo {
     pub name: String,
@@ -207,6 +212,20 @@ pub struct WatchConfig {
     /// Bytes of excerpts in one task, all jobs together.
     pub total_excerpt_cap: usize,
     pub max_error_lines: usize,
+    /// Review comments: quiet time after the newest one before they are filed,
+    /// so the single comments of one review become one task.
+    pub comment_settle: Duration,
+    /// Review comments: file them after this long even if more keep coming.
+    pub comment_max_wait: Duration,
+}
+
+impl WatchConfig {
+    /// Wait after `errors` failed polls in a row: doubles up to `max_backoff`.
+    pub(crate) fn backoff(&self, errors: u32) -> Duration {
+        self.pending_interval
+            .saturating_mul(2u32.saturating_pow(errors.min(16)))
+            .min(self.max_backoff)
+    }
 }
 
 impl Default for WatchConfig {
@@ -223,6 +242,8 @@ impl Default for WatchConfig {
             excerpt_per_step: 8 * 1024,
             total_excerpt_cap: 24 * 1024,
             max_error_lines: 30,
+            comment_settle: Duration::from_secs(120),
+            comment_max_wait: Duration::from_secs(900),
         }
     }
 }

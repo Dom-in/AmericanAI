@@ -19,4 +19,5 @@ mod reviews;
 
 pub use boss_tool::{OPTIONS_TOOL, PERMISSION, SET_UP_TOOL, register_boss_tools};
 pub use company::{CompanyBasics, CreateCompanyRequest, CreatedCompany};
+pub(crate) use draft::staffing_err;
 pub use draft::{BossChoice, draft_employee_id};

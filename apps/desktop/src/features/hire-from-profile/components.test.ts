@@ -76,6 +76,36 @@ describe("HireFlow", () => {
     expect(html).toContain("The department&#x27;s head");
   });
 
+  it("offers an unrated model with one plain sentence when only the rating is missing", () => {
+    const tiny = { ...MODELS[2]!, eligible: false, unrated_choice: true, reason: "backend wording" };
+    const html = flow({ initial: { profileId: QA.id, departmentId: null, step: "details" }, initialModels: [tiny] });
+    expect(html.match(/<input[^>]*value="ollama\/tiny@acc-local"[^>]*>/)?.[0]).not.toContain("disabled");
+    expect(html).toContain("Not rated yet, so we can&#x27;t say how good it is for this job.");
+    expect(html).not.toContain("Not available:");
+    expect(html).not.toContain("backend wording");
+  });
+
+  it("says what a tool check does and costs before the click, and asks nothing by itself", () => {
+    let asked = 0;
+    const api = { ...pendingApi, checkTools: () => (asked++, new Promise<never>(() => {})) };
+    const open = { ...MODELS[2]!, eligible: false, can_check_tools: true, check_cost: { kind: "usd" as const, at_most: 0.0021 } };
+    const details = { profileId: QA.id, departmentId: null, step: "details" as const };
+    const html = flow({ api, initial: details, initialModels: [open] });
+    expect(buttonTag(html, "Check it now")).toContain("aria-describedby");
+    expect(html).toContain("This asks the AI once and costs at most $0.0021.");
+    const plan = flow({ api, initial: details, initialModels: [{ ...open, check_cost: { kind: "plan" as const } }] });
+    expect(plan).toContain("This uses one request of your plan. No money is charged.");
+    expect(html).not.toContain("Connect another AI");
+    const failed = flow({ api, initial: details, initialModels: [{ ...open, tools_tested: { passed: false, at: "2026-12-20T12:00:00Z" } }] });
+    expect(failed).toContain("This AI can&#x27;t do this work");
+    expect(failed).toContain("Connect another AI under AI accounts");
+    buttonTag(failed, "Check again");
+    const passed = flow({ api, initial: details, initialModels: [{ ...open, can_check_tools: false, unrated_choice: true, tools_tested: { passed: true, at: "2026-12-20T12:00:00Z" } }] });
+    expect(passed).toContain("Tool use: tested on ");
+    expect(passed).not.toContain("Check it now");
+    expect(asked).toBe(0);
+  });
+
   it("asks for the purpose on confirmation of an analysis job", () => {
     const html = flow({ initial: { profileId: REVERSE_ENGINEER.id, departmentId: null, step: "confirm", preferredModels: ["big"] }, initialModels: MODELS });
     expect(html).toContain("State the purpose of this work");

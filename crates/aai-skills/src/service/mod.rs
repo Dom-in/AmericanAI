@@ -13,11 +13,16 @@ mod curator;
 mod disclosure;
 mod install;
 mod market;
+mod official;
 mod proposal_approval;
 mod proposals;
 mod sources;
+mod trials;
 
-pub use builtin::{BUILTIN_DEFAULT_ON, BUILTIN_FEATURED, BUILTIN_PACKAGE_ID, BUILTIN_VERSION};
+pub use builtin::{
+    BUILTIN_DEFAULT_ON, BUILTIN_FEATURED, BUILTIN_PACKAGE_ID, BUILTIN_VERSION, MOVED_BUILTINS,
+};
+pub use install::{KEPT_VERSIONS, RestoreRequest};
 pub use market::{
     EssentialsPack, MarketItem, MarketOrigin, MarketState, MarketUpdate, Marketplace,
     OFFICIAL_PUBLISHER, TrustState,
@@ -53,6 +58,7 @@ pub struct SkillService {
     data_dir: Arc<PathBuf>,
     limits: Arc<Limits>,
     verifier: Arc<dyn SignatureVerifier>,
+    official: Arc<crate::official::OfficialIndex>,
 }
 
 impl SkillService {
@@ -81,6 +87,7 @@ impl SkillService {
             data_dir: Arc::new(data_dir),
             limits: Arc::new(Limits::default()),
             verifier: Arc::new(Ed25519Verifier),
+            official: Arc::new(crate::official::OfficialIndex::embedded().clone()),
         })
     }
 

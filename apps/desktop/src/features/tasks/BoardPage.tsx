@@ -1,21 +1,32 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ClipboardCheck, Plus, X } from "lucide-react";
-import { useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { AlertTriangle, ClipboardCheck, Plus, Search, X } from "lucide-react";
+import { useCallback, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { Link } from "react-router";
 import { ConfirmDialog } from "@/components/Dialog";
+import { failText } from "@/components/LoadProblem";
 import { Avatar, CompanyGate, CompanyPicker, PriorityMark } from "@/components/work";
-import { ApplySelect, Button, EmptyState, ErrorState, IconButton, Skeleton, cx } from "@/components/ui";
-import { api, type BoardLane, type ColumnKey, type MoveOutcome, type OverlapNotice, type Task } from "@/lib/api";
+import { ApplySelect, Button, EmptyState, ErrorState, IconButton, Skeleton, Switch, cx } from "@/components/ui";
+import { api, type BoardLane, type ColumnKey, type MoveOutcome, type OverlapNotice, type ReviewWait, type Task } from "@/lib/api";
 import { queryKeys } from "@/lib/events";
-import { useAgentRuns, useBoard, useOrgView, useWorkOverlaps } from "@/lib/queries";
+import { useCurrentCompany } from "@/lib/company";
+import { useAgentRuns, useBoard, useOrgView, useWorkOverlaps, useWorkReviewWaits } from "@/lib/queries";
 import { toast } from "@/lib/toast";
 import { TASK_STATUS, columnKeyId } from "@/lib/work";
 import { TaskDialog } from "./TaskDialog";
+import { TaskViewSwitch, useCreateKey } from "./TaskViews";
+import { GoalReason } from "@/features/goals/GoalReason";
 import { SpendChip } from "./TaskCost";
+import { DueMark } from "./DueMark";
+import { isChatAnswer, matchesAssignee, matchesText } from "./due";
 import { t as tt } from "@/lib/i18n";
+import { taskTitle } from "@/lib/backendText";
 
 export function BoardPage() {
   const [creating, setCreating] = useState(false);
+  useCreateKey(useCallback(() => setCreating(true), []));
+  // As on the list: an empty board offers its one button in the middle, not a second one up here.
+  const board = useBoard(useCurrentCompany().company?.id ?? null);
+  const started = (board.data?.lanes ?? []).some((l) => l.tasks.length > 0);
   return (
     <div className="board-page">
       <header className="page-head board-head">
@@ -25,12 +36,14 @@ export function BoardPage() {
         </div>
         <div className="page-actions">
           <CompanyPicker />
-          <Link to="/tasks" className="btn btn-secondary">
-            <span>{tt("tasks.listView")}</span>
-          </Link>
-          <Button variant="primary" icon={Plus} onClick={() => setCreating(true)}>
-            {tt("tasks.newTask")}
-          </Button>
+          {started && (
+            <>
+              <TaskViewSwitch current="board" />
+              <Button variant="primary" icon={Plus} onClick={() => setCreating(true)} aria-keyshortcuts="C" title={tt("tasks.newTaskKey")}>
+                {tt("tasks.newTask")}
+              </Button>
+            </>
+          )}
         </div>
       </header>
       <CompanyGate>{(companyId) => <Board companyId={companyId} creating={creating} onCreatingChange={setCreating} />}</CompanyGate>
@@ -50,6 +63,11 @@ interface DragState {
   y: number;
   width: number;
   over: string | null;
+}
+
+/** Built-in columns follow the app language; the backend's name is used for the rest. */
+function laneName({ column }: BoardLane): string {
+  return column.builtin && column.key.kind === "core" ? TASK_STATUS[column.key.value].label : column.name;
 }
 
 function refusalOf(task: Task, outcome: Extract<MoveOutcome, { outcome: "refused" }>): Refusal {
@@ -78,15 +96,58 @@ function OverlapMark({ notices }: { notices: OverlapNotice[] }) {
   );
 }
 
+function ReviewBacklogMark({ wait }: { wait: ReviewWait }) {
+  const label = tt(wait.cause === "owner_start" ? "tasks.heldForYou" : wait.cause === "start_refused" ? "tasks.heldNotStarted" : "tasks.reviewBacklogHeld");
+  const reason =
+    wait.cause === "owner_start"
+      ? tt("tasks.heldForYouReason")
+      : wait.cause === "start_refused"
+        ? wait.reason
+        : tt("tasks.reviewBacklogReason", { count: wait.waiting_for_review, limit: wait.limit });
+  return (
+    <span className="agent-status agent-status-warn" title={reason}>
+      <span aria-hidden>{label}</span>
+      <span className="sr-only">
+        {label}: {reason}
+      </span>
+    </span>
+  );
+}
+
+/** Tasks held at the emergency stop start only from here, never by themselves. */
+function HeldAfterStop({ companyId, count }: { companyId: string; count: number }) {
+  const client = useQueryClient();
+  const start = useMutation({
+    mutationFn: () => api.workStartHeld(companyId),
+    onSuccess: (r) => toast("success", tt("tasks.startHeldDone", { started: r.started, waiting: r.still_held })),
+    onError: (e) => toast("error", tt("tasks.startHeldFailed"), failText(e)),
+    onSettled: () => void client.invalidateQueries({ queryKey: queryKeys.tasks }),
+  });
+  if (count === 0) return null;
+  return (
+    <div className="toolbar" role="status">
+      <span>{tt("tasks.heldAfterStop", { count })}</span>
+      <Button size="sm" busy={start.isPending} onClick={() => start.mutate()}>
+        {tt("tasks.startHeld", { count })}
+      </Button>
+    </div>
+  );
+}
+
 function Board({ companyId, creating, onCreatingChange }: { companyId: string; creating: boolean; onCreatingChange: (open: boolean) => void }) {
   const client = useQueryClient();
   const board = useBoard(companyId);
   const org = useOrgView(companyId, true);
   const runs = useAgentRuns(companyId);
   const overlaps = useWorkOverlaps(companyId);
+  const reviewWaits = useWorkReviewWaits(companyId);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [interrupt, setInterrupt] = useState<{ task: Task; column: ColumnKey; columnName: string } | null>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
+  const [text, setText] = useState("");
+  const [assignee, setAssignee] = useState("");
+  const [chats, setChats] = useState(false);
+  const filtered = text.trim() !== "" || assignee !== "";
   const pointer = useRef<{ id: string; startX: number; startY: number; offsetX: number; offsetY: number; dragging: boolean } | null>(null);
   const suppressClick = useRef(false);
 
@@ -97,7 +158,13 @@ function Board({ companyId, creating, onCreatingChange }: { companyId: string; c
     for (const n of overlaps.data ?? []) byTask.set(n.task_id, [...(byTask.get(n.task_id) ?? []), n]);
     return byTask;
   }, [overlaps.data]);
-  const lanes = board.data?.lanes ?? [];
+  const reviewWaitByTask = useMemo(() => new Map((reviewWaits.data ?? []).map((w) => [w.task_id, w])), [reviewWaits.data]);
+  // Chat answers are shown in the chat; here only when asked for.
+  const chatAnswers = useMemo(() => (board.data?.lanes ?? []).reduce((n, l) => n + l.tasks.filter(isChatAnswer).length, 0), [board.data]);
+  const lanes = useMemo(() => (board.data?.lanes ?? []).map((l) => (chats ? l : { ...l, tasks: l.tasks.filter((t) => !isChatAnswer(t)) })), [board.data, chats]);
+  const shownTasks = (lane: BoardLane) => (filtered ? lane.tasks.filter((t) => matchesText(t, text) && matchesAssignee(t.assignee, assignee)) : lane.tasks);
+  const anyTasks = lanes.some((l) => l.tasks.length > 0);
+  const anyShown = !filtered || lanes.some((l) => shownTasks(l).length > 0);
   const laneById = useMemo(() => new Map(lanes.map((l) => [columnKeyId(l.column.key), l])), [lanes]);
 
   const move = useMutation({
@@ -124,7 +191,7 @@ function Board({ companyId, creating, onCreatingChange }: { companyId: string; c
   const requestMove = (task: Task, lane: BoardLane) => {
     const from = lanes.find((l) => l.tasks.some((t) => t.id === task.id));
     if (from && columnKeyId(from.column.key) === columnKeyId(lane.column.key)) return;
-    move.mutate({ task, column: lane.column.key, columnName: lane.column.name, confirmed: false });
+    move.mutate({ task, column: lane.column.key, columnName: laneName(lane), confirmed: false });
   };
 
   // Pointer events rather than HTML5 drag and drop: they behave the same in every webview.
@@ -186,33 +253,74 @@ function Board({ companyId, creating, onCreatingChange }: { companyId: string; c
         <div className="panel">
           <EmptyState
             icon={ClipboardCheck}
-            title={tt("tasks.boardEmpty")}
+            title={tt("tasks.noTasks")}
             actions={
               <Button variant="primary" icon={Plus} onClick={() => onCreatingChange(true)}>
-                {tt("tasks.createTask")}
+                {tt("tasks.createFirst")}
               </Button>
             }
           >
-            <p>{tt("tasks.boardEmptyBody")}</p>
+            <p>{tt("tasks.noTasksBody")}</p>
           </EmptyState>
         </div>
       )}
-      {board.data && lanes.some((l) => l.tasks.length > 0) && (
+      <HeldAfterStop companyId={companyId} count={(reviewWaits.data ?? []).filter((w) => w.cause === "owner_start").length} />
+      {board.data && (anyTasks || chatAnswers > 0) && (
+        <div className="toolbar board-filters">
+          <label className="search">
+            <Search size={14} aria-hidden />
+            <span className="sr-only">{tt("tasks.search")}</span>
+            <input className="input" placeholder={tt("tasks.search")} value={text} onChange={(e) => setText(e.target.value)} />
+          </label>
+          <select className="select" aria-label={tt("tasks.col.assignee.label")} value={assignee} onChange={(e) => setAssignee(e.target.value)}>
+            <option value="">{tt("tasks.anyone")}</option>
+            <option value="none">{tt("tasks.unassigned")}</option>
+            {(org.data?.employees ?? []).map((r) => (
+              <option key={r.employee.id} value={r.employee.id}>
+                {r.employee.name}
+              </option>
+            ))}
+          </select>
+          {chatAnswers > 0 && <Switch label={tt("tasks.showChatAnswers", { n: chatAnswers })} checked={chats} onChange={setChats} />}
+          {filtered && (
+            <>
+              <Button size="sm" variant="ghost" onClick={() => {
+                  setText("");
+                  setAssignee("");
+                }}>
+                {tt("tasks.clearFilters")}
+              </Button>
+              {!anyShown && (
+                <span className="muted" role="status">
+                  {tt("tasks.noMatch")}
+                </span>
+              )}
+            </>
+          )}
+        </div>
+      )}
+      {board.data && anyTasks && (
         <div className={cx("board", drag && "is-dragging")}>
           {lanes.map((lane) => {
             const laneId = columnKeyId(lane.column.key);
+            const cards = shownTasks(lane);
+            const count = filtered ? tt("tasks.laneShownOf", { shown: cards.length, count: lane.tasks.length }) : tt("tasks.nTasks", { count: lane.tasks.length });
             return (
-              <section key={laneId} className={cx("board-lane", drag?.over === laneId && "is-over")} data-lane={laneId} aria-label={`${lane.column.name}, ${tt("tasks.nTasks", { count: lane.tasks.length })}`}>
+              <section key={laneId} className={cx("board-lane", drag?.over === laneId && "is-over")} data-lane={laneId} aria-label={`${laneName(lane)}, ${count}`}>
                 <header className="board-lane-head">
-                  <h2>{lane.column.name}</h2>
-                  <span className="faint num">{lane.tasks.length}</span>
+                  <h2>{laneName(lane)}</h2>
+                  <span className="faint num" title={count}>
+                    {filtered ? `${cards.length}/${lane.tasks.length}` : lane.tasks.length}
+                  </span>
                 </header>
+                {cards.length === 0 && <p className="board-lane-empty">{filtered && lane.tasks.length > 0 ? tt("tasks.laneHidden") : drag ? tt("tasks.laneDrop") : tt("tasks.laneEmpty")}</p>}
                 <ul className="board-cards">
-                  {lane.tasks.map((task) => {
+                  {cards.map((task) => {
                     const criteria = task.spec.acceptance_criteria.length;
                     const evidenced = new Set((task.result?.evidence ?? []).filter((ev) => ev.passed && ev.criterion_index != null).map((ev) => ev.criterion_index)).size;
                     const working = executing.has(task.id);
                     const overlap = overlapsByTask.get(task.id);
+                    const reviewWait = reviewWaitByTask.get(task.id);
                     return (
                       <li key={task.id}>
                         <article
@@ -229,13 +337,16 @@ function Board({ companyId, creating, onCreatingChange }: { companyId: string; c
                           }}
                         >
                           <Link to={`/tasks/${task.id}`} className="board-card-title" draggable={false}>
-                            {task.title}
+                            {taskTitle(task.title)}
                           </Link>
+                          <GoalReason companyId={companyId} taskId={task.id} />
                           <div className="board-card-meta">
                             <PriorityMark priority={task.priority} />
+                            <DueMark deadline={task.deadline} status={task.status} compact />
                             {working && <span className="agent-status agent-status-accent">{tt("tasks.beingWorkedOn")}</span>}
                             {working && <SpendChip taskId={task.id} />}
                             {overlap && <OverlapMark notices={overlap} />}
+                            {reviewWait && <ReviewBacklogMark wait={reviewWait} />}
                             {criteria > 0 && (
                               <span className={cx("evidence-mark", evidenced === criteria && "is-complete")} title={tt("tasks.evidenceOf", { done: evidenced, total: criteria })}>
                                 <ClipboardCheck size={12} aria-hidden />
@@ -251,7 +362,7 @@ function Board({ companyId, creating, onCreatingChange }: { companyId: string; c
                           <div className="board-card-foot">
                             {task.assignee ? (
                               <span className="board-card-person">
-                                <Avatar name={names.get(task.assignee) ?? "?"} size="sm" />
+                                <Avatar id={task.assignee} name={names.get(task.assignee) ?? "?"} size="sm" />
                                 <span className="truncate">{names.get(task.assignee) ?? tt("tasks.unknown")}</span>
                               </span>
                             ) : (
@@ -273,7 +384,7 @@ function Board({ companyId, creating, onCreatingChange }: { companyId: string; c
                                 .filter((l) => columnKeyId(l.column.key) !== laneId)
                                 .map((l) => (
                                   <option key={columnKeyId(l.column.key)} value={columnKeyId(l.column.key)}>
-                                    {l.column.name}
+                                    {laneName(l)}
                                   </option>
                                 ))}
                             </ApplySelect>
@@ -290,7 +401,7 @@ function Board({ companyId, creating, onCreatingChange }: { companyId: string; c
       )}
       {drag && (
         <div className="board-card board-ghost" style={{ left: drag.x, top: drag.y, width: drag.width }} aria-hidden>
-          <span className="board-card-title">{drag.task.title}</span>
+          <span className="board-card-title">{taskTitle(drag.task.title)}</span>
         </div>
       )}
       <ConfirmDialog

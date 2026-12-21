@@ -1,28 +1,37 @@
-//! Spending caps and budget incidents (aai-budget). Reading is open; every
-//! change is authorised by the gate from the signed-in session's actor and
+//! Spending caps and budget incidents (aai-budget). A read covers the
+//! companies the signed-in person may view; every change is authorised by the gate from the signed-in session's actor and
 //! the audit data it returns is written to the audit trail.
 
 use crate::error::ApiResult;
 use crate::state::AppState;
+use aai_app::Readable;
 use aai_budget::{
-    Cap, CapChange, CapReading, Incident, IncidentId, Limit, Metric, Period, Resolution, Scope,
+    Cap, CapChange, CapId, CapReading, Incident, IncidentId, Limit, Metric, Period, Resolution,
+    Scope, SpendWarning,
 };
 use aai_core::id::{CompanyId, EmployeeId};
 use aai_core::{Event, EventKind};
 use serde_json::json;
 use tauri::State;
 
+/// The company asked for, when the signed-in person may view it (else
+/// refused and audited), or every company they may view.
 async fn companies(state: &AppState, company_id: Option<CompanyId>) -> ApiResult<Vec<CompanyId>> {
     Ok(match company_id {
-        Some(c) => vec![c],
-        None => state
-            .core
-            .org
-            .list_companies()
-            .await?
-            .into_iter()
-            .map(|c| c.id)
-            .collect(),
+        Some(c) => {
+            state.reading(Readable::Company(c)).await?;
+            vec![c]
+        }
+        None => {
+            let actor = state.owner.current().await?.actor();
+            state
+                .core
+                .companies_for(&actor)
+                .await?
+                .into_iter()
+                .map(|c| c.id)
+                .collect()
+        }
     })
 }
 
@@ -46,7 +55,52 @@ pub async fn budget_status(
     company_id: CompanyId,
     employee_id: Option<EmployeeId>,
 ) -> ApiResult<Vec<CapReading>> {
-    Ok(state.core.budget.status(company_id, employee_id).await?)
+    let core = match employee_id {
+        // The employee's company decides; `status` keeps to the employee's caps.
+        Some(e) if state.core.org.get_employee(e).await?.company_id == company_id => {
+            state.reading(Readable::Employee(e)).await?
+        }
+        Some(_) => {
+            return Err(aai_core::CoreError::Invalid(
+                "the employee does not work for this company".into(),
+            )
+            .into());
+        }
+        None => state.reading(Readable::Company(company_id)).await?,
+    };
+    Ok(core.budget.status(company_id, employee_id).await?)
+}
+
+/// Money caps whose known spend this period reached 70% or 85%, not closed
+/// yet, for one company or every company the person may view.
+#[tauri::command]
+pub async fn budget_spend_warnings(
+    state: State<'_, AppState>,
+    company_id: Option<CompanyId>,
+) -> ApiResult<Vec<SpendWarning>> {
+    let mut out = Vec::new();
+    for c in companies(&state, company_id).await? {
+        out.extend(state.core.budget.spend_warnings(c).await?);
+    }
+    Ok(out)
+}
+
+/// Close a spend warning's notice for this period. Changes no limit; the
+/// gate authorises the signed-in person (a manager or above of the company).
+#[tauri::command]
+pub async fn budget_dismiss_spend_warning(
+    state: State<'_, AppState>,
+    cap_id: CapId,
+    period_start: chrono::DateTime<chrono::Utc>,
+    threshold: u32,
+) -> ApiResult<()> {
+    let actor = state.owner.current().await?.actor();
+    state
+        .core
+        .budget
+        .dismiss_spend_warning(cap_id, period_start, threshold, &actor)
+        .await?;
+    Ok(())
 }
 
 #[tauri::command]

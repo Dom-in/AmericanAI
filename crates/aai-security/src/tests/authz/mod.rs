@@ -27,6 +27,7 @@ company.view                 Y Y S S S
 company.create               Y Y N N N
 company.update               Y Y S N N
 company.delete               Y O N N N
+company.handbook_edit        Y O N N N
 employee.view                Y Y S S S
 employee.hire                Y Y S M N
 employee.update              Y Y S N N
@@ -37,8 +38,13 @@ task.create                  Y Y S S N
 task.update                  Y Y S S N
 task.cancel                  Y Y S S N
 task.delete                  Y Y S N N
+run.view                     Y Y S S S
 run.rewind                   Y Y S N N
 files.restore                Y Y S N N
+run.note                     Y Y S N N
+employee.message             Y Y S N N
+run.compact                  Y Y S N N
+work.pause                   Y Y S S N
 approval.view                Y Y S S S
 approval.reject              Y Y S S N
 approval.approve_low         Y Y S S N
@@ -63,6 +69,7 @@ user.view                    Y Y Y Y Y
 user.manage                  Y Y N N N
 app_lock.change              Y N N N N
 settings.change              Y Y N N N
+owner_data.view              Y Y N N N
 agent.propose_task           N N N N N
 agent.propose_recruitment    N N N N N
 ";
@@ -107,14 +114,18 @@ fn resource_for(action: Action, company: CompanyId) -> Resource {
     use Action::*;
     match action {
         AccountView | AccountManage => Resource::Account(None),
-        CompanyView | CompanyUpdate | CompanyDelete => Resource::Company(company),
+        CompanyView | CompanyUpdate | CompanyDelete | CompanyHandbookEdit => {
+            Resource::Company(company)
+        }
         CompanyCreate | EmergencyStop | EmergencyResume | AppLockChange | SettingsChange
-        | UserView => Resource::App,
+        | OwnerDataView | UserView => Resource::App,
         EmployeeView
         | EmployeeHire
         | EmployeeUpdate
         | EmployeeRetire
         | EmployeeGrantPermissions
+        | EmployeeMessage
+        | WorkPause
         | AgentProposeRecruitment => Resource::Employee {
             company,
             employee: None,
@@ -125,7 +136,7 @@ fn resource_for(action: Action, company: CompanyId) -> Resource {
                 task: None,
             }
         }
-        RunRewind | FilesRestore => Resource::Run {
+        RunView | RunRewind | FilesRestore | RunNote | RunCompact => Resource::Run {
             company: Some(company),
             run: None,
         },

@@ -22,6 +22,7 @@ use crate::manifest::Permissions;
 use crate::signature::SignatureState;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+use std::sync::LazyLock;
 
 /// What a source's listing says about a package, for the skill card and the
 /// detail page. All of it is the publisher's (or the index's) claim until the
@@ -46,6 +47,10 @@ pub struct ListingDetails {
     /// Names of the skills in the package, when known.
     #[serde(default)]
     pub skills: Vec<String>,
+    /// Agent profiles the package ships: their files (`contents.role_templates`)
+    /// when the listing was read from the package, else the names the index gives.
+    #[serde(default)]
+    pub agents: Vec<String>,
     /// When the publisher says it last changed. Free text.
     #[serde(default)]
     pub updated: Option<String>,
@@ -67,6 +72,11 @@ pub const CATEGORIES: &[&str] = &[
     "data-analytics",
     "automation",
     "coding",
+    "marketing-sales",
+    "support",
+    "business-admin",
+    "education",
+    "community",
 ];
 /// Category of anything that names none, or one this build does not know.
 pub const OTHER_CATEGORY: &str = "other";
@@ -75,6 +85,65 @@ const MAX_LIST_ITEMS: usize = 20;
 const MAX_ITEM_CHARS: usize = 100;
 const MAX_SUMMARY_CHARS: usize = 200;
 const MAX_NEVER_CHARS: usize = 300;
+
+/// The languages besides English that AmericanAI's own skills have a summary in.
+pub const SUMMARY_LOCALES: [&str; 7] = ["pl", "sv", "de", "es", "fr", "uk", "pt-BR"];
+
+/// Skill name -> locale -> the card's one-line summary in that language, for
+/// the built-in and official skills. Kept beside the skills, not in them, so a
+/// translation never changes a package's content hash. Each entry also keeps,
+/// under [`SUMMARY_SOURCE_KEY`], the English line it was translated from: when
+/// the skill's own line changes, the translations are no longer shown.
+const FIRST_PARTY_SUMMARIES: &str = include_str!("../data/skill-summaries.json");
+
+/// The key of the English source line in each entry of the summaries file.
+pub const SUMMARY_SOURCE_KEY: &str = "en";
+
+fn first_party_table() -> &'static BTreeMap<String, BTreeMap<String, String>> {
+    static TABLE: LazyLock<BTreeMap<String, BTreeMap<String, String>>> = LazyLock::new(|| {
+        serde_json::from_str(FIRST_PARTY_SUMMARIES).unwrap_or_else(|e| {
+            tracing::error!(error = %e, "the translated skill summaries cannot be read");
+            BTreeMap::new()
+        })
+    });
+    &TABLE
+}
+
+/// The English line the translations of `skill` were made from, if any.
+pub fn first_party_summary_source(skill: &str) -> Option<&'static str> {
+    first_party_table()
+        .get(skill)
+        .and_then(|e| e.get(SUMMARY_SOURCE_KEY))
+        .map(String::as_str)
+}
+
+/// The translated summaries of one of AmericanAI's own skills, given the
+/// skill's current English summary. Empty when it has none, or when they were
+/// made from a different English line (the skill changed since): the screen
+/// then shows English rather than an old translation. Only for built-in and
+/// official skills: a source's text is never replaced by ours.
+pub fn first_party_summaries(skill: &str, english: &str) -> BTreeMap<String, String> {
+    let Some(entry) = first_party_table().get(skill) else {
+        return BTreeMap::new();
+    };
+    if entry.get(SUMMARY_SOURCE_KEY).map(String::as_str) != Some(english) {
+        tracing::warn!(
+            skill,
+            "translated summaries are out of date; showing English"
+        );
+        return BTreeMap::new();
+    }
+    entry
+        .iter()
+        .filter(|(locale, _)| locale.as_str() != SUMMARY_SOURCE_KEY)
+        .map(|(l, t)| (l.clone(), t.clone()))
+        .collect()
+}
+
+/// Every skill that has translated summaries, for tests.
+pub fn first_party_summary_skills() -> impl Iterator<Item = &'static str> {
+    first_party_table().keys().map(String::as_str)
+}
 
 /// The marketplace category for a free-text value. Lenient about spelling
 /// ("Data & Analytics", "docs", "dev"); unknown values map to `other`.
@@ -96,6 +165,13 @@ pub fn category_of(raw: Option<&str>) -> &'static str {
         "dataanalytics" | "data" | "analytics" | "dataandanalytics" => "data-analytics",
         "automation" | "automations" | "workflow" | "workflows" => "automation",
         "coding" | "code" | "development" | "dev" | "engineering" | "software" => "coding",
+        "marketingsales" | "marketing" | "sales" | "marketingandsales" => "marketing-sales",
+        "support" | "customersupport" => "support",
+        "businessadmin" | "business" | "finance" | "hr" | "legal" | "operations" => {
+            "business-admin"
+        }
+        "education" | "learning" | "teaching" => "education",
+        "community" | "games" | "gaming" => "community",
         _ => OTHER_CATEGORY,
     }
 }

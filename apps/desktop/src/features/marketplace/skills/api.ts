@@ -3,7 +3,7 @@
  * extensions/skill_market.rs). Everything a source lists — names,
  * descriptions, publishers, categories, declared permissions — is the
  * publisher's claim and is shown as such. "Official" is decided by the app
- * (built into AmericanAI), never by a listing.
+ * (built in, or on its own list of downloads), never by a source.
  */
 import { call, type IsoDateTime, type Uuid } from "@/lib/api";
 import type { SkillPackageDiff, SkillPermissions, SkillReview } from "@/lib/api-extensions";
@@ -30,7 +30,8 @@ export type TrustState =
   | { state: "invalid"; reason: string }
   | { state: "not_checked"; publisher_key: string | null };
 
-export type MarketOrigin = { kind: "built_in" } | { kind: "source"; source_id: SourceId; name: string; location: string };
+/** `official`: downloaded on request and checked against the list inside this app. */
+export type MarketOrigin = { kind: "built_in" } | { kind: "official"; url: string } | { kind: "source"; source_id: SourceId; name: string; location: string };
 
 export type MarketState = { state: "available" } | { state: "in_review"; version: string } | { state: "added" };
 
@@ -46,6 +47,8 @@ export interface MarketItem {
   skill: string | null;
   name: string;
   summary: string;
+  /** `summary` in the app's other languages; only AmericanAI's own skills have them. Absent when none. */
+  summaries?: Partial<Record<"pl" | "sv" | "de" | "es" | "fr" | "uk" | "pt-BR", string>>;
   description: string;
   category: string;
   publisher: string;
@@ -57,6 +60,8 @@ export interface MarketItem {
   permissions: SkillPermissions | null;
   network_hosts: string[];
   skills: string[];
+  /** Agent profile files in the package (contents.role_templates); shown on the Agents tab. */
+  agents: string[];
   version: string;
   updated: string | null;
   origin: MarketOrigin;
@@ -97,6 +102,18 @@ export interface RefreshReport {
 
 export type MarketAdd = { outcome: "enabled"; skill: string } | { outcome: "in_review"; review: SkillReview };
 
+/** Who is given a skill: everybody in a company, or one employee. */
+export type SkillTarget = { kind: "company"; id: Uuid } | { kind: "employee"; id: Uuid };
+
+/** Who has a skill in one company (aai-app extensions/skill_official.rs). */
+export interface SkillPlacement {
+  company_id: Uuid;
+  company_name: string;
+  whole_company: boolean;
+  employees: { id: Uuid; name: string }[];
+  total_employees: number;
+}
+
 export const skillMarketApi = {
   marketplace: () => call<Marketplace>("skill_marketplace"),
   suggestedSources: () => call<SuggestedSource[]>("skill_suggested_sources"),
@@ -107,10 +124,16 @@ export const skillMarketApi = {
   add: (key: string) => call<MarketAdd>("skill_market_add", { key }),
   removeBuiltin: (skill: string) => call<null>("skill_market_remove_builtin", { skill }),
   addEssentials: () => call<string[]>("skill_essentials_add"),
+  placements: (packageId: string, name: string) => call<SkillPlacement[]>("skill_placements", { packageId, name }),
+  addTo: (packageId: string, name: string, target: SkillTarget) => call<SkillPlacement[]>("skill_add_to", { packageId, name, target }),
+  removeFrom: (packageId: string, name: string, target: SkillTarget) => call<SkillPlacement[]>("skill_remove_from", { packageId, name, target }),
+  /** Takes it away from everybody and deletes the download. */
+  removeOfficial: (skill: string) => call<null>("skill_official_remove", { skill }),
 };
 
 /** Query keys under `extensions`, so every skills change refreshes them. */
 export const marketKeys = {
   marketplace: ["extensions", "skills", "marketplace"] as const,
   suggested: ["extensions", "skills", "suggested-sources"] as const,
+  placements: (packageId: string) => ["extensions", "skills", "placements", packageId] as const,
 };

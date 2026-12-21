@@ -1,6 +1,6 @@
 /** Time ranges for usage queries. Starts are local-day aligned so query keys stay stable within a day. */
 import type { Bucket } from "./api";
-import { localizeFields } from "@/lib/i18n";
+import { formatDate, localizeFields } from "@/lib/i18n";
 
 export type RangeId = "today" | "7d" | "30d" | "90d";
 
@@ -56,5 +56,5 @@ export function bucketAxisLabel(bucket: string): string {
   if (bucket.includes("T")) return bucket.slice(11);
   const [y, m, d] = bucket.split("-").map(Number);
   if (!y || !m || !d) return bucket;
-  return new Date(y, m - 1, d).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return formatDate(new Date(y, m - 1, d), { month: "short", day: "numeric" });
 }

@@ -458,6 +458,58 @@ async fn checks_combine_statuses_and_check_runs() {
     assert_eq!(fake.count("GET", "/commits/abc123/check-runs"), 1);
 }
 
+/// What a fine-grained token gets: check runs refused, Actions readable.
+#[tokio::test]
+async fn refused_check_runs_are_replaced_by_actions_jobs_and_named_as_unread() {
+    let (fake, p) = setup().await;
+    let run = |id: u64, sha: &str, status: &str, conclusion: Option<&str>| json!({"id": id, "name": format!("flow {id}"), "head_sha": sha, "status": status, "conclusion": conclusion});
+    {
+        let mut s = fake.lock();
+        s.statuses = vec![json!({"context": "ci/other", "state": "success"})];
+        s.check_runs =
+            vec![json!({"name": "scan", "status": "completed", "conclusion": "failure"})];
+        s.runs = Some(vec![
+            run(1, "abc123", "completed", Some("success")),
+            run(2, "other", "completed", Some("failure")),
+        ]);
+        s.jobs = vec![
+            json!({"name": "build", "status": "completed", "conclusion": "success"}),
+            json!({"name": "docs", "status": "completed", "conclusion": "skipped"}),
+        ];
+        s.lacks = vec!["GET /repos/acme/widgets/commits/abc123/check-runs".into()];
+    }
+    let read = async || p.pull_request_checks(&repo(), "abc123").await.unwrap();
+    let checks = read().await;
+    assert_eq!(checks.unread, vec![UnreadChecks::OtherApps]);
+    let names: Vec<&str> = checks.checks.iter().map(|c| c.name.as_str()).collect();
+    assert_eq!(names, vec!["ci/other", "build", "docs"]);
+    assert_eq!(checks.state_of("build"), Some(CheckState::Success));
+    assert_eq!(checks.state_of("docs"), Some(CheckState::Neutral));
+
+    // A run that failed or waits without a job that says so.
+    fake.lock().jobs.clear();
+    for (status, conclusion, want) in [
+        ("completed", Some("startup_failure"), CheckState::Failure),
+        ("queued", None, CheckState::Pending),
+        ("completed", Some("success"), CheckState::Neutral),
+    ] {
+        fake.lock().runs = Some(vec![run(1, "abc123", status, conclusion)]);
+        assert_eq!(read().await.state_of("flow 1"), Some(want));
+    }
+
+    // Neither statuses nor Actions.
+    fake.lock().lacks.extend([
+        "GET /repos/acme/widgets/commits/abc123/status".to_string(),
+        "GET /repos/acme/widgets/actions/runs".to_string(),
+    ]);
+    let checks = read().await;
+    assert_eq!(
+        checks.unread,
+        vec![UnreadChecks::Statuses, UnreadChecks::CheckRuns]
+    );
+    assert!(checks.checks.is_empty());
+}
+
 #[tokio::test]
 async fn reviews_and_merge() {
     let (fake, p) = setup().await;

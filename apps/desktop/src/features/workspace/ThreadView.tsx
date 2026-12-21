@@ -12,11 +12,16 @@ import { findModel, isSelectable } from "@/lib/models";
 import { useConversationThread, useEmergencyStop, useModels } from "@/lib/queries";
 import { toast } from "@/lib/toast";
 import { clearTurnStartFailure, startTurn, stopTurn, useActiveTurn, useTurnStartFailure } from "@/lib/turns";
-import { Markdown } from "./Markdown";
+import { RichReply } from "@/features/chat/rich/RichReply";
 import { MessageView } from "./MessageView";
 import { ModelPicker } from "./ModelPicker";
 import { rich } from "@/components/RichText";
+import { ChatGptPlanNote } from "@/features/chatgpt-sign-in";
+import { useAttachments, useConversationFiles } from "@/features/attachments/useAttachments";
+import { attachmentsApi } from "@/lib/api-attachments";
+import type { DraftFile } from "@/lib/attachments";
 import { Composer } from "./Composer";
+import { shownBody } from "@/features/chat/people";
 
 // ---- thread -------------------------------------------------------------------
 
@@ -42,6 +47,10 @@ export function ThreadView({ conversationId }: { conversationId: string }) {
   const staleLabel = !selected && conversation?.model_id ? conversation.model_id : null;
   const stopped = stop.data?.engaged ?? false;
   const generating = turn !== undefined;
+  const attachments = useAttachments(
+    selected ? { key: [conversationId, selected.account_id, selected.info.model_id], run: (ids) => attachmentsApi.check(ids, selected.account_id, selected.info.model_id, conversationId) } : null,
+  );
+  const sentFiles = useConversationFiles(conversationId);
 
   // Keep the newest content in view while the user has not scrolled away from it.
   useLayoutEffect(() => {
@@ -89,18 +98,22 @@ export function ThreadView({ conversationId }: { conversationId: string }) {
     onError: (e) => toast("error", t("workspace.modelChangeFailed"), e.message),
   });
 
-  const begin = (text: string | null) => {
+  const begin = (text: string | null, files: readonly DraftFile[] = []) => {
     if (!selected || generating) return;
     stickRef.current = true;
     setAway(false);
-    void startTurn(client, { conversationId, text, accountId: selected.account_id, accountName: selected.account_name, modelId: selected.info.model_id });
+    void startTurn(client, { conversationId, text, accountId: selected.account_id, accountName: selected.account_name, modelId: selected.info.model_id, files, olderFilesOk: attachments.olderFilesOk });
   };
 
   const send = () => {
     const text = draft.trim();
-    if (!text || !selected || generating || stopped) return;
+    if ((!text && attachments.ids.length === 0) || !attachments.canSend || !selected || generating || stopped) return;
     setDraft("");
-    begin(text);
+    begin(
+      text,
+      attachments.files.filter((f) => f.attachment),
+    );
+    attachments.sent();
   };
 
   if (thread.isPending) return <Skeleton lines={5} />;
@@ -171,7 +184,7 @@ export function ThreadView({ conversationId }: { conversationId: string }) {
             const switched = reply && previousReply && (previousReply.account_id !== reply.account_id || previousReply.model_id !== reply.model_id) ? previousReply : null;
             if (reply) previousReply = reply;
             const isLast = i === messages.length - 1;
-            return <MessageView key={m.id} message={m} switchedFrom={switched} onRegenerate={isLast && canRegenerate ? () => begin(null) : undefined} />;
+            return <MessageView key={m.id} message={m} files={sentFiles.get(m.id)} switchedFrom={switched} onRegenerate={isLast && canRegenerate ? () => begin(null) : undefined} />;
           })}
 
           {turn?.pendingUserText && (
@@ -195,7 +208,7 @@ export function ThreadView({ conversationId }: { conversationId: string }) {
               </header>
               {turn.text && (
                 <div className="msg-body">
-                  <Markdown text={turn.text} streaming />
+                  <RichReply text={shownBody(turn.text, false)} streaming />
                 </div>
               )}
             </article>
@@ -205,11 +218,12 @@ export function ThreadView({ conversationId }: { conversationId: string }) {
             <div className="thread-start-failure">
               <ErrorState error={startFailure.error} title={t(startFailure.error.code === "permission_denied" ? "workspace.notSentStop" : "workspace.notSent")} />
               <div className="thread-start-failure-actions">
-                {startFailure.text && (
+                {(startFailure.text || startFailure.files.length > 0) && (
                   <Button
                     size="sm"
                     onClick={() => {
                       setDraft(startFailure.text ?? "");
+                      attachments.restore(startFailure.files);
                       clearTurnStartFailure(conversationId);
                     }}
                   >
@@ -250,8 +264,10 @@ export function ThreadView({ conversationId }: { conversationId: string }) {
         generating={generating}
         stopping={turn?.stopping ?? false}
         blocked={stopped ? t("workspace.blockedStop") : !selected ? t(noModels ? "workspace.blockedConnect" : "workspace.blockedChoose") : null}
+        attachments={attachments}
         modelLabel={selected ? `${selected.info.display_name} · ${selected.account_name}` : null}
       />
+      <ChatGptPlanNote accountId={selected?.account_id ?? null} />
     </>
   );
 }

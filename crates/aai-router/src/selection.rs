@@ -6,6 +6,7 @@
 //! filters and ranks it. That keeps the decision logic deterministic, cheap to
 //! test exhaustively, and reusable for "why this model?" explanations.
 
+mod chatgpt_plan;
 mod rules;
 mod types;
 
@@ -16,7 +17,8 @@ use crate::context::fit_request;
 use crate::request::{Requirements, RoutingRequest};
 use crate::stats::ModelStats;
 use aai_core::id::AccountId;
-use aai_gateway::{Pricing, ProviderAccount, RegisteredModel, Support};
+use aai_gateway::effort::counted_output;
+use aai_gateway::{Pricing, ProviderAccount, ProviderKind, RegisteredModel, Support};
 use std::cmp::Ordering;
 use std::collections::HashMap;
 
@@ -57,6 +59,7 @@ pub fn select_candidates(
         .map(|s| ((s.account_id, s.model_id.as_str()), s))
         .collect();
 
+    let barred = chatgpt_plan::barred_accounts(&request.preferences, &snapshot.accounts);
     let mut fit_cache: HashMap<u32, bool> = HashMap::new();
     let mut eligible: Vec<Eligible<'_>> = Vec::new();
     let mut exclusions: Vec<Exclusion> = Vec::new();
@@ -76,7 +79,11 @@ pub fn select_candidates(
             account,
             model,
             &mut can_fit,
-        ) {
+        )
+        .and_then(|fits| match barred.contains(&model.account_id) {
+            true => Err(ExclusionReason::NeedsOwnerChoice),
+            false => Ok(fits),
+        }) {
             Ok(needs_context_fitting) => {
                 // `check` only succeeds when the account exists.
                 let Some(account) = account else { continue };
@@ -94,7 +101,13 @@ pub fn select_candidates(
                     stats: stats
                         .get(&(model.account_id, model.info.model_id.as_str()))
                         .copied(),
-                    estimated_cost_usd: estimate_cost(model.info.pricing.as_ref(), &requirements),
+                    estimated_cost_usd: estimate_cost(
+                        model.info.pricing.as_ref(),
+                        &requirements,
+                        request,
+                        account.provider,
+                        model.info.max_output_tokens,
+                    ),
                     confirmed_capabilities: requirements
                         .capabilities
                         .iter()
@@ -140,11 +153,26 @@ pub fn select_candidates(
 }
 
 /// Estimated cost of the request on a model: prompt estimate at the input
-/// price plus the whole output reserve at the output price.
-fn estimate_cost(pricing: Option<&Pricing>, requirements: &Requirements) -> Option<f64> {
+/// price plus the whole output reserve at the output price. The reserve is
+/// at least the output limit `kind`'s adapter sends (Anthropic always sends
+/// one; a thinking level raises it), so what is counted covers what is sent.
+fn estimate_cost(
+    pricing: Option<&Pricing>,
+    requirements: &Requirements,
+    request: &RoutingRequest,
+    kind: ProviderKind,
+    model_max: Option<u32>,
+) -> Option<f64> {
+    let reserve = requirements.reserved_output_tokens;
+    // Under a cost ceiling the limit set on the request is what is sent, so
+    // it is what is counted.
+    let output_tokens = match crate::cost_ceiling::capped_limit(request, model_max) {
+        Some(limit) => limit,
+        None => counted_output(kind, &request.chat, reserve).max(reserve),
+    };
     pricing.map(|p| {
         (f64::from(requirements.estimated_input_tokens) * p.input_per_mtok
-            + f64::from(requirements.reserved_output_tokens) * p.output_per_mtok)
+            + f64::from(output_tokens) * p.output_per_mtok)
             / 1_000_000.0
     })
 }

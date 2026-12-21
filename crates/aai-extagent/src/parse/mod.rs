@@ -4,6 +4,7 @@
 //! tool results it saw in the repository. Nothing here is ever executed, and
 //! [`fence_for_model`] is the only way the text should reach another model.
 
+mod acp;
 mod claude;
 mod gemini;
 mod generic;
@@ -22,6 +23,97 @@ pub struct Usage {
     pub input_tokens: Option<u64>,
     pub output_tokens: Option<u64>,
     pub cost_usd: Option<f64>,
+    /// Prompt-cache reads and writes, when the CLI reports them separately.
+    #[serde(default)]
+    pub cache_read_tokens: Option<u64>,
+    #[serde(default)]
+    pub cache_write_tokens: Option<u64>,
+    /// The one model the CLI says it used. `None` when it named none, or
+    /// named several (then no single price applies).
+    #[serde(default)]
+    pub model: Option<String>,
+    /// These figures already include every earlier usage event of the run.
+    #[serde(default)]
+    pub running_total: bool,
+    /// `cost_usd` is Claude Code's running total for the whole run.
+    #[serde(default)]
+    pub cost_running_total: bool,
+    /// The same tokens per model, when the CLI reported them that way.
+    #[serde(default)]
+    pub models: Vec<ModelTokens>,
+    /// The CLI said it knew no price for a model it used: no figure for the
+    /// run is complete from here on, not even an earlier one.
+    #[serde(default)]
+    pub cost_unknown: bool,
+}
+
+/// Tokens one model used in a run, as the CLI reported them.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ModelTokens {
+    pub model: String,
+    pub input_tokens: Option<u64>,
+    pub output_tokens: Option<u64>,
+    pub cache_read_tokens: Option<u64>,
+    pub cache_write_tokens: Option<u64>,
+}
+
+/// Most models kept for one run.
+pub(crate) const MAX_MODELS: usize = 50;
+
+/// Longest model name kept, in characters.
+pub const MAX_MODEL_NAME: usize = 200;
+
+/// Highest cost figure believed for one run, in USD. Anything above it is a
+/// broken number (a value like 1e308 would add up to Infinity), not a cost.
+pub const MAX_RUN_ESTIMATE_USD: f64 = 100_000.0;
+
+/// `usd` when it is a believable cost for one run; otherwise nothing, logged.
+pub fn sane_estimate(usd: f64) -> Option<f64> {
+    if usd.is_finite() && (0.0..=MAX_RUN_ESTIMATE_USD).contains(&usd) {
+        return Some(usd);
+    }
+    tracing::warn!(
+        usd,
+        "dropped a CLI cost figure outside 0..={MAX_RUN_ESTIMATE_USD} USD"
+    );
+    None
+}
+
+/// A model name cut to [`MAX_MODEL_NAME`] characters.
+pub(crate) fn model_name(name: &str) -> String {
+    name.chars().take(MAX_MODEL_NAME).collect()
+}
+
+/// One row per model name: names that are the same (after cutting) are
+/// added together instead of stored twice.
+pub fn merge_models(models: Vec<ModelTokens>) -> Vec<ModelTokens> {
+    let mut out: Vec<ModelTokens> = Vec::with_capacity(models.len());
+    for mut m in models {
+        m.model = model_name(&m.model);
+        match out.iter_mut().find(|o| o.model == m.model) {
+            Some(o) => {
+                add(&mut o.input_tokens, m.input_tokens);
+                add(&mut o.output_tokens, m.output_tokens);
+                add(&mut o.cache_read_tokens, m.cache_read_tokens);
+                add(&mut o.cache_write_tokens, m.cache_write_tokens);
+            }
+            None => out.push(m),
+        }
+    }
+    out
+}
+
+impl Usage {
+    fn is_zero(&self) -> bool {
+        [
+            self.input_tokens,
+            self.output_tokens,
+            self.cache_read_tokens,
+            self.cache_write_tokens,
+        ]
+        .iter()
+        .all(|n| n.unwrap_or(0) == 0)
+    }
 }
 
 /// The CLI hit a usage limit, a billing problem or lost its login. The run
@@ -102,6 +194,7 @@ pub fn parse_output(format: OutputFormat, stdout: &str) -> Vec<AgentEvent> {
             gemini::synthesise_final(&mut events);
             events
         }
+        OutputFormat::AgentClientProtocol => acp::parse(stdout),
     }
 }
 
@@ -167,18 +260,46 @@ pub fn final_text(events: &[AgentEvent]) -> Option<(String, bool)> {
     })
 }
 
-/// Summed usage over every usage event.
+/// Usage over every usage event: added up, except that a running total
+/// replaces what came before it (unless it is zeroed, as after a crash).
 pub fn total_usage(events: &[AgentEvent]) -> Option<Usage> {
     let mut total: Option<Usage> = None;
     for e in events {
         if let AgentEvent::Usage(u) = e {
+            if u.running_total {
+                if total.is_none() || !u.is_zero() {
+                    let before = total.take().and_then(|t| t.cost_usd);
+                    let mut now = u.clone();
+                    if !u.cost_unknown {
+                        now.cost_usd = now.cost_usd.or(before);
+                    }
+                    total = Some(now);
+                }
+                continue;
+            }
             let t = total.get_or_insert_with(Usage::default);
             add(&mut t.input_tokens, u.input_tokens);
             add(&mut t.output_tokens, u.output_tokens);
-            if let Some(c) = u.cost_usd {
-                t.cost_usd = Some(t.cost_usd.unwrap_or(0.0) + c);
+            add(&mut t.cache_read_tokens, u.cache_read_tokens);
+            add(&mut t.cache_write_tokens, u.cache_write_tokens);
+            if u.model.is_some() {
+                t.model = u.model.clone();
+            }
+            if u.cost_unknown {
+                t.cost_usd = None;
+                t.cost_unknown = true;
+            } else if let Some(c) = u.cost_usd {
+                if u.cost_running_total {
+                    t.cost_usd = Some(c);
+                    t.cost_unknown = false;
+                } else if !t.cost_unknown {
+                    t.cost_usd = Some(t.cost_usd.unwrap_or(0.0) + c);
+                }
             }
         }
+    }
+    if let Some(t) = total.as_mut() {
+        t.cost_usd = t.cost_usd.and_then(sane_estimate);
     }
     total
 }

@@ -20,7 +20,9 @@ CRATES = ROOT / "crates"
 
 # Keep this table in step with ARCHITECTURE.md.
 CLASSES: dict[str, set[str]] = {
-    "foundation": {"aai-core", "aai-storage", "aai-gateway", "aai-security"},
+    "foundation": {
+        "aai-core", "aai-storage", "aai-gateway", "aai-security", "aai-oauth",
+    },
     "domain": {
         "aai-tools", "aai-router", "aai-tasks", "aai-org", "aai-memory",
         "aai-comms", "aai-git", "aai-browser", "aai-wintest", "aai-mcp",

@@ -49,6 +49,7 @@ pub use policy::{ChangeSet, PolicyReport, RepoPolicy, Violation, evaluate_change
 pub use pr::{MergeReadiness, PrMode, Templates, TraceRecord, TraceStore, merge_readiness};
 pub use provider::{
     DefaultProviderFactory, GitHubProvider, GitProvider, ProviderFactory, ProviderKind, RepoRef,
+    lacks_right,
 };
 pub use service::{GitService, PullRequestOpened};
 pub use token::{MemoryTokenStore, TokenStore, token_ref};
@@ -56,4 +57,4 @@ pub use untrusted::Untrusted;
 pub use watch::{
     IssueDisposition, IssuePickup, IssueSink, IssueWatch, IssueWatcher, WatchConfig, WatcherLoop,
 };
-pub use worktree::{ManagedWorktree, WorktreeManager};
+pub use worktree::{HostAddress, ManagedWorktree, StartPoint, WorktreeManager};

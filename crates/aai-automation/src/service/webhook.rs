@@ -162,7 +162,7 @@ impl AutomationService {
                 } => constant_time_eq(expected.as_bytes(), token.as_bytes()),
                 _ => false,
             };
-            if matches {
+            if matches && self.run_after(wf.id).await?.is_none() {
                 found = Some(wf);
             }
         }

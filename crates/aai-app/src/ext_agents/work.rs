@@ -84,7 +84,7 @@ fn finished(report: &ExternalRunReport, wt: &ManagedWorktree) -> ExternalOutcome
             retry_at: h.notice.resets_at.as_deref().and_then(reported_reset),
         };
     }
-    let success = report.exit_code == Some(0) && !report.final_is_error && !report.timed_out;
+    let success = report.succeeded();
     let mut summary = report.fenced_summary.clone();
     summary.push_str(&format!(
         "\n\nWorktree {} (branch {}): {} changed file(s), uncommitted.",
@@ -103,6 +103,24 @@ fn finished(report: &ExternalRunReport, wt: &ManagedWorktree) -> ExternalOutcome
         summary.push_str(&format!("\nWarning: {w}"));
     }
     ExternalOutcome::Finished { summary, success }
+}
+
+/// Keep what the CLI reported for the run's trace. A failure to keep it is
+/// logged and does not change how the run ended.
+async fn record_trace(core: &AppCore, run: &Run, agent: &str, report: &ExternalRunReport) {
+    let provider = match core.ext_agents.store.get_spec(agent).await {
+        Ok(spec) => spec.and_then(|s| crate::run_trace::price_provider(s.spec.output_format)),
+        Err(e) => {
+            tracing::warn!(error = %e, agent, "could not read the agent spec; no list-price estimate");
+            None
+        }
+    };
+    if let Err(e) = crate::run_trace::RunTraceStore::new(core.db.clone())
+        .record_cli(run.id, report, provider)
+        .await
+    {
+        tracing::error!(error = %e, run = %run.id, "could not record the external run's usage");
+    }
 }
 
 #[async_trait]
@@ -144,6 +162,21 @@ impl ExternalWork for ExtWork {
         );
         let wt = worktree_for(&company_git, task, run, &repo, &root).await?;
         let worktree = Worktree::open(&wt.path, &company_git.worktree_root(task.company)?)?;
+        // What the task is for, as the engine's employees are told (`GoalPreparer`).
+        let goal = match core
+            .goal_store()
+            .block_for_task(task.company, task.id)
+            .await
+        {
+            Ok(block) => block,
+            Err(e) => {
+                tracing::warn!(task = %task.id, error = %e, "could not read the task's company goal; continuing without it");
+                String::new()
+            }
+        };
+        let permissions = core
+            .ext_run_permissions(run, task.company, agent, &wt.path)
+            .await?;
         let outcome = core
             .ext_agents
             .run(
@@ -154,16 +187,22 @@ impl ExternalWork for ExtWork {
                     repository: repo.id.to_string(),
                     spec_id: agent.to_string(),
                     worktree,
-                    prompt: run.objective.clone(),
+                    prompt: format!("{}\n\n{goal}", run.objective)
+                        .trim_end()
+                        .to_string(),
                     // The commit the branch started from: what the CLI's
                     // repository-config check compares against.
                     base_ref: Some(wt.base_commit.clone()),
+                    permissions: Some(permissions),
                 },
                 core.is_stopped(),
             )
             .await?;
         Ok(match outcome {
-            RunOutcome::Finished(report) => finished(&report, &wt),
+            RunOutcome::Finished(report) => {
+                record_trace(core, run, agent, &report).await;
+                finished(&report, &wt)
+            }
             RunOutcome::NeedsApproval { request } => ExternalOutcome::NeedsApproval {
                 reason: format!(
                     "Waiting for a person to approve running {agent}: {}",
@@ -171,6 +210,22 @@ impl ExternalWork for ExtWork {
                 ),
             },
             RunOutcome::Denied { reason } => ExternalOutcome::Denied { reason },
+            RunOutcome::OverBudget {
+                reason,
+                resumes_at,
+                unchecked,
+            } => ExternalOutcome::OverBudget {
+                reason,
+                retry_at: if unchecked {
+                    chrono::Duration::from_std(aai_workforce::CHECK_RETRY)
+                        .ok()
+                        .map(|d| aai_core::now() + d)
+                } else {
+                    resumes_at
+                },
+                unchecked,
+            },
+            RunOutcome::NoRunLimit { reason } => ExternalOutcome::NoRunLimit { reason },
             RunOutcome::Busy { reason } => ExternalOutcome::Later {
                 reason,
                 retry_at: None,

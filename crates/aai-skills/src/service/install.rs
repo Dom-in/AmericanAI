@@ -27,7 +27,10 @@ use std::path::{Path, PathBuf};
 
 mod decide;
 mod integrity;
+mod restore;
 mod stage;
+
+pub use restore::{KEPT_VERSIONS, RestoreRequest};
 
 /// How a staging request is treated.
 #[derive(Debug, Clone, Default)]
@@ -41,6 +44,8 @@ pub(crate) struct StageOptions {
     pub expect: Option<(String, String)>,
     /// SHA-256 an index promised for the archive file.
     pub archive_sha256: Option<String>,
+    /// An official marketplace skill. Only `service/official.rs` sets this.
+    pub official: Option<super::official::OfficialPackage>,
 }
 
 fn remove_dir_if_present(dir: &Path) -> SkillResult<()> {

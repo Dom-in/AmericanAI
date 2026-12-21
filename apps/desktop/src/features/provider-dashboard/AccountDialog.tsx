@@ -59,8 +59,8 @@ export interface AccountDialogProps {
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 const KIND_HINT: Record<ConnectionKind, string> = {
-  api_key: "A key from the vendor's developer console, billed there.",
-  subscription: "Your own subscription, through the vendor's official app.",
+  api_key: "A key you get on the AI service's website and pay for there.",
+  subscription: "Your own subscription, through the company's official app.",
   local: "A model server on this computer or your network.",
 };
 localizeFields(KIND_HINT, "providerDashboard.kindHint", ["api_key", "subscription", "local"]);

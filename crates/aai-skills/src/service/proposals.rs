@@ -54,9 +54,9 @@ pub(super) fn require_approver(actor: &Actor, company: &str) -> SkillResult<Stri
             .parse::<aai_core::id::CompanyId>()
             .is_ok_and(|c| allowed.contains(&c));
         if !inside {
-            return Err(refuse(format!(
-                "company {company} is outside this user's scope"
-            )));
+            return Err(refuse(
+                "this belongs to a company outside this user's scope".to_string(),
+            ));
         }
     }
     Ok(actor_label(actor))

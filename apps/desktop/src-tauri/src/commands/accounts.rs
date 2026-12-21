@@ -6,6 +6,7 @@ use aai_gateway::{
     AccountPatch, ConnectionTestOptions, ConnectionTestPlan, ConnectionTestReport, NewAccount,
     ProviderAccount, ProviderDescriptor, ProviderKind,
 };
+use aai_security::Action;
 use serde::{Deserialize, Deserializer};
 use serde_json::json;
 use tauri::State;
@@ -21,7 +22,12 @@ pub fn provider_catalog() -> Vec<ProviderDescriptor> {
 
 #[tauri::command]
 pub async fn accounts_list(state: State<'_, AppState>) -> ApiResult<Vec<ProviderAccount>> {
-    Ok(state.core.gateway.accounts().await?)
+    Ok(state
+        .app_action(Action::AccountView)
+        .await?
+        .gateway
+        .accounts()
+        .await?)
 }
 
 /// `account.api_key` goes straight to the OS credential store. The returned
@@ -108,7 +114,12 @@ pub async fn connection_test_plan(
     state: State<'_, AppState>,
     account_id: AccountId,
 ) -> ApiResult<ConnectionTestPlan> {
-    Ok(state.core.gateway.connection_test_plan(account_id).await?)
+    Ok(state
+        .app_action(Action::AccountView)
+        .await?
+        .gateway
+        .connection_test_plan(account_id)
+        .await?)
 }
 
 /// Prove the account's key works, by the method its provider allows.

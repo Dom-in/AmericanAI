@@ -7,6 +7,7 @@
 //! only an employee or a task of that company (model requests, for example).
 
 use crate::AppCore;
+use crate::company_scope::ShownCompanies;
 use aai_core::id::{CompanyId, EmployeeId, EventId, TaskId};
 use aai_core::{CoreResult, Event, EventKind};
 use aai_storage::sqlx::{self, Row};
@@ -86,6 +87,17 @@ const TASK: &str = "(CASE WHEN json_valid(payload) THEN json_extract(payload, '$
 
 impl AppCore {
     pub async fn activity(&self, q: ActivityQuery) -> CoreResult<ActivityPage> {
+        self.activity_shown(q, &ShownCompanies::All).await
+    }
+
+    /// The events of the companies in `shown` only. An event that names
+    /// anything of another company (its task, employee or assignee), or no
+    /// company at all, is left out, not blanked.
+    pub(crate) async fn activity_shown(
+        &self,
+        q: ActivityQuery,
+        shown: &ShownCompanies,
+    ) -> CoreResult<ActivityPage> {
         let limit = q.limit.unwrap_or(50).clamp(1, 200);
         // Assembled from constant fragments only; every value is bound.
         let mut sql = String::from("SELECT id, kind, at, summary, payload FROM events WHERE 1 = 1");
@@ -116,6 +128,22 @@ impl AppCore {
                 company.to_string(),
                 company.to_string(),
             ]);
+        }
+        if let ShownCompanies::Only(ids) = shown {
+            let list = vec!["?"; ids.len()].join(", ");
+            let ids: Vec<String> = ids.iter().map(ToString::to_string).collect();
+            let tasks = format!("(SELECT id FROM tasks WHERE company_id IN ({list}))");
+            let staff = format!("(SELECT id FROM employees WHERE company_id IN ({list}))");
+            sql.push_str(&format!(
+                " AND COALESCE({COMPANY}, {TASK}, {EMPLOYEE}) IS NOT NULL \
+                 AND ({COMPANY} IS NULL OR {COMPANY} IN ({list})) \
+                 AND ({TASK} IS NULL OR {TASK} IN {tasks}) \
+                 AND ({EMPLOYEE} IS NULL OR {EMPLOYEE} IN {staff}) \
+                 AND ({ASSIGNEE} IS NULL OR {ASSIGNEE} IN {staff})"
+            ));
+            for _ in 0..4 {
+                binds.extend(ids.iter().cloned());
+            }
         }
         if let Some(employee) = q.employee {
             sql.push_str(&format!(" AND ({EMPLOYEE} = ? OR {ASSIGNEE} = ?)"));

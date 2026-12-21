@@ -6,8 +6,7 @@ mod common;
 use aai_backup::schedule::{RetentionPolicy, ScheduleSettings};
 use aai_backup::{
     ApplyOutcome, BackupError, BackupKind, BackupOptions, Control, RestoreManager,
-    SchemaCompatibility, StageOptions, apply_staged_at_startup, build_migrations,
-    pending_marker_path, pre_migration_backup,
+    SchemaCompatibility, StageOptions, build_migrations, pending_marker_path, pre_migration_backup,
 };
 use common::*;
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions};
@@ -158,9 +157,7 @@ async fn restore_requires_a_fresh_confirmation_token_from_a_plan() {
     assert_eq!(dump(db.pool(), BACKUP_TABLES).await, before);
     db.close().await;
     assert_eq!(
-        apply_staged_at_startup(env.db_path(), &common::marker_key())
-            .await
-            .unwrap(),
+        common::apply_pending(env.db_path()).await.unwrap(),
         ApplyOutcome::NothingPending
     );
 }
@@ -324,9 +321,7 @@ async fn pre_migration_backup_of_a_closed_old_database_restores_and_migrates_for
     drop(service);
     db.close().await;
     assert!(matches!(
-        apply_staged_at_startup(env.db_path(), &common::marker_key())
-            .await
-            .unwrap(),
+        common::apply_pending(env.db_path()).await.unwrap(),
         ApplyOutcome::Applied(_)
     ));
 
@@ -450,9 +445,7 @@ async fn a_restore_that_fails_while_staging_leaves_the_original_intact() {
     );
     db.close().await;
     assert_eq!(
-        apply_staged_at_startup(env.db_path(), &common::marker_key())
-            .await
-            .unwrap(),
+        common::apply_pending(env.db_path()).await.unwrap(),
         ApplyOutcome::NothingPending
     );
     let db = env.open_db().await;
@@ -498,7 +491,7 @@ async fn applying_while_the_database_is_still_open_fails_and_rolls_back() {
     let live_after_staging = dump(db.pool(), BACKUP_TABLES).await;
 
     // Contract violation: the pool is still open.
-    let result = apply_staged_at_startup(env.db_path(), &common::marker_key()).await;
+    let result = common::apply_pending(env.db_path()).await;
     match result {
         Err(BackupError::ApplyFailed {
             rolled_back: true, ..
@@ -534,9 +527,7 @@ async fn applying_while_the_database_is_still_open_fails_and_rolls_back() {
     seed_company(db.pool(), "Still working").await;
     db.close().await;
     assert_eq!(
-        apply_staged_at_startup(env.db_path(), &common::marker_key())
-            .await
-            .unwrap(),
+        common::apply_pending(env.db_path()).await.unwrap(),
         ApplyOutcome::NothingPending
     );
     let db = env.open_db().await;
@@ -598,17 +589,11 @@ async fn restore_without_an_open_database_survives_a_crash_between_stage_and_swa
 
     // "Process 2": the next start applies the staged restore before opening the database.
     assert!(pending_marker_path(env.db_path()).is_file());
-    let ApplyOutcome::Applied(applied) =
-        apply_staged_at_startup(env.db_path(), &common::marker_key())
-            .await
-            .unwrap()
-    else {
+    let ApplyOutcome::Applied(applied) = common::apply_pending(env.db_path()).await.unwrap() else {
         panic!("a restore was pending")
     };
     assert_eq!(
-        apply_staged_at_startup(env.db_path(), &common::marker_key())
-            .await
-            .unwrap(),
+        common::apply_pending(env.db_path()).await.unwrap(),
         ApplyOutcome::NothingPending,
         "applied exactly once"
     );
@@ -637,9 +622,7 @@ async fn restore_without_an_open_database_survives_a_crash_between_stage_and_swa
     drop(service);
     db.close().await;
     assert!(matches!(
-        apply_staged_at_startup(env.db_path(), &common::marker_key())
-            .await
-            .unwrap(),
+        common::apply_pending(env.db_path()).await.unwrap(),
         ApplyOutcome::Applied(_)
     ));
     let db = env.open_db().await;
@@ -700,9 +683,7 @@ async fn restoring_onto_a_machine_with_no_data_needs_no_safety_backup() {
             .any(|w| w.contains("no current database"))
     );
     assert!(matches!(
-        apply_staged_at_startup(target.db_path(), &common::marker_key())
-            .await
-            .unwrap(),
+        common::apply_pending(target.db_path()).await.unwrap(),
         ApplyOutcome::Applied(_)
     ));
 

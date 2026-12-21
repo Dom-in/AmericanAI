@@ -35,7 +35,8 @@ pub enum LinkError {
     NotPaired,
     /// Setup, pairing and resume are for a person at the desk with a
     /// verified session; employees, automations and devices are refused.
-    #[error("only a person with a verified session can change the owner link")]
+    /// Setting up and pairing need the owner role, signed in at the desk.
+    #[error("only the owner, signed in at the desk, can change the owner link")]
     NotAuthorised,
     #[error("disabling the owner link needs confirmation")]
     NeedsConfirmation,

@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 use std::time::{Duration, Instant};
 
 const TOOL_NAME: &str = "lookup_code";
+const TEST_PROMPT: &str = "You are being tested. Follow the instructions exactly.";
 /// Characters per token assumed when building filler (the usual ~4 for
 /// English text); the server's own prompt count is used when it reports one.
 const CHARS_PER_TOKEN: usize = 4;
@@ -38,11 +39,75 @@ fn snippet(s: &str) -> String {
     }
 }
 
+/// One request for one call of a harmless made-up tool, and the judgement of
+/// the answer. No real tool runs. Used by the lab's probe and by the one
+/// check a person asks for before hiring.
+pub struct ToolQuestion {
+    word: String,
+}
+
+impl Default for ToolQuestion {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl ToolQuestion {
+    pub fn new() -> Self {
+        Self {
+            word: format!("w{}", code(1)),
+        }
+    }
+
+    pub fn request(&self, model: &str, max_tokens: u32) -> ChatRequest {
+        ChatRequest {
+            model: model.to_string(),
+            system: Some(TEST_PROMPT.into()),
+            messages: vec![Message::user(format!(
+                "Call the {TOOL_NAME} tool with the argument name set to \"{}\". Do not answer in text.",
+                self.word
+            ))],
+            max_tokens: Some(max_tokens),
+            tools: vec![ToolSpec {
+                name: TOOL_NAME.into(),
+                description: "Look up the code stored under a name.".into(),
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {"name": {"type": "string"}},
+                    "required": ["name"]
+                }),
+            }],
+            ..Default::default()
+        }
+    }
+
+    /// Passed only when the first call is this tool with the asked argument.
+    pub fn judge(&self, answer: &ChatResponse) -> CheckOutcome {
+        let Some((_, name, args)) = answer.tool_calls().next() else {
+            return CheckOutcome::failed(format!(
+                "answered in text instead of calling the tool: \"{}\"",
+                snippet(&answer.text())
+            ));
+        };
+        if name != TOOL_NAME {
+            return CheckOutcome::failed(format!("called an unknown tool \"{}\"", snippet(name)));
+        }
+        let got = args.get("name").and_then(Value::as_str).map(str::trim);
+        if got != Some(self.word.as_str()) {
+            return CheckOutcome::failed(format!(
+                "called the tool with the wrong arguments: {}",
+                snippet(&args.to_string())
+            ));
+        }
+        CheckOutcome::passed("called the tool correctly")
+    }
+}
+
 impl Checker<'_> {
     fn request(&self, user: String) -> ChatRequest {
         ChatRequest {
             model: self.model.to_string(),
-            system: Some("You are being tested. Follow the instructions exactly.".into()),
+            system: Some(TEST_PROMPT.into()),
             messages: vec![Message::user(user)],
             temperature: Some(0.0),
             max_tokens: Some(200),
@@ -64,40 +129,23 @@ impl Checker<'_> {
     /// Ask for one call of a fake tool with a given argument, hand back a
     /// result, and expect the model to use that result in its answer.
     pub async fn tools(&self) -> CheckOutcome {
-        let word = format!("w{}", code(1));
+        let question = ToolQuestion::new();
+        let word = &question.word;
         let secret = code(2);
-        let mut req = self.request(format!(
-            "Call the {TOOL_NAME} tool with the argument name set to \"{word}\". Do not answer in text."
-        ));
-        req.tools = vec![ToolSpec {
-            name: TOOL_NAME.into(),
-            description: "Look up the code stored under a name.".into(),
-            input_schema: json!({
-                "type": "object",
-                "properties": {"name": {"type": "string"}},
-                "required": ["name"]
-            }),
-        }];
+        let mut req = question.request(self.model, 200);
+        req.temperature = Some(0.0);
         let first = match self.send(&req).await {
             Ok(r) => r,
             Err(e) => return e,
         };
-        let Some((id, name, args)) = first.tool_calls().next() else {
-            return CheckOutcome::failed(format!(
-                "answered in text instead of calling the tool: \"{}\"",
-                snippet(&first.text())
-            ));
+        let judged = question.judge(&first);
+        let Some((id, name, args)) = first
+            .tool_calls()
+            .next()
+            .filter(|_| judged.verdict == super::Verdict::Passed)
+        else {
+            return judged;
         };
-        if name != TOOL_NAME {
-            return CheckOutcome::failed(format!("called an unknown tool \"{name}\""));
-        }
-        let got = args.get("name").and_then(Value::as_str).map(str::trim);
-        if got != Some(word.as_str()) {
-            return CheckOutcome::failed(format!(
-                "called the tool with the wrong arguments: {}",
-                snippet(&args.to_string())
-            ));
-        }
         let call = ContentPart::ToolCall {
             id: id.to_string(),
             name: name.to_string(),

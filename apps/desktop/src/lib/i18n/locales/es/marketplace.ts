@@ -1,11 +1,12 @@
 export default {
   title: "Marketplace",
-  description: "Habilidades y apps publicadas por otros: quién las hizo, qué pueden hacer y qué necesitan de ti. No se instala ni se conecta nada hasta que tú lo digas.",
+  description: "Encuentra un empleado, enseña algo nuevo a tu equipo o conecta una app. No se añade nada sin tu permiso.",
   tabs: "Secciones del Marketplace",
   search: "Buscar",
-  searchPlaceholder: "Buscar en {tab}",
+  searchPlaceholder: "Busca agentes, habilidades y apps",
+  matches: "Coincidencias: {count}",
   categories: "Categorías",
-  allCategories: "Todas",
+  allCategories: "Todas las categorías",
   by: "de {publisher}",
   back: "Volver al Marketplace",
   information: "Información",
@@ -22,4 +23,5 @@ export default {
   "provenanceHint.community": "Hecho por alguien distinto de la empresa que ofrece el servicio. Revísalo antes de usarlo.",
   "provenanceHint.unverified": "Listado por un tercero; nadie ha comprobado quién lo publicó.",
   "provenanceHint.builtin": "Parte de AmericanAI.",
+  detailsInEnglish: "Solo el resumen breve está traducido. Los detalles de abajo están en inglés.",
 };

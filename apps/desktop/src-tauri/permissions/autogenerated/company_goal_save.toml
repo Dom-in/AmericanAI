@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-company-goal-save"
+description = "Enables the company_goal_save command without any pre-configured scope."
+commands.allow = ["company_goal_save"]
+
+[[permission]]
+identifier = "deny-company-goal-save"
+description = "Denies the company_goal_save command without any pre-configured scope."
+commands.deny = ["company_goal_save"]

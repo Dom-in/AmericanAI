@@ -1,0 +1,16 @@
+export default {
+  description: "Modele AI dostępne na podłączonych kontach. Wybierz model, aby zmienić jego dane lub go wyłączyć.",
+  catalogDescription: "Wszystkie modele z podłączonych usług AI. Oznacz gwiazdką ulubione i wyłącz te, których nie chcesz używać. Ceny i darmowe użycie pokazujemy tylko tak, jak podaje je dana usługa.",
+  refresh: "Odśwież listę",
+  addByHand: "Dodaj ręcznie",
+  connect: "Podłącz AI",
+  emptyBody: "Odśwież listę, aby zobaczyć modele dostępne na Twoich kontach.",
+  emptyNoAccount: "Najpierw podłącz AI. Jej modele pojawią się tutaj.",
+  moreFilters: "Więcej filtrów",
+  details: "Szczegóły",
+  colFrom: "Skąd",
+  colCanDo: "Co potrafi",
+  nothingReported: "Nie podano",
+  priceUnknown: "Cena nieznana",
+  useModel: "Używaj {name}",
+};

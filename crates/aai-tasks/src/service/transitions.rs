@@ -109,7 +109,8 @@ impl TaskService {
     ///   (or explicitly overridden, see `override_dependency`);
     /// * Assigned/InProgress require an assignee;
     /// * Completed requires passing evidence for every acceptance criterion,
-    ///   no recorded failure or failing tests, and no open subtasks;
+    ///   no recorded failure or failing tests, no open subtasks, and its pull
+    ///   requests merged (unless the owner switched that off for the project);
     /// * Failed requires a failure description (in the result or as the reason);
     /// * Paused places a hold on this one task (see `pause_tasks`); a paused
     ///   task can only be resumed (`resume_tasks`) or cancelled.
@@ -171,18 +172,7 @@ impl TaskService {
             });
         }
         if let Some(result) = request.result {
-            // The owner and the system hand in a complete result; an employee's
-            // result is merged under the same rules as `record_result`, so a
-            // worker cannot verify their own task by completing it.
-            let result = match self.actor() {
-                Actor::Employee(_) => {
-                    let who = self.contributor(&task, "hand in a result for")?;
-                    merge_result(task.result.as_ref(), result, who)?
-                }
-                Actor::Owner | Actor::System => result,
-            };
-            validate_result(&task.spec, &result)?;
-            task.result = Some(result);
+            self.take_result(&mut task, result)?;
         }
         self.check_gates(&task, to, reason.is_some()).await?;
 
@@ -237,6 +227,23 @@ impl TaskService {
             self.reevaluate_dependents(id, &mut side_effects).await?;
         }
         Ok(TransitionOutcome { task, side_effects })
+    }
+
+    /// Put a handed-in result on `task` (not stored yet). The owner and the
+    /// system hand in a complete result; an employee's result is merged under
+    /// the same rules as `record_result`, so a worker cannot verify their own
+    /// task by completing it.
+    pub(super) fn take_result(&self, task: &mut Task, result: TaskResult) -> Result<(), TaskError> {
+        let result = match self.actor() {
+            Actor::Employee(_) => {
+                let who = self.contributor(task, "hand in a result for")?;
+                merge_result(task.result.as_ref(), result, who)?
+            }
+            Actor::Owner | Actor::System => result,
+        };
+        validate_result(&task.spec, &result)?;
+        task.result = Some(result);
+        Ok(())
     }
 
     /// The business gates on moving `task` (as it would be stored) to `to`,

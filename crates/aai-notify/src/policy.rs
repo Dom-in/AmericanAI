@@ -4,13 +4,16 @@
 //! The policy is plain state with no clock and no I/O. The app calls
 //! [`NotifyPolicy::offer`] for each new item and [`NotifyPolicy::flush`] on
 //! a timer (every 30 to 60 seconds, and when quiet hours end) to release
-//! held items as coalesced toasts.
+//! held items as coalesced toasts and the focus-mode digest, and
+//! [`NotifyPolicy::remind`] with what still waits for the owner.
 
 use crate::error::NotifyResult;
+use crate::focus::{self, DigestBatch, FocusMode, Route};
 use crate::format::{self, Candidate, Toast};
 use crate::kind::NotifyKind;
 use crate::link::{DeepLink, FocusState};
 use crate::prefs::{Moment, NotifyPrefs};
+use crate::remind::{Reminders, Waiting};
 use chrono::{DateTime, Duration, Utc};
 use serde::Serialize;
 use std::collections::{BTreeMap, VecDeque};
@@ -48,6 +51,11 @@ pub enum HoldReason {
     RateLimited {
         until: DateTime<Utc>,
     },
+    /// Focus mode: batched into the digest due at `until` (later if quiet
+    /// hours are on then).
+    Digest {
+        until: DateTime<Utc>,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -63,6 +71,21 @@ pub enum DropReason {
     Focused,
     /// The same item is already held or was toasted recently.
     Duplicate,
+    /// Focus mode "decisions only": not a decision, so no toast.
+    FocusMode,
+}
+
+/// What the next digest holds, for the settings screen.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct DigestStatus {
+    pub mode: FocusMode,
+    pub every_mins: u32,
+    /// Items waiting for the digest.
+    pub pending: u32,
+    /// Counts per kind.
+    pub parts: Vec<(NotifyKind, u32)>,
+    /// When the digest goes out, quiet hours aside. `None` when nothing waits.
+    pub due: Option<DateTime<Utc>>,
 }
 
 #[derive(Debug, Clone)]
@@ -101,6 +124,9 @@ pub struct NotifyPolicy {
     held: BTreeMap<NotifyKind, Bucket>,
     /// Items toasted recently, for de-duplication.
     recent: VecDeque<(NotifyKind, String, DateTime<Utc>)>,
+    /// Focus mode: items waiting for the next digest.
+    digest: DigestBatch,
+    reminders: Reminders,
 }
 
 impl NotifyPolicy {
@@ -112,6 +138,8 @@ impl NotifyPolicy {
             shown: BTreeMap::new(),
             held: BTreeMap::new(),
             recent: VecDeque::new(),
+            digest: DigestBatch::default(),
+            reminders: Reminders::default(),
         })
     }
 
@@ -129,6 +157,22 @@ impl NotifyPolicy {
 
     /// Decide what to do with a new item.
     pub fn offer(&mut self, c: Candidate, now: Moment, focus: &FocusState) -> Decision {
+        let (kind, id) = (c.kind, c.subject_id.clone());
+        let decision = self.decide(c, now, focus);
+        if kind.needs_decision() && !matches!(decision, Decision::Dropped(_)) {
+            self.reminders.note(kind, id, now.utc);
+        }
+        decision
+    }
+
+    /// Whether the owner was already told about this decision, by its own
+    /// toast or a reminder. A host that reminds before it offers new items
+    /// skips these, so one item never raises two toasts at once.
+    pub fn was_told(&self, kind: NotifyKind, subject_id: &str) -> bool {
+        self.reminders.knows(kind, subject_id)
+    }
+
+    fn decide(&mut self, c: Candidate, now: Moment, focus: &FocusState) -> Decision {
         let kind = c.kind;
         if kind.is_chatty() {
             return Decision::Dropped(DropReason::Chatty);
@@ -137,8 +181,14 @@ impl NotifyPolicy {
             return Decision::Dropped(DropReason::NotificationsOff);
         }
         let kp = self.prefs.for_kind(kind);
-        if !kp.toast {
-            return Decision::Dropped(DropReason::KindOff);
+        let route = focus::route(self.prefs.focus, kind);
+        match route {
+            Route::Skip => return Decision::Dropped(DropReason::FocusMode),
+            Route::Digest if !self.prefs.in_digest(kind) => {
+                return Decision::Dropped(DropReason::KindOff);
+            }
+            Route::Immediate if !kp.toast => return Decision::Dropped(DropReason::KindOff),
+            _ => {}
         }
         if self.prefs.suppress_when_focused && focus.is_showing(&c.link()) {
             return Decision::Dropped(DropReason::Focused);
@@ -146,17 +196,20 @@ impl NotifyPolicy {
         if self.is_duplicate(&c, now.utc) {
             return Decision::Dropped(DropReason::Duplicate);
         }
-        let quiet = self.prefs.is_quiet(now.local);
-        if kind.is_critical() {
-            if quiet && !self.prefs.critical_bypasses_quiet_hours {
-                self.hold(c, now.utc);
-                return Decision::Held(HoldReason::QuietHours);
-            }
-            return Decision::Show(self.show_one(c, now.utc));
+        if route == Route::Digest {
+            self.digest.add(c, now.utc);
+            let until = self
+                .digest
+                .due(self.prefs.digest_every_mins)
+                .unwrap_or(now.utc);
+            return Decision::Held(HoldReason::Digest { until });
         }
-        if quiet {
+        if self.prefs.holds_for_quiet(kind, now.local) {
             self.hold(c, now.utc);
             return Decision::Held(HoldReason::QuietHours);
+        }
+        if kind.is_critical() {
+            return Decision::Show(self.show_one(c, now.utc));
         }
         if let Some(b) = self.held.get(&kind) {
             let until = b.not_before.max(now.utc);
@@ -182,10 +235,10 @@ impl NotifyPolicy {
     pub fn flush(&mut self, now: Moment, focus: &FocusState) -> Vec<Toast> {
         if !self.prefs.enabled {
             self.held.clear();
+            self.digest.clear();
             return Vec::new();
         }
         let quiet = self.prefs.is_quiet(now.local);
-        let bypass = self.prefs.critical_bypasses_quiet_hours;
         let mut critical = Vec::new();
         let mut ready: Vec<(NotifyKind, Bucket)> = Vec::new();
         let kinds: Vec<NotifyKind> = self.held.keys().copied().collect();
@@ -201,7 +254,7 @@ impl NotifyPolicy {
                 self.held.remove(&kind);
                 continue;
             }
-            if b.not_before > now.utc || (quiet && !(kind.is_critical() && bypass)) {
+            if b.not_before > now.utc || (quiet && !self.prefs.bypasses_quiet_hours(kind)) {
                 continue;
             }
             if !kind.is_critical()
@@ -241,14 +294,104 @@ impl NotifyPolicy {
         for (kind, b) in critical.iter().chain(ready.iter()) {
             self.record(*kind, &b.items, now.utc);
         }
+        if !quiet && let Some(t) = self.release_digest(now.utc, false) {
+            toasts.push(t);
+        }
         toasts
+    }
+
+    /// The digest, if it is due (or `force`, when the owner asks for it
+    /// now). After a change of mode: back to off, what waited goes out at
+    /// once; to decisions only, it is dropped (the items stay in the app).
+    fn release_digest(&mut self, now: DateTime<Utc>, force: bool) -> Option<Toast> {
+        let mode = self.prefs.focus;
+        let prefs = &self.prefs;
+        self.digest
+            .retain_kinds(|k| prefs.in_digest(k) && focus::route(mode, k) != Route::Skip);
+        let due = match mode {
+            FocusMode::Digest => self.digest.due(self.prefs.digest_every_mins)?,
+            _ => now,
+        };
+        if !force && due > now {
+            return None;
+        }
+        let toast = self.digest.toast()?;
+        let sent: Vec<(NotifyKind, String)> = self
+            .digest
+            .kept()
+            .map(|c| (c.kind, c.subject_id.clone()))
+            .collect();
+        for (kind, id) in sent {
+            self.recent.push_back((kind, id, now));
+        }
+        self.trim_recent(now);
+        self.digest.clear();
+        Some(toast)
+    }
+
+    /// Send the digest now, whatever its timer and quiet hours say: the
+    /// owner asked for it. `None` when nothing waits.
+    pub fn digest_now(&mut self, now: Moment) -> Option<Toast> {
+        if !self.prefs.enabled {
+            return None;
+        }
+        self.release_digest(now.utc, true)
+    }
+
+    /// What the next digest holds.
+    pub fn digest_status(&self) -> DigestStatus {
+        DigestStatus {
+            mode: self.prefs.focus,
+            every_mins: self.prefs.digest_every_mins,
+            pending: self.digest.count(),
+            parts: self.digest.parts(),
+            due: self.digest.due(self.prefs.digest_every_mins),
+        }
+    }
+
+    /// One reminder toast for decisions that have waited at least
+    /// [`NotifyPrefs::remind_after_hours`], at most once per that many
+    /// hours per item. `waiting` is everything still waiting now (items
+    /// missing from it are forgotten). Quiet hours hold reminders back
+    /// until they end.
+    ///
+    /// This only ever words a toast. It never approves, denies or answers.
+    pub fn remind(
+        &mut self,
+        waiting: &[Waiting],
+        now: Moment,
+        focus: &FocusState,
+    ) -> Option<Toast> {
+        let Some(hours) = self.prefs.remind_after_hours.filter(|_| self.prefs.enabled) else {
+            self.reminders.clear();
+            return None;
+        };
+        let eligible: Vec<&Waiting> = waiting
+            .iter()
+            .filter(|w| {
+                w.candidate.kind.needs_decision() && self.prefs.for_kind(w.candidate.kind).toast
+            })
+            .collect();
+        self.reminders.prune(&eligible);
+        if self.prefs.is_quiet(now.local) {
+            return None;
+        }
+        let due = self
+            .reminders
+            .take_due(&eligible, now.utc, Duration::hours(i64::from(hours)));
+        let toast = format::reminder(&due)?;
+        if self.prefs.suppress_when_focused && focus.is_showing(&toast.link) {
+            return None;
+        }
+        Some(toast)
     }
 
     /// Forget a held item that no longer needs the owner (the approval was
     /// decided, the run was retried). Returns whether it was held.
     pub fn retract(&mut self, kind: NotifyKind, subject_id: &str) -> bool {
+        let in_digest = self.digest.retract(kind, subject_id);
         let Some(b) = self.held.get_mut(&kind) else {
-            return false;
+            return in_digest;
         };
         let before = b.items.len();
         b.items.retain(|c| c.subject_id != subject_id);
@@ -256,7 +399,7 @@ impl NotifyPolicy {
         if b.count() == 0 {
             self.held.remove(&kind);
         }
-        removed
+        removed || in_digest
     }
 
     /// How many items of `kind` are held.
@@ -267,7 +410,11 @@ impl NotifyPolicy {
     /// The earliest time a held item may be released, ignoring quiet hours
     /// (whose end depends on the wall clock): a hint for the app's timer.
     pub fn next_due(&self) -> Option<DateTime<Utc>> {
-        self.held.values().map(|b| b.not_before).min()
+        let digest = match self.prefs.focus {
+            FocusMode::Digest => self.digest.due(self.prefs.digest_every_mins),
+            _ => None,
+        };
+        self.held.values().map(|b| b.not_before).chain(digest).min()
     }
 
     fn show_one(&mut self, c: Candidate, now: DateTime<Utc>) -> Toast {
@@ -300,6 +447,10 @@ impl NotifyPolicy {
         for c in items {
             self.recent.push_back((kind, c.subject_id.clone(), now));
         }
+        self.trim_recent(now);
+    }
+
+    fn trim_recent(&mut self, now: DateTime<Utc>) {
         let dedupe_horizon = now - Duration::seconds(DEDUPE_SECS);
         while self
             .recent
@@ -316,7 +467,8 @@ impl NotifyPolicy {
         let held = self
             .held
             .get(&c.kind)
-            .is_some_and(|b| b.items.iter().any(|h| h.subject_id == c.subject_id));
+            .is_some_and(|b| b.items.iter().any(|h| h.subject_id == c.subject_id))
+            || self.digest.contains(c);
         held || self
             .recent
             .iter()

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ExtAgentView } from "@/lib/api-ext-agents";
-import { canSignIn, connectionText, staffingOptions } from "./logic";
+import { canSignIn, connectionText, ownersAppText, staffingOptions } from "./logic";
 
 const agent = (over: Partial<ExtAgentView> = {}): ExtAgentView => ({
   spec: {
@@ -15,6 +15,7 @@ const agent = (over: Partial<ExtAgentView> = {}): ExtAgentView => ({
   saved: true,
   enabled: true,
   access: "account",
+  owners_sign_in: true,
   detection: { agent_id: "claude-code", installed: true, path: "C:\\bin\\claude.exe", version: "2.1.0", problem: null },
   connection: { state: "signed_in" },
   usage: null,
@@ -24,6 +25,17 @@ const agent = (over: Partial<ExtAgentView> = {}): ExtAgentView => ({
 });
 
 describe("external agents", () => {
+  it("says when an employee works on the owner's own account and plan", () => {
+    const own = agent();
+    const key = agent({ spec: { ...own.spec, id: "claude-code-key" }, access: "api_key", owners_sign_in: false });
+    expect(ownersAppText([own, key], "claude-code", "Ada")).toBe(
+      "Ada works through Claude Code, on the owner's own account and plan. Everyone who can give Ada work or write to Ada in the chat uses that plan.",
+    );
+    expect(ownersAppText([own, key], "claude-code-key", "Ada")).toBeNull();
+    expect(ownersAppText([own], null, "Ada")).toBeNull();
+    expect(ownersAppText(undefined, "claude-code", "Ada")).toBeNull();
+  });
+
   it("states the vendor's refusal and missing CLIs with the backend's reason", () => {
     const refused = connectionText({ state: "not_allowed_by_vendor_terms", mode: "vendor_login", reason: "terms forbid it" });
     expect(refused.tone).toBe("danger");

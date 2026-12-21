@@ -326,11 +326,13 @@ impl Assistant {
             temperature: Some(0.0),
             json_schema: None,
             cache_breakpoints: vec![],
+            effort: None,
         };
         let request = RoutingRequest::new(chat, "assistant").with_context(CallContext {
             employee_id: None,
             task_id: None,
             purpose: Some("assistant_review".into()),
+            ..Default::default()
         });
         let routed = self.inner.router.chat(&request).await.map_err(|e| {
             tracing::warn!(error = %e, "assistant review: no model answered");

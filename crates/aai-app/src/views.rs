@@ -11,6 +11,7 @@ use aai_core::{ApprovalPolicy, CoreError, CoreResult};
 use aai_gateway::Message;
 use aai_org::{Company, CompanyStats, Department, Employee, EmployeeSummary, OrgChart};
 use aai_runtime::{AgentStatus, HandoverReport, ModelRef, ProgressNotes, Run, ToolExecution};
+use aai_security::Actor;
 use aai_tasks::{
     CompanyTaskStats, EmployeeWorkload, Priority, StatusReason, Task, TaskDetail, TaskFilter,
     TaskStatus, TimelineEntry,
@@ -48,6 +49,9 @@ pub struct RunSummary {
     /// A background worker is driving this run right now.
     pub executing: bool,
     pub stop_requested: bool,
+    /// The question to the owner the run waits for, if it asked one (its text
+    /// is in `status_reason`; see `questions`).
+    pub question_id: Option<String>,
 }
 
 /// A task as shown in lists outside its own company context.
@@ -197,6 +201,10 @@ pub struct RunDetail {
     pub tool_calls: Vec<AuditRecord>,
     /// The repository instruction files given to the run as project notes.
     pub project_notes: Option<aai_workforce::RunProjectNotes>,
+    /// Tokens, time and cost per step, as recorded.
+    pub trace: crate::run_trace::RunTrace,
+    /// Steps whose answer stopped at its output limit.
+    pub cut_offs: Vec<aai_runtime::CutOff>,
 }
 
 const WORKING: &[AgentStatus] = &[
@@ -241,13 +249,22 @@ fn summarize(
         finished_at: run.finished_at,
         executing: active.is_some(),
         stop_requested: active.is_some_and(|w| w.stop_requested),
+        question_id: run
+            .state
+            .awaiting_approval
+            .as_ref()
+            .and_then(|a| a.approval_id.strip_prefix(aai_workforce::QUESTION_PREFIX))
+            .map(str::to_string),
     }
 }
 
 /// Everything the list views need to know about tasks and people, read once.
 struct Lookup {
     companies: HashMap<CompanyId, Company>,
+    /// Tasks that are not completed or cancelled. Finished ones pile up for
+    /// as long as a company exists and no list view shows them in full.
     tasks: HashMap<TaskId, Task>,
+    /// Titles of every task, finished ones included: old runs and approvals name them.
     titles: HashMap<TaskId, String>,
     employees: HashMap<EmployeeId, Employee>,
     running: HashMap<TaskId, ActiveWork>,
@@ -320,26 +337,31 @@ impl AppCore {
     }
 
     async fn lookup(&self, only: Option<CompanyId>) -> CoreResult<Lookup> {
+        let unfinished: Vec<TaskStatus> = TaskStatus::ALL
+            .into_iter()
+            .filter(|s| !s.is_terminal())
+            .collect();
         let mut companies = HashMap::new();
         let mut tasks = HashMap::new();
+        let mut titles = HashMap::new();
         let mut employees = HashMap::new();
         for company in self.org.list_companies().await? {
             if only.is_some_and(|c| c != company.id) {
                 continue;
             }
-            for t in self
-                .tasks
-                .list_tasks(&TaskFilter::company(company.id))
-                .await?
-            {
+            let filter = TaskFilter {
+                statuses: unfinished.clone(),
+                ..TaskFilter::company(company.id)
+            };
+            for t in self.tasks.list_tasks(&filter).await? {
                 tasks.insert(t.id, t);
             }
+            titles.extend(self.tasks.task_titles(company.id).await?);
             for e in self.org.list_employees(company.id, true).await? {
                 employees.insert(e.id, e);
             }
             companies.insert(company.id, company);
         }
-        let titles = tasks.iter().map(|(id, t)| (*id, t.title.clone())).collect();
         Ok(Lookup {
             companies,
             tasks,
@@ -392,6 +414,19 @@ impl AppCore {
         Ok(out)
     }
 
+    /// Tasks waiting for a review. Work that was accepted already and only
+    /// waits for its merge is left out (see `merged_done`).
+    async fn reviewing_briefs(
+        &self,
+        look: &Lookup,
+        company: Option<CompanyId>,
+    ) -> CoreResult<Vec<TaskBrief>> {
+        let accepted = self.accepted_awaiting_merge(company).await?;
+        let mut briefs = look.briefs(TaskStatus::Reviewing, company);
+        briefs.retain(|b| !accepted.contains(&b.id));
+        Ok(briefs)
+    }
+
     pub async fn company_overview(&self, company: CompanyId) -> CoreResult<CompanyOverview> {
         let look = self.lookup(Some(company)).await?;
         let record = look
@@ -413,7 +448,7 @@ impl AppCore {
                 .await?
                 .len(),
             blocked_tasks: look.briefs(TaskStatus::Blocked, Some(company)),
-            reviewing_tasks: look.briefs(TaskStatus::Reviewing, Some(company)),
+            reviewing_tasks: self.reviewing_briefs(&look, Some(company)).await?,
             company: record,
         })
     }
@@ -422,15 +457,8 @@ impl AppCore {
     /// midnight), newest first, from the recorded completion time.
     pub async fn tasks_completed_since(&self, since: DateTime<Utc>) -> CoreResult<Vec<TaskBrief>> {
         let look = self.lookup(None).await?;
-        let mut done: Vec<&Task> = look
-            .tasks
-            .values()
-            .filter(|t| {
-                t.status == TaskStatus::Completed && t.completed_at.is_some_and(|at| at >= since)
-            })
-            .collect();
-        done.sort_by_key(|t| std::cmp::Reverse(t.completed_at));
-        Ok(done.into_iter().map(|t| look.brief(t)).collect())
+        let done = self.tasks.completed_since(since).await?;
+        Ok(done.iter().map(|t| look.brief(t)).collect())
     }
 
     pub async fn briefing(&self) -> CoreResult<Briefing> {
@@ -458,7 +486,7 @@ impl AppCore {
         Ok(Briefing {
             companies,
             pending_approvals: pending.into_iter().map(|r| look.approval(r)).collect(),
-            reviewing_tasks: look.briefs(TaskStatus::Reviewing, None),
+            reviewing_tasks: self.reviewing_briefs(&look, None).await?,
             blocked_tasks: look.briefs(TaskStatus::Blocked, None),
             failed_tasks: look.briefs(TaskStatus::Failed, None),
             waiting_runs: self
@@ -471,20 +499,16 @@ impl AppCore {
     }
 
     pub async fn work_counts(&self) -> CoreResult<WorkCounts> {
-        let look = self.lookup(None).await?;
+        // Read after every event for the status bar: counted in SQL.
+        let tasks = self.tasks.status_counts().await?;
+        let count = |s: TaskStatus| tasks.get(&s).copied().unwrap_or(0);
+        let accepted = self.accepted_awaiting_merge(None).await?.len();
         Ok(WorkCounts {
-            working: look.running.len(),
+            working: self.running_map().len(),
             pending_approvals: self.tools.approvals().list_pending(None).await?.len(),
-            reviewing_tasks: look
-                .tasks
-                .values()
-                .filter(|t| t.status == TaskStatus::Reviewing)
-                .count(),
-            blocked_tasks: look
-                .tasks
-                .values()
-                .filter(|t| t.status == TaskStatus::Blocked)
-                .count(),
+            // Accepted work that only waits for its merge needs no review.
+            reviewing_tasks: count(TaskStatus::Reviewing).saturating_sub(accepted),
+            blocked_tasks: count(TaskStatus::Blocked),
             waiting_runs: self.engine.waiting_for_resources().await?.len(),
         })
     }
@@ -529,7 +553,7 @@ impl AppCore {
     pub async fn reviews_pending(&self, company: Option<CompanyId>) -> CoreResult<Vec<TaskView>> {
         let look = self.lookup(company).await?;
         let mut out = Vec::new();
-        for brief in look.briefs(TaskStatus::Reviewing, company) {
+        for brief in self.reviewing_briefs(&look, company).await? {
             out.push(self.task_view(brief.id).await?);
         }
         Ok(out)
@@ -764,7 +788,8 @@ impl AppCore {
         })
     }
 
-    pub async fn run_detail(&self, id: RunId) -> CoreResult<RunDetail> {
+    pub async fn run_detail(&self, actor: &Actor, id: RunId) -> CoreResult<RunDetail> {
+        self.require_run_view(actor, id).await?;
         let store = self.engine.store();
         let run = store.get(id).await?;
         let mut titles = HashMap::new();
@@ -778,12 +803,21 @@ impl AppCore {
             objective: run.objective.clone(),
             notes: run.state.notes.clone(),
             result: run.state.result.clone(),
+            cut_offs: run.state.cut_offs.clone(),
             transcript: store.messages(id).await?,
             executions: store.executions(id).await?,
             handovers: store.handovers(id).await?,
             tool_calls: self.tools.audit().for_run(id).await?,
             project_notes: aai_workforce::ProjectNotesStore::new(self.db.pool().clone())
                 .get(id)
+                .await?,
+            trace: crate::run_trace::RunTraceStore::new(self.db.clone())
+                .trace(
+                    id,
+                    self.gateway.usage(),
+                    &store.rewinds(id).await?,
+                    &self.catalog,
+                )
                 .await?,
         })
     }

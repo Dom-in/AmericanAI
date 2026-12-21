@@ -28,15 +28,27 @@
 //!
 //! A script file the command runs (`./cleanup.ps1`, `-File x.ps1`) is not
 //! opened; nor is code run through an interpreter's own file argument. Those
-//! are already high risk under the shell policy. This guard is about the
+//! are already high risk under the shell policy. git aliases are read from
+//! the repository's own config ([`gitconfig`]); the global `~/.gitconfig`
+//! and included files are not.
+//!
+//! # Owner additions
+//!
+//! The owner may add patterns that always ask ([`extra`]). They can only
+//! add to the rules above; nothing here can be switched off. This guard is about the
 //! obvious and the disguised forms of the commands above, not a sandbox.
 
 use serde::Serialize;
 
+pub mod extra;
+pub mod gitconfig;
 mod lex;
 mod rules;
 
+pub use extra::{ExtraPattern, GuardExtras, PatternError, parse_patterns};
 pub use lex::{Command, Word, commands};
+use std::collections::HashMap;
+use std::sync::Arc;
 
 /// What kind of damage a command can do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
@@ -65,6 +77,8 @@ pub enum DestructiveKind {
     Uninstall,
     /// What would run cannot be read from the text.
     Unreadable,
+    /// Matches one of the owner's extra "always ask" patterns.
+    OwnerPattern,
 }
 
 impl DestructiveKind {
@@ -80,8 +94,22 @@ impl DestructiveKind {
             Self::Format => "formats, wipes or repartitions a disk",
             Self::Uninstall => "uninstalls software from this computer",
             Self::Unreadable => "runs a command that cannot be read before it runs",
+            Self::OwnerPattern => "matches a command you asked to always be asked about",
         }
     }
+
+    /// Every kind the built-in rules report, for the settings screen.
+    pub const BUILT_IN: [DestructiveKind; 9] = [
+        Self::RecursiveDelete,
+        Self::ManyFiles,
+        Self::DiscardChanges,
+        Self::CleanUntracked,
+        Self::ForcePush,
+        Self::DropData,
+        Self::Format,
+        Self::Uninstall,
+        Self::Unreadable,
+    ];
 }
 
 /// One destructive command found in a call.
@@ -95,12 +123,18 @@ pub struct DestructiveFinding {
     /// It acts on the whole working tree rather than on named paths
     /// (`git reset --hard`, `git clean`).
     pub whole_tree: bool,
+    /// The owner's pattern it matched ([`DestructiveKind::OwnerPattern`]).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pattern: Option<String>,
 }
 
 impl DestructiveFinding {
     /// One line for the approval card.
     pub fn summary(&self) -> String {
         let mut s = format!("`{}` {}", self.command, self.kind.describe());
+        if let Some(p) = &self.pattern {
+            s.push_str(&format!(" (`{p}`)"));
+        }
         if self.whole_tree {
             s.push_str(" (the whole working folder)");
         } else if !self.targets.is_empty() {
@@ -110,15 +144,40 @@ impl DestructiveFinding {
     }
 }
 
+/// What a scan knows besides the command text.
+#[derive(Debug, Clone, Default)]
+pub struct Context {
+    /// git aliases from the repository config ([`gitconfig::repo_aliases`]).
+    pub git_aliases: HashMap<String, String>,
+    /// The owner's extra patterns.
+    pub extra: Arc<Vec<ExtraPattern>>,
+}
+
+impl Context {
+    fn scan_state(&self) -> rules::Aliases {
+        rules::Aliases(HashMap::new(), self.git_aliases.clone(), self.extra.clone())
+    }
+}
+
 /// Destructive commands in a script given to the shell.
 pub fn in_script(script: &str) -> Vec<DestructiveFinding> {
+    in_script_with(script, &Context::default())
+}
+
+/// [`in_script`] with repository git aliases and the owner's patterns.
+pub fn in_script_with(script: &str, cx: &Context) -> Vec<DestructiveFinding> {
     let mut out = Vec::new();
-    rules::scan_script(script, 0, &mut rules::Aliases::default(), &mut out);
+    rules::scan_script(script, 0, &mut cx.scan_state(), &mut out);
     dedupe(out)
 }
 
 /// Destructive commands in a direct `program` + `args` invocation (no shell).
 pub fn in_direct(program: &str, args: &[String]) -> Vec<DestructiveFinding> {
+    in_direct_with(program, args, &Context::default())
+}
+
+/// [`in_direct`] with repository git aliases and the owner's patterns.
+pub fn in_direct_with(program: &str, args: &[String], cx: &Context) -> Vec<DestructiveFinding> {
     let words: Vec<Word> = std::iter::once(program)
         .chain(args.iter().map(String::as_str))
         .map(|w| Word {
@@ -131,7 +190,7 @@ pub fn in_direct(program: &str, args: &[String]) -> Vec<DestructiveFinding> {
         words,
         ..Command::default()
     };
-    rules::scan_command(&command, 0, &mut rules::Aliases::default(), &mut out);
+    rules::scan_command(&command, 0, &mut cx.scan_state(), &mut out);
     dedupe(out)
 }
 

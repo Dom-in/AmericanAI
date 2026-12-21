@@ -29,10 +29,9 @@ changes. Two parts are data only and still need a caller to apply them:
 
 2. **Skill assignments.** `RepoDefaults::skill_assignments` lists
    `(role title, skill id)` pairs: the Lua & Resource Scripter and the
-   Researcher get the built-in `aai-skills` skill `americasm-expert`. After
-   instantiation, map each title to the created employee and call
-   `SkillService::assign(&SkillRef { package_id: BUILTIN_PACKAGE_ID.into(), name: "americasm-expert".into() }, &Scope::Employee(id.to_string()), true)`
-   (`BUILTIN_PACKAGE_ID` = `americanai.starter-skills`; the package must be
-   approved first, or `assign` refuses).
+   Researcher get the official marketplace skill `americasm-expert`, if the
+   owner has downloaded it. `AppCore::apply_template_extras` adds it with
+   `skill_add_to`; otherwise the skill is named in
+   `TemplateExtrasReport::skills_to_download` and nobody gets it.
    The org-level `Skill` entries named "AmericasM Expert" are competency labels
    only; they do not enable the skill.

@@ -8,9 +8,12 @@
 
 mod attempt;
 mod destructive_gate;
+mod edited;
 mod exec;
 mod grant_gate;
 mod net_gate;
+
+pub use exec::HELD_BY_GUARD;
 
 use crate::approval::{ApprovalId, ApprovalStore};
 use crate::audit::{AuditDecision, AuditLog};
@@ -241,6 +244,7 @@ impl ToolRegistry {
                     assessment: &vetted.assessment,
                     risk,
                     note: Some(error.to_string()),
+                    destructive: false,
                 };
                 return self.hold_for_approval(attempt, held, args).await;
             }
@@ -253,7 +257,7 @@ impl ToolRegistry {
         // Standing and run grants: checked in code, after vetting, never
         // when the policy or the emergency stop denies.
 
-        let note = match self
+        let (note, decision) = match self
             .consult_grants(ctx, &vetted, risk, &args, decision)
             .await
         {
@@ -272,7 +276,8 @@ impl ToolRegistry {
                     .refuse(attempt, AuditDecision::DeniedPolicy, error)
                     .await;
             }
-            GrantStep::Policy { note } => note,
+            GrantStep::Policy { note } => (note, decision),
+            GrantStep::Hold { note } => (Some(note), ApprovalDecision::RequireApproval),
         };
 
         if matches!(decision, ApprovalDecision::RequireApproval) {
@@ -281,6 +286,7 @@ impl ToolRegistry {
                 assessment: &vetted.assessment,
                 risk,
                 note,
+                destructive: false,
             };
             self.hold_for_approval(attempt, held, args).await
         } else {

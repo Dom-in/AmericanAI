@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Maximize2, Play, Square, ZoomIn, ZoomOut } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { useNavigate } from "react-router";
+import { Bird } from "@/components/avatar";
 import { ConfirmDialog } from "@/components/Dialog";
 import { Badge, Button, ErrorState, IconButton, Panel, cx } from "@/components/ui";
 import type { EmployeeRow, OrgView } from "@/lib/api";
@@ -10,8 +11,9 @@ import { queryKeys } from "@/lib/events";
 import { useCompanyWorkState } from "@/lib/queries";
 import { MAP_GROUP, MAP_GROUPS, MAP_NODE_R, clampZoom, layoutTeamMap, mapGroup, statusWord, type MapGroup } from "@/lib/teammap";
 import { toast } from "@/lib/toast";
-import { hueSlot, initials } from "@/lib/work";
+import { initials } from "@/lib/work";
 import { t } from "@/lib/i18n";
+import { backendLine, taskTitle } from "@/lib/backendText";
 
 /** The company drawn around its lead: who is doing what, live. */
 export function TeamMap({ org }: { org: OrgView }) {
@@ -52,7 +54,7 @@ function CompanyWorkControls({ companyId, companyName }: { companyId: string; co
           `${t("org.startedTasks", { count: started })}, ${t("org.notStarted", { n: report.not_started.length })}`,
           report.not_started
             .slice(0, 3)
-            .map((n) => `${n.title}: ${n.reason}`)
+            .map((n) => `${taskTitle(n.title)}: ${backendLine(n.reason)}`)
             .join("\n"),
         );
     },
@@ -258,10 +260,9 @@ function MapPerson({ x, y, row, group, onOpen, onKey, onFocus }: { x: number; y:
     <g className={cx("tm-node", group === "off" && "is-off")} transform={`translate(${x} ${y})`} role="link" tabIndex={0} aria-label={label} onClick={onOpen} onKeyDown={onKey} onFocus={onFocus}>
       <title>{label}</title>
       <circle r={r + 5} className={cx("tm-ring", `tm-ring-${group}`)} />
-      <circle r={r} className={cx("tm-face", `tm-hue-${hueSlot(e.name)}`)} />
-      <text className="tm-initials" dy="0.35em">
-        {initials(e.name)}
-      </text>
+      <svg x={-r} y={-r} width={r * 2} height={r * 2} viewBox="0 0 64 64" aria-hidden>
+        <Bird id={e.id} />
+      </svg>
       {row.open_tasks > 0 && (
         <g className="tm-badge" transform={`translate(${r * 0.8} ${-r * 0.8})`}>
           <circle r={9} />

@@ -17,6 +17,8 @@ const DAY_THIS_YEAR = fmt({ month: "short", day: "numeric" });
 const DAY_WITH_YEAR = fmt({ month: "short", day: "numeric", year: "numeric" });
 const DATE_TIME = fmt({ month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" });
 const CLOCK = fmt({ hour: "numeric", minute: "2-digit" });
+const DAY_CLOCK = fmt({ month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+const YEAR_DAY_CLOCK = fmt({ month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
 // Same output as `Date.prototype.toLocaleDateString()` with no arguments (the system locale).
 const DATE = new Intl.DateTimeFormat();
 
@@ -103,7 +105,7 @@ export function formatContext(tokens: number | null | undefined): string {
 }
 
 export const PRICING_SOURCE_LABEL: Record<InfoSource, string> = {
-  provider: "provider-reported",
+  provider: "from the AI service",
   user: "set by you",
   local: "local, no per-token charge",
   unknown: "unknown",
@@ -163,6 +165,19 @@ export function formatClock(iso: IsoDateTime): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return UNKNOWN;
   return CLOCK.format(d);
+}
+
+/**
+ * When a message was sent, short, in local time and the app language: the
+ * clock for today ("14:05"), with the day before that ("Dec 19, 14:05") and
+ * the year when it is another year. The full date goes in the hover title
+ * ({@link formatDateTime}).
+ */
+export function formatSentAt(iso: IsoDateTime, now: Date = new Date()): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return UNKNOWN;
+  if (d.toDateString() === now.toDateString()) return CLOCK.format(d);
+  return (d.getFullYear() === now.getFullYear() ? DAY_CLOCK : YEAR_DAY_CLOCK).format(d);
 }
 
 /** "account_health_changed" -> "Account health changed". */

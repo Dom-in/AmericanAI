@@ -421,10 +421,15 @@ async fn a_third_party_package_named_americanai_is_not_official() {
 }
 
 #[tokio::test]
-async fn the_empty_marketplace() {
+async fn the_marketplace_before_anything_is_installed() {
     let env = env().await;
     let market = env.svc.marketplace().await.unwrap();
-    assert!(market.items.is_empty() && market.sources.is_empty());
+    assert!(market.sources.is_empty());
+    // Only what the app can download itself, and none of it is there yet.
+    assert_eq!(market.items.len(), env.svc.official_index().skills.len());
+    assert!(market.items.iter().all(|i| {
+        matches!(i.origin, MarketOrigin::Official { .. }) && i.state == MarketState::Available
+    }));
     assert_eq!(market.essentials.added, 0);
     assert!(market.essentials.skills.is_empty());
 }

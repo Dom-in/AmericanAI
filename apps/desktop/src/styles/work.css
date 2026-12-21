@@ -52,7 +52,7 @@
   font-weight: 600;
   white-space: nowrap;
 }
-.agent-status-accent { background: var(--accent-soft); color: var(--info); }
+.agent-status-accent { background: var(--info-soft); color: var(--info); }
 .agent-status-warn { background: var(--warn-soft); color: var(--warn); }
 .agent-status-ok { background: var(--ok-soft); color: var(--ok); }
 .agent-status-danger { background: var(--danger-soft); color: var(--danger); }
@@ -350,6 +350,33 @@
   justify-content: space-between;
   gap: var(--s2);
 }
+/* Owner notes (steer): the owner's own messages, and those not read yet. */
+.transcript > .transcript-owner {
+  border-left-color: var(--warn);
+  background: var(--warn-soft);
+  padding-block: var(--s2);
+  border-radius: 0 var(--r-sm) var(--r-sm) 0;
+}
+.transcript > .transcript-pending {
+  border-left-style: dashed;
+}
+.note-composer {
+  display: grid;
+  gap: var(--s2);
+  margin-top: var(--s4);
+  padding-top: var(--s3);
+  border-top: 1px solid var(--border);
+}
+.panel-body > .note-composer:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.note-composer .row-actions {
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--s3);
+}
 .rewind-heading {
   margin: 0;
   font-size: var(--t-13);
@@ -449,6 +476,19 @@ a.btn {
 .template-option .muted {
   font-size: var(--t-12);
 }
+.template-option-name {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+}
+.template-icon {
+  flex: none;
+  color: var(--text-muted);
+}
+.template-option.is-selected .template-icon {
+  color: var(--accent);
+}
 .template-option.is-selected {
   border-color: var(--accent-line);
   background: var(--bg-selected);
@@ -461,6 +501,15 @@ a.btn {
   border-radius: var(--r-md);
   background: var(--bg-sunken);
   font-size: var(--t-12);
+}
+.roster-starters {
+  margin-top: var(--s3);
+}
+.roster-starters ul {
+  display: grid;
+  gap: var(--s1);
+  margin: var(--s1) 0 0;
+  padding-left: var(--s4);
 }
 .template-roster > p {
   margin: 0 0 var(--s3);
@@ -690,6 +739,9 @@ a.btn {
   gap: var(--s3);
   border-bottom: 1px solid var(--border);
 }
+.task-head:last-child {
+  border-bottom: 0;
+}
 .task-head-marks,
 .task-head-actions {
   display: flex;
@@ -697,6 +749,9 @@ a.btn {
   align-items: center;
   gap: var(--s3);
   min-width: 0;
+}
+.task-head-actions > .select {
+  width: auto;
 }
 
 .timeline {
@@ -714,6 +769,108 @@ a.btn {
 .timeline time,
 .timeline .faint {
   font-size: var(--t-12);
+}
+
+/* Rare controls behind one quiet line (features/tasks/MoreOptions.tsx). */
+.more-options > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  width: fit-content;
+  min-height: var(--h-md);
+  padding: 0 var(--s3) 0 var(--s2);
+  border-radius: var(--r-md);
+  color: var(--text-muted);
+  font-weight: var(--w-medium);
+  cursor: pointer;
+  list-style: none;
+}
+.more-options > summary::-webkit-details-marker {
+  display: none;
+}
+.more-options > summary::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  margin: 0 var(--s1);
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform var(--d-fast) var(--ease-out);
+}
+.more-options[open] > summary::before {
+  transform: rotate(45deg);
+}
+@media (hover: hover) and (pointer: fine) {
+  .more-options > summary:hover {
+    background: var(--bg-hover);
+    color: var(--text);
+  }
+}
+.more-options-body {
+  display: grid;
+  gap: var(--s5);
+  padding-top: var(--s4);
+}
+
+/* The task list sits on the page itself: hairlines between rows, no box around them. */
+.task-list {
+  display: grid;
+  gap: var(--s3);
+  min-width: 0;
+}
+.task-tools {
+  display: grid;
+  gap: var(--s2);
+}
+.task-tools > [hidden] {
+  display: none;
+}
+.task-list .table th {
+  background: var(--bg-app);
+  font-weight: var(--w-medium);
+}
+.task-list .table td {
+  height: 52px;
+  border-bottom-color: var(--border-subtle);
+}
+.task-list .table :is(th, td):first-child {
+  padding-left: var(--s2);
+}
+.task-list .table :is(th, td):last-child {
+  padding-right: var(--s2);
+}
+.task-list-foot {
+  padding: 0 var(--s2);
+  font-size: var(--t-12);
+}
+.task-suggestions .fact-list {
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--bg-surface);
+}
+.task-suggestions .fact-list > li {
+  padding-block: var(--s3);
+}
+.task-suggestion-why {
+  display: block;
+  font-size: var(--t-12);
+}
+/* "Who should do it?" on a task nobody has yet. */
+.task-give {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s4);
+  border-bottom: 1px solid var(--border);
+}
+.task-give label {
+  font-weight: var(--w-strong);
+}
+.task-give .select {
+  width: auto;
+  min-width: 220px;
 }
 
 /* ---- Board ----------------------------------------------------------------- */
@@ -767,6 +924,36 @@ a.btn {
   font-size: var(--t-13);
   font-weight: 600;
 }
+.board-filters {
+  flex: none;
+}
+.board-lane-empty {
+  margin: 0 var(--s2) var(--s2);
+  padding: var(--s3) var(--s2);
+  border: 1px dashed var(--border);
+  border-radius: var(--r-md);
+  color: var(--text-faint);
+  font-size: var(--t-12);
+  text-align: center;
+}
+.board.is-dragging .board-lane.is-over .board-lane-empty {
+  border-color: var(--accent-line);
+  color: var(--text-muted);
+}
+.due-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.due-mark.due-soon {
+  color: var(--warn);
+}
+.due-mark.due-overdue {
+  color: var(--danger);
+  font-weight: 600;
+}
 .board-cards {
   flex: 1;
   display: grid;
@@ -791,7 +978,7 @@ a.btn {
   user-select: none;
 }
 .board-card.is-working {
-  border-left: 2px solid var(--info);
+  border-color: color-mix(in srgb, var(--info) 55%, var(--border));
 }
 .board-card.is-lifted {
   opacity: 0.4;
@@ -951,6 +1138,15 @@ a.btn {
   gap: var(--s2);
 }
 
+/* Held calls decided on the task page, with the inbox's card. */
+.task-approvals {
+  display: grid;
+  gap: var(--s3);
+}
+.task-approvals .approval-card {
+  max-width: none;
+}
+
 /* ---- Review inbox: rank, reasons, files and batched comments -------------------- */
 
 .inbox-entry {
@@ -983,6 +1179,10 @@ a.btn {
 .inbox-risk-spacer {
   flex: 1;
 }
+.inbox-why {
+  display: grid;
+  gap: var(--s2);
+}
 .inbox-reasons,
 .inbox-comment-list {
   display: grid;
@@ -1007,6 +1207,54 @@ a.btn {
 .inbox-files .fact-list > li > :last-child:not(.row-actions) {
   flex-basis: 100%;
   margin: 0;
+}
+
+/* ---- Review inbox: list beside the selected item (SplitView + ListRow) --------- */
+
+.inbox-head {
+  align-items: center;
+  flex-wrap: wrap;
+}
+/* Inside a scrolling page the panes grow with their content instead of scrolling. */
+.inbox-split {
+  height: auto;
+  align-items: start;
+}
+.inbox-split > .split-list,
+.inbox-split > .split-detail {
+  overflow: visible;
+}
+.inbox-list-pane {
+  position: sticky;
+  top: 0;
+  display: grid;
+  gap: var(--s2);
+  padding-right: var(--s4);
+}
+.inbox-list-pane p {
+  margin: 0;
+  font-size: var(--t-12);
+}
+/* The legend wraps as one line of text, keys inline, in a narrow list pane. */
+.inbox-list-pane .key-legend {
+  display: block;
+  line-height: 22px;
+}
+.inbox-row-icon {
+  color: var(--text-muted);
+}
+.inbox-row-end {
+  display: grid;
+  justify-items: end;
+  gap: var(--s1);
+}
+.inbox-detail {
+  min-width: 0;
+  padding-left: var(--s5);
+}
+.inbox-detail .approval-card,
+.inbox-detail .review-card {
+  max-width: none;
 }
 
 /* ---- Home briefing and notifications ------------------------------------------ */

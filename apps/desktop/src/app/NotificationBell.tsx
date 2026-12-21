@@ -9,9 +9,17 @@ import { formatRelative } from "@/lib/format";
 import { useNotifications, useUnreadNotifications } from "@/lib/queries";
 import { toast } from "@/lib/toast";
 import { t, useT } from "@/lib/i18n";
+import { backendLine } from "@/lib/backendText";
 
-/** Where a notification leads: the review queue for approvals, else the thing it is about. */
-export function notificationTarget(n: Pick<AppNotification, "kind" | "entities">): string | null {
+/**
+ * How the backend titles an automation's question (aai-comms `mapping.rs`, fixed by a test there).
+ * Its entities name no automation, and a question is answered on the Automations page.
+ */
+const AUTOMATION_QUESTION = "Automation needs your answer";
+
+/** Where a notification leads: where approvals are decided, else the thing it is about. */
+export function notificationTarget(n: Pick<AppNotification, "kind" | "entities" | "title">): string | null {
+  if (n.kind === "approval_needed" && n.title.startsWith(AUTOMATION_QUESTION)) return "/workflows";
   if (n.kind === "approval_needed") return "/reviews";
   if (n.entities.task) return `/tasks/${n.entities.task}`;
   if (n.entities.employee) return `/employees/${n.entities.employee}`;
@@ -101,8 +109,8 @@ export function NotificationBell() {
                   <button type="button" className={cx("bell-item", !n.read_at && "is-unread")} onClick={() => openItem(n)}>
                     <StatusDot className="bell-dot" tone={SEVERITY_TONE[n.severity] ?? "neutral"} label={`${severityLabel(n.severity)}:`} />
                     <span className="bell-item-text">
-                      <strong>{n.title}</strong>
-                      {n.body && <span className="muted">{n.body}</span>}
+                      <strong>{backendLine(n.title)}</strong>
+                      {n.body && <span className="muted">{backendLine(n.body)}</span>}
                       <span className="faint">
                         {formatRelative(n.created_at)}
                         {n.read_at ? "" : ` · ${t("app.unread")}`}

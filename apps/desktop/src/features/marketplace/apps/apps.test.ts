@@ -17,9 +17,13 @@ import { appCardLink, isAppConnected, isAppConnectedIn, useAppConnected } from "
 import { connectionStage, featuredApps, filterApps, needsSummary } from "./logic";
 import { tab } from "./tab";
 
-function text(el: ReactElement): string {
+function html(el: ReactElement): string {
   const client = new QueryClient();
-  return renderToStaticMarkup(createElement(QueryClientProvider, { client }, createElement(MemoryRouter, null, el)))
+  return renderToStaticMarkup(createElement(QueryClientProvider, { client }, createElement(MemoryRouter, null, el)));
+}
+
+function text(el: ReactElement): string {
+  return html(el)
     .replace(/<[^>]+>/g, " ")
     .replace(/&#x27;/g, "'")
     .replace(/&quot;/g, '"')
@@ -96,17 +100,20 @@ const cards: AppCard[] = [
   { app: trello, support: "supported", connection: null },
 ];
 const overview: AppsOverview = { checked: "2026-12-19", apps: cards };
-const list = (over: Partial<Parameters<typeof AppsListView>[0]>) => text(createElement(AppsListView, { data: overview, error: null, loading: false, query: "", category: null, ...over }));
+const listView = (over: Partial<Parameters<typeof AppsListView>[0]>) => createElement(AppsListView, { data: overview, error: null, loading: false, query: "", category: null, ...over });
+const list = (over: Partial<Parameters<typeof AppsListView>[0]>) => text(listView(over));
+const listHtml = (over: Partial<Parameters<typeof AppsListView>[0]>) => html(listView(over));
 
 describe("the apps list", () => {
-  it("shows the featured row from the data flag, and every app once in All apps", () => {
+  it("shows the featured row from the data flag, then every other app once", () => {
     const out = list({});
     expect(out).toContain("Featured");
-    expect(out).toContain("All apps");
-    expect(out.indexOf("Featured")).toBeLessThan(out.indexOf("All apps"));
-    expect(out).toContain("OAuth sign-in: not supported yet");
+    expect(out).toContain("More apps");
+    expect(out.indexOf("Featured")).toBeLessThan(out.indexOf("More apps"));
+    expect(listHtml({}).match(/<article/g)).toHaveLength(cards.length);
+    expect(out).toContain("Browser sign-in: not tried yet");
     expect(out).toContain("Community");
-    expect(out).toContain("Needs an API token");
+    expect(out).toContain("Needs an access key");
     expect(out).toContain("MCP Servers");
     expect(out).not.toMatch(/popular|downloads|installs|rating/i);
   });
@@ -120,9 +127,29 @@ describe("the apps list", () => {
     expect(list({ query: "zzz" })).toContain("No app matches");
   });
 
+  it("puts an app whose name was typed before apps that only mention it", () => {
+    const aide = app({ id: "aide", name: "Aide", summary: "Works with Trello boards." });
+    const found = filterApps([{ app: aide, support: "supported", connection: null }, ...cards], "trello", null);
+    expect(found.map((c) => c.app.id)).toEqual(["trello", "aide"]);
+    const calls = app({ id: "calls", name: "Calls", summary: "Not like Slack." });
+    const searched = list({ query: "slack", data: { checked: "x", apps: [{ app: calls, support: "supported", connection: null }, cards[2]!] } });
+    expect(searched.indexOf("by Slack")).toBeLessThan(searched.indexOf("Not like Slack."));
+    expect(searched).not.toContain("Not ready yet");
+  });
+
+  it("keeps apps that cannot be connected yet in their own section at the end", () => {
+    const out = list({});
+    expect(out.indexOf("Trello")).toBeLessThan(out.indexOf("Not ready yet"));
+    expect(out.indexOf("Not ready yet")).toBeLessThan(out.indexOf("Slack"));
+    const slackOnly = list({ category: "communication" });
+    expect(slackOnly).toContain("Not ready yet");
+    expect(slackOnly).not.toContain("All apps");
+    expect(list({ category: "coding" })).not.toContain("Not ready yet");
+  });
+
   it("has an empty state, a loading state and an error state", () => {
     expect(list({ data: { checked: "x", apps: [] } })).toContain("No apps in this build");
-    expect(list({ data: undefined, loading: true })).not.toContain("All apps");
+    expect(list({ data: undefined, loading: true })).not.toContain("More apps");
     expect(list({ error: new Error("backend down") })).toContain("The apps could not be loaded");
     expect(list({ error: new Error("backend down") })).toContain("backend down");
   });
@@ -149,7 +176,7 @@ describe("an app's page", () => {
 
   it("does not offer Connect for an OAuth-only server", () => {
     const out = text(createElement(AppDetailView, { card: cards[2]!, backTo: "/", onConnect: () => {} }));
-    expect(out).toContain("does not support yet");
+    expect(out).toContain("can't be connected from here");
     expect(out).not.toMatch(/>\s*Connect\s*</);
   });
 });
@@ -211,8 +238,18 @@ describe("helpers and the tab", () => {
     expect(needsSummary(app({ needs: [] }))).toBe("none");
   });
 
-  it("registers the Apps tab with the nine categories", () => {
+  it("registers the Apps tab with its categories", () => {
     expect(tab.id).toBe("apps");
-    expect(tab.categories().map((c) => c.label)).toEqual(["Productivity", "Documents", "Design", "Research", "Data & Analytics", "Automation", "Coding", "Communication", "Other"]);
+    expect(tab.categories().map((c) => c.label)).toEqual(["Productivity", "Documents", "Design", "Research", "Data & Analytics", "Automation", "Coding", "Hosting & Databases", "Communication", "Customers & Sales", "Marketing & E-mail", "Finance", "Other"]);
+  });
+});
+
+describe("the Discord bot's page", () => {
+  it("sets the bot up on the page itself, not in Settings", () => {
+    const bot = app({ id: "discord-bot", name: "Discord bot", provenance: "builtin", connect: { kind: "builtin", settings_path: "/marketplace/apps/discord-bot" } });
+    const page = text(createElement(AppDetailView, { card: { app: bot, support: "builtin", connection: null }, backTo: "/", onConnect: () => {} }));
+    expect(page).toContain("Your Discord bot");
+    expect(page).not.toContain("Open settings");
+    expect(page).not.toContain("in Settings");
   });
 });

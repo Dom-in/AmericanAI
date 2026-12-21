@@ -15,12 +15,18 @@
 //!   - outbound per-minute cap and the server's `retry_after` honoured;
 //!   - unpaired senders are rate limited, their events capped, and each
 //!     gets only a few pairing guesses.
+//! * **Discord** ([`discord`]) is a conversation with the employees. It
+//!   shares the pairing codes, credential store, limits, stranger guard,
+//!   events and emergency stop above. It decides approvals only for the one
+//!   account the owner chose at the desk, by the rules above, with a typed
+//!   one-time code in place of a button.
 //! * **App seams.** [`DecisionSink`], [`EmergencyStop`] and [`AuditSink`] are
 //!   implemented by the app. See `WIRING.md`.
 
 pub mod channel;
 pub mod channels;
 pub mod crypto;
+pub mod discord;
 pub mod error;
 pub mod hooks;
 mod link;
@@ -37,8 +43,8 @@ pub use channel::{
 };
 pub use channels::telegram::{TelegramFactory, looks_like_bot_token};
 pub use error::{ChannelError, LinkError, LinkResult};
-pub use hooks::{AuditSink, DecisionOutcome, DecisionSink, EmergencyStop, Hooks};
-pub use link::{LOCKED_REPLY, LinkConfig, OwnerLink, integration_info};
+pub use hooks::{AuditSink, DecisionOutcome, DecisionSink, EmergencyStop, Hooks, StopReport};
+pub use link::{LOCKED_REPLY, LinkConfig, OwnerLink, Reminder, Resend, integration_info};
 pub use model::{
     ApprovalNotice, ChannelDecision, ChannelKind, IntegrationStatus, LinkEvent, Notice,
     PairingCode, PhoneVerdict, StatusView, StopRequest, phone_may_approve,

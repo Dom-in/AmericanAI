@@ -56,8 +56,9 @@ export function matchScore(query: string, text: string): number | null {
 /**
  * Commands matching `query`, best first. With an empty query the original
  * order is kept. Titles outrank keyword and hint matches; ties keep input order.
+ * `boost` (optional) adds a small bonus per command, e.g. from how often it is used.
  */
-export function filterCommands<C extends Pick<PaletteCommand, "title" | "keywords" | "hint" | "section">>(commands: readonly C[], query: string): C[] {
+export function filterCommands<C extends Pick<PaletteCommand, "title" | "keywords" | "hint" | "section">>(commands: readonly C[], query: string, boost?: (command: C) => number): C[] {
   if (query.trim() === "") return [...commands];
   const scored: (ScoredCommand<C> & { index: number })[] = [];
   commands.forEach((command, index) => {
@@ -66,7 +67,7 @@ export function filterCommands<C extends Pick<PaletteCommand, "title" | "keyword
     const extra = normalise(`${command.keywords ?? ""} ${command.hint ?? ""} ${command.section}`);
     const secondary = extra.includes(normalise(query).trim()) ? matchScore(query, extra) : null;
     const score = Math.max(title === null ? -1 : title + 1000, secondary === null ? -1 : secondary);
-    if (score >= 0) scored.push({ command, score, index });
+    if (score >= 0) scored.push({ command, score: score + (boost?.(command) ?? 0), index });
   });
   scored.sort((a, b) => b.score - a.score || a.index - b.index);
   return scored.map((s) => s.command);
@@ -90,4 +91,25 @@ export function groupBySection<C extends Pick<PaletteCommand, "section">>(comman
 export function cycleIndex(current: number, delta: number, length: number): number {
   if (length <= 0) return 0;
   return (((current + delta) % length) + length) % length;
+}
+
+/** What a key press in the palette's search box does. */
+export type PaletteKeyAction = { kind: "move"; delta: 1 | -1 } | { kind: "run"; index: number | null } | { kind: "scope" } | { kind: "close" } | null;
+
+/**
+ * The palette's keys: arrows move, Enter opens the chosen row, Ctrl+1..9 opens the nth row,
+ * Tab switches the search scope, Esc and Ctrl+K close. Anything else is typing (`null`).
+ * `index` null means the chosen row.
+ */
+export function paletteKey(e: Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "shiftKey" | "altKey">): PaletteKeyAction {
+  const ctrl = e.ctrlKey || e.metaKey;
+  if (e.altKey) return null;
+  if (!ctrl && !e.shiftKey && e.key === "ArrowDown") return { kind: "move", delta: 1 };
+  if (!ctrl && !e.shiftKey && e.key === "ArrowUp") return { kind: "move", delta: -1 };
+  if (!ctrl && !e.shiftKey && e.key === "Enter") return { kind: "run", index: null };
+  if (!ctrl && !e.shiftKey && e.key === "Tab") return { kind: "scope" };
+  if (!ctrl && e.key === "Escape") return { kind: "close" };
+  if (ctrl && !e.shiftKey && e.key.toLowerCase() === "k") return { kind: "close" };
+  if (ctrl && !e.shiftKey && /^[1-9]$/.test(e.key)) return { kind: "run", index: Number(e.key) - 1 };
+  return null;
 }

@@ -6,7 +6,7 @@
 use super::{Dispatcher, WorkOutcome};
 use crate::external::ExternalOutcome;
 use aai_core::{CoreError, CoreResult};
-use aai_runtime::{AgentStatus, Run};
+use aai_runtime::{AgentStatus, Run, StopCause};
 use aai_tasks::{FailureCategory, FailureInfo, Task, TaskResult, TaskStatus, Transition};
 
 impl Dispatcher {
@@ -69,6 +69,7 @@ impl Dispatcher {
         }
         run.status = AgentStatus::Working;
         run.state.status_reason = None;
+        run.state.stop_cause = None;
         run.state.retry_at = None;
         if let Err(e) = self.engine.store().save(&mut run).await {
             let e = CoreError::from(e);
@@ -76,7 +77,17 @@ impl Dispatcher {
             return Err(e);
         }
 
-        let outcome = match x.work(&task, &run, agent).await {
+        // A CLI takes no input mid-run: owner notes waiting for the task go
+        // into its prompt now, and count as read only if it actually ran.
+        let notes = self.engine.store().queued_notes(&run).await?;
+        let mut briefed = run.clone();
+        for n in &notes {
+            briefed.objective.push_str("\n\n");
+            briefed
+                .objective
+                .push_str(&aai_runtime::note_message_text(n));
+        }
+        let outcome = match x.work(&task, &briefed, agent).await {
             Ok(o) => o,
             Err(e) => {
                 // The launch itself broke: this run is over, the task goes back.
@@ -89,6 +100,9 @@ impl Dispatcher {
                 return Err(e);
             }
         };
+        if matches!(outcome, ExternalOutcome::Finished { .. }) && !notes.is_empty() {
+            self.engine.deliver_these_notes(&run, notes).await?;
+        }
         apply(&mut run, outcome);
         self.engine.store().save(&mut run).await?;
         let task = self.settle_external(task.id, &run, agent).await?;
@@ -170,6 +184,29 @@ fn apply(run: &mut Run, outcome: ExternalOutcome) {
         ExternalOutcome::Denied { reason } => {
             run.status = AgentStatus::Blocked;
             run.state.status_reason = Some(reason);
+            run.state.stop_cause = Some(StopCause::LaunchRefused);
+        }
+        ExternalOutcome::OverBudget {
+            reason,
+            retry_at,
+            unchecked,
+        } => {
+            // Recorded as the budget gate records a stopped model call, so
+            // every screen says it the same way.
+            let code = if unchecked {
+                crate::BUDGET_CHECK_FAILED
+            } else {
+                crate::BUDGET_BLOCKED
+            };
+            run.status = AgentStatus::WaitingForResources;
+            run.state.status_reason = Some(reason);
+            run.state.retry_at = retry_at;
+            run.state.stop_cause = Some(StopCause::Model { code: code.into() });
+        }
+        ExternalOutcome::NoRunLimit { reason } => {
+            run.status = AgentStatus::Blocked;
+            run.state.status_reason = Some(reason);
+            run.state.stop_cause = Some(StopCause::NoRunLimit);
         }
     }
 }

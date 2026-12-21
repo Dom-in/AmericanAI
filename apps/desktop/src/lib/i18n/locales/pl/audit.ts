@@ -1,5 +1,5 @@
 export default {
-  title: "Dziennik audytu",
+  title: "Dziennik bezpieczeństwa",
   description: "Odporny na manipulacje ślad bezpieczeństwa: każda decyzja człowieka, każda odmowa i zdarzenia istotne dla bezpieczeństwa. Każdy wpis jest powiązany z poprzednim.",
   whoActed: "Kto działał",
   anyone: "Ktokolwiek",

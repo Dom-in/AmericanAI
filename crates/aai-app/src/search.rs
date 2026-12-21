@@ -9,6 +9,7 @@
 //! every word of the query must occur in the name (case-insensitive).
 
 use crate::AppCore;
+use crate::company_scope::ShownCompanies;
 use crate::conversations::ConversationId;
 use aai_comms::{ChannelKind, Participant, SearchQuery};
 use aai_core::id::{CompanyId, EmployeeId, ProjectId, TaskId};
@@ -165,6 +166,17 @@ fn take(kind: SearchKind, mut found: Vec<Ranked>, limit: usize, out: &mut Global
 impl AppCore {
     /// Search everything the owner can open. An empty query finds nothing.
     pub async fn global_search(&self, q: GlobalSearchQuery) -> CoreResult<GlobalSearchResults> {
+        self.search_shown(q, &ShownCompanies::All).await
+    }
+
+    /// Search the companies in `shown` only. A company outside it is "not
+    /// found", like one that does not exist; records of no company are found
+    /// only when every company is shown.
+    pub(crate) async fn search_shown(
+        &self,
+        q: GlobalSearchQuery,
+        shown: &ShownCompanies,
+    ) -> CoreResult<GlobalSearchResults> {
         let text: String = q.text.trim().chars().take(MAX_QUERY_CHARS).collect();
         let limit = q
             .limit_per_kind
@@ -180,7 +192,8 @@ impl AppCore {
             return Ok(out);
         }
 
-        let all_companies = self.org.list_companies().await?;
+        let mut all_companies = self.org.list_companies().await?;
+        all_companies.retain(|c| shown.has(Some(c.id)));
         if let Some(c) = q.company
             && !all_companies.iter().any(|x| x.id == c)
         {
@@ -322,6 +335,7 @@ impl AppCore {
             .list()
             .await?
             .into_iter()
+            .filter(|_| shown.has(None))
             .filter_map(|c| {
                 let rank = name_rank(&words, &c.title)?;
                 Some(Ranked {
@@ -348,7 +362,8 @@ impl AppCore {
         let comms = self.comms_reader();
         let mut query = SearchQuery::text(text.clone());
         // Fetch extra so that company scoping still leaves a full page.
-        query.limit = ((limit + 1) * if q.company.is_some() { 4 } else { 1 }) as u32;
+        let scoped = q.company.is_some() || *shown != ShownCompanies::All;
+        query.limit = ((limit + 1) * if scoped { 4 } else { 1 }) as u32;
         let messages = comms.search(Participant::Owner, &query).await?;
         let mut channels = HashMap::new();
         let mut found = Vec::new();
@@ -362,6 +377,7 @@ impl AppCore {
             let author = match m.author {
                 Participant::Owner => "You".to_string(),
                 Participant::System => "System".to_string(),
+                Participant::Person(_) => "Another person".to_string(),
                 Participant::Employee(id) => employees
                     .get(&id)
                     .map(|e| e.name.clone())
@@ -372,6 +388,9 @@ impl AppCore {
                 _ => None,
             };
             let company = channel.company_id.or(author_company);
+            if !shown.has(company) {
+                continue;
+            }
             if let Some(scope) = q.company
                 && company != Some(scope)
             {

@@ -35,4 +35,5 @@ export default {
   failed: "{count} en échec",
   onlyThisTask: "Uniquement cette tâche",
   openTask: "Ouvrir la tâche",
+  viewRun: "Voir l'exécution",
 };

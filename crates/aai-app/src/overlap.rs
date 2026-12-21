@@ -21,17 +21,18 @@ use aai_codeindex::{CodeIndex, IndexOptions, RepoMapOptions, SymbolQuery};
 use aai_core::id::{CompanyId, TaskId};
 use aai_core::{CoreResult, Event, EventKind};
 use aai_tasks::Task;
-use aai_tasks::overlap::{Admission, Footprint, WorkLeases, admit, overlap_between};
-use chrono::{DateTime, Utc};
-use serde::Serialize;
+use aai_tasks::overlap::{
+    Admission, Footprint, OverlapNotices, WorkLeases, admit, overlap_between,
+};
 use serde_json::json;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 /// Folder inside a company workspace that holds its git worktrees
-/// (`aai_workforce::WORKTREES_DIR`). Paths under `worktrees/<name>/` are
+/// (`aai_workforce::WORKTREES_DIR`), as `worktrees/<repository>/<branch>/`
+/// (see `aai_git::WorktreeManager::create`). Paths inside a worktree are
 /// compared without that prefix, so two worktrees of one repository overlap.
 const WORKTREES_PREFIX: &str = "worktrees/";
 
@@ -41,109 +42,25 @@ const INDEX_WAIT: Duration = Duration::from_secs(20);
 /// A text mention matching more files than this is too vague to lease.
 const MAX_MATCHES_PER_MENTION: usize = 4;
 
-/// What kind of overlap a notice reports.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum OverlapKind {
-    /// The task waits until the other one ends (company setting).
-    Held,
-    /// The task runs next to the other one; the overlap is a warning.
-    Warned,
-    /// Both are under way and their leases meet.
-    RunningTogether,
-    /// A file write was not run: another task holds the file.
-    WriteHeld,
-    /// A file write ran although another task holds the file.
-    WriteWarned,
-    /// A delete or move of another task's files was refused (always).
-    DeleteRefused,
-}
+pub use aai_tasks::overlap::{OverlapKind, OverlapNotice};
 
-/// One overlap as the board shows it.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct OverlapNotice {
-    pub company_id: CompanyId,
-    pub task_id: TaskId,
-    pub other_task_id: TaskId,
-    pub other_title: String,
-    pub kind: OverlapKind,
-    pub files: Vec<String>,
-    pub modules: Vec<String>,
-    /// For people: what is shared and what was done about it.
-    pub reason: String,
-    pub at: DateTime<Utc>,
-}
-
-/// In-memory overlap state of the work layer.
+/// Overlap state of the work layer that is not in the database. The
+/// notices are (see [`aai_tasks::overlap::OverlapNotices`]).
 #[derive(Clone, Default)]
 pub(crate) struct OverlapState {
-    notices: Arc<Mutex<HashMap<TaskId, Vec<OverlapNotice>>>>,
     /// Decide-and-lease runs one task at a time, so two tasks starting at
     /// once cannot both miss each other.
     pub(crate) gate: Arc<tokio::sync::Mutex<()>>,
 }
 
-impl OverlapState {
-    fn lock(&self) -> MutexGuard<'_, HashMap<TaskId, Vec<OverlapNotice>>> {
-        // Plain data: a panicking holder leaves nothing half-updated that matters.
-        self.notices.lock().unwrap_or_else(|p| p.into_inner())
-    }
-
-    /// Replace the start-time notices of a task (write notices are kept).
-    fn set_start(&self, task: TaskId, notices: Vec<OverlapNotice>) {
-        let mut all = self.lock();
-        let list = all.entry(task).or_default();
-        list.retain(|n| !matches!(n.kind, OverlapKind::Held | OverlapKind::Warned));
-        list.extend(notices);
-        if list.is_empty() {
-            all.remove(&task);
-        }
-    }
-
-    pub(crate) fn add(&self, notice: OverlapNotice) {
-        let mut all = self.lock();
-        let list = all.entry(notice.task_id).or_default();
-        list.retain(|n| !(n.kind == notice.kind && n.other_task_id == notice.other_task_id));
-        list.push(notice);
-    }
-
-    /// The task ended: drop its notices and those about it. Returns the
-    /// tasks that were held behind it.
-    fn ended(&self, task: TaskId) -> Vec<TaskId> {
-        let mut all = self.lock();
-        all.remove(&task);
-        let mut waiting = Vec::new();
-        for (id, list) in all.iter_mut() {
-            if list
-                .iter()
-                .any(|n| n.other_task_id == task && n.kind == OverlapKind::Held)
-            {
-                waiting.push(*id);
-            }
-            list.retain(|n| n.other_task_id != task);
-        }
-        all.retain(|_, l| !l.is_empty());
-        waiting.sort();
-        waiting
-    }
-
-    fn for_company(&self, company: CompanyId) -> Vec<OverlapNotice> {
-        self.lock()
-            .values()
-            .flatten()
-            .filter(|n| n.company_id == company)
-            .cloned()
-            .collect()
-    }
-}
-
 /// A company-workspace-relative path as compared between tasks: without the
-/// `worktrees/<name>/` prefix of the worktree it is in.
+/// `worktrees/<repository>/<branch>/` prefix of the worktree it is in.
 pub(crate) fn repo_relative(rel: &str) -> String {
     let rel = rel.trim_start_matches('/');
     rel.strip_prefix(WORKTREES_PREFIX)
-        .and_then(|rest| rest.split_once('/'))
-        .map_or(rel, |(_, inside)| inside)
+        .and_then(|rest| rest.splitn(3, '/').nth(2))
+        .filter(|inside| !inside.is_empty())
+        .unwrap_or(rel)
         .to_string()
 }
 
@@ -220,6 +137,10 @@ fn predict_with_index(root: &Path, cache: &Path, text: &str) -> Footprint {
 impl AppCore {
     pub(crate) fn leases(&self) -> WorkLeases {
         WorkLeases::new(&self.db)
+    }
+
+    pub(crate) fn overlap_notices(&self) -> OverlapNotices {
+        OverlapNotices::new(&self.db)
     }
 
     fn company_root(&self, company: CompanyId) -> PathBuf {
@@ -315,7 +236,10 @@ impl AppCore {
             .collect::<Vec<_>>()
             .join(" ");
         let changed = !notices.is_empty();
-        self.work.overlap.set_start(task.id, notices);
+        if let Err(e) = self.overlap_notices().set_start(task.id, &notices).await {
+            // The decision stands; only the board misses it.
+            tracing::warn!(task = %task.id, error = %e, "could not store a task's overlap notices");
+        }
         if changed {
             self.publish_overlap(task, &message, held);
         }
@@ -397,7 +321,15 @@ impl AppCore {
             if let Err(e) = self.leases().release_task(task).await {
                 tracing::warn!(task = %task, error = %e, "could not release a task's leases; they lapse on their own");
             }
-            for waiting in self.work.overlap.ended(task) {
+            let waiting = match self.overlap_notices().ended(task).await {
+                Ok(w) => w,
+                Err(e) => {
+                    // Those tasks are decided again at their next start.
+                    tracing::warn!(task = %task, error = %e, "could not read the tasks held behind a task that ended");
+                    Vec::new()
+                }
+            };
+            for waiting in waiting {
                 if self.is_task_running(waiting) || self.is_stopped() {
                     continue;
                 }
@@ -420,7 +352,7 @@ impl AppCore {
     /// at start, file writes held or warned, and tasks under way whose
     /// leases meet.
     pub async fn work_overlaps(&self, company: CompanyId) -> CoreResult<Vec<OverlapNotice>> {
-        let mut out = self.work.overlap.for_company(company);
+        let mut out = self.overlap_notices().for_company(company).await?;
         let under_way = self.leases().footprints(company, aai_core::now()).await?;
         let running: HashSet<TaskId> = self.work_running().into_iter().map(|w| w.task_id).collect();
         for (i, (a, fa)) in under_way.iter().enumerate() {
@@ -467,9 +399,20 @@ mod tests {
 
     #[test]
     fn worktree_prefixes_are_dropped() {
-        assert_eq!(repo_relative("worktrees/feat-a/src/lib.rs"), "src/lib.rs");
+        assert_eq!(
+            repo_relative("worktrees/bank/feat-a/src/lib.rs"),
+            "src/lib.rs"
+        );
+        assert_eq!(
+            repo_relative("worktrees/bank/feat-b/README.md"),
+            "README.md"
+        );
         assert_eq!(repo_relative("src/lib.rs"), "src/lib.rs");
         assert_eq!(repo_relative("worktrees/only"), "worktrees/only");
+        assert_eq!(
+            repo_relative("worktrees/bank/feat-a"),
+            "worktrees/bank/feat-a"
+        );
         assert_eq!(repo_relative("/AmericasM/src/a.lua"), "AmericasM/src/a.lua");
     }
 
@@ -479,6 +422,7 @@ mod tests {
         let root = dir.path().join("ws");
         let wt = root
             .join("worktrees")
+            .join("bank")
             .join("feat")
             .join("crates")
             .join("bank");
@@ -508,29 +452,5 @@ mod tests {
             f.files.iter().cloned().collect::<Vec<_>>(),
             vec!["crates/bank/src/deposit.rs"]
         );
-    }
-
-    #[test]
-    fn notices_of_an_ended_task_go_and_its_waiters_are_named() {
-        let s = OverlapState::default();
-        let (a, b, c) = (TaskId::new(), TaskId::new(), TaskId::new());
-        let company = CompanyId::new();
-        let n = |task, other, kind| OverlapNotice {
-            company_id: company,
-            task_id: task,
-            other_task_id: other,
-            other_title: String::new(),
-            kind,
-            files: vec![],
-            modules: vec![],
-            reason: String::new(),
-            at: Utc::now(),
-        };
-        s.set_start(b, vec![n(b, a, OverlapKind::Held)]);
-        s.set_start(c, vec![n(c, a, OverlapKind::Warned)]);
-        assert_eq!(s.for_company(company).len(), 2);
-        assert_eq!(s.ended(a), vec![b]);
-        assert!(s.for_company(company).is_empty());
-        assert!(s.for_company(CompanyId::new()).is_empty());
     }
 }

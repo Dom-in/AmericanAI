@@ -1,20 +1,22 @@
 //! What a company template says about repositories and skills
 //! (`aai_org::templates::repo_defaults`, e.g. `americasm_dev`): the work
 //! branch agents start from and open PRs into, a new branch per change with
-//! the template's pattern, and built-in skills for some roles.
+//! the template's pattern, and official marketplace skills for some roles,
+//! when the owner has downloaded them.
 //!
 //! Applied after a company is created from the template (skills, plus any
 //! matching repository already connected) and when a matching repository is
 //! connected later.
 
 use crate::AppCore;
+use crate::extensions::skill_official::SkillTarget;
 use aai_core::{CoreError, CoreResult};
 use aai_git::ConnectedRepo;
 use aai_org::InstantiatedCompany;
 use aai_org::templates::americasm_dev::RepoDefaults;
 use aai_reposync::SettingsPatch;
 use aai_security::Actor;
-use aai_skills::{BUILTIN_PACKAGE_ID, Scope, SkillRef};
+use aai_skills::official_package_id;
 use serde::Serialize;
 
 /// What applying a template's extras did.
@@ -22,6 +24,9 @@ use serde::Serialize;
 pub struct TemplateExtrasReport {
     /// `(employee name, skill)` pairs enabled.
     pub skills_assigned: Vec<(String, String)>,
+    /// Official skills the template suggests that are not downloaded. Nobody
+    /// gets them by default: the owner adds them from the Marketplace.
+    pub skills_to_download: Vec<String>,
     /// Role titles the template names that the company has no employee for.
     pub roles_missing: Vec<String>,
     /// Repositories whose sync settings were set from the template.
@@ -100,15 +105,20 @@ impl AppCore {
             if holders.is_empty() {
                 report.roles_missing.push((*title).to_string());
             }
-            let skill_ref = SkillRef {
-                package_id: BUILTIN_PACKAGE_ID.into(),
-                name: (*skill).to_string(),
-            };
+            if !self.official_skill_installed(skill).await? {
+                if !report.skills_to_download.iter().any(|s| s == skill) {
+                    report.skills_to_download.push((*skill).to_string());
+                }
+                continue;
+            }
             for e in holders {
-                self.skills
-                    .assign(&skill_ref, &Scope::Employee(e.id.to_string()), true)
-                    .await
-                    .map_err(CoreError::from)?;
+                self.skill_add_to(
+                    actor,
+                    &official_package_id(skill),
+                    skill,
+                    SkillTarget::Employee(e.id),
+                )
+                .await?;
                 report
                     .skills_assigned
                     .push((e.name.clone(), (*skill).to_string()));

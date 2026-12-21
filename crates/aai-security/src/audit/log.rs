@@ -18,6 +18,7 @@ use tokio::sync::{Mutex, OnceCell};
 
 mod keys;
 mod lost;
+mod restored;
 mod rows;
 mod verify;
 
@@ -356,22 +357,6 @@ impl AuditLog {
         )
         .fetch_all(&self.pool)
         .await?;
-        Ok(rows
-            .iter()
-            .map(|r| SegmentRow {
-                id: r.get("id"),
-                first_seq: r.get("first_seq"),
-                last_seq: r.get("last_seq"),
-                entry_count: r.get("entry_count"),
-                first_prev_hash: r.get("first_prev_hash"),
-                last_hash: r.get("last_hash"),
-                export_sha256: r.get("export_sha256"),
-                sealed_at: r.get("sealed_at"),
-                sealed_by_kind: r.get("sealed_by_kind"),
-                sealed_by_id: r.get("sealed_by_id"),
-                key_id: r.get("key_id"),
-                mac: r.get("mac"),
-            })
-            .collect())
+        rows.iter().map(rows::segment_from_row).collect()
     }
 }

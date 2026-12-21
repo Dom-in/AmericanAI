@@ -1,11 +1,12 @@
 export default {
   title: "Marktplatz",
-  description: "Skills und Apps, die andere veröffentlicht haben: wer sie gemacht hat, was sie können und was sie von Ihnen brauchen. Nichts wird installiert oder verbunden, bevor Sie es sagen.",
+  description: "Finden Sie Mitarbeitende, bringen Sie Ihrem Team etwas bei oder verbinden Sie eine App. Nichts wird ohne Ihre Zustimmung hinzugefügt.",
   tabs: "Bereiche des Marktplatzes",
   search: "Suchen",
-  searchPlaceholder: "{tab} durchsuchen",
+  searchPlaceholder: "Agenten, Skills und Apps suchen",
+  matches: "Treffer: {count}",
   categories: "Kategorien",
-  allCategories: "Alle",
+  allCategories: "Alle Kategorien",
   by: "von {publisher}",
   back: "Zurück zum Marktplatz",
   information: "Informationen",
@@ -22,4 +23,5 @@ export default {
   "provenanceHint.community": "Von jemand anderem als dem Unternehmen hinter dem Dienst. Prüfen Sie es vor der Nutzung.",
   "provenanceHint.unverified": "Von Dritten gelistet; niemand hat geprüft, wer es veröffentlicht hat.",
   "provenanceHint.builtin": "Teil von AmericanAI.",
+  detailsInEnglish: "Nur die kurze Zusammenfassung ist übersetzt. Die Details unten sind auf Englisch.",
 };

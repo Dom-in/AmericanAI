@@ -16,7 +16,7 @@
 //!    under `AlwaysAsk` every launch needs its own one-time approval.
 
 use crate::error::ExtResult;
-use crate::spec::{API_KEY_EXPOSURE_WARNING, CUSTOM_CLI_WARNING, ExternalAgentSpec};
+use crate::spec::{API_KEY_EXPOSURE_WARNING, CUSTOM_CLI_WARNING, ExternalAgentSpec, OutputFormat};
 use crate::store::{ApprovalRecord, ApprovalScope, ApprovalState, ExtAgentStore, StoredSpec};
 use aai_core::id::{CompanyId, EmployeeId};
 use aai_core::{ApprovalDecision, ApprovalPolicy, RiskLevel};
@@ -40,6 +40,51 @@ pub trait LaunchGate: Send + Sync {
     /// Whether the owner marked this repository trusted for CLIs that load
     /// repository-supplied configuration.
     async fn repo_trusted(&self, company: CompanyId, repository: &str) -> ExtResult<bool>;
+    /// The company's and the employee's spending limits, asked before a run
+    /// starts. `run_tokens` is the most tokens the run can use as the CLI
+    /// documents it, `None` when it documents no such limit
+    /// ([`run_token_ceiling`]). A run's cost is never known in advance.
+    async fn spending(
+        &self,
+        company: CompanyId,
+        employee: EmployeeId,
+        launch_ref: &str,
+        run_tokens: Option<u64>,
+    ) -> ExtResult<SpendCheck>;
+}
+
+/// What the spending limits say about one run.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "spend", rename_all = "snake_case")]
+pub enum SpendCheck {
+    Allowed,
+    /// A limit is reached, or the run's unknown cost is not allowed under a
+    /// money limit, or the limits could not be read (`unchecked`).
+    OverBudget {
+        reason: String,
+        /// When the limit's period resets, if that is what it waits for.
+        resumes_at: Option<chrono::DateTime<chrono::Utc>>,
+        unchecked: bool,
+    },
+    /// A token limit applies and the CLI documents no way to hold a whole
+    /// run to a number of tokens, so no honest count exists.
+    NoRunLimit {
+        reason: String,
+    },
+}
+
+/// The most tokens one run of `spec` can use, from the vendor's own
+/// documentation; `None` when it documents no such limit. Today none does:
+///
+/// * Claude Code documents `--max-turns` ("Limit the number of agentic
+///   turns", cli-reference) and `CLAUDE_CODE_MAX_OUTPUT_TOKENS` ("the
+///   maximum number of output tokens for most requests", env-vars), checked
+///   2026-12-21. Neither limits what each turn reads back in, and "most
+///   requests" is not all of them, so turns times output is not a ceiling.
+/// * The other presets' CLIs document no per-run token or turn limit that
+///   is known here. Unknown means no ceiling.
+pub fn run_token_ceiling(_spec: &ExternalAgentSpec) -> Option<u64> {
+    None
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -74,6 +119,120 @@ fn denied(reason: impl Into<String>) -> ExtResult<LaunchDecision> {
     })
 }
 
+/// The conditions every use of a vendor CLI must meet (1 to 3 above, without
+/// the repository). `Some(reason)` refuses it.
+async fn standing_refusal(
+    gate: &dyn LaunchGate,
+    stored: &StoredSpec,
+    company: CompanyId,
+    employee: EmployeeId,
+) -> ExtResult<Option<String>> {
+    let spec = &stored.spec;
+    if gate.emergency_stopped() {
+        return Ok(Some("the emergency stop is engaged".into()));
+    }
+    if gate.company_paused(company).await? {
+        return Ok(Some("the company is paused".into()));
+    }
+    if gate.employee_paused(employee).await? {
+        return Ok(Some("the employee is paused".into()));
+    }
+    if !stored.enabled {
+        return Ok(Some(format!(
+            "{} is disabled in settings",
+            spec.display_name
+        )));
+    }
+    if let Err(e) = spec.validate() {
+        return Ok(Some(e.to_string()));
+    }
+    if let Err(e) = spec.auth.ensure_allowed(spec.auth.mode, &spec.display_name) {
+        return Ok(Some(e.to_string()));
+    }
+    if !gate
+        .employee_has_permission(employee, PERM_EXTERNAL_AGENT)
+        .await?
+    {
+        return Ok(Some(format!(
+            "the employee lacks the {PERM_EXTERNAL_AGENT} permission"
+        )));
+    }
+    Ok(None)
+}
+
+/// The owner's approval of this exact `digest` in this company. `None` when
+/// it was given; otherwise what to answer, recording the request if needed.
+async fn first_use(
+    store: &ExtAgentStore,
+    stored: &StoredSpec,
+    digest: &str,
+    company: CompanyId,
+    employee: EmployeeId,
+    ask: &str,
+) -> ExtResult<Option<LaunchDecision>> {
+    let spec = &stored.spec;
+    let found = store
+        .find_approval(company, &spec.id, digest, ApprovalScope::Spec, "")
+        .await?;
+    Ok(match found.as_ref().map(|a| a.state) {
+        Some(ApprovalState::Approved) => None,
+        Some(ApprovalState::Rejected) => Some(LaunchDecision::Denied {
+            reason: format!(
+                "the owner rejected {} with this configuration; change it to ask again",
+                spec.display_name
+            ),
+        }),
+        Some(ApprovalState::Pending) | None => {
+            let request = store
+                .request_approval(
+                    company,
+                    &spec.id,
+                    digest,
+                    ApprovalScope::Spec,
+                    "",
+                    employee,
+                    ask,
+                )
+                .await?;
+            Some(LaunchDecision::NeedsApproval { request })
+        }
+    })
+}
+
+/// Whether an employee may answer in the owner's chat through this CLI
+/// ([`crate::chat`]). The same standing conditions as a launch, and an owner
+/// approval of its own: `digest` covers the fixed chat arguments, so allowing
+/// chat does not allow tasks, nor the other way round. An answer without
+/// tools changes nothing, so it is [`RiskLevel::Low`].
+pub(crate) async fn check_chat(
+    gate: &dyn LaunchGate,
+    store: &ExtAgentStore,
+    stored: &StoredSpec,
+    digest: &str,
+    company: CompanyId,
+    employee: EmployeeId,
+) -> ExtResult<LaunchDecision> {
+    if let Some(reason) = standing_refusal(gate, stored, company, employee).await? {
+        return denied(reason);
+    }
+    let ask = format!(
+        "Let employees of this company who work through \"{}\" answer in chat. Each answer \
+         starts the vendor's own program ({}) without tools, in an empty folder, and uses your \
+         plan's allowance. What you write in the chat is sent to the vendor.",
+        stored.spec.display_name, stored.spec.executable
+    );
+    if let Some(decision) = first_use(store, stored, digest, company, employee, &ask).await? {
+        return Ok(decision);
+    }
+    let policy = gate.approval_policy(company).await?;
+    match policy.decide(RiskLevel::Low, gate.emergency_stopped()) {
+        ApprovalDecision::Allow => Ok(LaunchDecision::Allowed { consume: None }),
+        ApprovalDecision::Deny | ApprovalDecision::RequireApproval => {
+            denied("denied by the company's approval policy")
+        }
+    }
+}
+
 pub async fn check_launch(
     gate: &dyn LaunchGate,
     store: &ExtAgentStore,
@@ -81,31 +240,8 @@ pub async fn check_launch(
     ctx: &LaunchContext,
 ) -> ExtResult<LaunchDecision> {
     let spec = &stored.spec;
-    if gate.emergency_stopped() {
-        return denied("the emergency stop is engaged");
-    }
-    if gate.company_paused(ctx.company).await? {
-        return denied("the company is paused");
-    }
-    if gate.employee_paused(ctx.employee).await? {
-        return denied("the employee is paused");
-    }
-    if !stored.enabled {
-        return denied(format!("{} is disabled in settings", spec.display_name));
-    }
-    if let Err(e) = spec.validate() {
-        return denied(e.to_string());
-    }
-    if let Err(e) = spec.auth.ensure_allowed(spec.auth.mode, &spec.display_name) {
-        return denied(e.to_string());
-    }
-    if !gate
-        .employee_has_permission(ctx.employee, PERM_EXTERNAL_AGENT)
-        .await?
-    {
-        return denied(format!(
-            "the employee lacks the {PERM_EXTERNAL_AGENT} permission"
-        ));
+    if let Some(reason) = standing_refusal(gate, stored, ctx.company, ctx.employee).await? {
+        return denied(reason);
     }
     if spec.runs_repo_config() && !gate.repo_trusted(ctx.company, &ctx.repository).await? {
         return denied(format!(
@@ -116,31 +252,11 @@ pub async fn check_launch(
     }
     let digest = spec.digest()?;
 
-    let first_use = store
-        .find_approval(ctx.company, &spec.id, &digest, ApprovalScope::Spec, "")
-        .await?;
-    match first_use.as_ref().map(|a| a.state) {
-        Some(ApprovalState::Approved) => {}
-        Some(ApprovalState::Rejected) => {
-            return denied(format!(
-                "the owner rejected {} with this configuration; change it to ask again",
-                spec.display_name
-            ));
-        }
-        Some(ApprovalState::Pending) | None => {
-            let request = store
-                .request_approval(
-                    ctx.company,
-                    &spec.id,
-                    &digest,
-                    ApprovalScope::Spec,
-                    "",
-                    ctx.employee,
-                    &first_use_reason(stored),
-                )
-                .await?;
-            return Ok(LaunchDecision::NeedsApproval { request });
-        }
+    let ask = first_use_reason(stored);
+    if let Some(decision) =
+        first_use(store, stored, &digest, ctx.company, ctx.employee, &ask).await?
+    {
+        return Ok(decision);
     }
 
     let policy = gate.approval_policy(ctx.company).await?;
@@ -206,6 +322,13 @@ fn first_use_reason(stored: &StoredSpec) -> String {
     }
     if spec.auth.mode == crate::auth::AuthMode::ApiKey {
         text.push_str(&format!(" WARNING: {API_KEY_EXPOSURE_WARNING}"));
+    }
+    if spec.output_format == OutputFormat::AgentClientProtocol {
+        text.push_str(
+            " It speaks the Agent Client Protocol: when it asks for permission, the question \
+             comes to a person and is never answered yes automatically. Whether it asks is up \
+             to the agent.",
+        );
     }
     if spec.runs_repo_config() {
         text.push_str(

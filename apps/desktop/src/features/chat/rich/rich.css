@@ -1,0 +1,372 @@
+/*
+ * Rich replies. Bands and hairlines are mixed from the text colour, so a card reads the same on
+ * any bubble or surface and follows every theme, including more contrast.
+ */
+.rr-blocks {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s3);
+  min-width: 0;
+  --rr-band: color-mix(in srgb, var(--text) 6%, transparent);
+  --rr-line: color-mix(in srgb, var(--text) 10%, transparent);
+}
+[data-contrast="more"] .rr-blocks {
+  --rr-line: var(--border);
+}
+.rr {
+  min-width: 0;
+  font-size: var(--t-14);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.rr > * + * {
+  margin-top: var(--s3);
+}
+.rr-plain {
+  white-space: pre-wrap;
+}
+/* A block that arrives while the reply is written fades in once. */
+.rr-in {
+  animation: rr-in var(--d-stream) var(--ease-out);
+}
+@keyframes rr-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Headings: size steps stay small; space above does the grouping. */
+.rr :is(.rr-h1, .rr-h2, .rr-h3) {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: var(--w-strong);
+  line-height: 1.35;
+  text-wrap: balance;
+}
+.rr .rr-h1 {
+  font-size: var(--t-20);
+}
+.rr .rr-h2 {
+  font-size: var(--t-16);
+}
+.rr .rr-h3 {
+  font-size: var(--t-14);
+}
+.rr-blocks > .rr + .rr:has(> .rr-h1:first-child, > .rr-h2:first-child) {
+  margin-top: var(--s3);
+}
+.rr-blocks > .rr + .rr:has(> .rr-h3:first-child) {
+  margin-top: var(--s1);
+}
+.rr > * + :is(.rr-h1, .rr-h2, .rr-h3) {
+  margin-top: var(--s5);
+}
+/* Text that follows its heading belongs to it. */
+.rr > :is(.rr-h1, .rr-h2, .rr-h3) + * {
+  margin-top: var(--s1);
+}
+.rr-blocks > .rr:has(> :is(.rr-h1, .rr-h2, .rr-h3):last-child) + .rr {
+  margin-top: calc(var(--s1) * -1);
+}
+
+/* Lists */
+.rr :is(ul, ol) {
+  padding-left: var(--s6);
+}
+.rr ul {
+  list-style: disc;
+}
+.rr ol {
+  list-style: decimal;
+}
+.rr li::marker {
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+.rr li + li,
+.rr li > :is(ul, ol) {
+  margin-top: var(--s1);
+}
+.rr li > * + :is(p, .rr-card) {
+  margin-top: var(--s2);
+}
+.rr .contains-task-list {
+  padding-left: 0;
+  list-style: none;
+}
+.rr .contains-task-list .contains-task-list {
+  padding-left: var(--s6);
+}
+.rr .task-list-item {
+  position: relative;
+  padding-left: var(--s6);
+}
+.rr-task {
+  position: absolute;
+  left: 0;
+  top: 0.25em;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--border-input);
+  border-radius: var(--r-xs);
+}
+.rr-task-done {
+  border-color: var(--ok);
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+/* Small pieces */
+.rr blockquote {
+  padding-left: var(--s3);
+  border-left: 2px solid var(--border-strong);
+  color: var(--text-muted);
+}
+.rr blockquote > * + * {
+  margin-top: var(--s2);
+}
+.rr hr {
+  border: 0;
+  border-top: 1px solid var(--rr-line);
+}
+.rr :not(pre) > code {
+  padding: 1px 5px;
+  border-radius: var(--r-sm);
+  background: var(--rr-band);
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+.rr-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-text);
+  font: inherit;
+  text-align: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--accent-line);
+  text-underline-offset: 2px;
+  cursor: default;
+  user-select: text;
+}
+.rr-image {
+  color: var(--text-muted);
+}
+
+/* Cards */
+.rr-card {
+  position: relative;
+  min-width: 0;
+  border: 1px solid var(--rr-line);
+  border-radius: var(--r-lg);
+  background: color-mix(in srgb, var(--bg-sunken) 55%, transparent);
+  overflow: hidden;
+}
+.rr-card-head,
+.rr-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s2);
+  min-height: 36px;
+  padding: var(--s1) var(--s1h) var(--s1) var(--s4);
+  color: var(--text-muted);
+  font-size: var(--t-12);
+  user-select: none;
+}
+.rr-card-head {
+  background: var(--rr-band);
+}
+.rr-card-foot {
+  border-top: 1px solid var(--rr-line);
+}
+.rr-card-label {
+  font-weight: var(--w-medium);
+}
+.rr-card-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--s0);
+  margin-left: auto;
+}
+.rr-card-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1h);
+  min-height: 26px;
+  padding: 0 var(--s2);
+  border: 0;
+  border-radius: var(--r-md);
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  cursor: default;
+}
+.rr-card-btn:focus-visible,
+.rr-link:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 1px;
+}
+.rr-card :is(pre, .rr-table-scroll):focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: -2px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .rr-card-btn:hover {
+    background: var(--rr-band);
+    color: var(--text);
+  }
+}
+
+/* Code */
+.rr-code pre {
+  margin: 0;
+  padding: var(--s3) var(--s4);
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: var(--t-13);
+  line-height: 1.55;
+  overflow-wrap: normal;
+  tab-size: 2;
+}
+.rr-code pre code {
+  font-family: inherit;
+}
+
+/* Diagrams */
+.rr-switch {
+  display: inline-flex;
+  margin-right: var(--s1);
+  border-radius: var(--r-md);
+  background: var(--rr-band);
+}
+.rr-switch .rr-card-btn[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--text) 12%, transparent);
+  color: var(--text);
+  font-weight: var(--w-medium);
+}
+.rr-diagram-view {
+  display: grid;
+  place-items: center;
+  min-height: 160px;
+  padding: var(--s5) var(--s4);
+}
+.rr-diagram-view .rr-card-note {
+  color: var(--text-muted);
+  font-size: var(--t-12);
+}
+.rr-diagram-view .rr-diagram-img {
+  max-width: 100%;
+  max-height: 440px;
+  height: auto;
+  object-fit: contain;
+}
+.rr-diagram-note {
+  margin: 0;
+  padding: var(--s2) var(--s4);
+  border-bottom: 1px solid var(--rr-line);
+  color: var(--text-muted);
+  font-size: var(--t-13);
+}
+/* In the dialog the picture keeps its own size and scrolls. */
+.rr-diagram-full {
+  max-height: 72vh;
+  overflow: auto;
+}
+.rr-diagram-full .rr-diagram-img {
+  display: block;
+  max-width: none;
+  margin: 0 auto;
+}
+/* Where Mermaid measures text: laid out, never seen, never reachable. */
+.rr-stage {
+  position: fixed;
+  left: -10000px;
+  top: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Tables */
+.rr-table {
+  container-type: inline-size;
+}
+.rr-table-scroll {
+  overflow-x: auto;
+}
+.rr-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.rr-table :is(th, td) {
+  padding: 10px var(--s4);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: break-word;
+}
+.rr-table th {
+  background: var(--rr-band);
+  color: var(--text-muted);
+  font-size: var(--t-13);
+  font-weight: var(--w-medium);
+  white-space: nowrap;
+}
+.rr-table td {
+  min-width: 72px;
+  border-top: 1px solid var(--rr-line);
+}
+.rr-table tbody tr:first-child td {
+  border-top: 0;
+}
+.rr-table td:first-child {
+  font-weight: var(--w-medium);
+}
+.rr-yes {
+  color: var(--ok);
+}
+.rr-no {
+  color: var(--danger);
+}
+/* Narrow card with three columns or more: each row becomes a short labelled list. */
+@container (max-width: 440px) {
+  .rr-table[data-columns="many"] thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .rr-table[data-columns="many"] :is(table, tbody) {
+    display: block;
+  }
+  .rr-table[data-columns="many"] tr {
+    display: grid;
+    gap: var(--s1);
+    padding: var(--s3) var(--s4);
+  }
+  .rr-table[data-columns="many"] tr + tr {
+    border-top: 1px solid var(--rr-line);
+  }
+  .rr-table[data-columns="many"] td {
+    display: grid;
+    grid-template-columns: minmax(72px, 34%) minmax(0, 1fr);
+    gap: var(--s3);
+    padding: 0;
+    border: 0;
+    text-align: left !important; /* over the alignment the table asked for, which suits columns only */
+  }
+  .rr-table[data-columns="many"] td::before {
+    content: attr(data-label);
+    color: var(--text-muted);
+    font-weight: var(--w-regular);
+  }
+  .rr-table[data-columns="many"] td:first-child {
+    display: block;
+  }
+  .rr-table[data-columns="many"] td:first-child::before {
+    content: none;
+  }
+}

@@ -2,10 +2,10 @@
 //! an in-memory database.
 
 use aai_app::AppCore;
-use aai_app::desktop_notify::{DesktopNotifier, focus_link};
+use aai_app::desktop_notify::{DesktopNotifier, focus_link, spend_warning_candidate};
 use aai_core::id::{CompanyId, EmployeeId};
 use aai_gateway::*;
-use aai_notify::{Candidate, Decision, MemorySink, NotifyKind, Screen};
+use aai_notify::{Candidate, Decision, FocusMode, MemorySink, NotifyKind, Screen, ToastPurpose};
 use aai_org::{NewCompany, NewEmployee, RoleKind};
 use aai_tasks::{NewTask, TaskStatus};
 use serde_json::json;
@@ -153,4 +153,181 @@ async fn unreadable_stored_preferences_are_an_error_and_keep_toasts_off() {
     assert!(matches!(notifier.offer(stop), Decision::Dropped(_)));
     assert!(notifier.set_prefs(None).await.is_ok());
     assert!(notifier.prefs().await.is_ok());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_stale_approval_is_reminded_about_and_stays_pending() {
+    let w = world().await;
+    let sink = Arc::new(MemorySink::new());
+    let notifier = DesktopNotifier::open(w.core.db.clone(), sink.clone()).await;
+    w.held_delete().await;
+    // The held call was made five hours ago.
+    let five_hours_ago = chrono::Utc::now() - chrono::Duration::hours(5);
+    aai_storage::sqlx::query("UPDATE tool_approvals SET created_at = ? WHERE status = 'pending'")
+        .bind(five_hours_ago)
+        .execute(w.core.db.pool())
+        .await
+        .unwrap();
+
+    notifier.refresh(&w.core).await;
+    // One toast: the reminder, not also a plain "approval needed".
+    let toasts = sink.snapshot().unwrap().toasts;
+    assert_eq!(toasts.len(), 1, "{toasts:?}");
+    let reminders: Vec<_> = toasts
+        .iter()
+        .filter(|t| t.purpose == ToastPurpose::Reminder)
+        .collect();
+    assert_eq!(reminders.len(), 1, "{toasts:?}");
+    assert!(reminders[0].title.starts_with("Still waiting"));
+    assert!(
+        reminders[0].body.contains("waiting 5 h"),
+        "{}",
+        reminders[0].body
+    );
+
+    // A second pass in the same interval does not remind again, and the
+    // reminder decided nothing: the call is still waiting for the owner.
+    notifier.refresh(&w.core).await;
+    assert_eq!(sink.snapshot().unwrap().toasts.len(), 1);
+    let pending = w.core.approvals_pending(None).await.unwrap();
+    assert_eq!(pending.len(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn digest_mode_batches_finished_work_and_keeps_approvals_immediate() {
+    let w = world().await;
+    let sink = Arc::new(MemorySink::new());
+    let notifier = DesktopNotifier::open(w.core.db.clone(), sink.clone()).await;
+    let mut prefs = notifier.prefs().await.unwrap();
+    prefs.focus = FocusMode::Digest;
+    prefs.digest_every_mins = 15;
+    notifier.set_prefs(Some(prefs)).await.unwrap();
+    assert_eq!(notifier.prefs().await.unwrap().focus, FocusMode::Digest);
+
+    for id in ["t1", "t2"] {
+        let done = Candidate::new(NotifyKind::TaskCompleted, id, "Docs");
+        assert!(matches!(notifier.offer(done), Decision::Held(_)));
+    }
+    let approval = Candidate::new(NotifyKind::ToolApproval, "a1", "fs_delete");
+    assert!(matches!(notifier.offer(approval), Decision::Show(_)));
+    let status = notifier.digest_status();
+    assert_eq!(status.pending, 2);
+    assert_eq!(status.every_mins, 15);
+    assert_eq!(sink.snapshot().unwrap().toasts.len(), 1);
+
+    assert!(notifier.digest_now());
+    let toasts = sink.snapshot().unwrap().toasts;
+    assert_eq!(toasts.len(), 2);
+    assert_eq!(toasts[1].purpose, ToastPurpose::Digest);
+    assert_eq!(toasts[1].body, "2 tasks completed");
+    assert!(!notifier.digest_now(), "nothing left");
+}
+
+#[test]
+fn only_a_reminder_of_a_held_automation_comes_from_the_event() {
+    let held = |reminders: u32| {
+        aai_core::Event::new(
+            aai_core::EventKind::WorkflowNeedsApproval,
+            "",
+            json!({"workflow_run_id": "g1", "workflow_name": "Weekly post", "reminders": reminders}),
+        )
+    };
+    assert!(aai_app::desktop_notify::reminder_candidate(&held(0)).is_none());
+    let c = aai_app::desktop_notify::reminder_candidate(&held(1)).unwrap();
+    assert_eq!(
+        (c.kind, c.subject_id.as_str(), c.title.as_str()),
+        (NotifyKind::AutomationApproval, "g1", "Weekly post")
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn spend_warnings_toast_once_per_threshold() {
+    use aai_budget::{Limit, Money, Period, Scope};
+    let w = world().await;
+    let sink = Arc::new(MemorySink::new());
+    let notifier = DesktopNotifier::open(w.core.db.clone(), sink.clone()).await;
+    let authority = w.core.security.take_session_authority().unwrap();
+    if authority.needs_bootstrap().await.unwrap() {
+        authority.bootstrap_owner("Owner", None).await.unwrap();
+    }
+    let owner = authority.start_unlocked_session().await.unwrap().0.actor();
+    let limit = Limit::Money {
+        amount: Money::usd_cents(10_000).unwrap(),
+    };
+    w.core
+        .budget
+        .set_cap(Scope::company(w.company), Period::Monthly, limit, &owner)
+        .await
+        .unwrap();
+    let ada: EmployeeId = w
+        .core
+        .org
+        .hire_employee(NewEmployee::new(
+            w.company,
+            "Ada",
+            "Developer",
+            RoleKind::Specialist,
+        ))
+        .await
+        .unwrap()
+        .id;
+    let spend = |id: &'static str, cost: f64| {
+        sqlx::query(
+            "INSERT INTO model_usage (id, at, account_id, model_id, employee_id, purpose,
+                input_tokens, output_tokens, cost_usd, latency_ms, success)
+             VALUES (?, ?, 'acct', 'm', ?, 'test', 10, 10, ?, 1, 1)",
+        )
+        .bind(id)
+        .bind(aai_storage::ts(aai_core::now()))
+        .bind(ada.to_string())
+        .bind(cost)
+        .execute(w.core.db.pool())
+    };
+
+    // The toast for a warning: a budget alert that opens the budget page.
+    spend("u1", 72.0).await.unwrap();
+    let shown = w.core.budget.spend_warnings(w.company).await.unwrap();
+    assert_eq!(shown.len(), 1);
+    let c = spend_warning_candidate(&shown[0]);
+    assert_eq!(c.kind, NotifyKind::BudgetIncident);
+    assert!(c.title.contains("72% used"), "{}", c.title);
+    assert_eq!(c.link().screen, Screen::Budget);
+
+    // The notifier's poll takes each warning once (whether it toasts at
+    // once or is held for quiet hours is the policy's business).
+    notifier.refresh(&w.core).await;
+    assert!(
+        w.core
+            .budget
+            .spend_warnings_to_notify()
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    // The notice in the app stays until somebody closes it.
+    assert_eq!(
+        w.core.budget.spend_warnings(w.company).await.unwrap().len(),
+        1
+    );
+
+    // 85% is a new warning: taken by the next poll, then quiet again.
+    spend("u2", 14.0).await.unwrap();
+    notifier.refresh(&w.core).await;
+    assert!(
+        w.core
+            .budget
+            .spend_warnings_to_notify()
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    let shown = w.core.budget.spend_warnings(w.company).await.unwrap();
+    assert_eq!((shown[0].threshold, shown[0].known_pct), (85, 86));
+    assert!(
+        sink.snapshot()
+            .unwrap()
+            .toasts
+            .iter()
+            .all(|t| t.title != "Budget limit hit")
+    );
 }

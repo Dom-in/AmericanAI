@@ -32,7 +32,7 @@ describe("ProviderDashboard", () => {
   it("shows only a loading state until the adapter answers", () => {
     const html = renderToStaticMarkup(createElement(ProviderDashboard, { api: pendingApi }));
     expect(html).toContain('aria-label="Loading"');
-    expect(html).toContain(">Agents<");
+    expect(html).toContain(">AI accounts<");
     expect(html).toContain("Connect the AI accounts, subscriptions and local models your companies can use.");
     expect(html).not.toContain("pd-card");
   });
@@ -41,7 +41,7 @@ describe("ProviderDashboard", () => {
 describe("DashboardBody", () => {
   it("groups providers as Cloud, Aggregators, Local", () => {
     const html = dashboard();
-    const order = ["Cloud providers", "Aggregators", "Local"].map((h) => html.indexOf(`>${h}</h2>`));
+    const order = ["Online AI services", "Aggregators", "Local"].map((h) => html.indexOf(`>${h}</h2>`));
     expect(order.every((i) => i >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
   });
@@ -89,12 +89,12 @@ describe("DashboardBody", () => {
   it("shows the vendor app's sign-in state", () => {
     const html = dashboard({ externalAgents: [{ agent_id: "claude-code", provider: "anthropic", app_name: "Claude Code", installed: false, version: null, login: "not_signed_in", usage: null }] });
     expect(textOf(html)).toContain("Sign in with your account through Claude Code: App not installed");
-    expect(textOf(dashboard({ externalAgents: null }))).toContain("Could not check which vendor apps are installed.");
+    expect(textOf(dashboard({ externalAgents: null }))).toContain("Could not check which AI apps are installed on this computer.");
   });
 
   it("offers the fallback editor only when wired", () => {
-    expect(dashboard()).not.toContain("Fallback order per employee");
-    expect(dashboard({ onOpenFallback: () => {} })).toContain("Fallback order per employee");
+    expect(dashboard()).not.toContain("Backup order for each employee");
+    expect(dashboard({ onOpenFallback: () => {} })).toContain("Backup order for each employee");
   });
 
   it("filters nothing out on an empty search and opens an account's details", () => {
@@ -109,7 +109,7 @@ describe("AccountDetails", () => {
 
   it("says when remaining credits are not available and rate limits not published", () => {
     const text = textOf(details(ANTHROPIC, work, { initialLimits: { source: "none", windows: [], observed_at: null, source_url: null } }));
-    expect(text).toContain("Remaining credits Not available from this provider");
+    expect(text).toContain("Remaining credits This AI service does not show it");
     expect(text).toContain("Rate limits Not published");
   });
 
@@ -121,7 +121,7 @@ describe("AccountDetails", () => {
 
   it("spells out the test cost", () => {
     expect(textOf(details(GROQ, account("g")))).toContain("This sends a small paid request");
-    expect(textOf(details(ANTHROPIC, work))).toContain("May or may not be billed by the provider");
+    expect(textOf(details(ANTHROPIC, work))).toContain("This AI service may or may not charge for it");
   });
 
   it("shows the cap, models with toggles and token limits", () => {
@@ -134,7 +134,7 @@ describe("AccountDetails", () => {
     // The cap and token inputs point at their hints; the switch name does not flip with its state.
     const cap = html.match(/<input[^>]*aria-label="Monthly spending cap in US dollars"[^>]*>/)![0];
     const capHint = cap.match(/aria-describedby="([^"]+)"/)![1]!;
-    expect(html).toContain(`id="${capHint}">The router stops`);
+    expect(html).toContain(`id="${capHint}">The app stops`);
     expect(html).toMatch(/<input[^>]*aria-label="Max tokens per request for Big One"[^>]*aria-describedby="[^"]+"/);
     expect(html).not.toMatch(/aria-label="(Enable|Disable) /);
     expect(html).not.toContain('role="alert"');
@@ -157,7 +157,7 @@ describe("AccountDialog", () => {
     expect(textOf(html)).toContain("How to connect API key");
     expect(textOf(html)).toContain("Sign in with your account");
     expect(html).toMatch(/type="password"[^>]*name="pd-api-key"|name="pd-api-key"[^>]*type="password"/);
-    expect(html).not.toContain("Base URL");
+    expect(html).not.toContain("Address (URL)");
     expect(html).not.toContain("Deployment names");
   });
 
@@ -166,16 +166,16 @@ describe("AccountDialog", () => {
     expect(html).toMatch(/<input type="radio" disabled=""[^>]*value="subscription"/);
     expect(textOf(html)).toContain("Not allowed by Alibaba Cloud Model Studio's terms.");
     expect(textOf(html)).toContain("Site");
-    expect(html).not.toContain("Base URL");
+    expect(html).not.toContain("Address (URL)");
   });
 
   it("shows per-provider fields, and no input the gateway would not store", () => {
     const azure = dialog(AZURE);
     expect(textOf(azure)).toContain("Deployment names are not stored with the connection yet.");
     expect(azure).not.toContain("<textarea");
-    expect(azure).toContain("Base URL");
+    expect(azure).toContain("Address (URL)");
     expect(dialog(CLOUDFLARE)).toContain("Cloudflare account id");
-    expect(dialog(CLOUDFLARE)).not.toContain("Base URL");
+    expect(dialog(CLOUDFLARE)).not.toContain("Address (URL)");
     const local = dialog(OLLAMA);
     expect(local).not.toContain("pd-api-key");
     expect(local).not.toContain("How to connect");
@@ -212,7 +212,7 @@ describe("AccountDialog sign-in", () => {
 
   it("shows a sign-in the vendor's terms no longer allow", () => {
     const text = textOf(dialog(ANTHROPIC, plan, status("not_allowed")));
-    expect(text).toContain("Not allowed by the vendor's terms");
+    expect(text).toContain("Not allowed by the company's terms");
   });
 
   it("shows Not signed in with a Sign in button", () => {

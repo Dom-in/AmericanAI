@@ -1,19 +1,23 @@
 import { useEffect, useRef } from "react";
 import { Link } from "react-router";
 import { Status } from "@/components/ui";
+import { AwakeStatus } from "@/features/lifecycle/AwakeStatus";
+import { VersionControl } from "@/features/updates/VersionControl";
 import { announce } from "@/lib/announce";
 import { isSelectable } from "@/lib/models";
-import { useAccounts, useEmergencyStop, useModels, useSystemInfo, useWorkCounts } from "@/lib/queries";
+import { useAccounts, useEmergencyStop, useModels, useWorkCounts } from "@/lib/queries";
 import { useActiveTurnCount } from "@/lib/turns";
 import { t, useT } from "@/lib/i18n";
 
-/** One line of live system state, always visible. Every figure is read from the backend. */
-export function StatusBar() {
+/**
+ * One line of live system state, always visible. Every figure is read from the backend.
+ * It starts quiet: what needs attention, who is working and the version. `showAll` adds the rest.
+ */
+export function StatusBar({ showAll }: { showAll: boolean }) {
   useT();
   const accounts = useAccounts();
   const models = useModels();
   const stop = useEmergencyStop();
-  const system = useSystemInfo();
   const generating = useActiveTurnCount();
   const work = useWorkCounts();
   const waitingForYou = work.data ? work.data.pending_approvals + work.data.reviewing_tasks : 0;
@@ -42,12 +46,12 @@ export function StatusBar() {
     <footer className="statusbar">
       <div className="statusbar-group">
         {accounts.data === undefined ? (
-          <span className="faint">{t("app.readingAccounts")}</span>
+          showAll && <span className="faint">{t("app.readingAccounts")}</span>
         ) : enabled.length === 0 ? (
           <Link to="/accounts" className="statusbar-link">
             <Status tone="neutral">{t("app.noAccounts")}</Status>
           </Link>
-        ) : (
+        ) : !showAll && trouble === 0 ? null : (
           <Link to="/accounts" className="statusbar-link">
             <Status tone={trouble > 0 ? "warn" : "ok"}>
               {t("app.accountCount", { count: enabled.length })}
@@ -55,12 +59,12 @@ export function StatusBar() {
             </Status>
           </Link>
         )}
-        {usable !== undefined && (
+        {showAll && usable !== undefined && (
           <Link to="/models" className="statusbar-link">
             {t("app.modelsAvailable", { count: usable })}
           </Link>
         )}
-        {generating > 0 && <Status tone="accent">{t("app.repliesGenerating", { count: generating })}</Status>}
+        {showAll && generating > 0 && <Status tone="accent">{t("app.repliesGenerating", { count: generating })}</Status>}
         {work.data && work.data.working > 0 && (
           <Link to="/agents" className="statusbar-link">
             <Status tone="accent">{t("app.employeesWorking", { count: work.data.working })}</Status>
@@ -78,13 +82,9 @@ export function StatusBar() {
         )}
       </div>
       <div className="statusbar-group">
-        {stop.data && <Status tone={stop.data.engaged ? "danger" : "ok"}>{stop.data.engaged ? t("app.activityHalted") : t("app.activityAllowed")}</Status>}
-        {system.data && (
-          <span className="faint num">
-            v{system.data.app_version}
-            {system.data.debug_build ? " dev" : ""}
-          </span>
-        )}
+        {stop.data && (showAll || stop.data.engaged) && <Status tone={stop.data.engaged ? "danger" : "ok"}>{stop.data.engaged ? t("app.activityHalted") : t("app.activityAllowed")}</Status>}
+        <AwakeStatus />
+        <VersionControl />
       </div>
     </footer>
   );

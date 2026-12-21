@@ -5,21 +5,36 @@
 //! * [`register_job_tools`]: the reverse-engineering tools behind the
 //!   owner's recorded authorisation ([`JobsAuthoriser`]), the research
 //!   notebook and the code index, registered at start.
+//! * `describe`: a job draft from the owner's description.
+//! * `tool_check`: one request, on a person's click, to see if a model can
+//!   use tools.
 //! * `hire`: preview, eligible models and the owner's confirmed hire.
 //! * the connected models a hire may be offered come from
 //!   [`AppCore::connected_pool`](crate::AppCore::connected_pool) (staffing).
+//! * [`market`]: the Marketplace's Agents tab and a company's hiring
+//!   options (official profiles and agent packages).
+//! * [`template`]: an employee's job as a shareable agent package.
 //! * `proposals`: hires the assistant proposed that name a job profile.
 //! * `authorisation`: recording and withdrawing the owner's analysis
 //!   authorisation for a task.
 
+mod ask_once;
 mod authorisation;
+mod describe;
 mod hire;
+pub mod market;
 mod proposals;
+pub mod template;
+mod tool_check;
 
+pub use aai_jobs::HiringOrigin;
+pub use ask_once::AiSkip;
+pub use describe::{AiPart, DraftRequest, DraftedJob};
 pub use hire::{
     HireModelOption, HireModelRef, HireOutcome, HirePreview, ProfileHire, StatedPurpose,
 };
 pub use proposals::{HireDecision, SuggestedHire};
+pub use tool_check::{CheckCost, ToolCheckRequest, ToolCheckRun, ToolsTested};
 
 use aai_core::id::{CompanyId, DepartmentId, TaskId};
 use aai_core::{CoreError, CoreResult};

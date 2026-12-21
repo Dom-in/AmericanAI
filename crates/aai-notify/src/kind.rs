@@ -10,6 +10,9 @@ use serde::{Deserialize, Serialize};
 pub enum NotifyKind {
     // Waiting on the owner.
     ToolApproval,
+    /// An automation run is held at a step until the owner answers.
+    AutomationApproval,
+    Question,
     PlanDecision,
     Review,
     AssistantProposal,
@@ -55,8 +58,10 @@ pub enum KindClass {
 }
 
 impl NotifyKind {
-    pub const ALL: [NotifyKind; 22] = [
+    pub const ALL: [NotifyKind; 24] = [
         Self::ToolApproval,
+        Self::AutomationApproval,
+        Self::Question,
         Self::PlanDecision,
         Self::Review,
         Self::AssistantProposal,
@@ -83,9 +88,8 @@ impl NotifyKind {
     pub fn class(self) -> KindClass {
         use NotifyKind::*;
         match self {
-            ToolApproval | PlanDecision | Review | AssistantProposal | InboxMessage => {
-                KindClass::WaitingOnYou
-            }
+            ToolApproval | AutomationApproval | Question | PlanDecision | Review
+            | AssistantProposal | InboxMessage => KindClass::WaitingOnYou,
             RunFailed | RunBlocked | RunStalled | TaskFailed | TaskBlocked | BudgetIncident
             | MissingTool | UsageLimit | AccountProblem => KindClass::Problem,
             EmergencyStop | AllAccountsAuthFailed => KindClass::Critical,
@@ -102,11 +106,41 @@ impl NotifyKind {
         self.class() == KindClass::Chatty
     }
 
+    /// The owner has to decide or answer before work goes on: a held tool
+    /// call, an employee's question, a plan awaiting approval or answers
+    /// (clarifications), a message addressed to the owner. These are the items stale reminders cover.
+    pub fn needs_decision(self) -> bool {
+        matches!(
+            self,
+            Self::ToolApproval | Self::Question | Self::PlanDecision | Self::InboxMessage
+        )
+    }
+
+    /// An approval the owner gives or refuses: a held tool call, an
+    /// automation held at a step, a plan awaiting approval. The owner can let
+    /// these through quiet hours
+    /// ([`crate::NotifyPrefs::approvals_bypass_quiet_hours`]).
+    pub fn is_approval(self) -> bool {
+        matches!(
+            self,
+            Self::ToolApproval | Self::AutomationApproval | Self::PlanDecision
+        )
+    }
+
+    /// Always notified at once, whatever the focus mode: decisions, budget
+    /// stops and critical items (the emergency stop and its failures, every
+    /// account failing to sign in). Everything else may be batched.
+    pub fn is_urgent(self) -> bool {
+        self.needs_decision() || self.is_critical() || self == Self::BudgetIncident
+    }
+
     /// The fixed title of a single-item toast.
     pub fn label(self) -> &'static str {
         use NotifyKind::*;
         match self {
             ToolApproval => "Approval needed",
+            AutomationApproval => "Automation needs your answer",
+            Question => "An employee has a question",
             PlanDecision => "Plan needs a decision",
             Review => "Work ready for review",
             AssistantProposal => "Assistant proposal",
@@ -116,7 +150,7 @@ impl NotifyKind {
             RunStalled => "Run stalled",
             TaskFailed => "Task failed",
             TaskBlocked => "Task blocked",
-            BudgetIncident => "Budget limit hit",
+            BudgetIncident => "Budget alert",
             MissingTool => "Missing tool",
             UsageLimit => "Usage limit reached",
             AccountProblem => "Account problem",
@@ -136,6 +170,8 @@ impl NotifyKind {
         use NotifyKind::*;
         match self {
             ToolApproval => "approvals waiting",
+            AutomationApproval => "automations waiting for you",
+            Question => "questions waiting",
             PlanDecision => "plans need a decision",
             Review => "reviews waiting",
             AssistantProposal => "assistant proposals",
@@ -145,7 +181,7 @@ impl NotifyKind {
             RunStalled => "runs stalled",
             TaskFailed => "tasks failed",
             TaskBlocked => "tasks blocked",
-            BudgetIncident => "budget limits hit",
+            BudgetIncident => "budget alerts",
             MissingTool => "tools missing",
             UsageLimit => "usage limits reached",
             AccountProblem => "account problems",
@@ -165,6 +201,8 @@ impl NotifyKind {
         use NotifyKind::*;
         match self {
             ToolApproval => "approval waiting",
+            AutomationApproval => "automation waiting for you",
+            Question => "question waiting",
             PlanDecision => "plan needs a decision",
             Review => "review waiting",
             AssistantProposal => "assistant proposal",
@@ -174,7 +212,7 @@ impl NotifyKind {
             RunStalled => "run stalled",
             TaskFailed => "task failed",
             TaskBlocked => "task blocked",
-            BudgetIncident => "budget limit hit",
+            BudgetIncident => "budget alert",
             MissingTool => "tool missing",
             UsageLimit => "usage limit reached",
             AccountProblem => "account problem",
@@ -239,6 +277,8 @@ impl NotifyKind {
         use NotifyKind::*;
         Some(match kind {
             "tool_approval" => ToolApproval,
+            "automation_approval" => AutomationApproval,
+            "question" => Question,
             "plan_decision" => PlanDecision,
             "assistant_proposal" => AssistantProposal,
             "inbox_message" => InboxMessage,
@@ -287,6 +327,10 @@ mod tests {
         assert_eq!(
             NotifyKind::from_attention_kind("run_waiting_for_resources"),
             Some(NotifyKind::RunBlocked)
+        );
+        assert_eq!(
+            NotifyKind::from_attention_kind("question"),
+            Some(NotifyKind::Question)
         );
         assert_eq!(NotifyKind::from_attention_kind("notification"), None);
         assert_eq!(NotifyKind::from_comms_kind("nonsense"), None);

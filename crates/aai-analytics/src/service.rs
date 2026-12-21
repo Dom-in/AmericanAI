@@ -15,6 +15,7 @@ use crate::resources::usage::{
     self, ErrorBreakdown, UsageFigures, UsageGroup, UsagePoint, UsageRow,
 };
 use crate::resources::{self, AccountResources, ModelQuality, SwitchSummary};
+use crate::schedule_cost::{self, RunCost};
 use crate::stats::Distribution;
 use crate::task_cost::{self, TaskHistory, TaskSpend};
 use crate::workforce::{self, WorkforceGroup, WorkforceRow};
@@ -70,6 +71,18 @@ impl AnalyticsService {
         overview::overview(self.pool(), company, range, self.now()).await
     }
 
+    // ---- Schedule cost ----------------------------------------------------
+
+    /// What the newest `limit` finished runs of an automation recorded,
+    /// newest first: the basis of its monthly cost range.
+    pub async fn automation_run_costs(
+        &self,
+        workflow: uuid::Uuid,
+        limit: u32,
+    ) -> AnalyticsResult<Vec<RunCost>> {
+        schedule_cost::run_costs(self.pool(), workflow, limit).await
+    }
+
     // ---- Task cost --------------------------------------------------------
 
     /// Everything one task's model requests recorded, cache tokens included.
@@ -85,6 +98,17 @@ impl AnalyticsService {
         limit: u32,
     ) -> AnalyticsResult<Option<TaskHistory>> {
         task_cost::similar_tasks(self.pool(), task, limit).await
+    }
+
+    /// The same for a task that does not exist yet: the newest `limit`
+    /// finished tasks of `company` in `category`.
+    pub async fn category_usage(
+        &self,
+        company: CompanyId,
+        category: &str,
+        limit: u32,
+    ) -> AnalyticsResult<Option<TaskHistory>> {
+        task_cost::category_history(self.pool(), &company.to_string(), category, None, limit).await
     }
 
     // ---- AI resources ---------------------------------------------------

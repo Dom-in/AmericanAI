@@ -5,14 +5,44 @@
 //! A request belongs to a company through its employee or, failing that, its
 //! task, exactly as `aai-analytics` attributes it. Costs that were not
 //! recorded stay unknown: they are counted, never filled in.
+//!
+//! Launches of an external agent CLI count too (`ext_run_usage`, one row per
+//! launch, belonging to its run's employee and task), and so do chat answers
+//! written by one (`chat_replies` on the `cli` path from the moment the
+//! program is started, belonging to the employee and to the company the row
+//! names, so it stays in the company's total if the employee is deleted). Their tokens are what the CLI itself reported, unknown when
+//! it reported none. Their cost is
+//! always unknown: the CLI's own dollar figure is a client-side estimate, not
+//! billing data, and is never counted.
 
 use crate::error::{BudgetError, BudgetResult};
 use crate::model::{ReservationId, Scope};
 use crate::money::usd_to_micros;
 use crate::period::Span;
+use aai_core::id::TaskId;
 use aai_storage::ts;
 use chrono::{DateTime, Utc};
+use sqlx::sqlite::SqliteRow;
 use sqlx::{Row, SqliteConnection};
+
+/// Every recorded use of a model: the gateway's requests and external CLI
+/// launches, with the columns the sums read. `company_id` is set where the
+/// row itself says which company it is for (a chat answer); elsewhere the
+/// company comes from the employee or the task.
+macro_rules! all_usage {
+    () => {
+        "(SELECT at, employee_id, task_id, NULL AS company_id, cost_usd, input_tokens,
+                 output_tokens, success
+            FROM model_usage
+          UNION ALL
+          SELECT x.at, ar.employee_id, ar.task_id, NULL, NULL, x.input_tokens, x.output_tokens, 1
+            FROM ext_run_usage x JOIN agent_runs ar ON ar.id = x.run_id
+          UNION ALL
+          SELECT COALESCE(c.ended_at, c.started_at), c.employee_id, NULL, c.company_id, NULL,
+                 c.input_tokens, c.output_tokens, 1
+            FROM chat_replies c WHERE c.path = 'cli' AND c.agent_id IS NOT NULL)"
+    };
+}
 
 macro_rules! usage_sums {
     () => {
@@ -25,38 +55,56 @@ macro_rules! usage_sums {
 
 const COMPANY_USAGE: &str = concat!(
     usage_sums!(),
-    " FROM model_usage u
+    " FROM ",
+    all_usage!(),
+    " u
       LEFT JOIN employees e ON e.id = u.employee_id
       LEFT JOIN tasks t ON t.id = u.task_id
-      WHERE u.at >= ?1 AND u.at < ?2 AND COALESCE(e.company_id, t.company_id) = ?3"
+      WHERE u.at >= ?1 AND u.at < ?2
+        AND COALESCE(u.company_id, e.company_id, t.company_id) = ?3"
 );
 
 const EMPLOYEE_USAGE: &str = concat!(
     usage_sums!(),
-    " FROM model_usage u WHERE u.at >= ?1 AND u.at < ?2 AND u.employee_id = ?3"
+    " FROM ",
+    all_usage!(),
+    " u WHERE u.at >= ?1 AND u.at < ?2 AND u.employee_id = ?3"
 );
 
 macro_rules! open_reservations {
     () => {
-        "SELECT r.est_cost_micros AS est_cost, r.est_tokens AS est_tokens,
+        concat!(
+            "SELECT r.est_cost_micros AS est_cost, r.est_tokens AS est_tokens,
                 CASE WHEN r.task_id IS NULL THEN 0.0 ELSE (
-                    SELECT COALESCE(SUM(u.cost_usd), 0.0) FROM model_usage u
+                    SELECT COALESCE(SUM(u.cost_usd), 0.0) FROM ",
+            all_usage!(),
+            " u
                     WHERE u.task_id = r.task_id AND u.at >= r.created_at
                       AND (r.employee_id IS NULL OR u.employee_id = r.employee_id)) END AS used_cost,
                 CASE WHEN r.task_id IS NULL THEN 0 ELSE (
                     SELECT COALESCE(SUM(COALESCE(u.input_tokens, 0) + COALESCE(u.output_tokens, 0)), 0)
-                    FROM model_usage u
+                    FROM ",
+            all_usage!(),
+            " u
                     WHERE u.task_id = r.task_id AND u.at >= r.created_at
                       AND (r.employee_id IS NULL OR u.employee_id = r.employee_id)) END AS used_tokens
          FROM budget_reservations r
          WHERE r.settled_at IS NULL AND r.expires_at > ?1 AND (?3 IS NULL OR r.id <> ?3)"
+        )
     };
 }
 
 const COMPANY_HELD: &str = concat!(open_reservations!(), " AND r.company_id = ?2");
 const EMPLOYEE_HELD: &str = concat!(open_reservations!(), " AND r.employee_id = ?2");
 
-/// Usage recorded in one period for one scope.
+const TASK_USAGE: &str = concat!(
+    usage_sums!(),
+    " FROM ",
+    all_usage!(),
+    " u WHERE u.task_id = ?1"
+);
+
+/// Usage recorded in one period for one scope, or by one task.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct Recorded {
     pub cost_micros: i64,
@@ -82,6 +130,22 @@ pub(crate) async fn recorded(
         .bind(key)
         .fetch_one(&mut *conn)
         .await?;
+    recorded_from_row(&row)
+}
+
+/// Everything recorded for one task, whoever worked on it and whenever.
+pub(crate) async fn recorded_for_task(
+    conn: &mut SqliteConnection,
+    task: TaskId,
+) -> BudgetResult<Recorded> {
+    let row = sqlx::query(TASK_USAGE)
+        .bind(task.to_string())
+        .fetch_one(&mut *conn)
+        .await?;
+    recorded_from_row(&row)
+}
+
+fn recorded_from_row(row: &SqliteRow) -> BudgetResult<Recorded> {
     let cost: f64 = row.try_get("cost")?;
     Ok(Recorded {
         cost_micros: recorded_micros(cost)?,

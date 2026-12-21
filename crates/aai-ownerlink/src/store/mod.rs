@@ -4,6 +4,7 @@
 
 mod queue;
 
+pub(crate) use queue::redeem_code;
 pub use queue::{OutboxRow, PairingRow, TokenUse};
 
 use crate::error::{LinkError, LinkResult};

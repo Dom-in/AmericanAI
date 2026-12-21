@@ -79,6 +79,42 @@ async fn the_phone_decides_below_critical_for_the_owner_and_is_audited() {
 }
 
 #[tokio::test]
+async fn a_decision_from_discord_has_the_phone_s_limits() {
+    let e = env().await;
+    e.locked_owner().await;
+    let discord = e
+        .authority
+        .owner_channel_actor("discord", SENDER)
+        .await
+        .unwrap();
+    assert_eq!(discord.human().unwrap().auth(), AuthStrength::PairedChannel);
+    e.svc
+        .decide_approval(&discord, &held(RiskLevel::Low), Verdict::Approve, None)
+        .await
+        .unwrap();
+    assert!(matches!(
+        e.svc
+            .decide_approval(&discord, &held(RiskLevel::Critical), Verdict::Approve, None)
+            .await,
+        Err(SecurityError::Denied(_))
+    ));
+    for action in [
+        Action::TaskCreate,
+        Action::SettingsChange,
+        Action::DevicePair,
+    ] {
+        let got = e.svc.require(&discord, action, &Resource::Policy).await;
+        assert!(got.is_err(), "{action:?}");
+    }
+    assert!(
+        e.authority
+            .owner_channel_actor("slack", SENDER)
+            .await
+            .is_err()
+    );
+}
+
+#[tokio::test]
 async fn the_phone_cannot_approve_critical_or_touch_anything_else() {
     let e = env().await;
     e.locked_owner().await;
@@ -130,7 +166,12 @@ async fn the_phone_cannot_rewind_runs_or_restore_files_and_the_refusal_is_audite
         company: Some(CompanyId::new()),
         run: Some(run),
     };
-    for action in [Action::RunRewind, Action::FilesRestore] {
+    for action in [
+        Action::RunRewind,
+        Action::FilesRestore,
+        Action::RunNote,
+        Action::EmployeeMessage,
+    ] {
         assert!(
             matches!(
                 e.svc.require(&phone, action, &resource).await,
@@ -182,4 +223,63 @@ async fn bad_input_and_desk_sessions_are_refused() {
             .is_err()
     );
     assert!(e.authority.authenticate(&token).await.is_ok());
+}
+
+#[tokio::test]
+async fn a_chat_service_may_ask_and_create_but_decides_and_changes_nothing_else() {
+    let e = env().await;
+    let (owner, _, _) = e.locked_owner().await;
+    // A phone is not a chat service. (A decision from Discord takes
+    // `owner_channel_actor`, below Critical like a phone's; a command never does.)
+    assert!(
+        e.authority
+            .owner_chat_actor("telegram", SENDER)
+            .await
+            .is_err()
+    );
+    assert!(e.authority.owner_chat_actor("discord", "x").await.is_err());
+
+    let chat = e
+        .authority
+        .owner_chat_actor("discord", SENDER)
+        .await
+        .unwrap();
+    let human = chat.human().expect("a human actor");
+    assert_eq!(human.user_id(), owner.id);
+    assert_eq!(human.auth(), AuthStrength::PairedChat);
+
+    let company = CompanyId::new();
+    let may = [
+        Action::TaskView,
+        Action::TaskCreate,
+        Action::EmployeeMessage,
+        Action::WorkPause,
+        Action::EmergencyStop,
+    ];
+    for action in Action::ALL {
+        let got = e
+            .svc
+            .require(&chat, action, &Resource::Company(company))
+            .await;
+        assert_eq!(got.is_ok(), may.contains(&action), "{action:?}: {got:?}");
+    }
+    for verdict in [Verdict::Approve, Verdict::Deny] {
+        for risk in [RiskLevel::Low, RiskLevel::Critical] {
+            assert!(
+                e.svc
+                    .decide_approval(&chat, &held(risk), verdict, None)
+                    .await
+                    .is_err(),
+                "{risk:?}"
+            );
+        }
+    }
+
+    // Ended after its one command.
+    e.authority.end_owner_channel_actor(&chat).await.unwrap();
+    let after = e
+        .svc
+        .require(&chat, Action::TaskView, &Resource::Company(company))
+        .await;
+    assert!(after.is_err());
 }

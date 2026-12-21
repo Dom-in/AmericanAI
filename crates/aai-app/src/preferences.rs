@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 
 const KEY: &str = "preferences";
 const MAX_PINNED: usize = 32;
+const MAX_VERSION_LEN: usize = 64;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -22,7 +23,11 @@ pub enum Theme {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Accent {
+    /// The product's own orange, the default since 0.1.2.
     #[default]
+    Orange,
+    /// Warm terracotta.
+    Clay,
     Cobalt,
     Teal,
     Green,
@@ -39,10 +44,17 @@ pub struct Preferences {
     /// Ids of pinned navigation areas, in display order.
     pub pinned: Vec<String>,
     pub nav_collapsed: bool,
+    /// Every group of screens on the rail. Off by default: a new user sees
+    /// five buttons and finds the rest under "More".
+    pub show_all_features: bool,
     /// Check for a new signed release once at startup. `None`: never chosen
     /// (first-run setup not finished, or a document saved before 0.1.1).
     /// Checking never downloads or installs anything by itself.
     pub auto_check_updates: Option<bool>,
+    /// The app version whose "What's new" the owner last closed, or the
+    /// version a new install started on. `None`: never stored (a new install
+    /// before its first start finished, or a build before 0.1.2).
+    pub last_seen_version: Option<String>,
 }
 
 impl Preferences {
@@ -56,6 +68,10 @@ impl Preferences {
             .filter(|p| !p.is_empty() && p.len() <= 64 && seen.insert(p.clone()))
             .take(MAX_PINNED)
             .collect();
+        self.last_seen_version = self
+            .last_seen_version
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty() && v.len() <= MAX_VERSION_LEN);
         self
     }
 }
@@ -95,6 +111,7 @@ mod tests {
         let core = AppCore::open_in_memory().await.unwrap();
         assert_eq!(core.preferences().await.unwrap(), Preferences::default());
         assert_eq!(Preferences::default().theme, Theme::Dark);
+        assert_eq!(Preferences::default().accent, Accent::Orange);
 
         let saved = core
             .set_preferences(Preferences {
@@ -107,11 +124,14 @@ mod tests {
                     "accounts".into(),
                 ],
                 nav_collapsed: true,
+                show_all_features: true,
                 auto_check_updates: Some(false),
+                last_seen_version: Some(" 0.1.2 ".into()),
             })
             .await
             .unwrap();
         assert_eq!(saved.auto_check_updates, Some(false));
+        assert_eq!(saved.last_seen_version.as_deref(), Some("0.1.2"));
         assert_eq!(saved.pinned, vec!["models", "accounts"]);
         assert_eq!(core.preferences().await.unwrap(), saved);
     }
@@ -129,6 +149,29 @@ mod tests {
         .await
         .unwrap();
         assert_eq!(rx.try_recv().unwrap().kind, EventKind::SettingsChanged);
+    }
+
+    #[test]
+    fn a_saved_accent_survives_a_new_default() {
+        for (json, accent) in [
+            (r#"{"accent":"cobalt"}"#, Accent::Cobalt),
+            (r#"{"accent":"clay"}"#, Accent::Clay),
+        ] {
+            let p: Preferences = serde_json::from_str(json).unwrap();
+            assert_eq!(p.accent, accent);
+        }
+    }
+
+    #[test]
+    fn a_blank_or_oversized_last_seen_version_is_dropped() {
+        for v in ["", "   ", &"9".repeat(MAX_VERSION_LEN + 1)] {
+            let p = Preferences {
+                last_seen_version: Some(v.to_string()),
+                ..Default::default()
+            }
+            .normalised();
+            assert_eq!(p.last_seen_version, None);
+        }
     }
 
     #[test]

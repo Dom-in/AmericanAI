@@ -19,12 +19,14 @@ import { projectsApi } from "./api-projects";
 import { teamApi } from "./api-team";
 import { AUDIT_PAGE_SIZE, auditQuery, type AuditFilters } from "./audit";
 import { invalidateAllPrefixes, invalidationsFor, queryKeys } from "./events";
+import { createInvalidator } from "./invalidation";
 import { resourcesApi, type FallbackEntry, type SampleTask } from "./api-resources";
 import { searchApi } from "./api-search";
-import { toast } from "./toast";
+import { dismissToast, toast } from "./toast";
 import { t } from "@/lib/i18n";
+import { backendLine } from "./backendText";
 
-export const DEFAULT_PREFERENCES: Preferences = { theme: "dark", accent: "cobalt", pinned: [], nav_collapsed: false, auto_check_updates: null };
+export const DEFAULT_PREFERENCES: Preferences = { theme: "dark", accent: "orange", pinned: [], nav_collapsed: false, show_all_features: false, auto_check_updates: null, last_seen_version: null };
 
 export function createQueryClient(): QueryClient {
   return new QueryClient({
@@ -47,33 +49,42 @@ export function useBackendEvents(): void {
     if (!hasBackend()) return;
     let disposed = false;
     const unlisten: (() => void)[] = [];
+    const stale = createInvalidator(client);
     const track = (p: Promise<() => void>) =>
       void p.then((off) => (disposed ? off() : unlisten.push(off))).catch((e: unknown) => toast("error", t("lib.liveUpdatesUnavailable"), String(e)));
 
+    // The emergency stop's notice never times out (it is critical); it goes when the stop is turned off.
+    const stopNotices: number[] = [];
     track(
       listen<AppEvent>(BACKEND_EVENT, ({ payload }) => {
-        for (const queryKey of invalidationsFor(payload)) void client.invalidateQueries({ queryKey });
+        stale.add(invalidationsFor(payload));
+        if (payload.kind === "emergency_resume") stopNotices.splice(0).forEach(dismissToast);
       }),
     );
     track(listen(SESSION_LOCKED_EVENT, () => void client.invalidateQueries({ queryKey: queryKeys.session })));
-    track(
-      listen<number>(BACKEND_EVENTS_LAGGED, () => {
-        for (const queryKey of invalidateAllPrefixes()) void client.invalidateQueries({ queryKey });
-      }),
-    );
+    track(listen<number>(BACKEND_EVENTS_LAGGED, () => stale.add(invalidateAllPrefixes())));
     track(
       listen<AppNotification>(BACKEND_NOTIFICATION, ({ payload }) => {
         void client.invalidateQueries({ queryKey: queryKeys.notifications });
         // Only what needs the owner interrupts; everything else waits in the bell.
-        if (payload.kind === "approval_needed") toast("info", payload.title, t("lib.approvalNeeded"));
-        else if (payload.severity === "critical") toast("error", payload.title, payload.body);
+        if (payload.kind === "approval_needed") toast("info", backendLine(payload.title), t("lib.approvalNeeded"));
+        else if (payload.severity === "critical") {
+          const id = toast("error", backendLine(payload.title), backendLine(payload.body));
+          if (isStopNotice(payload)) stopNotices.push(id);
+        }
       }),
     );
     return () => {
       disposed = true;
+      stale.dispose();
       unlisten.forEach((off) => off());
     };
   }, [client]);
+}
+
+/** The notice the emergency stop sends when it is turned on (aai-comms notification/mapping.rs). */
+export function isStopNotice(n: Pick<AppNotification, "title">): boolean {
+  return n.title === "Emergency stop activated";
 }
 
 export const useCatalog = () => useQuery({ queryKey: queryKeys.catalog, queryFn: api.providerCatalog });
@@ -86,8 +97,8 @@ export const useEmergencyStop = () => useQuery({ queryKey: queryKeys.emergencySt
 export const useConversationThread = (id: string | undefined) =>
   useQuery({ queryKey: queryKeys.conversationThread(id ?? ""), queryFn: () => api.conversationGet(id as string), enabled: !!id });
 
-export const useUsageSummary = (since: string, accountId: AccountId | null = null) =>
-  useQuery({ queryKey: queryKeys.usageSummary(since, accountId), queryFn: () => api.usageSummary(since, accountId ?? undefined) });
+export const useUsageSummary = (since: string, accountId: AccountId | null = null, enabled = true) =>
+  useQuery({ queryKey: queryKeys.usageSummary(since, accountId), queryFn: () => api.usageSummary(since, accountId ?? undefined), enabled });
 
 export const useUsageBreakdown = (since: string, by: UsageGroup) =>
   useQuery({ queryKey: queryKeys.usageBreakdown(since, by), queryFn: () => api.usageBreakdown(since, by) });
@@ -205,8 +216,10 @@ export const useAutomations = () => useQuery({ queryKey: queryKeys.automationLis
 export const useAutomationTemplates = () => useQuery({ queryKey: queryKeys.automationTemplates, queryFn: automationsApi.templates });
 export const useAutomationRuns = (workflowId: string | null) => useQuery({ queryKey: queryKeys.automationRuns(workflowId), queryFn: () => automationsApi.runs(workflowId, 50) });
 export const useAutomationRun = (runId: string | null) => useQuery({ queryKey: queryKeys.automationRun(runId ?? ""), queryFn: () => automationsApi.run(runId as string), enabled: !!runId });
+export const useAutomationHealth = () => useQuery({ queryKey: queryKeys.automationHealth, queryFn: () => automationsApi.healthSummary(null) });
 export const useAutomationApprovals = () => useQuery({ queryKey: queryKeys.automationApprovals, queryFn: automationsApi.approvals });
 export const useEmployeeLessons = (id: string) => useQuery({ queryKey: queryKeys.employeeLessons(id), queryFn: () => learningApi.lessons(id) });
+export const useEmployeeMemory = (id: string) => useQuery({ queryKey: queryKeys.employeeMemory(id), queryFn: () => learningApi.memory(id) });
 export const useEmployeeReviewStats = (id: string) => useQuery({ queryKey: queryKeys.employeeReviewStats(id), queryFn: () => learningApi.reviewStats(id) });
 
 export const useTasks = (filter: TaskFilter, enabled = true) => useQuery({ queryKey: queryKeys.taskList(filter), queryFn: () => api.tasksList(filter), enabled });
@@ -215,6 +228,8 @@ export const useBoard = (companyId: string | null) =>
 export const useTask = (id: string | null) => useQuery({ queryKey: queryKeys.taskDetail(id ?? ""), queryFn: () => api.taskGet(id as string), enabled: !!id });
 export const useWorkOverlaps = (companyId: string | null) =>
   useQuery({ queryKey: queryKeys.taskOverlaps(companyId ?? ""), queryFn: () => api.workOverlaps(companyId as string), enabled: !!companyId });
+export const useWorkReviewWaits = (companyId: string | null) =>
+  useQuery({ queryKey: queryKeys.taskReviewWaits(companyId ?? ""), queryFn: () => api.workReviewWaits(companyId as string), enabled: !!companyId });
 export const useAssignmentProposals = (companyId: string | null) =>
   useQuery({ queryKey: queryKeys.taskProposals(companyId ?? ""), queryFn: () => api.assignmentProposals(companyId as string, 10), enabled: !!companyId });
 

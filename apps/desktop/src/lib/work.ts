@@ -47,6 +47,36 @@ export function runHeld(run: Pick<RunSummary, "status" | "executing">): boolean 
   return !run.executing && !runFinished(run.status);
 }
 
+/**
+ * Statuses in which a run that has not ended stands still until something
+ * happens: a model, a colleague, the owner's decision or answer, a fix.
+ */
+const WAITS: ReadonlySet<AgentStatus> = new Set<AgentStatus>(["waiting_for_agent", "waiting_for_resources", "waiting_for_approval", "paused", "blocked"]);
+
+/** Whether a run that has not ended is waiting rather than working. */
+export function runWaits(status: AgentStatus): boolean {
+  return WAITS.has(status);
+}
+
+/**
+ * The one meaning of "working now" and "waiting" for every page that shows
+ * them (Start, Firmy). Working: an employee is busy with it right now.
+ * Waiting: it has not ended but stands still (for a model, an approval, an
+ * answer, a colleague). Neither is "done": done is only a completed task,
+ * never a run that stopped to wait. A run in both lists counts once.
+ */
+export function splitWork<R extends Pick<RunSummary, "id" | "status">>(lists: { working: readonly R[]; waiting_runs: readonly R[] }): { working: R[]; waiting: R[] } {
+  const working: R[] = [];
+  const waiting: R[] = [];
+  const seen = new Set<string>();
+  for (const r of [...lists.working, ...lists.waiting_runs]) {
+    if (seen.has(r.id) || runFinished(r.status)) continue;
+    seen.add(r.id);
+    (runWaits(r.status) || !lists.working.includes(r) ? waiting : working).push(r);
+  }
+  return { working, waiting };
+}
+
 export const TASK_STATUS: Record<TaskStatus, { label: string; tone: WorkTone }> = {
   backlog: { label: "Backlog", tone: "neutral" },
   planned: { label: "Planned", tone: "neutral" },
@@ -110,13 +140,6 @@ export function initials(name: string): string {
   const first = words[0]!;
   const last = words.length > 1 ? words[words.length - 1]! : "";
   return (first.charAt(0) + last.charAt(0)).toUpperCase();
-}
-
-/** A stable hue slot (0-5) for a monogram, so one person keeps one tile colour. */
-export function hueSlot(seed: string): number {
-  let h = 0;
-  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
-  return h % 6;
 }
 
 export function handoverReasonText(reason: HandoverReason): string {

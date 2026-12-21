@@ -18,6 +18,9 @@ const LARGE: &[&str] = &[
     "task_status_history",
     "agent_runs",
     "tool_approvals",
+    "automation_runs",
+    "automation_step_runs",
+    "employee_questions",
     "planner_sessions",
     "assistant_proposals",
     "comms_inbox",
@@ -33,6 +36,9 @@ const LARGE: &[&str] = &[
 fn table_of(alias: &str) -> &str {
     match alias {
         "a" => "tool_approvals",
+        "g" => "automation_runs",
+        "q" => "automation_step_runs",
+        "o" => "employee_questions",
         "s" => "planner_sessions",
         "p" => "assistant_proposals",
         "i" => "comms_inbox",
@@ -49,6 +55,8 @@ fn table_of(alias: &str) -> &str {
 fn expected_index(name: &str) -> Option<&'static str> {
     Some(match name {
         "ATTN_APPROVALS" | "BADGE_APPROVALS" => "idx_tool_approvals_status",
+        "ATTN_AUTOMATIONS" | "BADGE_AUTOMATIONS" => "idx_automation_runs_status",
+        "ATTN_QUESTIONS" | "BADGE_QUESTIONS" => "idx_employee_questions_status",
         "ATTN_PLANS" | "BADGE_PLANS" => "idx_planner_sessions_company",
         "ATTN_PROPOSALS" | "BADGE_PROPOSALS" => "idx_assistant_proposals_conversation",
         "ATTN_INBOX" | "BADGE_INBOX" => "idx_comms_inbox_recipient",
@@ -95,6 +103,23 @@ const SEED: &[&str] = &[
             CASE WHEN i % 20 = 0 THEN 'pending' ELSE 'executed' END,
             strftime('%Y-%m-%dT%H:%M:%fZ', '2026-01-01', '+' || i || ' minutes')
      FROM n",
+    "WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 1999)
+     INSERT INTO employee_questions (id, company_id, employee_id, task_id, run_id, question, choices, recommended,
+                                     recommended_reason, asked_at, status, answer_choice, answered_by, answered_at)
+     SELECT 'q' || i, 'c' || (i % 10), 'e' || (i % 300), 't' || i, 'r' || i, 'Which one?', '[]', 0, 'why',
+            strftime('%Y-%m-%dT%H:%M:%fZ', '2026-01-01', '+' || i || ' minutes'),
+            CASE WHEN i % 20 = 0 THEN 'open' ELSE 'answered' END, 0, 'user:u', '2026-02-01T00:00:00Z'
+     FROM n",
+    "WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 499)
+     INSERT INTO automation_workflows (id, company_id, name, trigger_kind, version, definition, created_at, updated_at)
+     SELECT 'w' || i, 'c' || (i % 10), 'Automation ' || i, 'manual', 1, '{}', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z' FROM n",
+    "WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 1999)
+     INSERT INTO automation_runs (id, workflow_id, workflow_version, company_id, trigger_kind, trigger, status, current_step, created_at)
+     SELECT 'g' || i, 'w' || (i % 500), 1, 'c' || (i % 10), 'manual', '{}',
+            CASE WHEN i % 100 = 0 THEN 'waiting_approval' ELSE 'succeeded' END, CASE WHEN i % 100 = 0 THEN 'ask' END,
+            strftime('%Y-%m-%dT%H:%M:%fZ', '2026-01-01', '+' || i || ' minutes') FROM n",
+    "INSERT INTO automation_step_runs (run_id, step_id, seq, status, approval, started_at)
+     SELECT id, 'ask', 0, 'waiting_approval', '{\"prompt\":\"Go on?\"}', created_at FROM automation_runs",
     "WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 499)
      INSERT INTO planner_sessions (id, company_id, objective, status, request, created_at, updated_at)
      SELECT 's' || i, 'c' || (i % 10), 'Objective', CASE WHEN i % 25 = 0 THEN 'awaiting_approval' ELSE 'applied' END, '{}',

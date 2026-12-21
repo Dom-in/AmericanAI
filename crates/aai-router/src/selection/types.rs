@@ -58,6 +58,10 @@ pub struct Candidate {
     /// Runs on the user's own hardware.
     pub local: bool,
     pub context_window: Option<u32>,
+    /// The most output the model gives in one answer, when known. A limit
+    /// set under a routing cost ceiling is never above it.
+    #[serde(default)]
+    pub max_output_tokens: Option<u32>,
     pub pricing: Option<Pricing>,
     /// Estimated cost of this request (prompt estimate plus the full output
     /// reserve). `None` when pricing is unknown; never assumed to be zero.
@@ -137,6 +141,9 @@ pub enum ExclusionReason {
     },
     /// The caller reported this model as already failed for the current work.
     AlreadyFailed,
+    /// An OpenAI API key and a ChatGPT plan are paid for differently, so one
+    /// never replaces the other unless the owner listed both.
+    NeedsOwnerChoice,
     /// The owner allows only the models in the employee's fallback chain.
     NotInFallbackChain,
     /// The employee's candidate filter refused this model (e.g. too weak for the position).
@@ -200,6 +207,10 @@ impl fmt::Display for ExclusionReason {
                     until.format("%H:%M")
                 ),
             },
+            Self::NeedsOwnerChoice => write!(
+                f,
+                "a ChatGPT plan and an OpenAI API key never replace each other by themselves; choose this account to use it"
+            ),
             Self::AlreadyFailed => write!(f, "already failed for this work"),
             Self::NotInFallbackChain => write!(f, "not in the employee's fallback chain"),
             Self::NotEligible { reasons } => {

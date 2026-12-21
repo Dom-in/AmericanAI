@@ -8,7 +8,7 @@
  * sample data.
  */
 import { GitBranch, Plus } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Button, EmptyState, ErrorState, Page, Skeleton } from "@/components/ui";
 import { toast } from "@/lib/toast";
 import { useAdapterLoad } from "./common";
@@ -26,6 +26,12 @@ export interface RepositoriesScreenProps {
   onInstallPrereq: (prereq: PrereqStatus, view: RepoSyncView) => void;
   /** Opens a task, for example a CI fix task. Without it the link is plain text. */
   onOpenTask?: (taskId: string) => void;
+  /** The button that adds a git account, shown where connecting stops because there is none; `then` runs once one was added. */
+  addAccount?: (then: () => void) => ReactNode;
+  /** Repositories an account can reach, offered when connecting one. */
+  reachable?: (accountId: string) => Promise<readonly string[]>;
+  /** Known to have no git account yet: the empty screen starts with adding one. */
+  needsAccount?: boolean;
   /** Default parent folder offered for new clones, for example C:\Code. */
   cloneBase?: string;
 }
@@ -63,7 +69,7 @@ export interface RepositoriesBodyProps extends RepositoriesScreenProps {
 }
 
 /** The screen once data has arrived. Exported for tests. */
-export function RepositoriesBody({ api, repos, employees, onRepos, onReload, onInstallPrereq, onOpenTask, cloneBase, initialSelectedId, initialTab }: RepositoriesBodyProps) {
+export function RepositoriesBody({ api, repos, employees, onRepos, onReload, onInstallPrereq, onOpenTask, addAccount, needsAccount, reachable, cloneBase, initialSelectedId, initialTab }: RepositoriesBodyProps) {
   const t = useT();
   const [selectedId, setSelectedId] = useState<string | null>(initialSelectedId ?? repos.find((r) => r.settings.selected_for_agents)?.repository_id ?? repos[0]?.repository_id ?? null);
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
@@ -91,8 +97,8 @@ export function RepositoriesBody({ api, repos, employees, onRepos, onReload, onI
     }
   };
 
-  const connectButton = (
-    <Button variant="primary" icon={Plus} onClick={() => setConnecting(true)}>
+  const connectButton = (primary: boolean) => (
+    <Button variant={primary ? "primary" : "secondary"} icon={Plus} onClick={() => setConnecting(true)}>
       {t("repositories.connect.title")}
     </Button>
   );
@@ -100,8 +106,8 @@ export function RepositoriesBody({ api, repos, employees, onRepos, onReload, onI
   return (
     <div className="rp-screen">
       {repos.length === 0 ? (
-        <EmptyState icon={GitBranch} title={t("repositories.screen.emptyTitle")} actions={connectButton}>
-          {t("repositories.screen.emptyBody")}
+        <EmptyState icon={GitBranch} title={t("repositories.screen.emptyTitle")} actions={needsAccount && addAccount ? addAccount(() => setConnecting(true)) : connectButton(true)}>
+          {needsAccount && addAccount ? t("githubAccount.needBody") : t("repositories.screen.emptyBody")}
         </EmptyState>
       ) : (
         <>
@@ -109,7 +115,7 @@ export function RepositoriesBody({ api, repos, employees, onRepos, onReload, onI
             <span className="muted">
               {t("repositories.screen.selectedCount", { selected: repos.filter((r) => r.settings.selected_for_agents).length, total: repos.length })}
             </span>
-            {connectButton}
+            {connectButton(false)}
           </div>
           <RepoList api={api} repos={repos} employees={names} selectedId={selectedId} busy={busy} onOpen={setSelectedId} onPatch={(v, p) => void patch(v, p)} onChanged={changed} />
           {selected && (
@@ -130,6 +136,8 @@ export function RepositoriesBody({ api, repos, employees, onRepos, onReload, onI
       <ConnectRepoDialog
         api={api}
         open={connecting}
+        addAccount={addAccount}
+        reachable={reachable}
         cloneBase={cloneBase}
         onClose={() => setConnecting(false)}
         onConnected={(repo) => {

@@ -4,12 +4,10 @@
  * GitHub shows "needs the GitHub app" linking to `appCardLink("github")`.
  */
 import { useQuery } from "@tanstack/react-query";
-import { appsApi, type AppsOverview } from "@/lib/api-apps";
-import { queryKeys } from "@/lib/events";
+import { APPS_QUERY_KEY, appsApi, type AppsOverview } from "@/lib/api-apps";
 import { marketplacePath } from "../registry";
 
-/** Query key of the apps overview; under `extensions`, so MCP changes refresh it. */
-export const APPS_QUERY_KEY = [...queryKeys.extensions, "apps"] as const;
+export { APPS_QUERY_KEY };
 
 export const useApps = () => useQuery({ queryKey: APPS_QUERY_KEY, queryFn: appsApi.list });
 

@@ -8,6 +8,7 @@ license.workspace = true
 [dependencies]
 aai-core.workspace = true
 aai-storage.workspace = true
+aai-oauth.workspace = true
 sqlx.workspace = true
 tokio = { workspace = true, features = ["net"] }
 serde.workspace = true
@@ -19,7 +20,11 @@ async-trait.workspace = true
 futures.workspace = true
 reqwest.workspace = true
 bytes.workspace = true
-parking_lot = "0.12"
+parking_lot = "0.13"
+# Sign in with ChatGPT: the ID token check. Already in the lock file
+# through rustls, so no new crypto library is added.
+aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys", "alloc"] }
+base64 = "0.23"
 keyring = { version = "3.6", features = ["windows-native"] }
 
 [dev-dependencies]

@@ -1,11 +1,12 @@
 export default {
   title: "Marknadsplats",
-  description: "Färdigheter och appar som andra har publicerat, med vem som gjort dem, vad de kan och vad de behöver från dig. Inget installeras eller ansluts förrän du säger till.",
+  description: "Hitta en medarbetare, lär ditt team något nytt eller anslut en app. Inget läggs till förrän du säger till.",
   tabs: "Marknadsplatsens avsnitt",
   search: "Sök",
-  searchPlaceholder: "Sök i {tab}",
+  searchPlaceholder: "Sök agenter, färdigheter och appar",
+  matches: "Träffar: {count}",
   categories: "Kategorier",
-  allCategories: "Alla",
+  allCategories: "Alla kategorier",
   by: "av {publisher}",
   back: "Tillbaka till Marknadsplatsen",
   information: "Information",
@@ -22,4 +23,5 @@ export default {
   "provenanceHint.community": "Gjord av någon annan än företaget bakom tjänsten. Kontrollera den innan du använder den.",
   "provenanceHint.unverified": "Listad av en tredje part; ingen har kontrollerat vem som publicerade den.",
   "provenanceHint.builtin": "En del av AmericanAI.",
+  detailsInEnglish: "Bara den korta sammanfattningen är översatt. Detaljerna nedan är på engelska.",
 };

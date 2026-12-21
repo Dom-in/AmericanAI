@@ -9,7 +9,10 @@ import { queryKeys } from "@/lib/events";
 import { formatRelative, humanize } from "@/lib/format";
 import { toast } from "@/lib/toast";
 import { t as tt, tr } from "@/lib/i18n";
+import { OwnerNoteComments } from "@/features/passage-comments/OwnerNoteComments";
+import { acceptedMessage } from "@/features/merged-done/MergedDone";
 import { cleanComments, composeFeedback, type ReviewComment } from "./inbox-logic";
+import { taskTitle } from "@/lib/backendText";
 
 /**
  * Handed-in work. In the inbox, `fingerprint` is what the owner is looking at: completing goes
@@ -35,7 +38,7 @@ export function ReviewCard({ view, fingerprint, comments = [], onSentBack }: { v
       return fingerprint ? reviewInboxApi.complete(task.id, fingerprint, verified) : api.reviewComplete(task.id, verified);
     },
     onSuccess: (done) => {
-      toast("success", tt("reviews.taskCompleted"), done.title);
+      toast("success", acceptedMessage(done, tt("reviews.taskCompleted")), done.title);
       refresh();
     },
     // A refusal because the work changed reloads the inbox, so the new version is shown.
@@ -57,11 +60,11 @@ export function ReviewCard({ view, fingerprint, comments = [], onSentBack }: { v
   return (
     <article className="review-card">
       <header className="approval-who">
-        <Avatar name={view.assignee?.name ?? "?"} />
+        <Avatar id={view.assignee?.id} name={view.assignee?.name ?? "?"} />
         <div className="approval-who-text">
           <strong>
             <Link to={`/tasks/${task.id}`} className="strong-link">
-              {task.title}
+              {taskTitle(task.title)}
             </Link>
           </strong>
           <small className="muted">
@@ -70,7 +73,15 @@ export function ReviewCard({ view, fingerprint, comments = [], onSentBack }: { v
         </div>
       </header>
 
-      {result?.summary ? <p className="prose selectable">{result.summary}</p> : <p className="muted">{tt("reviews.noSummary")}</p>}
+      {!result?.summary ? (
+        <p className="muted">{tt("reviews.noSummary")}</p>
+      ) : view.assignee ? (
+        <OwnerNoteComments id={`result:${task.id}`} title={task.title} passages={result.summary.split("\n")} runId={null} taskId={task.id}>
+          <p className="prose selectable">{result.summary}</p>
+        </OwnerNoteComments>
+      ) : (
+        <p className="prose selectable">{result.summary}</p>
+      )}
       {view.runs[0] && (
         <p>
           <Link to={`/agents/${view.runs[0].id}`} className="link-btn">

@@ -4,13 +4,16 @@ use aai_core::RiskLevel;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
-/// Which owner channel. Telegram today; the AmericanAI phone app later
-/// plugs in as another kind with the same security rules.
+/// Which owner channel. Telegram for approvals; the AmericanAI phone app
+/// later plugs in as another kind with the same security rules. Discord is a
+/// chat with the employees ([`crate::discord`]) and decides approvals only
+/// for the one account the owner chose for them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ChannelKind {
     Telegram,
     PhoneApp,
+    Discord,
 }
 
 impl ChannelKind {
@@ -18,12 +21,14 @@ impl ChannelKind {
         match self {
             ChannelKind::Telegram => "telegram",
             ChannelKind::PhoneApp => "phone_app",
+            ChannelKind::Discord => "discord",
         }
     }
     pub fn display_name(self) -> &'static str {
         match self {
             ChannelKind::Telegram => "Telegram",
             ChannelKind::PhoneApp => "AmericanAI phone app",
+            ChannelKind::Discord => "Discord",
         }
     }
     /// Keyring entry name for the channel credential. The DB stores only this name.
@@ -31,6 +36,7 @@ impl ChannelKind {
         match self {
             ChannelKind::Telegram => "ownerlink.telegram.bot_token",
             ChannelKind::PhoneApp => "ownerlink.phone_app.device_key",
+            ChannelKind::Discord => "ownerlink.discord.bot_token",
         }
     }
 }
@@ -108,6 +114,11 @@ pub struct ApprovalNotice {
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Notice {
     Approval(ApprovalNotice),
+    /// An approval the owner was told about before and that still waits.
+    Reminder {
+        approval: ApprovalNotice,
+        waited_hours: i64,
+    },
     TaskFinished {
         title: String,
         employee: String,
@@ -125,6 +136,7 @@ impl Notice {
     pub fn kind(&self) -> &'static str {
         match self {
             Notice::Approval(_) => "approval",
+            Notice::Reminder { .. } => "reminder",
             Notice::TaskFinished { .. } => "task",
             Notice::Budget { .. } => "budget",
             Notice::Test => "test",

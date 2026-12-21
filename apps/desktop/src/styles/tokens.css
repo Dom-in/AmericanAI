@@ -2,7 +2,8 @@
  * Design tokens. Everything visual derives from these variables.
  *
  * Structure: neutrals and semantic colours per theme, one accent per
- * [data-accent], a 4px spacing grid, a six-step type scale (12px is the smallest).
+ * [data-accent], a 4px spacing grid, a seven-step type scale (12px is the smallest) with a
+ * line height for each step, and four font weights.
  * Red is reserved for danger and the emergency stop; it is never an accent.
  */
 
@@ -24,41 +25,75 @@
   --font-ui: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
   --font-display: "Segoe UI Variable Display", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
   --font-mono: "Cascadia Mono", "Cascadia Code", Consolas, monospace;
-  --t-12: 12px;
-  --t-13: 13px;
-  --t-14: 14px;
-  --t-16: 16px;
-  --t-20: 20px;
-  --t-28: 28px;
+  --t-12: calc(12px * var(--text-scale, 1));
+  --t-13: calc(13px * var(--text-scale, 1));
+  --t-14: calc(14px * var(--text-scale, 1));
+  --t-15: calc(15px * var(--text-scale, 1));
+  --t-16: calc(16px * var(--text-scale, 1));
+  --t-20: calc(20px * var(--text-scale, 1));
+  --t-24: calc(24px * var(--text-scale, 1));
+  --t-28: calc(28px * var(--text-scale, 1));
+  /* Line heights on the 4px grid (18px is a half step for dense two-line rows, 22px for chat text). */
+  --lh-16: calc(16px * var(--text-scale, 1));
+  --lh-18: calc(18px * var(--text-scale, 1));
+  --lh-20: calc(20px * var(--text-scale, 1));
+  --lh-22: calc(22px * var(--text-scale, 1));
+  --lh-24: calc(24px * var(--text-scale, 1));
+  --lh-28: calc(28px * var(--text-scale, 1));
+  --lh-32: calc(32px * var(--text-scale, 1));
+  --lh-36: calc(36px * var(--text-scale, 1));
+  /* Weights: body, controls, headings and labels; bold only for the brand and the STOP control. */
   --w-regular: 400;
   --w-medium: 500;
-  --w-strong: 650;
+  --w-strong: 600;
+  --w-bold: 700;
 
   /* Control heights */
   --h-xs: 22px;
-  --h-sm: 26px;
-  --h-md: 30px;
-  --h-lg: 36px;
+  --h-sm: 28px;
+  --h-md: 32px;
+  --h-row: 34px;
+  --h-lg: 38px;
+  /* Row heights that density changes: table rows, list rows. */
+  --row-h: 44px;
+  --list-row-min-h: 44px;
 
   /* Shape */
-  --r-xs: 3px;
-  --r-sm: 4px;
-  --r-md: 6px;
-  --r-lg: 10px;
+  /* Soft corners: controls 10px, cards 14px, floating layers 18px, chat bubbles 20px. */
+  --r-xs: 4px;
+  --r-sm: 7px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --r-xl: 18px;
+  --r-bubble: 20px;
   --r-full: 999px;
 
   /* Layout */
-  --titlebar-h: 40px;
+  --titlebar-h: 44px;
   /* The Windows caption close colour: a platform convention, the same in both themes. */
   --caption-close: #c42b1c;
   --on-caption-close: #ffffff;
   --statusbar-h: 26px;
-  --rail-w: 48px;
+  --rail-w: 56px;
   --context-w: 240px;
+  /* People column: its resting width and how far it can be dragged. */
+  --people-w: 280px;
+  --people-w-min: 220px;
+  --people-w-max: 420px;
+  --tabstrip-h: var(--titlebar-h);
+  --panel-w: 340px;
   --content-max: 1280px;
+  /* Conversations: a centred column that reads like a page, and a roomy composer. */
+  --chat-column: 760px;
+  --composer-min-h: 96px;
+  --avatar-xs: 18px;
+  --avatar-sm: 28px;
+  --avatar-md: 44px;
+  --avatar-lg: 72px;
 
   /* Motion */
-  /* Hover is instant. Only position, size and state changes animate; nothing exceeds 240ms. */
+  /* Colour fades in --d-fast; position, size and state changes use --d-base; panels and
+     dialogs --d-panel. Nothing exceeds 240ms, and all of it is off with reduced motion (base.css). */
   --d-instant: 0ms;
   --d-fast: 100ms;
   --d-base: 160ms;
@@ -66,16 +101,19 @@
   --d-stream: 240ms;
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
   --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  /* A small overshoot for things that arrive: a new bubble, a badge, a jump button. */
+  --ease-pop: cubic-bezier(0.3, 1.35, 0.5, 1);
   --delay-loading: 300ms;
   --delay-tooltip: 400ms;
 
-  /* Monogram tiles: one fixed hue per person or company, the same in both themes. */
-  --tile-0: #3466e8;
-  --tile-1: #0e7c84;
-  --tile-2: #1d7a48;
-  --tile-3: #9a6a12;
-  --tile-4: #6a53d4;
-  --tile-5: #c5376b;
+  /* Monogram tiles: one fixed hue per person or company, the same in both themes. None equals an
+     accent, so an avatar never reads as a selected state. White initials hold 5.5:1 or more on each. */
+  --tile-0: #4c5a9e;
+  --tile-1: #0f6b8a;
+  --tile-2: #3d6e5e;
+  --tile-3: #8a5a2b;
+  --tile-4: #8a3f8f;
+  --tile-5: #56701a;
   --on-tile: #ffffff;
 
   /* Work screens */
@@ -97,67 +135,126 @@
 :root,
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg-chrome: #0b0d10;
-  --bg-app: #101216;
-  --bg-surface: #161a1f;
-  --bg-raised: #1d2128;
-  --bg-hover: #232831;
-  --bg-sunken: #0c0e11;
-  --bg-input: #0c0e11;
-  --border: #272c35;
-  --border-strong: #3a414d;
+  /* Near-black neutrals. Each layer is one small step lighter than the one under it. */
+  --bg-chrome: #0c0c0c;
+  --bg-app: #121212;
+  --bg-surface: #191918;
+  --bg-raised: #212120;
+  --bg-hover: #292928;
+  /* The chosen row: a neutral step above hover. The accent marks actions, not places. */
+  --bg-selected: #2f2f2e;
+  --bg-sunken: #0a0a0a;
+  --bg-input: #161616;
+  --border: #282827;
+  --border-strong: #3b3b39;
   /* Edges of inputs, selects, switches: at least 3:1 against input and surface (WCAG 1.4.11). */
-  --border-input: #68717f;
-  --text: #e9ebef;
-  --text-muted: #a6adb9;
-  --text-faint: #8a92a1;
-  --ok: #4cc38a;
-  --ok-soft: rgb(76 195 138 / 0.13);
-  --warn: #e5a93b;
-  --warn-soft: rgb(229 169 59 / 0.13);
-  --danger: #f2707a;
-  --danger-soft: rgb(229 72 77 / 0.14);
+  --border-input: #777774;
+  --text: #f3f3f1;
+  /* Three text tiers a visible step apart; faint still holds 4.5:1 on --bg-hover. */
+  --text-muted: #c2c2be;
+  --text-faint: #a0a09c;
+  /* Employee bubbles and grey chips. */
+  --bubble-peer: #212120;
+  --ok: #4fcb8d;
+  --ok-soft: rgb(79 203 141 / 0.13);
+  --warn: #e8b84a;
+  --warn-soft: rgb(232 184 74 / 0.13);
+  --danger: #f57f7f;
+  --danger-soft: rgb(245 127 127 / 0.13);
+  /* "Working" and other information: a fixed blue, never the accent (an orange or rose accent
+     would read as a warning or an error). */
+  --info: #7cb0ff;
+  --info-soft: rgb(124 176 255 / 0.13);
   --danger-solid: #cc2f3a;
   --danger-solid-hover: #b62631;
   --on-danger: #ffffff;
   --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
   --shadow-2: 0 8px 24px rgb(0 0 0 / 0.45);
-  --shadow-pop: 0 12px 32px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(255 255 255 / 0.04);
-  --scrim: rgb(4 6 9 / 0.62);
+  --shadow-pop: 0 16px 40px rgb(0 0 0 / 0.55), 0 0 0 1px rgb(255 255 255 / 0.04);
+  --scrim: rgb(0 0 0 / 0.6);
 }
 
 [data-theme="light"] {
   color-scheme: light;
-  --bg-chrome: #e8eaee;
-  --bg-app: #f2f3f5;
+  --bg-chrome: #f1f1ef;
+  --bg-app: #fafaf8;
   --bg-surface: #ffffff;
-  --bg-raised: #f5f6f8;
-  --bg-hover: #eceef1;
-  --bg-sunken: #eceef1;
+  /* Raised sits at or above the surface (it is told apart by its border), never darker. */
+  --bg-raised: #ffffff;
+  --bg-hover: #eeeeec;
+  --bg-selected: #e3e3e0;
+  --bg-sunken: #e8e8e4;
   --bg-input: #ffffff;
-  --border: #d8dce2;
-  --border-strong: #b9c0ca;
-  --border-input: #7d8593;
-  --text: #15181d;
-  --text-muted: #4a5261;
-  --text-faint: #5b6472;
-  --ok: #14703f;
+  --border: #e3e3df;
+  --border-strong: #cacac5;
+  --border-input: #858580;
+  --text: #1a1a18;
+  --text-muted: #454542;
+  --text-faint: #60605c;
+  --bubble-peer: #ebebe8;
+  --ok: #1b6e40;
   --ok-soft: rgb(20 112 63 / 0.1);
-  --warn: #835400;
+  --warn: #7a5000;
   --warn-soft: rgb(160 104 0 / 0.12);
-  --danger: #b3202c;
-  --danger-soft: rgb(204 47 58 / 0.09);
+  --danger: #b02a2a;
+  --danger-soft: rgb(176 42 42 / 0.08);
+  --info: #1d5bc6;
+  --info-soft: rgb(29 91 198 / 0.1);
   --danger-solid: #c42834;
   --danger-solid-hover: #a91f2a;
   --on-danger: #ffffff;
-  --shadow-1: 0 1px 2px rgb(20 24 32 / 0.08);
-  --shadow-2: 0 8px 24px rgb(20 24 32 / 0.14);
-  --shadow-pop: 0 12px 32px rgb(20 24 32 / 0.18), 0 0 0 1px rgb(20 24 32 / 0.06);
-  --scrim: rgb(20 24 32 / 0.38);
+  --shadow-1: 0 1px 2px rgb(20 20 18 / 0.06);
+  --shadow-2: 0 8px 24px rgb(20 20 18 / 0.1);
+  --shadow-pop: 0 16px 40px rgb(20 20 18 / 0.16), 0 0 0 1px rgb(20 20 18 / 0.05);
+  --scrim: rgb(20 20 18 / 0.34);
 }
 
-/* Accents: solid (fills, with --on-accent text), text (links and icons on surfaces), soft (tints). */
+/*
+ * More contrast (Settings > Appearance, or Windows "contrast: more"): text tiers close up,
+ * borders and input edges darken, focus rings thicken. Checked at 7:1 for text in the tests.
+ */
+[data-contrast="more"] {
+  --text: #ffffff;
+  --text-muted: #e8e8e5;
+  --text-faint: #d2d2ce;
+  --border: #7d7d79;
+  --border-strong: #90908b;
+  --border-input: #b2b2ad;
+}
+[data-theme="light"][data-contrast="more"] {
+  --text: #000000;
+  --text-muted: #232321;
+  --text-faint: #383835;
+  --border: #8b8b86;
+  --border-strong: #5c5c57;
+  --border-input: #4c4c48;
+}
+
+/* Compact density: shorter controls and rows, the same type. */
+[data-density="compact"] {
+  --h-sm: 24px;
+  --h-md: 28px;
+  --h-row: 28px;
+  --row-h: 34px;
+  --list-row-min-h: 34px;
+}
+
+/* Accents: solid (fills, with --on-accent text), text (links and icons on surfaces), soft (tints).
+   Orange, our own, is the default; the others stay as choices in Settings. In light mode
+   orange fills are darker, so white text and 3:1 graphics hold. */
 :root,
+[data-accent="orange"] {
+  --accent: #ff7d33;
+  --accent-hover: #ff9152;
+  --on-accent: #1f0d02;
+  --accent-text: #ff9d63;
+}
+[data-accent="clay"] {
+  --accent: #b85a35;
+  --accent-hover: #a14d2c;
+  --on-accent: #ffffff;
+  --accent-text: #eea283;
+}
 [data-accent="cobalt"] {
   --accent: #3466e8;
   --accent-hover: #2b58d2;
@@ -194,6 +291,9 @@
   --on-accent: #ffffff;
   --accent-text: #ff90b4;
 }
+/* The owner's bubble keeps the bright orange in light mode: its dark text holds the contrast. */
+[data-theme="light"][data-accent="orange"] { --accent: #bd4708; --accent-hover: #a33c05; --on-accent: #ffffff; --accent-text: #a23b05; --bubble-own: #ff8d4a; --on-bubble-own: #1f0d02; }
+[data-theme="light"][data-accent="clay"] { --accent: #a64a28; --accent-hover: #8f3f21; --accent-text: #9a4324; }
 [data-theme="light"][data-accent="cobalt"] { --accent: #2853d3; --accent-hover: #1f46bb; --accent-text: #1f48c2; }
 [data-theme="light"][data-accent="teal"] { --accent: #0b6a71; --accent-hover: #095a60; --accent-text: #0a5f66; }
 [data-theme="light"][data-accent="green"] { --accent: #186c3f; --accent-hover: #135a34; --accent-text: #16623a; }
@@ -203,11 +303,49 @@
 [data-theme="light"][data-accent="rose"] { --accent: #ab2558; --accent-hover: #951d4b; --accent-text: #a52255; }
 
 :root {
-  /* "Working" is info, never green: green means done with evidence. */
-  --info: var(--accent-text);
-  --bg-selected: color-mix(in srgb, var(--accent) 14%, var(--bg-surface));
+  /* "Working" is info (see --info above), never green: green means done with evidence. */
   --border-subtle: color-mix(in srgb, var(--border) 60%, transparent);
   --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
   --accent-line: color-mix(in srgb, var(--accent) 55%, transparent);
   --focus-ring: 0 0 0 2px var(--bg-app), 0 0 0 4px var(--accent-text);
+
+  /* ---- Chat and cards -------------------------------------------------------
+     The names screens use, so a bubble or a card looks the same everywhere. */
+  /* The owner's messages: the accent as a pill. */
+  --bubble-own: var(--accent);
+  --on-bubble-own: var(--on-accent);
+  /* An employee's messages: a quiet grey with normal text. */
+  --on-bubble-peer: var(--text);
+  /* A card in the thread or on a page; its header band; its sunken body (tables, code). */
+  --card-bg: var(--bg-surface);
+  --card-border: var(--border);
+  --card-band: var(--bg-hover);
+  --card-body: var(--bg-app);
+  /* A group of rows in the people column. */
+  --group-bg: var(--bg-surface);
+  --row-hover: var(--bg-raised);
+  --row-selected: var(--bg-selected);
+  /* The message box: its border is quiet because its placeholder and buttons identify it. */
+  --composer-bg: var(--bg-raised);
+  --composer-border: var(--border-strong);
+  /* Small grey label next to a name ("Team lead"). */
+  --tag-bg: color-mix(in srgb, var(--text) 8%, transparent);
+  --tag-text: var(--text-muted);
+  /* The chosen part of a segmented control, on its sunken track. */
+  --segment-on: var(--bg-selected);
+  /* Unread counts. */
+  --unread-bg: var(--accent);
+  --on-unread: var(--on-accent);
+  /* Presence marks. */
+  --working: var(--info);
+}
+/* In light mode raised equals the surface, so row hover uses the grey step. */
+[data-theme="light"] {
+  --row-hover: var(--bg-hover);
+  --composer-bg: var(--bg-surface);
+  --segment-on: var(--bg-surface);
+}
+[data-contrast="more"] {
+  --border-subtle: var(--border);
+  --focus-ring: 0 0 0 2px var(--bg-app), 0 0 0 5px var(--text);
 }

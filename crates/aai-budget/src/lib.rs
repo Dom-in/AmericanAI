@@ -15,9 +15,20 @@
 //! company can allow it ([`BudgetGate::set_allow_unpriced`]).
 //!
 //! Spend is read from `model_usage`, which `aai-gateway` writes for every
-//! request it makes. This crate never estimates or fills in a cost. Runs in
+//! request it makes, and from what external agent CLIs reported: one
+//! `ext_run_usage` row per task launch and one `chat_replies` row per chat
+//! answer (their reported tokens; their cost is always unknown).
+//! This crate never estimates or fills in a cost. Runs in
 //! progress hold budget with [`BudgetGate::reserve`] and release it with
 //! [`BudgetGate::settle`].
+//!
+//! On top of the caps, a company can set an amount at which each task stops
+//! and asks the owner once ([`BudgetGate::set_check_in_amount`]); off by
+//! default.
+//!
+//! When known spend reaches 70% and then 85% of a money cap, a
+//! [`SpendWarning`] is told once per threshold and period
+//! ([`BudgetGate::spend_warnings`], [`BudgetGate::spend_warnings_to_notify`]).
 //!
 //! When unattended work is warned or stopped, an [`Incident`] is recorded
 //! once per cap and period. A person resolves it (raise and resume, keep
@@ -30,6 +41,7 @@
 
 mod admin;
 mod authority;
+mod check_in;
 mod error;
 mod evaluate;
 mod gate;
@@ -39,9 +51,11 @@ mod money;
 mod period;
 mod reservations;
 mod spend;
+mod spend_warning;
 mod store;
 
 pub use admin::{CapChange, CapRemoval, Resolved};
+pub use check_in::{CheckInAnswer, CheckInAnswered, SpendCheckIn};
 pub use error::{BudgetError, BudgetResult};
 pub use evaluate::WARN_PCT;
 pub use gate::{BudgetGate, Clock, MAX_RESERVATION_TTL_HOURS, ReserveRequest, Reserved};
@@ -54,3 +68,4 @@ pub use money::{
 };
 pub use period::{Period, Span};
 pub use reservations::{Reservation, Settlement};
+pub use spend_warning::{SPEND_WARN_PCTS, SpendWarning};

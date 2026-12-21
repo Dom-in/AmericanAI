@@ -69,6 +69,37 @@ const MARK_SENT: &str = "UPDATE owner_link_outbox SET sent_at = ? WHERE id = ?";
 const BUMP_ATTEMPT: &str =
     "UPDATE owner_link_outbox SET attempts = attempts + 1 WHERE id = ? RETURNING attempts";
 const DROP_ITEM: &str = "DELETE FROM owner_link_outbox WHERE id = ?";
+/// Whether the phone has, or is about to get, live buttons for an approval:
+/// an unsent message about it, or an unused, unexpired token bound to a sent one.
+const ON_PHONE: &str = "SELECT EXISTS (SELECT 1 FROM owner_link_outbox WHERE channel = ?1 AND approval_id = ?2 AND sent_at IS NULL) OR EXISTS (SELECT 1 FROM owner_link_tokens WHERE channel = ?1 AND approval_id = ?2 AND used_at IS NULL AND message_ref IS NOT NULL AND expires_at > ?3)";
+/// When the phone was last told about an approval: a queued or sent message,
+/// or a logged re-send or reminder whose message was dropped since.
+const LAST_TOLD: &str = "SELECT MAX(at) FROM (SELECT COALESCE(sent_at, created_at) AS at FROM owner_link_outbox WHERE channel = ?1 AND approval_id = ?2 UNION ALL SELECT at FROM owner_link_events WHERE channel = ?1 AND approval_id = ?2 AND kind IN ('ownerlink.resent', 'ownerlink.reminded'))";
+
+/// Use up the pairing code, inside the caller's transaction: it must still
+/// exist, match and be unexpired. The one place a code is redeemed.
+pub(crate) async fn redeem_code(
+    tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+    ch: ChannelKind,
+    candidate_hash: &str,
+    now: DateTime<Utc>,
+) -> LinkResult<bool> {
+    let row = sqlx::query(GET_PAIRING)
+        .bind(ch.as_str())
+        .fetch_optional(&mut **tx)
+        .await?;
+    let Some(r) = row else { return Ok(false) };
+    let stored: String = r.try_get("code_hash")?;
+    let expires = parse_ts(&r.try_get::<String, _>("expires_at")?)?;
+    if !ct_eq(&stored, candidate_hash) || expires <= now {
+        return Ok(false);
+    }
+    sqlx::query(DELETE_PAIRING)
+        .bind(ch.as_str())
+        .execute(&mut **tx)
+        .await?;
+    Ok(true)
+}
 
 impl Store {
     pub async fn start_pairing(
@@ -144,17 +175,10 @@ impl Store {
         now: DateTime<Utc>,
     ) -> LinkResult<bool> {
         let mut tx = self.pool().begin_with("BEGIN IMMEDIATE").await?;
-        let row = sqlx::query(GET_PAIRING)
-            .bind(ch.as_str())
-            .fetch_optional(&mut *tx)
-            .await?;
-        let Some(r) = row else { return Ok(false) };
-        let stored: String = r.try_get("code_hash")?;
-        let expires = parse_ts(&r.try_get::<String, _>("expires_at")?)?;
-        if !ct_eq(&stored, candidate_hash) || expires <= now {
+        if !redeem_code(&mut tx, ch, candidate_hash, now).await? {
             return Ok(false);
         }
-        for q in [DELETE_PAIRING, DELETE_TOKENS, DELETE_OUTBOX] {
+        for q in [DELETE_TOKENS, DELETE_OUTBOX] {
             sqlx::query(q).bind(ch.as_str()).execute(&mut *tx).await?;
         }
         let done = sqlx::query(PAIR_SENDER)
@@ -261,6 +285,26 @@ impl Store {
         })
     }
 
+    /// Whether a token is unused, unexpired and bound to a sent message.
+    /// Reads only: nothing is used up.
+    pub async fn live_token(
+        &self,
+        ch: ChannelKind,
+        token_hash: &str,
+        now: DateTime<Utc>,
+    ) -> LinkResult<bool> {
+        let row = sqlx::query(GET_TOKEN)
+            .bind(token_hash)
+            .bind(ch.as_str())
+            .fetch_optional(self.pool())
+            .await?;
+        let Some(r) = row else { return Ok(false) };
+        let used = r.try_get::<Option<String>, _>("used_at")?.is_some();
+        let bound = r.try_get::<Option<String>, _>("message_ref")?.is_some();
+        let expires = parse_ts(&r.try_get::<String, _>("expires_at")?)?;
+        Ok(!used && bound && expires > now)
+    }
+
     /// The approval was decided elsewhere (or withdrawn): its buttons die and
     /// an unsent message about it is dropped.
     pub async fn void_approval(&self, approval_id: &str, now: DateTime<Utc>) -> LinkResult<()> {
@@ -275,6 +319,16 @@ impl Store {
             .execute(&mut *tx)
             .await?;
         tx.commit().await?;
+        Ok(())
+    }
+
+    /// The emergency stop engaged, from anywhere: every approval button and
+    /// code of every channel dies, so none works again after a release.
+    pub async fn void_every_channel(&self, now: DateTime<Utc>) -> LinkResult<()> {
+        sqlx::query("UPDATE owner_link_tokens SET used_at = ? WHERE used_at IS NULL")
+            .bind(ts(now))
+            .execute(self.pool())
+            .await?;
         Ok(())
     }
 
@@ -359,5 +413,36 @@ impl Store {
     pub async fn drop_item(&self, id: i64) -> LinkResult<()> {
         sqlx::query(DROP_ITEM).bind(id).execute(self.pool()).await?;
         Ok(())
+    }
+
+    /// Whether `approval_id` already has a queued message or live buttons on
+    /// the phone (timestamps are fixed-width UTC, so they compare as text).
+    pub async fn approval_on_phone(
+        &self,
+        ch: ChannelKind,
+        approval_id: &str,
+        now: DateTime<Utc>,
+    ) -> LinkResult<bool> {
+        let on: i64 = sqlx::query_scalar(ON_PHONE)
+            .bind(ch.as_str())
+            .bind(approval_id)
+            .bind(ts(now))
+            .fetch_one(self.pool())
+            .await?;
+        Ok(on != 0)
+    }
+
+    /// When the phone was last told about `approval_id`, if ever.
+    pub async fn last_told(
+        &self,
+        ch: ChannelKind,
+        approval_id: &str,
+    ) -> LinkResult<Option<DateTime<Utc>>> {
+        let at: Option<String> = sqlx::query_scalar(LAST_TOLD)
+            .bind(ch.as_str())
+            .bind(approval_id)
+            .fetch_one(self.pool())
+            .await?;
+        Ok(at.map(|s| parse_ts(&s)).transpose()?)
     }
 }

@@ -2,7 +2,7 @@
 //!
 //! Lets the entire system (routing, fallback, agents, companies) be exercised
 //! without network access or spending money. Responses are either scripted per
-//! call, or a deterministic echo. Every request is recorded for assertions.
+//! call, or one fixed trial line that repeats nothing of the request. Every request is recorded for assertions.
 
 use crate::error::ProviderError;
 use crate::provider::{EventStream, ModelProvider, ProviderResult};
@@ -12,6 +12,11 @@ use futures::StreamExt;
 use parking_lot::Mutex;
 use std::collections::VecDeque;
 use std::sync::Arc;
+
+/// What the mock says when no reply was scripted. It repeats nothing of the
+/// request and does not pretend to answer.
+pub const TRIAL_REPLY: &str = "Practice mode: this is not a real AI. Nothing read your message, \
+     so this is not an answer. Connect an AI to get real answers.";
 
 #[derive(Debug, Clone)]
 pub enum MockStep {
@@ -100,20 +105,13 @@ impl MockProvider {
             Some(MockStep::Respond(r)) => Ok(r),
             Some(MockStep::Fail(e)) => Err(e),
             Some(MockStep::Text(t)) => Ok(text_response(&req.model, t, usage)),
-            None => {
-                let last = req
-                    .messages
-                    .iter()
-                    .rev()
-                    .find(|m| m.role == Role::User)
-                    .map(Message::text)
-                    .unwrap_or_default();
-                Ok(text_response(
-                    &req.model,
-                    format!("[mock:{}] {}", req.model, last),
-                    usage,
-                ))
-            }
+            // Never an echo: the request holds the app's own instructions,
+            // and a trial reply that repeats them reads as an answer.
+            None => Ok(text_response(
+                &req.model,
+                format!("[mock:{}] {TRIAL_REPLY}", req.model),
+                usage,
+            )),
         }
     }
 }
@@ -170,7 +168,9 @@ mod tests {
             messages: vec![Message::user("ping")],
             ..Default::default()
         };
-        assert_eq!(p.chat(&req).await.unwrap().text(), "[mock:m1] ping");
+        let said = p.chat(&req).await.unwrap().text();
+        assert_eq!(said, format!("[mock:m1] {TRIAL_REPLY}"));
+        assert!(!said.contains("ping"), "the request is never echoed");
         p.push(MockStep::Fail(ProviderError::RateLimited {
             retry_after: None,
         }));

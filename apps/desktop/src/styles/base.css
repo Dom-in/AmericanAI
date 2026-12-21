@@ -15,8 +15,8 @@ body {
   background: var(--bg-app);
   color: var(--text);
   font-family: var(--font-ui);
-  font-size: var(--t-13);
-  line-height: 20px;
+  font-size: var(--t-14);
+  line-height: var(--lh-20);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   overflow: hidden;
@@ -46,22 +46,22 @@ ol {
 
 h1 {
   font-family: var(--font-display);
-  font-size: var(--t-20);
-  line-height: 28px;
-  font-weight: 600;
-  letter-spacing: -0.005em;
+  font-size: var(--t-24);
+  line-height: var(--lh-32);
+  font-weight: var(--w-strong);
+  letter-spacing: -0.015em;
 }
 
 h2 {
-  font-size: var(--t-14);
-  line-height: 20px;
-  font-weight: 600;
+  font-size: var(--t-15);
+  line-height: var(--lh-20);
+  font-weight: var(--w-strong);
 }
 
 h3 {
-  font-size: var(--t-13);
-  line-height: 20px;
-  font-weight: 600;
+  font-size: var(--t-14);
+  line-height: var(--lh-20);
+  font-weight: var(--w-strong);
 }
 
 button,
@@ -90,16 +90,16 @@ a:focus-visible,
 .link-btn:focus-visible {
   text-decoration: underline;
 }
-/* Links inside running text are told apart by more than colour (WCAG 1.4.1).
-   Navigation, menus and tab lists are not running text: their links are
-   styled as controls, so list items inside them are left out. */
+/* Links inside running text are told apart by more than colour (WCAG 1.4.1): a
+   sentence in a paragraph, Markdown and long-form text (.prose), or any link that
+   opts in with .prose-link. Links that are themselves the item (list rows, cards,
+   feed lines, titles and meta in panels, tables, nav) are controls, not running
+   text: no underline at rest, underlined on hover and keyboard focus (above). */
 p a:not(.btn),
-li a:not(.btn):not(nav a, [role="menu"] a, [role="tablist"] a),
-dd a:not(.btn),
-.prose a,
+.prose a:not(.btn),
 .md a,
-p .link-btn,
-li .link-btn {
+.prose-link,
+p .link-btn {
   text-decoration: underline;
   text-decoration-color: var(--accent-line);
 }
@@ -122,6 +122,11 @@ li .link-btn {
   :focus-visible {
     outline-color: Highlight;
   }
+}
+/* A page title takes the focus on a route change only so a screen reader says it. It cannot be
+   pressed, so it gets no mark: an underline there looks like a link. */
+h1[tabindex="-1"]:focus-visible {
+  box-shadow: none;
 }
 
 ::selection {
@@ -191,6 +196,38 @@ li .link-btn {
 }
 ::-webkit-scrollbar-corner {
   background: transparent;
+}
+
+/* ---- Motion ----------------------------------------------------------------
+   Three small entrances any screen can use. All of them, like every other
+   animation, are switched off by the two reduced-motion rules below. */
+.anim-fade {
+  animation: anim-fade var(--d-base) var(--ease-out);
+}
+/* A message or a row that arrives from below. */
+.anim-rise {
+  animation: anim-rise var(--d-panel) var(--ease-out);
+}
+/* A badge, a round button, an avatar mark. */
+.anim-pop {
+  animation: anim-pop var(--d-panel) var(--ease-pop);
+}
+@keyframes anim-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes anim-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes anim-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -18,6 +18,7 @@ use aai_security::{Action, Actor, Resource};
 use chrono::{DateTime, Utc};
 use serde::Serialize;
 use serde_json::{Value, json};
+use std::collections::HashMap;
 
 /// One missing tool for the popup, with the command that runs when the
 /// owner ticks "I accept the licence terms".
@@ -33,50 +34,89 @@ fn request_id(s: &str) -> CoreResult<uuid::Uuid> {
         .map_err(|_| CoreError::Invalid(format!("{s:?} is not an install request id")))
 }
 
+fn views(lists: Vec<Vec<MissingPrereq>>) -> Vec<MissingPrereqView> {
+    merge_missing(lists)
+        .into_iter()
+        .map(|prereq| MissingPrereqView {
+            command_with_licence: recipe_for(&prereq.id).map(|r| r.command(true)),
+            prereq,
+        })
+        .collect()
+}
+
 impl AppCore {
     /// Tools missing for the detected repositories that have an install
-    /// recipe, most needed first. Remembers which company owns the
-    /// repository each was missing for.
+    /// recipe, most needed first. Remembers which companies own the
+    /// repositories each was missing for.
     pub async fn prereqs_list_missing(&self) -> CoreResult<Vec<MissingPrereqView>> {
+        let lists = self.missing_per_repository().await?;
+        Ok(views(lists.into_iter().map(|(_, l)| l).collect()))
+    }
+
+    /// [`AppCore::prereqs_list_missing`] for the repositories of the
+    /// companies `actor` may see; a repository of no company only for users
+    /// who cover every company.
+    pub async fn prereqs_list_missing_for(
+        &self,
+        actor: &Actor,
+    ) -> CoreResult<Vec<MissingPrereqView>> {
+        let mut scope = self.read_scope(actor, Action::CompanyView);
+        let mut shown = Vec::new();
+        for (company, list) in self.missing_per_repository().await? {
+            if scope.shows(company).await? {
+                shown.push(list);
+            }
+        }
+        Ok(views(shown))
+    }
+
+    /// Each detected repository's company and missing tools.
+    async fn missing_per_repository(
+        &self,
+    ) -> CoreResult<Vec<(Option<CompanyId>, Vec<MissingPrereq>)>> {
         let now = Utc::now();
         let setup = &self.project_setup;
         let mut lists = Vec::new();
-        let mut owners: Vec<(String, CompanyId)> = Vec::new();
+        let mut owners: HashMap<String, Vec<CompanyId>> = HashMap::new();
         for repo in self.git.list_repositories().await? {
             let Some(report) = self.prereqs_for(&repo).await? else {
                 continue;
             };
             let missing = missing_prereqs(&report, &setup.dismissals, now)?;
-            if let Some(company) = self.repo_company(&repo).await? {
-                owners.extend(missing.iter().map(|m| (m.id.clone(), company)));
+            let company = self.repo_company(&repo).await?;
+            if let Some(company) = company {
+                for m in &missing {
+                    let companies = owners.entry(m.id.clone()).or_default();
+                    if !companies.contains(&company) {
+                        companies.push(company);
+                    }
+                }
             }
-            lists.push(missing);
+            lists.push((company, missing));
         }
-        {
-            let mut map = setup
-                .missing_owner
-                .lock()
-                .map_err(|_| CoreError::Internal("missing-tool owners poisoned".into()))?;
-            map.clear();
-            for (id, company) in owners {
-                map.entry(id).or_insert(company);
-            }
-        }
-        Ok(merge_missing(lists)
-            .into_iter()
-            .map(|prereq| MissingPrereqView {
-                command_with_licence: recipe_for(&prereq.id).map(|r| r.command(true)),
-                prereq,
-            })
-            .collect())
+        *setup
+            .missing_owner
+            .lock()
+            .map_err(|_| CoreError::Internal("missing-tool owners poisoned".into()))? = owners;
+        Ok(lists)
     }
 
-    fn missing_owner(&self, prereq_id: &str) -> CoreResult<CompanyId> {
-        self.project_setup
+    /// The companies a tool is missing for, first the one that owns its
+    /// install request.
+    fn missing_companies(&self, prereq_id: &str) -> CoreResult<Vec<CompanyId>> {
+        Ok(self
+            .project_setup
             .missing_owner
             .lock()
             .map_err(|_| CoreError::Internal("missing-tool owners poisoned".into()))?
             .get(prereq_id)
+            .cloned()
+            .unwrap_or_default())
+    }
+
+    fn missing_owner(&self, prereq_id: &str) -> CoreResult<CompanyId> {
+        self.missing_companies(prereq_id)?
+            .first()
             .copied()
             .ok_or_else(|| {
                 CoreError::Invalid(format!(
@@ -86,8 +126,19 @@ impl AppCore {
     }
 
     /// "Who installs it": the company's employees, with who cannot and why.
-    pub async fn prereqs_list_assignees(&self, prereq_id: &str) -> CoreResult<Vec<AssigneeOption>> {
+    pub async fn prereqs_list_assignees(
+        &self,
+        actor: &Actor,
+        prereq_id: &str,
+    ) -> CoreResult<Vec<AssigneeOption>> {
         let company = self.missing_owner(prereq_id)?;
+        let staff = Resource::Employee {
+            company,
+            employee: None,
+        };
+        self.security
+            .require(actor, Action::EmployeeView, &staff)
+            .await?;
         Ok(self.project_setup.install.list_assignees(company).await?)
     }
 
@@ -146,6 +197,25 @@ impl AppCore {
             .await?)
     }
 
+    /// [`AppCore::prereqs_install_status`] when `actor` may view the company
+    /// the request was made for. A refusal is audited and names neither.
+    pub async fn prereqs_install_status_for(
+        &self,
+        actor: &Actor,
+        request: &str,
+    ) -> CoreResult<InstallStatus> {
+        let id = request_id(request)?;
+        let rec = self.project_setup.install.record(id).await?;
+        self.security
+            .require(
+                actor,
+                Action::CompanyView,
+                &Resource::Company(rec.company_id),
+            )
+            .await?;
+        Ok(rec.status())
+    }
+
     /// The owner withdrew a request; it shows as failed, "cancelled by ...".
     pub async fn prereqs_cancel_install(
         &self,
@@ -170,7 +240,26 @@ impl AppCore {
     }
 
     /// "Remind me later" until `until` (at most 30 days; session only).
-    pub fn prereqs_dismiss(&self, prereq_id: &str, until: DateTime<Utc>) -> CoreResult<()> {
+    /// It hides the tool for every company it is missing for, so it is a
+    /// change to each of them (`company.update`); a tool missing for no
+    /// company's repository is the app's (owner and admin).
+    pub async fn prereqs_dismiss(
+        &self,
+        actor: &Actor,
+        prereq_id: &str,
+        until: DateTime<Utc>,
+    ) -> CoreResult<()> {
+        let companies = self.missing_companies(prereq_id)?;
+        if companies.is_empty() {
+            self.security
+                .require(actor, Action::CompanyUpdate, &Resource::App)
+                .await?;
+        }
+        for company in companies {
+            self.security
+                .require(actor, Action::CompanyUpdate, &Resource::Company(company))
+                .await?;
+        }
         Ok(self
             .project_setup
             .dismissals
@@ -234,7 +323,7 @@ impl AppCore {
 }
 
 #[cfg(windows)]
-fn open_in_browser(url: &str) -> CoreResult<()> {
+pub(crate) fn open_in_browser(url: &str) -> CoreResult<()> {
     if !url.starts_with("https://") {
         return Err(CoreError::Invalid("only https pages are opened".into()));
     }
@@ -251,7 +340,7 @@ fn open_in_browser(url: &str) -> CoreResult<()> {
 }
 
 #[cfg(not(windows))]
-fn open_in_browser(url: &str) -> CoreResult<()> {
+pub(crate) fn open_in_browser(url: &str) -> CoreResult<()> {
     Err(CoreError::Invalid(format!(
         "opening a browser is only supported on Windows; open {url} yourself"
     )))

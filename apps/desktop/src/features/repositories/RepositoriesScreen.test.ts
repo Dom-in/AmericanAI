@@ -59,38 +59,38 @@ describe("RepositoriesScreen", () => {
 describe("RepositoriesBody", () => {
   it("lists repositories with selection, work branch, keep up to date, times and conflicts", () => {
     const html = body([view(), SECOND]);
-    expect(html).toContain("Selected for agents");
-    expect(checkboxTag(html, "Selected for agents: example/game-server")).toContain("checked");
-    expect(checkboxTag(html, "Selected for agents: example/tools")).not.toContain("checked");
+    expect(html).toContain("Employees may work here");
+    expect(checkboxTag(html, "Employees may work on example/game-server")).toContain("checked");
+    expect(checkboxTag(html, "Employees may work on example/tools")).not.toContain("checked");
     expect(checkboxTag(html, "Keep example/game-server up to date")).toContain("checked");
     // No clone and not selected: the tick is disabled and says why.
     const keepTools = checkboxTag(html, "Keep example/tools up to date");
     expect(keepTools).toContain('disabled=""');
     const reasonId = keepTools.match(/aria-describedby="([^"]+)"/)![1]!;
-    expect(html).toContain(`<span class="rp-reason" id="${reasonId}">Select the repository for agents first.</span>`);
-    expect(html).not.toContain('title="Select the repository for agents first."');
+    expect(html).toContain(`<span class="rp-reason" id="${reasonId}">Allow employees to work here first.</span>`);
+    expect(html).not.toContain('title="Allow employees to work here first."');
     expect(html).toMatch(/<select[^>]*aria-label="Work branch of example\/game-server"/);
     expect(html).toContain('<option value="dev" selected="">dev</option>');
     expect(html).toContain('<option value="main" selected="">main (default)</option>');
-    expect(html).toMatch(/badge-warn[^>]*>2</);
+    expect(html).toMatch(/badge-warn[^>]*>2 conflicts to sort out</);
     expect(html).toContain("Kept up to date");
-    expect(html).toContain("1 of 2 selected for agents");
+    expect(html).toContain("Employees may work on 1 of 2");
   });
 
-  it("opens the first selected repository on Branches & PRs, loading through the adapter", () => {
+  it("opens the first selected repository on its work, loading through the adapter", () => {
     const html = body([SECOND, view()]);
-    expect(html).toMatch(/role="tab" aria-selected="true"[^>]*>Branches &amp; PRs</);
+    expect(html).toMatch(/role="tab" aria-selected="true"[^>]*>Work</);
     // The open repository is marked on its name button, not with aria-selected on the table row.
     expect(html).toMatch(/aria-current="true"[^>]*>example\/game-server<\/button>/);
     expect(html).not.toMatch(/<tr[^>]*aria-selected/);
-    for (const t of ["Settings", "Project setup", "Sync history"]) expect(html).toContain(`>${t}</button>`);
+    for (const t of ["Settings", "Checks", "Updates"]) expect(html).toContain(`>${t}</button>`);
     expect(html).toContain("<h2>example/game-server</h2>");
     expect(html).toContain('aria-label="Loading"');
   });
 
   it("invites connecting when there is nothing yet", () => {
     const html = body([]);
-    expect(html).toContain("No repositories connected");
+    expect(html).toContain("No repositories yet");
     expect(buttonTag(html, "Connect a repository")).not.toContain("disabled");
   });
 });
@@ -143,14 +143,14 @@ describe("Branches & PRs", () => {
     // The reason is visible text tied to the button, not a tooltip.
     expect(buttons[1]).not.toContain("title=");
     const reasonId = buttons[1]!.match(/aria-describedby="([^"]+)"/)![1]!;
-    expect(html).toMatch(new RegExp(`<span class="rp-reason" id="${reasonId}">[^<]*worktree still uses this branch`));
+    expect(html).toMatch(new RegExp(`<span class="rp-reason" id="${reasonId}">[^<]*working copy still uses this branch`));
   });
 });
 
 describe("Settings", () => {
   it("shows branch creation with a live sample name, push mode, strategy and interval", () => {
     const html = renderToStaticMarkup(createElement(SettingsTab, { api: pendingApi, view: view(), employees: EMPLOYEES, onChanged: noop }));
-    expect(html).toMatch(/role="switch" aria-checked="true"[^>]*>.*Agents may create new branches/s);
+    expect(html).toMatch(/role="switch" aria-checked="true"[^>]*>.*Employees may create new branches/s);
     expect(html).toContain("ai/ada-lovelace/fix-the-login-form");
     expect(html).toMatch(/aria-checked="true"[^>]*>Directly to this repository</);
     expect(html).toMatch(/aria-checked="true"[^>]*>Rebased</);
@@ -170,7 +170,7 @@ describe("Settings", () => {
     );
     expect(html).toContain("The connected repository is your fork");
     expect(html).toContain('value="upstream"');
-    expect(html).toContain("Agents only work on existing branches you assign to a task");
+    expect(html).toContain("Employees only work on existing branches you assign to a task");
   });
 });
 
@@ -313,7 +313,7 @@ describe("Connect a repository", () => {
     const html = renderToStaticMarkup(createElement(ConnectForm, { api: pendingApi, accounts: [account], onClose: noop, onConnected: noop }));
     expect(html).toContain("GitHub (someone)");
     expect(html).toContain('placeholder="owner/name"');
-    expect(html).toContain("Clone into");
-    expect(buttonTag(html, "Connect and clone")).not.toContain("disabled");
+    expect(html).toContain("Folder on this computer");
+    expect(buttonTag(html, "Connect and download")).not.toContain("disabled");
   });
 });

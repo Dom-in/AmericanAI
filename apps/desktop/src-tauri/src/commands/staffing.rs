@@ -8,6 +8,7 @@
 
 use crate::error::ApiResult;
 use crate::state::AppState;
+use aai_app::Readable;
 use aai_app::change_audit::ChangeRecord;
 use aai_core::id::{CompanyId, EmployeeId};
 use aai_core::{Event, EventKind};
@@ -42,7 +43,7 @@ async fn changed(state: &AppState, actor: &Actor, action: &str, summary: String,
 
 #[tauri::command]
 pub async fn staffing_list_tiers(state: State<'_, AppState>) -> ApiResult<Vec<TierAssignment>> {
-    Ok(state.core.staffing.list_tiers().await?)
+    Ok(state.signed_in().await?.staffing.list_tiers().await?)
 }
 
 #[tauri::command]
@@ -78,20 +79,20 @@ pub async fn staffing_tier_history(
     model_id: String,
 ) -> ApiResult<Vec<TierChange>> {
     let key = ModelKey { provider, model_id };
-    Ok(state.core.staffing.tier_history(&key).await?)
+    Ok(state.signed_in().await?.staffing.tier_history(&key).await?)
 }
 
 /// A tier suggestion for every connected model; nothing is applied.
 #[tauri::command]
 pub async fn staffing_suggest_tiers(state: State<'_, AppState>) -> ApiResult<Vec<SuggestionRow>> {
-    let pool = state.core.connected_pool().await?;
+    let pool = state.signed_in().await?.connected_pool().await?;
     let stats = state.core.staffing_review_stats().await?;
     Ok(state.core.staffing.suggest_tiers(&pool, &stats).await?)
 }
 
 #[tauri::command]
 pub async fn staffing_get_requirements(state: State<'_, AppState>) -> ApiResult<Requirements> {
-    Ok(state.core.staffing.requirements().await?)
+    Ok(state.signed_in().await?.staffing.requirements().await?)
 }
 
 #[tauri::command]
@@ -114,7 +115,7 @@ pub async fn staffing_set_requirements(
 
 #[tauri::command]
 pub async fn staffing_get_family_hints(state: State<'_, AppState>) -> ApiResult<Vec<FamilyHint>> {
-    Ok(state.core.staffing.family_hints().await?)
+    Ok(state.signed_in().await?.staffing.family_hints().await?)
 }
 
 #[tauri::command]
@@ -137,7 +138,7 @@ pub async fn staffing_set_family_hints(
 
 #[tauri::command]
 pub async fn staffing_get_suggest_rules(state: State<'_, AppState>) -> ApiResult<SuggestRules> {
-    Ok(state.core.staffing.suggest_rules().await?)
+    Ok(state.signed_in().await?.staffing.suggest_rules().await?)
 }
 
 #[tauri::command]
@@ -221,7 +222,12 @@ pub async fn staffing_list_overrides(
     state: State<'_, AppState>,
     employee_id: EmployeeId,
 ) -> ApiResult<Vec<UnratedOverride>> {
-    Ok(state.core.staffing.overrides_of(employee_id).await?)
+    Ok(state
+        .reading(Readable::Employee(employee_id))
+        .await?
+        .staffing
+        .overrides_of(employee_id)
+        .await?)
 }
 
 #[tauri::command]
@@ -229,7 +235,12 @@ pub async fn staffing_get_boss_setup(
     state: State<'_, AppState>,
     company_id: CompanyId,
 ) -> ApiResult<BossSetupMode> {
-    Ok(state.core.staffing.boss_setup_mode(company_id).await?)
+    Ok(state
+        .reading(Readable::Company(company_id))
+        .await?
+        .staffing
+        .boss_setup_mode(company_id)
+        .await?)
 }
 
 #[tauri::command]
@@ -260,7 +271,12 @@ pub async fn staffing_list_boss_proposals(
     state: State<'_, AppState>,
     company_id: CompanyId,
 ) -> ApiResult<Vec<BossProposal>> {
-    Ok(state.core.staffing.boss_proposals(company_id).await?)
+    Ok(state
+        .reading(Readable::Company(company_id))
+        .await?
+        .staffing
+        .boss_proposals(company_id)
+        .await?)
 }
 
 /// Approve or decline a boss's proposed model set-up for a hire.

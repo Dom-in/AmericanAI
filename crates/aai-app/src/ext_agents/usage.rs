@@ -10,6 +10,7 @@
 //! account or login of the same vendor to get around the limit.
 
 use aai_core::CoreResult;
+use aai_extagent::chat::{ChatEnd, ChatReport};
 use aai_extagent::{ExternalRunReport, UsageWindow};
 use aai_storage::Db;
 use chrono::{DateTime, Utc};
@@ -40,15 +41,30 @@ pub(crate) fn reported_reset(text: &str) -> Option<DateTime<Utc>> {
 /// The windows a finished run reported. A usage-limit notice without
 /// windows is kept as one "limit" window with the reported reset.
 pub(crate) fn from_report(report: &ExternalRunReport) -> Vec<UsageWindow> {
-    let mut windows = report.usage_windows.clone();
-    if let Some(h) = &report.handover
-        && h.notice.category == "rate_limit"
-        && !windows.iter().any(|w| w.limited)
-    {
+    let windows = report.usage_windows.clone();
+    match &report.handover {
+        Some(h) if h.notice.category == "rate_limit" => {
+            with_limit(windows, h.notice.resets_at.as_deref())
+        }
+        _ => windows,
+    }
+}
+
+/// The windows a chat answer reported, kept by the same rule.
+pub(crate) fn from_chat(report: &ChatReport) -> Vec<UsageWindow> {
+    let windows = report.usage_windows.clone();
+    match &report.end {
+        ChatEnd::LimitReached { resets_at } => with_limit(windows, resets_at.as_deref()),
+        _ => windows,
+    }
+}
+
+fn with_limit(mut windows: Vec<UsageWindow>, resets_at: Option<&str>) -> Vec<UsageWindow> {
+    if !windows.iter().any(|w| w.limited) {
         windows.push(UsageWindow {
             window: "limit".into(),
             used_percent: None,
-            resets_at: h.notice.resets_at.as_deref().and_then(reported_reset),
+            resets_at: resets_at.and_then(reported_reset),
             limited: true,
         });
     }

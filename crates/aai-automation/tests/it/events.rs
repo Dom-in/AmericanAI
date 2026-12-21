@@ -558,3 +558,36 @@ async fn an_event_that_arrived_just_before_the_wait_began_is_not_lost() {
     f.tick().await;
     assert_eq!(f.status(run).await, RunStatus::WaitingEvent);
 }
+
+#[tokio::test]
+async fn a_signal_for_one_workflow_reaches_no_other() {
+    let f = Fx::new().await;
+    let on = |name: &str, topic: &str| {
+        let mut spec = on_events(name, vec![], "");
+        spec.trigger = Trigger::Event {
+            kinds: vec![],
+            topics: vec![topic.into()],
+            filter: "".into(),
+        };
+        spec
+    };
+    let mine = f.create(on("Mine", "repo.issue")).await;
+    let twin = f.create(on("Twin", "repo.issue")).await;
+    let other = f.create(on("Other", "repo.label")).await;
+    let signal = Signal::new("repo.issue", json!({"number": 7})).with_id("7");
+
+    let first = f.svc.on_signal_for(mine.id, &signal).await.unwrap();
+    assert_eq!(first.run().unwrap().workflow_id, mine.id);
+    assert_eq!(
+        f.svc.on_signal_for(mine.id, &signal).await.unwrap(),
+        TriggerOutcome::Skipped(SkipReason::Duplicate)
+    );
+    assert!(f.svc.on_signal_for(other.id, &signal).await.is_err());
+    assert_eq!(f.svc.stats(twin.id).await.unwrap().total, 0);
+
+    f.svc.disable(twin.id).await.unwrap();
+    assert_eq!(
+        f.svc.on_signal_for(twin.id, &signal).await.unwrap(),
+        TriggerOutcome::Skipped(SkipReason::Disabled)
+    );
+}

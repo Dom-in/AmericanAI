@@ -1,4 +1,5 @@
 /** Rendering tests for the task screen's plan panel (static markup, no DOM). */
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -20,7 +21,7 @@ const PENDING = {
 
 describe("TaskPlanBody", () => {
   it("shows the held plan with Approve, Request changes and Edit", () => {
-    const out = text(renderToStaticMarkup(createElement(TaskPlanBody, { info: INFO, pending: PENDING, onApprove: noop, onRequestChanges: noop })));
+    const out = text(renderToStaticMarkup(createElement(TaskPlanBody, { info: INFO, pending: PENDING, onApprove: noop, onRequestChanges: noop, onSendComments: async () => {}, noteTask: null })));
     expect(out).toContain("This task needs an approved plan before work");
     expect(out).toContain("A plan is required for every task");
     expect(out).toContain("Plan waiting for your decision");
@@ -30,26 +31,36 @@ describe("TaskPlanBody", () => {
     expect(out).toContain("Approve");
     expect(out).toContain("Request changes");
     expect(out).toContain("Edit");
+    expect(out).toContain("Add a comment");
   });
 
   it("shows the approved plan once there is no pending one", () => {
     const info: TaskPlanFirst = { ...INFO, approved: true, plans: [{ approval_id: "a1", task_id: "t", run_id: "r", edited: "1. Copy first", edited_by: "user:o", approved_text: "1. Copy first" }] };
-    const out = text(renderToStaticMarkup(createElement(TaskPlanBody, { info, pending: null, onApprove: noop, onRequestChanges: noop })));
+    const out = text(renderToStaticMarkup(createElement(TaskPlanBody, { info, pending: null, onApprove: noop, onRequestChanges: noop, onSendComments: async () => {}, noteTask: null })));
     expect(out).toContain("The plan for this task is approved");
     expect(out).toContain("Approved plan");
     expect(out).toContain("1. Copy first");
     expect(out).not.toContain("Request changes");
+    expect(out).not.toContain("Add a comment");
+  });
+
+  it("takes comments on the approved plan only while the task can still carry a note", () => {
+    const info: TaskPlanFirst = { ...INFO, approved: true, plans: [{ approval_id: "a1", task_id: "t", run_id: "r", edited: null, edited_by: null, approved_text: "1. Copy first" }] };
+    const body = createElement(TaskPlanBody, { info, pending: null, onApprove: noop, onRequestChanges: noop, onSendComments: async () => {}, noteTask: "t" });
+    const out = text(renderToStaticMarkup(createElement(QueryClientProvider, { client: new QueryClient() }, body)));
+    expect(out).toContain("1. Copy first");
+    expect(out).toContain("Add a comment");
   });
 });
 
 describe("PlanFirstForm", () => {
   it("offers inheriting except at company level, and the threshold for large tasks", () => {
     const company = renderToStaticMarkup(createElement(PlanFirstForm, { current: { mode: "large", min_effort: 5 }, canInherit: false, onSave: noop }));
-    expect(company).not.toContain("Use the wider setting");
+    expect(company).not.toContain("As usual");
     expect(company).toContain("Effort threshold");
     expect(company).toContain('value="5"');
     const task = renderToStaticMarkup(createElement(PlanFirstForm, { current: null, canInherit: true, onSave: noop }));
-    expect(task).toContain("Use the wider setting");
+    expect(task).toContain("As usual");
     expect(task).not.toContain("Effort threshold");
   });
 });

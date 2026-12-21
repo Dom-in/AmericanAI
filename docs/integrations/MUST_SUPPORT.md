@@ -42,6 +42,43 @@ signed in on the vendor's own site, through AmericanAI?
 | **Mistral** | Mistral's models; **Mistral Vibe** (formerly Le Chat) app and Vibe CLI coding agent | Yes: `api.mistral.ai/v1` (already in app) | Vibe CLI `vibe -p` with JSON output (Apache-2.0); Mistral steers automation to API keys | Free mode: Vibe only, **no API** (402). **Pro/Team plans include a monthly API allowance** for "your own applications and third-party tools" | **Allowed through an API key from the plan**: Mistral documents that Pro/Team include API usage. Driving the Vibe CLI with a browser sign-in: **Unclear (ask vendor)** | 1) API key in the gateway (exists); with Pro/Team this uses the plan's API allowance. 2) Later: Vibe CLI runtime with an API key | Free mode cannot use the API. Vibe on Windows is "not primary" |
 | **Muse Spark** | Meta Superintelligence Labs' reasoning model (Muse Spark 1.1-1.3), on the Meta Model API; Muse Code is Meta's coding agent CLI | Yes: `https://api.meta.ai/v1`, OpenAI and Anthropic compatible (new provider for the app) | Muse Code `muse exec --json`; docs say "for scripts and CI, use an API key". TypeScript SDK `@muse-code/sdk` | No free tier or credits on official pages. API: $1.25 in / $4.25 out per M tokens. Muse Code subscriptions default to Contributor mode (content used for training) | **Unclear (ask vendor)**: the subscription credential "is for use with Muse Code only" and "works only through the Muse Code CLI while signed in" | 1) New gateway provider "Meta Model API" with an API key. 2) Later: Muse Code runtime with an API key; with a subscription only after Meta confirms | Country availability; no free tier; subscription terms for third-party launching are unstated |
 
+## Using the owner's account with one button (v0.1.2)
+
+The `VendorSignIn` card starts the vendor's own, unmodified CLI with its
+documented login command. The CLI opens the vendor's website in the owner's
+normal browser and keeps the login. AmericanAI waits (10 minutes at most) and
+asks the CLI's documented status command how it went. It never sees a password
+or a code, reads no credential file, throws the login's output away and keeps
+only the status fields named below. If the vendor's page shows a code, the owner
+pastes it into the CLI's own window.
+
+The button says "Use your Claude account", with "You sign in on Anthropic's
+website, through Anthropic's Claude Code app" under it. It must never say
+"Sign in with Claude" or suggest that the vendor endorses AmericanAI.
+
+Checked again on 2026-12-20:
+
+| CLI | Offered? | Commands used | What the vendor says |
+|---|---|---|---|
+| Claude Code | Yes | `claude auth login`, `claude auth status` (JSON: `authMethod`, `loginExpiresAt`), `claude auth logout` ([CLI reference](https://code.claude.com/docs/en/cli-reference)) | Other apps may not offer Claude.ai login or handle its credentials, but this does not "prevent an end user from signing in to the unmodified Claude Code binary with their own Claude subscription" ([Legal and compliance](https://code.claude.com/docs/en/legal-and-compliance)) |
+| Antigravity CLI | Yes | `agy login`, `agy login --status` (exit code 0 or 1), `agy logout` ([Install](https://antigravity.google/docs/install/)) | Running the unmodified CLI, also headless or behind another interface, is permitted; using its credentials elsewhere is not ([FAQ](https://antigravity.google/docs/faq/)) |
+| GitHub Copilot CLI | Yes, always in its own window, because it may show a one-time code | `copilot login`; no status or sign-out command is documented, so the card says so ([Authenticate](https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/authenticate-copilot-cli)) | See "GitHub Copilot CLI" below |
+| Gemini CLI | No | | Google sign-in ended 2026-06-18 |
+| Mistral Vibe, Muse Code | No | | Not stated whether another app may start a signed-in CLI; ask the vendor |
+| Freebuff | No | | Only "open in terminal"; a person must be present |
+
+- `claude auth status` documents no field for the plan, so the card shows
+  no plan name. It says "used through Claude Code, with your plan's limits".
+- The free Claude plan does not include Claude Code
+  ([Setup](https://code.claude.com/docs/en/setup)).
+- `claude auth logout` signs Claude Code out everywhere on the computer and
+  also removes logins saved for MCP servers; the card asks first
+  ([Troubleshooting](https://code.claude.com/docs/en/troubleshoot-install)).
+- An API key is offered separately, marked "billed per use", with a link to the
+  Claude Console.
+- There is one login per vendor. AmericanAI does not switch between logins of
+  the same vendor to get around a limit.
+
 ## Claude (Anthropic)
 
 ### What it is
@@ -704,10 +741,10 @@ cookies, tokens or credential files and never impersonates a client. Research
 date 2026-12-18; every source **checked 2026-12-18**; anything not confirmed on
 an official page is marked "unconfirmed".
 
-Note: AmericanAI is **proprietary** (`license = "Proprietary"` in
-[Cargo.toml](../../Cargo.toml)). That matters for OpenAI's programme below,
-which is open to open-source apps by default and to private apps only by
-selection.
+Note: AmericanAI is **open source** (AGPL-3.0-only since 2026-12-20, with a
+commercial licence as an alternative; see [LICENSING.md](../../LICENSING.md)).
+That matters for OpenAI's programme below, which is open to open-source apps by
+default and to private apps only by selection.
 
 ### Summary
 
@@ -740,9 +777,9 @@ to all open-source partners and selected private clients" ([quickstart](https://
 The plan-usage docs cover "open-source and locally hosted apps"; for paid or
 remotely hosted apps, "complete the interest form"
 ([token sharing overview](https://developers.openai.com/siwc/token-sharing-open-source); form: <https://openai.com/form/sign-in-with-chatgpt-interest/>).
-AmericanAI is proprietary and locally hosted, so it is **not automatically
-eligible**: the owner must apply as a private client and wait for OpenAI's
-answer.
+AmericanAI is now open source and runs locally, which is the case these pages
+describe. Not confirmed: whether also selling commercial licences of the code
+makes it a "paid app" that needs the interest form.
 
 **Plans.** The sources disagree: the developer quickstart says "Eligible ChatGPT
 Plus and Pro users"; the Help Center says Go, Plus, Pro and Business, and that

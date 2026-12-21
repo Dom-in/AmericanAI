@@ -27,6 +27,7 @@ pub mod builtin;
 pub mod context;
 pub mod descriptor;
 pub mod destructive;
+pub mod draft;
 pub mod error;
 pub mod fence;
 pub mod grants;
@@ -38,8 +39,15 @@ pub mod schema;
 pub mod tool;
 pub mod workspace;
 
-pub use approval::{ApprovalId, ApprovalRequest, ApprovalStatus, ApprovalStore, args_digest};
+pub use approval::{
+    ApprovalEdit, ApprovalId, ApprovalRequest, ApprovalStatus, ApprovalStore, EditedCall,
+    args_digest,
+};
 pub use audit::{AuditDecision, AuditLog, AuditOutcome, AuditRecord};
+pub use builtin::shell_policy::destructive::extra::MAX_PATTERNS as MAX_GUARD_PATTERNS;
+pub use builtin::shell_policy::destructive::{
+    DestructiveKind, ExtraPattern, GuardExtras, PatternError, parse_patterns,
+};
 pub use builtin::{
     BuiltinConfig, CommandClass, ProgramRule, ProjectFacts, Routine, ShellPolicy, register_builtins,
 };
@@ -48,12 +56,13 @@ pub use descriptor::{
     Effect, ExecEnvironment, PermissionSet, ResourceLimits, ToolDescriptor, perm,
 };
 pub use destructive::{Destructive, MAX_SNAPSHOT_FILES, UndoSnapshot};
+pub use draft::{DraftField, draft_fields};
 pub use error::ToolError;
 pub use fence::{UNTRUSTED_TAG, defuse_tags, fence_untrusted};
 pub use grants::{Attendance, GrantAction, GrantAnswer, GrantCall, GrantCheck, GrantRefusal};
 pub use netscope::{NetTargets, NetworkScope, url_host};
 pub use output::{InvocationId, ToolFailure, ToolOutput, ToolResult, ToolStatus};
-pub use registry::ToolRegistry;
+pub use registry::{HELD_BY_GUARD, ToolRegistry};
 pub use tokio_util::sync::CancellationToken;
 pub use tool::{CallAssessment, Tool};
 pub use workspace::{Access, ResolvedPath, Workspace};

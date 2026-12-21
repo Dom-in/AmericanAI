@@ -162,6 +162,7 @@ mod tests {
                 run: self.run,
                 tool: "shell.run".into(),
                 action: GrantAction::Execute,
+                goes_online: false,
                 risk: RiskLevel::Medium,
                 arguments: json!({ "command": command }),
                 working_folder: FOLDER.into(),

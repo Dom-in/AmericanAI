@@ -18,13 +18,12 @@ use serde_json::json;
 /// Package id of the built-in starter skills.
 pub const BUILTIN_PACKAGE_ID: &str = "americanai.starter-skills";
 /// Version of the starter skills embedded in this build. Must match `builtin/aai-package.toml`.
-pub const BUILTIN_VERSION: &str = "1.1.0";
+pub const BUILTIN_VERSION: &str = "1.2.0";
 /// Built-in skills every employee gets on first start (a global "enabled"
 /// assignment). The other built-ins are installed and approved too, but reach
 /// nobody until the owner adds them from the marketplace.
 pub const BUILTIN_DEFAULT_ON: &[&str] = &[
     "acceptance-criteria",
-    "americasm-expert",
     "bug-report-triage",
     "ci-failure-triage",
     "code-review-checklist",
@@ -44,6 +43,10 @@ pub const BUILTIN_DEFAULT_ON: &[&str] = &[
 /// be featured: it is an editorial choice by AmericanAI, not a popularity count.
 pub const BUILTIN_FEATURED: &[&str] =
     &["working-in-americanai", "meeting-actions", "release-notes"];
+/// Skills that used to be built in and are now downloaded from the
+/// marketplace. An installation that uses one keeps it, see
+/// [`SkillService::keep_moved_builtin`].
+pub const MOVED_BUILTINS: &[&str] = &["americasm-expert"];
 /// Recorded as the approver of built-in content.
 const BUILTIN_APPROVER: &str = "americanai (built-in, first-party)";
 
@@ -60,18 +63,6 @@ const BUILTIN_FILES: &[(&str, &str)] = &[
     (
         "accessibility-review/SKILL.md",
         include_str!("../../builtin/accessibility-review/SKILL.md"),
-    ),
-    (
-        "americasm-expert/SKILL.md",
-        include_str!("../../builtin/americasm-expert/SKILL.md"),
-    ),
-    (
-        "americasm-expert/README.md",
-        include_str!("../../builtin/americasm-expert/README.md"),
-    ),
-    (
-        "americasm-expert/references/section-index.md",
-        include_str!("../../builtin/americasm-expert/references/section-index.md"),
     ),
     (
         "automation-plan/SKILL.md",

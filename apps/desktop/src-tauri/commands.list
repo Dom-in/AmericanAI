@@ -4,6 +4,13 @@ account_add
 account_update
 account_remove
 account_reset_health
+chatgpt_accounts
+chatgpt_sign_in
+chatgpt_sign_in_cancel
+chatgpt_sign_out
+chatgpt_set_background_use
+chatgpt_welcome_seen
+chatgpt_open_usage
 connection_test_plan
 test_connection
 models_discover
@@ -33,10 +40,18 @@ routing_preview
 global_search
 settings_get
 settings_set
+home_mark_looked
 company_safety_settings_get
 emergency_stop_get
 emergency_stop_set
 system_info
+lifecycle_status
+lifecycle_prefs_set
+lifecycle_close
+lifecycle_texts_set
+startup_ready
+safe_mode_active
+safe_mode_leave
 company_templates
 company_template
 companies_list
@@ -70,16 +85,25 @@ work_assign_and_start
 work_stop
 work_running
 work_overlaps
+work_review_waits
+work_start_held
 work_counts
 work_resume_waiting
 work_dismiss_error
 agent_runs
 run_get
+run_wall
+run_status
+employee_run_status
+run_keep_going
 briefing
 approvals_pending
 approvals_decided
 approval_approve
 approval_reject
+draft_card
+draft_card_approve
+draft_edits
 reviews_pending
 review_complete
 review_send_back
@@ -90,11 +114,45 @@ review_inbox_complete
 employee_lessons
 employee_review_stats
 lesson_delete
+company_handbook
+company_handbook_save
+outcome_jobs
+outcome_job_create
+outcome_job_start
+outcome_job_pause
+outcome_job_resume
+outcome_job_stop
+outcome_job_limits
+employee_memory
+employee_memory_update
+employee_memory_delete
+employee_memory_forget_all
+company_goals
+company_goal_save
+company_goal_link
+# guided start
+simple_start_models
+simple_start_begin
+simple_start_connect
+# done waits for the merge
+task_merge_status
+task_merge_check
+merge_waits
+project_merge_rule
+project_merge_rule_set
+attachment_add
+attachment_remove
+attachment_open
+conversation_attachments
+attachments_check
 learning_set_enabled
 automation_templates
 automations_list
 automation_create
 automation_create_hook
+schedule_phrase_read
+scheduled_task_preview
+automation_create_scheduled_task
 automation_set_enabled
 automation_delete
 automation_run_now
@@ -113,6 +171,10 @@ mcp_servers
 mcp_server_add
 mcp_approve_launch
 mcp_refresh_tools
+mcp_sign_in_plan
+mcp_sign_in
+mcp_sign_in_cancel
+mcp_sign_out
 mcp_set_tool
 mcp_update_server
 mcp_server_remove
@@ -124,6 +186,14 @@ extension_grants
 extension_grant_set
 mcp_set_tool_approval
 skill_review
+skill_versions
+skill_version_restore
+skill_tests
+skill_testers
+skill_test_save
+skill_test_delete
+skill_test_start
+skill_test_judge
 skill_stage
 skill_marketplace
 skill_suggested_sources
@@ -134,6 +204,10 @@ skill_source_refresh
 skill_market_add
 skill_market_remove_builtin
 skill_essentials_add
+skill_add_to
+skill_remove_from
+skill_placements
+skill_official_remove
 skill_approve
 skill_reject
 skill_uninstall
@@ -220,6 +294,13 @@ ext_agent_repos
 ext_agent_set_repo_trusted
 ext_agent_staffing
 ext_agent_set_staffing
+vendor_sign_ins
+vendor_sign_in
+vendor_sign_in_start
+vendor_sign_in_cancel
+vendor_sign_out
+vendor_set_default
+vendor_open_page
 # staffing
 staffing_get_chain
 staffing_save_chain
@@ -265,16 +346,31 @@ job_profile_clone
 job_profile_update
 job_profile_delete
 job_known_tools
+job_draft
+job_check_tools
 job_hire_models
 job_hire_preview
 job_hire_confirm
 job_hire_proposals_list
 job_hire_proposal_decide
+agent_marketplace
+agent_add_to_company
+agent_remove_from_company
+company_hiring_options
+agent_model_fit
+employee_template_preview
+employee_template_save
 analysis_authorisation_record
 analysis_authorisation_revoke
 analysis_authorisation_get
 # git
 git_accounts_list
+github_connect
+github_access
+github_saved_access
+github_repositories
+github_disconnect
+github_open_page
 git_connect_repository
 # repo sync
 repo_sync_list
@@ -298,6 +394,9 @@ ci_watch_status
 ci_watch_pr_status
 ci_watch_settings_get
 ci_watch_settings_set
+pr_comments_status
+pr_comments_settings_get
+pr_comments_settings_set
 # project setup
 project_setup_get
 project_setup_detect
@@ -306,6 +405,16 @@ project_plan_reset
 project_build_settings_set
 project_prereqs_check
 project_preview_rules
+repo_actions
+repo_action_check
+repo_action_approve
+repo_action_remove
+repo_action_folder_changes
+repo_action_start_point_refresh
+repo_action_run
+repo_action_run_get
+repo_action_run_stop
+repo_action_use_as_proof
 # prereqs
 prereqs_list_missing
 prereqs_request_install
@@ -314,17 +423,32 @@ prereqs_cancel_install
 prereqs_dismiss
 prereqs_list_assignees
 prereqs_open_download_page
+helper_apps_list
+helper_apps_check
+helper_app_job
+helper_app_start
+helper_app_cancel
+helper_app_open_page
 # budget
 budget_caps
 budget_status
+budget_spend_warnings
+budget_dismiss_spend_warning
 budget_set_cap
 budget_remove_cap
 budget_set_allow_unpriced
 budget_incidents
 budget_resolve_incident
+spend_check_in_amount
+spend_check_in_set
+spend_check_ins
+spend_check_in_answer
 # task cost
 task_cost_preview
 task_spend_meter
+# save as
+save_as_conversation
+save_as_task
 # grants
 grants_list
 grant_allow_for_run
@@ -332,12 +456,16 @@ grant_create_standing
 grant_revoke
 grant_set_forbid_standing
 grants_hard_refused
+guard_overview
+guard_set_patterns
 grant_options
 # plan first
 plan_first_get
 plan_first_set
 task_plan_first
 task_plan_edit
+thinking_get
+thinking_set
 # pauses
 org_pause
 org_resume
@@ -357,6 +485,20 @@ automation_incidents
 automation_acknowledge_incident
 automation_company_model_cap
 automation_company_model_cap_set
+schedule_calendar
+automation_cost_limit_set
+github_watches_list
+github_watch_create
+automation_run_options_set
+automation_ask_set
+# updates to Discord channels
+update_posts_list
+update_post_create
+update_post_update
+update_post_set_enabled
+update_post_remove
+update_post_test
+update_post_repository_private
 # skill proposals
 skill_proposals_list
 skill_proposal_get
@@ -364,6 +506,7 @@ skill_proposal_edit
 skill_proposal_approve
 skill_proposal_reject
 skill_save_run
+skill_schedule_create
 skill_curator_plan
 skill_curator_apply
 skill_upkeep
@@ -377,19 +520,55 @@ assistant_review_company
 assistant_staff_proposals
 assistant_accept_staff_proposal
 assistant_reject_staff_proposal
+# suggested work
+suggested_work
+suggested_work_set
 # checkup
 checkup_run
 checkup_apply_fix
+storage_report
+storage_set_retention
+storage_apply_retention
+storage_compact
 # undo
 undo_recent_runs
 undo_changes
 undo_restore_run
 undo_restore_file
 undo_set_kept
+file_library_list
+file_library_preview
 # rewind a run to step N
 run_rewind_preview
 run_rewind
 run_rewinds
+context_meter
+context_compact
+# employees' questions to the owner
+questions_open
+question_answer
+# owner notes to a running employee
+note_send
+run_notes
+task_notes
+# the owner's conversations with employees
+team_chat_list
+team_chat_page
+team_chat_post
+team_chat_mark_read
+team_chat_send_held
+team_chat_allow
+team_chat_edit
+team_chat_remove
+team_chat_stop
+team_chat_run
+team_chat_wakes
+team_chat_set_wakes
+team_chat_pins
+team_chat_set_pinned
+team_chat_set_archived
+team_chat_mark_unread
+team_chat_reply
 # bundle
 bundle_export
 bundle_preview
@@ -412,6 +591,8 @@ run_report
 notify_prefs_get
 notify_prefs_set
 notify_focus
+notify_digest_status
+notify_digest_now
 # ownerlink
 ownerlink_status
 ownerlink_setup
@@ -423,3 +604,18 @@ ownerlink_resume
 ownerlink_test
 ownerlink_disable
 ownerlink_events
+# discord_bot
+discord_bot_status
+discord_bot_setup
+discord_bot_add_person
+discord_bot_remove_person
+discord_bot_pair
+discord_bot_cancel_pairing
+discord_bot_add_channel
+discord_bot_set_details
+discord_bot_remove_channel
+discord_bot_set_approver
+discord_bot_pause
+discord_bot_resume
+discord_bot_disable
+discord_bot_events

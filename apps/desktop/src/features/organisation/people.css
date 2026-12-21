@@ -1,0 +1,82 @@
+/* PeopleList.tsx: the company's people as a contact list. Named team-*: chat.css has the .people column. */
+.team {
+  display: grid;
+  gap: var(--s4);
+  min-width: 0;
+}
+.team-tools,
+.team-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+}
+.team-filters[hidden] {
+  display: none;
+}
+.team-filters > .select {
+  width: auto;
+  min-width: 160px;
+}
+.team-search {
+  flex: 0 1 320px;
+}
+.team-group {
+  padding: var(--s1);
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  background: var(--bg-surface);
+}
+.team-group-head {
+  margin: 0;
+}
+.team-group-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  width: 100%;
+  min-height: var(--h-lg);
+  padding: 0 var(--s3);
+  border: 0;
+  border-radius: var(--r-lg);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+.team-group-mark {
+  flex: none;
+  margin-left: auto;
+  color: var(--text-muted);
+  transition: transform var(--d-fast) var(--ease-out);
+}
+.team-group-toggle[aria-expanded="false"] > .team-group-mark {
+  transform: rotate(-90deg);
+}
+.team-person {
+  border-radius: var(--r-lg);
+}
+.team-person > .list-row-main {
+  min-height: 64px;
+}
+.team-person-name {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+}
+.team-person-job {
+  flex: 0 1 auto;
+  padding: 0 var(--s1h);
+  border-radius: var(--r-sm);
+  background: var(--bg-hover);
+  color: var(--text-muted);
+  font-size: var(--t-12);
+  font-weight: var(--w-medium);
+}
+/* The tag keeps its edge when the row under the pointer takes the same fill. */
+@media (hover: hover) and (pointer: fine) {
+  .team-person.is-interactive:hover .team-person-job {
+    background: var(--bg-surface);
+  }
+}

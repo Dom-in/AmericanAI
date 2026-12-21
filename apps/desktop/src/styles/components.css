@@ -5,15 +5,16 @@
   align-items: center;
   justify-content: center;
   gap: var(--s2);
-  height: 30px;
+  height: var(--h-md);
   padding: 0 var(--s3);
   border: 1px solid var(--border-strong);
   border-radius: var(--r-md);
   background: var(--bg-raised);
   color: var(--text);
   font-size: var(--t-13);
-  font-weight: 500;
+  font-weight: var(--w-medium);
   white-space: nowrap;
+  transition: background-color var(--d-fast) var(--ease-out), border-color var(--d-fast) var(--ease-out), color var(--d-fast) var(--ease-out);
 }
 @media (hover: hover) and (pointer: fine) {
   .btn:hover:not(:disabled) {
@@ -30,7 +31,7 @@
   border-radius: var(--r-md);
 }
 .btn-sm {
-  height: 26px;
+  height: var(--h-sm);
   padding: 0 var(--s2);
   font-size: var(--t-12);
 }
@@ -38,7 +39,7 @@
   background: var(--accent);
   border-color: transparent;
   color: var(--on-accent);
-  font-weight: 600;
+  font-weight: var(--w-strong);
 }
 @media (hover: hover) and (pointer: fine) {
   .btn-primary:hover:not(:disabled) {
@@ -59,7 +60,7 @@
   background: var(--danger-solid);
   border-color: transparent;
   color: var(--on-danger);
-  font-weight: 600;
+  font-weight: var(--w-strong);
 }
 @media (hover: hover) and (pointer: fine) {
   .btn-danger:hover:not(:disabled) {
@@ -80,13 +81,14 @@
 .icon-btn {
   display: inline-grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   flex: none;
   border: 0;
   border-radius: var(--r-md);
   background: transparent;
   color: var(--text-muted);
+  transition: background-color var(--d-fast) var(--ease-out), border-color var(--d-fast) var(--ease-out), color var(--d-fast) var(--ease-out);
 }
 @media (hover: hover) and (pointer: fine) {
   .icon-btn:hover:not(:disabled) {
@@ -119,8 +121,8 @@
 .select,
 .textarea {
   width: 100%;
-  height: 30px;
-  padding: 0 var(--s2);
+  height: var(--h-md);
+  padding: 0 var(--s3);
   border: 1px solid var(--border-input);
   border-radius: var(--r-md);
   background: var(--bg-input);
@@ -131,7 +133,7 @@
 .textarea {
   height: auto;
   padding: var(--s2);
-  line-height: 20px;
+  line-height: var(--lh-20);
   resize: vertical;
 }
 .select {
@@ -139,7 +141,7 @@
   padding-right: var(--s6);
   appearance: none;
   background-image: linear-gradient(45deg, transparent 50%, var(--text-muted) 50%), linear-gradient(135deg, var(--text-muted) 50%, transparent 50%);
-  background-position: calc(100% - 14px) 13px, calc(100% - 9px) 13px;
+  background-position: calc(100% - 15px) 14px, calc(100% - 10px) 14px;
   background-size: 5px 5px;
   background-repeat: no-repeat;
 }
@@ -180,12 +182,20 @@
 }
 .search > svg {
   position: absolute;
-  left: 9px;
+  left: 12px;
   color: var(--text-faint);
   pointer-events: none;
 }
+/* Search is a soft filled pill. Its icon and placeholder identify it, so the edge stays quiet. */
 .search > .input {
-  padding-left: 30px;
+  padding-left: 34px;
+  border-color: var(--border);
+  border-radius: var(--r-full);
+  background: var(--composer-bg);
+}
+.search > .input:focus-visible {
+  border-color: var(--accent-text);
+  border-radius: var(--r-full);
 }
 
 .field {
@@ -198,21 +208,21 @@
   align-items: baseline;
   gap: var(--s2);
   font-size: var(--t-12);
-  font-weight: 600;
+  font-weight: var(--w-strong);
   color: var(--text);
 }
 .field-optional {
-  font-weight: 400;
+  font-weight: var(--w-regular);
   color: var(--text-faint);
 }
 .field-hint {
   font-size: var(--t-12);
-  line-height: 16px;
+  line-height: var(--lh-16);
   color: var(--text-muted);
 }
 .field-error {
   font-size: var(--t-12);
-  line-height: 16px;
+  line-height: var(--lh-16);
   color: var(--danger);
 }
 /* The empty error region takes no space: cancel the grid gap above it. */
@@ -239,17 +249,20 @@
   align-items: center;
   gap: var(--s2);
   min-height: 24px;
-  padding: 2px;
+  padding: var(--s0);
   border: 0;
   background: none;
   color: var(--text);
-  border-radius: 999px;
+  border-radius: var(--r-full);
+  /* A button centres its text; a label that wraps reads from the start. */
+  text-align: start;
 }
 .switch-track {
   position: relative;
+  flex: none;
   width: 30px;
   height: 16px;
-  border-radius: 999px;
+  border-radius: var(--r-full);
   background: var(--bg-hover);
   box-shadow: inset 0 0 0 1px var(--border-input);
 }
@@ -286,8 +299,8 @@
 
 .segmented {
   display: inline-flex;
-  padding: 2px;
-  border: 1px solid var(--border-input);
+  padding: var(--s0);
+  border: 1px solid var(--border-strong);
   border-radius: var(--r-md);
   background: var(--bg-sunken);
 }
@@ -299,7 +312,7 @@
   background: transparent;
   color: var(--text-muted);
   font-size: var(--t-12);
-  font-weight: 500;
+  font-weight: var(--w-medium);
 }
 @media (hover: hover) and (pointer: fine) {
   .segmented-item:hover {
@@ -307,9 +320,9 @@
   }
 }
 .segmented-item.is-selected {
-  background: var(--bg-hover);
+  background: var(--segment-on);
   color: var(--text);
-  box-shadow: inset 0 0 0 1px var(--border-strong);
+  box-shadow: var(--shadow-1);
 }
 
 /* ---- Small marks ---------------------------------------------------------- */
@@ -318,14 +331,47 @@
   display: inline-flex;
   align-items: center;
   gap: var(--s1);
-  height: 18px;
-  padding: 0 6px;
+  height: 20px;
+  padding: 0 var(--s2);
   border-radius: var(--r-sm);
   background: var(--bg-hover);
   color: var(--text-muted);
   font-size: var(--t-12);
-  font-weight: 600;
+  font-weight: var(--w-medium);
   white-space: nowrap;
+}
+/* The grey label beside a name: a job title, a place, a kind. Says what, never how it is going. */
+.name-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 var(--s1h);
+  border-radius: var(--r-sm);
+  background: var(--tag-bg);
+  color: var(--tag-text);
+  font-size: var(--t-12);
+  font-weight: var(--w-medium);
+  white-space: nowrap;
+}
+/* A real count of unread things, on an avatar, a tab or the rail. */
+.count-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--r-full);
+  background: var(--unread-bg);
+  color: var(--on-unread);
+  font-size: var(--t-12);
+  line-height: 1;
+  font-weight: var(--w-bold);
+  font-variant-numeric: tabular-nums;
+}
+/* The same count where it is only information (a tab label), not a call to look. */
+.count-badge-quiet {
+  background: var(--tag-bg);
+  color: var(--text);
 }
 .badge-ok {
   background: var(--ok-soft);
@@ -340,14 +386,14 @@
   color: var(--danger);
 }
 .badge-accent {
-  background: var(--accent-soft);
-  color: var(--accent-text);
+  background: var(--info-soft);
+  color: var(--info);
 }
 
 .status {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--s1h);
   white-space: nowrap;
   color: var(--text);
 }
@@ -375,7 +421,7 @@
   box-shadow: inset 0 0 0 1.5px var(--text-faint);
 }
 .status-accent .status-dot {
-  background: var(--accent-text);
+  background: var(--info);
 }
 .status-mark {
   gap: 0;
@@ -401,8 +447,10 @@
 .tone-danger {
   color: var(--danger);
 }
+/* The "accent" tone means working or informational. It is drawn in --info, not the accent
+   colour, so an amber or rose accent never makes running work look like a warning. */
 .tone-accent {
-  color: var(--accent-text);
+  color: var(--info);
 }
 
 .kbd-group {
@@ -414,7 +462,7 @@
   place-items: center;
   min-width: 18px;
   height: 18px;
-  padding: 0 4px;
+  padding: 0 var(--s1);
   border: 1px solid var(--border-strong);
   border-bottom-width: 2px;
   border-radius: var(--r-sm);
@@ -470,7 +518,7 @@
   margin: 0 auto;
   padding: var(--s6) var(--s8) var(--s12);
   display: grid;
-  gap: var(--s5);
+  gap: var(--s6);
   align-content: start;
 }
 .page-wide {
@@ -486,7 +534,7 @@
   min-width: 0;
 }
 .page-desc {
-  margin-top: 2px;
+  margin-top: var(--s0);
   max-width: 76ch;
   color: var(--text-muted);
 }
@@ -495,6 +543,35 @@
   align-items: center;
   gap: var(--s2);
   flex: none;
+}
+
+/* A card in a thread or on a page: a header band over a rounded, sunken body.
+     <section class="card"><header class="card-band">…</header><div class="card-body">…</div></section>
+   Without a body the card is a single quiet surface. */
+.card {
+  min-width: 0;
+  border: 1px solid var(--card-border);
+  border-radius: var(--r-lg);
+  background: var(--card-bg);
+  overflow: hidden;
+}
+.card-band {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: var(--h-lg);
+  padding: 0 var(--s4);
+  background: var(--card-band);
+  color: var(--text-muted);
+  font-weight: var(--w-medium);
+}
+/* The body tucks its rounded top into the band. */
+.card-band + .card-body {
+  box-shadow: 0 calc(-1 * var(--r-lg)) 0 0 var(--card-band);
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+}
+.card-body {
+  background: var(--card-body);
 }
 
 .panel {
@@ -549,14 +626,14 @@
   margin-top: var(--s1);
   font-family: var(--font-display);
   font-size: var(--t-28);
-  line-height: 36px;
-  font-weight: 600;
+  line-height: var(--lh-36);
+  font-weight: var(--w-strong);
   letter-spacing: -0.01em;
 }
 .metric-note {
-  margin-top: 2px;
+  margin-top: var(--s0);
   font-size: var(--t-12);
-  line-height: 16px;
+  line-height: var(--lh-16);
   color: var(--text-muted);
 }
 
@@ -575,18 +652,18 @@
   position: sticky;
   top: 0;
   z-index: 1;
-  height: 32px;
+  height: var(--h-row);
   padding: 0 var(--s3);
   background: var(--bg-surface);
   border-bottom: 1px solid var(--border);
   color: var(--text-muted);
   font-size: var(--t-12);
-  font-weight: 600;
+  font-weight: var(--w-medium);
   text-align: left;
   white-space: nowrap;
 }
 .table td {
-  height: 40px;
+  height: var(--row-h);
   padding: var(--s2) var(--s3);
   border-bottom: 1px solid var(--border);
   vertical-align: middle;
@@ -614,7 +691,7 @@
 }
 @media (hover: hover) and (pointer: fine) {
   .table tr.is-clickable:hover td {
-    background: var(--bg-raised);
+    background: var(--row-hover);
   }
 }
 .table tr.is-dim td {
@@ -623,7 +700,7 @@
 .row-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 2px;
+  gap: var(--s0);
 }
 .cell-stack {
   display: grid;
@@ -631,7 +708,7 @@
 }
 .cell-stack small {
   font-size: var(--t-12);
-  line-height: 16px;
+  line-height: var(--lh-16);
   color: var(--text-muted);
 }
 
@@ -648,11 +725,16 @@
   padding: var(--s5) var(--s4);
 }
 .empty-icon {
-  color: var(--text-faint);
-  margin-bottom: var(--s1);
+  box-sizing: content-box;
+  padding: var(--s3);
+  margin-bottom: var(--s2);
+  border-radius: var(--r-lg);
+  background: var(--tag-bg);
+  color: var(--accent-text);
 }
 .empty-title {
-  font-size: var(--t-14);
+  font-size: var(--t-16);
+  line-height: var(--lh-24);
 }
 .empty-body {
   color: var(--text-muted);
@@ -677,14 +759,14 @@
 }
 .error-state > svg {
   flex: none;
-  margin-top: 2px;
+  margin-top: var(--s0);
   color: var(--danger);
 }
 .error-state-body {
   flex: 1;
   min-width: 0;
   display: grid;
-  gap: 2px;
+  gap: var(--s0);
   overflow-wrap: anywhere;
 }
 .error-state-compact {
@@ -695,22 +777,30 @@
   display: flex;
   gap: var(--s2);
   padding: var(--s2) var(--s3);
-  border-left: 2px solid var(--border-strong);
+  border: 1px solid var(--border);
   background: var(--bg-raised);
-  border-radius: 0 var(--r-md) var(--r-md) 0;
+  border-radius: var(--r-md);
   color: var(--text-muted);
   font-size: var(--t-12);
-  line-height: 18px;
+  line-height: var(--lh-18);
 }
 .note > svg {
   flex: none;
-  margin-top: 2px;
+  margin-top: var(--s0);
 }
 .note-warn {
-  border-left-color: var(--warn);
+  border-color: color-mix(in srgb, var(--warn) 40%, transparent);
+  background: var(--warn-soft);
+}
+.note-warn > svg {
+  color: var(--warn);
 }
 .note-accent {
-  border-left-color: var(--accent-text);
+  border-color: color-mix(in srgb, var(--info) 35%, transparent);
+  background: var(--info-soft);
+}
+.note-accent > svg {
+  color: var(--info);
 }
 
 /* ---- Dialog --------------------------------------------------------------- */
@@ -720,7 +810,7 @@
   max-height: calc(100vh - 96px);
   padding: 0;
   border: 1px solid var(--border-strong);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-xl);
   background: var(--bg-surface);
   color: var(--text);
   box-shadow: var(--shadow-pop);
@@ -738,7 +828,7 @@
 }
 .dialog:focus-visible {
   box-shadow: var(--shadow-pop);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-xl);
 }
 @keyframes dialog-in {
   from {
@@ -761,10 +851,10 @@
 }
 .dialog-title {
   font-size: var(--t-16);
-  line-height: 24px;
+  line-height: var(--lh-24);
 }
 .dialog-desc {
-  margin-top: 2px;
+  margin-top: var(--s0);
   color: var(--text-muted);
 }
 .dialog-body {
@@ -778,7 +868,6 @@
   gap: var(--s2);
   padding: var(--s3) var(--s5);
   border-top: 1px solid var(--border);
-  background: var(--bg-raised);
 }
 .dialog-foot-spread {
   margin-right: auto;
@@ -834,7 +923,7 @@
   color: var(--danger);
 }
 .toast-info .toast-icon {
-  color: var(--accent-text);
+  color: var(--info);
 }
 .toast-text {
   flex: 1;
@@ -844,7 +933,7 @@
 .toast-text p {
   color: var(--text-muted);
   font-size: var(--t-12);
-  line-height: 18px;
+  line-height: var(--lh-18);
 }
 
 /* ---- Toolbar, chips, definition lists ------------------------------------ */
@@ -869,20 +958,20 @@
 .chip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 26px;
+  gap: var(--s1h);
+  height: var(--h-sm);
   padding: 0 var(--s3);
   border: 1px solid var(--border-strong);
-  border-radius: 999px;
+  border-radius: var(--r-full);
   background: transparent;
   color: var(--text-muted);
   font-size: var(--t-12);
-  font-weight: 500;
+  font-weight: var(--w-medium);
 }
 @media (hover: hover) and (pointer: fine) {
   .chip:hover {
     color: var(--text);
-    background: var(--bg-raised);
+    background: var(--row-hover);
   }
 }
 .chip[aria-pressed="true"] {
@@ -891,7 +980,7 @@
   color: var(--text);
 }
 .chip:focus-visible {
-  border-radius: 999px;
+  border-radius: var(--r-full);
 }
 
 .dl {
@@ -913,7 +1002,7 @@
   border: 0;
   background: none;
   color: var(--accent-text);
-  font-weight: 500;
+  font-weight: var(--w-medium);
 }
 @media (hover: hover) and (pointer: fine) {
   .link-btn:hover {

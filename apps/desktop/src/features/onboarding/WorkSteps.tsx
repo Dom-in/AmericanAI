@@ -9,6 +9,7 @@ import { queryKeys } from "@/lib/events";
 import { plural, useT } from "@/lib/i18n";
 import { parseCriteria, pickFirstEmployee, suggestFirstTask, type OnboardingProgress } from "@/lib/onboarding";
 import { useCompanies, useCompanyTemplates, useOrgView } from "@/lib/queries";
+import { TemplateIcon } from "@/features/companies/TemplateIcon";
 import { useRoving } from "@/lib/roving";
 import { rich } from "@/components/RichText";
 import { toast } from "@/lib/toast";
@@ -58,7 +59,10 @@ export function CompanyStep({ progress: p }: { progress: OnboardingProgress }) {
       <div className="onboard-templates" role="radiogroup" aria-label={t("onboarding.company.template")}>
         {templateList.map((tpl, i) => (
           <button key={tpl.id} {...templateItem(i)} type="button" role="radio" aria-checked={tpl.id === chosenId} className={cx("template-option", tpl.id === chosenId && "is-selected")} onClick={() => setTemplateId(tpl.id)}>
-            <strong>{tpl.name}</strong>
+            <span className="template-option-name">
+              <TemplateIcon icon={tpl.icon} />
+              <strong>{tpl.name}</strong>
+            </span>
             <small>
               {plural("onboarding.company.nEmployees", tpl.headcount)} · {plural("onboarding.company.nDepartments", tpl.departments.length)}
             </small>
@@ -106,7 +110,7 @@ export function TaskStep({ progress: p }: { progress: OnboardingProgress }) {
       {list.length > 1 && (
         <Field label={t("onboarding.task.company")}>
           {(f) => (
-            <select className="input" value={company.id} onChange={(e) => setCompanyId(e.target.value)} {...f}>
+            <select className="select" value={company.id} onChange={(e) => setCompanyId(e.target.value)} {...f}>
               {list.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -174,7 +178,7 @@ function FirstTaskForm({ company }: { company: Company }) {
       <p className="muted">{t("onboarding.task.startSmall")}</p>
       <Field label={t("onboarding.task.who")} hint={t("onboarding.task.whoHint")}>
         {(f) => (
-          <select className="input" value={assignee?.id ?? ""} onChange={(e) => setEmployeeId(e.target.value)} {...f}>
+          <select className="select" value={assignee?.id ?? ""} onChange={(e) => setEmployeeId(e.target.value)} {...f}>
             {employees.map((e) => (
               <option key={e.id} value={e.id}>
                 {e.name}, {e.title}

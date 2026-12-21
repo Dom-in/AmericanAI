@@ -26,9 +26,15 @@ use aai_storage::Db;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+mod access;
 mod events;
+mod merge_state;
 mod sync_ops;
 
+pub use access::{
+    AccountAccess, CLASSIC_TOKENS_PAGE, NEEDED_RIGHTS, NEW_TOKEN_PAGE, ReachableRepository,
+    RightCheck, RightState, TOKENS_PAGE, TokenKind, TokenRight,
+};
 pub use events::PullRequestOpened;
 
 /// A new provider connection. The token is moved into the token store and never persisted elsewhere.
@@ -206,10 +212,25 @@ impl GitService {
                 .provider_for(&account)?
                 .authenticated_user()
                 .await?;
-            account.login = Some(user.login);
             if account.display_name.is_empty() {
-                account.display_name = account.login.clone().unwrap_or_default();
+                // One GitHub login can need several tokens (a fine-grained
+                // one covers a single owner), so later ones are numbered.
+                let same = self
+                    .accounts
+                    .list()
+                    .await?
+                    .iter()
+                    .filter(|a| {
+                        a.base_url == account.base_url
+                            && a.login.as_deref() == Some(user.login.as_str())
+                    })
+                    .count();
+                account.display_name = match same {
+                    0 => user.login.clone(),
+                    n => format!("{} {}", user.login, n + 1),
+                };
             }
+            account.login = Some(user.login);
             self.accounts.insert(&account).await?;
             Ok::<_, GitError>(())
         };
@@ -225,32 +246,34 @@ impl GitService {
         Ok(account)
     }
 
-    /// Replace an account's token after verifying the new one.
+    /// Replace an account's token after verifying the new one. Until it is
+    /// verified, everything keeps using the old one. A token of a different
+    /// login is refused: the connected repositories belong to this one.
     pub async fn rotate_token(&self, id: GitAccountId, token: &str) -> GitResult<GitAccount> {
-        let mut account = self.require_account(id).await?;
-        let reference = account.token_ref();
-        let previous = self.tokens.get(&reference)?;
-        self.tokens.set(&reference, token.trim())?;
-        account.has_token = true;
-        match self
+        let token = token.trim();
+        let account = self.require_account(id).await?;
+        let user = self
             .providers
-            .provider_for(&account)?
+            .provider_with(&account, token)?
             .authenticated_user()
-            .await
+            .await?;
+        if let Some(login) = &account.login
+            && !login.eq_ignore_ascii_case(&user.login)
         {
-            Ok(user) => {
-                account.login = Some(user.login);
-                self.accounts.update(&account).await?;
-                Ok(account)
-            }
-            Err(e) => {
-                match previous {
-                    Some(old) => self.tokens.set(&reference, &old)?,
-                    None => self.tokens.delete(&reference)?,
-                }
-                Err(e)
-            }
+            return Err(GitError::Conflict(format!(
+                "this token belongs to {}, not {login}",
+                user.login
+            )));
         }
+        // Read again: GitHub's answer may have taken a while.
+        let mut account = self.require_account(id).await?;
+        account.login = Some(user.login);
+        account.has_token = true;
+        // What the old token could do says nothing about the new one.
+        self.accounts.save_access(id, None).await?;
+        self.tokens.set(&account.token_ref(), token)?;
+        self.accounts.update(&account).await?;
+        Ok(account)
     }
 
     pub async fn list_accounts(&self) -> GitResult<Vec<GitAccount>> {
@@ -321,9 +344,12 @@ impl GitService {
             name = remote.name;
             default_branch.get_or_insert(remote.default_branch);
         }
+        let id = RepositoryId::new();
+        self.require_own_folder(id, new.local_path.as_deref())
+            .await?;
         let now = aai_core::now();
         let repo = ConnectedRepo {
-            id: RepositoryId::new(),
+            id,
             account_id: new.account_id,
             project_id: new.project_id,
             owner,
@@ -351,12 +377,57 @@ impl GitService {
         Ok(repo)
     }
 
+    /// Where `repo` lives on its host, from the app's own record (its
+    /// provider account), and the credential for it; `None` without an
+    /// account. Never read from the clone's git settings.
+    pub async fn host_address(
+        &self,
+        repo: &ConnectedRepo,
+    ) -> GitResult<Option<(String, Option<GitAuth>)>> {
+        if repo.account_id.is_none() {
+            return Ok(None);
+        }
+        let url = self
+            .provider(repo)
+            .await?
+            .get_repository(&repo.repo_ref())
+            .await?
+            .clone_url;
+        Ok(Some((url, self.git_auth(repo).await?)))
+    }
+
     /// Save changed settings (mode, policy, templates, local path, project).
     pub async fn update_repository(&self, repo: &ConnectedRepo) -> GitResult<()> {
         repo.policy.validate()?;
         repo.templates.validate()?;
+        self.require_own_folder(repo.id, repo.local_path.as_deref())
+            .await?;
         if !self.repos.update(repo).await? {
             return Err(GitError::not_found("repository", repo.id));
+        }
+        Ok(())
+    }
+
+    /// One clone folder belongs to one repository record: two records on the
+    /// same folder would keep two different records of where new work
+    /// starts, and one without an account could start from a branch a work
+    /// folder moved.
+    async fn require_own_folder(&self, id: RepositoryId, folder: Option<&Path>) -> GitResult<()> {
+        let Some(folder) = folder else {
+            return Ok(());
+        };
+        let key = crate::worktree::path_key(folder);
+        if let Some(other) = self.repos.list().await?.into_iter().find(|r| {
+            r.id != id
+                && r.local_path
+                    .as_deref()
+                    .is_some_and(|p| crate::worktree::path_key(p) == key)
+        }) {
+            return Err(GitError::Conflict(format!(
+                "{} is already the folder of {}; one folder can belong to one repository only",
+                folder.display(),
+                other.full_name()
+            )));
         }
         Ok(())
     }
@@ -844,6 +915,14 @@ fn web_origin(account: &GitAccount) -> String {
             };
             format!("{scheme}://{host}/")
         }
+    }
+}
+
+#[async_trait::async_trait]
+impl crate::worktree::HostAddress for GitService {
+    async fn host_address(&self, id: RepositoryId) -> GitResult<Option<(String, Option<GitAuth>)>> {
+        let repo = self.get_repository(id).await?;
+        GitService::host_address(self, &repo).await
     }
 }
 

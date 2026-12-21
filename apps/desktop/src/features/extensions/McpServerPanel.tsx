@@ -4,11 +4,14 @@ import { useState } from "react";
 import { ConfirmDialog } from "@/components/Dialog";
 import { Badge, Button, IconButton, Panel, Status, Switch } from "@/components/ui";
 import { extensionsApi, type McpServerView, type McpTool, type TrustLevel } from "@/lib/api-extensions";
+import { MoreOptions } from "@/features/tasks/MoreOptions";
 import { queryKeys } from "@/lib/events";
 import { TOOL_APPROVAL, TRUST, nextStep } from "@/lib/extensions";
 import { formatRelative } from "@/lib/format";
 import { toast } from "@/lib/toast";
 import { plural, useT } from "@/lib/i18n";
+import { McpSignIn } from "../mcp-sign-in/McpSignIn";
+import "./extensions.css";
 
 /** One server: where it stands for employees, what is left to do, and its tools. */
 export function McpServerPanel({ view, onApprove }: { view: McpServerView; onApprove: () => void }) {
@@ -48,11 +51,8 @@ export function McpServerPanel({ view, onApprove }: { view: McpServerView; onApp
       }
     >
       <div className="panel-body">
+        {step && <p className="tone-warn server-next">{t("extensions.next", { step })}</p>}
         <dl className="dl">
-          <dt>{view.launch.required ? t("extensions.command") : t("extensions.address")}</dt>
-          <dd className="mono selectable">{view.target}</dd>
-          <dt>{t("extensions.grant")}</dt>
-          <dd className="mono">{view.permission}</dd>
           <dt>{t("extensions.trust")}</dt>
           <dd>
             <select
@@ -72,6 +72,11 @@ export function McpServerPanel({ view, onApprove }: { view: McpServerView; onApp
               ))}
             </select>{" "}
             <span className="muted">{TRUST[s.trust].help}</span>
+          </dd>
+          <dt>{t("extensions.online")}</dt>
+          <dd>
+            <Switch label={t("extensions.thisPcOnly")} checked={s.this_pc_only} disabled={act.isPending} onChange={(on) => act.mutate({ run: () => extensionsApi.mcpUpdate(s.id, null, null, on), done: t(on ? "extensions.thisPcOnlySet" : "extensions.thisPcOnlyCleared", { name: s.name }), failed: t("extensions.serverNotChanged") })} />{" "}
+            <span className="muted">{t("extensions.thisPcOnlyHelp")}</span>
           </dd>
           {view.launch.required && (
             <>
@@ -99,8 +104,6 @@ export function McpServerPanel({ view, onApprove }: { view: McpServerView; onApp
               </ul>
             )}
           </dd>
-          <dt>{t("extensions.toolList")}</dt>
-          <dd className="mono faint selectable">{wf.tool_list_hash}</dd>
           {s.last_error && (
             <>
               <dt>{t("extensions.lastProblem")}</dt>
@@ -108,8 +111,8 @@ export function McpServerPanel({ view, onApprove }: { view: McpServerView; onApp
             </>
           )}
         </dl>
-        {step && <p className="tone-warn">{t("extensions.next", { step })}</p>}
-        <div className="row-actions">
+        <McpSignIn serverId={s.id} serverName={s.name} signIn={view.sign_in} canSignIn={view.can_sign_in} onChanged={refresh} />
+        <div className="server-actions">
           <Button size="sm" icon={RefreshCw} busy={act.isPending} disabled={view.launch.required && !view.launch.approved} onClick={() => act.mutate({ run: () => extensionsApi.mcpRefreshTools(s.id), done: t("extensions.toolListRead"), failed: t("extensions.unreachable") })}>
             {t("extensions.connectRead")}
           </Button>
@@ -123,6 +126,16 @@ export function McpServerPanel({ view, onApprove }: { view: McpServerView; onApp
             </Button>
           )}
         </div>
+        <MoreOptions label={t("extensions.serverDetails")}>
+          <dl className="dl">
+            <dt>{view.launch.required ? t("extensions.command") : t("extensions.address")}</dt>
+            <dd className="mono selectable">{view.target}</dd>
+            <dt>{t("extensions.grant")}</dt>
+            <dd className="mono">{view.permission}</dd>
+            <dt>{t("extensions.toolList")}</dt>
+            <dd className="mono faint selectable">{wf.tool_list_hash}</dd>
+          </dl>
+        </MoreOptions>
       </div>
       {view.tools.length > 0 && (
         <ul className="fact-list">

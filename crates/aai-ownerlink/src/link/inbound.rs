@@ -12,7 +12,9 @@
 //! * "/stop" engages the emergency stop; releasing it is desk-only.
 
 use super::OwnerLink;
-use crate::channel::{InboundEvent, InboundKind, MessageRef, OwnerChannel};
+use crate::channel::{
+    InboundEvent, InboundKind, MessageRef, OutboundMessage, OwnerChannel, PeerAddress,
+};
 use crate::crypto;
 use crate::error::{ChannelError, LinkError, LinkResult};
 use crate::hooks::DecisionOutcome;
@@ -53,11 +55,28 @@ impl OwnerLink {
             Err(e) => return Err(self.channel_failed(e).await),
         };
         let mut handled = 0;
+        // After a failure the rest is read again later, except that a "/stop"
+        // further on does not wait for the message before it.
+        let mut failed = None;
         for event in batch.events {
             let next = event.cursor + 1;
-            self.handle(channel.as_ref(), event).await?;
-            self.store.set_offset(self.kind, next).await?;
-            handled += 1;
+            if failed.is_some() && !matches!(&event.kind, InboundKind::Text(t) if is_stop(t)) {
+                continue;
+            }
+            if let Err(e) = self.handle(channel.as_ref(), event).await {
+                failed.get_or_insert(e);
+            } else if failed.is_none() {
+                match self.store.set_offset(self.kind, next).await {
+                    Ok(()) => {
+                        self.stopped_by().remove(&(next - 1));
+                        handled += 1;
+                    }
+                    Err(e) => failed = Some(e),
+                }
+            }
+        }
+        if let Some(e) = failed {
+            return Err(e);
         }
         if let Some(next) = batch.next_cursor {
             self.store.set_offset(self.kind, next).await?;
@@ -86,6 +105,11 @@ impl OwnerLink {
             return Ok(());
         }
         match ev.kind {
+            // First of all: nothing the stop does not need may fail before it.
+            InboundKind::Text(t) if is_owner && is_stop(&t) => {
+                self.stop(channel, &ev.sender.chat_id, &sender, ev.cursor)
+                    .await
+            }
             InboundKind::Text(t) => {
                 if self
                     .try_pairing(&row, &ev.sender, &sender, is_owner, &t)
@@ -97,9 +121,6 @@ impl OwnerLink {
                     return self
                         .reject(&sender, "message from an unpaired sender")
                         .await;
-                }
-                if is_stop(&t) {
-                    return self.stop(&sender).await;
                 }
                 self.log(
                     "ownerlink.ignored_text",
@@ -230,14 +251,48 @@ impl OwnerLink {
         Ok(true)
     }
 
-    async fn stop(&self, sender: &str) -> LinkResult<()> {
+    /// Stop first, answer second, keep records last. If the records cannot be
+    /// written the message is read again later, only to complete them.
+    async fn stop(
+        &self,
+        channel: &dyn OwnerChannel,
+        chat_id: &str,
+        sender: &str,
+        cursor: i64,
+    ) -> LinkResult<()> {
         let now = self.clock.now();
-        let request = StopRequest {
-            channel: self.kind,
-            sender_hash: sender.to_string(),
-            at: now,
-        };
-        self.hooks.stop.engage(&request).await;
+        if !self.stopped_by().contains(&cursor) {
+            let request = StopRequest {
+                channel: self.kind,
+                sender_hash: sender.to_string(),
+                at: now,
+            };
+            let body = if self.hooks.stop.engage(&request).await.saved {
+                text::STOPPED_TEXT
+            } else {
+                text::STOPPED_NOT_SAVED_TEXT
+            };
+            let queued = self
+                .store
+                .enqueue(self.kind, "stop", body, None, None, false, now)
+                .await;
+            if let Err(e) = queued {
+                // The queue is in the database: answer without it.
+                tracing::error!(error = %e, "the answer to /stop could not be queued");
+                let answer = OutboundMessage {
+                    text: body.to_string(),
+                    buttons: Vec::new(),
+                };
+                let to = PeerAddress {
+                    chat_id: chat_id.to_string(),
+                };
+                self.limiter().record_send(now);
+                if let Err(e) = channel.send(&to, &answer).await {
+                    return Err(self.channel_failed(e).await);
+                }
+            }
+            self.stopped_by().insert(cursor);
+        }
         self.store.void_all_tokens(self.kind, now).await?;
         self.log(
             "ownerlink.stop",
@@ -246,17 +301,7 @@ impl OwnerLink {
             "emergency stop from the paired phone; release only at the desk",
         )
         .await;
-        self.store
-            .enqueue(
-                self.kind,
-                "stop",
-                text::STOPPED_TEXT,
-                None,
-                None,
-                false,
-                now,
-            )
-            .await?;
+        // Last: the runner drops this poll to send the answer.
         self.wake();
         Ok(())
     }
@@ -310,28 +355,7 @@ impl OwnerLink {
             decided_at: now,
         };
         let outcome = self.hooks.decisions.decide(&decision).await;
-        let (detail, reply) = match (&outcome, verdict) {
-            (DecisionOutcome::Applied, PhoneVerdict::AllowOnce) => {
-                ("allowed once from the phone".to_string(), "Allowed once.")
-            }
-            (DecisionOutcome::Applied, PhoneVerdict::Deny) => {
-                ("denied from the phone".to_string(), "Denied.")
-            }
-            (DecisionOutcome::AlreadyDecided, _) => {
-                ("already decided elsewhere".to_string(), "Already decided.")
-            }
-            (DecisionOutcome::Refused(r), _) => (
-                format!("refused by the app: {}", text::clean(r, 200)),
-                "Not applied. Check your desk.",
-            ),
-            (DecisionOutcome::Locked, _) => {
-                ("refused: the app is locked".to_string(), LOCKED_REPLY)
-            }
-        };
-        let kind = match outcome {
-            DecisionOutcome::Locked => "ownerlink.decision_refused",
-            _ => "ownerlink.decision",
-        };
+        let (kind, detail, reply) = decision_words(&outcome, verdict, "the phone");
         self.log(kind, Some(sender), Some(&approval_id), detail)
             .await;
         self.answer(channel, event_id, reply).await;
@@ -348,6 +372,36 @@ impl OwnerLink {
             let _ = self.channel_failed(e).await;
         }
     }
+}
+
+/// The event kind, its detail and the reply for what the app did with a
+/// decision taken `from` an owner channel.
+pub(crate) fn decision_words(
+    outcome: &DecisionOutcome,
+    verdict: PhoneVerdict,
+    from: &str,
+) -> (&'static str, String, &'static str) {
+    let (detail, reply) = match (outcome, verdict) {
+        (DecisionOutcome::Applied, PhoneVerdict::AllowOnce) => {
+            (format!("allowed once from {from}"), "Allowed once.")
+        }
+        (DecisionOutcome::Applied, PhoneVerdict::Deny) => {
+            (format!("denied from {from}"), "Denied.")
+        }
+        (DecisionOutcome::AlreadyDecided, _) => {
+            ("already decided elsewhere".to_string(), "Already decided.")
+        }
+        (DecisionOutcome::Refused(r), _) => (
+            format!("refused by the app: {}", text::clean(r, 200)),
+            "Not applied. Check your desk.",
+        ),
+        (DecisionOutcome::Locked, _) => ("refused: the app is locked".to_string(), LOCKED_REPLY),
+    };
+    let kind = match outcome {
+        DecisionOutcome::Locked => "ownerlink.decision_refused",
+        _ => "ownerlink.decision",
+    };
+    (kind, detail, reply)
 }
 
 #[cfg(test)]

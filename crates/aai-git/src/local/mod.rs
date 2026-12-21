@@ -27,13 +27,13 @@ mod repo;
 mod repo_config;
 mod status;
 
-pub use cli::{GitAuth, GitCli};
+pub use cli::{GitAuth, GitCli, SSH_REMOTE_REFUSED, is_ssh_remote};
 pub use diff::{
     ChangeKind, ChangedFile, Diff, DiffOptions, DiffTarget, FileStat, PatchFile, parse_patch,
 };
 pub use repo::{
     Branch, CloneOptions, Commit, Identity, MergeOptions, MergeOutcome, PushOptions, RebaseOutcome,
-    Repo, WorktreeInfo,
+    Repo, TreeEntry, WorktreeInfo,
 };
 pub use status::{BranchStatus, EntryKind, FileState, Status, StatusEntry, parse_porcelain_v2};
 

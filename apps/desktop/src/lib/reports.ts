@@ -1,11 +1,12 @@
 /** Reports presentation: kinds, periods and how each recorded value is shown. No JSX. */
 import type { Cell, RangePreset, ReportKind } from "./api-reports";
 import { UNKNOWN, formatDateTime, formatInt, formatUsd, humanize } from "./format";
-import { t, localizeTable, localizeFields } from "@/lib/i18n";
+import { t, formatNumber, localizeTable, localizeFields } from "@/lib/i18n";
+import { columnText } from "./reportText";
 
 export const REPORT_KIND: Record<ReportKind, { label: string; description: string }> = {
   cost: { label: "Cost", description: "AI requests, tokens and cost by account and model, and spend against the monthly limits you set." },
-  performance: { label: "Performance", description: "Failures, latency and fallbacks per provider account, recovery after outages, and incidents." },
+  performance: { label: "Performance", description: "Failures, waiting times and switches to a backup for each AI account, recovery after outages, and incidents." },
   workforce: { label: "Workforce", description: "What each employee and department finished, failed, reworked and spent." },
 };
 
@@ -41,11 +42,11 @@ export function formatCell(cell: Cell): string {
     case "int":
       return formatInt(cell.v);
     case "number":
-      return Number.isInteger(cell.v) ? formatInt(cell.v) : cell.v.toLocaleString("en-US", { maximumFractionDigits: 2 });
+      return Number.isInteger(cell.v) ? formatInt(cell.v) : formatNumber(cell.v, { maximumFractionDigits: 2 });
     case "money":
       return formatUsd(cell.v);
     case "percent":
-      return `${(cell.v * 100).toLocaleString("en-US", { maximumFractionDigits: 1 })}%`;
+      return `${formatNumber(cell.v * 100, { maximumFractionDigits: 1 })}%`;
     case "duration":
       return formatSeconds(cell.v);
     case "bool":
@@ -64,6 +65,8 @@ export function isNumericCell(cell: Cell): boolean {
 
 /** "known_cost_usd" -> "Known cost ($)", "p50_latency_ms" -> "P50 latency (ms)". */
 export function columnLabel(name: string): string {
+  const known = columnText(name);
+  if (known !== null) return known;
   const unit = name.match(/_(usd|ms|secs|seconds)$/);
   const base = unit ? name.slice(0, -unit[0].length) : name;
   const suffix = unit ? ` (${unit[1] === "usd" ? "$" : unit[1] === "ms" ? "ms" : "s"})` : "";

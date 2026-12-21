@@ -1,7 +1,7 @@
 ---
 name: research-with-citations
 description: Research a question and report findings with a source for every factual claim, an honest confidence level, and a clear line between what sources say and what you infer. Use when asked to investigate, compare options, check a fact, survey a topic, or produce a briefing someone will make a decision from.
-license: Proprietary
+license: AGPL-3.0-only
 metadata:
   author: AmericanAI
   version: "1.0.0"

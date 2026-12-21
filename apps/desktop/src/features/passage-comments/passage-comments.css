@@ -1,0 +1,70 @@
+/* Passage comments: the text, the button at a selection, the editor and the comments not sent yet. */
+.passage-comments {
+  position: relative;
+  display: grid;
+  gap: var(--s3);
+  min-width: 0;
+}
+.passage-comments > :first-child {
+  display: grid;
+  gap: var(--s2);
+  min-width: 0;
+}
+.passage-comments-float {
+  position: absolute;
+  z-index: var(--z-sticky);
+  margin-top: var(--s1);
+}
+.passage-comments-start,
+.passage-comments-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+}
+.passage-comments-editor,
+.passage-comments-list {
+  display: grid;
+  gap: var(--s2);
+  min-width: 0;
+  padding: var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+}
+.passage-comments-editor .select {
+  max-width: 100%;
+}
+.passage-comments-count {
+  margin: 0;
+  font-weight: var(--w-medium);
+}
+.passage-comments-list ol {
+  display: grid;
+  gap: var(--s3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.passage-comments-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s1);
+}
+.passage-comments-item {
+  display: grid;
+  flex: 1;
+  gap: var(--s1);
+  min-width: 0;
+}
+.passage-comments-item p {
+  margin: 0;
+}
+.passage-comments-quote {
+  margin: 0;
+  padding-left: var(--s2);
+  border-left: 2px solid var(--accent);
+  color: var(--text-muted);
+  font-size: var(--t-13);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}

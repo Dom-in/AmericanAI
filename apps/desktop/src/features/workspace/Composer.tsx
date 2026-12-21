@@ -1,7 +1,10 @@
 /** The message box under a conversation: send, stop and the model it will use. */
-import { CircleStop, Send } from "lucide-react";
+import { ArrowUp, Square } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui";
+import { AttachButton, AttachmentTray } from "@/features/attachments/AttachmentTray";
+import type { Attachments } from "@/features/attachments/useAttachments";
+import { getSendKey, isSendKeyEvent } from "@/app/appearance";
 import { useT } from "@/lib/i18n";
 
 // ---- composer -------------------------------------------------------------------
@@ -16,9 +19,10 @@ interface ComposerProps {
   /** Why sending is impossible right now, if it is. */
   blocked: string | null;
   modelLabel: string | null;
+  attachments: Attachments;
 }
 
-export function Composer({ draft, onDraft, onSend, onStop, generating, stopping, blocked, modelLabel }: ComposerProps) {
+export function Composer({ draft, onDraft, onSend, onStop, generating, stopping, blocked, modelLabel, attachments }: ComposerProps) {
   const t = useT();
   const ref = useRef<HTMLTextAreaElement>(null);
 
@@ -34,15 +38,17 @@ export function Composer({ draft, onDraft, onSend, onStop, generating, stopping,
   }, [generating]);
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+    if (isSendKeyEvent(e.nativeEvent, getSendKey())) {
       e.preventDefault();
       onSend();
     }
   };
 
   return (
-    <div className="composer">
+    <div className="composer" {...attachments.dropProps}>
+      <AttachmentTray attachments={attachments} />
       <div className="composer-box">
+        <AttachButton attachments={attachments} disabled={blocked !== null} />
         <textarea
           ref={ref}
           className="composer-input"
@@ -50,17 +56,18 @@ export function Composer({ draft, onDraft, onSend, onStop, generating, stopping,
           value={draft}
           onChange={(e) => onDraft(e.target.value)}
           onKeyDown={onKeyDown}
+          onPaste={attachments.onPaste}
           placeholder={blocked ?? t("workspace.composerPlaceholder")}
           aria-label={t("workspace.message")}
           disabled={blocked !== null && !generating}
         />
         {generating ? (
-          <Button variant="danger-quiet" icon={CircleStop} onClick={onStop} busy={stopping} title={t("workspace.stopTitle")}>
-            {t("workspace.stop")}
+          <Button className="composer-go is-stop" icon={Square} onClick={onStop} busy={stopping} title={t("workspace.stopTitle")}>
+            <span className="sr-only">{t("workspace.stop")}</span>
           </Button>
         ) : (
-          <Button variant="primary" icon={Send} onClick={onSend} disabled={blocked !== null || draft.trim() === ""}>
-            {t("workspace.send")}
+          <Button className="composer-go" variant="primary" icon={ArrowUp} title={t("workspace.send")} onClick={onSend} disabled={blocked !== null || !attachments.canSend || (draft.trim() === "" && attachments.ids.length === 0)}>
+            <span className="sr-only">{t("workspace.send")}</span>
           </Button>
         )}
       </div>

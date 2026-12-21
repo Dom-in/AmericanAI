@@ -1,19 +1,30 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Check, CircleHelp, Pencil, Play, Square, X } from "lucide-react";
+import { ArrowLeft, Check, CircleHelp, Files, Pencil, Play, Square, X } from "lucide-react";
 import { useState } from "react";
-import { Link, useParams } from "react-router";
-import { Avatar, PriorityMark, RiskMark, RunRow, TaskStatusMark } from "@/components/work";
-import { ApplySelect, Badge, Button, EmptyState, ErrorState, IconButton, Page, Panel, Skeleton, Spinner } from "@/components/ui";
-import { TASK_STATUSES, api, type TaskStatus, type TaskSummary, type TaskView } from "@/lib/api";
+import { Link, useNavigate, useParams } from "react-router";
+import { Avatar, PriorityMark, RunRow, TaskStatusMark } from "@/components/work";
+import { ApplySelect, Badge, Button, EmptyState, ErrorState, IconButton, Page, Panel, Skeleton, Spinner, Status } from "@/components/ui";
+import { TASK_STATUSES, api, type TaskResult, type TaskStatus, type TaskSummary, type TaskView } from "@/lib/api";
 import { queryKeys } from "@/lib/events";
 import { formatClock, formatDateTime, formatRelative, humanize } from "@/lib/format";
 import { useOrgView, useTask, useTasks } from "@/lib/queries";
 import { TASK_STATUS, formatDuration, isOpenTask } from "@/lib/work";
 import { TaskDialog } from "./TaskDialog";
+import { TaskApprovals, focusHeldRequest } from "./TaskApprovals";
+import { MoreOptions } from "./MoreOptions";
+import { TaskNotes } from "./TaskNotes";
 import { CostEstimateRows, SpendRows } from "./TaskCost";
+import { GoalReason } from "@/features/goals/GoalReason";
+import { MergeStatusCard } from "@/features/merged-done/MergedDone";
+import { OwnerNoteComments } from "@/features/passage-comments/OwnerNoteComments";
+import { SpendCheckIns } from "@/features/spend-check-in/SpendCheckIns";
 import { pendingPlan } from "@/features/plan-first/logic";
+import { PlanFirstSetting } from "@/features/plan-first/PlanFirstSetting";
 import { TaskPlanPanel } from "@/features/plan-first/TaskPlanPanel";
 import { t as tt, tr } from "@/lib/i18n";
+import { taskTitle } from "@/lib/backendText";
+import { shownBody } from "@/features/chat/people";
+import { SaveAsButton } from "@/features/save-as/SaveAs";
 
 export function TaskPage() {
   const { taskId } = useParams();
@@ -21,13 +32,22 @@ export function TaskPage() {
   const v = task.data;
   return (
     <Page
-      title={v ? v.detail.task.title : tt("ui.task")}
-      description={v ? `${v.company_name} · created ${formatRelative(v.detail.task.created_at)}` : undefined}
+      title={v ? taskTitle(v.detail.task.title) : tt("ui.task")}
+      description={v ? `${v.company_name} · ${tt("tasks.createdWhen", { when: formatRelative(v.detail.task.created_at) })}` : undefined}
       actions={
-        <Link to="/tasks" className="btn btn-ghost">
-          <ArrowLeft size={14} aria-hidden />
-          <span>{tt("tasks.allTasks")}</span>
-        </Link>
+        <>
+          {v && <SaveAsButton target={{ kind: "task", taskId: v.detail.task.id }} name={taskTitle(v.detail.task.title)} />}
+          {v && v.runs.length > 0 && (
+            <Link to={`/files?task=${v.detail.task.id}`} className="btn btn-ghost">
+              <Files size={14} aria-hidden />
+              <span>{tt("fileLibrary.title")}</span>
+            </Link>
+          )}
+          <Link to="/tasks" className="btn btn-ghost">
+            <ArrowLeft size={14} aria-hidden />
+            <span>{tt("tasks.allTasks")}</span>
+          </Link>
+        </>
       }
     >
       {task.error && <ErrorState error={task.error} title={tt("tasks.taskLoadFailed")} onRetry={() => void task.refetch()} />}
@@ -50,6 +70,11 @@ function TaskBody({ view }: { view: TaskView }) {
   const open = isOpenTask(task.status);
   const activeRun = view.runs.find((r) => r.executing) ?? null;
   const pendingApprovals = view.approvals.filter((a) => a.status === "pending");
+  const navigate = useNavigate();
+  // Handed in and waiting for the owner: checking it comes before more work on it.
+  const toCheck = task.status === "reviewing" && !view.executing && pendingApprovals.length === 0;
+  const ungiven = open && !task.assignee && !view.executing && pendingApprovals.length === 0;
+  const people = (org.data?.employees ?? []).map((r) => r.employee).filter((e) => e.status !== "retired" || e.id === task.assignee);
 
   const refresh = () => {
     void client.invalidateQueries({ queryKey: queryKeys.tasks });
@@ -63,11 +88,104 @@ function TaskBody({ view }: { view: TaskView }) {
     onError: (error, { what }) => setFailure({ what, error }),
   });
 
+  const giveAndStart = (employee: string) =>
+    act.mutate({
+      what: tt("tasks.startWork"),
+      run: () => api.workAssignAndStart(task.id, employee),
+    });
+  const onlyAssign = (employee: string | null) => act.mutate({ what: tt("tasks.assignment"), run: () => api.taskAssign(task.id, employee) });
   const start = () =>
     act.mutate({
       what: tt("tasks.startWork"),
       run: () => (task.assignee && (task.status === "backlog" || task.status === "planned") ? api.workAssignAndStart(task.id, task.assignee) : api.workStart(task.id)),
     });
+
+  // Handed in: the result comes first, then what the owner has to do, then the details.
+  const done = !view.executing && Boolean(task.result && (task.result.summary || task.result.failure));
+
+  const facts = (
+    <div className="panel-body">
+      <GoalReason companyId={task.company} taskId={task.id} full />
+      <dl className="dl">
+        {!ungiven && (
+          <>
+            <dt>{tt("tasks.col.assignee.label")}</dt>
+            <dd className="inline-control">
+              {view.assignee && <Avatar id={view.assignee.id} name={view.assignee.name} size="sm" />}
+              <ApplySelect
+                className="select select-inline"
+                label={tt("tasks.col.assignee.label")}
+                applyLabel={tt("tasks.assign")}
+                value={task.assignee ?? ""}
+                disabled={!open || view.executing || act.isPending}
+                onApply={(value) => onlyAssign(value || null)}
+              >
+                <option value="">{tt("tasks.nobody")}</option>
+                {people.map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.name} ({e.title})
+                  </option>
+                ))}
+              </ApplySelect>
+              {view.assignee && (
+                <Link to={`/employees/${view.assignee.id}`} className="link-btn">
+                  {tt("tasks.profile")}
+                </Link>
+              )}
+            </dd>
+          </>
+        )}
+        <dt>{tt("tasks.col.deadline.label")}</dt>
+        <dd>{task.deadline ? formatDateTime(task.deadline) : <span className="muted">{tt("tasks.noDeadline")}</span>}</dd>
+        {open && !view.executing && view.runs.length === 0 && <CostEstimateRows taskId={task.id} />}
+        {(view.executing || view.runs.length > 0) && <SpendRows taskId={task.id} />}
+        {view.detail.progress.percent != null && view.detail.progress.basis !== "status" && (
+          <>
+            <dt>{tt("tasks.progress")}</dt>
+            <dd className="num">
+              {view.detail.progress.basis === "criteria" ? tt("tasks.criteriaVerified", { done: view.detail.progress.done, total: view.detail.progress.total }) : tt("tasks.subtasksDone", { done: view.detail.progress.done, total: view.detail.progress.total })}
+            </dd>
+          </>
+        )}
+        {task.progress_note && (
+          <>
+            <dt>{tt("tasks.latestNote")}</dt>
+            <dd className="selectable">
+              {task.progress_note.text}{" "}
+              <span className="faint">
+                · {task.progress_note.self_reported ? tt("tasks.selfReported") : tt("tasks.recorded")} {formatRelative(task.progress_note.at)}
+              </span>
+            </dd>
+          </>
+        )}
+      </dl>
+    </div>
+  );
+
+  // Practice mode's line is shown in the owner's language, as in the chat.
+  const summary = task.result?.summary ? shownBody(task.result.summary, false) : "";
+  const result = task.result && (task.result.summary || task.result.failure) && (
+      <Panel title={task.result.failure ? tt("tasks.resultFailed") : tt("tasks.result")}>
+        {task.result.failure && <p className="tone-danger selectable">{task.result.failure.message}</p>}
+        {summary &&
+          (open && task.assignee ? (
+            <OwnerNoteComments id={`result:${task.id}`} title={task.title} passages={summary.split("\n")} runId={null} taskId={task.id}>
+              <p className="prose selectable">{summary}</p>
+            </OwnerNoteComments>
+          ) : (
+            <p className="prose selectable">{summary}</p>
+          ))}
+        {task.result.deliverables.length > 0 && (
+          <ul className="plain-list">
+            {task.result.deliverables.map((d) => (
+              <li key={d.location} className="selectable">
+                <Deliverable item={d} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
+    );
 
   return (
     <>
@@ -88,28 +206,41 @@ function TaskBody({ view }: { view: TaskView }) {
         </div>
       )}
 
+      <SpendCheckIns companyId={task.company} taskId={task.id} />
+
+      {done && result}
+
       <section className="panel">
         <div className="panel-body task-head">
           <div className="task-head-marks">
-            <TaskStatusMark status={task.status} />
-            <PriorityMark priority={task.priority} />
-            <Badge>{tr(`tasks.category.${task.category}`, humanize(task.category))}</Badge>
+            {toCheck && done ? <Status tone="warn">{tt("runStatus.line.in_review")}</Status> : <TaskStatusMark status={task.status} />}
+            {task.priority !== "normal" && <PriorityMark priority={task.priority} />}
+            {task.category !== "other" && <Badge>{tr(`tasks.category.${task.category}`, humanize(task.category))}</Badge>}
             {view.executing && <Spinner label={activeRun ? tt("tasks.isWorkingOnIt", { name: activeRun.employee_name }) : tt("tasks.starting")} />}
-            {task.status_reason && <span className="muted selectable">{task.status_reason.message}</span>}
+            {/* While a request waits, its card below says it in plain words. */}
+            {task.status_reason && pendingApprovals.length === 0 && <span className="muted selectable">{task.status_reason.message}</span>}
           </div>
           <div className="task-head-actions">
+            {toCheck && (
+              <Link to="/reviews" className="btn btn-primary">
+                <span>{tt("tasks.checkWork")}</span>
+              </Link>
+            )}
             {view.executing ? (
               <Button variant="danger-quiet" icon={Square} disabled={!activeRun || activeRun.stop_requested} busy={act.isPending} onClick={() => activeRun && act.mutate({ what: tt("app.stop"), run: () => api.workStop(activeRun.id) })}>
                 {activeRun?.stop_requested ? tt("tasks.stoppingAfterStep") : tt("app.stop")}
               </Button>
             ) : pendingApprovals.length > 0 ? (
               // Held for a decision: continuing is done by deciding, not by a second button.
-              <Link to="/reviews" className="btn btn-primary">
-                <span>{tt("tasks.reviewRequest")}</span>
-              </Link>
+              <Button variant="primary" onClick={() => {
+                  if (!focusHeldRequest()) void navigate("/reviews");
+                }}>
+                {tt("tasks.reviewRequest")}
+              </Button>
             ) : (
-              open && (
-                <Button variant="primary" icon={Play} onClick={start} busy={act.isPending} disabled={!task.assignee} title={task.assignee ? undefined : tt("tasks.assignFirst")}>
+              open &&
+              task.assignee && (
+                <Button variant={toCheck ? "secondary" : "primary"} icon={Play} onClick={start} busy={act.isPending}>
                   {view.runs.length > 0 ? tt("tasks.continueWork") : tt("tasks.startWork")}
                 </Button>
               )
@@ -119,87 +250,21 @@ function TaskBody({ view }: { view: TaskView }) {
             </Button>
           </div>
         </div>
-        <div className="panel-body">
-          <dl className="dl">
-            <dt>{tt("tasks.col.assignee.label")}</dt>
-            <dd className="inline-control">
-              {view.assignee && <Avatar name={view.assignee.name} size="sm" />}
-              <ApplySelect
-                className="select select-inline"
-                label={tt("tasks.col.assignee.label")}
-                applyLabel={tt("tasks.assign")}
-                value={task.assignee ?? ""}
-                disabled={!open || view.executing || act.isPending}
-                onApply={(value) => {
-                  const employee = value || null;
-                  act.mutate({ what: tt("tasks.assignment"), run: () => api.taskAssign(task.id, employee) });
-                }}
-              >
-                <option value="">{tt("tasks.nobody")}</option>
-                {(org.data?.employees ?? [])
-                  .filter((r) => r.employee.status !== "retired" || r.employee.id === task.assignee)
-                  .map((r) => (
-                    <option key={r.employee.id} value={r.employee.id}>
-                      {r.employee.name} ({r.employee.title})
-                    </option>
-                  ))}
-              </ApplySelect>
-              {view.assignee && (
-                <Link to={`/employees/${view.assignee.id}`} className="link-btn">
-                  {tt("tasks.profile")}
-                </Link>
-              )}
-            </dd>
-            <dt>{tt("tasks.col.status.label")}</dt>
-            <dd>
-              <ApplySelect
-                className="select select-inline"
-                label={tt("tasks.changeStatus")}
-                applyLabel={tt("tasks.changeStatus")}
-                value={task.status}
-                disabled={view.executing || act.isPending}
-                onApply={(value) => {
-                  const to = value as TaskStatus;
-                  act.mutate({ what: tt("tasks.changingStatusTo", { status: TASK_STATUS[to].label }), run: () => api.taskTransition(task.id, { to }) });
-                }}
-              >
-                {TASK_STATUSES.map((s) => (
-                  <option key={s} value={s}>
-                    {TASK_STATUS[s].label}
-                  </option>
-                ))}
-              </ApplySelect>
-            </dd>
-            <dt>{tt("tasks.col.deadline.label")}</dt>
-            <dd>{task.deadline ? formatDateTime(task.deadline) : <span className="muted">{tt("tasks.noDeadline")}</span>}</dd>
-            <dt>{tt("tasks.timeInProgress")}</dt>
-            <dd className="num">{view.detail.actual_seconds > 0 ? formatDuration(view.detail.actual_seconds) : <span className="muted">{tt("tasks.notStarted")}</span>}</dd>
-            {open && !view.executing && <CostEstimateRows taskId={task.id} />}
-            {(view.executing || view.runs.length > 0) && <SpendRows taskId={task.id} />}
-            {view.detail.progress.percent != null && view.detail.progress.basis !== "status" && (
-              <>
-                <dt>{tt("tasks.progress")}</dt>
-                <dd className="num">
-                  {view.detail.progress.basis === "criteria" ? tt("tasks.criteriaVerified", { done: view.detail.progress.done, total: view.detail.progress.total }) : tt("tasks.subtasksDone", { done: view.detail.progress.done, total: view.detail.progress.total })}
-                </dd>
-              </>
-            )}
-            {task.progress_note && (
-              <>
-                <dt>{tt("tasks.latestNote")}</dt>
-                <dd className="selectable">
-                  {task.progress_note.text}{" "}
-                  <span className="faint">
-                    · {task.progress_note.self_reported ? tt("tasks.selfReported") : tt("tasks.recorded")} {formatRelative(task.progress_note.at)}
-                  </span>
-                </dd>
-              </>
-            )}
-          </dl>
-        </div>
+        {ungiven && <GiveTask people={people} busy={act.isPending} onGive={giveAndStart} onAssign={onlyAssign} />}
+        {!done && facts}
       </section>
 
+      <TaskApprovals task={task} pending={pendingApprovals} />
+
       <TaskPlanPanel taskId={task.id} pending={pendingPlan(view.approvals)} />
+
+      {!done && result}
+
+      <MergeStatusCard taskId={task.id} />
+
+      {done && (
+        <section className="panel">{facts}</section>
+      )}
 
       <div className="profile-grid">
         <Panel title={tt("tasks.fieldDescription")}>{task.description ? <p className="prose selectable">{task.description}</p> : <p className="muted">{tt("tasks.noDescription")}</p>}</Panel>
@@ -239,96 +304,130 @@ function TaskBody({ view }: { view: TaskView }) {
         </Panel>
       </div>
 
-      {task.result && (task.result.summary || task.result.failure) && (
-        <Panel title={task.result.failure ? tt("tasks.resultFailed") : tt("tasks.result")}>
-          {task.result.failure && <p className="tone-danger selectable">{task.result.failure.message}</p>}
-          {task.result.summary && <p className="prose selectable">{task.result.summary}</p>}
-          {task.result.deliverables.length > 0 && (
-            <ul className="plain-list">
-              {task.result.deliverables.map((d) => (
-                <li key={d.location} className="selectable">
-                  {d.name} <span className="mono faint">{d.location}</span>
-                </li>
+      <TaskNotes taskId={task.id} open={open && task.assignee !== null} working={view.executing} />
+
+      <MoreOptions label={tt("tasks.moreDetails")}>
+        <section className="panel">
+          <div className="panel-body">
+            <dl className="dl">
+              <dt>{tt("tasks.col.status.label")}</dt>
+              <dd>
+                <ApplySelect
+                  className="select select-inline"
+                  label={tt("tasks.changeStatus")}
+                  applyLabel={tt("tasks.changeStatus")}
+                  value={task.status}
+                  disabled={view.executing || act.isPending}
+                  onApply={(value) => {
+                    const to = value as TaskStatus;
+                    act.mutate({ what: tt("tasks.changingStatusTo", { status: TASK_STATUS[to].label }), run: () => api.taskTransition(task.id, { to }) });
+                  }}
+                >
+                  {TASK_STATUSES.map((s) => (
+                    <option key={s} value={s}>
+                      {TASK_STATUS[s].label}
+                    </option>
+                  ))}
+                </ApplySelect>
+              </dd>
+              <dt>{tt("tasks.timeInProgress")}</dt>
+              <dd className="num">{view.detail.actual_seconds > 0 ? formatDuration(view.detail.actual_seconds) : <span className="muted">{tt("tasks.notStarted")}</span>}</dd>
+            </dl>
+          </div>
+        </section>
+
+        <Dependencies view={view} disabled={!open} />
+
+        {open && (
+          <Panel title={tt("planFirst.title")}>
+            <PlanFirstSetting scope={{ scope: "task", id: task.id }} />
+          </Panel>
+        )}
+
+        <Panel title={tt("tasks.runs")} flush>
+          {view.runs.length === 0 ? (
+            <EmptyState compact title={tt("tasks.nobodyWorked")}>
+              <p>{task.assignee ? tt("tasks.chooseStart") : tt("tasks.assignThenStart")}</p>
+            </EmptyState>
+          ) : (
+            <ul className="run-list">
+              {view.runs.map((r) => (
+                <RunRow key={r.id} run={r} />
               ))}
             </ul>
           )}
         </Panel>
-      )}
 
-      {pendingApprovals.length > 0 && (
-        <Panel title={tt("lib.agentStatus.waiting_for_approval.label")} flush>
-          <ul className="fact-list">
-            {pendingApprovals.map((a) => (
-              <li key={a.id}>
-                <span className="truncate">
-                  <span className="mono">{a.tool}</span> <span className="muted selectable">{a.summary}</span>
-                </span>
-                <span className="row-actions">
-                  <RiskMark risk={a.risk} />
-                  <Link to="/reviews" className="btn btn-primary btn-sm">
-                    <span>{tt("lib.need.review")}</span>
-                  </Link>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </Panel>
-      )}
-
-      <Dependencies view={view} disabled={!open} />
-
-      <Panel title={tt("tasks.runs")} flush>
-        {view.runs.length === 0 ? (
-          <EmptyState compact title={tt("tasks.nobodyWorked")}>
-            <p>{task.assignee ? tt("tasks.chooseStart") : tt("tasks.assignThenStart")}</p>
-          </EmptyState>
-        ) : (
-          <ul className="run-list">
-            {view.runs.map((r) => (
-              <RunRow key={r.id} run={r} />
-            ))}
-          </ul>
+        {view.tool_calls.length > 0 && (
+          <Panel title={tt("tasks.toolCalls")} flush>
+            <ul className="fact-list">
+              {view.tool_calls.map((c) => (
+                <li key={c.id}>
+                  <span className="truncate">
+                    <span className="mono">{c.tool}</span> <span className="muted selectable">{c.summary}</span>
+                  </span>
+                  <span className="faint">
+                    {humanize(c.decision)} · {humanize(c.outcome)}
+                    {c.error ? ` · ${c.error}` : ""} · {formatClock(c.at)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </Panel>
         )}
-      </Panel>
 
-      {view.tool_calls.length > 0 && (
-        <Panel title={tt("tasks.toolCalls")} flush>
-          <ul className="fact-list">
-            {view.tool_calls.map((c) => (
-              <li key={c.id}>
-                <span className="truncate">
-                  <span className="mono">{c.tool}</span> <span className="muted selectable">{c.summary}</span>
-                </span>
-                <span className="faint">
-                  {humanize(c.decision)} · {humanize(c.outcome)}
-                  {c.error ? ` · ${c.error}` : ""} · {formatClock(c.at)}
-                </span>
-              </li>
-            ))}
-          </ul>
+        <Panel title={tt("tasks.timeline")} flush>
+          {view.timeline.length === 0 ? (
+            <EmptyState compact title={tt("tasks.nothingRecorded")} />
+          ) : (
+            <ol className="timeline">
+              {view.timeline.map((t, i) => (
+                <li key={`${t.at}-${i}`}>
+                  <time className="faint num" dateTime={t.at} title={formatDateTime(t.at)}>
+                    {formatRelative(t.at)}
+                  </time>
+                  <span className="selectable">{t.summary}</span>
+                  <span className="faint">{t.actor ? (t.actor.kind === "owner" ? tt("tasks.actorYou") : t.actor.kind === "system" ? tt("tasks.actorSystem") : tt("tasks.actorEmployee")) : ""}</span>
+                </li>
+              ))}
+            </ol>
+          )}
         </Panel>
-      )}
-
-      <Panel title={tt("tasks.timeline")} flush>
-        {view.timeline.length === 0 ? (
-          <EmptyState compact title={tt("tasks.nothingRecorded")} />
-        ) : (
-          <ol className="timeline">
-            {view.timeline.map((t, i) => (
-              <li key={`${t.at}-${i}`}>
-                <time className="faint num" dateTime={t.at} title={formatDateTime(t.at)}>
-                  {formatRelative(t.at)}
-                </time>
-                <span className="selectable">{t.summary}</span>
-                <span className="faint">{t.actor ? (t.actor.kind === "owner" ? tt("tasks.actorYou") : t.actor.kind === "system" ? tt("tasks.actorSystem") : tt("tasks.actorEmployee")) : ""}</span>
-              </li>
-            ))}
-          </ol>
-        )}
-      </Panel>
+      </MoreOptions>
 
       {editing && <TaskDialog companyId={task.company} task={task} onClose={() => setEditing(false)} />}
     </>
+  );
+}
+
+/** Nobody has this task yet: choosing who does it and starting is one step. */
+function GiveTask({ people, busy, onGive, onAssign }: { people: readonly { id: string; name: string; title: string }[]; busy: boolean; onGive: (employee: string) => void; onAssign: (employee: string) => void }) {
+  const [who, setWho] = useState("");
+  if (people.length === 0) return <p className="panel-note muted">{tt("tasks.nobodyToGive")}</p>;
+  return (
+    <form
+      className="task-give"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (who) onGive(who);
+      }}
+    >
+      <label htmlFor="task-give-who">{tt("tasks.assignTo")}</label>
+      <select id="task-give-who" className="select" value={who} onChange={(e) => setWho(e.target.value)}>
+        <option value="">{tt("tasks.choosePerson")}</option>
+        {people.map((e) => (
+          <option key={e.id} value={e.id}>
+            {e.name} ({e.title})
+          </option>
+        ))}
+      </select>
+      <Button variant="primary" type="submit" icon={Play} busy={busy} disabled={!who}>
+        {tt("tasks.assignAndStart")}
+      </Button>
+      <Button variant="ghost" onClick={() => onAssign(who)} disabled={!who || busy}>
+        {tt("tasks.onlyAssign")}
+      </Button>
+    </form>
   );
 }
 
@@ -389,5 +488,16 @@ function Dependencies({ view, disabled }: { view: TaskView; disabled: boolean })
         </div>
       )}
     </Panel>
+  );
+}
+
+/** One thing the work produced. The app's own report of a run opens that run, by a plain name. */
+export function Deliverable({ item }: { item: TaskResult["deliverables"][number] }) {
+  const run = item.kind === "run_report" && item.location.startsWith("run:") ? item.location.slice(4) : null;
+  if (run) return <Link to={`/agents/${run}`}>{tt("tasks.workReport")}</Link>;
+  return (
+    <>
+      {item.name} <span className="mono faint">{item.location}</span>
+    </>
   );
 }

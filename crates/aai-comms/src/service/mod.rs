@@ -18,6 +18,7 @@
 //! boundary fails closed.
 
 mod channels;
+mod directs;
 mod discussion;
 mod inbox;
 mod messages;
@@ -26,6 +27,7 @@ mod read_state;
 mod search;
 mod summaries;
 
+pub use directs::{DirectSummary, LastMessage};
 pub use discussion::{TaskDigest, estimate_tokens};
 pub use inbox::{
     DroppedMention, InboxFilter, InboxItem, InboxReason, MentionDropReason, PostOutcome,
@@ -227,7 +229,9 @@ impl CommsService {
             (Participant::Employee(e), ChannelKind::Task(task)) => {
                 self.ensure_in_task_company(channel, task, e).await
             }
-            (Participant::Employee(_), _) => self.ensure_member(channel.id, who).await,
+            (Participant::Employee(_) | Participant::Person(_), _) => {
+                self.ensure_member(channel.id, who).await
+            }
         }
     }
 
@@ -248,7 +252,9 @@ impl CommsService {
             (ChannelKind::Announcements, Participant::Employee(e)) => {
                 self.ensure_can_announce(channel, e).await
             }
-            (_, Participant::Employee(_)) => self.ensure_member(channel.id, who).await,
+            (_, Participant::Employee(_) | Participant::Person(_)) => {
+                self.ensure_member(channel.id, who).await
+            }
         }
     }
 

@@ -5,11 +5,13 @@ import { Announcer } from "@/components/Announcer";
 import { Kbd, cx } from "@/components/ui";
 import { debouncedAnnouncer, resultCountText } from "@/lib/announce";
 import { captureFocus } from "@/lib/focusReturn";
-import { cycleIndex, filterCommands, groupBySection, type PaletteCommand } from "@/lib/palette";
-import { usePreferenceState } from "@/lib/queries";
+import { cycleIndex, filterCommands, groupBySection, paletteKey, type PaletteCommand } from "@/lib/palette";
+import { usePreferenceState, useWorkCounts } from "@/lib/queries";
+import { useQuickSearch } from "@/features/quick-search/useQuickSearch";
 import { useSearchCommands } from "@/features/search/useSearchCommands";
 import { useAppActions } from "./actions";
 import { NAV_AREAS, ROADMAP, hubById } from "./nav";
+import { loadUsage, recentIds, recordUse, saveUsage, usageBoost, type Usage } from "./paletteUsage";
 import { useT } from "@/lib/i18n";
 
 interface Props {
@@ -19,9 +21,10 @@ interface Props {
   onEngageStop: () => void;
   onRequestResume: () => void;
   onToggleSidebar: () => void;
+  onShowShortcuts?: () => void;
 }
 
-export function CommandPalette({ open, onClose, stopEngaged, onEngageStop, onRequestResume, onToggleSidebar }: Props) {
+export function CommandPalette({ open, onClose, stopEngaged, onEngageStop, onRequestResume, onToggleSidebar, onShowShortcuts }: Props) {
   const t = useT();
   const navigate = useNavigate();
   const actions = useAppActions();
@@ -30,18 +33,28 @@ export function CommandPalette({ open, onClose, stopEngaged, onEngageStop, onReq
   const listRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
+  const [usage, setUsage] = useState<Usage>(loadUsage);
+  const counts = useWorkCounts().data;
 
   const commands = useMemo<PaletteCommand[]>(() => {
     const darkNow = document.documentElement.dataset.theme !== "light";
     const act: PaletteCommand[] = [
-      { id: "act-new-conversation", section: t("app.sectionActions"), title: t("app.newConversation"), shortcut: "Ctrl+N", keywords: "chat start", run: () => void actions.newConversation() },
+      { id: "act-new-conversation", section: t("app.sectionActions"), title: t("app.newConversation"), shortcut: "Ctrl+N", keywords: "chat start", run: actions.writeToSomeone },
       { id: "act-add-account", section: t("app.sectionActions"), title: t("app.addAccount"), keywords: "provider api key connect", run: actions.openAddAccount },
       { id: "act-discover", section: t("app.sectionActions"), title: t("app.discoverAll"), keywords: "refresh test connection sync", run: () => void actions.discoverAll() },
+      { id: "act-settings", section: t("app.sectionActions"), title: t("quickSearch.openSettings"), shortcut: "Ctrl+,", keywords: "preferences options", run: () => navigate("/settings") },
       { id: "act-theme", section: t("app.sectionActions"), title: darkNow ? t("app.lightTheme") : t("app.darkTheme"), keywords: "toggle theme appearance dark light", run: () => update({ theme: darkNow ? "light" : "dark" }) },
+      ...(onShowShortcuts ? [{ id: "act-shortcuts", section: t("app.sectionActions"), title: t("app.shortcutsTitle"), shortcut: "Ctrl+/", keywords: "keys keyboard help hotkeys", run: onShowShortcuts }] : []),
       { id: "act-sidebar", section: t("app.sectionActions"), title: preferences.nav_collapsed ? t("app.showSectionList") : t("app.hideSectionList"), shortcut: "Ctrl+B", keywords: "sidebar navigation collapse expand", run: onToggleSidebar },
       stopEngaged
         ? { id: "act-resume", section: t("app.sectionActions"), title: t("app.releaseEmergencyStop"), keywords: "resume allow", run: onRequestResume }
         : { id: "act-stop", section: t("app.sectionActions"), title: t("app.engageEmergencyStop"), hint: t("app.haltsNow"), shortcut: "Ctrl+Shift+E", keywords: "halt kill panic", run: onEngageStop },
+    ];
+    // Plain actions: each only opens the screen where it is done.
+    const create: PaletteCommand[] = [
+      { id: "new-hire", section: t("app.sectionCreate"), title: t("quickSearch.hire"), keywords: "hire employee person agent add team", run: () => navigate("/employees") },
+      { id: "new-task", section: t("app.sectionCreate"), title: t("quickSearch.newTask"), keywords: "create task work job", run: () => navigate("/tasks") },
+      { id: "new-company", section: t("app.sectionCreate"), title: t("app.newCompany"), keywords: "create company organisation template", run: () => navigate("/companies/new") },
     ];
     const go: PaletteCommand[] = NAV_AREAS.map((a) => ({
       id: `go-${a.id}`,
@@ -51,14 +64,40 @@ export function CommandPalette({ open, onClose, stopEngaged, onEngageStop, onReq
       keywords: a.keywords,
       run: () => navigate(a.path),
     }));
-    return [...act, ...go];
+    return [...create, ...act, ...go];
     // `open` is a dependency so theme-dependent titles are recomputed each time the palette opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [actions, navigate, update, preferences.nav_collapsed, stopEngaged, onEngageStop, onRequestResume, onToggleSidebar, open]);
+  }, [actions, navigate, update, preferences.nav_collapsed, stopEngaged, onEngageStop, onRequestResume, onToggleSidebar, onShowShortcuts, open]);
 
-  // Records found by global search follow the matching commands and areas.
+  // Records come first: chats, then what the backend search found, then Marketplace apps and
+  // skills, then the matching commands and areas.
   const search = useSearchCommands(query, open);
-  const results = useMemo(() => [...filterCommands(commands, query), ...search.commands], [commands, query, search.commands]);
+  const quick = useQuickSearch(query, open);
+  const results = useMemo(() => {
+    const now = Date.now();
+    if (query.trim() !== "") {
+      const matched = [...quick.chats, ...search.commands, ...quick.market, ...filterCommands(commands, query, (c) => usageBoost(usage[c.id], now))];
+      if (matched.length > 0) return matched;
+      // Nothing matched: offer to ask the main assistant instead of a dead end.
+      const question = query.trim();
+      return [
+        {
+          id: "ask-assistant",
+          section: t("app.sectionAsk"),
+          title: t("app.askAssistant", { query: question }),
+          run: () => navigate("/assistant", { state: { draft: question } }),
+        },
+      ];
+    }
+    // An empty query starts with what was used last and what is waiting, then everything else.
+    const byId = new Map(commands.map((c) => [c.id, c]));
+    const recent = recentIds(usage, 5, (id) => byId.has(id)).map((id) => ({ ...byId.get(id)!, id: `recent-${id}`, section: t("app.sectionRecent") }));
+    const needs: PaletteCommand[] = [];
+    if (counts?.pending_approvals) needs.push({ id: "needs-approvals", section: t("app.sectionNeedsYou"), title: t("app.approvalsWaiting", { count: counts.pending_approvals }), run: () => navigate("/reviews") });
+    if (counts?.reviewing_tasks) needs.push({ id: "needs-review", section: t("app.sectionNeedsYou"), title: t("app.workToCheck", { count: counts.reviewing_tasks }), run: () => navigate("/reviews") });
+    if (counts?.blocked_tasks) needs.push({ id: "needs-blocked", section: t("app.sectionNeedsYou"), title: t("app.tasksBlocked", { count: counts.blocked_tasks }), run: () => navigate("/tasks") });
+    return [...recent, ...needs, ...commands];
+  }, [commands, query, search.commands, quick, usage, counts, navigate, t]);
   const groups = useMemo(() => groupBySection(results), [results]);
   // Grouping can reorder relative to `results`; index against the rendered order.
   const ordered = useMemo(() => groups.flatMap((g) => g.commands), [groups]);
@@ -100,6 +139,13 @@ export function CommandPalette({ open, onClose, stopEngaged, onEngageStop, onReq
 
   const runCommand = (command: PaletteCommand | undefined) => {
     if (!command) return;
+    // Remember areas, actions and create commands (not search hits or one-off rows) for next time.
+    const id = command.id.replace(/^recent-/, "");
+    if (commands.some((c) => c.id === id)) {
+      const next = recordUse(usage, id, Date.now());
+      setUsage(next);
+      saveUsage(next);
+    }
     onClose();
     command.run();
   };
@@ -108,7 +154,7 @@ export function CommandPalette({ open, onClose, stopEngaged, onEngageStop, onReq
     <dialog
       ref={dialogRef}
       className="palette"
-      aria-label={t("app.cmdPalette")}
+      aria-label={t("quickSearch.title")}
       onCancel={(e) => {
         e.preventDefault();
         onClose();
@@ -122,7 +168,7 @@ export function CommandPalette({ open, onClose, stopEngaged, onEngageStop, onReq
             className="palette-input"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={t("app.palettePlaceholder")}
+            placeholder={t("quickSearch.placeholder")}
             role="combobox"
             aria-expanded
             aria-controls="palette-list"
@@ -131,28 +177,15 @@ export function CommandPalette({ open, onClose, stopEngaged, onEngageStop, onReq
             autoFocus
             spellCheck={false}
             onKeyDown={(e) => {
-              if (e.key === "ArrowDown") {
-                e.preventDefault();
-                setActive((i) => cycleIndex(i, 1, ordered.length));
-              } else if (e.key === "ArrowUp") {
-                e.preventDefault();
-                setActive((i) => cycleIndex(i, -1, ordered.length));
-              } else if (e.key === "Tab" && !e.shiftKey && !e.ctrlKey && !e.altKey) {
-                // Tab switches the search scope between every company and the current one.
-                e.preventDefault();
-                search.cycleScope();
-              } else if (e.key === "Enter") {
-                e.preventDefault();
-                runCommand(ordered[active]);
-              } else if (e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
-                // Ctrl+K toggles the palette; global shortcuts are off while a dialog is open.
-                e.preventDefault();
-                onClose();
-              } else if (e.ctrlKey && !e.altKey && !e.shiftKey && /^[1-9]$/.test(e.key)) {
-                // Ctrl+1..9 runs the nth result directly.
-                e.preventDefault();
-                runCommand(ordered[Number(e.key) - 1]);
-              }
+              const action = paletteKey(e);
+              if (!action) return;
+              e.preventDefault();
+              if (action.kind === "move") setActive((i) => cycleIndex(i, action.delta, ordered.length));
+              else if (action.kind === "run") runCommand(ordered[action.index ?? active]);
+              // Tab switches the search scope between every company and the current one.
+              else if (action.kind === "scope") search.cycleScope();
+              // Esc and Ctrl+K close; global shortcuts are off while a dialog is open.
+              else onClose();
             }}
           />
         </div>

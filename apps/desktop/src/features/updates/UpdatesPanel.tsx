@@ -1,55 +1,38 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Download, RefreshCw, RotateCcw } from "lucide-react";
-import { useState } from "react";
-import { ConfirmDialog } from "@/components/Dialog";
+import { useEffect, useRef } from "react";
+import { useLocation } from "react-router";
 import { Button, ErrorState, Panel, Skeleton, Status, Switch } from "@/components/ui";
 import { hasBackend } from "@/lib/api";
 import { formatBytes } from "@/lib/format";
 import { t } from "@/lib/i18n";
+import { errorText } from "@/lib/i18n/errors";
 import { usePreferenceState } from "@/lib/queries";
-import { toast } from "@/lib/toast";
-import { UPDATE_STATUS_KEY, updatesApi, type DownloadOutcome, type DownloadProgress, type UpdateInfo } from "./api";
+import { UPDATE_STATUS_KEY, updatesApi, type DownloadProgress, type UpdateInfo } from "./api";
+import { updateOf } from "./machine";
+import { updateActions, useUpdateState } from "./store";
+import { FOCUS_UPDATES } from "./VersionControl";
 import { downloadPercent, releaseDate } from "./updates";
 
 /** Settings → Updates: current version, check, download (signature-verified), install on restart. */
 export function UpdatesPanel() {
-  const client = useQueryClient();
   const status = useQuery({ queryKey: UPDATE_STATUS_KEY, queryFn: updatesApi.status, enabled: hasBackend() });
-  const refresh = () => void client.invalidateQueries({ queryKey: UPDATE_STATUS_KEY });
-  const [checked, setChecked] = useState(false);
-  const [progress, setProgress] = useState<DownloadProgress | null>(null);
-  const [outcome, setOutcome] = useState<DownloadOutcome | null>(null);
-  const [confirming, setConfirming] = useState(false);
-
-  const check = useMutation({
-    mutationFn: updatesApi.check,
-    onMutate: () => setOutcome(null),
-    onSuccess: () => setChecked(true),
-    onSettled: refresh,
-  });
-  const download = useMutation({
-    mutationFn: () => {
-      setProgress(null);
-      setOutcome(null);
-      return updatesApi.download(setProgress);
-    },
-    onSuccess: (result) => {
-      setOutcome(result);
-      if (result.status === "ready") setConfirming(true);
-    },
-    onSettled: refresh,
-  });
-  const install = useMutation({
-    mutationFn: updatesApi.install,
-    onError: (e) => {
-      setConfirming(false);
-      toast("error", t("updates.installFailed"), e.message);
-    },
-    onSettled: refresh,
-  });
+  // Shared with the top banner and the status-bar version, so a download started there shows here.
+  const flow = useUpdateState();
+  const checkBar = useRef<HTMLDivElement>(null);
+  const focus = (useLocation().state as { focus?: string } | null)?.focus;
+  useEffect(() => {
+    if (focus !== FOCUS_UPDATES.focus || !status.data) return;
+    const button = checkBar.current?.querySelector("button");
+    button?.scrollIntoView({ block: "center" });
+    button?.focus();
+  }, [focus, status.data]);
 
   const s = status.data;
   if (!hasBackend()) return null;
+  const phase = flow.phase;
+  const available = updateOf(phase);
+  const downloading = phase.kind === "downloading";
 
   return (
     <Panel title={t("updates.title")}>
@@ -64,7 +47,7 @@ export function UpdatesPanel() {
           <dt>{t("updates.title")}</dt>
           <dd>
             <Status tone="neutral">{t("updates.notConfigured")}</Status>
-            <p className="field-hint">{s.not_configured_reason}</p>
+            {s.not_configured_reason && <p className="field-hint">{errorText(s.not_configured_reason, t)}</p>}
           </dd>
         </dl>
       ) : (
@@ -80,54 +63,44 @@ export function UpdatesPanel() {
           </dl>
 
           <AutoCheckSwitch />
-          <div className="toolbar">
-            <Button icon={RefreshCw} onClick={() => check.mutate()} busy={check.isPending} disabled={download.isPending}>
+          <div className="toolbar" ref={checkBar}>
+            <Button icon={RefreshCw} onClick={() => void updateActions.check(true)} busy={flow.checking} disabled={downloading || phase.kind === "installing"}>
               {t("updates.check")}
             </Button>
           </div>
 
-          {check.error && <ErrorState compact error={check.error} title={t("updates.checkFailed")} />}
-          {checked && !check.isPending && !check.error && !s.available && <p><Status tone="ok">{t("updates.upToDate")}</Status> {t("updates.newest", { version: s.current_version })}</p>}
+          {phase.kind === "failed" && phase.failure.stage === "check" && <p role="alert"><Status tone="danger">{t("updates.checkFailed")}</Status> {phase.failure.message}</p>}
+          {flow.upToDateAt !== null && !flow.checking && phase.kind === "idle" && <p><Status tone="ok">{t("updates.upToDate")}</Status> {t("updates.newest", { version: s.current_version })}</p>}
 
-          {s.available && (
+          {available && phase.kind !== "rejected" && !(phase.kind === "failed" && phase.failure.stage === "check") && (
             <AvailableUpdate
-              update={s.available}
-              downloaded={s.downloaded}
+              update={available}
+              downloaded={phase.kind === "ready" || (phase.kind === "failed" && phase.failure.stage === "install")}
               canInstall={s.can_install}
-              downloading={download.isPending}
-              progress={progress}
-              onDownload={() => download.mutate()}
-              onInstall={() => setConfirming(true)}
+              downloading={downloading}
+              progress={downloading ? phase.progress : null}
+              onDownload={() => void updateActions.download()}
+              onInstall={updateActions.openRestart}
             />
           )}
 
-          {download.error && <ErrorState compact error={download.error} title={t("updates.downloadFailed")} />}
-          {outcome?.status === "signature_rejected" && (
+          {phase.kind === "failed" && phase.failure.stage !== "check" && (
+            <p role="alert">
+              <Status tone="danger">{phase.failure.stage === "download" ? t("updates.downloadFailed") : t("updates.installFailed")}</Status> {phase.failure.message}
+            </p>
+          )}
+          {phase.kind === "rejected" && (
             <div className="stack" role="alert">
               <p>
-                <Status tone="danger">{t("updates.signatureFailed")}</Status> {t("updates.signatureBody", { version: outcome.version })}
+                <Status tone="danger">{t("updates.signatureFailed")}</Status> {t("updates.signatureBody", { version: phase.update.version })}
               </p>
               <p className="field-hint">
-                {t("updates.signatureWhy")} {t("updates.details")} <span className="mono selectable">{outcome.detail}</span>
+                {t("updates.signatureWhy")} {t("updates.details")} <span className="mono selectable">{phase.detail}</span>
               </p>
             </div>
           )}
         </div>
       )}
-
-      <ConfirmDialog
-        open={confirming && !!s?.downloaded}
-        onClose={() => setConfirming(false)}
-        onConfirm={() => install.mutate()}
-        title={t("updates.restartTitle")}
-        confirmLabel={t("updates.restartInstall")}
-        busy={install.isPending}
-      >
-        <p>
-          {t("updates.restartBody", { version: s?.available?.version ?? "" })}
-        </p>
-        <p className="field-hint">{t("updates.dataUntouched")}</p>
-      </ConfirmDialog>
     </Panel>
   );
 }

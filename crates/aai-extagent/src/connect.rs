@@ -6,7 +6,7 @@ use crate::auth::{Allowance, AuthMode, StatusCheck};
 use crate::env::{build_env, process_env};
 use crate::error::{ExtAgentError, ExtResult};
 use crate::launch::{ExitKind, LaunchPlan, StdinSource, launch};
-use crate::paths::resolve_executable;
+use crate::paths::locate_cli;
 use crate::spec::{ExternalAgentSpec, RunStyle};
 use aai_gateway::SecretStore;
 use serde::{Deserialize, Serialize};
@@ -77,7 +77,7 @@ pub async fn detect(spec: &ExternalAgentSpec) -> Detection {
         version: None,
         problem: None,
     };
-    let exe = match resolve_executable(&spec.executable, path_var().as_deref()) {
+    let exe = match locate_cli(&spec.executable, path_var().as_deref(), &process_env) {
         Ok(p) => p,
         Err(e) => {
             d.problem = Some(e.to_string());
@@ -125,7 +125,7 @@ pub async fn detect(spec: &ExternalAgentSpec) -> Detection {
 
 /// A probe (version or status) runs in the temp folder, with the spec's
 /// environment but never a key.
-fn probe_plan(
+pub(crate) fn probe_plan(
     spec: &ExternalAgentSpec,
     program: PathBuf,
     args: &[String],
@@ -164,7 +164,7 @@ pub async fn connection_status(
             });
         }
     }
-    let exe = match resolve_executable(&spec.executable, path_var().as_deref()) {
+    let exe = match locate_cli(&spec.executable, path_var().as_deref(), &process_env) {
         Ok(p) => p,
         Err(ExtAgentError::CliMissing { looked_for, .. }) => {
             return Ok(ConnectionStatus::CliMissing { looked_for });
@@ -242,6 +242,8 @@ pub fn interpret_status(
             };
         }
         ExitKind::Exited(code) => *code,
+        // Only a protocol conversation ends this way; a status command has none.
+        ExitKind::TurnEnded => None,
     };
     let has = |m: &str| stdout.contains(m) || stderr.contains(m);
     if check.signed_out_marker.as_deref().is_some_and(has) {

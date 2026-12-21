@@ -4,6 +4,7 @@
  * as `api.ts`. Every text a server supplies (names of tools, descriptions,
  * hints) is untrusted and is shown as the server's claim.
  */
+import type { SignInStatus } from "./api-mcp-sign-in";
 import { call, type CompanyId, type EmployeeId, type IsoDateTime, type Uuid } from "./api";
 
 export type McpServerId = Uuid;
@@ -19,6 +20,8 @@ export interface McpServer {
   transport: { type: "stdio" | "http"; [key: string]: unknown };
   enabled: boolean;
   trust: TrustLevel;
+  /** The owner says it works on this PC only; otherwise its tools count as going online. */
+  this_pc_only: boolean;
   created_at: IsoDateTime;
   last_connected_at: IsoDateTime | null;
   last_error: string | null;
@@ -93,6 +96,9 @@ export interface McpServerView {
   registered_at_start: string[];
   restart_needed: boolean;
   permission: string;
+  /** The browser sign-in, if there is one. */
+  sign_in: SignInStatus | null;
+  can_sign_in: boolean;
 }
 
 export interface ToolSyncReport {
@@ -211,12 +217,16 @@ export type AssignScope = { kind: "global" } | { kind: "company" | "department" 
 
 export interface ExtensionGrant {
   tool: string;
-  kind: "mcp" | "skill";
+  /** `agent_apps`: the apps on this PC that work with the owner's own account. */
+  kind: "mcp" | "skill" | "agent_apps";
   label: string;
   known: boolean;
   company_allows: boolean;
   employee_has: boolean | null;
 }
+
+/** aai-extagent `PERM_EXTERNAL_AGENT`: working through an app on this PC with the owner's account. */
+export const AGENT_APPS = "external_agent.run";
 
 export const extensionsApi = {
   mcpServers: () => call<McpServerView[]>("mcp_servers"),
@@ -225,7 +235,7 @@ export const extensionsApi = {
   mcpRefreshTools: (id: McpServerId) => call<ToolSyncReport>("mcp_refresh_tools", { id }),
   mcpSetTool: (id: McpServerId, tool: string, definitionHash: string | null, enable: boolean) => call<McpTool>("mcp_set_tool", { id, tool, definitionHash, enable }),
   mcpSetToolApproval: (id: McpServerId, tool: string, required: boolean) => call<McpTool>("mcp_set_tool_approval", { id, tool, required }),
-  mcpUpdate: (id: McpServerId, trust: TrustLevel | null, enabled: boolean | null) => call<McpServerView>("mcp_update_server", { id, trust, enabled }),
+  mcpUpdate: (id: McpServerId, trust: TrustLevel | null, enabled: boolean | null, thisPcOnly: boolean | null = null) => call<McpServerView>("mcp_update_server", { id, trust, enabled, thisPcOnly }),
   mcpRemove: (id: McpServerId) => call<null>("mcp_server_remove", { id }),
   mcpApproveForEmployees: (id: McpServerId, toolListHash: string, riskOverrides: Record<string, RiskLevel>) => call<McpServerView>("mcp_approve_for_employees", { id, toolListHash, riskOverrides }),
   mcpRevokeForEmployees: (id: McpServerId) => call<McpServerView>("mcp_revoke_for_employees", { id }),

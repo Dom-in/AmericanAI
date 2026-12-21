@@ -1,412 +1,216 @@
 /**
- * First-run setup: 1 Language, 2 Connect your AI, 3 Your first company,
- * 4 Optional extras, 5 Done. Talks to the app only through `adapter`.
- *
- * Keyboard and screen readers: each step change moves focus to the step heading
- * and is announced; the language list is one Tab stop with arrow keys (roving);
- * the embedded free-key guide returns focus to its opener when closed.
+ * The guided start: connect one AI, say what you need help with, start with
+ * one employee. It can be skipped and picked up again where it was left.
+ * Without an AI the owner can still go on: the company and the employee are
+ * made, and the employee's work waits until an AI is connected. With
+ * `connectFor` only the first step is shown, to connect one for that employee.
+ * Nothing here sends a message: only the owner's click on Send calls an AI.
  */
-import { ArrowLeft, ArrowRight, Building2, Check, Cpu, ExternalLink, Gift, KeyRound, LogIn, RefreshCw } from "lucide-react";
-import { useCallback, useEffect, useId, useReducer, useRef, useState } from "react";
-import { Badge, Button, Field, Status, StatusDot, cx, type Tone } from "@/components/ui";
+import { useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui";
 import { announce } from "@/lib/announce";
-import { captureFocus, focusProgrammatically } from "@/lib/focusReturn";
-import { FreeKeyGuide } from "../free-key-guide/FreeKeyGuide";
-import { LanguageChoice } from "./LanguageChoice";
-import { EMPTY_CONNECTIONS, advanceProblem, canAdvance, connectedCount, connectedLocal, connectedSignIn, errorText, initialState as makeInitial, isOpenableUrl, pickLocale, reducer, result, stepNumber, summaryRows } from "./logic";
-import { DEFAULT_LOCALES, LOCAL_NAMES, S, SIGN_IN_VENDORS } from "./strings";
-import { STEPS, type Connections, type LocaleOption, type FirstRunAdapter, type FirstRunState, type LocalRuntime, type SignInStatus } from "./types";
+import type { Company, LocalProbe, ProviderDescriptor } from "@/lib/api";
+import type { SimpleStarted } from "@/lib/api-simple-start";
+import { focusProgrammatically } from "@/lib/focusReturn";
+import { t } from "@/lib/i18n";
+import { attach, begin, connectDemo, connectKey, connectLocal, type Outcome, type StartBackend } from "./actions";
+import { ConnectStep, useConnectPanels, type AccountSlot } from "./ConnectStep";
+import { EMPTY_PROGRESS, STEPS, clearProgress, exampleOf, findPick, loadProgress, saveProgress, type StartOption } from "./flow";
+import { GoalStep } from "./GoalStep";
+import { AttachStep, HireStep } from "./HireStep";
+import { LanguageMenu, ProblemNote } from "./parts";
+import type { Chosen, LocaleAdapter, Problem, Progress } from "./types";
 import "./first-run.css";
 
 export interface FirstRunProps {
-  adapter: FirstRunAdapter;
-  /** Rendering tests: the state to start in. */
-  initialState?: FirstRunState;
-  /** Rendering tests: connections to show before `getConnections` answers. */
-  initialConnections?: Connections;
+  backend: StartBackend;
+  locale: LocaleAdapter;
+  /** Sign-in cards for the owner's own accounts, in order. */
+  accounts?: readonly AccountSlot[];
+  models: readonly StartOption[];
+  probes: readonly LocalProbe[];
+  looking: boolean;
+  /** Companies there are already, for what "Start" changes in one of them. */
+  companies?: readonly Pick<Company, "name" | "policy">[];
+  /** They could not be loaded: tries again. */
+  onCompanies?: () => void;
+  catalog: readonly ProviderDescriptor[];
+  /** Reads the connected models and local servers again. */
+  onRefresh: () => Promise<unknown>;
+  onFreeKey: () => void;
+  onOther: () => void;
+  onStarted: (made: SimpleStarted, who: { name: string; title: string; goal: string; demo: boolean; noAi: boolean }) => void;
+  onSkip: () => void;
+  /** Connect an AI for this employee, made earlier without one, instead of the whole start. */
+  connectFor?: { employeeId: string; name: string; practice?: boolean; onConnected: (demo: boolean) => void };
+  /** Rendering tests: where to start, and a problem to show. */
+  initialProgress?: Progress;
+  initialProblem?: Problem;
 }
 
-const LOCAL_RUNTIMES: readonly LocalRuntime[] = ["ollama", "lm_studio"];
+export function FirstRun(props: FirstRunProps) {
+  const { backend, models } = props;
+  const connectFor = props.connectFor;
+  const [progress, setProgress] = useState<Progress>(() => props.initialProgress ?? (connectFor ? EMPTY_PROGRESS : loadProgress()));
+  const [busy, setBusy] = useState<string | null>(null);
+  const [problem, setProblem] = useState<Problem | null>(props.initialProblem ?? null);
+  const [keyTry, setKeyTry] = useState({ n: 0, service: "" });
+  /** What "Try again" does. */
+  const again = useRef<(() => void) | null>(null);
+  const panels = useConnectPanels();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const first = useRef(true);
 
-export function FirstRun({ adapter, initialState, initialConnections }: FirstRunProps) {
-  const locales = adapter.locales?.length ? adapter.locales : DEFAULT_LOCALES;
-  const [state, dispatch] = useReducer(reducer, initialState ?? makeInitial(pickLocale(locales, adapter.currentLocale)));
-  const [conn, setConn] = useState<Connections>(initialConnections ?? EMPTY_CONNECTIONS);
-  const [checking, setChecking] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const headingRef = useRef<HTMLHeadingElement>(null);
-  const firstRender = useRef(true);
-  const id = useId();
-  const n = stepNumber(state.step);
-  const stepText = S.stepOf(n, STEPS.length, S.stepLabel[state.step]);
+  const update = (patch: Partial<Progress>) =>
+    setProgress((p) => {
+      const next = { ...p, ...patch };
+      // Connecting for an employee is a single step, not the start to pick up again.
+      if (!connectFor) saveProgress(next);
+      return next;
+    });
 
-  // Focus the heading and announce on every step change (not on first mount).
+  // A chosen AI that has gone away leaves only the first step to do, unless the owner goes on without one.
+  const model = findPick(models, progress.pick);
+  const step = connectFor ? (model ? "attach" : "connect") : progress.step === "hire" && !model && !progress.later ? "connect" : progress.step;
+  const n = step === "attach" ? 1 : STEPS.indexOf(step) + 1;
+
   useEffect(() => {
-    if (firstRender.current) {
-      firstRender.current = false;
+    if (first.current) {
+      first.current = false;
       return;
     }
-    setError(null);
-    if (headingRef.current) focusProgrammatically(headingRef.current);
-    announce(stepText);
-  }, [state.step]);
+    setProblem(null);
+    if (!connectFor) announce(t("firstRun.stepOf", { n, total: STEPS.length }));
+    // A step with a text box focuses that itself.
+    if (step !== "goal" && heading.current) focusProgrammatically(heading.current);
+  }, [step, n, connectFor]);
 
-  const refresh = useCallback(async () => {
-    setChecking(true);
-    try {
-      const c = await adapter.getConnections();
-      setConn(c);
-      setError(null);
-      announce(S.connectedCount(connectedCount(c)));
-    } catch (e) {
-      setError(S.connectFailed(errorText(e)));
-    } finally {
-      setChecking(false);
-    }
-  }, [adapter]);
+  const run = async <T,>(id: string, work: () => Promise<Outcome<T>>, done: (value: T) => void) => {
+    setBusy(id);
+    setProblem(null);
+    again.current = () => void run(id, work, done);
+    const r = await work();
+    setBusy(null);
+    if (r.ok) done(r.value);
+    else setProblem(r.problem);
+  };
+  const connected = (pick: Chosen) => void props.onRefresh().then(() => update({ pick, later: false, step: progress.goal.trim() ? "hire" : "goal" }));
 
-  useEffect(() => {
-    if (state.step === "connect") void refresh();
-  }, [state.step, refresh]);
-
-  /** Runs an adapter call, shows its error, and returns whether it succeeded. */
-  const run = async (fn: () => unknown, fail: (msg: string) => string): Promise<boolean> => {
-    setBusy(true);
-    setError(null);
-    try {
-      await fn();
-      return true;
-    } catch (e) {
-      setError(fail(errorText(e)));
-      return false;
-    } finally {
-      setBusy(false);
+  const fix = (what: Problem["fix"]) => {
+    setProblem(null);
+    if (what === "retry") again.current?.();
+    else if (what === "look_again") void props.onRefresh();
+    else if (what === "other_key") {
+      panels.setKeyOpen(true);
+      setKeyTry((k) => ({ ...k, n: k.n + 1 }));
+    } else {
+      panels.setMoreOpen(true);
+      update({ step: "connect" });
     }
   };
 
-  const open = (url: string) => {
-    if (isOpenableUrl(url)) void run(() => adapter.openExternal(url), (m) => m);
-  };
+  const suggested = { name: t("firstRun.hire.suggestedName"), title: t(`firstRun.role.${exampleOf(progress.goal, (e) => t(`firstRun.example.${e}`))}`), company: t("firstRun.hire.suggestedCompany") };
+  const name = progress.name ?? suggested.name;
+  const title = progress.title ?? suggested.title;
+  const company = progress.company ?? suggested.company;
 
-  const next = async () => {
-    if (state.step === "extras" && !(await run(() => adapter.saveExtras(state.extras), S.extrasFailed))) return;
-    dispatch({ type: "next" });
-  };
-
-  const problem = advanceProblem(state, conn);
-  const problemId = `${id}-problem`;
+  const start = (m: StartOption | null) =>
+    void run(
+      "start",
+      () => begin(backend, { company_id: null, company_name: company.trim(), employee_name: name.trim(), employee_title: title.trim(), goal: progress.goal.trim(), ai: m ? m.ai : { kind: "later" } }, m?.asks_plan ? m.account_id : null),
+      (made) => {
+        clearProgress();
+        props.onStarted(made, { name: name.trim(), title: title.trim(), goal: progress.goal.trim(), demo: m?.cost === "test_only", noAi: !m });
+      },
+    );
+  const give = (m: StartOption, to: NonNullable<FirstRunProps["connectFor"]>) =>
+    void run(
+      "attach",
+      () => attach(backend, to.employeeId, m.ai, m.asks_plan ? m.account_id : null),
+      () => to.onConnected(m.cost === "test_only"),
+    );
+  const headline = connectFor ? t(`firstRun.attach.${step === "attach" ? "ready" : "title"}`, { name: connectFor.name }) : t(`firstRun.${step}.title`);
+  const lead = connectFor ? t("firstRun.attach.lead", { name: connectFor.name }) : t(`firstRun.${step}.lead`);
 
   return (
-    <section className="fr" aria-labelledby={`${id}-heading`}>
-      <header className="fr-head">
-        <p className="fr-kicker">{S.title}</p>
-        <h2 className="fr-title" id={`${id}-heading`} ref={headingRef}>
-          {S.stepLabel[state.step]}
-        </h2>
-        <p className="fr-count">{S.stepOf(n, STEPS.length, S.stepLabel[state.step])}</p>
-        <ol className="fr-progress" aria-hidden>
-          {STEPS.map((s, i) => (
-            <li key={s} className={cx("fr-progress-item", i < n - 1 && "is-done", i === n - 1 && "is-current")} />
-          ))}
-        </ol>
-      </header>
-
-      <div className="fr-body">
-        {state.step === "language" && (
-          <LanguageStep
-            locales={locales}
-            value={state.locale}
-            busy={busy}
-            onChange={async (code) => {
-              const previous = state.locale;
-              dispatch({ type: "locale", code });
-              // Keep the old choice selected when the language could not be switched.
-              if (!(await run(() => adapter.onLocale(code), S.languageFailed))) dispatch({ type: "locale", code: previous });
-            }}
-          />
-        )}
-        {state.step === "connect" && (
-          <ConnectStep adapter={adapter} conn={conn} checking={checking} busy={busy} skipAi={state.skipAi} onSkipAi={(value) => dispatch({ type: "skipAi", value })} onRefresh={refresh} onOpen={open} run={run} />
-        )}
-        {state.step === "company" && (
-          <div className="fr-stack">
-            <p className="fr-intro">{S.companyIntro}</p>
-            <div className="fr-actions-row">
-              <Button
-                variant={state.company === "wizard" ? "primary" : "secondary"}
-                icon={Building2}
-                busy={busy}
-                aria-pressed={state.company === "wizard"}
-                onClick={async () => {
-                  if (await run(() => adapter.startCompanyWizard(), S.companyFailed)) {
-                    dispatch({ type: "company", value: "wizard" });
-                    announce(S.companyStarted);
-                  }
-                }}
-              >
-                {S.companyWizard}
-              </Button>
-              <Button variant="ghost" aria-pressed={state.company === "skipped"} onClick={() => dispatch({ type: "company", value: "skipped" })}>
-                {S.companySkip}
-              </Button>
-            </div>
-            {state.company === "wizard" && <Status tone="ok">{S.companyStarted}</Status>}
-            {state.company === "skipped" && <p className="fr-note">{S.companySkipNote}</p>}
-          </div>
-        )}
-        {state.step === "extras" && (
-          <div className="fr-stack">
-            <p className="fr-intro">{S.extrasIntro}</p>
-            <div className="fr-extra">
-              <h3 className="fr-card-title">{S.discordTitle}</h3>
-              <SwitchField label={S.discordSwitch} hint={S.discordHint} checked={state.extras.discordPresence} onChange={(v) => dispatch({ type: "extras", patch: { discordPresence: v } })} />
-            </div>
-            <div className="fr-extra">
-              <h3 className="fr-card-title">{S.telegramTitle}</h3>
-              <p className="fr-note">{S.telegramBody}</p>
-            </div>
-            <div className="fr-extra">
-              <h3 className="fr-card-title">{S.updatesTitle}</h3>
-              <SwitchField label={S.updatesSwitch} hint={S.updatesHint} checked={state.extras.autoCheckUpdates} onChange={(v) => dispatch({ type: "extras", patch: { autoCheckUpdates: v } })} />
-            </div>
-          </div>
-        )}
-        {state.step === "done" && (
-          <div className="fr-stack">
-            <p className="fr-intro">{S.doneIntro}</p>
-            <dl className="fr-summary">
-              {summaryRows(result(state, conn), locales).map(([k, v]) => (
-                <div key={k} className="fr-summary-row">
-                  <dt>{k}</dt>
-                  <dd>{v}</dd>
-                </div>
+    <section className="start" aria-labelledby="start-heading">
+      <header className="start-top">
+        {connectFor ? (
+          <span />
+        ) : (
+          <p className="start-count">
+            {t("firstRun.stepOf", { n, total: STEPS.length })}
+            <span className="start-dots" aria-hidden>
+              {STEPS.map((s, i) => (
+                <span key={s} data-on={i < n || undefined} />
               ))}
-            </dl>
-          </div>
-        )}
-      </div>
-
-      <p className="fr-error" role="alert">
-        {error ?? ""}
-      </p>
-
-      <footer className="fr-foot">
-        {problem && (
-          <p className="fr-problem" id={problemId}>
-            {problem}
+            </span>
           </p>
         )}
-        <div className="fr-foot-buttons">
-          {n > 1 && state.step !== "done" && (
-            <Button variant="ghost" icon={ArrowLeft} onClick={() => dispatch({ type: "back" })} disabled={busy}>
-              {S.back}
-            </Button>
-          )}
-          {state.step === "done" ? (
-            <Button variant="primary" icon={Check} onClick={() => adapter.finish(result(state, conn))}>
-              {S.finish}
-            </Button>
-          ) : (
-            <Button variant="primary" icon={ArrowRight} onClick={next} disabled={!canAdvance(state, conn) || busy} aria-describedby={problem ? problemId : undefined}>
-              {S.next}
-            </Button>
-          )}
-        </div>
+        <LanguageMenu adapter={props.locale} />
+      </header>
+
+      <h1 id="start-heading" ref={heading} className="start-title">
+        {headline}
+      </h1>
+      <p className="start-lead">{lead}</p>
+
+      {problem && <ProblemNote problem={problem} onFix={fix} />}
+
+      {step === "connect" && (
+        <ConnectStep
+          key={keyTry.n}
+          accounts={props.accounts ?? []}
+          models={models}
+          probes={props.probes}
+          looking={props.looking}
+          catalog={props.catalog}
+          busy={busy}
+          keyOpen={panels.keyOpen}
+          moreOpen={panels.moreOpen}
+          keyService={keyTry.service}
+          onReady={(m) => connected({ accountId: m.account_id, modelId: m.model_id })}
+          onLocal={(p) => void run(p.provider, () => connectLocal(backend, p), connected)}
+          onKey={(service, key) => {
+            setKeyTry((k) => ({ ...k, service: service.kind }));
+            void run("key", () => connectKey(backend, service, key), connected);
+            // The key is not kept for another try: it is asked for again.
+            again.current = () => fix("other_key");
+          }}
+          onDemo={connectFor?.practice ? undefined : () => void run("demo", () => connectDemo(backend, models, t("firstRun.connect.demoAccount")), connected)}
+          onLater={connectFor ? undefined : () => update({ pick: null, later: true, step: progress.goal.trim() ? "hire" : "goal" })}
+          onKeyOpen={panels.setKeyOpen}
+          onMore={() => panels.setMoreOpen(true)}
+          onLookAgain={() => void props.onRefresh()}
+          onFreeKey={props.onFreeKey}
+          onOther={props.onOther}
+        />
+      )}
+      {step === "goal" && <GoalStep goal={progress.goal} onGoal={(goal) => update({ goal })} onNext={() => update({ step: "hire" })} onBack={() => update({ step: "connect" })} />}
+      {step === "attach" && model && connectFor && <AttachStep name={connectFor.name} model={model} busy={busy === "attach"} onUse={() => give(model, connectFor)} onBack={() => update({ pick: null })} />}
+      {step === "hire" && (model || progress.later) && (
+        <HireStep
+          name={name}
+          title={title}
+          company={company}
+          model={model}
+          models={models}
+          busy={busy === "start"}
+          companies={props.companies}
+          onCompanies={props.onCompanies}
+          onChange={update}
+          onModel={(m) => update(m ? { pick: { accountId: m.account_id, modelId: m.model_id }, later: false } : { pick: null, later: true })}
+          onStart={() => start(model)}
+          onBack={() => update({ step: "goal" })}
+        />
+      )}
+
+      <footer className="start-foot">
+        <Button variant="ghost" size="sm" onClick={props.onSkip}>
+          {t(connectFor ? "firstRun.attach.notNow" : "firstRun.skip")}
+        </Button>
+        <span className="start-note">{t(connectFor ? "firstRun.attach.notNowNote" : "firstRun.skipNote", { name: connectFor?.name ?? "" })}</span>
       </footer>
     </section>
   );
 }
-
-function LanguageStep({ locales, value, busy, onChange }: { locales: readonly LocaleOption[]; value: string; busy: boolean; onChange: (code: string) => void }) {
-  return (
-    <div className="fr-stack">
-      <p className="fr-intro">{S.languageIntro}</p>
-      <LanguageChoice locales={locales} value={value} busy={busy} label={S.languageGroup} onChange={onChange} />
-    </div>
-  );
-}
-
-interface ConnectProps {
-  adapter: FirstRunAdapter;
-  conn: Connections;
-  checking: boolean;
-  busy: boolean;
-  skipAi: boolean;
-  onSkipAi: (v: boolean) => void;
-  onRefresh: () => Promise<void>;
-  onOpen: (url: string) => void;
-  run: (fn: () => unknown, fail: (msg: string) => string) => Promise<boolean>;
-}
-
-const installTone: Record<SignInStatus["install"], Tone> = { installed: "ok", missing: "warn", unknown: "neutral" };
-
-function ConnectStep({ adapter, conn, checking, busy, skipAi, onSkipAi, onRefresh, onOpen, run }: ConnectProps) {
-  const [guideOpen, setGuideOpen] = useState(false);
-  const restoreFocus = useRef<(() => void) | null>(null);
-  const skipId = useId();
-  const total = connectedCount(conn);
-  const signedIn = connectedSignIn(conn);
-  const local = connectedLocal(conn);
-
-  const openGuide = () => {
-    restoreFocus.current = captureFocus();
-    setGuideOpen(true);
-  };
-  const closeGuide = () => {
-    setGuideOpen(false);
-    void onRefresh();
-    // After React removes the guide, so focus lands on the still-present link.
-    queueMicrotask(() => restoreFocus.current?.());
-  };
-
-  return (
-    <div className="fr-stack">
-      <p className="fr-intro">{S.connectIntro}</p>
-      <div className="fr-status-line">
-        <Status tone={total > 0 ? "ok" : "neutral"}>{S.connectedCount(total)}</Status>
-        <Button variant="ghost" size="sm" icon={RefreshCw} busy={checking} onClick={() => void onRefresh()}>
-          {checking ? S.checking : S.checkAgain}
-        </Button>
-      </div>
-
-      <div className="fr-cards">
-        <section className="fr-card" aria-labelledby={`${skipId}-key`}>
-          <h3 className="fr-card-title" id={`${skipId}-key`}>
-            <KeyRound size={16} aria-hidden />
-            {S.apiKeyTitle}
-            <StatusDot tone={conn.apiKeys > 0 ? "ok" : "neutral"} label={S.apiKeyCount(conn.apiKeys)} />
-          </h3>
-          <p className="fr-card-body">{S.apiKeyBody}</p>
-          <p className="fr-card-state">{S.apiKeyCount(conn.apiKeys)}</p>
-          <div className="fr-card-actions">
-            <Button
-              size="sm"
-              disabled={busy}
-              onClick={async () => {
-                if (await run(() => adapter.addApiKey(), (m) => m)) void onRefresh();
-              }}
-            >
-              {S.apiKeyAdd}
-            </Button>
-            <Button size="sm" variant="ghost" icon={Gift} aria-expanded={guideOpen} onClick={guideOpen ? closeGuide : openGuide}>
-              {S.freeKeyLink}
-            </Button>
-          </div>
-          <p className="fr-note">{S.freeKeyHint}</p>
-        </section>
-
-        <section className="fr-card" aria-labelledby={`${skipId}-signin`}>
-          <h3 className="fr-card-title" id={`${skipId}-signin`}>
-            <LogIn size={16} aria-hidden />
-            {S.signInTitle}
-            <StatusDot tone={signedIn.length ? "ok" : "neutral"} label={signedIn.length ? S.signedIn : S.notSignedIn} />
-          </h3>
-          <p className="fr-card-body">{S.signInBody}</p>
-          <ul className="fr-vendors">
-            {SIGN_IN_VENDORS.map((v) => {
-              const s = conn.signIn.find((x) => x.vendor === v.vendor) ?? { vendor: v.vendor, install: "unknown" as const, signedIn: null };
-              return (
-                <li key={v.vendor} className="fr-vendor">
-                  <div className="fr-vendor-head">
-                    <span className="fr-vendor-name">{v.name}</span>
-                    <Badge tone="neutral">{S.needsApp}</Badge>
-                  </div>
-                  <p className="fr-note">{v.plan}</p>
-                  <div className="fr-vendor-state">
-                    <Status tone={installTone[s.install]}>{S.installState[s.install]}</Status>
-                    {s.install === "installed" && <Status tone={s.signedIn ? "ok" : "neutral"}>{s.signedIn === true ? S.signedIn : s.signedIn === false ? S.notSignedIn : S.signInUnknown}</Status>}
-                  </div>
-                  <div className="fr-card-actions">
-                    {s.install !== "installed" && (
-                      <Button size="sm" variant="ghost" icon={ExternalLink} onClick={() => onOpen(v.installUrl)}>
-                        {S.getApp(v.name)}
-                      </Button>
-                    )}
-                    {s.install === "installed" && s.signedIn !== true && adapter.openVendorSignIn && (
-                      <Button
-                        size="sm"
-                        disabled={busy}
-                        onClick={async () => {
-                          if (await run(() => adapter.openVendorSignIn!(v.vendor), (m) => m)) void onRefresh();
-                        }}
-                      >
-                        {S.openSignIn(v.name)}
-                      </Button>
-                    )}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-
-        <section className="fr-card" aria-labelledby={`${skipId}-local`}>
-          <h3 className="fr-card-title" id={`${skipId}-local`}>
-            <Cpu size={16} aria-hidden />
-            {S.localTitle}
-            <StatusDot tone={local.length ? "ok" : "neutral"} label={local.length ? local.map((l) => LOCAL_NAMES[l]).join(", ") : S.localMissing} />
-          </h3>
-          <p className="fr-card-body">{S.localBody}</p>
-          <ul className="fr-vendors">
-            {LOCAL_RUNTIMES.map((rt) => {
-              const l = conn.local.find((x) => x.runtime === rt);
-              const tone: Tone = !l?.running ? "neutral" : l.models > 0 ? "ok" : "warn";
-              const text = !l?.running ? S.localMissing : l.models > 0 ? S.localRunning(l.models) : S.localRunningNoModels;
-              return (
-                <li key={rt} className="fr-vendor fr-vendor-inline">
-                  <span className="fr-vendor-name">{LOCAL_NAMES[rt]}</span>
-                  <Status tone={tone}>{text}</Status>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      </div>
-
-      {guideOpen && (
-        <div className="fr-guide">
-          <FreeKeyGuide
-            onClose={closeGuide}
-            adapter={{
-              openExternal: (url) => adapter.openExternal(url),
-              onKeyReady: async (kind, key) => {
-                await adapter.saveApiKey(kind, key);
-                void onRefresh();
-              },
-            }}
-          />
-        </div>
-      )}
-
-      {total === 0 && (
-        <div className="fr-skip">
-          <label className="fr-check" htmlFor={skipId}>
-            <input id={skipId} type="checkbox" checked={skipAi} onChange={(e) => onSkipAi(e.target.checked)} aria-describedby={`${skipId}-note`} />
-            {S.skipAi}
-          </label>
-          <p className="fr-note" id={`${skipId}-note`}>
-            {S.skipAiNote}
-          </p>
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** A switch with a visible label and hint, wired through the shared Field. */
-function SwitchField({ label, hint, checked, onChange }: { label: string; hint: string; checked: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <Field label={label} hint={hint}>
-      {({ id, "aria-describedby": describedBy }) => (
-        <button id={id} type="button" role="switch" aria-checked={checked} aria-describedby={describedBy} className="switch fr-switch" onClick={() => onChange(!checked)}>
-          <span className="switch-track" aria-hidden>
-            <span className="switch-thumb" />
-          </span>
-          <span>{checked ? S.on : S.off}</span>
-        </button>
-      )}
-    </Field>
-  );
-}
-

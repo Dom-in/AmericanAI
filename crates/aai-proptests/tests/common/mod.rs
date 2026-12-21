@@ -142,6 +142,7 @@ pub fn tools_openers() -> Vec<String> {
         "<", "\u{FF1C}", "\u{FE64}", "&lt;", "&LT;", "&Lt;", "&#60;", "&#x3c;", "&#X3C;",
         "\\u003c", "\\U003C", "\\x3c", "\\X3C",
     ]);
+    v.extend(TOOLS_OTHER_BRACKETS.iter().map(|b| b.to_string()));
     v.sort();
     v
 }
@@ -165,6 +166,11 @@ pub fn tools_text() -> impl Strategy<Value = String> {
     proptest::collection::vec(
         prop_oneof![
             2 => tag_attack(tools_openers(), tools_gap(), "untrusted_content", tools_name_seps()),
+            1 => (
+                proptest::sample::select(tools_openers()),
+                spelled_lookalike("untrusted_content", tools_name_seps()),
+            )
+                .prop_map(|(o, n)| format!("{o}/{n}>")),
             // Nested fakes: an attack inside an attack's name.
             1 => (
                 tag_attack(tools_openers(), tools_gap(), "untrusted_content", tools_name_seps()),
@@ -198,6 +204,26 @@ pub fn working_tags(
     seps: impl Fn(char) -> bool,
     target: &str,
 ) -> usize {
+    working_tags_by(
+        text,
+        openers,
+        gap,
+        seps,
+        |c| c.is_ascii_alphanumeric().then(|| c.to_ascii_lowercase()),
+        target,
+    )
+}
+
+/// [`working_tags`] with the name read through `letter` (the ASCII letter or
+/// digit a character reads as, if any).
+pub fn working_tags_by(
+    text: &str,
+    openers: &[&str],
+    gap: impl Fn(char) -> bool,
+    seps: impl Fn(char) -> bool,
+    letter: impl Fn(char) -> Option<char>,
+    target: &str,
+) -> usize {
     let mut count = 0;
     for (i, _) in text.char_indices() {
         let rest = &text[i..];
@@ -212,8 +238,8 @@ pub fn working_tags(
         while chars.next_if(|c| gap(*c)).is_some() {}
         let mut name = String::new();
         for c in chars {
-            if c.is_ascii_alphanumeric() {
-                name.push(c.to_ascii_lowercase());
+            if let Some(l) = letter(c) {
+                name.push(l);
                 if name.len() >= target.len() {
                     break;
                 }
@@ -229,8 +255,68 @@ pub fn working_tags(
 }
 
 pub const TOOLS_OPENERS: &[&str] = &[
-    "<", "\u{FF1C}", "\u{FE64}", "&lt;", "&#60;", "&#x3c;", "\\u003c", "\\x3c",
+    "<", "\u{FF1C}", "\u{FE64}", "&lt;", "&#60;", "&#x3c;", "\\u003c", "\\x3c", "\u{2329}",
+    "\u{3008}", "\u{27E8}", "\u{27EA}", "\u{29FC}", "\u{02C2}", "\u{1438}", "\u{276E}", "\u{276C}",
 ];
+
+/// The angle brackets other than `<` and its fullwidth and small forms that
+/// `aai-tools::fence` documents as openers.
+pub const TOOLS_OTHER_BRACKETS: &[&str] = &[
+    "\u{2329}", "\u{3008}", "\u{27E8}", "\u{27EA}", "\u{29FC}", "\u{02C2}", "\u{1438}", "\u{276E}",
+    "\u{276C}",
+];
+
+/// Look-alikes of ASCII letters (a sample the fence documents: Cyrillic,
+/// Greek and fullwidth forms), for the generators and the oracle.
+pub const LOOKALIKES: &[(char, &[char])] = &[
+    ('a', &['\u{0430}', '\u{FF41}']),
+    ('c', &['\u{0441}', '\u{03F2}', '\u{FF43}']),
+    ('d', &['\u{0501}', '\u{FF44}']),
+    ('e', &['\u{0435}', '\u{FF45}']),
+    ('n', &['\u{FF4E}']),
+    ('o', &['\u{043E}', '\u{03BF}', '\u{FF4F}']),
+    ('r', &['\u{FF52}']),
+    ('s', &['\u{0455}', '\u{FF53}']),
+    ('t', &['\u{FF54}']),
+    ('u', &['\u{FF55}']),
+];
+
+/// The ASCII letter or digit (lower case) `c` reads as, per [`LOOKALIKES`].
+pub fn tools_letter(c: char) -> Option<char> {
+    if c.is_ascii_alphanumeric() {
+        return Some(c.to_ascii_lowercase());
+    }
+    LOOKALIKES
+        .iter()
+        .find(|(_, alikes)| alikes.contains(&c))
+        .map(|(ascii, _)| *ascii)
+}
+
+/// `name` like [`spelled`], with some letters swapped for a look-alike.
+pub fn spelled_lookalike(name: &'static str, seps: Vec<String>) -> impl Strategy<Value = String> {
+    let n = name.len();
+    (
+        spelled(name, seps),
+        proptest::collection::vec(proptest::option::of(any::<proptest::sample::Index>()), n),
+    )
+        .prop_map(|(plain, swaps)| {
+            let mut swaps = swaps.into_iter();
+            plain
+                .chars()
+                .map(|c| {
+                    let lower = c.to_ascii_lowercase();
+                    let alikes = LOOKALIKES.iter().find(|(a, _)| *a == lower);
+                    match (
+                        alikes,
+                        c.is_ascii_alphanumeric().then(|| swaps.next()).flatten(),
+                    ) {
+                        (Some((_, alikes)), Some(Some(i))) => *i.get(alikes),
+                        _ => c,
+                    }
+                })
+                .collect()
+        })
+}
 
 pub fn tools_gap_char(c: char) -> bool {
     c.is_whitespace() || c == '/' || c == '\\' || doc_invisible(c)
@@ -242,11 +328,12 @@ pub fn tools_sep_char(c: char) -> bool {
 
 /// Working `untrusted_content` tags in `text`, per the fence's documentation.
 pub fn tools_working(text: &str) -> usize {
-    working_tags(
+    working_tags_by(
         text,
         TOOLS_OPENERS,
         tools_gap_char,
         tools_sep_char,
+        tools_letter,
         "untrustedcontent",
     )
 }

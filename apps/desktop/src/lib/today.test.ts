@@ -7,6 +7,14 @@ const run = (id: string, status: string) => ({ id, employee_id: "e", employee_na
 const empty: Briefing = { companies: [], pending_approvals: [], reviewing_tasks: [], blocked_tasks: [], failed_tasks: [], waiting_runs: [], working: [], work_errors: [], recovery: null };
 
 describe("today panel", () => {
+  it("says plainly that work waits for an AI, never the app's technical reason", () => {
+    const stuck = { ...run("w", "waiting_for_resources"), status_reason: "all options exhausted: mock-fast on \"Trial\": account disabled" };
+    const [item] = needsYou({ ...empty, waiting_runs: [stuck] } as unknown as Briefing);
+    expect(item!.detail).toBe("Waits until an AI can take this work. Connect one, or check your AI accounts.");
+    const paused = { ...run("p", "paused"), status_reason: "paused by the owner" };
+    expect(needsYou({ ...empty, waiting_runs: [paused] } as unknown as Briefing)[0]!.detail, "other reasons stay").toBe("paused by the owner");
+  });
+
   it("is empty when nothing waits", () => {
     expect(needsYou(empty)).toEqual([]);
   });
@@ -26,6 +34,17 @@ describe("today panel", () => {
     expect(items.map((i) => i.kind)).toEqual(["approval", "review", "error", "blocked", "failed", "waiting", "interrupted"]);
     expect(items.map((i) => i.to)).toEqual(["/reviews", "/reviews", "/tasks/t1", "/tasks/b", "/tasks/f", "/agents/w2", "/agents/i"]);
     expect(items[2]!.dismissTask).toBe("t1");
+    expect(items[0]!.title).toBe("Bo wants to change files");
+  });
+
+  it("lists an employee's question with the decisions, linked to where it is answered", () => {
+    const asked = { ...run("w1", "waiting_for_approval"), question_id: "q1" };
+    const items = needsYou({ ...empty, waiting_runs: [asked], reviewing_tasks: [task("r", "reviewing")] } as unknown as Briefing);
+    expect(items.map((i) => [i.key, i.to])).toEqual([
+      ["q-q1", "/questions"],
+      ["r-r", "/reviews"],
+    ]);
+    expect(items[0]).toMatchObject({ title: "Bo has a question for you", detail: "x" });
   });
 
   it("starts today at local midnight", () => {

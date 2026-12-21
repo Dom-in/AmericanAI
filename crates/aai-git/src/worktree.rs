@@ -13,7 +13,7 @@
 
 use crate::error::{GitError, GitResult};
 use crate::ids::{RepositoryId, WorktreeId, enum_parse, enum_str, parse_id, parse_opt_id};
-use crate::local::{DiffTarget, GitCli, Repo, WorktreeInfo};
+use crate::local::{DiffTarget, GitAuth, GitCli, Repo, WorktreeInfo};
 use crate::pr::{TemplateVars, Templates, sanitize_branch, slugify};
 use aai_core::id::{EmployeeId, TaskId};
 use aai_storage::{StorageError, parse_ts, ts};
@@ -30,6 +30,36 @@ pub enum WorktreeStatus {
     /// Registered, but the directory or git's record of it is gone.
     Stale,
     Removed,
+}
+
+/// Where new work folders of a repository start for one branch: the commit
+/// the app itself last read, kept outside git so no work folder can move it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StartPoint {
+    pub branch: String,
+    pub commit: String,
+    /// Fetched by the app from the remote (used as it is), not read from
+    /// the local branch (which must still match it).
+    pub fetched: bool,
+    pub recorded_at: DateTime<Utc>,
+}
+
+/// A full commit id (SHA-1 or SHA-256), which names one commit for good.
+fn is_object_id(s: &str) -> bool {
+    (s.len() == 40 || s.len() == 64) && s.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+/// `refs/heads/<branch>` unless `branch` is already a full ref.
+fn full_ref(branch: &str) -> String {
+    if branch.starts_with("refs/") {
+        branch.to_string()
+    } else {
+        format!("refs/heads/{branch}")
+    }
+}
+
+fn short(commit: &str) -> &str {
+    commit.get(..10).unwrap_or(commit)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -99,7 +129,7 @@ pub struct PathOverlap {
 /// existing ancestor (so a deleted directory under a short 8.3 name such as
 /// `RUNNER~1` still matches git's long form), forward slashes, no verbatim
 /// prefix, case-folded on Windows.
-fn path_key(p: &Path) -> String {
+pub(crate) fn path_key(p: &Path) -> String {
     let resolved = resolve_existing_prefix(p);
     let mut s = resolved.to_string_lossy().replace('\\', "/");
     if let Some(rest) = s.strip_prefix("//?/") {
@@ -128,12 +158,22 @@ fn resolve_existing_prefix(p: &Path) -> PathBuf {
     }
 }
 
+/// Where a repository lives on its host, from the app's own record of it
+/// (its provider account), never from a clone's git settings.
+#[async_trait::async_trait]
+pub trait HostAddress: Send + Sync {
+    /// The URL to fetch repository `id` from, and the credential for it;
+    /// `None` when the repository has no host account in the app.
+    async fn host_address(&self, id: RepositoryId) -> GitResult<Option<(String, Option<GitAuth>)>>;
+}
+
 #[derive(Clone)]
 pub struct WorktreeManager {
     pool: SqlitePool,
     cli: GitCli,
     root: PathBuf,
     templates: Templates,
+    hosts: Option<std::sync::Arc<dyn HostAddress>>,
 }
 
 const COLS: &str = "id, repository_id, repo_root, path, branch, base_ref, base_commit, employee_id, task_id, status, created_at, updated_at";
@@ -147,7 +187,16 @@ impl WorktreeManager {
             cli,
             root: managed_root.into(),
             templates: Templates::default(),
+            hosts: None,
         }
+    }
+
+    /// How to reach a repository's host, for the first start point of a
+    /// repository with a host account. Without it, such a repository gets
+    /// no new work folder until its start point was read.
+    pub fn with_hosts(mut self, hosts: std::sync::Arc<dyn HostAddress>) -> Self {
+        self.hosts = Some(hosts);
+        self
     }
 
     /// Use these templates (only `branch` matters here) for naming.
@@ -172,7 +221,13 @@ impl WorktreeManager {
                 "branch '{branch}' already exists; another worktree or task owns it"
             )));
         }
-        let base_commit = repo.rev_parse(&new.base_ref).await?;
+        let base_commit = match new.repository_id {
+            Some(id) if !is_object_id(&new.base_ref) => {
+                self.start_from(&repo, &new.repo_root, id, &new.base_ref)
+                    .await?
+            }
+            _ => repo.rev_parse(&new.base_ref).await?,
+        };
         let repo_dir = new
             .repo_root
             .file_name()
@@ -220,6 +275,264 @@ impl WorktreeManager {
             });
         }
         Ok(record)
+    }
+
+    /// Where a new work folder of repository `id` starts when asked for
+    /// `branch`. Every work folder shares the clone's branches and can move
+    /// them (`git update-ref`), so the branch itself is not trusted: the
+    /// commit comes from the app's own record ([`StartPoint`]). A record the
+    /// app fetched from the remote is used as it is; one taken from the local
+    /// branch must still match it, or nothing starts until the owner fetches
+    /// again. Without a record, the branch as it is now becomes the record.
+    async fn start_from(
+        &self,
+        repo: &Repo,
+        repo_root: &Path,
+        id: RepositoryId,
+        branch: &str,
+    ) -> GitResult<String> {
+        // Only a local branch has a recorded start point. Any other ref
+        // (`origin/main`, `refs/remotes/...`, a tag) can be moved from a work
+        // folder too and would have no record to check it against.
+        let plain = branch.strip_prefix("refs/heads/").unwrap_or(branch);
+        if plain.starts_with("refs/") || plain.contains("..") {
+            return Err(GitError::invalid(format!(
+                "new work folders start from a branch name or a full commit id, not \"{branch}\""
+            )));
+        }
+        let local = repo
+            .rev_parse(&full_ref(branch))
+            .await
+            .map_err(|e| match e {
+                GitError::Command { .. } => GitError::invalid(format!(
+                    "there is no branch \"{branch}\" here to start new work from"
+                )),
+                other => other,
+            });
+        match self.start_point(id, branch).await? {
+            Some(p) if p.fetched => Ok(p.commit),
+            Some(p) => {
+                let local = local?;
+                if local == p.commit {
+                    return Ok(local);
+                }
+                Err(GitError::Conflict(format!(
+                    "The branch \"{branch}\" was moved since the app last read it: it was at {}, \
+                     now it is at {}. New work could start from changes nobody checked, so no new \
+                     work folder is made from it. The owner or an admin can press \"Read again\" \
+                     under \"Where new work starts\" on the repository's Actions tab.",
+                    short(&p.commit),
+                    short(&local)
+                )))
+            }
+            None => self.first_start_point(repo_root, id, branch, local).await,
+        }
+    }
+
+    /// The first start point of a repository. With a host account it is read
+    /// from the host, as "Read again" does: the local branch may already have
+    /// been moved by a work folder of an earlier version, so it is never used,
+    /// and nothing starts while the host cannot be reached. Without one, the
+    /// local branch as it is now (trust on first use; the screen says so).
+    async fn first_start_point(
+        &self,
+        repo_root: &Path,
+        id: RepositoryId,
+        branch: &str,
+        local: GitResult<String>,
+    ) -> GitResult<String> {
+        let unreachable = |why: String| {
+            GitError::Conflict(format!(
+                "No new work folder was made: where new work starts has not been read from the \
+                 repository's host yet, and the host could not be reached ({why}). The local \
+                 branch is not used instead, because a work folder could have moved it. Try \
+                 again when the host can be reached, or press \"Read again\" under \"Where new \
+                 work starts\" on the repository's Actions tab."
+            ))
+        };
+        let address = match &self.hosts {
+            Some(hosts) => hosts
+                .host_address(id)
+                .await
+                .map_err(|e| unreachable(e.to_string()))?,
+            None if self.has_host_account(id).await? => {
+                return Err(unreachable(
+                    "this part of the app does not reach hosts".into(),
+                ));
+            }
+            None => None,
+        };
+        match address {
+            Some((url, auth)) => Ok(self
+                .refresh_start_point(repo_root, id, branch, Some((&url, auth.as_ref())))
+                .await
+                .map_err(|e| unreachable(e.to_string()))?
+                .commit),
+            None => {
+                // A start point the app once read from the host for this same
+                // clone is kept even when that repository's record was removed
+                // (its account deleted, say): reconnecting the clone without an
+                // account does not turn a moved branch into the start.
+                if let Some(kept) = self.kept_start_point(repo_root, branch).await? {
+                    self.record_start_point(repo_root, id, branch, &kept, true)
+                        .await?;
+                    return Ok(kept);
+                }
+                let local = local?;
+                self.record_start_point(repo_root, id, branch, &local, false)
+                    .await?;
+                Ok(local)
+            }
+        }
+    }
+
+    /// The newest start point read from a host for the clone at
+    /// `repo_root`, under any repository record, past or present.
+    async fn kept_start_point(&self, repo_root: &Path, branch: &str) -> GitResult<Option<String>> {
+        let row = sqlx::query(
+            "SELECT commit_id FROM git_start_points \
+             WHERE repo_root=? AND branch=? AND source='remote' \
+             ORDER BY recorded_at DESC LIMIT 1",
+        )
+        .bind(path_key(repo_root))
+        .bind(branch)
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(StorageError::from)?;
+        Ok(row.map(|r| r.get("commit_id")))
+    }
+
+    async fn has_host_account(&self, id: RepositoryId) -> GitResult<bool> {
+        let row = sqlx::query("SELECT account_id FROM git_repositories WHERE id=?")
+            .bind(id.to_string())
+            .fetch_optional(&self.pool)
+            .await
+            .map_err(StorageError::from)?;
+        Ok(row.is_some_and(|r| r.get::<Option<String>, _>("account_id").is_some()))
+    }
+
+    /// The app's record of where new work folders of repository `id` start
+    /// when asked for `branch`.
+    pub async fn start_point(
+        &self,
+        id: RepositoryId,
+        branch: &str,
+    ) -> GitResult<Option<StartPoint>> {
+        let row = sqlx::query(
+            "SELECT commit_id, source, recorded_at FROM git_start_points \
+             WHERE repository_id=? AND branch=?",
+        )
+        .bind(id.to_string())
+        .bind(branch)
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(StorageError::from)?;
+        row.map(|r| -> GitResult<StartPoint> {
+            Ok(StartPoint {
+                branch: branch.to_string(),
+                commit: r.get("commit_id"),
+                fetched: r.get::<String, _>("source") == "remote",
+                recorded_at: parse_ts(&r.get::<String, _>("recorded_at"))?,
+            })
+        })
+        .transpose()
+    }
+
+    async fn record_start_point(
+        &self,
+        repo_root: &Path,
+        id: RepositoryId,
+        branch: &str,
+        commit: &str,
+        fetched: bool,
+    ) -> GitResult<StartPoint> {
+        let now = aai_core::now();
+        sqlx::query(
+            "INSERT INTO git_start_points \
+             (repository_id, repo_root, branch, commit_id, source, recorded_at) \
+             VALUES (?,?,?,?,?,?) ON CONFLICT (repository_id, branch) DO UPDATE SET \
+             repo_root=excluded.repo_root, commit_id=excluded.commit_id, \
+             source=excluded.source, recorded_at=excluded.recorded_at",
+        )
+        .bind(id.to_string())
+        .bind(path_key(repo_root))
+        .bind(branch)
+        .bind(commit)
+        .bind(if fetched { "remote" } else { "local" })
+        .bind(ts(now))
+        .execute(&self.pool)
+        .await
+        .map_err(StorageError::from)?;
+        Ok(StartPoint {
+            branch: branch.to_string(),
+            commit: commit.to_string(),
+            fetched,
+            recorded_at: now,
+        })
+    }
+
+    /// Read where new work folders start again, as the owner asked. With
+    /// `remote` (the URL in the app's own record of the repository, never
+    /// the clone's `.git/config`, which any work folder can rewrite): the
+    /// commit is asked of the remote from an empty repository with no user
+    /// or system git settings, then fetched into the clone under a ref of the
+    /// app's own and checked to be that same commit. Without a URL, the
+    /// local `branch` as it is now. Only the app calls this, for a person
+    /// allowed to; employees never do.
+    pub async fn refresh_start_point(
+        &self,
+        repo_root: &Path,
+        id: RepositoryId,
+        branch: &str,
+        remote: Option<(&str, Option<&GitAuth>)>,
+    ) -> GitResult<StartPoint> {
+        let repo = self.cli.open(repo_root).await?;
+        let Some((url, auth)) = remote else {
+            let commit = repo.rev_parse(&full_ref(branch)).await?;
+            return self
+                .record_start_point(repo_root, id, branch, &commit, false)
+                .await;
+        };
+        let plain = branch.trim_start_matches("refs/heads/");
+        let commit = self.remote_commit(url, plain, auth).await?;
+        let into = format!("refs/aai/start/{plain}");
+        repo.fetch_branch(url, plain, &into, auth).await?;
+        let fetched = repo.rev_parse(&into).await?;
+        if fetched != commit {
+            return Err(GitError::Conflict(format!(
+                "The remote says \"{plain}\" is at {}, but fetching it into the clone brought {}. \
+                 The clone's git settings may send fetches somewhere else; nothing was recorded.",
+                short(&commit),
+                short(&fetched)
+            )));
+        }
+        self.record_start_point(repo_root, id, branch, &commit, true)
+            .await
+    }
+
+    /// The commit `branch` names on `url`, asked from a new, empty
+    /// repository with no system or user git settings, so nothing a work
+    /// folder wrote (`url.*.insteadOf`, `include.path`) takes part.
+    async fn remote_commit(
+        &self,
+        url: &str,
+        branch: &str,
+        auth: Option<&GitAuth>,
+    ) -> GitResult<String> {
+        let dir = std::env::temp_dir().join(format!("aai-start-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir)?;
+        let empty = dir.join("gitconfig");
+        let asked = async {
+            std::fs::write(&empty, "")?;
+            let clean = self.cli.clone().hermetic(&empty);
+            let probe = clean.init_bare(&dir.join("probe.git"), "main").await?;
+            probe.ls_remote_branch(url, branch, auth).await
+        }
+        .await;
+        if let Err(e) = std::fs::remove_dir_all(&dir) {
+            tracing::warn!(error = %e, dir = %dir.display(), "could not remove a temporary folder");
+        }
+        asked?.ok_or_else(|| GitError::invalid(format!("the remote has no branch \"{branch}\"")))
     }
 
     async fn insert(&self, w: &ManagedWorktree) -> Result<(), StorageError> {

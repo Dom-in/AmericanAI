@@ -18,7 +18,10 @@ use crate::descriptor::{Effect, ExecEnvironment, ToolDescriptor, perm};
 use crate::destructive::{Destructive, expand_glob};
 use crate::error::ToolError;
 use crate::output::ToolOutput;
-use crate::process::{ProcessOutput, ProcessSpec, find_program, run_process, tool_env};
+use crate::process::{
+    ProcessOutput, ProcessSpec, employee_home, find_program, run_process, tool_env,
+    with_employee_home,
+};
 use crate::tool::{CallAssessment, Tool};
 use crate::workspace::Access;
 use aai_core::RiskLevel;
@@ -30,6 +33,8 @@ use std::time::Duration;
 pub struct ShellRun {
     descriptor: ToolDescriptor,
     policy: ShellPolicy,
+    /// The owner's extra "always ask" patterns, shared with the settings.
+    extras: destructive::GuardExtras,
 }
 
 /// The two accepted argument shapes.
@@ -86,8 +91,22 @@ impl Invocation {
     }
 }
 
+/// A command the policy let through, ready to start.
+#[derive(Debug, Clone)]
+pub struct PreparedCommand {
+    pub spec: ProcessSpec,
+    pub class: CommandClass,
+    /// `direct`, or `shell` when a script host runs it.
+    via: &'static str,
+}
+
 impl ShellRun {
     pub fn new(policy: ShellPolicy) -> Self {
+        Self::with_guard(policy, destructive::GuardExtras::default())
+    }
+
+    /// [`ShellRun::new`] that also asks about the owner's extra patterns.
+    pub fn with_guard(policy: ShellPolicy, extras: destructive::GuardExtras) -> Self {
         let mut descriptor = describe(
             "shell.run",
             "Run command",
@@ -118,7 +137,11 @@ impl ShellRun {
             Effect::External,
         );
         descriptor.limits.max_output_bytes = policy.max_output_bytes * 2 + 4096;
-        Self { descriptor, policy }
+        Self {
+            descriptor,
+            policy,
+            extras,
+        }
     }
 
     /// Classify the call as it would run in `cwd` (project files there and
@@ -131,6 +154,66 @@ impl ShellRun {
                 self.policy.classify_direct(program, args, &project)
             }
         }
+    }
+
+    /// Classify the call and work out the exact process to start, without
+    /// starting it. Refuses what the policy or the permissions refuse.
+    pub fn prepare(&self, ctx: &ToolContext, args: &Value) -> Result<PreparedCommand, ToolError> {
+        let invocation = Invocation::parse(args)?;
+        let cwd = Self::working_dir(ctx, args)?;
+        let class = self.classify(ctx, &invocation, &cwd);
+        match &class {
+            CommandClass::Denied { reason } => return Err(ToolError::PolicyDenied(reason.clone())),
+            CommandClass::Unrestricted { .. } if !ctx.has_permission(perm::SHELL_UNRESTRICTED) => {
+                return Err(ToolError::PermissionDenied {
+                    tool: self.descriptor.id.clone(),
+                    permission: perm::SHELL_UNRESTRICTED.to_string(),
+                });
+            }
+            _ => {}
+        }
+        let timeout = Duration::from_secs(
+            opt_u64(args, "timeout_secs")
+                .unwrap_or(self.policy.default_timeout_secs)
+                .clamp(1, self.policy.max_timeout_secs),
+        );
+        let (program, argv, via) = match invocation {
+            Invocation::Direct { program, args } => {
+                (resolve_program(ctx, &program)?, args, "direct")
+            }
+            Invocation::Script(script) => match simple_command(&script) {
+                // A simple command line is executed exactly as it was classified, with no shell in between.
+                Some((program, args)) => (resolve_program(ctx, &program)?, args, "direct"),
+                None => {
+                    let (host, mut host_args) = script_host()?;
+                    let is_powershell = host
+                        .file_stem()
+                        .is_some_and(|s| !s.eq_ignore_ascii_case("sh"));
+                    host_args.push(if is_powershell {
+                        // Make PowerShell emit UTF-8 so captured output decodes correctly.
+                        format!("[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); {script}")
+                    } else {
+                        script
+                    });
+                    (host, host_args, "shell")
+                }
+            },
+        };
+        // Not the owner's "~" (ssh keys, git config, tool logins).
+        let home = employee_home(&ctx.employee_id.to_string())
+            .map_err(|e| ToolError::Io(format!("the employee's home folder: {e}")))?;
+        Ok(PreparedCommand {
+            spec: ProcessSpec {
+                program,
+                args: argv,
+                cwd,
+                env: with_employee_home(tool_env(), &home),
+                timeout,
+                max_output_bytes: self.policy.max_output_bytes,
+            },
+            class,
+            via,
+        })
     }
 
     fn working_dir(ctx: &ToolContext, args: &Value) -> Result<PathBuf, ToolError> {
@@ -341,70 +424,29 @@ impl Tool for ShellRun {
 
     fn destructive(&self, ctx: &ToolContext, args: &Value) -> Option<Destructive> {
         let invocation = Invocation::parse(args).ok()?;
+        // A cwd that does not resolve is refused by `assess` before this runs.
+        let cwd = Self::working_dir(ctx, args).ok()?;
+        // Always read, also for commands that do not name git in plain
+        // text (an encoded command can still run a git alias).
+        let cx = destructive::Context {
+            extra: self.extras.get(),
+            git_aliases: destructive::gitconfig::repo_aliases(&cwd, ctx.workspace.root()),
+        };
         let findings = match &invocation {
-            Invocation::Script(script) => destructive::in_script(script),
-            Invocation::Direct { program, args } => destructive::in_direct(program, args),
+            Invocation::Script(script) => destructive::in_script_with(script, &cx),
+            Invocation::Direct { program, args } => destructive::in_direct_with(program, args, &cx),
         };
         if findings.is_empty() {
             return None;
         }
-        // A cwd that does not resolve is refused by `assess` before this runs.
-        let cwd = Self::working_dir(ctx, args).ok()?;
         Some(destructive_plan(ctx.workspace.root(), &cwd, &findings))
     }
 
     async fn execute(&self, ctx: &ToolContext, args: Value) -> Result<ToolOutput, ToolError> {
-        let invocation = Invocation::parse(&args)?;
-        let cwd = Self::working_dir(ctx, &args)?;
-        // Re-check here: execute must be safe even if reached without assess.
-        let class = self.classify(ctx, &invocation, &cwd);
-        match &class {
-            CommandClass::Denied { reason } => return Err(ToolError::PolicyDenied(reason.clone())),
-            CommandClass::Unrestricted { .. } if !ctx.has_permission(perm::SHELL_UNRESTRICTED) => {
-                return Err(ToolError::PermissionDenied {
-                    tool: self.descriptor.id.clone(),
-                    permission: perm::SHELL_UNRESTRICTED.to_string(),
-                });
-            }
-            _ => {}
-        }
-        let limit = Duration::from_secs(
-            opt_u64(&args, "timeout_secs")
-                .unwrap_or(self.policy.default_timeout_secs)
-                .clamp(1, self.policy.max_timeout_secs),
-        );
-
-        let (program, argv, via) = match invocation {
-            Invocation::Direct { program, args } => {
-                (resolve_program(ctx, &program)?, args, "direct")
-            }
-            Invocation::Script(script) => match simple_command(&script) {
-                // A simple command line is executed exactly as it was classified, with no shell in between.
-                Some((program, args)) => (resolve_program(ctx, &program)?, args, "direct"),
-                None => {
-                    let (host, mut host_args) = script_host()?;
-                    let is_powershell = host
-                        .file_stem()
-                        .is_some_and(|s| !s.eq_ignore_ascii_case("sh"));
-                    host_args.push(if is_powershell {
-                        // Make PowerShell emit UTF-8 so captured output decodes correctly.
-                        format!("[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); {script}")
-                    } else {
-                        script
-                    });
-                    (host, host_args, "shell")
-                }
-            },
-        };
-
-        let spec = ProcessSpec {
-            program: program.clone(),
-            args: argv,
-            cwd,
-            env: tool_env(),
-            timeout: limit,
-            max_output_bytes: self.policy.max_output_bytes,
-        };
+        // Classified here again: execute must be safe even if reached without assess.
+        let PreparedCommand { spec, class, via } = self.prepare(ctx, &args)?;
+        let limit = spec.timeout;
+        let program = spec.program.clone();
         let out = run_process(spec, &ctx.cancel).await?;
         if out.timed_out {
             return Err(timeout_error(&out, limit));

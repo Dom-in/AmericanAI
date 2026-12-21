@@ -1,6 +1,7 @@
 //! Running one action step.
 
 use super::*;
+use crate::gate_store::ClaimFor;
 
 impl AutomationService {
     // -- actions ---------------------------------------------------------------------
@@ -25,6 +26,20 @@ impl AutomationService {
         };
         let retry = step_retry.unwrap_or(&wf.spec.retry);
         let mut record = existing.unwrap_or_else(|| new_step(run, &step.id, now));
+
+        // The engine trying again by itself after a failure, also when that
+        // retry first had to wait for the owner's cost approval.
+        let auto_retry = match record.status {
+            StepStatus::Retrying => true,
+            StepStatus::WaitingApproval => {
+                record.attempts > 0
+                    && record
+                        .approval
+                        .as_ref()
+                        .is_some_and(|a| a.source == ApprovalSource::Cost)
+            }
+            _ => false,
+        };
 
         // Where are we in this step's life?
         let mut resumed = false;
@@ -67,24 +82,40 @@ impl AutomationService {
                 })
         });
 
-        // Risk gate: the approval policy runs in engine code, whatever the definition says.
-        if grant.is_none()
-            && self.inner.config.approval_policy.decide(spec.risk, false) != ApprovalDecision::Allow
-        {
-            record.status = StepStatus::WaitingApproval;
-            record.approval = Some(ApprovalState {
-                source: ApprovalSource::Risk,
-                reference: None,
-                prompt: format!(
+        // Risk gate and the owner's cost limit: both run in engine code,
+        // whatever the definition says. A step that needs both is held once,
+        // as a cost approval (the owner's), with both reasons.
+        let risk_hold = (grant.is_none()
+            && self.inner.config.approval_policy.decide(spec.risk, false)
+                != ApprovalDecision::Allow)
+            .then(|| {
+                format!(
                     "Workflow \"{}\" wants to run {} ({:?} risk): {}",
                     wf.spec.name, spec.kind, spec.risk, spec.description
-                ),
+                )
+            });
+        let cost_hold = if grant.is_none() && spec.uses_model {
+            self.cost_hold(wf, run, auto_retry).await?
+        } else {
+            None
+        };
+        let hold = match (cost_hold, risk_hold) {
+            (Some(cost), Some(risk)) => Some((ApprovalSource::Cost, format!("{cost} {risk}"))),
+            (Some(cost), None) => Some((ApprovalSource::Cost, cost)),
+            (None, Some(risk)) => Some((ApprovalSource::Risk, risk)),
+            (None, None) => None,
+        };
+        if let Some((source, prompt)) = hold {
+            record.status = StepStatus::WaitingApproval;
+            record.approval = Some(ApprovalState {
+                source,
+                reference: None,
+                prompt,
                 requested_at: now,
+                reminders: 0,
                 decision: None,
             });
-            return self
-                .suspend(wf, run, &record, RunStatus::WaitingApproval)
-                .await;
+            return self.hold(wf, run, &record).await;
         }
 
         let doc = self.context(wf, run).await?;
@@ -100,6 +131,19 @@ impl AutomationService {
         } else {
             record.attempts + 1
         };
+        if auto_retry && spec.uses_model {
+            // A retry may spend as much as a run, so it needs its own place
+            // under the daily caps.
+            let what = ClaimFor::Retry {
+                step: &step.id,
+                attempt,
+            };
+            if let Some(reason) = self.claim_model_use(wf, run, what).await? {
+                let last = record.error.clone().unwrap_or_default();
+                let message = format!("{last} (not tried again: {reason})");
+                return self.fail(wf, run, record, message).await;
+            }
+        }
         if !resumed {
             run.attempts += 1;
         }
@@ -159,6 +203,17 @@ impl AutomationService {
                 self.store().save_step(&record).await?;
                 return Ok(Flow::Stop);
             }
+        };
+
+        // An action's error is untrusted text that can echo a credential
+        // (a provider quoting the key it refused). Redact it once, here,
+        // before it reaches the step record, the run, its event and summary.
+        let outcome = match outcome {
+            ActionOutcome::Failed { message, retryable } => ActionOutcome::Failed {
+                message: aai_security::redact(&message),
+                retryable,
+            },
+            other => other,
         };
 
         // AFTER: record the result and the run's next position together.
@@ -230,10 +285,10 @@ impl AutomationService {
                         wf.spec.name, spec.kind
                     ),
                     requested_at: now,
+                    reminders: 0,
                     decision: None,
                 });
-                self.suspend(wf, run, &record, RunStatus::WaitingApproval)
-                    .await
+                self.hold(wf, run, &record).await
             }
         }
     }

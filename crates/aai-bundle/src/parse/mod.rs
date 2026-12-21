@@ -5,7 +5,9 @@
 use crate::error::{BundleError, BundleResult};
 use crate::integrity::verify;
 use crate::limits::Limits;
-use crate::model::{BUNDLE_FORMAT, BUNDLE_SCHEMA_VERSION, Bundle, COMPANY_KEY, Payload, ScopeDef};
+use crate::model::{
+    BUNDLE_FORMAT, BUNDLE_SCHEMA_VERSION, Bundle, COMPANY_KEY, OriginDef, Payload, ScopeDef,
+};
 use serde_json::Value;
 use std::collections::HashSet;
 
@@ -250,6 +252,20 @@ impl Checker<'_> {
             }
             for d in &e.dotted_line_departments {
                 self.known(&w, d, &depts);
+            }
+            if let Some(OriginDef::Package {
+                package_id,
+                version,
+                content_path,
+                content_hash,
+            }) = &e.origin
+            {
+                if let Err(why) = aai_skills::manifest::validate_package_id(package_id) {
+                    self.problem(format!("{w}: package id {why}"));
+                }
+                for s in [version, content_path, content_hash] {
+                    self.short(&w, s);
+                }
             }
         }
         for s in &p.skills {

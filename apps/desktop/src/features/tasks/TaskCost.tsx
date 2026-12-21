@@ -2,10 +2,11 @@ import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { costApi } from "@/lib/api-cost";
 import { costKeys, meterView, previewView } from "@/lib/cost";
+import { Disclosure } from "@/components/Disclosure";
 import { cx } from "@/components/ui";
 import { t } from "@/lib/i18n";
 
-/** The estimate before a run: model, price, range and its basis. Rows of a `<dl>`. */
+/** The estimate before a run: the price, and the AI once one is chosen. Where the figures come from opens on request. Rows of a `<dl>`. */
 export function CostEstimateRows({ taskId }: { taskId: string }) {
   const q = useQuery({ queryKey: costKeys.preview(taskId), queryFn: () => costApi.preview(taskId) });
   if (q.error) return <Row label={t("taskCost.estimate")}><span className="muted">{t("taskCost.loadFailed")}</span></Row>;
@@ -16,21 +17,19 @@ export function CostEstimateRows({ taskId }: { taskId: string }) {
       <Row label={t("taskCost.estimate")}>
         <div className="cell-stack">
           <span className={cx(v.hasFigure ? "num" : "muted")}>{v.estimate}</span>
-          <span className="faint">{v.basis}</span>
-          {v.hasFigure && <span className="faint">{t("taskCost.cacheNote")}</span>}
+          <Disclosure inline title={t("ui.details")}>
+            {v.model ? <span className="faint">{v.price}</span> : v.noModel && <span className="faint">{v.noModel}</span>}
+            <span className="faint">{v.basis}</span>
+            {v.hasFigure && <span className="faint">{t("taskCost.cacheNote")}</span>}
+          </Disclosure>
         </div>
       </Row>
-      <Row label={t("taskCost.model")}>
-        <div className="cell-stack">
-          {v.model ? <span>{v.model}</span> : <span className="muted">{v.noModel ?? t("taskCost.noModelYet")}</span>}
-          {v.model && <span className="faint">{v.price}</span>}
-        </div>
-      </Row>
+      {v.model && <Row label={t("taskCost.model")}>{v.model}</Row>}
     </>
   );
 }
 
-/** Live spent / cap. Rows of a `<dl>`; refreshed by every recorded model request. */
+/** Spent so far, and the spending limit when there is one. Token figures open on request. Rows of a `<dl>`; refreshed by every recorded model request. */
 export function SpendRows({ taskId }: { taskId: string }) {
   const q = useQuery({ queryKey: costKeys.meter(taskId), queryFn: () => costApi.meter(taskId) });
   if (q.error) return <Row label={t("taskCost.spent")}><span className="muted">{t("taskCost.loadFailed")}</span></Row>;
@@ -41,21 +40,23 @@ export function SpendRows({ taskId }: { taskId: string }) {
       <Row label={t("taskCost.spent")}>
         <div className="cell-stack">
           <span className={cx("num", v.partlyUnknown && "tone-warn")}>{v.spent}</span>
-          {v.tokens && <span className="faint">{v.tokens}</span>}
-          {v.notes.length > 0 && <span className="faint">{v.notes.join(" · ")}</span>}
+          {(v.tokens || v.notes.length > 0) && (
+            <Disclosure inline title={t("ui.details")}>
+              {v.tokens && <span className="faint">{v.tokens}</span>}
+              {v.notes.length > 0 && <span className="faint">{v.notes.join(" · ")}</span>}
+            </Disclosure>
+          )}
         </div>
       </Row>
-      <Row label={t("taskCost.cap")}>
-        {v.cap ? (
+      {v.cap && (
+        <Row label={t("taskCost.cap")}>
           <div className="cell-stack">
             <span className={cx("num", `tone-${v.capTone}`)}>{v.cap}</span>
             {v.warning && <span className="tone-warn">{t("taskCost.capWarning")}</span>}
             <span className="faint">{t("taskCost.capScopeNote")}</span>
           </div>
-        ) : (
-          <span className="muted">{t("taskCost.capNone")}</span>
-        )}
-      </Row>
+        </Row>
+      )}
     </>
   );
 }

@@ -1,7 +1,7 @@
 ---
 name: automation-plan
 description: Turn a repeated manual chore into an automation proposal with the trigger, the steps, the inputs, what needs a person's approval, failure handling and a way to switch it off. Use when someone says "I do this every week", asks to automate a workflow, or wants a recurring job or event-driven action designed.
-license: Proprietary
+license: AGPL-3.0-only
 metadata:
   author: AmericanAI
   version: "1.0.0"

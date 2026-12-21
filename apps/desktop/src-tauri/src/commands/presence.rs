@@ -7,6 +7,7 @@ use crate::error::ApiResult;
 use crate::state::AppState;
 use aai_core::{CoreError, Event, EventKind};
 use aai_presence::{Activity, Focus, PresenceSettings, PresenceState, PresenceStatus};
+use aai_security::Action;
 use serde_json::json;
 use std::collections::{HashMap, HashSet};
 use tauri::{AppHandle, Manager, State};
@@ -17,7 +18,7 @@ fn storage(e: aai_presence::PresenceError) -> CoreError {
 
 #[tauri::command]
 pub async fn presence_settings_get(state: State<'_, AppState>) -> ApiResult<PresenceSettings> {
-    aai_presence::load_settings(&state.core.db)
+    aai_presence::load_settings(&state.signed_in().await?.db)
         .await
         .map_err(|e| storage(e).into())
 }
@@ -28,9 +29,12 @@ pub async fn presence_settings_set(
     state: State<'_, AppState>,
     settings: PresenceSettings,
 ) -> ApiResult<PresenceSettings> {
-    aai_presence::save_settings(&state.core.db, &settings)
-        .await
-        .map_err(storage)?;
+    aai_presence::save_settings(
+        &state.app_action(Action::SettingsChange).await?.db,
+        &settings,
+    )
+    .await
+    .map_err(storage)?;
     state.presence.set_settings(settings.clone());
     state.core.bus.publish(Event::new(
         EventKind::SettingsChanged,
@@ -41,17 +45,19 @@ pub async fn presence_settings_set(
 }
 
 #[tauri::command]
-pub fn presence_status(state: State<'_, AppState>) -> PresenceStatus {
-    state.presence.status()
+pub async fn presence_status(state: State<'_, AppState>) -> ApiResult<PresenceStatus> {
+    state.signed_in().await?;
+    Ok(state.presence.status())
 }
 
 /// What Discord would show with these settings now; `None`: nothing.
 #[tauri::command]
-pub fn presence_preview(
+pub async fn presence_preview(
     state: State<'_, AppState>,
     settings: PresenceSettings,
-) -> Option<Activity> {
-    state.presence.preview(&settings)
+) -> ApiResult<Option<Activity>> {
+    state.signed_in().await?;
+    Ok(state.presence.preview(&settings))
 }
 
 /// Build the service from the stored settings and start it. A stored value

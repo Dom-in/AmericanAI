@@ -205,7 +205,7 @@ export interface ProviderInfo {
 
 /** aai-gateway accounts.rs `HealthStatus`. */
 export type HealthStatus = "unknown" | "healthy" | "degraded" | "unavailable";
-export type AuthMethod = "api_key" | "none";
+export type AuthMethod = "api_key" | "none" | "oauth";
 
 /** aai-gateway accounts.rs `AccountHealth`. */
 export interface AccountHealth {

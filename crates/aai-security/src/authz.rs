@@ -41,6 +41,10 @@ pub enum Action {
     CompanyCreate,
     CompanyUpdate,
     CompanyDelete,
+    /// Change a company's handbook: the standing instructions every
+    /// employee of the company is given. Owners only; it never grants a
+    /// permission.
+    CompanyHandbookEdit,
     // AI employees.
     EmployeeView,
     EmployeeHire,
@@ -55,10 +59,22 @@ pub enum Action {
     TaskCancel,
     TaskDelete,
     // Runs and the files they changed (aai-undo).
+    /// Read a run: its transcript, file changes, rewind preview and report.
+    RunView,
     /// Rewind a run to an earlier step: transcript and files go back.
     RunRewind,
     /// Put files a run changed back as they were before it.
     FilesRestore,
+    /// Send a note to a run: guidance read at its next step. Never a grant.
+    RunNote,
+    /// Read and write in the owner's conversation with an AI employee.
+    /// A message is never an approval and never a grant.
+    EmployeeMessage,
+    /// Condense the older messages a run sends to its model.
+    RunCompact,
+    /// Hold new work of an employee, a department or a company. Resuming is
+    /// not covered.
+    WorkPause,
     // Approval requests raised by AI employees.
     ApprovalView,
     ApprovalReject,
@@ -93,6 +109,10 @@ pub enum Action {
     AppLockChange,
     /// Non-security application settings.
     SettingsChange,
+    /// Read what is the owner's own across every company: the assistant,
+    /// model chats, the digest and usage. Owner and admin only, whatever
+    /// a user's company scope.
+    OwnerDataView,
     // What an AI employee may ask for (never a human action).
     AgentProposeTask,
     AgentProposeRecruitment,
@@ -100,13 +120,14 @@ pub enum Action {
 
 impl Action {
     /// Every variant. `tests::authz` proves this list is complete.
-    pub const ALL: [Action; 44] = [
+    pub const ALL: [Action; 51] = [
         Action::AccountView,
         Action::AccountManage,
         Action::CompanyView,
         Action::CompanyCreate,
         Action::CompanyUpdate,
         Action::CompanyDelete,
+        Action::CompanyHandbookEdit,
         Action::EmployeeView,
         Action::EmployeeHire,
         Action::EmployeeUpdate,
@@ -117,8 +138,13 @@ impl Action {
         Action::TaskUpdate,
         Action::TaskCancel,
         Action::TaskDelete,
+        Action::RunView,
         Action::RunRewind,
         Action::FilesRestore,
+        Action::RunNote,
+        Action::EmployeeMessage,
+        Action::RunCompact,
+        Action::WorkPause,
         Action::ApprovalView,
         Action::ApprovalReject,
         Action::ApproveLow,
@@ -143,6 +169,7 @@ impl Action {
         Action::UserManage,
         Action::AppLockChange,
         Action::SettingsChange,
+        Action::OwnerDataView,
         Action::AgentProposeTask,
         Action::AgentProposeRecruitment,
     ];
@@ -370,12 +397,21 @@ pub fn authorize(
     // 2b. The owner's paired phone decides held actions below Critical and
     //     nothing else. It cannot re-enter a password, so actions that need
     //     re-authentication stay at the desk.
-    let from_phone = human.auth() == AuthStrength::PairedChannel;
-    if from_phone && !paired_channel_may(action) {
-        return Decision::deny(format!(
-            "{} cannot be done from a paired phone; use the desk",
-            action.as_str()
-        ));
+    let off_desk = human.auth().is_remote();
+    match human.auth() {
+        AuthStrength::PairedChannel if !paired_channel_may(action) => {
+            return Decision::deny(format!(
+                "{} cannot be done from a paired phone; use the desk",
+                action.as_str()
+            ));
+        }
+        AuthStrength::PairedChat if !paired_chat_may(action) => {
+            return Decision::deny(format!(
+                "{} cannot be done from a chat service; use the desk",
+                action.as_str()
+            ));
+        }
+        _ => {}
     }
     // 3. Default deny.
     let Some(row) = action.row() else {
@@ -423,7 +459,7 @@ pub fn authorize(
     }
     // 5. Re-authentication. With no password configured (`AuthMode::Unlocked`)
     //    there is nothing to re-enter, so this step does not apply.
-    if (row.reauth || policy_reauth) && from_phone {
+    if (row.reauth || policy_reauth) && off_desk {
         return Decision::deny(format!("{} needs the password at the desk", row.name));
     }
     if (row.reauth || policy_reauth)
@@ -448,14 +484,27 @@ fn paired_channel_may(action: Action) -> bool {
     )
 }
 
+/// What a [`AuthStrength::PairedChat`] actor may do: read tasks, write to
+/// employees, create tasks and pause work. No approval, grant, setting,
+/// resume or release. Stopping is handled before this is reached.
+fn paired_chat_may(action: Action) -> bool {
+    matches!(
+        action,
+        Action::TaskView | Action::TaskCreate | Action::EmployeeMessage | Action::WorkPause
+    )
+}
+
 fn check_scope(human: &HumanActor, row: &Row, resource: &Resource) -> Option<Decision> {
     let CompanyScope::Only(allowed) = human.scope() else {
         return None;
     };
     match resource.company() {
         Some(company) if allowed.contains(&company) => None,
-        Some(company) => Some(Decision::deny(format!(
-            "company {company} is outside this user's scope ({})",
+        // The company is not named: whoever asked by id for a run or task of
+        // another company must not learn which one it is. The audit entry
+        // carries it.
+        Some(_) => Some(Decision::deny(format!(
+            "this belongs to a company outside this user's scope ({})",
             row.name
         ))),
         None => Some(Decision::deny(format!(

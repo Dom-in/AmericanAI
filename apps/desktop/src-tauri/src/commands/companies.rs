@@ -2,6 +2,7 @@
 
 use crate::error::ApiResult;
 use crate::state::AppState;
+use aai_app::Readable;
 use aai_app::{CompanyOverview, EmployeeProfileView, OrgView};
 use aai_core::id::{CompanyId, DepartmentId, EmployeeId};
 use aai_org::{
@@ -25,7 +26,8 @@ pub fn company_template(id: String) -> ApiResult<CompanyTemplate> {
 
 #[tauri::command]
 pub async fn companies_list(state: State<'_, AppState>) -> ApiResult<Vec<Company>> {
-    Ok(state.core.org.list_companies().await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.companies_for(&actor).await?)
 }
 
 #[tauri::command]
@@ -57,6 +59,9 @@ pub async fn company_create_from_template(
             for (repo, reason) in &report.repositories_failed {
                 tracing::warn!(%repo, %reason, "template repository defaults were not applied");
             }
+            if !report.skills_to_download.is_empty() {
+                tracing::info!(skills = ?report.skills_to_download, "the template suggests marketplace skills that are not downloaded");
+            }
             if !report.roles_missing.is_empty() {
                 tracing::warn!(roles = ?report.roles_missing, "template roles for skills were not hired");
             }
@@ -83,7 +88,11 @@ pub async fn company_overview(
     state: State<'_, AppState>,
     id: CompanyId,
 ) -> ApiResult<CompanyOverview> {
-    Ok(state.core.company_overview(id).await?)
+    Ok(state
+        .reading(Readable::Company(id))
+        .await?
+        .company_overview(id)
+        .await?)
 }
 
 /// Org chart, departments and every employee with their current activity.
@@ -93,7 +102,11 @@ pub async fn org_view(
     company_id: CompanyId,
     include_retired: bool,
 ) -> ApiResult<OrgView> {
-    Ok(state.core.org_view(company_id, include_retired).await?)
+    Ok(state
+        .reading(Readable::Company(company_id))
+        .await?
+        .org_view(company_id, include_retired)
+        .await?)
 }
 
 #[tauri::command]
@@ -113,7 +126,11 @@ pub async fn employee_profile(
     state: State<'_, AppState>,
     id: EmployeeId,
 ) -> ApiResult<EmployeeProfileView> {
-    Ok(state.core.employee_profile(id).await?)
+    Ok(state
+        .reading(Readable::Employee(id))
+        .await?
+        .employee_profile(id)
+        .await?)
 }
 
 #[tauri::command]

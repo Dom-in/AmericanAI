@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-company-hiring-options"
+description = "Enables the company_hiring_options command without any pre-configured scope."
+commands.allow = ["company_hiring_options"]
+
+[[permission]]
+identifier = "deny-company-hiring-options"
+description = "Denies the company_hiring_options command without any pre-configured scope."
+commands.deny = ["company_hiring_options"]

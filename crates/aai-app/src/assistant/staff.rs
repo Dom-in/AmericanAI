@@ -6,13 +6,14 @@
 //! accepting person. What happened is recorded on the proposal with
 //! `record_staff_outcome`, failures included: there is no silent success.
 
-use crate::AppCore;
-use aai_assistant::{StaffAction, StaffProposal, StaffProposalId};
-use aai_automation::{Schedule, ScheduleSpec, Step, Trigger, Weekday, WorkflowSpec};
-use aai_core::id::CompanyId;
+use crate::{AppCore, Readable};
+use aai_assistant::{StaffAction, StaffFilter, StaffProposal, StaffProposalId};
+use aai_automation::{Schedule, ScheduleSpec};
+use aai_core::id::{CompanyId, EmployeeId};
 use aai_core::{CoreError, CoreResult};
 use aai_org::{Approver, CompanyPatch, EmployeePatch, RecruitmentDecision, RecruitmentRequest};
 use aai_security::{Action, Actor, Resource};
+use aai_tasks::{NewTask, ProjectStatus, TaskStatus};
 use serde_json::json;
 
 /// What the owner chose in the accept dialog.
@@ -26,6 +27,31 @@ pub struct AcceptChoices {
 }
 
 impl AppCore {
+    /// The staff proposals `actor` may see, newest first: of the company the
+    /// filter names, which they must be allowed to view, or else of every
+    /// company they may view. Every proposal belongs to a company.
+    pub async fn assistant_staff_proposals(
+        &self,
+        actor: &Actor,
+        filter: StaffFilter,
+    ) -> CoreResult<Vec<StaffProposal>> {
+        if let Some(company) = filter.company {
+            return self
+                .reading(actor, Readable::Company(company))
+                .await?
+                .assistant
+                .staff_proposals(filter)
+                .await;
+        }
+        let companies: Vec<CompanyId> = self
+            .companies_for(actor)
+            .await?
+            .iter()
+            .map(|c| c.id)
+            .collect();
+        self.assistant.staff_proposals_of(filter, &companies).await
+    }
+
     /// Accept a staff proposal and carry it out. Returns the proposal with
     /// its recorded outcome (`apply_result` / `apply_note`). A refused or
     /// stale draft is an error and stays pending; a failure while applying
@@ -157,7 +183,7 @@ impl AppCore {
                     actor,
                     *company_id,
                     ProposedAutomation {
-                        assignee: employee_id.map(|e| e.to_string()),
+                        assignee: *employee_id,
                         name,
                         schedule,
                         task_title,
@@ -166,6 +192,49 @@ impl AppCore {
                     choices,
                 )
                 .await
+            }
+            StaffAction::AddTask {
+                company_id,
+                employee_id,
+                employee_name,
+                after_task_id,
+                after_task_title,
+                title,
+                description,
+            } => {
+                self.security
+                    .require_and_record(
+                        actor,
+                        Action::TaskCreate,
+                        &Resource::Task {
+                            company: *company_id,
+                            task: None,
+                        },
+                        json!({ "title": title, "suggested_by": employee_id, "via": "staff_proposal" }),
+                    )
+                    .await?;
+                let mut new = NewTask::new(*company_id, title.clone());
+                // Backlog: no scheduler or timer picks it up; the owner starts it.
+                new.status = Some(TaskStatus::Backlog);
+                new.assignee = Some(*employee_id);
+                new.description = format!(
+                    "{description}\n\n---\nSuggested by {employee_name} after finishing \"{after_task_title}\"."
+                );
+                // In the finished task's project, unless that project ended.
+                if let Some(id) = self.tasks.get_task(*after_task_id).await?.project {
+                    let project = self.tasks.get_project(id).await?;
+                    if !matches!(
+                        project.status,
+                        ProjectStatus::Completed | ProjectStatus::Cancelled
+                    ) {
+                        new.project = Some(id);
+                    }
+                }
+                let task = self.owner_tasks().create_task(new).await?;
+                Ok(format!(
+                    "The task \"{}\" was added to the backlog, not started",
+                    task.title
+                ))
             }
         }
     }
@@ -193,20 +262,13 @@ impl AppCore {
         schedule
             .compile()
             .map_err(|e| CoreError::Invalid(format!("the schedule is not valid: {}", e.0)))?;
-        let mut params = json!({
-            "title": a.task_title,
-            "description": a.task_description,
-            "status": "ready",
-        });
-        if let Some(assignee) = &a.assignee {
-            params["assignee_id"] = json!(assignee);
-        }
-        let mut spec = WorkflowSpec::new(
+        let mut spec = crate::automations::plain::task_workflow(
             a.name,
-            Trigger::Schedule { schedule },
-            vec![Step::action("create", "task.create", params).named("Add the task")],
+            company,
+            a.assignee,
+            schedule,
+            (a.task_title, a.task_description),
         );
-        spec.company = Some(company);
         spec.description = "Proposed by the assistant and accepted by you.".into();
         spec.enabled = choices.enable_automation;
         self.security
@@ -235,86 +297,23 @@ impl AppCore {
 }
 
 struct ProposedAutomation<'a> {
-    assignee: Option<String>,
+    assignee: Option<EmployeeId>,
     name: &'a str,
     schedule: &'a str,
     task_title: &'a str,
     task_description: &'a str,
 }
 
-/// Understand the few schedule phrasings a draft may use, or a five-field
-/// cron expression. Anything else is refused rather than guessed.
+/// Understand a schedule in plain words or a five-field cron expression.
+/// Anything else is refused rather than guessed.
 pub fn parse_schedule(text: &str) -> Result<ScheduleSpec, String> {
-    let t = text.trim().to_ascii_lowercase();
-    if t.split_whitespace().count() == 5 && t.chars().all(|c| !c.is_ascii_alphabetic()) {
-        return Ok(ScheduleSpec::Cron {
-            expression: t.split_whitespace().collect::<Vec<_>>().join(" "),
-        });
-    }
-    let words: Vec<&str> = t
-        .split(|c: char| c.is_whitespace() || c == ',')
-        .filter(|w| !w.is_empty() && *w != "and")
-        .collect();
-    if words.first() != Some(&"every") {
-        return Err("expected \"every ...\" or a cron expression".into());
-    }
-    let rest = &words[1..];
-    if let [n, unit] = rest {
-        let n: u32 = n.parse().map_err(|_| "expected a number".to_string())?;
-        return match unit.trim_end_matches('s') {
-            "minute" => Ok(ScheduleSpec::EveryMinutes { minutes: n }),
-            "hour" => Ok(ScheduleSpec::EveryHours { hours: n }),
-            _ => Err(format!("unknown unit \"{unit}\"")),
-        };
-    }
-    let at = rest
-        .iter()
-        .position(|w| *w == "at")
-        .ok_or("expected a time (\"at HH:MM\")")?;
-    let [time] = &rest[at + 1..] else {
-        return Err("expected one time after \"at\"".into());
-    };
-    let time = clock_time(time)?;
-    let days = &rest[..at];
-    match days {
-        ["day"] => Ok(ScheduleSpec::DailyAt { time }),
-        ["weekday"] => Ok(ScheduleSpec::Weekdays { time }),
-        _ if !days.is_empty() => Ok(ScheduleSpec::Weekly {
-            days: days
-                .iter()
-                .map(|d| weekday(d).ok_or_else(|| format!("unknown day \"{d}\"")))
-                .collect::<Result<_, _>>()?,
-            time,
-        }),
-        _ => Err("expected a day before \"at\"".into()),
-    }
-}
-
-fn clock_time(raw: &str) -> Result<String, String> {
-    let (h, m) = raw.split_once(':').unwrap_or((raw, "00"));
-    match (h.parse::<u32>(), m.parse::<u32>()) {
-        (Ok(h), Ok(m)) if h < 24 && m < 60 => Ok(format!("{h:02}:{m:02}")),
-        _ => Err(format!("\"{raw}\" is not a time of day (HH:MM, 24-hour)")),
-    }
-}
-
-fn weekday(raw: &str) -> Option<Weekday> {
-    let d = raw.trim_end_matches('s');
-    Some(match d {
-        "monday" | "mon" => Weekday::Mon,
-        "tuesday" | "tue" => Weekday::Tue,
-        "wednesday" | "wed" => Weekday::Wed,
-        "thursday" | "thu" => Weekday::Thu,
-        "friday" | "fri" => Weekday::Fri,
-        "saturday" | "sat" => Weekday::Sat,
-        "sunday" | "sun" => Weekday::Sun,
-        _ => return None,
-    })
+    aai_automation::phrase::parse_when(text).map_err(|e| e.to_string())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use aai_automation::Weekday;
 
     #[test]
     fn schedules_are_understood_or_refused() {

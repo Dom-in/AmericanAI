@@ -11,18 +11,27 @@
 //! like a held tool call). An automation acts as the system, never as the
 //! owner, and cannot approve anything itself.
 
+mod ask;
+pub mod calendar;
+pub mod github;
 mod hooks;
+pub mod plain;
+mod run_options;
+pub mod skill_schedule;
 pub mod templates;
 mod wiring;
 
+pub use aai_automation::ask::{AskStep, Unanswered};
 pub use aai_automation::hooks::{HookAction, HookSpec, OwnerEvent};
+pub(crate) use calendar::RunCostFromHistory;
 pub(crate) use hooks::{HookActions, LateEngine, hook_catalog};
+pub use run_options::{RunAfterView, SourceState};
 pub(crate) use wiring::{AutomationSecrets, LateWorkStarter};
 
 // What the command layer needs without depending on the engine crates itself.
 pub use aai_automation::{
-    PendingApproval as AutomationApproval, RunDetail as AutomationRunDetail, Workflow, WorkflowId,
-    WorkflowRun, WorkflowRunId,
+    PendingApproval as AutomationApproval, RunDetail as AutomationRunDetail, RunOptions, Workflow,
+    WorkflowId, WorkflowRun, WorkflowRunId,
 };
 pub use aai_workforce::AutomationHandle;
 
@@ -66,6 +75,9 @@ pub struct AutomationView {
     pub stats: WorkflowStats,
     /// The next scheduled time, for an enabled scheduled automation.
     pub next_run_at: Option<DateTime<Utc>>,
+    pub run_options: RunOptions,
+    /// The automation it runs after, instead of on its own trigger.
+    pub run_after: Option<RunAfterView>,
 }
 
 /// A run with the name of its automation.
@@ -129,9 +141,12 @@ impl AppCore {
         };
         let workflows = self.automation.list(&filter).await?;
         let mut names: HashMap<CompanyId, String> = HashMap::new();
+        let on_github = self.repos.github.watched().await?;
         let now = aai_core::now();
+        let links = self.automation.run_after_links().await?;
         let mut out = Vec::with_capacity(workflows.len());
         for wf in workflows {
+            let source = links.get(&wf.id).copied();
             let company_name = match wf.spec.company {
                 Some(c) => Some(match names.get(&c) {
                     Some(n) => n.clone(),
@@ -144,17 +159,28 @@ impl AppCore {
                 None => None,
             };
             let next_run_at = match (&wf.spec.trigger, wf.spec.enabled) {
-                (Trigger::Schedule { schedule }, true) => {
+                (Trigger::Schedule { schedule }, true) if source.is_none() => {
                     schedule.compile().ok().and_then(|c| c.next_after(now))
                 }
                 _ => None,
             };
+            let mut availability = templates::availability(&wf.spec);
+            if github::GitHubEvent::of(&wf.spec.trigger).is_some() && !on_github.contains(&wf.id) {
+                availability.trigger_note = Some(
+                    "Its GitHub repository is no longer connected, so nothing starts it.".into(),
+                );
+            }
             out.push(AutomationView {
                 stats: self.automation.stats(wf.id).await?,
                 trigger: templates::trigger_summary(&wf.spec.trigger),
-                availability: templates::availability(&wf.spec),
+                availability,
                 company_name,
                 next_run_at,
+                run_options: RunOptions::of(&wf.spec, source),
+                run_after: match source {
+                    Some(source) => Some(self.run_after_view(source).await?),
+                    None => None,
+                },
                 workflow: wf,
             });
         }
@@ -246,6 +272,36 @@ impl AppCore {
             .await
             .map_err(CoreError::from);
         self.audit_automation_failure(actor, company, "set_enabled", &outcome)
+            .await;
+        outcome
+    }
+
+    /// Set (`Some`) or remove (`None`) the automation's "ask me when one run
+    /// would exceed $X" limit. Authorised and audited like switching it on
+    /// or off. A run above the limit waits for the owner; nothing here
+    /// approves anything.
+    pub async fn automation_cost_limit_set(
+        &self,
+        actor: &Actor,
+        id: WorkflowId,
+        limit_usd: Option<f64>,
+    ) -> CoreResult<Option<f64>> {
+        let wf = self.automation.get(id).await?;
+        let company = wf.spec.company;
+        self.security
+            .require_and_record(
+                actor,
+                automation_action(company),
+                &automation_resource(company),
+                json!({ "automation": "cost_limit", "workflow_id": id.to_string(), "limit_usd": limit_usd }),
+            )
+            .await?;
+        let outcome = self
+            .automation
+            .set_cost_limit(id, limit_usd)
+            .await
+            .map_err(CoreError::from);
+        self.audit_automation_failure(actor, company, "cost_limit", &outcome)
             .await;
         outcome
     }
@@ -374,6 +430,11 @@ impl AppCore {
 
     /// Approve or reject the step a run is held at. Authorised by the step's
     /// risk like a held tool call, and recorded in the audit trail.
+    ///
+    /// While the emergency stop is engaged an approval is refused, like a held
+    /// tool call's: the step stays waiting for the owner, so releasing the
+    /// stop does not let a run carry on by a decision taken under it.
+    /// Rejecting stays possible.
     pub async fn automation_decide(
         &self,
         actor: &Actor,
@@ -381,6 +442,9 @@ impl AppCore {
         approve: bool,
         note: Option<String>,
     ) -> CoreResult<WorkflowRun> {
+        if approve {
+            self.ensure_running()?;
+        }
         let pending = self
             .automation
             .pending_approvals()
@@ -394,7 +458,12 @@ impl AppCore {
             id: run_id.to_string(),
             company: pending.run.company,
             risk: step_risk(&detail, &pending.step_id),
-            requires: ApproverRequirement::ByRisk,
+            // The owner's cost limit is decided by the owner alone.
+            requires: if pending.approval.source == aai_automation::ApprovalSource::Cost {
+                ApproverRequirement::Owner
+            } else {
+                ApproverRequirement::ByRisk
+            },
             requested_by: None,
             summary: format!("{}: {}", pending.workflow_name, pending.approval.prompt),
         };

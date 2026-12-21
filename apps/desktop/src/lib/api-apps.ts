@@ -5,9 +5,13 @@
  */
 import { call, type CompanyId, type EmployeeId, type IsoDateTime } from "./api";
 import type { LaunchStatus, McpServerId, ToolApproval, WorkforceState } from "./api-extensions";
+import { queryKeys } from "./events";
+
+/** Query key of the apps overview; under `extensions`, so MCP changes refresh it. */
+export const APPS_QUERY_KEY = [...queryKeys.extensions, "apps"] as const;
 
 export type AppProvenance = "official" | "community" | "unverified" | "builtin";
-export type AppCategory = "productivity" | "documents" | "design" | "research" | "data" | "automation" | "coding" | "communication" | "other";
+export type AppCategory = "productivity" | "documents" | "design" | "research" | "data" | "automation" | "coding" | "hosting" | "communication" | "customers" | "marketing" | "finance" | "other";
 export type AppAccess = "read" | "write" | "destructive";
 export type NeedKind = "api_token" | "bot_token" | "oauth" | "setting";
 export type AppSupport = "supported" | "oauth_not_supported" | "builtin";
@@ -34,6 +38,8 @@ export interface AppEntry {
   featured: boolean;
   version: string;
   summary: string;
+  /** `summary` in the app's other languages (aai-app catalogue.rs `summaries`); absent when there are none. */
+  summaries?: Partial<Record<"pl" | "sv" | "de" | "es" | "fr" | "uk" | "pt-BR", string>>;
   description: string;
   website: string;
   privacy_url: string | null;

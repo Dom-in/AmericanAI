@@ -4,8 +4,10 @@ import { Badge, EmptyState, ErrorState, Skeleton } from "@/components/ui";
 import type { AppCard, AppsOverview } from "@/lib/api-apps";
 import { t, useT } from "@/lib/i18n";
 import { CardGrid, MarketCard, MarketSection } from "../components";
+import { localSummary } from "../localized";
 import { marketplacePath, type MarketplaceListProps } from "../registry";
-import { featuredApps, filterApps, needsSummary } from "./logic";
+import { AppLogo } from "./AppLogo";
+import { featuredApps, filterApps, needsSummary, notReady } from "./logic";
 import { useApps } from "./links";
 import "./apps.css";
 
@@ -13,6 +15,12 @@ export function AppsList({ query, category }: MarketplaceListProps) {
   useT();
   const apps = useApps();
   return <AppsListView data={apps.data} error={apps.error} loading={apps.isPending} onRetry={() => void apps.refetch()} query={query} category={category} />;
+}
+
+/** For the shell's search: how many apps match, or `null` until they are loaded. */
+export function useAppMatches(query: string): number | null {
+  const apps = useApps();
+  return apps.data ? filterApps(apps.data.apps, query, null).length : null;
 }
 
 export interface AppsListViewProps extends MarketplaceListProps {
@@ -26,12 +34,12 @@ export function AppsListView({ data, error, loading, onRetry, query, category }:
   if (error) return <ErrorState error={error} title={t("marketplaceApps.loadFailed")} onRetry={onRetry} />;
   if (loading || !data) return <Skeleton lines={4} />;
   const all = filterApps(data.apps, query, category);
+  // A search keeps one list, so the app that was named stays on top.
   const featured = featuredApps(data.apps, query, category);
+  const later = query.trim() ? [] : all.filter((c) => notReady(c) && !featured.includes(c));
+  const rest = all.filter((c) => !featured.includes(c) && !later.includes(c));
   return (
     <>
-      <p className="muted market-note">
-        {t("marketplaceApps.intro")} <Link to="/mcp">{t("marketplaceApps.advancedLink")}</Link>
-      </p>
       {featured.length > 0 && (
         <MarketSection title={t("marketplaceApps.featured")}>
           <CardGrid label={t("marketplaceApps.featured")}>{featured.map((c) => <AppCardView key={c.app.id} card={c} />)}</CardGrid>
@@ -42,11 +50,24 @@ export function AppsListView({ data, error, loading, onRetry, query, category }:
           <p>{data.apps.length === 0 ? t("marketplaceApps.emptyBody") : t("marketplaceApps.noMatchBody")}</p>
         </EmptyState>
       ) : (
-        <MarketSection title={t("marketplaceApps.allApps")}>
-          <CardGrid label={t("marketplaceApps.allApps")}>{all.map((c) => <AppCardView key={c.app.id} card={c} />)}</CardGrid>
-        </MarketSection>
+        <>
+          {rest.length > 0 && (
+            <MarketSection title={featured.length > 0 ? t("marketplaceApps.allApps") : null}>
+              <CardGrid label={t("marketplaceApps.tab")}>{rest.map((c) => <AppCardView key={c.app.id} card={c} />)}</CardGrid>
+            </MarketSection>
+          )}
+          {later.length > 0 && (
+            <MarketSection title={t("marketplaceApps.notReady")}>
+              <p className="muted market-note">{t("marketplaceApps.notReadyBody")}</p>
+              <CardGrid label={t("marketplaceApps.notReady")}>{later.map((c) => <AppCardView key={c.app.id} card={c} />)}</CardGrid>
+            </MarketSection>
+          )}
+        </>
       )}
-      <p className="muted market-note">{t("marketplaceApps.checked", { date: data.checked })}</p>
+      <p className="muted market-note">
+        {t("marketplaceApps.checked", { date: data.checked })} {t("marketplaceApps.advanced")} <Link to="/mcp">{t("marketplaceApps.advancedLink")}</Link>
+      </p>
+      <p className="muted market-note">{t("marketplaceApps.trademarks")}</p>
     </>
   );
 }
@@ -69,8 +90,8 @@ function AppCardView({ card }: { card: AppCard }) {
       name={app.name}
       publisher={app.publisher}
       provenance={app.provenance}
-      version={app.version}
-      summary={app.summary}
+      summary={localSummary(app)}
+      icon={<AppLogo id={app.id} name={app.name} />}
       action={action}
       meta={<span className="muted">{t(`marketplaceApps.needsShort.${needsSummary(app)}`)}</span>}
     />

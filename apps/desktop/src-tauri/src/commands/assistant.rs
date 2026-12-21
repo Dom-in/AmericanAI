@@ -4,6 +4,7 @@
 
 use crate::error::ApiResult;
 use crate::state::AppState;
+use aai_app::Readable;
 use aai_app::assistant::AssistantThread;
 use aai_assistant::{
     AssistantMessage, ConversationId, DelegationView, Proposal, ProposalId, Today, TurnOutcome,
@@ -16,7 +17,11 @@ pub async fn assistant_conversation(
     state: State<'_, AppState>,
     limit: Option<u32>,
 ) -> ApiResult<AssistantThread> {
-    Ok(state.core.assistant_thread(limit).await?)
+    Ok(state
+        .reading(Readable::OwnerData)
+        .await?
+        .assistant_thread(limit)
+        .await?)
 }
 
 #[tauri::command]
@@ -25,7 +30,8 @@ pub async fn assistant_delegations(
     open_only: Option<bool>,
 ) -> ApiResult<Vec<DelegationView>> {
     Ok(state
-        .core
+        .reading(Readable::OwnerData)
+        .await?
         .assistant_delegations(open_only.unwrap_or(false))
         .await?)
 }
@@ -37,7 +43,8 @@ pub async fn assistant_proposals(
     open_only: Option<bool>,
 ) -> ApiResult<Vec<Proposal>> {
     Ok(state
-        .core
+        .reading(Readable::OwnerData)
+        .await?
         .assistant_proposals(open_only.unwrap_or(true))
         .await?)
 }
@@ -77,15 +84,22 @@ pub async fn assistant_dismiss_proposal(
     state: State<'_, AppState>,
     id: ProposalId,
 ) -> ApiResult<()> {
-    // Only a signed-in session may decide; dismissing creates nothing.
-    state.owner.current().await?;
-    Ok(state.core.assistant_dismiss_proposal(id).await?)
+    // The owner's assistant: only the owner or an admin decides.
+    Ok(state
+        .reading(Readable::OwnerData)
+        .await?
+        .assistant_dismiss_proposal(id)
+        .await?)
 }
 
 /// The Today panel: what needs the owner, what runs, what got done today.
 #[tauri::command]
 pub async fn assistant_today(state: State<'_, AppState>) -> ApiResult<Today> {
-    Ok(state.core.assistant_today().await?)
+    Ok(state
+        .reading(Readable::OwnerData)
+        .await?
+        .assistant_today()
+        .await?)
 }
 
 // ---- delegation history, clarifications and staff proposals ----------------
@@ -100,7 +114,8 @@ pub async fn assistant_delegation_history(
     limit: u32,
 ) -> ApiResult<Vec<aai_assistant::DelegationRecord>> {
     Ok(state
-        .core
+        .reading(Readable::OwnerData)
+        .await?
         .assistant
         .delegation_history(company_id, limit)
         .await?)
@@ -111,7 +126,12 @@ pub async fn assistant_clarifications(
     state: State<'_, AppState>,
     awaiting_only: bool,
 ) -> ApiResult<Vec<aai_assistant::Clarification>> {
-    Ok(state.core.assistant.clarifications(awaiting_only).await?)
+    Ok(state
+        .reading(Readable::OwnerData)
+        .await?
+        .assistant
+        .clarifications(awaiting_only)
+        .await?)
 }
 
 /// Answer "which company?" for a waiting request, as the signed-in person.
@@ -133,8 +153,12 @@ pub async fn assistant_dismiss_clarification(
     state: State<'_, AppState>,
     id: aai_assistant::ClarificationId,
 ) -> ApiResult<()> {
-    state.owner.current().await?;
-    Ok(state.core.assistant.dismiss_clarification(id).await?)
+    Ok(state
+        .reading(Readable::OwnerData)
+        .await?
+        .assistant
+        .dismiss_clarification(id)
+        .await?)
 }
 
 /// Ask the assistant to review a company's staffing now.
@@ -150,12 +174,14 @@ pub async fn assistant_review_company(
         .await?)
 }
 
+/// Staff proposals of the companies the signed-in person may view.
 #[tauri::command]
 pub async fn assistant_staff_proposals(
     state: State<'_, AppState>,
     filter: aai_assistant::StaffFilter,
 ) -> ApiResult<Vec<aai_assistant::StaffProposal>> {
-    Ok(state.core.assistant.staff_proposals(filter).await?)
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.assistant_staff_proposals(&actor, filter).await?)
 }
 
 /// Accept a staff proposal and carry it out as the signed-in person. The

@@ -140,6 +140,25 @@ pub struct EmployeeDef {
     #[serde(default)]
     pub dotted_line_departments: Vec<String>,
     pub model_hints: ModelHintsDef,
+    /// Whether the employee was hired from a marketplace package, whose
+    /// network limit then applies to them. Absent in files written before
+    /// this field existed: the import then keeps the employee off the network.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<OriginDef>,
+}
+
+/// Where an employee's instructions came from.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum OriginDef {
+    /// Hired without a package: no package limits them.
+    NoPackage,
+    Package {
+        package_id: String,
+        version: String,
+        content_path: String,
+        content_hash: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

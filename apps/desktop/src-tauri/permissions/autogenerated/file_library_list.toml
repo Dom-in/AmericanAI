@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-file-library-list"
+description = "Enables the file_library_list command without any pre-configured scope."
+commands.allow = ["file_library_list"]
+
+[[permission]]
+identifier = "deny-file-library-list"
+description = "Denies the file_library_list command without any pre-configured scope."
+commands.deny = ["file_library_list"]

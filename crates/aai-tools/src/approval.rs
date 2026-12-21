@@ -19,6 +19,10 @@ use std::fmt;
 use std::str::FromStr;
 use uuid::Uuid;
 
+mod edits;
+
+pub use edits::{ApprovalEdit, EditedCall};
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct ApprovalId(pub Uuid);

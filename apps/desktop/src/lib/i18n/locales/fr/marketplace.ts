@@ -1,11 +1,12 @@
 export default {
   title: "Place de marché",
-  description: "Des compétences et des apps publiées par d'autres : qui les a faites, ce qu'elles peuvent faire et ce dont elles ont besoin de votre part. Rien n'est installé ni connecté sans votre accord.",
+  description: "Trouvez un employé, apprenez quelque chose à votre équipe ou connectez une app. Rien n'est ajouté sans votre accord.",
   tabs: "Sections de la place de marché",
   search: "Rechercher",
-  searchPlaceholder: "Rechercher dans {tab}",
+  searchPlaceholder: "Rechercher des agents, des compétences et des apps",
+  matches: "Résultats : {count}",
   categories: "Catégories",
-  allCategories: "Toutes",
+  allCategories: "Toutes les catégories",
   by: "par {publisher}",
   back: "Retour à la place de marché",
   information: "Informations",
@@ -22,4 +23,5 @@ export default {
   "provenanceHint.community": "Fait par quelqu'un d'autre que l'entreprise qui fournit le service. Vérifiez-le avant de l'utiliser.",
   "provenanceHint.unverified": "Référencé par un tiers ; personne n'a vérifié qui l'a publié.",
   "provenanceHint.builtin": "Fait partie d'AmericanAI.",
+  detailsInEnglish: "Seul le court résumé est traduit. Les détails ci-dessous sont en anglais.",
 };

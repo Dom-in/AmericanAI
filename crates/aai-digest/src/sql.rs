@@ -51,6 +51,36 @@ pub const ATTN_APPROVALS: &str = concat!(
     " WHERE a.status = 'pending' ORDER BY a.created_at LIMIT ?"
 );
 
+/// Automation runs held for a decision, oldest first: the automation's name
+/// and what is asked. idx_automation_runs_status.
+pub const ATTN_AUTOMATIONS: &str = "SELECT g.id, w.name AS title, json_extract(q.approval, '$.prompt') AS detail, g.company_id, \
+     c.name AS company_name, NULL AS employee_id, NULL AS employee_name, \
+     COALESCE(json_extract(q.approval, '$.requested_at'), q.started_at) AS since, NULL AS tag, g.id AS link_id \
+     FROM automation_runs g JOIN automation_step_runs q ON q.run_id = g.id AND q.step_id = g.current_step \
+     JOIN automation_workflows w ON w.id = g.workflow_id LEFT JOIN companies c ON c.id = g.company_id \
+     WHERE g.status = 'waiting_approval' ORDER BY g.created_at LIMIT ?";
+
+/// A question waits only while its run can still read the answer (the same
+/// rule as `QuestionStore::open`). Primary keys.
+macro_rules! question_still_read {
+    () => {
+        " AND EXISTS (SELECT 1 FROM agent_runs r WHERE r.id = o.run_id AND r.status NOT IN ('completed', 'failed')) \
+          AND NOT EXISTS (SELECT 1 FROM tasks t WHERE t.id = o.task_id AND t.status IN ('completed', 'cancelled', 'failed'))"
+    };
+}
+
+/// Employees' questions waiting for an answer, oldest first.
+/// idx_employee_questions_status.
+pub const ATTN_QUESTIONS: &str = concat!(
+    "SELECT o.id, o.question AS title, NULL AS detail, o.company_id, c.name AS company_name, ",
+    "o.employee_id, e.name AS employee_name, o.asked_at AS since, o.status AS tag, o.id AS link_id ",
+    "FROM employee_questions o",
+    names!("o"),
+    " WHERE o.status = 'open'",
+    question_still_read!(),
+    " ORDER BY o.asked_at LIMIT ?"
+);
+
 /// Plans waiting for approval or answers. idx_planner_sessions_company.
 pub const ATTN_PLANS: &str = "SELECT s.id, s.objective AS title, NULL AS detail, s.company_id, c.name AS company_name, \
      NULL AS employee_id, NULL AS employee_name, s.updated_at AS since, s.status AS tag, s.id AS link_id \
@@ -164,6 +194,19 @@ pub const BADGE_APPROVALS: &str = badge_outer!(
     "SELECT company_id, employee_id FROM tool_approvals WHERE status = 'pending' LIMIT ?"
 );
 
+pub const BADGE_AUTOMATIONS: &str = badge_outer!(
+    "SELECT company_id, NULL AS employee_id FROM automation_runs WHERE status = 'waiting_approval' LIMIT ?"
+);
+
+pub const BADGE_QUESTIONS: &str = concat!(
+    "SELECT x.company_id, c.name AS company_name, x.employee_id, e.name AS employee_name, ",
+    "e.company_id AS employee_company_id, COUNT(*) AS n FROM (",
+    "SELECT o.company_id, o.employee_id FROM employee_questions o WHERE o.status = 'open'",
+    question_still_read!(),
+    " LIMIT ?) x LEFT JOIN companies c ON c.id = x.company_id LEFT JOIN employees e ON e.id = x.employee_id ",
+    "GROUP BY x.company_id, x.employee_id"
+);
+
 pub const BADGE_REVIEWS: &str = badge_outer!(
     "SELECT company_id, assignee_id AS employee_id FROM tasks WHERE status = 'reviewing' LIMIT ?"
 );
@@ -249,6 +292,8 @@ pub const TODAY_SPEND_BY_COMPANY: &str = "SELECT e.company_id, c.name AS company
 /// Every statement, with a name, for the query-plan test.
 pub const ALL: &[(&str, &str)] = &[
     ("ATTN_APPROVALS", ATTN_APPROVALS),
+    ("ATTN_AUTOMATIONS", ATTN_AUTOMATIONS),
+    ("ATTN_QUESTIONS", ATTN_QUESTIONS),
     ("ATTN_PLANS", ATTN_PLANS),
     ("ATTN_PROPOSALS", ATTN_PROPOSALS),
     ("ATTN_INBOX", ATTN_INBOX),
@@ -258,6 +303,8 @@ pub const ALL: &[(&str, &str)] = &[
     ("ATTN_RUNS_STALLED", ATTN_RUNS_STALLED),
     ("ATTN_NOTIFICATIONS", ATTN_NOTIFICATIONS),
     ("BADGE_APPROVALS", BADGE_APPROVALS),
+    ("BADGE_AUTOMATIONS", BADGE_AUTOMATIONS),
+    ("BADGE_QUESTIONS", BADGE_QUESTIONS),
     ("BADGE_REVIEWS", BADGE_REVIEWS),
     ("BADGE_PLANS", BADGE_PLANS),
     ("BADGE_PROPOSALS", BADGE_PROPOSALS),

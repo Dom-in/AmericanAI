@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { Grant } from "./api-grants";
 import type { CheckupReport, Finding } from "./api-checkup";
-import type { NotifyPrefs } from "./api-notify";
+import { DIGEST_INTERVALS, FOCUS_MODES, REMIND_HOURS, type NotifyPrefs } from "./api-notify";
 import type { FileChange, RestoreRecord } from "./api-undo";
 import { allClear, countBySeverity, fixRoute, sortFindings } from "./checkup";
 import { grantState, reasonOk, sortGrants } from "./grants";
-import { defaultKind, inputToTime, kindPrefs, quietHoursValid, timeToInput, withKindToast } from "./notify";
+import { DEFAULT_REMIND_HOURS, defaultKind, inputToTime, kindPrefs, quietHoursValid, timeToInput, withKindToast } from "./notify";
 import { canRestore, restoreSummaryText, summarizeRestore } from "./undo";
 
 describe("undo", () => {
@@ -45,7 +45,7 @@ describe("grants", () => {
 });
 
 describe("notification preferences", () => {
-  const prefs: NotifyPrefs = { enabled: true, kinds: {}, quiet_hours: null, critical_bypasses_quiet_hours: false, suppress_when_focused: true };
+  const prefs: NotifyPrefs = { enabled: true, kinds: {}, quiet_hours: null, critical_bypasses_quiet_hours: false, approvals_bypass_quiet_hours: false, suppress_when_focused: true, focus: "off", digest_every_mins: 30, remind_after_hours: 4 };
   it("uses the backend defaults for kinds not stored", () => {
     expect(defaultKind("tool_approval").toast).toBe(true);
     expect(defaultKind("task_completed").toast).toBe(false);
@@ -55,6 +55,14 @@ describe("notification preferences", () => {
     const next = withKindToast(prefs, "review", false);
     expect(next.kinds.review).toEqual({ toast: false, max_per_hour: 6, coalesce_secs: 120 });
     expect(prefs.kinds.review).toBeUndefined();
+  });
+  it("offers only what the backend accepts for focus mode and reminders", () => {
+    // aai-notify FocusMode, DIGEST_INTERVALS and MAX_REMIND_HOURS (72).
+    expect([...FOCUS_MODES]).toEqual(["off", "decisions_only", "digest"]);
+    expect([...DIGEST_INTERVALS]).toEqual([15, 30, 60]);
+    expect(REMIND_HOURS.every((h) => h >= 1 && h <= 72)).toBe(true);
+    expect(REMIND_HOURS).toContain(DEFAULT_REMIND_HOURS);
+    expect(DIGEST_INTERVALS).toContain(prefs.digest_every_mins as 15 | 30 | 60);
   });
   it("converts times and refuses equal quiet-hour ends", () => {
     expect(timeToInput("22:00:00")).toBe("22:00");

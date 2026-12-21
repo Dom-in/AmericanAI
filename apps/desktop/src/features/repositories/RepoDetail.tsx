@@ -1,6 +1,7 @@
-/** One repository: Branches & PRs, Settings, Project setup, Sync history. */
+/** One repository: the work in it, its settings, its checks and its updates. */
 import { useId, useState, type KeyboardEvent } from "react";
 import { Panel, cx } from "@/components/ui";
+import { ActionsPanel } from "@/features/repo-actions/ActionsPanel";
 import { ApprovalsPanel } from "./ApprovalsPanel";
 import { BranchesTab } from "./BranchesTab";
 import { ProjectSetupTab } from "./ProjectSetupTab";
@@ -9,15 +10,16 @@ import { SyncTab } from "./SyncTab";
 import type { PrereqStatus, RepoSyncSettings, RepoSyncView, RepositoriesApi } from "./types";
 import { useT, localizeFields } from "@/lib/i18n";
 
-export type DetailTab = "branches" | "settings" | "setup" | "sync";
+export type DetailTab = "branches" | "actions" | "settings" | "setup" | "sync";
 
 export const DETAIL_TABS: readonly { id: DetailTab; label: string }[] = [
-  { id: "branches", label: "Branches & PRs" },
+  { id: "branches", label: "Work" },
+  { id: "actions", label: "Actions" },
   { id: "settings", label: "Settings" },
-  { id: "setup", label: "Project setup" },
-  { id: "sync", label: "Sync history" },
+  { id: "setup", label: "Checks" },
+  { id: "sync", label: "Updates" },
 ];
-for (const tab of DETAIL_TABS) localizeFields(tab, `repositories.tab.${tab.id}`, ["label"]);
+for (const tab of DETAIL_TABS) localizeFields(tab, tab.id === "actions" ? "repoActions.tab" : `repositories.tab.${tab.id}`, ["label"]);
 
 export interface RepoDetailProps {
   api: RepositoriesApi;
@@ -67,6 +69,7 @@ export function RepoDetail({ api, view, employees, onChanged, onSynced, onInstal
       </div>
       <div className="rp-tabpanel" id={`${base}-panel`} role="tabpanel" aria-labelledby={`${base}-tab-${tab}`}>
         {tab === "branches" && <BranchesTab api={api} view={view} employees={employees} onOpenTask={onOpenTask} />}
+        {tab === "actions" && <ActionsPanel repositoryId={view.repository_id} repositoryName={view.full_name} />}
         {tab === "settings" && <SettingsTab key={view.repository_id} api={api} view={view} employees={employees} onChanged={onChanged} />}
         {tab === "setup" && <ProjectSetupTab api={api} view={view} onInstallPrereq={onInstallPrereq} />}
         {tab === "sync" && <SyncTab api={api} view={view} employees={employees} onSynced={onSynced} />}

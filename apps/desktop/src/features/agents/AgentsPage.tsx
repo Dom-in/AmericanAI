@@ -1,25 +1,36 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { SplitView } from "@/components/SplitView";
+import { RunHeader } from "./RunHeader";
+import { RunSideList } from "./RunSideList";
 import { RunTranscript } from "./RunTranscript";
+import { RunWall } from "./RunWall";
 import { SaveAsSkillButton } from "./SaveAsSkillButton";
 import { ArrowLeft, RotateCw, Users } from "lucide-react";
 import { useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
 import { AgentStatusMark, RunRow } from "@/components/work";
-import { Button, EmptyState, ErrorState, Page, Panel, Skeleton } from "@/components/ui";
+import { Button, EmptyState, ErrorState, Page, Panel, Segmented, Skeleton } from "@/components/ui";
 import { AGENT_STATUSES, api, type RunDetail, type RunSummary } from "@/lib/api";
 import { queryKeys } from "@/lib/events";
-import { formatClock, formatDateTime, formatRelative, formatTokens, humanize } from "@/lib/format";
+import { formatClock, formatDateTime, formatRelative, humanize } from "@/lib/format";
 import { useAgentRuns, useEmergencyStop, useRun } from "@/lib/queries";
 import { toast } from "@/lib/toast";
 import { AGENT_STATUS, handoverReasonText, runFinished } from "@/lib/work";
 import { t } from "@/lib/i18n";
+import { ContextMeter } from "@/features/context-meter/ContextMeter";
+import { RunStatus } from "@/features/run-status/RunStatus";
 import { ProjectNotesPanel } from "@/features/project-notes/ProjectNotesPanel";
+import "./runs.css";
+import { taskTitle } from "@/lib/backendText";
 
 export function AgentsPage() {
   const client = useQueryClient();
   const runs = useAgentRuns(null);
   const stopState = useEmergencyStop();
   const [showKey, setShowKey] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const view = params.get("view") === "wall" ? "wall" : "list";
+  const setView = (v: "list" | "wall") => setParams(v === "wall" ? { view: "wall" } : {}, { replace: true });
   const stop = useMutation({
     mutationFn: (runId: string) => api.workStop(runId),
     onSuccess: () => void client.invalidateQueries({ queryKey: queryKeys.work }),
@@ -55,10 +66,22 @@ export function AgentsPage() {
     <Page
       title={t("runs.title")}
       description={t("runs.description")}
+      wide={view === "wall"}
       actions={
-        <Button onClick={() => setShowKey((s) => !s)} aria-expanded={showKey}>
-          {showKey ? t("runs.hideKey") : t("runs.statusKey")}
-        </Button>
+        <>
+          <Segmented
+            label={t("runWall.viewLabel")}
+            value={view}
+            options={[
+              { value: "list", label: t("runWall.viewList") },
+              { value: "wall", label: t("runWall.viewWall") },
+            ]}
+            onChange={setView}
+          />
+          <Button variant="ghost" onClick={() => setShowKey((s) => !s)} aria-expanded={showKey}>
+            {showKey ? t("runs.hideKey") : t("runs.statusKey")}
+          </Button>
+        </>
       }
     >
       {runs.error && <ErrorState error={runs.error} title={t("runs.loadFailed")} onRetry={() => void runs.refetch()} />}
@@ -74,45 +97,48 @@ export function AgentsPage() {
           </ul>
         </Panel>
       )}
-      {runs.isPending && (
+      {view === "wall" && <RunWall />}
+      {view === "list" && runs.isPending && (
         <div className="panel">
           <Skeleton lines={4} />
         </div>
       )}
-      {runs.data && all.length === 0 && (
+      {view === "list" && runs.data && all.length === 0 && (
         <div className="panel">
-          <EmptyState icon={Users} title={t("runs.noRuns")}>
+          <EmptyState
+            icon={Users}
+            title={t("runs.noRuns")}
+            actions={
+              <Link to="/tasks" className="btn btn-primary">
+                <span>{t("companyScreens.goToTasks")}</span>
+              </Link>
+            }
+          >
             <p>{t("runs.noRunsBody")}</p>
           </EmptyState>
         </div>
       )}
-      {runs.data && all.length > 0 && (
+      {view === "list" && runs.data && all.length > 0 && (
         <>
           <Panel title={t("runs.workingNow", { count: working.length })} flush>
             {working.length === 0 ? <EmptyState compact title={t("runs.nobodyWorking")} /> : list(working)}
           </Panel>
-          <Panel
-            title={t("runs.heldUp", { count: held.length })}
-            flush
-            actions={
-              waitingForModel.length > 0 ? (
-                <Button size="sm" icon={RotateCw} onClick={() => resume.mutate()} busy={resume.isPending} disabled={stopState.data?.engaged} title={stopState.data?.engaged ? t("runs.releaseStopFirst") : undefined}>
-                  {t("runs.retryWaiting", { count: waitingForModel.length })}
-                </Button>
-              ) : undefined
-            }
-          >
-            {held.length === 0 ? (
-              <EmptyState compact title={t("runs.nothingHeld")} />
-            ) : (
-              <>
-                {waitingForModel.length > 0 && (
-                  <p className="panel-note muted">{t("runs.waitingNote")}</p>
-                )}
-                {list(held)}
-              </>
-            )}
-          </Panel>
+          {held.length > 0 && (
+            <Panel
+              title={t("runs.heldUp", { count: held.length })}
+              flush
+              actions={
+                waitingForModel.length > 0 ? (
+                  <Button size="sm" icon={RotateCw} onClick={() => resume.mutate()} busy={resume.isPending} disabled={stopState.data?.engaged} title={stopState.data?.engaged ? t("runs.releaseStopFirst") : undefined}>
+                    {t("runs.retryWaiting", { count: waitingForModel.length })}
+                  </Button>
+                ) : undefined
+              }
+            >
+              {waitingForModel.length > 0 && <p className="panel-note muted">{t("runs.waitingNote")}</p>}
+              {list(held)}
+            </Panel>
+          )}
           {finished.length > 0 && (
             <Panel title={t("runs.recentlyFinished")} flush>
               {list(finished)}
@@ -132,8 +158,9 @@ export function RunPage() {
   const d = run.data;
   return (
     <Page
-      title={d ? t("runs.runTitle", { employee: d.run.employee_name, task: d.run.task_title ?? t("runs.runFallback") }) : t("runs.run")}
+      title={d ? t("runs.runTitle", { employee: d.run.employee_name, task: taskTitle(d.run.task_title) ?? t("runs.runFallback") }) : t("runs.run")}
       description={d ? t("runs.started", { time: formatDateTime(d.run.created_at) }) : undefined}
+      wide
       actions={
         <>
           {d && d.run.status === "completed" && d.run.task_id && <SaveAsSkillButton runId={d.run.id} />}
@@ -144,13 +171,27 @@ export function RunPage() {
         </>
       }
     >
-      {run.error && <ErrorState error={run.error} title={t("runs.runLoadFailed")} onRetry={() => void run.refetch()} />}
-      {run.isPending && (
-        <div className="panel">
-          <Skeleton lines={6} />
-        </div>
-      )}
-      {d && <RunBody detail={d} />}
+      <SplitView
+        className="run-split"
+        storageKey="run-view"
+        defaultWidth={260}
+        minWidth={200}
+        maxWidth={420}
+        listLabel={t("runView.sideLabel")}
+        detailLabel={t("runs.run")}
+        list={<RunSideList current={runId ?? null} />}
+        detail={
+          <>
+            {run.error && <ErrorState error={run.error} title={t("runs.runLoadFailed")} onRetry={() => void run.refetch()} />}
+            {run.isPending && (
+              <div className="panel">
+                <Skeleton lines={6} />
+              </div>
+            )}
+            {d && <RunBody detail={d} />}
+          </>
+        }
+      />
     </Page>
   );
 }
@@ -178,50 +219,9 @@ function RunBody({ detail }: { detail: RunDetail }) {
   const n = detail.notes;
   return (
     <>
-      <section className="panel">
-        <div className="panel-body">
-          <dl className="dl">
-            <dt>{t("runs.status")}</dt>
-            <dd>
-              <AgentStatusMark status={r.status} /> {r.status_reason && <span className="muted selectable">{r.status_reason}</span>}
-            </dd>
-            <dt>{t("runs.employee")}</dt>
-            <dd>
-              <Link to={`/employees/${r.employee_id}`} className="link-btn">
-                {r.employee_name}
-              </Link>{" "}
-              <span className="muted">{r.employee_title}</span>
-            </dd>
-            <dt>{t("runs.task")}</dt>
-            <dd>
-              {r.task_id ? (
-                <Link to={`/tasks/${r.task_id}`} className="link-btn">
-                  {r.task_title ?? t("runs.task")}
-                </Link>
-              ) : (
-                <span className="muted">{t("runs.none")}</span>
-              )}
-            </dd>
-            <dt>{t("runs.model")}</dt>
-            <dd>
-              {r.current_model ? (
-                <>
-                  <span className="mono">{r.current_model.model_id}</span> <span className="muted">({r.current_model.provider})</span>
-                </>
-              ) : (
-                <span className="muted">{t("runs.notChosen")}</span>
-              )}
-              {r.model_switches > 0 && <span className="muted"> · {t("runs.switched", { count: r.model_switches })}</span>}
-            </dd>
-            <dt>{t("runs.steps")}</dt>
-            <dd className="num">{r.steps}</dd>
-            <dt>{t("runs.tokens")}</dt>
-            <dd className="num">{t("runs.tokensValue", { input: formatTokens(r.input_tokens), output: formatTokens(r.output_tokens) })}</dd>
-            <dt>{t("runs.finished")}</dt>
-            <dd>{r.finished_at ? formatDateTime(r.finished_at) : <span className="muted">{t("runs.notFinished")}</span>}</dd>
-          </dl>
-        </div>
-      </section>
+      <RunHeader detail={detail} />
+      <RunTranscript detail={detail} />
+      <RunStatus runId={r.id} showWorking={false} showFinished={false} />
 
       <div className="profile-grid">
         <Panel title={t("runs.objective")}>
@@ -229,6 +229,8 @@ function RunBody({ detail }: { detail: RunDetail }) {
         </Panel>
         <Panel title={runFinished(r.status) ? t("runs.result") : t("runs.resultSoFar")}>{detail.result ? <p className="prose selectable">{detail.result}</p> : <p className="muted">{t("runs.nothingHandedIn")}</p>}</Panel>
       </div>
+
+      <ContextMeter target={{ run: r.id }} />
 
       <Panel title={t("runs.ownNotes")}>
         {n.completed.length + n.decisions.length + n.findings.length + n.files_modified.length + n.blockers.length + n.pending.length === 0 && !n.next_action ? (
@@ -304,7 +306,6 @@ function RunBody({ detail }: { detail: RunDetail }) {
         )}
       </Panel>
 
-      <RunTranscript detail={detail} />
     </>
   );
 }

@@ -41,7 +41,10 @@ from management or the owner, reuse an existing employee, or denied with a
 `DenialCode`); `Recruiter::execute` carries out an approved proposal;
 `evaluate_and_hire` does both when no approval is needed.
 
-Templates: `software_studio`, `game_studio`, `research_lab`, `solo_founder`.
+Templates: `software_studio`, `game_studio`, `research_lab`, `solo_founder`,
+`online_shop`, `content_creator`, `freelance_dev`, `study_helper`,
+`local_business`, `research_team`, `americasm_dev`. Each has an `icon` word
+(drawn by `features/companies/TemplateIcon.tsx`) and `starter_tasks`.
 Creation from a template is one transaction.
 
 ## Invariants and tests

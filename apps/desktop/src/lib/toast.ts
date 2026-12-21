@@ -45,7 +45,8 @@ export function dismissToast(id: number): void {
   emit();
 }
 
-export function toast(tone: ToastTone, title: string, detail?: string): void {
+/** Shows a toast; returns its id, for `dismissToast` when what it says stops being true. */
+export function toast(tone: ToastTone, title: string, detail?: string): number {
   const id = nextId++;
   const kept = toasts.slice(-3);
   for (const dropped of toasts.slice(0, -3)) {
@@ -61,6 +62,7 @@ export function toast(tone: ToastTone, title: string, detail?: string): void {
     if (!paused) startTimer(id, timer);
   }
   emit();
+  return id;
 }
 
 /** Stops every countdown while the pointer or keyboard focus is on the toasts. */

@@ -118,7 +118,7 @@ export async function call<T>(command: string, args?: Record<string, unknown>): 
 // ---- provider catalogue (aai-gateway/src/catalog.rs) -----------------------
 
 /**
- * aai-gateway `ProviderKind` serde names, in `ProviderKind::ALL` order (45 kinds).
+ * aai-gateway `ProviderKind` serde names, in `ProviderKind::ALL` order (46 kinds).
  * The type stays open: a newer backend may send a kind this build does not list.
  */
 export const KNOWN_PROVIDER_KINDS = [
@@ -167,6 +167,7 @@ export const KNOWN_PROVIDER_KINDS = [
   "baseten",
   "jan",
   "gpt4all",
+  "chat_gpt_plan",
 ] as const;
 
 export type KnownProviderKind = (typeof KNOWN_PROVIDER_KINDS)[number];
@@ -188,7 +189,7 @@ export interface ProviderDescriptor {
 
 // ---- accounts (aai-gateway/src/accounts.rs, gateway.rs) --------------------
 
-export type AuthMethod = "api_key" | "none";
+export type AuthMethod = "api_key" | "none" | "oauth";
 export type HealthStatus = "unknown" | "healthy" | "degraded" | "unavailable";
 
 export interface AccountHealth {
@@ -415,6 +416,10 @@ export interface TurnRequest {
   text: string | null;
   account_id: AccountId;
   model_id: string;
+  /** Ids of stored files that go with the new message (`api-attachments.ts`). */
+  attachments?: string[];
+  /** The owner was shown that files already in the chat go to this account for the first time. */
+  older_files_ok?: boolean;
 }
 
 export type CancelReason = "user" | "emergency_stop";
@@ -481,6 +486,7 @@ export const EVENT_KINDS = [
   "settings_changed",
   "emergency_stop",
   "emergency_resume",
+  "device_stop_incomplete",
   "agent_started",
   "agent_resumed",
   "agent_status_changed",
@@ -502,6 +508,7 @@ export const EVENT_KINDS = [
   "workflow_triggered",
   "workflow_completed",
   "workflow_failed",
+  "workflow_needs_approval",
   "notification_created",
   "budget_warning",
   "budget_blocked",
@@ -524,6 +531,9 @@ export const EVENT_KINDS = [
   "external_agent_status_changed",
   "owner_link_status_changed",
   "checkup_completed",
+  "message_posted",
+  "message_updated",
+  "messages_read",
 ] as const;
 
 /** Kinds this build knows. The backend enum grows; unknown kinds still display (see `AppEvent.kind`). */
@@ -592,6 +602,24 @@ export interface CompanyPolicy {
   approval_policy: ApprovalPolicy;
   /** Tasks predicted to change the same files: one after the other, or at once with a warning. */
   parallel_overlap: OverlapMode;
+  /** Hold new task starts while this many items (1 to 50) wait for review; null = off (the default). */
+  review_backlog_limit?: number | null;
+}
+
+/** Largest review-backlog limit (aai-org `MAX_REVIEW_BACKLOG_LIMIT`). */
+export const MAX_REVIEW_BACKLOG_LIMIT = 50;
+
+/** `ReviewWait`: a task whose start waits because the owner's review queue is at the company's limit. */
+export interface ReviewWait {
+  task_id: TaskId;
+  task_title: string;
+  company_id: CompanyId;
+  /** `start_refused`: there is room for reviews, but `reason` stopped the start. `owner_start`: held at the emergency stop, starts only with `workStartHeld`. */
+  cause: "review_queue" | "start_refused" | "owner_start";
+  limit: number;
+  waiting_for_review: number;
+  reason: string;
+  since: IsoDateTime;
 }
 
 export type OverlapMode = "serialize" | "warn";
@@ -799,8 +827,12 @@ export interface DepartmentTemplate {
 export interface CompanyTemplate {
   id: string;
   name: string;
+  /** One plain word for the picker's picture (see features/companies/TemplateIcon); empty when unknown. */
+  icon?: string;
   description: string;
   mission: string;
+  /** First tasks the owner could give the new company. */
+  starter_tasks?: string[];
   ceo: RoleTemplate;
   departments: DepartmentTemplate[];
 }
@@ -808,7 +840,9 @@ export interface CompanyTemplate {
 export interface TemplateSummary {
   id: string;
   name: string;
+  icon?: string;
   description: string;
+  starter_tasks?: string[];
   headcount: number;
   departments: string[];
 }
@@ -1178,7 +1212,7 @@ export interface ToolExecution {
   tool: string;
   arguments: unknown;
   effect: ToolEffect;
-  status: "started" | "succeeded" | "failed" | "uncertain";
+  status: "started" | "succeeded" | "failed" | "uncertain" | "awaiting_approval" | "cancelled";
   result: { content: string; is_error: boolean; files_modified?: string[] } | null;
   started_at: IsoDateTime;
   finished_at: IsoDateTime | null;
@@ -1330,6 +1364,8 @@ export interface RunSummary {
   /** A worker in this process is driving the run right now. */
   executing: boolean;
   stop_requested: boolean;
+  /** The question to the owner the run waits for, if it asked one (`api-questions`). */
+  question_id?: string | null;
 }
 
 export interface TaskBrief {
@@ -1451,6 +1487,64 @@ export interface RunDetail {
   tool_calls: AuditRecord[];
   /** The repository instruction files given to the run as untrusted notes (aai-workforce/src/project_notes). */
   project_notes: RunProjectNotes | null;
+  /** Tokens, time and cost per step, as recorded (aai-app/src/run_trace.rs). */
+  trace: RunTrace;
+  /** Steps whose answer stopped at its output limit (aai-runtime RunState.cut_offs). */
+  cut_offs: CutOff[];
+}
+
+/** A step whose answer was cut off at its output limit. `output_tokens`: as the provider reported, `null` if it did not. */
+export interface CutOff {
+  step: number;
+  output_tokens: number | null;
+}
+
+/** One model request a run step made, as the gateway recorded it. `null`: the provider did not report it. */
+export interface RunStepUsage {
+  step: number;
+  at: IsoDateTime;
+  account_id: AccountId;
+  model_id: string;
+  input_tokens: number | null;
+  output_tokens: number | null;
+  cache_read_tokens: number | null;
+  cache_write_tokens: number | null;
+  cost_usd: number | null;
+  latency_ms: number;
+  success: boolean;
+  error_kind: string | null;
+}
+
+/** One launch of an external CLI agent, as the CLI reported it. */
+export interface CliLaunchUsage {
+  at: IsoDateTime;
+  agent_id: string;
+  model_id: string | null;
+  input_tokens: number | null;
+  output_tokens: number | null;
+  cache_read_tokens: number | null;
+  cache_write_tokens: number | null;
+  duration_ms: number;
+  /** About this at the vendor's API list price; never what was billed. `null` without a model, tokens or price. */
+  api_list_price_usd: number | null;
+  /** Claude Code's own estimate (`total_cost_usd`); never what was billed. `null` when it gave none, and for other CLIs. */
+  cli_estimate_usd: number | null;
+  /** Tokens per model; empty when the CLI did not report them so. */
+  models: CliModelTokens[];
+}
+
+/** `aai_extagent::ModelTokens`. */
+export interface CliModelTokens {
+  model: string;
+  input_tokens: number | null;
+  output_tokens: number | null;
+  cache_read_tokens: number | null;
+  cache_write_tokens: number | null;
+}
+
+export interface RunTrace {
+  model_requests: RunStepUsage[];
+  cli_launches: CliLaunchUsage[];
 }
 
 export type AgentFileKind = "agents_md" | "claude_md" | "gemini_md" | "copilot_instructions" | "cursor_rule" | "skill";
@@ -1503,7 +1597,7 @@ export interface AppNotification {
 // ---- preferences and system (aai-app/src/preferences.rs; commands/system.rs)
 
 export type Theme = "dark" | "light" | "system";
-export const ACCENTS = ["cobalt", "teal", "green", "amber", "violet", "rose"] as const;
+export const ACCENTS = ["orange", "clay", "cobalt", "teal", "green", "amber", "violet", "rose"] as const;
 export type Accent = (typeof ACCENTS)[number];
 
 export interface Preferences {
@@ -1512,12 +1606,18 @@ export interface Preferences {
   /** Ids of pinned navigation areas, in display order. */
   pinned: string[];
   nav_collapsed: boolean;
+  /** Every group on the rail instead of the simple five buttons. */
+  show_all_features: boolean;
   /** Check for a signed release once at startup. null: never chosen (first-run setup). */
   auto_check_updates: boolean | null;
+  /** The version whose "What's new" was last closed, or the one a new install started on. null: never stored. */
+  last_seen_version: string | null;
 }
 
 export interface EmergencyStopState {
   engaged: boolean;
+  /** False: the stop holds now but could not be saved yet, so a restart may lose it. The app keeps trying. */
+  saved: boolean;
   /** Chat turns generating right now. */
   active_turns: number;
 }
@@ -1635,6 +1735,8 @@ export const api = {
   workStop: (runId: RunId) => call<null>("work_stop", { runId }),
   workRunning: () => call<ActiveWork[]>("work_running"),
   workOverlaps: (companyId: CompanyId) => call<OverlapNotice[]>("work_overlaps", { companyId }),
+  workReviewWaits: (companyId: CompanyId) => call<ReviewWait[]>("work_review_waits", { companyId }),
+  workStartHeld: (companyId: CompanyId) => call<{ started: number; still_held: number }>("work_start_held", { companyId }),
   workCounts: () => call<WorkCounts>("work_counts"),
   workResumeWaiting: () => call<ResumeAttempt[]>("work_resume_waiting"),
   workDismissError: (taskId: TaskId) => call<null>("work_dismiss_error", { taskId }),
