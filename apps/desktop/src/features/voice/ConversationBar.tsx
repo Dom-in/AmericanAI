@@ -57,6 +57,8 @@ export function ConversationBar({ conversationId, handle, disabled = false }: Pr
   }, [conversationId, talk]);
 
   const on = handsState.phase !== "off";
+  /** Without headphones nothing is taken from the microphone while an answer is heard. */
+  const deaf = voice === "speaking" && !settings?.headphones;
   const { problem } = handsState;
   const status = () => {
     if (on && handsState.turn !== "waiting") return t(handsState.turn === "speaking" ? "voice.hearsYou" : "voice.writing");
@@ -68,7 +70,7 @@ export function ConversationBar({ conversationId, handle, disabled = false }: Pr
   return (
     <section className="talk-bar" aria-label={t("voice.converse")}>
       <div className="talk-bar-row">
-        {on ? <span className="talk-bar-level" aria-hidden style={{ transform: `scale(${1 + handsState.level * 0.6})` }} /> : <TalkButton talk={talk} state={state} disabled={disabled} />}
+        {on ? <span className="talk-bar-level" aria-hidden style={{ transform: `scale(${1 + (deaf ? 0 : handsState.level * 0.6)})` }} /> : <TalkButton talk={talk} state={state} disabled={disabled} />}
         <p className="talk-bar-status">
           <strong>{status()}</strong>
           {!on && voice === "idle" && <Kbd>{TALK_KEYS}</Kbd>}
