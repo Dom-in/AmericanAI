@@ -42,6 +42,19 @@ pub const PROBES: &[(&str, &[&str])] = &[
     ("winget", &["--version"]),
 ];
 
+/// Set while a tool is asked for its version, so that asking changes nothing.
+pub(crate) fn quiet_env() -> impl Iterator<Item = (OsString, OsString)> {
+    [
+        // Never let a rustup proxy install a toolchain while being asked its version.
+        ("RUSTUP_AUTO_INSTALL", "0"),
+        ("DOTNET_NOLOGO", "1"),
+        ("DOTNET_CLI_TELEMETRY_OPTOUT", "1"),
+        ("DOTNET_SKIP_FIRST_TIME_EXPERIENCE", "1"),
+    ]
+    .into_iter()
+    .map(|(k, v)| (OsString::from(k), OsString::from(v)))
+}
+
 pub struct SystemProber {
     timeout: Duration,
 }
@@ -78,15 +91,7 @@ impl Prober for SystemProber {
             return ProbeOutcome::NotFound;
         };
         let mut env = tool_env();
-        for (k, v) in [
-            // Never let a rustup proxy install a toolchain while being asked its version.
-            ("RUSTUP_AUTO_INSTALL", "0"),
-            ("DOTNET_NOLOGO", "1"),
-            ("DOTNET_CLI_TELEMETRY_OPTOUT", "1"),
-            ("DOTNET_SKIP_FIRST_TIME_EXPERIENCE", "1"),
-        ] {
-            env.push((OsString::from(k), OsString::from(v)));
-        }
+        env.extend(quiet_env());
         let spec = ProcessSpec {
             program: path,
             args: args.iter().map(|a| a.to_string()).collect(),

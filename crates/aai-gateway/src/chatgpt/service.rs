@@ -63,6 +63,8 @@ pub enum PlanState {
     SignedOut,
     /// OpenAI: this user, workspace or policy cannot use the plan here.
     NotEligible,
+    /// OpenAI refuses the plan here for another reason, such as the country.
+    RefusedHere,
     /// OpenAI: the plan's limit or the limit set for this app was reached.
     LimitReached,
     /// The last request failed for another reason; see the account's health.
