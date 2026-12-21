@@ -31,6 +31,8 @@ pub const LONGEST_RECORDING: Duration = Duration::from_secs(5 * 60);
 const AFTER_LETTING_GO: Duration = Duration::from_millis(250);
 /// The models' memory is given back after this long without speech.
 const KEEP_LOADED: Duration = Duration::from_secs(5 * 60);
+/// How soon the microphone closes after Windows is locked, at most.
+const LOCK_LOOK: Duration = Duration::from_millis(500);
 const METER_EVERY: usize = RATE as usize / 15;
 
 /// "Dzień dobry, to jest próba." in 16-bit samples at 16 kHz.
@@ -176,6 +178,8 @@ struct Inner {
     hands_free: Mutex<Option<HandsFree>>,
     /// Ended, but the owner can still take back what they said.
     writing: Mutex<Vec<(ListenId, CancellationToken)>>,
+    /// The window is hidden or minimised.
+    out_of_sight: AtomicBool,
     opening: tokio::sync::Mutex<()>,
     job: Mutex<Option<Job>>,
     problems: Mutex<HashMap<PackId, PackProblem>>,
@@ -267,6 +271,7 @@ impl VoiceService {
             listening: Mutex::default(),
             hands_free: Mutex::default(),
             writing: Mutex::default(),
+            out_of_sight: AtomicBool::new(false),
             opening: tokio::sync::Mutex::default(),
             job: Mutex::default(),
             problems: Mutex::default(),
@@ -439,12 +444,61 @@ impl VoiceService {
 
     // ---- listening ------------------------------------------------------------------------
 
+    /// Whether the owner can see the window. The microphone is never open without
+    /// it: it closes now, and does not open before the window is back.
+    pub fn set_in_sight(&self, in_sight: bool) {
+        self.0.out_of_sight.store(!in_sight, Ordering::SeqCst);
+        if !in_sight {
+            self.close_microphone();
+        }
+    }
+
+    /// Close the microphone. What was already ended and is being written down stays.
+    pub fn close_microphone(&self) {
+        if let Some(h) = lock(&self.0.hands_free).take() {
+            h.cancel.cancel();
+        }
+        if let Some(l) = lock(&self.0.listening).take() {
+            l.cancel.cancel();
+        }
+    }
+
+    /// Whether the microphone may open now; asked again once it has.
+    fn may_listen(&self, halt: &CancellationToken) -> bool {
+        !halt.is_cancelled() && !self.0.out_of_sight.load(Ordering::SeqCst)
+    }
+
+    /// Close the microphone of `id` when Windows is locked. Ends with it.
+    fn watch_the_lock(&self, id: ListenId) {
+        let me = self.clone();
+        tokio::spawn(async move {
+            while me.is_open(id) {
+                if me.0.microphone.is_locked_away() {
+                    tracing::info!("Windows is locked; the microphone is closed");
+                    me.cancel(Some(id));
+                    return;
+                }
+                tokio::time::sleep(LOCK_LOOK).await;
+            }
+        });
+    }
+
+    fn is_open(&self, id: ListenId) -> bool {
+        lock(&self.0.listening).as_ref().is_some_and(|l| l.id == id)
+            || lock(&self.0.hands_free)
+                .as_ref()
+                .is_some_and(|h| h.id == id)
+    }
+
     /// Open the microphone. Only on the owner's own press.
     pub async fn listen(&self) -> Result<ListenId, VoiceProblem> {
+        let halt = lock(&self.0.halt).clone();
+        if !self.may_listen(&halt) {
+            return Err(VoiceProblem::Stopped);
+        }
         if !self.0.files.ready(self.0.files.pack(PackId::Hearing)) {
             return Err(VoiceProblem::NotInstalled);
         }
-        let halt = lock(&self.0.halt).clone();
         let _one = self.0.opening.lock().await;
         if lock(&self.0.listening).is_some() || lock(&self.0.hands_free).is_some() {
             return Err(VoiceProblem::AlreadyListening);
@@ -462,7 +516,7 @@ impl VoiceService {
         let cancel = halt.child_token();
         // Held while deciding, so a stop comes either before this or finds the recording.
         let mut listening = lock(&self.0.listening);
-        if halt.is_cancelled() {
+        if !self.may_listen(&halt) {
             return Err(VoiceProblem::Stopped);
         }
         let recording = tokio::spawn(record(
@@ -480,6 +534,8 @@ impl VoiceService {
         });
         // Something may have begun to be read out while the microphone was opening.
         self.0.speaker.stop(None);
+        drop(listening);
+        self.watch_the_lock(id);
         Ok(id)
     }
 

@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import type { VoiceAnswer } from "@/lib/api-voice";
-import { HandsFree, type HandsFreeBackend } from "./handsFree";
+import { HandsFree, waitingWords, type HandsFreeBackend } from "./handsFree";
 
 const settle = () => new Promise((r) => setTimeout(r, 0));
 const done = <T>(value: T): VoiceAnswer<T> => ({ outcome: "done", value });
@@ -54,6 +54,13 @@ it("switched off while the microphone opens, it is closed as soon as it is open"
   expect(backend.cancel).toHaveBeenCalledExactlyOnceWith(4);
   expect(backend.handsFreeNext).not.toHaveBeenCalled();
   expect(hands.get().phase).toBe("off");
+});
+
+it("words that wait for a reply are not sent after Stop, or with hands-free off", () => {
+  expect(waitingWords({ on: true, busy: true, stopping: false })).toBe("wait");
+  expect(waitingWords({ on: true, busy: false, stopping: false })).toBe("send");
+  expect(waitingWords({ on: true, busy: true, stopping: true })).toBe("message_box");
+  for (const busy of [true, false]) expect(waitingWords({ on: false, busy, stopping: false })).toBe("message_box");
 });
 
 it("says why it ended", async () => {

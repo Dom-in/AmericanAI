@@ -53,6 +53,10 @@ mod windows {
                 device: Box::new(std::sync::Mutex::new(Close(close))),
             })
         }
+
+        fn is_locked_away(&self) -> bool {
+            super::windows_is_locked()
+        }
     }
 
     fn start(sound: mpsc::UnboundedSender<Vec<f32>>) -> Result<(cpal::Stream, u32), VoiceProblem> {
@@ -151,6 +155,39 @@ pub fn privacy_allows() -> bool {
 #[cfg(not(windows))]
 pub fn privacy_allows() -> bool {
     true
+}
+
+/// Whether the lock screen of this session is shown. `false` when Windows does not say.
+#[cfg(windows)]
+fn windows_is_locked() -> bool {
+    use windows_sys::Win32::System::RemoteDesktop::{
+        WTS_CURRENT_SESSION, WTS_SESSIONSTATE_LOCK, WTSFreeMemory, WTSINFOEXW,
+        WTSQuerySessionInformationW, WTSSessionInfoEx,
+    };
+    let mut info: *mut u16 = std::ptr::null_mut();
+    let mut bytes = 0;
+    // SAFETY: Windows allocates `info`; it is read only if it holds the whole
+    // structure at the level it names, and freed once.
+    unsafe {
+        let told = WTSQuerySessionInformationW(
+            std::ptr::null_mut(),
+            WTS_CURRENT_SESSION,
+            WTSSessionInfoEx,
+            &raw mut info,
+            &raw mut bytes,
+        );
+        if told == 0 || info.is_null() {
+            return false;
+        }
+        let mut locked = false;
+        if bytes as usize >= size_of::<WTSINFOEXW>() {
+            let read = info.cast::<WTSINFOEXW>().read_unaligned();
+            locked = read.Level == 1
+                && read.Data.WTSInfoExLevel1.SessionFlags == WTS_SESSIONSTATE_LOCK as i32;
+        }
+        WTSFreeMemory(info.cast());
+        locked
+    }
 }
 
 #[cfg(windows)]
