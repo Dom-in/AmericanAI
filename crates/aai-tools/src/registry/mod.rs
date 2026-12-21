@@ -27,6 +27,7 @@ use crate::outgoing::CredentialVault;
 use crate::output::{ToolResult, ToolStatus};
 use crate::schema;
 use crate::tool::{CallAssessment, Tool};
+use crate::watch::CallWatch;
 use aai_core::{ApprovalDecision, EventBus};
 use aai_gateway::ToolSpec;
 use attempt::{Attempt, check_approval_usable, validate_against};
@@ -50,6 +51,8 @@ pub struct ToolRegistry {
     events: Option<EventBus>,
     /// Takes undo snapshots before an approved destructive call runs.
     snapshots: Option<Arc<dyn UndoSnapshot>>,
+    /// Told about every call that runs, and how it ended.
+    watch: Option<Arc<dyn CallWatch>>,
 }
 
 /// A call that passed existence, permission, argument and assessment checks.
@@ -71,12 +74,19 @@ impl ToolRegistry {
             audit: AuditLog::new(pool),
             events: None,
             snapshots: None,
+            watch: None,
         }
     }
 
     /// Publish an event when a call is held for approval.
     pub fn with_events(mut self, events: EventBus) -> Self {
         self.events = Some(events);
+        self
+    }
+
+    /// Tell `watch` about every call that runs (see [`CallWatch`]).
+    pub fn with_call_watch(mut self, watch: Arc<dyn CallWatch>) -> Self {
+        self.watch = Some(watch);
         self
     }
 

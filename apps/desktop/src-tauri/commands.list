@@ -485,6 +485,12 @@ spend_check_in_answer
 # task cost
 task_cost_preview
 task_spend_meter
+# testing
+test_runs_list
+test_run_get
+test_runs_code
+test_run_repositories
+test_run_use_as_proof
 # save as
 save_as_conversation
 save_as_task

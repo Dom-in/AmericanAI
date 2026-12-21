@@ -38,6 +38,7 @@ pub mod process;
 pub mod registry;
 pub mod schema;
 pub mod tool;
+pub mod watch;
 pub mod workspace;
 
 pub use approval::{
@@ -67,4 +68,5 @@ pub use output::{InvocationId, ToolFailure, ToolOutput, ToolResult, ToolStatus};
 pub use registry::{HELD_BY_GUARD, ToolRegistry};
 pub use tokio_util::sync::CancellationToken;
 pub use tool::{CallAssessment, Tool};
+pub use watch::{CallWatch, Watched};
 pub use workspace::{Access, ResolvedPath, Workspace};

@@ -821,6 +821,7 @@ dependencies = [
  "aai-core",
  "aai-git",
  "aai-memory",
+ "aai-projectkit",
  "aai-storage",
  "aai-tasks",
  "aai-tools",

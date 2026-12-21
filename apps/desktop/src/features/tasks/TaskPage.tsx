@@ -24,6 +24,7 @@ import { SpendCheckIns } from "@/features/spend-check-in/SpendCheckIns";
 import { pendingPlan } from "@/features/plan-first/logic";
 import { PlanFirstSetting } from "@/features/plan-first/PlanFirstSetting";
 import { TaskPlanPanel } from "@/features/plan-first/TaskPlanPanel";
+import { TaskTests } from "@/features/testing/TaskTests";
 import { t as tt, tr } from "@/lib/i18n";
 import { BackendReason } from "@/components/BackendReason";
 import { taskTitle, taskWaits } from "@/lib/backendText";
@@ -320,6 +321,8 @@ function TaskBody({ view }: { view: TaskView }) {
           )}
         </Panel>
       </div>
+
+      <TaskTests companyId={task.company} taskId={task.id} />
 
       <TaskNotes taskId={task.id} open={open && task.assignee !== null} working={view.executing} />
 

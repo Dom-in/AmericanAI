@@ -14,6 +14,7 @@ import { formatRelative } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import { ActionDialog } from "./ActionDialog";
+import { ConfirmRun } from "./ConfirmRun";
 import { RunView } from "./RunView";
 import { draftOf, emptyDraft, runningIn, setupMissing, statusKey, statusTone } from "./logic";
 import "./repo-actions.css";
@@ -252,19 +253,14 @@ function ActionsBody({ view, repositoryName, onlyTask, onChanged }: BodyProps) {
         />
       )}
       {confirming && folder && (
-        <ConfirmDialog
-          open
-          title={t("repoActions.confirmTitle", { name: confirming.action.name })}
-          confirmLabel={t("repoActions.confirmRun")}
+        <ConfirmRun
+          name={confirming.action.name}
+          task={folder.task_title}
+          changes={confirming.changes}
           busy={busy === confirming.action.id}
           onClose={() => setConfirming(null)}
           onConfirm={() => void start(confirming.action, confirming.changes)}
-        >
-          <p>{t("repoActions.confirmBody", { task: folder.task_title })}</p>
-          <p className="ra-note">{t("repoActions.confirmLimit")}</p>
-          <ChangeList title={t("repoActions.groupRuns")} changes={confirming.changes.filter((c) => c.decides_what_runs)} />
-          <ChangeList title={t("repoActions.groupOther")} changes={confirming.changes.filter((c) => !c.decides_what_runs)} />
-        </ConfirmDialog>
+        />
       )}
       {removing && (
         <ConfirmDialog open danger title={t("repoActions.removeTitle", { name: removing.name })} confirmLabel={t("repoActions.removeConfirm")} busy={busy === removing.id} onClose={() => setRemoving(null)} onConfirm={() => void remove(removing)}>
@@ -306,21 +302,5 @@ function StartPoint({ view, busy, onRefresh }: { view: RepoActionsView; busy: bo
         </div>
       </div>
     </Panel>
-  );
-}
-
-function ChangeList({ title, changes }: { title: string; changes: readonly RepoFolderChange[] }) {
-  if (changes.length === 0) return null;
-  return (
-    <>
-      <p className="ra-files-title">{title}</p>
-      <ul className="ra-files">
-        {changes.map((c) => (
-          <li key={c.path} className="mono">
-            {c.path}
-          </li>
-        ))}
-      </ul>
-    </>
   );
 }

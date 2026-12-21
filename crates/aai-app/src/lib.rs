@@ -101,6 +101,7 @@ pub mod simple_start;
 pub mod staffing;
 pub mod storage_health;
 pub mod task_cost;
+pub mod test_runs;
 pub mod thinking;
 pub mod undo_hooks;
 pub mod update_posts;
@@ -307,6 +308,8 @@ pub struct AppCore {
     pub ext_agents: ext_agents::ExtAgents,
     /// Approved repository actions that are running now (see `repo_actions`).
     repo_action_runs: repo_actions::LiveRuns,
+    /// Test commands employees are running now (see `test_runs`).
+    live_tests: test_runs::LiveTests,
     /// Repository sync, CI watch and their approval queue (see `repos`).
     pub repos: repos::RepoServices,
     /// Links to the owner's other computers (see `bridge`). Off by default.
@@ -498,9 +501,23 @@ impl AppCore {
             aai_undo::UndoConfig::new(data_dir.join("undo"), vec![workspaces.clone()]),
         )
         .map_err(|e| CoreError::Internal(format!("the undo store could not be opened: {e}")))?;
+        let test_run_store = aai_projectkit::testruns::TestRunStore::new(&db);
+        let live_tests = test_runs::LiveTests::default();
+        // One Git for the whole app: an update of Git in the app is seen everywhere.
+        let git_cli = GitCli::new();
         let mut registry = ToolRegistry::new(db.pool().clone())
             .with_events(bus.clone())
             .with_vault(vault.clone())
+            // What an employee's test command really ended with.
+            .with_call_watch(Arc::new(test_runs::watch::TestWatch::new(
+                test_run_store.clone(),
+                aai_git::WorktreeManager::new(
+                    db.pool().clone(),
+                    git_cli.clone(),
+                    workspaces.clone(),
+                ),
+                live_tests.clone(),
+            )))
             .with_undo_snapshots(Arc::new(undo_snapshots::UndoSnapshots::new(
                 undo.clone(),
                 aai_runtime::RunStore::new(&db),
@@ -514,7 +531,6 @@ impl AppCore {
             Arc::new(adapters::OrgDirectory::new(org.clone())),
         )
         .build();
-        let git_cli = GitCli::new();
         let git_tokens: Arc<dyn aai_git::TokenStore> =
             Arc::new(adapters::SecretTokenStore(secrets.clone()));
         let git_providers = Arc::new(DefaultProviderFactory::new(git_tokens.clone())?);
@@ -538,6 +554,7 @@ impl AppCore {
         toolkit.memory = Some(memory);
         toolkit.knowledge = Some(aai_memory::knowledge::KnowledgeBase::new(&db));
         toolkit.tasks = Some(tasks.clone());
+        toolkit.test_runs = Some(test_run_store);
         let automation_comms = comms.clone();
         toolkit.comms = Some(comms.clone());
         register_workforce_tools(
@@ -989,6 +1006,7 @@ impl AppCore {
             voice: aai_voice::VoiceService::new(voice_dir),
             ext_agents,
             repo_action_runs: repo_actions::LiveRuns::default(),
+            live_tests,
             repos,
             bridge: Arc::default(),
         };
