@@ -1,4 +1,8 @@
 export default {
+  "jobRules.restoredTitle": "Les employés vous demandent d'abord, comme le prévoit leur poste",
+  "jobRules.restoredBody": "Une version précédente ne le respectait pas. Maintenant ils demandent : {names}",
+  "jobRules.unclearTitle": "Décidez quand ces employés vous demandent",
+  "jobRules.unclearBody": "Le poste pour lequel ils ont été embauchés n'existe plus, sa règle n'est donc pas connue. Tant que vous n'avez pas décidé, ils demandent avant chaque modification : {names}",
   "router.noModels": "Aucun modèle d’IA n’est encore configuré. Connectez un service d’IA et recherchez ses modèles.",
   "router.exhausted": "Aucun modèle d’IA ne peut s’en charger pour l’instant : chacun est désactivé, a dépassé sa limite ou a échoué.",
   "router.notAllowed": "Aucun des modèles d’IA qui fonctionnent en ce moment n’est autorisé pour cet employé. Il attend que vous en choisissiez un.",
@@ -45,6 +49,7 @@ export default {
   "stop.body": "Tout le travail des employés est arrêté.",
   "stop.resumed": "Le travail a repris après l’arrêt d’urgence",
   "stop.released": "Arrêt d’urgence désactivé",
+  "stop.requestEnded": "L’arrêt d’urgence a été activé, la réponse de l’IA a donc été interrompue. Vous pourrez réessayer après l’avoir désactivé.",
   "notify.taskDone": "Tâche terminée",
   "notify.taskFailed": "Tâche échouée",
   "notify.taskBlocked": "Tâche bloquée",
@@ -149,4 +154,21 @@ export default {
   // The check for planted orders (aai-tools registry/orders.rs)
   "orders.title": "Un texte a essayé de donner des ordres",
   "orders.body": "{name} a lu un texte qui essaie de donner des ordres aux employés IA. La consigne est de ne pas les suivre, et le travail continue. Vous n'avez rien à faire.",
+  // aai-budget model.rs BlockReason: a money or token limit holds the work
+  "budget.reached": "Une limite de dépenses est atteinte. Augmentez-la dans {page} ou attendez qu'elle reparte.",
+  "budget.unpriced": "Une limite de dépenses ne peut pas être vérifiée, car le prix d'une partie de l'utilisation est inconnu. Indiquez le prix dans {models} ou autorisez l'utilisation sans prix connu dans {page}.",
+  "budget.checkIn": "Cette tâche a dépensé le montant à partir duquel vous vouliez être consulté. Décidez si elle continue.",
+  "autoCheck.no_employee": "Personne n'est chargé de ce travail, donc l'application n'a pas l'autorisation de regarder.",
+  "autoCheck.not_allowed": "L'employé n'a pas le droit de lire ceci. Modifiez ce qu'il peut faire ou surveillez autre chose.",
+  "autoCheck.ask_first": "L'employé doit vous demander avant de lire ceci, et une vérification ne peut pas demander. Modifiez cette règle ou surveillez autre chose.",
+  "autoCheck.refused": "Les règles de sécurité de l'application n'autorisent pas cette adresse ou ce fichier.",
+  "autoCheck.unreachable": "Impossible d'y accéder.",
+  "autoCheck.missing": "Il n'y a rien à cet endroit.",
+  "autoCheck.too_large": "Le dossier contient trop de fichiers à comparer. Choisissez-en un plus petit.",
+  "autoCheck.repository_gone": "Le dépôt n'est plus connecté à cette entreprise.",
+  "autoCheck.repository_failed": "GitHub n'a pas envoyé la liste des commits.",
+  "autoCheck.stopped": "L'arrêt d'urgence est activé.",
+  "autoCheck.timed_out": "Cela a pris trop de temps.",
+  "autoCheck.other": "Un problème est survenu pendant la vérification.",
+  "autoCheck.modelWaits": "Le modèle d'IA choisi pour cette automatisation est inutilisable, et aucun autre qui ne coûte pas plus cher n'est libre. Rétablissez-le ou choisissez un autre modèle pour l'automatisation.",
 };

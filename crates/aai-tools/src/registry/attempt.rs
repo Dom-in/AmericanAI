@@ -5,6 +5,7 @@ use crate::audit::{AuditDecision, AuditOutcome, AuditRecord};
 use crate::context::ToolContext;
 use crate::descriptor::ToolDescriptor;
 use crate::error::ToolError;
+use crate::outgoing::Found;
 use crate::output::{InvocationId, ToolFailure, ToolResult, ToolStatus};
 use crate::schema;
 use crate::tool::CallAssessment;
@@ -23,6 +24,9 @@ pub(super) struct Attempt<'a> {
     pub approval_id: Option<ApprovalId>,
     /// The grant that let the call run without a person, if any.
     pub grant_id: Option<String>,
+    /// The secrets a person allowed this call to send: kept out of what is
+    /// written about it.
+    pub secrets: Option<Found>,
 }
 
 impl<'a> Attempt<'a> {
@@ -37,6 +41,15 @@ impl<'a> Attempt<'a> {
             assessment: None,
             approval_id: None,
             grant_id: None,
+            secrets: None,
+        }
+    }
+
+    /// `text` without the secrets of this call.
+    pub(super) fn hide(&self, text: &str) -> String {
+        match &self.secrets {
+            Some(found) => found.hide_in(text),
+            None => text.to_string(),
         }
     }
 
@@ -97,6 +110,7 @@ impl<'a> Attempt<'a> {
             truncated: false,
             error,
             approval_id: self.approval_id,
+            masked_arguments: None,
             duration_ms: self.elapsed_ms(),
         }
     }

@@ -456,3 +456,70 @@ async fn a_model_that_never_produces_a_valid_plan_leaves_a_failed_session_that_c
         retried.failure_reason
     );
 }
+
+/// A model that never answers.
+struct Silent(Arc<std::sync::atomic::AtomicUsize>);
+
+#[async_trait::async_trait]
+impl ModelProvider for Silent {
+    async fn list_models(&self) -> ProviderResult<Vec<ModelInfo>> {
+        MockProvider::new(&["m"]).list_models().await
+    }
+    async fn chat(&self, _: &ChatRequest) -> ProviderResult<ChatResponse> {
+        self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        std::future::pending().await
+    }
+    async fn chat_stream(&self, _: &ChatRequest) -> ProviderResult<EventStream> {
+        std::future::pending().await
+    }
+}
+
+#[tokio::test]
+async fn the_emergency_stop_ends_the_request_of_a_plan_being_drafted() {
+    let w = world().await;
+    let account = w.core.gateway.accounts().await.unwrap().remove(0).id;
+    let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    w.core
+        .gateway
+        .install_provider(account, Arc::new(Silent(calls.clone())));
+
+    let limit = std::time::Duration::from_secs(30);
+    let asked = async {
+        while calls.load(std::sync::atomic::Ordering::SeqCst) == 0 {
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        w.core.set_emergency_stop(true).await.unwrap();
+    };
+    let (drafted, ()) = tokio::time::timeout(limit, async {
+        tokio::join!(
+            w.core.plan_start(&w.owner, w.company, "Document the tool"),
+            asked
+        )
+    })
+    .await
+    .expect("the stop must end the request");
+    let session = drafted.unwrap();
+    assert_eq!(session.status, SessionStatus::Failed);
+    let reason = session.failure_reason.clone().unwrap_or_default();
+    assert!(reason.contains("everything was stopped"), "{reason}");
+    assert_eq!(
+        calls.load(std::sync::atomic::Ordering::SeqCst),
+        1,
+        "a stopped request is not tried again"
+    );
+
+    // Nothing is lost: after the stop the same plan can be drafted again.
+    w.core.set_emergency_stop(false).await.unwrap();
+    w.core
+        .gateway
+        .install_provider(account, Arc::new(w.mock.clone()));
+    w.mock.push(tool_call("submit_plan", plan(w.writer, false)));
+    w.mock.push(critique());
+    let again = w.core.plan_retry(&w.owner, session.id).await.unwrap();
+    assert_eq!(
+        again.status,
+        SessionStatus::AwaitingApproval,
+        "{:?}",
+        again.failure_reason
+    );
+}

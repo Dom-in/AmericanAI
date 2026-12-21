@@ -4,6 +4,7 @@
  * answer contains it.
  */
 import { call } from "./api";
+import type { AppConnectionView } from "./api-apps";
 import type { GitAccount } from "@/features/repositories/types";
 
 export type { GitAccount };
@@ -26,6 +27,14 @@ export interface AccountAccess {
 export type Refusal = "not_a_token" | "rejected" | "other_login" | "rate_limited" | "offline";
 export type GithubConnection = { status: "connected"; account: GitAccount; access: AccountAccess | null } | { status: "refused"; reason: Refusal };
 
+/** `aai_app::extensions::apps::GithubUse`: what stops when an account is disconnected. */
+export interface GithubUse {
+  repositories: { full_name: string; folder: string | null }[];
+  automations: string[];
+  channels: string[];
+  employee_tools: boolean;
+}
+
 /** A page id, never an address: the addresses are fixed in Rust. */
 export type GithubPage = "new_token" | "tokens" | "classic_tokens";
 
@@ -41,5 +50,9 @@ export const githubApi = {
   /** "owner/name" of the repositories an account reaches now; only reads. */
   repositories: (accountId: string) => call<string[]>("github_repositories", { accountId }),
   disconnect: (accountId: string) => call<void>("github_disconnect", { accountId }),
+  /** What disconnecting would stop. Changes nothing. */
+  use: (accountId: string) => call<GithubUse>("github_account_use", { accountId }),
+  /** Employees' GitHub tools that had a token of their own use this account from now on. */
+  joinTools: (accountId: string) => call<AppConnectionView>("github_tools_use_account", { accountId }),
   openPage: (page: GithubPage) => call<void>("github_open_page", { page }),
 };

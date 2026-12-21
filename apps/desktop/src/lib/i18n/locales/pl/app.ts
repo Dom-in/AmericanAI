@@ -186,6 +186,7 @@ export default {
   "placeShortcut.newTask.description": "Nowe zadanie",
   "placeShortcut.peopleMove.description": "Poruszanie się po liście osób",
   "placeShortcut.closeTab.description": "Zamknij wybraną kartę czatu",
+  "placeShortcut.talk.description": "Przytrzymaj i mów; puść, aby wysłać (także w Rozmowach)",
   "placeShortcut.stopReply.description": "Zatrzymaj pisaną odpowiedź",
   "placeShortcut.zoom.description": "Powiększ lub pomniejsz (strzałki przesuwają mapę)",
   "placeShortcut.stepMove.description": "Przesuń wybrany model w górę lub w dół",

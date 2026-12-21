@@ -249,6 +249,7 @@ fn employee_def(ctx: &mut Ctx, e: &Employee) -> EmployeeDef {
             .collect(),
         tool_permissions: p.tool_permissions.clone(),
         decision_authority: p.decision_authority,
+        approval_policy: p.approval_policy,
         dotted_line_departments: p
             .dotted_line_departments
             .iter()

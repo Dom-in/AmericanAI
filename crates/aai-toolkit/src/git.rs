@@ -26,8 +26,8 @@ use aai_git::service::{PullRequestOutcome, PullRequestRequest};
 use aai_git::worktree::{NewWorktree, WorktreeStatus};
 use aai_git::{ConnectedRepo, GitService, ManagedWorktree, WorktreeManager};
 use aai_tools::{
-    CallAssessment, Effect, ExecEnvironment, Tool, ToolContext, ToolDescriptor, ToolError,
-    ToolOutput,
+    CallAssessment, Effect, ExecEnvironment, Outgoing, Tool, ToolContext, ToolDescriptor,
+    ToolError, ToolOutput,
 };
 use async_trait::async_trait;
 use serde_json::{Value, json};
@@ -220,6 +220,69 @@ impl GitShared {
             &run.employee.id.to_string(),
             &self.git.commit_email_domain,
         )
+    }
+
+    /// The run's repository, worktree and current branch.
+    async fn head(
+        &self,
+        ctx: &ToolContext,
+        args: &Value,
+    ) -> Result<(RunInfo, ConnectedRepo, ManagedWorktree, String), ToolError> {
+        let run = self.org.run(ctx).await?;
+        let repo = self.repo(&run, args).await?;
+        let w = self.require_worktree(&run, &repo).await?;
+        let branch = self
+            .repo_at(&w)
+            .current_branch()
+            .await
+            .map_err(git_error)?
+            .ok_or_else(|| {
+                ToolError::Execution(
+                    "your worktree is on a detached HEAD; switch to a branch first".into(),
+                )
+            })?;
+        Ok((run, repo, w, branch))
+    }
+
+    /// What a pull request publishes: the commits it is about and its text.
+    async fn pull_request_state(
+        &self,
+        (run, repo, w, head): &(RunInfo, ConnectedRepo, ManagedWorktree, String),
+        args: &Value,
+    ) -> Result<(String, Vec<String>), ToolError> {
+        // The task's title is published too.
+        let vars = Self::vars(run, str_arg(args, "summary")?.trim());
+        let texts = vec![
+            repo.templates.pr_title(&vars).map_err(git_error)?,
+            repo.templates.pr_body(&vars).map_err(git_error)?,
+        ];
+        let range = self
+            .git
+            .service
+            .pull_request_range(repo, &w.path, head, opt_str(args, "base"))
+            .await
+            .map_err(git_error)?;
+        Ok((json!([range, texts]).to_string(), texts))
+    }
+
+    /// What the repository's own rules say, for the check on outgoing secrets.
+    async fn rule_kinds(
+        &self,
+        repo: &ConnectedRepo,
+        w: &ManagedWorktree,
+        branch: &str,
+        base: Option<&str>,
+    ) -> Result<Vec<String>, ToolError> {
+        match self
+            .git
+            .service
+            .rules_find_secret(repo, &w.path, branch, base)
+            .await
+        {
+            Ok(true) => Ok(vec!["repository_rule".into()]),
+            Ok(false) => Ok(Vec::new()),
+            Err(e) => Err(git_error(e)),
+        }
     }
 
     fn vars(run: &RunInfo, summary: &str) -> TemplateVars {
@@ -787,18 +850,38 @@ impl Tool for GitCommit {
         ))
     }
 
+    /// The message is published with the next push and cannot be changed then.
+    fn sends_out(&self, _args: &Value) -> bool {
+        true
+    }
+
+    async fn outgoing(&self, _: &ToolContext, _: &Value) -> Result<Outgoing, ToolError> {
+        Ok(Outgoing {
+            destination: Some("the history of the project".into()),
+            ..Outgoing::default()
+        })
+    }
+
     async fn execute(&self, ctx: &ToolContext, args: Value) -> Result<ToolOutput, ToolError> {
         let run = self.s.org.run(ctx).await?;
         let repo = self.s.repo(&run, &args).await?;
         let w = self.s.require_worktree(&run, &repo).await?;
         let paths = checked_paths(&args, "paths")?;
         let git = self.s.repo_at(&w);
-        let mut left_out = Vec::new();
-        if opt_bool(&args, "all", false) {
-            left_out = git.add_all_inside().await.map_err(git_error)?;
-        } else if !paths.is_empty() {
-            git.add(&paths).await.map_err(git_error)?;
+        let links = if opt_bool(&args, "all", false) {
+            git.add_all_inside().await
+        } else {
+            git.add_inside(&paths).await
         }
+        .map_err(git_error)?;
+        let left_out = if links.is_empty() {
+            String::new()
+        } else {
+            format!(
+                "\nLeft out, because it leads to files outside your worktree: {}.",
+                links.join(", ")
+            )
+        };
         let result = self
             .s
             .git
@@ -813,6 +896,9 @@ impl Tool for GitCommit {
                         base.to_string().trim_start_matches("denied by policy: ")
                     ))
                 }
+                other if !left_out.is_empty() => {
+                    ToolError::Execution(format!("{}{left_out}", git_error(other)))
+                }
                 other => git_error(other),
             })?;
         let mut text = format!(
@@ -821,12 +907,7 @@ impl Tool for GitCommit {
             result.branch,
             run.employee.name
         );
-        if !left_out.is_empty() {
-            text.push_str(&format!(
-                "\nLeft out, because it leads to files outside your worktree: {}.",
-                left_out.join(", ")
-            ));
-        }
+        text.push_str(&left_out);
         if !result.report.violations.is_empty() {
             text.push('\n');
             text.push_str(&render_findings(&result.report));
@@ -881,28 +962,38 @@ impl Tool for GitPush {
         ))
     }
 
-    async fn execute(&self, ctx: &ToolContext, args: Value) -> Result<ToolOutput, ToolError> {
-        let run = self.s.org.run(ctx).await?;
-        let repo = self.s.repo(&run, &args).await?;
-        let w = self.s.require_worktree(&run, &repo).await?;
-        let branch = self
-            .s
-            .repo_at(&w)
-            .current_branch()
-            .await
-            .map_err(git_error)?
-            .ok_or_else(|| {
-                ToolError::Execution(
-                    "your worktree is on a detached HEAD; switch to a branch first".into(),
-                )
-            })?;
-        let report = self
+    async fn outgoing(&self, ctx: &ToolContext, args: &Value) -> Result<Outgoing, ToolError> {
+        let (_, repo, w, branch) = self.s.head(ctx, args).await?;
+        let sent = self
             .s
             .git
             .service
-            .push(&repo, &w.path, &branch, false)
+            .push_content(&repo, &w.path, &branch)
             .await
             .map_err(git_error)?;
+        Ok(Outgoing {
+            state: Some(sent.commit),
+            destination: Some(repo.full_name()),
+            texts: vec![sent.checked],
+            exempt: vec![sent.exempt],
+            kinds: self.s.rule_kinds(&repo, &w, &branch, None).await?,
+            incomplete: sent.truncated,
+        })
+    }
+
+    async fn execute(&self, ctx: &ToolContext, args: Value) -> Result<ToolOutput, ToolError> {
+        let (_, mut repo, w, branch) = self.s.head(ctx, &args).await?;
+        let service = &self.s.git.service;
+        let report = match ctx.allowed_state() {
+            None => service.push(&repo, &w.path, &branch, false).await,
+            Some(commit) => {
+                // A person saw what was found up to this commit and allowed
+                // it; the repository's rule would refuse the same again.
+                repo.policy.secret_detection.enabled = false;
+                service.push_commit(&repo, &w.path, &branch, commit).await
+            }
+        }
+        .map_err(git_error)?;
         let mut text = format!("Pushed branch {branch} to origin of {}.", repo.full_name());
         if !report.violations.is_empty() {
             text.push('\n');
@@ -970,21 +1061,38 @@ impl Tool for GitOpenPullRequest {
         ))
     }
 
+    async fn outgoing(&self, ctx: &ToolContext, args: &Value) -> Result<Outgoing, ToolError> {
+        let at = self.s.head(ctx, args).await?;
+        let (state, texts) = self.s.pull_request_state(&at, args).await?;
+        let (_, repo, w, head) = at;
+        Ok(Outgoing {
+            state: Some(state),
+            destination: Some(repo.full_name()),
+            texts,
+            kinds: self
+                .s
+                .rule_kinds(&repo, &w, &head, opt_str(args, "base"))
+                .await?,
+            ..Outgoing::default()
+        })
+    }
+
     async fn execute(&self, ctx: &ToolContext, args: Value) -> Result<ToolOutput, ToolError> {
-        let run = self.s.org.run(ctx).await?;
-        let repo = self.s.repo(&run, &args).await?;
-        let w = self.s.require_worktree(&run, &repo).await?;
-        let head = self
-            .s
-            .repo_at(&w)
-            .current_branch()
-            .await
-            .map_err(git_error)?
-            .ok_or_else(|| {
-                ToolError::Execution(
-                    "your worktree is on a detached HEAD; switch to a branch first".into(),
-                )
-            })?;
+        let at = self.s.head(ctx, &args).await?;
+        let allowed = match ctx.allowed_state() {
+            None => false,
+            Some(seen) if self.s.pull_request_state(&at, &args).await?.0 == seen => true,
+            Some(_) => {
+                return Err(ToolError::Execution(
+                    "the branch or the task has changed since this was allowed; nothing was opened"
+                        .into(),
+                ));
+            }
+        };
+        let (run, mut repo, w, head) = at;
+        if allowed {
+            repo.policy.secret_detection.enabled = false;
+        }
         let request = PullRequestRequest {
             workdir: w.path.clone(),
             head: head.clone(),

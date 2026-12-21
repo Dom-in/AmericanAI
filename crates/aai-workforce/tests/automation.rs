@@ -837,6 +837,7 @@ fn context(
         },
         unprompted: kind != TriggerKind::Manual,
         approval: None,
+        check: None,
     }
 }
 

@@ -182,6 +182,13 @@ async fn publish(core: &AppCore, f: &Finished<'_>, proposal: &Proposal) -> CoreR
     if !core.may_open_by_itself(f.repo.id, f.task.company).await? {
         return Ok("The pull request is prepared; open it from the task.".into());
     }
+    // It may hold what the automation just read, and nobody watched it.
+    if !f.permissions.attended() {
+        return Ok(
+            "An automation started this work, so the pull request is only prepared; open it from the task."
+                .into(),
+        );
+    }
     // The owner may have stopped this run while the checks ran.
     if core
         .engine

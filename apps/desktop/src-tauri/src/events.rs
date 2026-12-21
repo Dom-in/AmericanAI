@@ -105,6 +105,27 @@ pub fn forward_team_chat(app: AppHandle, core: &aai_app::AppCore) {
     });
 }
 
+/// The microphone's loudness and end, and speech downloads. Never the words.
+pub const VOICE: &str = "aai://voice";
+
+pub fn forward_voice(app: AppHandle, voice: &aai_app::voice::VoiceService) {
+    let mut rx = voice.subscribe();
+    tauri::async_runtime::spawn(async move {
+        loop {
+            match rx.recv().await {
+                Ok(event) => {
+                    if let Err(e) = app.emit(VOICE, &event) {
+                        tracing::warn!(error = %e, "could not forward a voice event to the webview");
+                    }
+                }
+                // Mostly loudness; the screen reads the rest again when it needs it.
+                Err(RecvError::Lagged(_)) => {}
+                Err(RecvError::Closed) => break,
+            }
+        }
+    });
+}
+
 /// Something was written or changed in a conversation or channel; the
 /// Communication page reads again. Carries nothing: these messages are kept
 /// off the event bus, where an automation could answer its own post.

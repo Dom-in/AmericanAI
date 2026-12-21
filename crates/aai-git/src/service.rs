@@ -29,6 +29,7 @@ use std::sync::Arc;
 mod access;
 mod events;
 mod merge_state;
+mod outgoing;
 mod publish;
 mod sync_ops;
 mod work_branch;
@@ -38,6 +39,7 @@ pub use access::{
     RightCheck, RightState, TOKENS_PAGE, TokenKind, TokenRight,
 };
 pub use events::PullRequestOpened;
+pub use outgoing::{PushContent, StoredCredentials};
 pub use publish::{
     CollectedWork, FinishedWork, PublishGuard, PublishTarget, Published, WorkOutcome,
 };
@@ -154,6 +156,7 @@ pub struct GitService {
     cli: GitCli,
     pr_opened: tokio::sync::broadcast::Sender<PullRequestOpened>,
     work_branches: Arc<std::sync::OnceLock<Arc<dyn WorkBranches>>>,
+    credentials: Option<Arc<dyn StoredCredentials>>,
 }
 
 impl GitService {
@@ -174,6 +177,7 @@ impl GitService {
             cli,
             pr_opened: events::channel(),
             work_branches: Arc::default(),
+            credentials: None,
         }
     }
 
@@ -599,7 +603,7 @@ impl GitService {
         force: bool,
     ) -> GitResult<PolicyReport> {
         let base = self.work_branch(repo).await?;
-        self.push_checked(repo, workdir, branch, &base, force, None)
+        self.push_checked(repo, workdir, branch, &base, force, None, None)
             .await
     }
 
@@ -619,10 +623,26 @@ impl GitService {
             &repo.default_branch,
             true,
             Some(expected),
+            None,
         )
         .await
     }
 
+    /// [`push`](Self::push) of exactly `commit`, which must be what the
+    /// branch is at: what a person looked at, and nothing newer.
+    pub async fn push_commit(
+        &self,
+        repo: &ConnectedRepo,
+        workdir: &Path,
+        branch: &str,
+        commit: &str,
+    ) -> GitResult<PolicyReport> {
+        let base = self.work_branch(repo).await?;
+        self.push_checked(repo, workdir, branch, &base, false, None, Some(commit))
+            .await
+    }
+
+    #[allow(clippy::too_many_arguments)]
     async fn push_checked(
         &self,
         repo: &ConnectedRepo,
@@ -631,6 +651,7 @@ impl GitService {
         base_branch: &str,
         force: bool,
         lease: Option<&str>,
+        only: Option<&str>,
     ) -> GitResult<PolicyReport> {
         let gate = check_push(&repo.policy, branch, force);
         if !gate.allowed {
@@ -640,6 +661,13 @@ impl GitService {
             });
         }
         let git = self.cli.open(workdir).await?;
+        if let Some(commit) = only
+            && git.rev_parse(&format!("refs/heads/{branch}")).await? != commit
+        {
+            return Err(GitError::Conflict(format!(
+                "'{branch}' has changed since it was looked at; nothing was pushed"
+            )));
+        }
         let mut report = gate;
         // A work branch is compared with the branch its PR goes into (the
         // default branch unless the caller names another, e.g. `dev`). That
@@ -660,7 +688,7 @@ impl GitService {
                 .diff(
                     &DiffTarget::MergeBase {
                         base,
-                        head: branch.to_string(),
+                        head: only.unwrap_or(branch).to_string(),
                     },
                     &inspect_options(),
                 )
@@ -682,12 +710,13 @@ impl GitService {
             force,
             auth,
         };
-        match lease {
-            Some(expected) => {
+        match (lease, only) {
+            (_, Some(commit)) => git.push_commit(commit, branch, opts.auth.as_ref()).await?,
+            (Some(expected), None) => {
                 git.push_with_lease("origin", branch, expected, &opts)
                     .await?
             }
-            None => git.push("origin", branch, &opts).await?,
+            (None, None) => git.push("origin", branch, &opts).await?,
         }
         Ok(report)
     }

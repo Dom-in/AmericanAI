@@ -10,8 +10,8 @@ use aai_app::automations::github::{GitHubWatchSpec, GitHubWatchView};
 use aai_app::automations::plain::{PhraseReading, ScheduledTaskDraft, ScheduledTaskPreview};
 use aai_app::automations::{
     AskStep, AutomationApproval, AutomationRunDetail, AutomationRunView, AutomationTemplateView,
-    AutomationView, HookSpec, RunNowOutcome, RunOptions, Workflow, WorkflowId, WorkflowRun,
-    WorkflowRunId,
+    AutomationView, CheckChoices, CheckSource, HookSpec, ModelPick, RunNowOutcome, RunOptions,
+    Workflow, WorkflowId, WorkflowRun, WorkflowRunId,
 };
 use aai_core::id::CompanyId;
 use chrono::{DateTime, Utc};
@@ -396,5 +396,46 @@ pub async fn automation_run_options_set(
     Ok(state
         .core
         .automation_run_options_set(&actor, id, &options)
+        .await?)
+}
+
+/// What a company's automations can watch for changes.
+#[tauri::command]
+pub async fn automation_check_choices(
+    state: State<'_, AppState>,
+    company_id: CompanyId,
+) -> ApiResult<CheckChoices> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .automation_check_choices(&actor, company_id)
+        .await?)
+}
+
+/// Look for changes before the work starts, or (`null`) do it every time.
+#[tauri::command]
+pub async fn automation_check_set(
+    state: State<'_, AppState>,
+    id: WorkflowId,
+    source: Option<CheckSource>,
+) -> ApiResult<Workflow> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .automation_check_set(&actor, id, source.as_ref())
+        .await?)
+}
+
+/// The model for one automation's work; `null`: the employee's usual one.
+#[tauri::command]
+pub async fn automation_model_set(
+    state: State<'_, AppState>,
+    id: WorkflowId,
+    model: Option<ModelPick>,
+) -> ApiResult<()> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .automation_model_set(&actor, id, model.as_ref())
         .await?)
 }

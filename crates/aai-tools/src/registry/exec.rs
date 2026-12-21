@@ -1,12 +1,13 @@
 //! The gatekeeper's steps: vetting a call, refusing, holding and running it.
 
 use super::attempt::{Attempt, cap_data, panic_message, printable, validate_against};
-use super::{ToolRegistry, Vetted};
+use super::{ToolRegistry, Vetted, leave_gate};
 use crate::approval::{ApprovalId, ApprovalRequest, ApprovalStatus};
 use crate::audit::{AuditDecision, AuditOutcome};
 use crate::context::ToolContext;
 use crate::descriptor::ToolDescriptor;
 use crate::error::ToolError;
+use crate::outgoing::{Found, SECRET_KINDS};
 use crate::output::{ToolFailure, ToolOutput, ToolResult, ToolStatus, truncate_with_marker};
 use crate::tool::{CallAssessment, Tool};
 use aai_core::{Event, EventKind, RiskLevel};
@@ -27,6 +28,8 @@ pub(super) struct Held<'d> {
     pub note: Option<String>,
     /// Held by the destructive-command guard, whatever the policy says.
     pub destructive: bool,
+    /// Held by the outgoing secret check; its masked arguments are stored.
+    pub outgoing: Option<Found>,
 }
 
 impl ToolRegistry {
@@ -147,8 +150,15 @@ impl ToolRegistry {
             risk,
             note,
             destructive,
+            outgoing,
         } = held;
         let ctx = attempt.ctx;
+        if ctx.refuse_instead_of_holding {
+            let error = ToolError::NeedsApproval(assessment.summary.clone());
+            return self
+                .refuse(attempt, AuditDecision::DeniedPolicy, error)
+                .await;
+        }
         let existing = match self
             .approvals
             .find_pending(ctx.run_id, &descriptor.id, &attempt.digest)
@@ -164,11 +174,33 @@ impl ToolRegistry {
         let (request, created) = match existing {
             Some(r) => (r, false),
             None => {
+                let id = ApprovalId::new();
+                let (arguments, hold) = match outgoing {
+                    None => (args, None),
+                    Some(found) => {
+                        // Sealed first: a request that could not be sent as it
+                        // was held must not be offered.
+                        let sealed = match found.sealed() {
+                            Ok(text) => self.approvals.vault().seal(id, &text).await,
+                            Err(e) => Err(e.to_string()),
+                        };
+                        if let Err(e) = sealed {
+                            let error = ToolError::PolicyDenied(format!(
+                                "{}. It could not be kept for a decision ({e}), so nothing was sent",
+                                found.hold.sentence()
+                            ));
+                            return self
+                                .refuse(attempt, AuditDecision::ApprovalRequired, error)
+                                .await;
+                        }
+                        (found.masked, Some(found.hold))
+                    }
+                };
                 let request = ApprovalRequest {
-                    id: ApprovalId::new(),
+                    id,
                     tool: descriptor.id.clone(),
                     tool_version: descriptor.version.clone(),
-                    arguments: args,
+                    arguments,
                     args_digest: attempt.digest.clone(),
                     summary: assessment.summary.clone(),
                     risk,
@@ -185,8 +217,10 @@ impl ToolRegistry {
                     created_at: aai_core::now(),
                     decided_at: None,
                     executed_at: None,
+                    outgoing: hold,
                 };
                 if let Err(e) = self.approvals.insert(&request).await {
+                    self.approvals.discard_hidden(&request).await;
                     return self
                         .refuse(attempt, AuditDecision::ApprovalRequired, e)
                         .await;
@@ -218,15 +252,17 @@ impl ToolRegistry {
                     "company_id": ctx.company_id,
                     "grant_note": note,
                     HELD_BY_GUARD: destructive,
+                    SECRET_KINDS: request.outgoing.as_ref().map(|o| &o.kinds),
                 }),
             ));
         }
 
         let content = format!(
             "APPROVAL PENDING: this {risk:?}-risk action ({summary}) needs human approval before it can run. Nothing has been executed. \
-             Approval request id: {id}. Do not retry the call or attempt the action another way; continue with other work or wait for the decision.",
+             Approval request id: {id}. Do not retry the call or attempt the action another way; continue with other work or wait for the decision.{advice}",
             summary = request.summary,
-            id = request.id
+            id = request.id,
+            advice = request.outgoing.as_ref().map_or("", leave_gate::advice),
         );
         let mut result = attempt.result(ToolStatus::ApprovalPending, content, None);
         result.data = json!({
@@ -290,6 +326,11 @@ impl ToolRegistry {
 
         let result = match outcome {
             Ok(mut output) => {
+                if let Some(secrets) = &attempt.secrets {
+                    // An answer often repeats the question.
+                    output.content = secrets.cut_from(&output.content);
+                    secrets.cut_from_value(&mut output.data);
+                }
                 let cut =
                     truncate_with_marker(&mut output.content, descriptor.limits.max_output_bytes);
                 let data = cap_data(output.data, descriptor.limits.max_output_bytes);
@@ -312,7 +353,10 @@ impl ToolRegistry {
                     ToolError::Cancelled => AuditOutcome::Cancelled,
                     _ => AuditOutcome::Error,
                 };
-                let failure = ToolFailure::from(&error);
+                let mut failure = ToolFailure::from(&error);
+                // Neither the audit trail nor an event may repeat what the
+                // call sent.
+                failure.message = attempt.hide(&failure.message);
                 record.error_code = Some(failure.code.clone());
                 record.error = Some(failure.message.clone());
                 attempt.result(ToolStatus::Error, String::new(), Some(failure))

@@ -39,6 +39,7 @@ aai-assistant.workspace = true
 # and aai-notify are added when they are connected.
 aai-budget.workspace = true
 aai-undo.workspace = true
+aai-voice.workspace = true
 aai-bundle.workspace = true
 aai-digest.workspace = true
 aai-runreport.workspace = true
@@ -76,6 +77,8 @@ async-trait.workspace = true
 base64 = "0.23"
 # OS CSPRNG for the restore marker secret; already in the lockfile (aai-security, aai-bridge).
 getrandom = "0.4"
+# Wipes the copies of credentials kept for recognising them; already in the lockfile (aai-security).
+zeroize = "1.9"
 # Hex of the Bridge's private key in the credential store; as in aai-bridge.
 data-encoding = "2.11"
 

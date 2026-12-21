@@ -217,6 +217,11 @@ impl GitService {
             }
         }
 
+        // Everything this sends, before any of it does: the commits that are
+        // not in the work branch, the branch name, the title and the text.
+        let texts = [branch, &proposal.title, &proposal.body];
+        self.check_leaving(repo, &clone, &base, commit, &texts)
+            .await?;
         guard.still_allowed().await?;
         clone
             .push_refspec(&hosts.push_url, commit, branch, hosts.auth.as_ref())

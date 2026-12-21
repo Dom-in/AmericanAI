@@ -1,4 +1,8 @@
 export default {
+  "jobRules.restoredTitle": "Funcionários perguntam a você primeiro, como diz o cargo deles",
+  "jobRules.restoredBody": "Uma versão anterior não cumpria isso. Agora eles perguntam: {names}",
+  "jobRules.unclearTitle": "Decida quando estes funcionários perguntam a você",
+  "jobRules.unclearBody": "O cargo para o qual foram contratados não existe mais, então a regra dele não é conhecida. Até você decidir, eles perguntam antes de cada alteração: {names}",
   "router.noModels": "Ainda não há modelos de IA configurados. Conecte um serviço de IA e procure os modelos dele.",
   "router.exhausted": "Nenhum modelo de IA pode assumir isso agora: cada um está desligado, passou do limite ou falhou.",
   "router.notAllowed": "Nenhum dos modelos de IA que funcionam agora é permitido para este funcionário. Ele espera você escolher um.",
@@ -45,6 +49,7 @@ export default {
   "stop.body": "Todo o trabalho dos funcionários foi parado.",
   "stop.resumed": "O trabalho foi retomado após a parada de emergência",
   "stop.released": "Parada de emergência desativada",
+  "stop.requestEnded": "A parada de emergência foi ativada, então a resposta da IA foi interrompida. Você pode tentar de novo depois de desativá-la.",
   "notify.taskDone": "Tarefa concluída",
   "notify.taskFailed": "Tarefa falhou",
   "notify.taskBlocked": "Tarefa bloqueada",
@@ -149,4 +154,21 @@ export default {
   // The check for planted orders (aai-tools registry/orders.rs)
   "orders.title": "Um texto tentou dar ordens",
   "orders.body": "{name} leu um texto que tenta dar ordens aos funcionários de IA. A instrução é não seguir essas ordens, e o trabalho continua. Você não precisa fazer nada.",
+  // aai-budget model.rs BlockReason: a money or token limit holds the work
+  "budget.reached": "Um limite de gastos foi atingido. Aumente-o em {page} ou espere até ele recomeçar.",
+  "budget.unpriced": "Não é possível verificar um limite de gastos, porque o preço de parte do uso não é conhecido. Informe o preço em {models} ou permita o uso sem preço conhecido em {page}.",
+  "budget.checkIn": "Esta tarefa gastou o valor a partir do qual você queria ser consultado. Decida se ela continua.",
+  "autoCheck.no_employee": "Ninguém está atribuído ao trabalho, então o aplicativo não tem permissão para olhar.",
+  "autoCheck.not_allowed": "O funcionário não pode ler isto. Mude o que ele pode fazer ou acompanhe outra coisa.",
+  "autoCheck.ask_first": "O funcionário precisa perguntar a você antes de ler isto, e uma verificação não pode perguntar. Mude essa regra ou acompanhe outra coisa.",
+  "autoCheck.refused": "As regras de segurança do aplicativo não permitem este endereço ou arquivo.",
+  "autoCheck.unreachable": "Não foi possível acessar.",
+  "autoCheck.missing": "Não está lá.",
+  "autoCheck.too_large": "A pasta tem arquivos demais para comparar. Escolha uma menor.",
+  "autoCheck.repository_gone": "O repositório não está mais conectado a esta empresa.",
+  "autoCheck.repository_failed": "O GitHub não enviou a lista de commits.",
+  "autoCheck.stopped": "A parada de emergência está ativada.",
+  "autoCheck.timed_out": "Demorou demais.",
+  "autoCheck.other": "Algo deu errado ao olhar.",
+  "autoCheck.modelWaits": "O modelo de IA escolhido para esta automação não pode ser usado, e nenhum outro que não custe mais está livre. Faça com que ele volte a funcionar ou escolha outro modelo para a automação.",
 };

@@ -14,6 +14,7 @@ import { formatRelative, humanize } from "@/lib/format";
 import { useApprovalsDecided, useReviewInbox } from "@/lib/queries";
 import { formatNumber, t as tt, tr } from "@/lib/i18n";
 import { MoreOptions } from "@/features/tasks/MoreOptions";
+import { UnclearJobRules } from "@/features/organisation/AskRule";
 import { InboxEntry } from "./InboxEntry";
 import { filterInbox, keepSelection, type InboxTab } from "./inbox-logic";
 
@@ -84,6 +85,7 @@ export function ReviewsPage() {
             <Skeleton />
           </div>
         )}
+        {tab !== "decided" && <UnclearJobRules />}
         {tab !== "decided" && tab !== "approvals" && <MergeWaitList />}
         {tab === "decided" ? (
           <Decided decided={decided} />

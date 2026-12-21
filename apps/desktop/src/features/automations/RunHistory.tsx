@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { ConfirmDialog, Dialog } from "@/components/Dialog";
+import { BackendReason } from "@/components/BackendReason";
 import { Button, ErrorState, Section, Skeleton, Status } from "@/components/ui";
 import { automationsApi, type AutomationRunView } from "@/lib/api-automations";
 import { RUN_STATUS, STEP_STATUS, isFinished, triggeredBy } from "@/lib/automations";
@@ -9,6 +10,7 @@ import { formatDateTime, formatRelative } from "@/lib/format";
 import { useAutomationRun, useAutomationRuns } from "@/lib/queries";
 import { t } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
+import { CHECK_STEP, quietText, resultText } from "./work-options";
 import "../records/records.css";
 
 /** How many runs show before "Show all". */
@@ -56,6 +58,8 @@ export function RunHistory({ workflowId, workflowName, onShowAll }: { workflowId
 export function RunRow({ view, onOpen }: { view: AutomationRunView; onOpen: () => void }) {
   const r = view.run;
   const s = RUN_STATUS[r.status];
+  const check = view.check;
+  const quiet = check?.result === "nothing_new" || check?.result === "first_look";
   return (
     <li className="rec-row rec-row-plain">
       <div className="rec-text">
@@ -66,10 +70,11 @@ export function RunRow({ view, onOpen }: { view: AutomationRunView; onOpen: () =
         </span>
         <span className="rec-meta">
           <span>{triggeredBy(r.trigger.kind, r.trigger.actor)}</span>
-          {r.error && <span className="selectable">{r.error}</span>}
+          {check && !quiet && <span title={check.detail ?? undefined}>{resultText(check)}</span>}
+          {r.error && check?.result !== "failed" && <span className="selectable">{r.error}</span>}
         </span>
       </div>
-      <Status tone={s.tone}>{s.label}</Status>
+      <Status tone={s.tone}>{quiet ? resultText(check) : s.label}</Status>
       <time className="rec-time" dateTime={r.created_at} title={formatDateTime(r.created_at)}>
         {formatRelative(r.created_at)}
       </time>
@@ -121,7 +126,7 @@ function RunDialog({ runId, onClose }: { runId: string | null; onClose: () => vo
           <dl className="dl">
             <dt>{t("automations.status")}</dt>
             <dd>
-              <Status tone={RUN_STATUS[d.run.status].tone}>{RUN_STATUS[d.run.status].label}</Status>
+              <Status tone={RUN_STATUS[d.run.status].tone}>{quietText(d.steps) ?? RUN_STATUS[d.run.status].label}</Status>
             </dd>
             <dt>{t("automations.startedLabel")}</dt>
             <dd>
@@ -136,7 +141,9 @@ function RunDialog({ runId, onClose }: { runId: string | null; onClose: () => vo
             {d.run.error && (
               <>
                 <dt>{t("automations.problem")}</dt>
-                <dd className="selectable">{d.run.error}</dd>
+                <dd>
+                  <BackendReason text={d.run.error} />
+                </dd>
               </>
             )}
             <dt>{t("automations.definition")}</dt>
@@ -149,12 +156,12 @@ function RunDialog({ runId, onClose }: { runId: string | null; onClose: () => vo
               {d.steps.map((s) => (
                 <li key={s.step_id}>
                   <span>
-                    {names.get(s.step_id) ?? s.step_id}
+                    {s.step_id === CHECK_STEP ? t("automationCheck.step") : (names.get(s.step_id) ?? s.step_id)}
                     {s.attempts > 1 && <span className="faint"> · {t("automations.attempts", { count: s.attempts })}</span>}
                     {s.error && (
                       <>
                         <br />
-                        <span className="muted selectable">{s.error}</span>
+                        <BackendReason text={s.error} className="muted selectable" />
                       </>
                     )}
                     {s.approval?.decision && (

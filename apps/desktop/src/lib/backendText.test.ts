@@ -133,6 +133,7 @@ describe("notifications in the bell", () => {
     expect(backendLine("Task completed: Answer a message in the chat")).toBe("Zadanie ukończone: Odpowiedz na wiadomość na czacie");
     expect(backendLine("Approval needed: Alex")).toBe("Potrzebna zgoda: Alex");
     expect(backendLine("Emergency stop released")).toBe("Wyłączono zatrzymanie awaryjne");
+    expect(backendLine("permission denied: everything was stopped, so the request to the model was ended")).toContain("Włączono zatrzymanie awaryjne");
     expect(backendText("Alex completed: Napisz odpowiedź\n\nThe owner is talking with you")).toMatchObject({ text: "Alex ma gotowe: Napisz odpowiedź", key: "notify.finished" });
   });
 

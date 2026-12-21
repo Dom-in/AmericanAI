@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-job-rules-unclear"
+description = "Enables the job_rules_unclear command without any pre-configured scope."
+commands.allow = ["job_rules_unclear"]
+
+[[permission]]
+identifier = "deny-job-rules-unclear"
+description = "Denies the job_rules_unclear command without any pre-configured scope."
+commands.deny = ["job_rules_unclear"]

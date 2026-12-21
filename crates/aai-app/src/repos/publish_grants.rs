@@ -1,7 +1,8 @@
 //! The owner's choice "open a pull request by itself", for employees on the
 //! app's own engine: their `git.push` and `git.open_pull_request` calls run
 //! without asking when they push exactly the task's own branch and propose
-//! it into the work branch of a repository the owner chose it for.
+//! it into the work branch of a repository the owner chose it for. Work that
+//! an automation started is not covered.
 //!
 //! It sits in the gatekeeper beside the grant policy. The gatekeeper still
 //! vets the call first, writes its audit row with the grant id, and the
@@ -14,7 +15,7 @@ use aai_git::worktree::WorktreeStatus;
 use aai_git::{ConnectedRepo, GitService, ManagedWorktree, PrMode, RepositoryId, WorktreeManager};
 use aai_reposync::RemoteMode;
 use aai_runtime::RunStore;
-use aai_tools::{GrantAnswer, GrantCall, GrantCheck, GrantRefusal, ToolResult};
+use aai_tools::{Attendance, GrantAnswer, GrantCall, GrantCheck, GrantRefusal, ToolResult};
 use async_trait::async_trait;
 use std::sync::Arc;
 
@@ -131,8 +132,12 @@ impl PublishGrants {
 impl GrantCheck for PublishGrants {
     async fn check(&self, call: &GrantCall) -> Result<GrantAnswer, String> {
         let company = match call.company {
+            // Work an automation started may repeat what it just read, and
+            // nobody watches it: this permission is not for it.
             Some(c)
-                if (call.tool == PUSH || call.tool == OPEN) && call.risk != RiskLevel::Critical =>
+                if (call.tool == PUSH || call.tool == OPEN)
+                    && call.risk != RiskLevel::Critical
+                    && call.attendance == Attendance::Attended =>
             {
                 c
             }

@@ -10,6 +10,7 @@
  * When the backend sends a code for one of these, read the code instead and drop the pattern.
  */
 import type { AppEvent } from "./api";
+import type { CheckProblem } from "./api-automation-checks";
 import { formatDate, t } from "@/lib/i18n";
 
 export interface BackendText {
@@ -64,6 +65,21 @@ function localTime(utc: string): string {
   return formatDate(d, { hour: "2-digit", minute: "2-digit" });
 }
 
+/** aai-app automations/checks/source.rs `PROBLEMS`, in its order. */
+const AUTOMATION_CHECK: readonly [string, CheckProblem][] = [
+  ["nobody is assigned", "no_employee"],
+  ["the employee may not read this", "not_allowed"],
+  ["the employee has to ask before reading this", "ask_first"],
+  ["the app's safety rules do not allow this", "refused"],
+  ["it could not be reached", "unreachable"],
+  ["it is not there", "missing"],
+  ["the folder has too many files", "too_large"],
+  ["the repository is not connected to this company", "repository_gone"],
+  ["GitHub did not give the commits", "repository_failed"],
+  ["the emergency stop is on", "stopped"],
+  ["the pre-check timed out", "timed_out"],
+];
+
 const RULES: Rule[] = [
   // aai-router selection/types.rs CircuitOpen and AccountCoolingDown: what the owner can do comes before the general sentence
   [new RegExp(`^all options exhausted: (?:.*; )?[^;]*? on "([^"]+)": account paused after rejected credentials: needs the owner's attention`), (m) => ({ key: "router.badKey", params: { name: m[1] ?? "" }, detail: true })],
@@ -81,6 +97,10 @@ const RULES: Rule[] = [
   [/^no model can serve this request\b(.*)$/s, (m) => ({ key: "router.noFit", detail: true, more: whyNoFit(m[1] ?? "") })],
   // aai-planner service/draft.rs
   [/^the model produced no valid output in \d+ attempt/, () => ({ key: "plan.noValidOutput", detail: true })],
+  // aai-app automations/model.rs
+  [/^the model chosen for this automation is not available: /, () => ({ key: "autoCheck.modelWaits", detail: true })],
+  // aai-app automations/checks: the look made while a choice is saved, and the later ones
+  ...AUTOMATION_CHECK.map(([sentence, key]): Rule => [new RegExp(`^(?:the first check did not work|pre-check failed): ${sentence}`), () => ({ key: `autoCheck.${key}`, detail: true })]),
   // aai-workforce dispatch.rs: why a task waits or stopped
   [/^Waiting for a person to approve `([^`]+)`$/, (m) => ({ key: "wait.approve", params: { what: m[1] ?? "" }, detail: false })],
   [/^Waiting for a person to approve an action$/, () => ({ key: "wait.approveAction", detail: false })],
@@ -116,6 +136,8 @@ const RULES: Rule[] = [
   [/^Work resumed after emergency stop$/, () => ({ key: "stop.resumed", detail: false })],
   // aai-app emergency_stop.rs: the resume event's own line
   [/^Emergency stop released$/, () => ({ key: "stop.released", detail: false })],
+  // aai-router error.rs: a request outside a run (a plan, the assistant) cut off by the stop
+  [/^(?:permission denied: )?everything was stopped, so the request to the model was ended$/, () => ({ key: "stop.requestEnded", detail: false })],
   // aai-app dev_workspaces.rs, aai-git worktree.rs: a task's work folder
   [/^an employee is working on this task; stop the work first$/, () => ({ key: "folder.working", detail: false })],
   [/^something is running in this folder; stop it first$/, () => ({ key: "folder.running", detail: false })],
@@ -182,15 +204,37 @@ const RULES: Rule[] = [
   [/^([^\n:]{1,80}) resumed work: ([^\n]+)/, (m) => ({ key: "notify.resumedTask", params: { name: m[1] ?? "", task: taskTitle(m[2] ?? "") }, detail: true })],
   // aai-workforce: an agent_completed summary, "<name> completed: <task>" (the bell's body)
   [/^([^\n:]{1,80}) completed: ([^\n]+)/, (m) => ({ key: "notify.finished", params: { name: m[1] ?? "", task: taskTitle(m[2] ?? "") }, detail: true })],
+  // aai-app jobs/kept_rules.rs: the approval rule of a job counts again after an update
+  [/^Employees ask you first, as their job says$/, () => ({ key: "jobRules.restoredTitle", detail: false })],
+  [/^An earlier version did not keep to it\. Now they do: (.+)$/s, (m) => ({ key: "jobRules.restoredBody", params: { names: m[1] ?? "" }, detail: false })],
+  [/^Decide when these employees ask you$/, () => ({ key: "jobRules.unclearTitle", detail: false })],
+  [/^The job they were hired for is gone, .+ before every change: (.+)$/s, (m) => ({ key: "jobRules.unclearBody", params: { names: m[1] ?? "" }, detail: false })],
 ];
 
 /** "Waiting for an available model: <why>" (aai-workforce dispatch.rs). */
+/**
+ * aai-budget model.rs BlockReason. Not in RULES: an employee can write the same words as the reason
+ * it is blocked or failed, so these are used only where the caller knows that the app wrote the text.
+ */
+const SPENDING: Rule[] = [
+  [/^(?:the employee's|the company's) \w+ cap of .+ is reached: /, () => ({ key: "budget.reached", params: { page: t("nav.area.budgets.label") }, detail: true })],
+  [/^(?:the employee's|the company's) \w+ money cap cannot be checked: /, () => ({ key: "budget.unpriced", params: { page: t("nav.area.budgets.label"), models: t("nav.area.models.label") }, detail: true })],
+  [/^this task has spent .+; you asked to be told at /, () => ({ key: "budget.checkIn", detail: true })],
+];
+
+/**
+ * Who holds the work, when the caller knows it from the state: `"task"` for a task that waits (the
+ * app's reason starts with "Waiting for an available model: "; anything else may be the employee's
+ * question), `"run"` for a run that waits for resources. Leave it out for blocked or failed work.
+ */
+export type Waits = "task" | "run";
+
 const WAITING_FOR_MODEL = /^Waiting for an available model(?::\s*(.*))?$/s;
 
-function translate(text: string): { key: string; text: string; detail: boolean } | null {
+function translate(text: string, rules: readonly Rule[] = RULES): { key: string; text: string; detail: boolean } | null {
   let body = text;
   while (PREFIX.test(body)) body = body.replace(PREFIX, "");
-  for (const [re, pick] of RULES) {
+  for (const [re, pick] of rules) {
     const m = re.exec(body);
     if (m) {
       const r = pick(m);
@@ -202,27 +246,31 @@ function translate(text: string): { key: string; text: string; detail: boolean }
 }
 
 /** The text to show for a reason, error line or status the backend wrote. Never throws. */
-export function backendText(raw: string | null | undefined): BackendText {
+export function backendText(raw: string | null | undefined, waits?: Waits): BackendText {
   const text = (raw ?? "").trim();
   if (!text) return { text: "", detail: null, key: null };
   const waiting = WAITING_FOR_MODEL.exec(text);
   if (waiting) {
     const why = (waiting[1] ?? "").trim();
-    const inner = why ? translate(why) : null;
+    const inner = why ? (waits && translate(why, SPENDING)) || translate(why) : null;
     if (inner) {
       return { text: t("backend.wait.modelBecause", { reason: inner.text }), detail: text, key: "wait.modelBecause" };
     }
     return { text: t("backend.wait.model"), detail: why ? text : null, key: "wait.model" };
   }
-  const hit = translate(text);
+  const hit = (waits === "run" && translate(text, SPENDING)) || translate(text);
   if (!hit) return { text, detail: null, key: null };
   return { text: hit.text, detail: hit.detail ? text : null, key: hit.key };
 }
 
 /** Shorthand: only the text to show. */
-export function backendLine(raw: string | null | undefined): string {
-  return backendText(raw).text;
+export function backendLine(raw: string | null | undefined, waits?: Waits): string {
+  return backendText(raw, waits).text;
 }
+
+/** The `waits` of a task or a run, from its status. */
+export const taskWaits = (status: string): Waits | undefined => (status === "waiting" ? "task" : undefined);
+export const runWaits = (status: string): Waits | undefined => (status === "waiting_for_resources" ? "run" : undefined);
 
 /** Titles of tasks the app creates itself (aai-app team_chat/replies.rs), by their stored English. */
 const TASK_TITLES: Record<string, string> = {

@@ -10,8 +10,8 @@ use aai_mcp::{
     CallApproval, CallRequest, ErrorClass, McpError, McpServerId, WorkforceServer, WorkforceTool,
 };
 use aai_tools::{
-    CallAssessment, Effect, ExecEnvironment, ResourceLimits, Tool, ToolContext, ToolDescriptor,
-    ToolError, ToolOutput,
+    CallAssessment, Effect, ExecEnvironment, Outgoing, ResourceLimits, Tool, ToolContext,
+    ToolDescriptor, ToolError, ToolOutput,
 };
 use async_trait::async_trait;
 use serde_json::{Map, Value, json};
@@ -198,6 +198,13 @@ impl Tool for McpRegistryTool {
                 .set
                 .gate(self.server_id)
                 .is_none_or(|g| g.approval_required.contains(&self.exposed_name))
+    }
+
+    async fn outgoing(&self, _: &ToolContext, _: &Value) -> Result<Outgoing, ToolError> {
+        Ok(Outgoing {
+            destination: Some(self.server_name.clone()),
+            ..Outgoing::default()
+        })
     }
 
     async fn execute(&self, ctx: &ToolContext, args: Value) -> Result<ToolOutput, ToolError> {
