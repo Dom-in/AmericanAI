@@ -13,7 +13,7 @@ use crate::change_audit::ChangeRecord;
 use aai_core::id::CompanyId;
 use aai_core::{CoreError, CoreResult};
 use aai_git::{ConnectedRepo, PrMode, RepositoryId};
-use aai_reposync::SettingsReader;
+use aai_reposync::{RemoteMode, RepoSyncSettings, SettingsReader};
 use aai_security::{Action, Actor, GrantPolicy, Resource};
 use aai_storage::sqlx::{self, Row};
 use aai_storage::{Db, StorageError, parse_ts, ts};
@@ -72,6 +72,23 @@ impl FinishPermission {
             && !self.grants.forbids_standing(company).await?)
     }
 
+    /// The settings of a repository where the engine's own employees push
+    /// their task's branch and open its pull request without asking; `None`
+    /// where they ask.
+    pub(crate) async fn for_engine(
+        &self,
+        repo: &ConnectedRepo,
+        company: CompanyId,
+    ) -> CoreResult<Option<RepoSyncSettings>> {
+        if repo.pr_mode != PrMode::AutoPr || !self.covers(repo.id, company).await? {
+            return Ok(None);
+        }
+        let settings = self.settings.get(repo.id).await.map_err(super::sync_err)?;
+        // The tools open pull requests in the connected repository; a fork's
+        // belong in the original one.
+        Ok((settings.mode == RemoteMode::Direct).then_some(settings))
+    }
+
     async fn row(&self, id: RepositoryId) -> CoreResult<Option<(bool, DateTime<Utc>)>> {
         let row =
             sqlx::query("SELECT mode, chosen_at FROM git_finish_choices WHERE repository_id=?")
@@ -90,7 +107,7 @@ impl FinishPermission {
 }
 
 impl AppCore {
-    fn finish_permission(&self) -> FinishPermission {
+    pub(crate) fn finish_permission(&self) -> FinishPermission {
         FinishPermission::new(self.db.clone(), self.grants.clone())
     }
 

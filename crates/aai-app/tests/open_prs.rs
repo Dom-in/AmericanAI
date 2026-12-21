@@ -978,3 +978,76 @@ async fn work_an_automation_started_is_never_sent_by_itself() {
         .unwrap();
     assert_eq!(w.pulls().len(), 2, "a person's click sends it");
 }
+
+/// What the page says about pushing and opening a pull request, against what
+/// the gatekeeper recorded for Bob's calls.
+#[tokio::test]
+async fn the_page_says_when_employees_push_without_asking() {
+    use aai_app::unasked::{Answer, Reason};
+    use aai_core::ApprovalPolicy;
+    for (itself, policy, answer, reason, decision) in [
+        (
+            false,
+            ApprovalPolicy::AskForHighRisk,
+            Answer::Asks,
+            Reason::Policy,
+            "approval_required",
+        ),
+        (
+            false,
+            ApprovalPolicy::AllowWithinLimits,
+            Answer::Alone,
+            Reason::Routine,
+            "allowed",
+        ),
+        (
+            true,
+            ApprovalPolicy::AskForHighRisk,
+            Answer::Depends,
+            Reason::RepositoryChoice,
+            "allowed",
+        ),
+    ] {
+        let w = world(itself).await;
+        let mut rules = w.core.org.get_company(w.company).await.unwrap().policy;
+        rules.approval_policy = policy;
+        let patch = CompanyPatch {
+            policy: Some(rules),
+            ..Default::default()
+        };
+        w.core.org.update_company(w.company, patch).await.unwrap();
+        let id = engine_task(&w, None).await;
+        let staff = w.core.org.list_employees(w.company, false).await.unwrap();
+        let bob = staff.iter().find(|e| e.name == "Bob").unwrap().id;
+        let view = w.core.unasked_view(bob).await.unwrap();
+        let runs = w.core.engine.store().list_for_task(id).await.unwrap();
+        let mut recorded = Vec::new();
+        for run in runs {
+            recorded.extend(w.core.tools.audit().for_run(run.id).await.unwrap());
+        }
+        for (line, tool) in [
+            ("git_push", "git.push"),
+            ("git_pull_request", "git.open_pull_request"),
+        ] {
+            let shown = view
+                .groups
+                .iter()
+                .flat_map(|g| &g.lines)
+                .find(|l| l.key == line)
+                .unwrap();
+            assert_eq!(
+                (shown.answer, shown.reason),
+                (answer, reason),
+                "{line} {itself} {policy:?}"
+            );
+            let real = recorded.iter().find(|r| r.tool == tool);
+            let Some(real) = real else {
+                // Bob waits for the push before he gets to the pull request.
+                assert_eq!((line, decision), ("git_pull_request", "approval_required"));
+                continue;
+            };
+            let real = serde_json::to_value(real.decision).unwrap();
+            assert_eq!(real, decision, "{line} {itself} {policy:?}");
+        }
+    }
+}

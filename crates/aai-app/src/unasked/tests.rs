@@ -120,6 +120,15 @@ impl World {
         // All differences at once: one run of this test is long.
         let mut wrong = Vec::new();
         for line in lines::lines(&self.core.tools.descriptors()) {
+            let given = shown
+                .iter()
+                .any(|l| l.key == line.key && l.answer != Answer::Never);
+            if given && lines::OPENS_BY_ITSELF.contains(&&*line.key) {
+                // What would leave the PC is read from the repository before
+                // anything is decided, and there is none here. Compared with
+                // a real one in `tests/open_prs.rs`.
+                continue;
+            }
             let mut real = BTreeSet::new();
             for (tool, args) in &line.calls {
                 calls += 1;
@@ -271,7 +280,11 @@ async fn in_an_automation_what_would_ask_is_refused_and_what_can_wipe_work_waits
     let mut wrong = Vec::new();
     for line in lines::lines(&w.core.tools.descriptors()) {
         // A plan is only handed in for a task that asked for one.
-        if line.for_everyone || line.key == "hand_in_plan" {
+        // Pushing needs a repository (see `World::compare`).
+        if line.for_everyone
+            || line.key == "hand_in_plan"
+            || lines::OPENS_BY_ITSELF.contains(&&*line.key)
+        {
             continue;
         }
         let Some(l) = view

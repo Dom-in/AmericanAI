@@ -214,6 +214,19 @@ impl AppCore {
         }
     }
 
+    /// Whether the owner chose for a repository of `company` that pull
+    /// requests open by themselves, as the gatekeeper reads it.
+    async fn pull_requests_by_itself(&self, company: CompanyId) -> CoreResult<bool> {
+        let permission = self.finish_permission();
+        let repos = self.git.list_company_repositories(company).await;
+        for repo in repos.map_err(|e| CoreError::Internal(e.to_string()))? {
+            if permission.for_engine(&repo, company).await?.is_some() {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
     async fn line_answer(
         &self,
         ctx: &ToolContext,
@@ -250,6 +263,7 @@ impl AppCore {
             .await?;
         let apps = self.mcp_slugs().await?;
         let descriptors = self.tools.descriptors();
+        let by_itself = self.pull_requests_by_itself(company.id).await?;
 
         let mut groups: Vec<GroupAnswer> = Vec::new();
         let mut for_everyone = Vec::new();
@@ -265,6 +279,16 @@ impl AppCore {
                     Reason::Nobody
                 }
                 other => other,
+            };
+            // No example call has a repository. Where one of the company's has
+            // this choice, the answer depends on which it is.
+            let (answer, reason) = if by_itself
+                && answer == Answer::Asks
+                && lines::OPENS_BY_ITSELF.contains(&&*line.key)
+            {
+                (Answer::Depends, Reason::RepositoryChoice)
+            } else {
+                (answer, reason)
             };
             let shown = LineAnswer {
                 app: line.tool.as_ref().and_then(|(_, permission)| {

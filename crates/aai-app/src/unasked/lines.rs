@@ -17,6 +17,9 @@ pub(super) const EXAMPLE_FOLDER: &str = "old-folder";
 /// The file in it.
 pub(super) const EXAMPLE_FILE: &str = "old-folder/notes.txt";
 
+/// The lines the owner's choice "open a pull request by itself" can cover.
+pub(super) const OPENS_BY_ITSELF: [&str; 2] = ["git_push", "git_pull_request"];
+
 /// What a person groups permissions by, in the order shown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
 #[serde(rename_all = "snake_case")]
