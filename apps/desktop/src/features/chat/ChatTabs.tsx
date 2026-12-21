@@ -6,6 +6,7 @@ import { IconButton, cx } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 import type { Person } from "./people";
 import { PersonAvatar } from "./PersonAvatar";
+import { withoutTab } from "./stored";
 
 interface Props {
   tabs: readonly Person[];
@@ -20,6 +21,20 @@ interface Props {
 export function ChatTabs({ tabs, activeId, onClose, onNew, peopleHidden, onShowPeople, children }: Props) {
   const t = useT();
   const strip = useRef<HTMLUListElement>(null);
+  const nav = useRef<HTMLElement>(null);
+  // Closing removes the focused tab; focus goes to the tab that takes its place (or "+") first, so it is never lost to the page.
+  const close = (id: string) => {
+    const focused = nav.current?.contains(document.activeElement) ?? false;
+    const { next } = withoutTab(
+      tabs.map((p) => p.employee_id),
+      id,
+    );
+    if (focused) {
+      const target = next ? strip.current?.querySelector<HTMLElement>(`[data-tab="${CSS.escape(next)}"] > a`) : nav.current?.querySelector<HTMLElement>(":scope > .icon-btn");
+      target?.focus();
+    }
+    onClose(id);
+  };
   useEffect(() => {
     strip.current?.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [activeId, tabs.length]);
@@ -30,16 +45,17 @@ export function ChatTabs({ tabs, activeId, onClose, onNew, peopleHidden, onShowP
         <ArrowLeft size={16} aria-hidden />
       </Link>
       {peopleHidden && <IconButton className="chat-show-people" icon={PanelLeftOpen} size={16} label={t("chat.showPeople")} onClick={onShowPeople} />}
-      <nav className="chat-tabs" aria-label={t("chat.openChats")} data-route-focus="keep">
+      <nav ref={nav} className="chat-tabs" aria-label={t("chat.openChats")} data-route-focus="keep">
         <ul ref={strip}>
           {tabs.map((p) => {
             const active = p.employee_id === activeId;
             return (
               <li
                 key={p.employee_id}
+                data-tab={p.employee_id}
                 className={cx("chat-tab", active && "is-active")}
                 onAuxClick={(e) => {
-                  if (e.button === 1) onClose(p.employee_id);
+                  if (e.button === 1) close(p.employee_id);
                 }}
               >
                 <Link
@@ -49,7 +65,7 @@ export function ChatTabs({ tabs, activeId, onClose, onNew, peopleHidden, onShowP
                   onKeyDown={(e) => {
                     if (e.key === "Delete") {
                       e.preventDefault();
-                      onClose(p.employee_id);
+                      close(p.employee_id);
                     }
                   }}
                 >
@@ -57,7 +73,7 @@ export function ChatTabs({ tabs, activeId, onClose, onNew, peopleHidden, onShowP
                   <span className="chat-tab-name truncate">{p.name}</span>
                   {active && <span className="chat-tab-role truncate">{p.title}</span>}
                 </Link>
-                <IconButton icon={X} size={13} label={t("chat.closeChat", { name: p.name })} onClick={() => onClose(p.employee_id)} />
+                <IconButton icon={X} size={13} label={t("chat.closeChat", { name: p.name })} onClick={() => close(p.employee_id)} />
               </li>
             );
           })}
