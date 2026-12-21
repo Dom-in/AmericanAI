@@ -129,7 +129,7 @@ pub struct PathOverlap {
 /// existing ancestor (so a deleted directory under a short 8.3 name such as
 /// `RUNNER~1` still matches git's long form), forward slashes, no verbatim
 /// prefix, case-folded on Windows.
-fn path_key(p: &Path) -> String {
+pub(crate) fn path_key(p: &Path) -> String {
     let resolved = resolve_existing_prefix(p);
     let mut s = resolved.to_string_lossy().replace('\\', "/");
     if let Some(rest) = s.strip_prefix("//?/") {
@@ -369,11 +369,37 @@ impl WorktreeManager {
                 .map_err(|e| unreachable(e.to_string()))?
                 .commit),
             None => {
+                // A start point the app once read from the host for this same
+                // clone is kept even when that repository's record was removed
+                // (its account deleted, say): reconnecting the clone without an
+                // account does not turn a moved branch into the start.
+                if let Some(kept) = self.kept_start_point(repo_root, branch).await? {
+                    self.record_start_point(repo_root, id, branch, &kept, true)
+                        .await?;
+                    return Ok(kept);
+                }
                 let local = local?;
-                self.record_start_point(id, branch, &local, false).await?;
+                self.record_start_point(repo_root, id, branch, &local, false)
+                    .await?;
                 Ok(local)
             }
         }
+    }
+
+    /// The newest start point read from a host for the clone at
+    /// `repo_root`, under any repository record, past or present.
+    async fn kept_start_point(&self, repo_root: &Path, branch: &str) -> GitResult<Option<String>> {
+        let row = sqlx::query(
+            "SELECT commit_id FROM git_start_points \
+             WHERE repo_root=? AND branch=? AND source='remote' \
+             ORDER BY recorded_at DESC LIMIT 1",
+        )
+        .bind(path_key(repo_root))
+        .bind(branch)
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(StorageError::from)?;
+        Ok(row.map(|r| r.get("commit_id")))
     }
 
     async fn has_host_account(&self, id: RepositoryId) -> GitResult<bool> {
@@ -414,6 +440,7 @@ impl WorktreeManager {
 
     async fn record_start_point(
         &self,
+        repo_root: &Path,
         id: RepositoryId,
         branch: &str,
         commit: &str,
@@ -421,11 +448,14 @@ impl WorktreeManager {
     ) -> GitResult<StartPoint> {
         let now = aai_core::now();
         sqlx::query(
-            "INSERT INTO git_start_points (repository_id, branch, commit_id, source, recorded_at) \
-             VALUES (?,?,?,?,?) ON CONFLICT (repository_id, branch) DO UPDATE SET \
-             commit_id=excluded.commit_id, source=excluded.source, recorded_at=excluded.recorded_at",
+            "INSERT INTO git_start_points \
+             (repository_id, repo_root, branch, commit_id, source, recorded_at) \
+             VALUES (?,?,?,?,?,?) ON CONFLICT (repository_id, branch) DO UPDATE SET \
+             repo_root=excluded.repo_root, commit_id=excluded.commit_id, \
+             source=excluded.source, recorded_at=excluded.recorded_at",
         )
         .bind(id.to_string())
+        .bind(path_key(repo_root))
         .bind(branch)
         .bind(commit)
         .bind(if fetched { "remote" } else { "local" })
@@ -459,7 +489,9 @@ impl WorktreeManager {
         let repo = self.cli.open(repo_root).await?;
         let Some((url, auth)) = remote else {
             let commit = repo.rev_parse(&full_ref(branch)).await?;
-            return self.record_start_point(id, branch, &commit, false).await;
+            return self
+                .record_start_point(repo_root, id, branch, &commit, false)
+                .await;
         };
         let plain = branch.trim_start_matches("refs/heads/");
         let commit = self.remote_commit(url, plain, auth).await?;
@@ -474,7 +506,8 @@ impl WorktreeManager {
                 short(&fetched)
             )));
         }
-        self.record_start_point(id, branch, &commit, true).await
+        self.record_start_point(repo_root, id, branch, &commit, true)
+            .await
     }
 
     /// The commit `branch` names on `url`, asked from a new, empty

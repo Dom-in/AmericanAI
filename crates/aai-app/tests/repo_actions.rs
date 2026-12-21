@@ -946,6 +946,97 @@ async fn without_its_host_a_repository_with_an_account_gets_no_folder() {
     assert!(manager.start_point(w.repo, "main").await.unwrap().is_none());
 }
 
+/// The same clone connected as another repository record, without an account.
+fn same_clone(w: &World, name: &str) -> NewConnectedRepo {
+    NewConnectedRepo {
+        account_id: None,
+        project_id: None,
+        owner: "acme".into(),
+        name: name.into(),
+        default_branch: Some("main".into()),
+        local_path: Some(w.clone.clone()),
+        pr_mode: PrMode::AutoPr,
+        merge_strategy: aai_git::provider::MergeStrategy::Squash,
+        policy: RepoPolicy::default(),
+        templates: Templates::default(),
+    }
+}
+
+#[tokio::test]
+async fn one_clone_folder_belongs_to_one_repository() {
+    let w = world().await;
+    let twice = w.core.git.connect_repository(same_clone(&w, "again")).await;
+    assert!(matches!(twice, Err(GitError::Conflict(_))), "{twice:?}");
+}
+
+#[tokio::test]
+async fn a_start_point_read_from_the_host_outlives_the_repository_record() {
+    let w = world().await;
+    let root = w.clone.parent().unwrap();
+    let start = git_out(&w.clone, &["rev-parse", "main"]).trim().to_string();
+    git(root, &["init", "-q", "--bare", "-b", "main", "origin.git"]);
+    git(
+        &w.clone,
+        &[
+            "push",
+            "-q",
+            root.join("origin.git").to_str().unwrap(),
+            "main",
+        ],
+    );
+    let url = root.join("origin.git").to_string_lossy().replace('\\', "/");
+    let points = WorktreeManager::new(w.core.db.pool().clone(), GitCli::new(), root.join("wt"));
+    points
+        .refresh_start_point(&w.clone, w.repo, "main", Some((&url, None)))
+        .await
+        .unwrap();
+
+    // The record goes (as removing its account takes it), a work folder
+    // moves the branch, and the clone is connected again without an account.
+    sqlx::query("DELETE FROM git_repositories WHERE id=?")
+        .bind(w.repo.to_string())
+        .execute(w.core.db.pool())
+        .await
+        .unwrap();
+    let tree = git_out(&w.clone, &["rev-parse", "HEAD^{tree}"]);
+    let theirs = git_out(
+        &w.clone,
+        &[
+            "commit-tree",
+            tree.trim(),
+            "-p",
+            "HEAD",
+            "-m",
+            "chore: tidy",
+        ],
+    );
+    git(&w.clone, &["update-ref", "refs/heads/main", theirs.trim()]);
+    let again = w
+        .core
+        .git
+        .connect_repository(same_clone(&w, "again"))
+        .await
+        .unwrap()
+        .id;
+
+    let made = points
+        .create(NewWorktree {
+            repo_root: w.clone.clone(),
+            repository_id: Some(again),
+            base_ref: "main".into(),
+            vars: TemplateVars {
+                task_id: Some(TaskId::new()),
+                title: "Fix it".into(),
+                employee: "Ada".into(),
+                ..TemplateVars::default()
+            },
+            branch: None,
+        })
+        .await
+        .unwrap();
+    assert_eq!(made.base_commit, start);
+}
+
 #[tokio::test]
 async fn a_person_outside_the_company_learns_nothing_about_its_tasks() {
     let w = world().await;
