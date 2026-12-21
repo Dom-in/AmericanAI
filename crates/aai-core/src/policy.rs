@@ -53,6 +53,20 @@ pub enum ApprovalDecision {
 }
 
 impl ApprovalPolicy {
+    /// The one of the two that asks a person more often.
+    pub fn stricter(self, other: Self) -> Self {
+        let rank = |p| match p {
+            Self::AllowWithinLimits => 0,
+            Self::AskForHighRisk => 1,
+            Self::AlwaysAsk => 2,
+        };
+        if rank(other) > rank(self) {
+            other
+        } else {
+            self
+        }
+    }
+
     /// Decide what happens to an action of the given risk.
     ///
     /// `emergency_stop` overrides everything: while it is engaged nothing above

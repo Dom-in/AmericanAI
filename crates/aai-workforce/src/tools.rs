@@ -293,7 +293,7 @@ impl RegistryTools {
         self
     }
 
-    /// The employee's permissions and the company's approval policy as they
+    /// The employee's permissions and when they ask a person, as both
     /// are stored now: what every run is prepared with.
     async fn rules(
         &self,
@@ -306,14 +306,11 @@ impl RegistryTools {
             .await
             .map_err(CoreError::from)?;
         let policy = match company {
-            Some(c) => {
-                self.org
-                    .get_company(c)
-                    .await
-                    .map_err(CoreError::from)?
-                    .policy
-                    .approval_policy
-            }
+            Some(_) => self
+                .org
+                .approval_policy_of(employee)
+                .await
+                .map_err(CoreError::from)?,
             None => ApprovalPolicy::default(),
         };
         Ok((permissions_for(&org_tools), policy))
@@ -376,11 +373,17 @@ impl RegistryTools {
             .await
             .map_err(CoreError::from)?;
         let now = permissions_for(&org_tools);
+        let policy = self
+            .org
+            .approval_policy_of(employee)
+            .await
+            .map_err(CoreError::from)?;
         let mut grants = self
             .grants
             .write()
             .map_err(|_| CoreError::Internal("tool grants lock poisoned".into()))?;
         for g in grants.values_mut().filter(|g| g.employee == employee) {
+            g.policy = g.policy.stricter(policy);
             g.permissions = g
                 .permissions
                 .iter()

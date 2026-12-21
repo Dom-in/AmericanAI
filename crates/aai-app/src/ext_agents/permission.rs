@@ -243,12 +243,7 @@ impl RunPermissions {
     /// The rules as they are now, not as they were when the run started.
     async fn context(&self) -> CoreResult<ToolContext> {
         let permissions = permissions_for(&self.org.effective_tools(self.employee).await?);
-        let policy: ApprovalPolicy = self
-            .org
-            .get_company(self.company)
-            .await?
-            .policy
-            .approval_policy;
+        let policy: ApprovalPolicy = self.org.approval_policy_of(self.employee).await?;
         let mut ctx = ToolContext::new(self.run, self.employee, self.workspace.clone())
             .with_company(self.company)
             .with_permissions(permissions)

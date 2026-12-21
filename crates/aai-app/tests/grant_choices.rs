@@ -336,3 +336,63 @@ async fn work_on_an_automation_task_is_unattended_and_delegation_is_followed() {
     );
     assert_eq!(ctx.delegated_by, vec![lead]);
 }
+
+/// The hire dialog promises "Always ask" for some jobs, even in a company that
+/// asks only before high-risk actions. The promise has to reach the tool gate.
+#[tokio::test]
+async fn an_employee_hired_for_a_job_that_always_asks_asks_before_a_small_change() {
+    let w = world(ApprovalPolicy::AskForHighRisk).await;
+    let key = aai_staffing::ModelKey::new("mock", "m");
+    w.core
+        .staffing
+        .set_tier(&w.owner, &key, aai_staffing::Tier::Frontier, "test")
+        .await
+        .unwrap();
+    let job = "builtin:devops_engineer";
+    let profile = w.core.jobs.get(job).await.unwrap();
+    assert_eq!(profile.spec.approval_policy, ApprovalPolicy::AlwaysAsk);
+    let models = w.core.job_hire_models(job, w.company).await.unwrap();
+    let hire = aai_app::jobs::ProfileHire {
+        profile_id: job.into(),
+        profile_version: profile.version,
+        company_id: w.company,
+        department_id: None,
+        manager_id: None,
+        name: Some("Iris".into()),
+        model: aai_app::jobs::HireModelRef {
+            provider: "mock".into(),
+            model_id: "m".into(),
+            account_id: models[0].account_id,
+        },
+        stated_purpose: None,
+        accept_unrated: false,
+    };
+    let outcome = w.core.job_hire_confirm(&w.owner, &hire).await.unwrap();
+    let aai_app::jobs::HireOutcome::Hired { employee_id, .. } = outcome else {
+        panic!("not hired: {outcome:?}");
+    };
+    let view = w.core.employee_profile(employee_id).await.unwrap();
+    assert_eq!(view.approval_policy, ApprovalPolicy::AlwaysAsk);
+
+    let args = json!({"path": "notes.txt", "content": "hello"});
+    w.mock.push(call("c1", "fs_write", args.clone()));
+    let task = w.task("Write the notes", employee_id).await;
+    w.core.start_task_work(task).await.unwrap();
+    w.idle().await;
+    assert_eq!(w.status(task).await, TaskStatus::Waiting);
+    let pending = w.core.approvals_pending(Some(w.company)).await.unwrap();
+    assert_eq!(pending.len(), 1);
+    assert_eq!(pending[0].policy, Some(ApprovalPolicy::AlwaysAsk));
+    let file = w.dir.path().join(w.company.to_string()).join("notes.txt");
+    assert!(!file.exists(), "nothing is written before the owner agrees");
+
+    // A colleague without such a job still follows the company's own policy.
+    let ada = w.employee("Ada").await;
+    w.mock
+        .push(call("c2", "fs_write", args))
+        .push(MockStep::Text("Finished.".into()));
+    let other = w.task("Write other notes", ada).await;
+    w.core.start_task_work(other).await.unwrap();
+    w.idle().await;
+    assert_eq!(w.status(other).await, TaskStatus::Completed);
+}

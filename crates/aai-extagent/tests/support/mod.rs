@@ -141,7 +141,7 @@ impl LaunchGate for Gate {
         assert_eq!(perm, PERM_EXTERNAL_AGENT);
         Ok(self.permitted.load(Ordering::SeqCst))
     }
-    async fn approval_policy(&self, _c: CompanyId) -> ExtResult<ApprovalPolicy> {
+    async fn approval_policy(&self, _e: EmployeeId) -> ExtResult<ApprovalPolicy> {
         Ok(*self.policy.lock().unwrap())
     }
     async fn repo_trusted(&self, _c: CompanyId, repository: &str) -> ExtResult<bool> {
