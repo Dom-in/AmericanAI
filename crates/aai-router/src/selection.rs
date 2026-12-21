@@ -7,6 +7,7 @@
 //! test exhaustively, and reusable for "why this model?" explanations.
 
 mod chatgpt_plan;
+mod practice;
 mod rules;
 mod types;
 
@@ -60,6 +61,7 @@ pub fn select_candidates(
         .collect();
 
     let barred = chatgpt_plan::barred_accounts(&request.preferences, &snapshot.accounts);
+    let practice = practice::barred_accounts(&request.preferences, &snapshot.accounts);
     let mut fit_cache: HashMap<u32, bool> = HashMap::new();
     let mut eligible: Vec<Eligible<'_>> = Vec::new();
     let mut exclusions: Vec<Exclusion> = Vec::new();
@@ -80,9 +82,14 @@ pub fn select_candidates(
             model,
             &mut can_fit,
         )
-        .and_then(|fits| match barred.contains(&model.account_id) {
-            true => Err(ExclusionReason::NeedsOwnerChoice),
-            false => Ok(fits),
+        .and_then(|fits| {
+            if barred.contains(&model.account_id) {
+                Err(ExclusionReason::NeedsOwnerChoice)
+            } else if practice.contains(&model.account_id) {
+                Err(ExclusionReason::PracticeMode)
+            } else {
+                Ok(fits)
+            }
         }) {
             Ok(needs_context_fitting) => {
                 // `check` only succeeds when the account exists.
