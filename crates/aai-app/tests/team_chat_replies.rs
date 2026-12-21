@@ -266,6 +266,48 @@ async fn a_pause_holds_messages_and_says_so() {
     w.until(ada, |p| p.messages.len() == 2).await;
 }
 
+/// S141: what the owner sends is checked again after it was put back, so a
+/// hold that comes between the check and the put-back (the emergency stop
+/// takes no turn lock) keeps the messages held with its reason. A pause that
+/// comes back exactly then stands in for it here.
+#[tokio::test]
+async fn a_hold_that_lands_while_the_owner_sends_keeps_the_messages_held() {
+    let w = world().await;
+    let ada = w.hire("Ada").await;
+    let scope = PauseScope::Employee(ada);
+    w.core
+        .pause_work(scope, "On holiday", &w.owner)
+        .await
+        .unwrap();
+    let sent = w.say(ada, "Are you there?").await;
+    w.until(ada, |p| p.deliveries[0].state == MessageDelivery::Held)
+        .await;
+    w.core.resume_work(scope, "back", &w.owner).await.unwrap();
+    w.settle().await;
+    aai_storage::sqlx::query(
+        "CREATE TRIGGER pause_lands AFTER UPDATE OF state ON chat_deliveries
+           WHEN OLD.state = 'held' AND NEW.state = 'waiting' BEGIN
+           UPDATE org_pauses SET resumed_at = NULL, resumed_by_user = NULL,
+                  resumed_by_session = NULL;
+         END",
+    )
+    .execute(w.core.db.pool())
+    .await
+    .unwrap();
+
+    let refused = w.core.team_chat_send_held(&w.owner, ada).await;
+    assert!(
+        matches!(&refused, Err(CoreError::Conflict(m)) if m.contains("On holiday")),
+        "{refused:?}"
+    );
+    w.settle().await;
+    let page = w.page(ada).await;
+    assert_eq!(page.deliveries[0].state, MessageDelivery::Held);
+    assert_eq!(cause(&page, &sent), Some(HoldCause::Paused));
+    assert!(delivery(&page, &sent).1.unwrap().contains("On holiday"));
+    assert!(w.mock.requests().is_empty(), "nothing went out");
+}
+
 #[tokio::test]
 async fn a_spent_budget_stops_the_reply_with_the_reason_and_calls_no_model() {
     let w = world().await;
