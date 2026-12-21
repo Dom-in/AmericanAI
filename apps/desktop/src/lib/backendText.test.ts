@@ -190,6 +190,15 @@ describe("audit trail problems", () => {
   });
 });
 
+describe("the notice about planted orders", () => {
+  it("is in plain words and keeps the name", () => {
+    expect(backendText("A text tried to give orders").key).toBe("orders.title");
+    const body = backendText("Ada read something that tries to give AI employees orders (read file NOTES.md). Ada was told not to follow it.");
+    expect(body.key).toBe("orders.body");
+    expect(body.text).toContain("Ada read a text");
+  });
+});
+
 describe("backend messages", () => {
   it("has every key in every language", async () => {
     await Promise.all(LOCALES.map((l) => loadLocale(l.code)));

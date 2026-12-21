@@ -93,4 +93,7 @@ export default {
   "backup.unusable": "The restore you prepared was not carried out, because the prepared data could not be trusted. Your data was not changed.",
   "backup.undone": "The restore you prepared did not work and was undone. Your data is as it was before.",
   "backup.failed": "The restore you prepared did not work. Your data was not changed.",
+  // The check for planted orders (aai-tools registry/orders.rs)
+  "orders.title": "A text tried to give orders",
+  "orders.body": "{name} read a text that tries to give AI employees orders. {name} was told not to follow it and goes on working. There is nothing you have to do.",
 };

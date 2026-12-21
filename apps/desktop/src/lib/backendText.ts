@@ -89,6 +89,9 @@ const RULES: Rule[] = [
   [/^The restore you staged was not applied because the staged data could not be trusted /, () => ({ key: "backup.unusable", detail: true })],
   [/^The restore you staged could not be applied and was undone;/, () => ({ key: "backup.undone", detail: true })],
   [/^The restore you staged could not be applied; your data was not changed\./, () => ({ key: "backup.failed", detail: true })],
+  // aai-comms notification/mapping.rs: a text an employee read tries to give it orders
+  [/^A text tried to give orders$/, () => ({ key: "orders.title", detail: false })],
+  [/^([^\n]{1,80}?) read something that tries to give AI employees orders \(/, (m) => ({ key: "orders.body", params: { name: m[1] ?? "" }, detail: true })],
   // aai-workforce: an agent_completed summary, "<name> completed: <task>" (the bell's body)
   [/^([^\n:]{1,80}) completed: ([^\n]+)/, (m) => ({ key: "notify.finished", params: { name: m[1] ?? "", task: taskTitle(m[2] ?? "") }, detail: true })],
 ];

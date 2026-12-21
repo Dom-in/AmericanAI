@@ -164,6 +164,12 @@ block telling the model to treat them as data; the runtime adds no framing of
 its own. Package scanning exists only as the in-progress static scan in
 `aai-skills`, which nothing calls yet.
 
+Text that tries to give orders ("ignore your previous instructions", a fake
+system message) is found by `aai_security::injection::orders`. The fence then
+says so to the model, and the owner gets a quiet notice (`OrdersInContent`).
+Nothing is stopped for it: a rewording is missed, and a text about the subject
+reads the same.
+
 ### 10. No unrestricted remote execution
 
 Marked planned in SECURITY.md. `aai-bridge` (in progress) implements pairing

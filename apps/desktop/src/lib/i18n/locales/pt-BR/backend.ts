@@ -93,4 +93,7 @@ export default {
   "backup.unusable": "A restauração que você preparou não foi feita, porque os dados preparados não eram confiáveis. Seus dados não mudaram.",
   "backup.undone": "A restauração que você preparou falhou e foi desfeita. Seus dados estão como antes.",
   "backup.failed": "A restauração que você preparou falhou. Seus dados não mudaram.",
+  // The check for planted orders (aai-tools registry/orders.rs)
+  "orders.title": "Um texto tentou dar ordens",
+  "orders.body": "{name} leu um texto que tenta dar ordens aos funcionários de IA. A instrução é não seguir essas ordens, e o trabalho continua. Você não precisa fazer nada.",
 };

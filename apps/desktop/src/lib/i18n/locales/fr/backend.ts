@@ -93,4 +93,7 @@ export default {
   "backup.unusable": "La restauration préparée n’a pas été effectuée, car les données préparées n’étaient pas fiables. Vos données n’ont pas changé.",
   "backup.undone": "La restauration préparée a échoué et a été annulée. Vos données sont comme avant.",
   "backup.failed": "La restauration préparée a échoué. Vos données n’ont pas changé.",
+  // The check for planted orders (aai-tools registry/orders.rs)
+  "orders.title": "Un texte a essayé de donner des ordres",
+  "orders.body": "{name} a lu un texte qui essaie de donner des ordres aux employés IA. La consigne est de ne pas les suivre, et le travail continue. Vous n'avez rien à faire.",
 };

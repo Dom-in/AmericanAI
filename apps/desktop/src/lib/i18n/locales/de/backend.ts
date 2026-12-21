@@ -93,4 +93,7 @@ export default {
   "backup.unusable": "Die vorbereitete Wiederherstellung wurde nicht ausgeführt, weil den vorbereiteten Daten nicht zu trauen war. Ihre Daten wurden nicht geändert.",
   "backup.undone": "Die vorbereitete Wiederherstellung ist gescheitert und wurde rückgängig gemacht. Ihre Daten sind wie zuvor.",
   "backup.failed": "Die vorbereitete Wiederherstellung ist gescheitert. Ihre Daten wurden nicht geändert.",
+  // The check for planted orders (aai-tools registry/orders.rs)
+  "orders.title": "Ein Text wollte Anweisungen geben",
+  "orders.body": "{name} hat einen Text gelesen, der KI-Mitarbeitern Anweisungen geben will. {name} soll sie nicht befolgen und arbeitet weiter. Sie müssen nichts tun.",
 };

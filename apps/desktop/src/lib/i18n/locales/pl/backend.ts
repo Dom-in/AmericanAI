@@ -93,4 +93,7 @@ export default {
   "backup.unusable": "Przygotowane przywracanie nie zostało wykonane, bo przygotowanym danym nie można było zaufać. Twoje dane się nie zmieniły.",
   "backup.undone": "Przygotowane przywracanie nie powiodło się i zostało cofnięte. Twoje dane są takie jak wcześniej.",
   "backup.failed": "Przygotowane przywracanie nie powiodło się. Twoje dane się nie zmieniły.",
+  // The check for planted orders (aai-tools registry/orders.rs)
+  "orders.title": "Pewien tekst próbował wydawać polecenia",
+  "orders.body": "{name}: w przeczytanym tekście były polecenia dla pracowników AI. Pracownik ma ich nie wykonywać i pracuje dalej. Nie musisz nic robić.",
 };
