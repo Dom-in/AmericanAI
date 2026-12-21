@@ -59,7 +59,8 @@ made for this app) with the needed rights filled in, and checks each right
 after you paste it. You choose on GitHub which repositories the token reaches.
 
 The same page shows what GitHub adds, lets you choose which employees may use
-GitHub's own tools, and is where you disconnect. Before disconnecting, the app
+GitHub's own tools, and is where you disconnect. With the connected account those
+tools only reach repositories of the employee's own company. Before disconnecting, the app
 lists what stops. Folders on your computer stay.
 
 **Repositories** appears in the navigation once GitHub is connected.

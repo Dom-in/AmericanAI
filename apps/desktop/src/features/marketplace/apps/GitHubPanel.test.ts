@@ -48,12 +48,16 @@ describe("GitHub's page", () => {
     expect(html).toContain("Take the tools away");
     expect(html).not.toContain("a key of their own");
     expect(html).toContain("Test the connection");
+    expect(html).toContain("only in repositories connected to the employee&#x27;s own company");
   });
 
   it("tools connected before this with their own key stay and can be joined to the account", () => {
     const html = page(card({ signed_in: true, connection: tools(null) }), [account]);
     expect(html).toContain("a key of their own");
     expect(html).toContain("Use the connected account");
+    // Beside the button: what each of the two keys reaches.
+    expect(html).toContain("employees reach everything that key can open");
+    expect(html).toContain("also those of your other companies");
     expect(page(card({ connection: tools(null) }), [])).not.toContain("Use the connected account");
   });
 });
