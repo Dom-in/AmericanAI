@@ -124,7 +124,7 @@ export class Talk {
   }
 
   onEvent(event: VoiceEvent): void {
-    if (event.kind === "pack" || event.id !== this.id || this.state.phase !== "listening") return;
+    if (event.kind === "pack" || event.kind === "speaking" || event.id !== this.id || this.state.phase !== "listening") return;
     if (event.kind === "level") this.set({ levels: [...this.state.levels, event.level].slice(-METER_BARS) });
     else this.closed(event.reason);
   }

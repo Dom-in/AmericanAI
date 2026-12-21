@@ -470,6 +470,11 @@ voice_listen_start
 voice_listen_finish
 voice_listen_cancel
 voice_open_microphone_settings
+voice_voices
+voice_speak_start
+voice_speak_add
+voice_speak_end
+voice_speak_stop
 helper_apps_list
 helper_apps_check
 helper_app_job
