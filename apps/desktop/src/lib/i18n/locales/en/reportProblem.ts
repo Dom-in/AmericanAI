@@ -1,0 +1,16 @@
+export default {
+  title: "Report a problem",
+  public: "The report is public: anyone on the internet can read it.",
+  filled: "The form opens in your browser with only this filled in:",
+  version: "Version of AmericanAI",
+  windows: "Windows",
+  unknown: "Not known. You can write it in the form.",
+  you: "You write what happened and send the report yourself, on GitHub. You need a GitHub account for that.",
+  keepOut: "Leave out passwords, keys and anything private, also in pictures.",
+  security: "Did you find a security problem?",
+  securityLink: "Report it privately instead",
+  noBrowser: "The browser did not open?",
+  copy: "Copy the address",
+  copied: "Address of the form copied",
+  open: "Open the form",
+};

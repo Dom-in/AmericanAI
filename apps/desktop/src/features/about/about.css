@@ -63,3 +63,6 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.report-facts {
+  margin-top: var(--s2);
+}

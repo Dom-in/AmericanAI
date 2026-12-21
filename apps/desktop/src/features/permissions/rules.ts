@@ -13,7 +13,7 @@ export const LINE_KEYS = [
   "web_search", "web_read", "web_download", "home_network",
   "message_colleague", "report_problem", "message_owner", "message_everyone", "read_messages", "ask_owner",
   "git_look", "git_commit", "git_push", "git_pull_request",
-  "own_task", "hand_in_result", "hand_in_plan", "suggest_task", "hire_options", "hire_models", "own_notes", "company_notes", "research_notes",
+  "own_task", "hand_in_result", "hand_in_plan", "suggest_task", "hire_options", "hire_models", "own_notes", "company_notes", "knowledge_base", "research_notes",
 ] as const;
 
 /** What a line is about, in words. A tool without a text shows its own name, after its app's. */
@@ -29,11 +29,6 @@ export function byAnswer(lines: readonly LineAnswer[]): { answer: Answer; lines:
 
 /** The approval settings, strictest first. */
 export const POLICIES: readonly ApprovalPolicy[] = ["always_ask", "ask_for_high_risk", "allow_within_limits"];
-
-/** The rules one employee can have beside "as the company": the stricter ones, and the one they have now. */
-export function ruleChoices(company: ApprovalPolicy, own: ApprovalPolicy | null): ApprovalPolicy[] {
-  return POLICIES.filter((p) => p === own || POLICIES.indexOf(p) < POLICIES.indexOf(company));
-}
 
 /** The words of the saved file (`ExportTexts`), in the app's language. */
 export function exportTexts(): Record<string, string> {

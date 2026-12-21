@@ -18,7 +18,6 @@ const view = (over: Partial<UnaskedView> = {}): UnaskedView => ({
   standing: "employed",
   policy: "ask_for_high_risk",
   company_policy: "ask_for_high_risk",
-  own_policy: null,
   stopped: false,
   outside_agent: null,
   plan_first: null,
@@ -72,9 +71,9 @@ describe("the rules of one employee", () => {
   it("offers one employee only rules stricter than the company's", () => {
     const own = (over: Partial<UnaskedView>) => page(view(over)).split("When Ada asks you</h3>")[1]!.split("</select>")[0]!;
     expect(own({})).toContain("Every action that changes something asks you first");
-    expect(own({})).not.toContain("High-risk actions ask you first");
+    expect(own({})).toMatch(/<option value="allow_within_limits" selected="">/);
     expect(own({})).not.toContain("Only critical or destructive");
-    const set = own({ policy: "always_ask", own_policy: "always_ask" });
+    const set = own({ policy: "always_ask" });
     expect(set).toMatch(/<option value="always_ask" selected=""/);
   });
 

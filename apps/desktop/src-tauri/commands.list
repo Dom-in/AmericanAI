@@ -116,6 +116,12 @@ employee_review_stats
 lesson_delete
 company_handbook
 company_handbook_save
+knowledge_overview
+knowledge_document
+knowledge_search
+knowledge_save
+knowledge_delete
+knowledge_open_file
 outcome_jobs
 outcome_job_create
 outcome_job_start
@@ -351,6 +357,7 @@ job_check_tools
 job_hire_models
 job_hire_preview
 job_hire_confirm
+job_rules_unclear
 job_hire_proposals_list
 job_hire_proposal_decide
 agent_marketplace
@@ -452,7 +459,6 @@ save_as_task
 # what each employee may do without asking
 unasked_view
 unasked_set
-unasked_set_rule
 unasked_save
 # grants
 grants_list
@@ -599,6 +605,7 @@ notify_prefs_set
 notify_focus
 notify_digest_status
 notify_digest_now
+notify_test
 # ownerlink
 ownerlink_status
 ownerlink_setup

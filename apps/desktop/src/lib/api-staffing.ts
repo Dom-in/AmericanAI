@@ -6,7 +6,7 @@
  * features/company-wizard/types.ts.
  */
 import type { ChainContext, ChainProposal, EligibilityReport, FallbackChain, FallbackChainApi, ModelOption, SaveResult, SaveScope } from "@/features/fallback-blocks/types";
-import type { BossChoice, CompanyWizardApi, ConnectedPool, CreateCompanyRequest, CreatedCompany, Position, WizardTemplate } from "@/features/company-wizard/types";
+import type { BossChoice, CompanyWizardApi, ConnectedPool, CreateCompanyRequest, CreatedCompany, Position, Tier, WizardTemplate } from "@/features/company-wizard/types";
 import { api, call, type CompanyId, type EmployeeId, type IsoDateTime } from "./api";
 
 /** `BossSetupMode`. */
@@ -48,6 +48,9 @@ export const companyWizardApi: CompanyWizardApi = {
     (await api.companyTemplates()).map((t) => ({ id: t.id, name: t.name, icon: t.icon, description: t.description, mission: null, headcount: t.headcount, departments: t.departments })),
   listConnectedPool: () => call<ConnectedPool>("staffing_connected_pool"),
   checkEligibility: (position: Position, chain: FallbackChain) => call<EligibilityReport>("staffing_check_draft_chain", { position, chain }),
+  rateModel: async (provider: string, modelId: string, tier: Tier): Promise<void> => {
+    await call<unknown>("staffing_set_tier", { provider, modelId, tier, note: "" });
+  },
   proposeChain: (position: Position, boss: BossChoice) => call<ChainProposal>("staffing_propose_draft_chain", { position, boss }),
   createCompany: (request: CreateCompanyRequest) => call<CreatedCompany>("company_create_with_boss", { request }),
 };

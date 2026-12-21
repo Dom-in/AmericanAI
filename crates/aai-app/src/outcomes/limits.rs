@@ -114,7 +114,9 @@ impl CallLimit for JobLimits {
 /// programs and the outside world, so these never ask because of it. Named one
 /// by one: a tool that is not here is asked about. The tests below fail when a
 /// new tool of these families has no decision.
-const OWN_RECORDS: [&str; 28] = [
+const OWN_RECORDS: [&str; 30] = [
+    "knowledge.read",
+    "knowledge.search",
     "memory.remember",
     "memory.search",
     "message.escalate",

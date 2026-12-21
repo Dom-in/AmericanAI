@@ -59,6 +59,9 @@ waiting for you.
    the task list later).
 5. Save the task, open it, and choose **Start work**.
 
+Not sure what to write? Open **Chat** and pick someone. An empty chat shows three first
+messages that suit their job. Choosing one only fills the message box; you press Send.
+
 ## 4. Watch it
 
 - The task page shows "… is working on it", the runs, tool calls and a timeline.

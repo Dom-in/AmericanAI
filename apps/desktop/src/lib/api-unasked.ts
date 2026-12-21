@@ -40,7 +40,6 @@ export interface UnaskedView {
   /** When this employee asks: the stricter of the company's setting and their own rule. */
   policy: ApprovalPolicy;
   company_policy: ApprovalPolicy;
-  own_policy: ApprovalPolicy | null;
   /** Everything is stopped; the answers count once the stop is released. */
   stopped: boolean;
   /** An outside program does this employee's work and does not ask the gatekeeper. */
@@ -54,8 +53,6 @@ export const unaskedApi = {
   view: (employeeId: EmployeeId) => call<UnaskedView>("unasked_view", { employeeId }),
   /** Taking back reaches work under way; giving counts from the next piece of work. */
   set: (employeeId: EmployeeId, ability: Ability, on: boolean) => call<null>("unasked_set", { employeeId, ability, on }),
-  /** `null`: as the company. The backend refuses a rule looser than the company's. */
-  setRule: (employeeId: EmployeeId, rule: ApprovalPolicy | null) => call<null>("unasked_set_rule", { employeeId, rule }),
   /** The backend writes the file and opens the save dialog itself. `null`: cancelled. */
   save: (companyId: CompanyId, texts: Record<string, string>) => call<SavedFile | null>("unasked_save", { companyId, texts, offsetMinutes: utcOffsetMinutes() }),
 };

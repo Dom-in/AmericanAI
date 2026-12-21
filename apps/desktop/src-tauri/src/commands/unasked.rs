@@ -7,7 +7,6 @@ use aai_app::Readable;
 use aai_app::change_audit::ChangeRecord;
 use aai_app::unasked::export::{ExportTexts, render};
 use aai_app::unasked::{Ability, UnaskedView};
-use aai_core::ApprovalPolicy;
 use aai_core::id::{CompanyId, EmployeeId};
 use serde_json::json;
 use tauri::{State, Window};
@@ -35,22 +34,6 @@ pub async fn unasked_set(
     state
         .core
         .unasked_set(&actor, employee_id, ability, on)
-        .await?;
-    Ok(())
-}
-
-/// Set when an employee asks the owner; `None` leaves it to the company.
-/// Only stricter than the company's own setting.
-#[tauri::command]
-pub async fn unasked_set_rule(
-    state: State<'_, AppState>,
-    employee_id: EmployeeId,
-    rule: Option<ApprovalPolicy>,
-) -> ApiResult<()> {
-    let actor = state.owner.current().await?.actor();
-    state
-        .core
-        .unasked_set_rule(&actor, employee_id, rule)
         .await?;
     Ok(())
 }

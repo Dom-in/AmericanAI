@@ -59,17 +59,10 @@ impl AppGuards {
         let Some(employee) = employee else {
             return Ok(ApprovalPolicy::default());
         };
-        let e = self
-            .org
-            .get_employee(employee)
+        self.org
+            .approval_policy_of(employee)
             .await
-            .map_err(|e| app_err("employee", e))?;
-        let c = self
-            .org
-            .get_company(e.company_id)
-            .await
-            .map_err(|e| app_err("company", e))?;
-        Ok(c.policy.approval_policy)
+            .map_err(|e| app_err("employee", e))
     }
 
     async fn notify(&self, title: String, body: String, key: String) -> SyncResult<()> {
@@ -117,8 +110,8 @@ impl SyncGuard for AppGuards {
         }))
     }
 
-    /// A plain push is medium risk, a leased force-push high; the company's
-    /// policy decides. An approved, unused request for the same push lets it
+    /// A plain push is medium risk, a leased force-push high; the policy
+    /// of the employee decides. An approved, unused request for the same push lets it
     /// through once.
     async fn push_needs_approval(&self, push: &PushRequest) -> SyncResult<bool> {
         let risk = if push.force_with_lease {
@@ -312,5 +305,43 @@ impl OwnerNotifier for AppGuards {
             .await
             .map_err(|e| CiError::App(format!("notification: {e}")))?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::AppCore;
+    use aai_org::{NewCompany, NewEmployee, RoleKind};
+
+    /// The company asks only before high-risk actions; a plain push is not one.
+    #[tokio::test]
+    async fn the_branch_of_an_employee_who_always_asks_is_not_pushed_unasked() {
+        let core = AppCore::open_in_memory().await.unwrap();
+        let company = NewCompany::named("Acme");
+        let company = core.org.create_company(company).await.unwrap().id;
+        let guards = AppGuards {
+            emergency_stop: Arc::new(AtomicBool::new(false)),
+            org: core.org.clone(),
+            runs: core.engine.store().clone(),
+            notifications: core.notifications.clone(),
+            approvals: ApprovalStore::new(core.db.pool().clone()),
+            git: core.git.clone(),
+        };
+        for (own, asks) in [(None, false), (Some(ApprovalPolicy::AlwaysAsk), true)] {
+            let mut e = NewEmployee::new(company, "Ada", "Developer", RoleKind::Specialist);
+            e.profile.approval_policy = own;
+            let push = PushRequest {
+                repository_id: aai_core::id::RepositoryId::new(),
+                repository: "acme/shop".into(),
+                branch: "ada/work".into(),
+                employee_id: Some(core.org.hire_employee(e).await.unwrap().id),
+                pr_number: None,
+                force_with_lease: false,
+                base_branch: "main".into(),
+                base_sha: "0".repeat(40),
+            };
+            assert_eq!(guards.push_needs_approval(&push).await.unwrap(), asks);
+        }
     }
 }

@@ -381,6 +381,15 @@ fn known() -> Vec<Known> {
             )],
         ),
         (
+            "knowledge_base",
+            OwnWork,
+            false,
+            vec![
+                ("knowledge.search", any.clone()),
+                ("knowledge.read", any.clone()),
+            ],
+        ),
+        (
             "research_notes",
             OwnWork,
             false,

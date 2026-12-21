@@ -9,6 +9,7 @@ import { Link, useSearchParams } from "react-router";
 import { Disclosure } from "@/components/Disclosure";
 import { LoadProblem, failText } from "@/components/LoadProblem";
 import { ApplySelect, Button, EmptyState, Field, Panel, Skeleton, Status } from "@/components/ui";
+import { AskRuleSelect } from "@/features/organisation/AskRule";
 import { api, type ApprovalPolicy } from "@/lib/api";
 import { unaskedApi, type GroupAnswer, type LineAnswer, type RuleGroup, type UnaskedView } from "@/lib/api-unasked";
 import { queryKeys } from "@/lib/events";
@@ -17,7 +18,7 @@ import { t } from "@/lib/i18n";
 import { useCompanies, useOrgView } from "@/lib/queries";
 import { toast } from "@/lib/toast";
 import { ChangeAbilitiesDialog } from "./ChangeAbilitiesDialog";
-import { ANSWER_TONE, POLICIES, byAnswer, exportTexts, lineText, ruleChoices } from "./rules";
+import { ANSWER_TONE, POLICIES, byAnswer, exportTexts, lineText } from "./rules";
 
 const ICONS: Record<RuleGroup | "money", LucideIcon> = {
   files_read: FileText,
@@ -253,25 +254,10 @@ function Parts({ lines, lead }: { lines: readonly LineAnswer[]; lead: boolean })
 
 /** When this one employee asks: as the company, or stricter. */
 function OwnRule({ view }: { view: UnaskedView }) {
-  const client = useQueryClient();
-  const save = useMutation({
-    mutationFn: (rule: ApprovalPolicy | null) => unaskedApi.setRule(view.employee, rule),
-    onSuccess: () => toast("success", t("unasked.ruleSaved", { name: view.name })),
-    onError: (e) => toast("error", t("unasked.changeFailed"), failText(e)),
-    onSettled: () => Promise.all([GRANTS_KEY, queryKeys.org].map((queryKey) => client.invalidateQueries({ queryKey }))),
-  });
-  const title = t("unasked.ruleTitle", { name: view.name });
   return (
     <div className="rule-ask">
-      <h3>{title}</h3>
-      <ApplySelect className="select" label={title} value={view.own_policy ?? ""} busy={save.isPending} onApply={(value) => save.mutate(value === "" ? null : (value as ApprovalPolicy))}>
-        <option value="">{t("unasked.ruleCompany")}</option>
-        {ruleChoices(view.company_policy, view.own_policy).map((p) => (
-          <option key={p} value={p}>
-            {t(`companies.policy.${p}`)}
-          </option>
-        ))}
-      </ApplySelect>
+      <h3>{t("unasked.ruleTitle", { name: view.name })}</h3>
+      <AskRuleSelect id={view.employee} name={view.name} company={view.company_policy} rule={view.policy} />
       <p className="faint">{t("unasked.ruleHint")}</p>
     </div>
   );

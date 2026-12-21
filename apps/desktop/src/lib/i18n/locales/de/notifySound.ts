@@ -1,0 +1,15 @@
+export default {
+  play: "Ton abspielen",
+  hint: "Wenn jemand Sie braucht oder etwas fehlgeschlagen ist. Erledigte Arbeit bleibt stumm, ebenso alles während der Ruhezeiten.",
+  test: "Testbenachrichtigung senden",
+  saveFirst: "Speichern Sie zuerst Ihre Änderungen.",
+  turnOnFirst: "Schalten Sie zuerst die Windows-Benachrichtigungen ein.",
+  testTitle: "Testbenachrichtigung",
+  testBody: "So meldet AmericanAI, dass jemand Sie braucht.",
+  sent: "Testbenachrichtigung gesendet",
+  sentWithSound: "Sie wurde mit dem Windows-Benachrichtigungston gesendet. Falls nichts zu hören war, prüfen Sie die Lautstärke und die Benachrichtigungseinstellungen von Windows.",
+  sentSoundOff: "Ohne Ton, weil der Ton ausgeschaltet ist.",
+  sentQuiet: "Ohne Ton, weil gerade Ruhezeit ist.",
+  sentSilent: "Ohne Ton.",
+  failed: "Die Testbenachrichtigung konnte nicht angezeigt werden",
+};

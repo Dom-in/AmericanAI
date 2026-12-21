@@ -163,6 +163,7 @@ pub struct EmployeeProfileView {
     /// When this employee asks the owner: the company's policy, or the
     /// employee's own if that is stricter.
     pub approval_policy: ApprovalPolicy,
+    pub company_approval_policy: ApprovalPolicy,
     /// The exact registry permissions those grants translate to.
     pub permissions: Vec<String>,
     /// Grants with no registered tool behind them: they change nothing yet.
@@ -732,6 +733,7 @@ impl AppCore {
                 .collect(),
             effective_tools,
             approval_policy: self.org.approval_policy_of(id).await?,
+            company_approval_policy: company.policy.approval_policy,
             permissions,
             unbacked_tools,
             workload: self

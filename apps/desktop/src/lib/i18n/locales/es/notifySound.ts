@@ -1,0 +1,15 @@
+export default {
+  play: "Reproducir un sonido",
+  hint: "Cuando alguien te necesita o algo ha fallado. El trabajo terminado no suena, y nada suena en las horas de silencio.",
+  test: "Enviar una notificación de prueba",
+  saveFirst: "Guarda antes los cambios.",
+  turnOnFirst: "Activa antes las notificaciones de Windows.",
+  testTitle: "Notificación de prueba",
+  testBody: "Así te avisa AmericanAI de que alguien te necesita.",
+  sent: "Notificación de prueba enviada",
+  sentWithSound: "Se envió con el sonido de notificación de Windows. Si no oíste nada, revisa el volumen y los ajustes de notificaciones de Windows.",
+  sentSoundOff: "Sin sonido, porque el sonido está desactivado.",
+  sentQuiet: "Sin sonido, porque son horas de silencio.",
+  sentSilent: "Sin sonido.",
+  failed: "No se pudo mostrar la notificación de prueba",
+};

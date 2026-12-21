@@ -7,8 +7,6 @@
 //!   of the rules here, and `tests` compares both for every tool.
 //! * [`AppCore::unasked_set`] gives or takes an ability. Only a signed-in
 //!   person may; what is taken is gone at once, also for work under way.
-//! * [`AppCore::unasked_set_rule`] gives one employee a stricter rule for when
-//!   they ask than the company has. It can never be looser.
 //! * [`export`] writes the list as a file.
 //!
 //! The answers are for an ordinary task somebody follows in the app. What is
@@ -130,11 +128,9 @@ pub struct UnaskedView {
     pub name: String,
     pub company: CompanyId,
     pub standing: Standing,
-    /// When this employee asks: the stricter of the next two.
+    /// When this employee asks: the company's setting, or their own if stricter.
     pub policy: ApprovalPolicy,
     pub company_policy: ApprovalPolicy,
-    /// The employee's own rule, from the job or set by a person.
-    pub own_policy: Option<ApprovalPolicy>,
     /// Everything is stopped now; the answers are for when it is released.
     pub stopped: bool,
     /// Its tasks are done by this program, which does not ask the gatekeeper.
@@ -326,7 +322,6 @@ impl AppCore {
             },
             policy,
             company_policy,
-            own_policy: e.profile.approval_policy,
             stopped: self
                 .emergency_stop
                 .load(std::sync::atomic::Ordering::SeqCst),
@@ -370,55 +365,6 @@ impl AppCore {
                 employee,
                 action,
                 json!({ "change": "ability", "ability": ability, "granted": on }),
-                change,
-            )
-            .await;
-        // Also after an error: it only ever narrows to what is stored.
-        self.run_rules.take_back(employee).await?;
-        changed
-    }
-
-    /// Set when `employee` asks a person, or leave it to the company (`None`).
-    /// A signed-in person only; authorised and audited. A rule looser than the
-    /// company's is refused. A stricter one also counts for work under way.
-    pub async fn unasked_set_rule(
-        &self,
-        actor: &Actor,
-        employee: EmployeeId,
-        rule: Option<ApprovalPolicy>,
-    ) -> CoreResult<()> {
-        if actor.human().is_none() {
-            return Err(CoreError::PermissionDenied(
-                "only a signed-in person can change when an employee asks".into(),
-            ));
-        }
-        let before = self.org.approval_policy_of(employee).await?;
-        let company = self.org.get_employee(employee).await?.company_id;
-        let company = self.org.get_company(company).await?.policy.approval_policy;
-        if rule.is_some_and(|r| r.stricter(company) != r) {
-            return Err(CoreError::Conflict(
-                "an employee's rule can only be stricter than the company's".into(),
-            ));
-        }
-        let after = rule.unwrap_or(company);
-        // Asking less often gives the employee more to do alone.
-        let action = if before.stricter(after) == after {
-            Action::EmployeeUpdate
-        } else {
-            Action::EmployeeGrantPermissions
-        };
-        let change = async {
-            let mut profile = self.org.get_employee(employee).await?.profile;
-            profile.approval_policy = rule;
-            self.org.update_profile(employee, profile).await?;
-            Ok(())
-        };
-        let changed = self
-            .employee_change(
-                actor,
-                employee,
-                action,
-                json!({ "change": "approval_rule", "before": before, "after": after, "own": rule }),
                 change,
             )
             .await;

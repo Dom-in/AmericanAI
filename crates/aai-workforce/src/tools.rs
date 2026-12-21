@@ -295,24 +295,17 @@ impl RegistryTools {
 
     /// The employee's permissions and when they ask a person, as both
     /// are stored now: what every run is prepared with.
-    async fn rules(
-        &self,
-        employee: EmployeeId,
-        company: Option<CompanyId>,
-    ) -> CoreResult<(PermissionSet, ApprovalPolicy)> {
+    async fn rules(&self, employee: EmployeeId) -> CoreResult<(PermissionSet, ApprovalPolicy)> {
         let org_tools = self
             .org
             .effective_tools(employee)
             .await
             .map_err(CoreError::from)?;
-        let policy = match company {
-            Some(_) => self
-                .org
-                .approval_policy_of(employee)
-                .await
-                .map_err(CoreError::from)?,
-            None => ApprovalPolicy::default(),
-        };
+        let policy = self
+            .org
+            .approval_policy_of(employee)
+            .await
+            .map_err(CoreError::from)?;
         Ok((permissions_for(&org_tools), policy))
     }
 
@@ -353,7 +346,7 @@ impl RegistryTools {
         company: CompanyId,
         workspace: Workspace,
     ) -> CoreResult<ToolContext> {
-        let (permissions, policy) = self.rules(employee, Some(company)).await?;
+        let (permissions, policy) = self.rules(employee).await?;
         let grant = Grant {
             employee,
             permissions,
@@ -404,7 +397,7 @@ impl RunPreparer for RegistryTools {
     /// Build the run's grant from current organisation data. Called before
     /// every activation, so a permission removed since the last one is gone.
     async fn prepare(&self, run: &Run) -> CoreResult<()> {
-        let (permissions, policy) = self.rules(run.employee_id, run.company_id).await?;
+        let (permissions, policy) = self.rules(run.employee_id).await?;
         let root = company_workspace(&self.workspaces, run.company_id);
         std::fs::create_dir_all(&root).map_err(|e| {
             CoreError::Internal(format!("cannot create workspace {}: {e}", root.display()))
