@@ -4,7 +4,7 @@ export default {
   connectAnother: "Weiteres verbinden",
   connectDesc: "Damit Mitarbeiter Ihren Code kopieren, in eigenen Branches bearbeiten und Pull Requests öffnen können.",
   about: "Für Arbeit am Code: Über dieses Konto kopieren Mitarbeiter Ihre Repositorys, übertragen Branches und öffnen Pull Requests.",
-  needBody: "Verbinden Sie zuerst GitHub. Wählen Sie dann das Repository, an dem Mitarbeiter arbeiten sollen.",
+  needBody: "Mitarbeiter arbeiten auch ohne Repository; Sie brauchen es nur für Code. Verbinden Sie zuerst GitHub. Wählen Sie dann das Repository, an dem Mitarbeiter arbeiten sollen.",
   step1: "1. Token auf GitHub erstellen",
   step1Body: "Ein Token ist ein Passwort nur für diese App. GitHub öffnet sich mit ausgefüllten Einstellungen. Wählen Sie unter „Repository access“ die Repositorys, klicken Sie auf „Generate token“ und kopieren Sie es.",
   openNew: "GitHub öffnen",
