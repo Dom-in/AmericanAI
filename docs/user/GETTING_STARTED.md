@@ -20,6 +20,10 @@ guide was not sure whether something works, it says **Coming soon**.
 
 ## The first hour, step by step
 
+You do not need GitHub, a repository or any code. Employees chat and work on
+tasks without them. If you want them to work on code, add GitHub later in
+**Marketplace > Apps**. **Repositories** joins the navigation once you do.
+
 1. **Connect your AI.** Open the **Agents** tab (in **AI Resources**). Add an
    API key, or a model that runs on your own computer.
    See [Connecting your AI](connecting-ai.md).
