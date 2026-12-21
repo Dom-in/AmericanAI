@@ -16,7 +16,7 @@ async fn employee_details_and_profile_updates() {
     let patch = EmployeePatch {
         title: Some(" Senior Developer ".into()),
         description: Some("Leads".into()),
-        name: None,
+        ..Default::default()
     };
     let updated = h.org.update_employee(e.id, patch).await.unwrap();
     assert_eq!(
