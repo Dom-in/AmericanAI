@@ -152,6 +152,8 @@ export default {
   "device.unlinked": "komputery nie są już połączone",
   "device.notAllowed": "właściciel nie pozwala na zadania",
   "device.changed": "właściciel musi ustawić tę pracę od nowa",
+  "device.noTools": "ten model AI nie potrafi pracować na plikach; wybierz inny",
+  "device.toolsUnknown": "nie wiadomo jeszcze, czy ten model AI potrafi pracować na plikach; najpierw go sprawdź albo wybierz inny",
   "device.folder": "nie ma tam wybranego folderu",
   "device.lost": "komputer przestał odpowiadać",
   "device.declined": "komputer nie przyjął zadania",

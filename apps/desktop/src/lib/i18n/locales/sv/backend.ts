@@ -152,6 +152,8 @@ export default {
   "device.unlinked": "datorerna är inte länkade längre",
   "device.notAllowed": "ägaren tillåter inte uppgifter",
   "device.changed": "ägaren måste ställa in arbetet igen",
+  "device.noTools": "den här AI-modellen kan inte arbeta med filer; välj en annan",
+  "device.toolsUnknown": "det är inte känt än om den här AI-modellen kan arbeta med filer; testa den först eller välj en annan",
   "device.folder": "den valda mappen saknas där",
   "device.lost": "datorn slutade svara",
   "device.declined": "datorn tog inte emot uppgiften",

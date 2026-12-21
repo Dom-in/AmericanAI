@@ -97,6 +97,8 @@ const DEVICE_WHY: [RegExp, string][] = [
   [/^it could not be started there\b/, "notStarted"],
   [/^it declined the task$/, "declined"],
   [/^it gave the task back$/, "gaveBack"],
+  [/^(?:invalid input: )?.+ cannot use tools, so it cannot work with files; /, "noTools"],
+  [/^(?:invalid input: )?it is not known whether .+ can use tools; /, "toolsUnknown"],
 ];
 
 /** "what (reason)": the reason says more, so it is shown when it is known. */

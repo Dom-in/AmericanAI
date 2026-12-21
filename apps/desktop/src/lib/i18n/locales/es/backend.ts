@@ -152,6 +152,8 @@ export default {
   "device.unlinked": "los PC ya no están vinculados",
   "device.notAllowed": "allí no se permiten tareas",
   "device.changed": "hay que volver a configurar este trabajo allí",
+  "device.noTools": "este modelo de IA no puede trabajar con archivos; elige otro",
+  "device.toolsUnknown": "aún no se sabe si este modelo de IA puede trabajar con archivos; pruébalo primero o elige otro",
   "device.folder": "falta allí la carpeta elegida",
   "device.lost": "dejó de responder",
   "device.declined": "no aceptó la tarea",

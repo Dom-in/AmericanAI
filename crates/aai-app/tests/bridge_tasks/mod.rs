@@ -476,6 +476,20 @@ async fn only_what_was_chosen_is_allowed() {
     assert!(w.allow(rules.clone()).await.is_err());
     rules.paid = true;
     assert!(w.allow(rules).await.is_err(), "no limit");
+    // Nobody knows whether this one can use tools. It is said before anything
+    // is made for the work.
+    let models = w.other.core.bridge_work_models(&w.other.owner).await;
+    let models = models.unwrap();
+    let known = |id: &str| models.iter().find(|m| m.model_id == id).unwrap();
+    assert!(known("tiny-chat").tools_checked);
+    assert!(!known("gpt-oss:120b-cloud").tools_checked);
+    let mut rules = w.rules().await;
+    rules.model_id = "gpt-oss:120b-cloud".into();
+    (rules.paid, rules.monthly_limit_usd) = (true, Some(5.0));
+    let why = w.allow(rules).await.unwrap_err();
+    assert!(why.contains("not known whether"), "{why}");
+    let companies = w.other.core.org.list_companies().await.unwrap();
+    assert!(companies.is_empty());
     assert!(!w.other.other().await.tasks_allowed);
 
     let mut rules = w.rules().await;

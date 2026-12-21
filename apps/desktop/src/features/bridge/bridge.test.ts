@@ -2,11 +2,13 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
-import type { BridgeStatus, HandOver, PairedComputer, WorkRequest, WorkSetup } from "@/lib/api-bridge";
+import type { BridgeStatus, HandOver, PairedComputer, WorkModel, WorkRequest, WorkSetup } from "@/lib/api-bridge";
 import { BridgeView } from "./BridgePage";
 import { HandOverView } from "./HandOverPanel";
 import { codeExpired, isAway, isNew, suggestedAddress, takers, workModels, workRules, type WorkDraft } from "./logic";
 import type { BridgeAction } from "./useBridge";
+import { WorkForm } from "./WorkDialog";
+import { backendText } from "@/lib/backendText";
 
 const at = "2026-12-21T10:00:00Z";
 const off: BridgeStatus = {
@@ -149,7 +151,7 @@ describe("tasks between two PCs", () => {
   });
 
   it("offers paid models only after their own switch, and only with a limit", () => {
-    const own = { account_id: "a", account_name: "This PC", model_id: "llama3", display_name: "Llama", on_this_computer: true };
+    const own = { account_id: "a", account_name: "This PC", model_id: "llama3", display_name: "Llama", on_this_computer: true, tools_checked: true };
     const online = { ...own, account_id: "b", model_id: "big", on_this_computer: false };
     const draft: WorkDraft = { folder: " D:/Notes ", changeFiles: false, model: "b/big", paid: false, limit: "5" };
     const names = { company_name: "c", employee_name: "e", employee_title: "t" };
@@ -159,6 +161,25 @@ describe("tasks between two PCs", () => {
     expect(rules({ ...draft, paid: true, limit: "0" })).toBeNull();
     expect(rules({ ...draft, folder: " " })).toBeNull();
     expect(workRules(draft, [], names)).toBeNull();
+    // Never checked for tools: nothing can be allowed with it.
+    expect(workRules(draft, [{ ...own, tools_checked: false }], names)).toBeNull();
+  });
+});
+
+describe("a model nobody checked for tools", () => {
+  const model = { account_id: "a", account_name: "This PC", model_id: "tiny", display_name: "Tiny", on_this_computer: true, tools_checked: false };
+  const form = (m: WorkModel) => renderToStaticMarkup(createElement(MemoryRouter, null, createElement(WorkForm, { c: pc, before: null, models: [m], action, onClose: none })));
+
+  it("says so with the way to the test, and not once it passed", () => {
+    expect(form(model)).toContain("Nobody knows yet whether this AI model can work with files.");
+    expect(form(model)).toMatch(/<a href="\/local"[^>]*>Test it on the “Local AI” page: choose “Run probe” next to it\.<\/a>/);
+    expect(form({ ...model, tools_checked: true })).not.toContain("Nobody knows yet");
+  });
+
+  it("puts the backend's refusal in plain words", () => {
+    const said = (m: string) => backendText(`invalid input: ${m}; choose another model`).text;
+    expect(said("it is not known whether my model can use tools; have it checked first")).toContain("have it tested first");
+    expect(said("tiny cannot use tools, so it cannot work with files")).toContain("choose another one");
   });
 });
 
