@@ -148,7 +148,10 @@ used. You can:
 - **Keep** a lesson, so AmericanAI does not put it away;
 - **Change** its words;
 - **Forget** it;
-- **Undo** your last decision, or use a lesson again that was put away.
+- **Undo** your last decision, or use a lesson again that was put away;
+- **Pass on** a lesson that is kept to colleagues with the same job title or work
+  in the same project. Nobody gets it before you choose them, and each of them
+  tries it on their own work.
 
 **For you to do** lists things only you can change, such as choosing another AI
 model. AmericanAI never changes a model, a permission, a budget or an account

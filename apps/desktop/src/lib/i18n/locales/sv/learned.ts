@@ -68,4 +68,13 @@ export default {
   "done.change": "Lärdomen är ändrad",
   "done.forget": "Lärdomen används inte längre",
   "done.undo": "Ångrat",
+  share: "Dela",
+  shareTitle: "Dela lärdomen",
+  shareHint: "Varje kollega provar den i sitt eget arbete. Hjälper den inte slutar den användas igen.",
+  sameRole: "samma jobb",
+  sameProject: "samma projekt",
+  sameBoth: "samma jobb och projekt",
+  sharedFrom: "delad från {name}",
+  "step.shared": "Delad av dig",
+  "done.share": "Lärdomen är delad",
 };

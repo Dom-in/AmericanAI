@@ -2,6 +2,7 @@
 
 use super::cause::FailureFacts;
 use super::measure::Measure;
+use super::share::ShareTarget;
 use aai_core::id::{CompanyId, EmployeeId, TaskId};
 use aai_memory::MemoryId;
 use chrono::{DateTime, Utc};
@@ -71,6 +72,8 @@ text_enum!(
         Changed = "changed",
         Forgotten = "forgotten",
         Undone = "undone",
+        /// Passed on to colleagues; on their copy, the first step.
+        Shared = "shared",
     }
 );
 
@@ -122,6 +125,10 @@ pub struct LearnedItem {
     pub given_to: u32,
     /// `None`: there is nothing to count for this kind of lesson.
     pub measure: Option<Measure>,
+    /// The colleague who learned it first, when the owner passed it on.
+    pub shared_from: Option<String>,
+    /// Who else could use it. Only for a lesson that is kept.
+    pub share_with: Vec<ShareTarget>,
     /// The step "Undo" takes back.
     pub can_undo: Option<LearnedAction>,
     /// Oldest first.
@@ -143,7 +150,12 @@ pub(super) fn undoable(history: &[LearnedEvent]) -> Option<&LearnedEvent> {
     history
         .iter()
         .rev()
-        .find(|e| !matches!(e.action, LearnedAction::CameUpAgain | LearnedAction::Helped))
+        .find(|e| {
+            !matches!(
+                e.action,
+                LearnedAction::CameUpAgain | LearnedAction::Helped | LearnedAction::Shared
+            )
+        })
         .filter(|e| e.action.can_undo())
 }
 

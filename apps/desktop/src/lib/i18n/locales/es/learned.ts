@@ -68,4 +68,13 @@ export default {
   "done.change": "La lección ha cambiado",
   "done.forget": "La lección ya no se usa",
   "done.undo": "Deshecho",
+  share: "Compartir",
+  shareTitle: "Compartir esta lección",
+  shareHint: "Cada compañero la prueba en su propio trabajo. Si no le ayuda, se deja de usar.",
+  sameRole: "mismo puesto",
+  sameProject: "mismo proyecto",
+  sameBoth: "mismo puesto y proyecto",
+  sharedFrom: "compartida desde {name}",
+  "step.shared": "Compartida por ti",
+  "done.share": "La lección se ha compartido",
 };

@@ -12,7 +12,7 @@ export type LearnedRule = FailureRule | "accepted" | "repeated_failure";
 
 export type LearnedState = "trying" | "kept" | "retired" | "forgotten";
 
-export type LearnedAction = "learned" | "came_up_again" | "helped" | "did_not_help" | "made_room" | "kept" | "changed" | "forgotten" | "undone";
+export type LearnedAction = "learned" | "came_up_again" | "helped" | "did_not_help" | "made_room" | "kept" | "changed" | "forgotten" | "undone" | "shared";
 
 /** `Tally`: tasks with the problem, of tasks that could have had it. */
 export interface Tally {
@@ -33,6 +33,14 @@ export interface LearnedEvent {
   by_owner: boolean;
   action: LearnedAction;
   measure: Measure | null;
+}
+
+export interface ShareTarget {
+  employee_id: EmployeeId;
+  name: string;
+  title: string;
+  same_role: boolean;
+  same_project: boolean;
 }
 
 export interface LearnedItem {
@@ -56,6 +64,10 @@ export interface LearnedItem {
   given_to: number;
   /** `null`: there is nothing to count. */
   measure: Measure | null;
+  /** The colleague who learned it first, when the owner passed it on. */
+  shared_from: string | null;
+  /** Colleagues who could use it too. Only for a lesson that is kept. */
+  share_with: ShareTarget[];
   can_undo: LearnedAction | null;
   /** Oldest first. */
   history: LearnedEvent[];
@@ -85,7 +97,7 @@ export interface CompanyLearning {
 }
 
 /** `LearnedDecision`. */
-export type LearnedDecision = { decision: "keep" } | { decision: "change"; text: string } | { decision: "forget" } | { decision: "undo" };
+export type LearnedDecision = { decision: "keep" } | { decision: "change"; text: string } | { decision: "forget" } | { decision: "undo" } | { decision: "share"; with: EmployeeId[] };
 
 /** The backend's `LESSON_MAX_CHARS`. */
 export const LESSON_MAX_CHARS = 1500;

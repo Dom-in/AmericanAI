@@ -450,3 +450,71 @@ async fn nothing_crosses_companies_and_the_switch_turns_it_all_off() {
     assert_eq!(w.mock.requests().len(), requests);
     assert_eq!(requests, 5 + 1 + 5);
 }
+
+#[tokio::test]
+async fn a_lesson_that_helped_is_passed_on_only_when_the_owner_says_so() {
+    let w = world().await;
+    let ada = w.hire(w.company, "Ada").await;
+    let bob = w.hire(w.company, "Bob").await;
+    let mut other_job = NewEmployee::new(w.company, "Cleo", "Designer", RoleKind::Specialist);
+    other_job.profile.tool_permissions = vec!["fs.read".into()];
+    let cleo = w.core.org.hire_employee(other_job).await.unwrap().id;
+    let elsewhere = w
+        .core
+        .org
+        .create_company(NewCompany::named("Other"))
+        .await
+        .unwrap()
+        .id;
+    let dan = w.hire(elsewhere, "Dan").await;
+
+    w.work(ada, "Sort the files", &[], looping()).await;
+    // Still being tried: not offered.
+    let item = w.only().await;
+    assert!(item.share_with.is_empty());
+    w.decide(&item, LearnedDecision::Keep).await;
+    let item = w.only().await;
+    let offered: Vec<_> = item.share_with.iter().map(|t| t.employee_id).collect();
+    assert_eq!(offered, [bob], "the same job in the same company");
+    assert!(item.share_with[0].same_role && !item.share_with[0].same_project);
+
+    // Nothing reaches the colleague by itself, nor anyone it was not offered to.
+    w.work(bob, "Sort the letters", &[], done()).await;
+    assert!(!w.prompt().contains(&item.text));
+    for who in [cleo, dan] {
+        let refused = w
+            .core
+            .learned_decide(
+                &w.owner,
+                item.id,
+                LearnedDecision::Share {
+                    with: vec![bob, who],
+                },
+            )
+            .await;
+        assert!(refused.is_err());
+    }
+    assert_eq!(w.items().await.len(), 1);
+
+    w.decide(&item, LearnedDecision::Share { with: vec![bob] })
+        .await;
+    w.work(bob, "Sort the photos", &[], done()).await;
+    assert!(w.prompt().contains(&item.text));
+    let items = w.items().await;
+    let copy = items.iter().find(|i| i.employee_id == bob).unwrap();
+    assert_eq!(copy.shared_from.as_deref(), Some("Ada"));
+    assert_eq!(copy.state, LearnedState::Trying);
+    assert_eq!(copy.measure.unwrap().after.tasks, 1, "on Bob's own work");
+    let original = items.iter().find(|i| i.employee_id == ada).unwrap();
+    assert!(original.share_with.is_empty());
+    assert_eq!(original.can_undo, Some(LearnedAction::Kept));
+
+    // Forgetting the copy leaves the original alone, and it is not offered again.
+    w.decide(copy, LearnedDecision::Forget).await;
+    w.work(bob, "Sort the maps", &[], done()).await;
+    assert!(!w.prompt().contains(&item.text));
+    w.work(ada, "Sort the books", &[], done()).await;
+    assert!(w.prompt().contains(&item.text));
+    let items = w.items().await;
+    assert!(items.iter().all(|i| i.share_with.is_empty()));
+}

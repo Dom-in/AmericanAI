@@ -68,4 +68,13 @@ export default {
   "done.change": "Die Lektion ist geändert",
   "done.forget": "Die Lektion wird nicht mehr verwendet",
   "done.undo": "Zurückgenommen",
+  share: "Weitergeben",
+  shareTitle: "Diese Lektion weitergeben",
+  shareHint: "Jeder ausgewählte Mitarbeiter probiert sie bei der eigenen Arbeit aus. Hilft sie nicht, wird sie wieder weggelegt.",
+  sameRole: "gleiche Stelle",
+  sameProject: "gleiches Projekt",
+  sameBoth: "gleiche Stelle und gleiches Projekt",
+  sharedFrom: "weitergegeben von {name}",
+  "step.shared": "Von Ihnen weitergegeben",
+  "done.share": "Die Lektion ist weitergegeben",
 };
