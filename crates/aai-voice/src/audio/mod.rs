@@ -1,9 +1,11 @@
-//! Sound in memory, and the microphone it comes from.
+//! Sound in memory, the microphone it comes from, and the loudspeaker it goes to.
 
 mod device;
+mod player;
 mod resample;
 
 pub use device::{SystemMicrophone, privacy_allows};
+pub use player::{Loudspeaker, OpenLoudspeaker, Queue, SystemLoudspeaker};
 pub use resample::Resampler;
 
 use crate::VoiceProblem;

@@ -6,7 +6,7 @@ mod support;
 use aai_core::id::{EmployeeId, ProjectId, TaskId};
 use aai_git::local::{PushOptions, Repo};
 use aai_git::policy::{KeywordRule, RepoPolicy, Rule};
-use aai_git::pr::{PrMode, TemplateVars, Templates, TracePrState};
+use aai_git::pr::{PrMode, ProposalState, TemplateVars, Templates, TracePrState};
 use aai_git::provider::{MergeStrategy, NewRelease, ProviderKind, RepoQuery};
 use aai_git::service::*;
 use aai_git::{
@@ -583,6 +583,21 @@ async fn manual_mode_prepares_and_waits_auto_pr_opens() {
         ),
         (Some(TracePrState::DraftPrepared), None, Some(task), Some(7))
     );
+    // It is kept with its commit and files, so a person can open it.
+    let prepared = f
+        .service
+        .proposals()
+        .for_branch(repo.id, "aai/ada/fix-crash")
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        (prepared.state, prepared.task_id, prepared.pr_number),
+        (ProposalState::Ready, Some(task), None)
+    );
+    assert_eq!(prepared.head_commit, commit);
+    assert_eq!(prepared.files.len(), 1);
+    assert_eq!(prepared.files[0].path, "src/fix.rs");
 
     // AutoPr: the pull request is created from the templates.
     repo.pr_mode = PrMode::AutoPr;
@@ -596,6 +611,17 @@ async fn manual_mode_prepares_and_waits_auto_pr_opens() {
         panic!("auto_pr must open a PR")
     };
     assert_eq!(pull_request.number, 100);
+    let prepared = f
+        .service
+        .proposals()
+        .for_branch(repo.id, "aai/ada/fix-crash")
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        (prepared.state, prepared.pr_number),
+        (ProposalState::Open, Some(100))
+    );
     let notice = opened.try_recv().expect("an opened PR is announced");
     assert_eq!(
         (

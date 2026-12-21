@@ -6,6 +6,8 @@ import { hasBackend } from "@/lib/api";
 import { CHAT_DELTA_EVENT, chatApi, type ChatDelta, type ChatPage, type ChatReply } from "@/lib/api-chat";
 import { chatToolsApi, type ChatQuote } from "@/lib/api-chat-tools";
 import { quotes } from "@/features/chat-tools";
+import { keepRecording, recordings } from "@/features/voice/recordings";
+import type { Attachment } from "@/lib/api-attachments";
 import { appName } from "@/features/external-agents/logic";
 import { extAgentsApi } from "@/lib/api-ext-agents";
 import { fallbackChainApi } from "@/lib/api-staffing";
@@ -59,6 +61,8 @@ export interface Outgoing {
   text: string;
   /** The passage it answers. */
   quote: ChatQuote | null;
+  /** Its voice recording. */
+  recording: Attachment | null;
   error: Error | null;
 }
 
@@ -81,11 +85,12 @@ export function useSendMessage(employeeId: string) {
   }, []);
   const drop = useCallback((key: number) => setOutgoing((all) => all.filter((o) => o.key !== key)), []);
   const send = useCallback(
-    async (text: string, quote: ChatQuote | null = null) => {
+    async (text: string, quote: ChatQuote | null = null, recording: Attachment | null = null) => {
       const key = ++outgoingKey;
-      setOutgoing((all) => [...all, { key, text, quote, error: null }]);
+      setOutgoing((all) => [...all, { key, text, quote, recording, error: null }]);
       try {
-        await mutateAsync({ text, quote });
+        const sent = await mutateAsync({ text, quote });
+        if (recording) await keepRecording(client, employeeId, sent.id, recording);
         // The sent bubble is replaced by the stored message, not shown twice or missing in between.
         await client.invalidateQueries({ queryKey: queryKeys.teamChat });
         drop(key);
@@ -95,8 +100,9 @@ export function useSendMessage(employeeId: string) {
         else {
           // The owner has moved to another conversation: the text goes back to this one's message box.
           drafts.set((d) => withDraft(d, employeeId, [text, d[employeeId]].filter(Boolean).join("\n\n")));
+          if (recording) recordings.set(employeeId, recording);
           if (quote && !quotes.get(employeeId)) quotes.set(employeeId, quote);
-          toast("error", t("chat.notSentDraftKept"), error.message);
+          toast("error", t("chat.notSentDraftKept"), error);
         }
       }
     },

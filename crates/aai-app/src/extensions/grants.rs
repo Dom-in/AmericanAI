@@ -174,7 +174,7 @@ impl AppCore {
         r
     }
 
-    async fn apply_grant(
+    pub(crate) async fn apply_grant(
         &self,
         company: CompanyId,
         employee: Option<EmployeeId>,

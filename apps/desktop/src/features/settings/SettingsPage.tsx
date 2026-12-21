@@ -19,6 +19,7 @@ import { UpdatesPanel } from "@/features/updates/UpdatesPanel";
 import { AboutPanel } from "@/features/about/AboutPanel";
 import { DiscordPresenceSettings } from "@/features/discord-presence/DiscordPresenceSettings";
 import { presenceApi } from "@/lib/api-presence";
+import { SpeakPanel } from "@/features/voice/SpeakPanel";
 import { VoicePanel } from "@/features/voice/VoicePanel";
 import { AppLockPanel } from "./AppLockPanel";
 import { NotificationsPanel } from "./NotificationsPanel";
@@ -154,6 +155,7 @@ export function SettingsPage() {
           {backend && (
             <Section id="settings-sec-voice">
               <VoicePanel />
+              <SpeakPanel />
             </Section>
           )}
           <Section id="settings-sec-notify">

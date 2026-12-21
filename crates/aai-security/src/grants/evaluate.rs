@@ -1,4 +1,7 @@
-//! [`GrantPolicy::evaluate`]: the one question the tool gatekeeper asks.
+//! [`GrantPolicy::evaluate`]: the one question the tool gatekeeper asks, and
+//! [`GrantPolicy::look`]: the same answer for a screen, without using it.
+//!
+//! Both take the answer from `decide`. `evaluate` then records it.
 
 use super::GrantPolicy;
 use super::hard_refused::hard_refusal;
@@ -11,7 +14,49 @@ use crate::audit::{AuditEntry, AuditOutcome};
 use crate::error::SecurityResult;
 use aai_core::RiskLevel;
 use aai_core::id::EmployeeId;
+use chrono::{DateTime, Utc};
 use serde_json::json;
+
+/// What [`GrantPolicy::decide`] found. Nothing is recorded yet.
+enum Decided {
+    Covered {
+        grant: Box<Grant>,
+        fingerprint: String,
+        folder: String,
+        now: DateTime<Utc>,
+    },
+    NeedsHuman {
+        reason: String,
+    },
+    Refused {
+        kind: RefusalKind,
+        reason: String,
+        /// The entry of the hard-refused list, if that is why.
+        hard: Option<&'static str>,
+    },
+}
+
+/// Hold for a person, or refuse when nobody can answer. The few reads allowed
+/// without anybody to ask are left to the approval policy, which allows them,
+/// so nothing is refused or recorded as refused.
+fn ask_a_person(req: &GrantRequest, reason: String) -> Decided {
+    if may_read_unattended(req) {
+        return Decided::NeedsHuman { reason };
+    }
+    let held = Outcome::NeedsHuman { reason };
+    match deny_when_no_approver(held, req.attendance, &req.call.summary) {
+        Outcome::Refused { kind, reason } => Decided::Refused {
+            kind,
+            reason,
+            hard: None,
+        },
+        Outcome::NeedsHuman { reason } => Decided::NeedsHuman { reason },
+        // It returns what it was given or a refusal.
+        Outcome::Allowed { .. } => Decided::NeedsHuman {
+            reason: String::new(),
+        },
+    }
+}
 
 /// Whether `g` covers `call` (already known to match company, employee, tool,
 /// action and folder): the risk is within the grant and the arguments match.
@@ -36,53 +81,107 @@ impl GrantPolicy {
     /// (database or audit failure). The caller must treat it as "not
     /// allowed": hold the call or fail it, never run it.
     pub async fn evaluate(&self, req: &GrantRequest) -> SecurityResult<Outcome> {
+        let (grant, fp, folder, now) = match self.decide(req).await? {
+            Decided::Refused { kind, reason, hard } => {
+                return self.refuse(req, kind, reason, hard).await;
+            }
+            Decided::NeedsHuman { reason } => return Ok(Outcome::NeedsHuman { reason }),
+            Decided::Covered {
+                grant,
+                fingerprint,
+                folder,
+                now,
+            } => (grant, fingerprint, folder, now),
+        };
+        // Counting the use is conditional on the grant still being active, so
+        // a revoke or expiry that raced this check wins.
+        if !store::note_use(self.pool(), grant.id, now).await? {
+            let reason = "the permission that covered this was revoked or expired just now";
+            return match ask_a_person(req, reason.into()) {
+                Decided::Refused { kind, reason, hard } => {
+                    self.refuse(req, kind, reason, hard).await
+                }
+                _ => Ok(Outcome::NeedsHuman {
+                    reason: reason.into(),
+                }),
+            };
+        }
+        self.record_use(req, &grant, &fp, &folder).await?;
+        Ok(Outcome::Allowed { grant_id: grant.id })
+    }
+
+    /// The answer [`Self::evaluate`] would give now, for showing it to a
+    /// person. It allows nothing: no use is counted and nothing is audited.
+    pub async fn look(&self, req: &GrantRequest) -> SecurityResult<Outcome> {
+        Ok(match self.decide(req).await? {
+            Decided::Covered { grant, .. } => Outcome::Allowed { grant_id: grant.id },
+            Decided::NeedsHuman { reason } => Outcome::NeedsHuman { reason },
+            Decided::Refused { kind, reason, .. } => Outcome::Refused { kind, reason },
+        })
+    }
+
+    async fn decide(&self, req: &GrantRequest) -> SecurityResult<Decided> {
         let call = &req.call;
+        let invalid = |reason: String| Decided::Refused {
+            kind: RefusalKind::InvalidRequest,
+            reason,
+            hard: None,
+        };
         if call.tool.trim().is_empty() {
-            return self
-                .refuse(
-                    req,
-                    RefusalKind::InvalidRequest,
-                    "the call names no tool".into(),
-                    None,
-                )
-                .await;
+            return Ok(invalid("the call names no tool".into()));
         }
         let folder = match normalize_folder(&call.working_folder) {
             Ok(f) => f,
-            Err(e) => {
-                return self.refuse(req, RefusalKind::InvalidRequest, e, None).await;
-            }
+            Err(e) => return Ok(invalid(e)),
         };
         if let Some(h) = hard_refusal(call, self.app_data_dir.as_deref()) {
-            let reason = format!(
-                "{} is never allowed for AI employees, with or without approval.",
-                h.description
-            );
-            return self
-                .refuse(req, RefusalKind::HardRefused, reason, Some(h.id))
-                .await;
-        }
-        let outcome = if call.action.one_time_only() || call.risk == RiskLevel::Critical {
-            Outcome::NeedsHuman {
+            return Ok(Decided::Refused {
+                kind: RefusalKind::HardRefused,
                 reason: format!(
-                    "{} actions at {} risk need a person's approval every time; they can never \
-                     be allowed permanently",
-                    call.action.as_str(),
-                    crate::audit::risk_str(call.risk)
+                    "{} is never allowed for AI employees, with or without approval.",
+                    h.description
                 ),
-            }
-        } else {
-            self.match_grants(req, &folder).await?
+                hard: Some(h.id),
+            });
+        }
+        if call.action.one_time_only() || call.risk == RiskLevel::Critical {
+            let reason = format!(
+                "{} actions at {} risk need a person's approval every time; they can never \
+                 be allowed permanently",
+                call.action.as_str(),
+                crate::audit::risk_str(call.risk)
+            );
+            return Ok(ask_a_person(req, reason));
+        }
+        let now = self.time().await?;
+        let fp = fingerprint(&call.arguments);
+        let Some(grant) = self
+            .find_grant(req, call.employee, &folder, &fp, now)
+            .await?
+        else {
+            let reason = "no standing or run permission covers this exact action";
+            return Ok(ask_a_person(req, reason.into()));
         };
-        // Nobody has to be asked for this, so nothing is refused or recorded
-        // as refused: the approval policy, which allows it, decides.
-        if matches!(outcome, Outcome::NeedsHuman { .. }) && may_read_unattended(req) {
-            return Ok(outcome);
+        // Delegated work: everyone up the chain must be allowed this too.
+        for &asker in req.delegated_by.iter().filter(|&&d| d != call.employee) {
+            if self
+                .find_grant(req, asker, &folder, &fp, now)
+                .await?
+                .is_none()
+            {
+                let reason = format!(
+                    "this work was delegated by employee {asker}, who has no permission for \
+                     this action; delegated work never gets more autonomy than whoever asked"
+                );
+                return Ok(ask_a_person(req, reason));
+            }
         }
-        match deny_when_no_approver(outcome, req.attendance, &call.summary) {
-            Outcome::Refused { kind, reason } => self.refuse(req, kind, reason, None).await,
-            other => Ok(other),
-        }
+        Ok(Decided::Covered {
+            grant: Box::new(grant),
+            fingerprint: fp,
+            folder,
+            now,
+        })
     }
 
     async fn find_grant(
@@ -91,6 +190,7 @@ impl GrantPolicy {
         employee: EmployeeId,
         folder: &str,
         fp: &str,
+        now: DateTime<Utc>,
     ) -> SecurityResult<Option<Grant>> {
         let call = &req.call;
         let found = store::candidates(
@@ -100,39 +200,21 @@ impl GrantPolicy {
             &call.tool,
             call.action,
             folder,
-            self.now(),
+            now,
             req.run,
         )
         .await?;
         Ok(found.into_iter().find(|g| covers(g, call, fp, folder)))
     }
 
-    async fn match_grants(&self, req: &GrantRequest, folder: &str) -> SecurityResult<Outcome> {
+    async fn record_use(
+        &self,
+        req: &GrantRequest,
+        grant: &Grant,
+        fp: &str,
+        folder: &str,
+    ) -> SecurityResult<()> {
         let call = &req.call;
-        let fp = fingerprint(&call.arguments);
-        let Some(grant) = self.find_grant(req, call.employee, folder, &fp).await? else {
-            return Ok(Outcome::NeedsHuman {
-                reason: "no standing or run permission covers this exact action".into(),
-            });
-        };
-        // Delegated work: everyone up the chain must be allowed this too.
-        for &asker in req.delegated_by.iter().filter(|&&d| d != call.employee) {
-            if self.find_grant(req, asker, folder, &fp).await?.is_none() {
-                return Ok(Outcome::NeedsHuman {
-                    reason: format!(
-                        "this work was delegated by employee {asker}, who has no permission for \
-                         this action; delegated work never gets more autonomy than whoever asked"
-                    ),
-                });
-            }
-        }
-        // Counting the use is conditional on the grant still being active, so
-        // a revoke or expiry that raced this check wins.
-        if !store::note_use(self.pool(), grant.id, self.now()).await? {
-            return Ok(Outcome::NeedsHuman {
-                reason: "the permission that covered this was revoked or expired just now".into(),
-            });
-        }
         self.svc
             .inner
             .audit
@@ -159,7 +241,7 @@ impl GrantPolicy {
                 })),
             )
             .await?;
-        Ok(Outcome::Allowed { grant_id: grant.id })
+        Ok(())
     }
 
     /// Audit a refusal, then return it.

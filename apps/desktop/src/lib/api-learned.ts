@@ -8,7 +8,7 @@ import { call, type CompanyId, type EmployeeId, type IsoDateTime, type TaskId, t
 export type FailureRule = "sent_back" | "step_limit" | "loop_breaker" | "tool_failing" | "answer_cut_off" | "request_rejected" | "external_app" | "blocker" | "unknown";
 
 /** A `FailureRule`, or where a lesson from a review came from. */
-export type LearnedRule = FailureRule | "accepted" | "repeated_failure";
+export type LearnedRule = FailureRule | "accepted" | "corrected" | "repeated_failure";
 
 export type LearnedState = "trying" | "kept" | "retired" | "forgotten";
 
@@ -95,13 +95,21 @@ export interface RepeatedWork {
   skill_name: string;
 }
 
+/** What a usual task took; `null`: not known. Only shown, it does not decide who is named. */
+export interface Effort {
+  /** Without waiting and review. */
+  seconds: number | null;
+  tokens: number | null;
+  cost_usd: number | null;
+}
+
 /** Employees or models side by side for one kind of work. */
 export interface BestFor {
   /** A task category, or the word a plan used. */
   work_kind: string;
   compared: "employees" | "models";
   /** Best first; those with too little work last. */
-  options: { id: string; name: string; tally: Tally }[];
+  options: { id: string; name: string; tally: Tally; usual: Effort }[];
   verdict: "not_enough_data" | "no_clear_difference" | "first";
   /** Tasks each needs before anything is said. */
   needed: number;
@@ -119,6 +127,23 @@ export interface CompanyLearning {
   switched_off: string[];
 }
 
+/** Finished work a message in the chat can be about. */
+export interface ChatWork {
+  task_id: TaskId;
+  title: string;
+  finished_at: IsoDateTime;
+}
+
+/** aai-app `ChatLessons`: which of the owner's messages to one employee can become a lesson. */
+export interface ChatLessons {
+  /** False while the employee's learning is off, or when this person may not change what they are told. */
+  offered: boolean;
+  /** Latest first. */
+  work: ChatWork[];
+  /** Ids of messages that are lessons already. */
+  remembered: string[];
+}
+
 /** `LearnedDecision`. */
 export type LearnedDecision = { decision: "keep" } | { decision: "change"; text: string } | { decision: "forget" } | { decision: "undo" } | { decision: "share"; with: EmployeeId[] };
 
@@ -128,5 +153,8 @@ export const LESSON_MAX_CHARS = 1500;
 export const learnedApi = {
   company: (companyId: CompanyId) => call<CompanyLearning>("company_learning", { companyId }),
   task: (taskId: TaskId) => call<LearnedItem[]>("task_learned", { taskId }),
+  chat: (employeeId: EmployeeId) => call<ChatLessons>("chat_lessons", { employeeId }),
+  /** Keep the owner's own message as a lesson, in the words given here. */
+  fromChat: (employeeId: EmployeeId, messageId: string, taskId: TaskId, text: string) => call<Uuid>("chat_lesson_add", { employeeId, messageId, taskId, text }),
   decide: (id: Uuid, decision: LearnedDecision) => call<null>("learned_decide", { id, decision }),
 } as const;

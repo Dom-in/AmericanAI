@@ -1,7 +1,8 @@
-//! SQL over the grant tables (migration `0034_standing_grants.sql`).
+//! SQL over the grant tables (migrations `0034_standing_grants.sql`
+//! and `0135_timed_grants.sql`).
 //! Every statement is a constant; values are always bound.
 
-use super::types::{ActionKind, ArgScope, Grant, GrantId, GrantKind};
+use super::types::{ActionKind, ArgScope, DAY_GRANT_HOURS, Grant, GrantId, GrantKind};
 use crate::audit::{parse_risk, risk_str};
 use crate::error::SecurityResult;
 use aai_core::RiskLevel;
@@ -13,13 +14,13 @@ use sqlx::{Row, SqliteExecutor};
 
 const GRANT_SELECT: &str = "SELECT id, kind, company_id, employee_id, run_id, tool, action_kind, max_risk, \
      arg_scope, arg_fingerprint, arg_pattern, working_folder, summary, created_by_user, created_at, \
-     expires_at, create_audit_seq, revoked_at, revoked_by, revoke_reason, use_count, last_used_at \
-     FROM security_grants";
+     expires_at, create_audit_seq, revoked_at, revoked_by, revoke_reason, use_count, last_used_at, \
+     ends_after_hours FROM security_grants";
 
 const INSERT_GRANT: &str = "INSERT INTO security_grants (id, kind, company_id, employee_id, run_id, tool, \
      action_kind, max_risk, arg_scope, arg_fingerprint, arg_pattern, working_folder, summary, \
-     created_by_user, created_by_session, created_at, expires_at, create_audit_seq) \
-     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)";
+     created_by_user, created_by_session, created_at, expires_at, create_audit_seq, ends_after_hours) \
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)";
 
 /// Active grants of one employee for one tool, action and folder. Standing
 /// grants of a company that forbids them and run grants of ended runs never
@@ -47,6 +48,14 @@ const UPSERT_SETTING: &str = "INSERT INTO security_grant_settings (company_id, f
 
 const ACTIVE_STANDING_IDS: &str = "SELECT id FROM security_grants \
      WHERE company_id = ?1 AND kind = 'standing' AND revoked_at IS NULL AND expires_at > ?2";
+
+const OPEN_DAY_IDS: &str =
+    "SELECT id FROM security_grants WHERE ends_after_hours IS NOT NULL AND revoked_at IS NULL";
+
+const LATEST_TIME: &str = "SELECT latest_at FROM security_grant_clock WHERE id = 1";
+
+const SAVE_TIME: &str = "INSERT INTO security_grant_clock (id, latest_at) VALUES (1, ?1) \
+     ON CONFLICT(id) DO UPDATE SET latest_at = excluded.latest_at";
 
 const RUN_ENDED: &str = "SELECT 1 FROM security_grant_ended_runs WHERE run_id = ?1";
 
@@ -77,10 +86,12 @@ fn opt_ts(v: Option<String>) -> SecurityResult<Option<DateTime<Utc>>> {
 
 fn grant_from_row(row: &SqliteRow) -> SecurityResult<Grant> {
     let kind: String = row.try_get("kind")?;
-    let kind = match kind.as_str() {
-        "standing" => GrantKind::Standing,
-        "run" => GrantKind::Run,
-        other => return Err(corrupt("kind", other).into()),
+    let hours: Option<i64> = row.try_get("ends_after_hours")?;
+    let kind = match (kind.as_str(), hours) {
+        ("standing", None) => GrantKind::Standing,
+        ("standing", Some(_)) => GrantKind::Day,
+        ("run", None) => GrantKind::Run,
+        (other, _) => return Err(corrupt("kind", other).into()),
     };
     let action: String = row.try_get("action_kind")?;
     let action = ActionKind::parse(&action).ok_or_else(|| corrupt("action_kind", &action))?;
@@ -133,7 +144,10 @@ pub(super) async fn insert(ex: impl SqliteExecutor<'_>, r: NewRow<'_>) -> Securi
     let user = g.created_by.trim_start_matches("user:").to_string();
     sqlx::query(INSERT_GRANT)
         .bind(g.id.to_string())
-        .bind(g.kind.as_str())
+        .bind(match g.kind {
+            GrantKind::Standing | GrantKind::Day => "standing",
+            GrantKind::Run => "run",
+        })
         .bind(g.company.to_string())
         .bind(g.employee.to_string())
         .bind(g.run.map(|r| r.to_string()))
@@ -153,6 +167,7 @@ pub(super) async fn insert(ex: impl SqliteExecutor<'_>, r: NewRow<'_>) -> Securi
         .bind(ts(g.created_at))
         .bind(ts(g.expires_at))
         .bind(g.create_audit_seq)
+        .bind((g.kind == GrantKind::Day).then_some(DAY_GRANT_HOURS))
         .execute(ex)
         .await?;
     Ok(())
@@ -280,6 +295,28 @@ pub(super) async fn active_standing_ids(
         .fetch_all(ex)
         .await?;
     rows.into_iter().map(|(id,)| parse_id("id", id)).collect()
+}
+
+/// Every day grant nobody ended yet, whatever the clock says about it.
+pub(super) async fn open_day_ids(ex: impl SqliteExecutor<'_>) -> SecurityResult<Vec<GrantId>> {
+    let rows: Vec<(String,)> = sqlx::query_as(OPEN_DAY_IDS).fetch_all(ex).await?;
+    rows.into_iter().map(|(id,)| parse_id("id", id)).collect()
+}
+
+/// The latest time the grant policy saw, if it ever looked.
+pub(super) async fn latest_time(
+    ex: impl SqliteExecutor<'_>,
+) -> SecurityResult<Option<DateTime<Utc>>> {
+    let row: Option<(String,)> = sqlx::query_as(LATEST_TIME).fetch_optional(ex).await?;
+    opt_ts(row.map(|(t,)| t))
+}
+
+pub(super) async fn save_time(
+    ex: impl SqliteExecutor<'_>,
+    at: DateTime<Utc>,
+) -> SecurityResult<()> {
+    sqlx::query(SAVE_TIME).bind(ts(at)).execute(ex).await?;
+    Ok(())
 }
 
 pub(super) async fn run_ended(ex: impl SqliteExecutor<'_>, run: RunId) -> SecurityResult<bool> {

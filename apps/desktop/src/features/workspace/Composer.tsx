@@ -4,7 +4,11 @@ import { useEffect, useLayoutEffect, useRef, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui";
 import { AttachButton, AttachmentTray } from "@/features/attachments/AttachmentTray";
 import type { Attachments } from "@/features/attachments/useAttachments";
-import { TalkButton, TalkLine } from "@/features/voice/TalkButton";
+import { RecordingDraft } from "@/features/voice/VoicePlayer";
+import { recordings, useRecording } from "@/features/voice/recordings";
+import { ConversationBar } from "@/features/voice/ConversationBar";
+import { useConversing } from "@/features/voice/conversing";
+import { RecordButton, TalkButton, TalkLine } from "@/features/voice/TalkButton";
 import type { TalkHandle } from "@/features/voice/useTalk";
 import { getSendKey, isSendKeyEvent } from "@/app/appearance";
 import { useT } from "@/lib/i18n";
@@ -12,6 +16,7 @@ import { useT } from "@/lib/i18n";
 // ---- composer -------------------------------------------------------------------
 
 interface ComposerProps {
+  conversationId: string;
   draft: string;
   onDraft: (text: string) => void;
   onSend: () => void;
@@ -26,8 +31,10 @@ interface ComposerProps {
   speech: TalkHandle;
 }
 
-export function Composer({ draft, onDraft, onSend, onStop, generating, stopping, blocked, modelLabel, attachments, speech }: ComposerProps) {
+export function Composer({ conversationId, draft, onDraft, onSend, onStop, generating, stopping, blocked, modelLabel, attachments, speech }: ComposerProps) {
   const t = useT();
+  const recording = useRecording(conversationId);
+  const byVoice = useConversing(conversationId);
   const ref = useRef<HTMLTextAreaElement>(null);
 
   useLayoutEffect(() => {
@@ -51,7 +58,9 @@ export function Composer({ draft, onDraft, onSend, onStop, generating, stopping,
   return (
     <div className="composer" {...attachments.dropProps}>
       <AttachmentTray attachments={attachments} />
+      {byVoice && <ConversationBar conversationId={conversationId} handle={speech} disabled={blocked !== null} />}
       <TalkLine {...speech} />
+      {recording && <RecordingDraft recording={recording} onRemove={() => recordings.discard(conversationId)} />}
       <div className="composer-box">
         <AttachButton attachments={attachments} disabled={blocked !== null} />
         <textarea
@@ -66,7 +75,12 @@ export function Composer({ draft, onDraft, onSend, onStop, generating, stopping,
           aria-label={t("workspace.message")}
           disabled={blocked !== null && !generating}
         />
-        <TalkButton {...speech} disabled={blocked !== null} />
+        {!byVoice && (
+          <>
+            <RecordButton {...speech} disabled={blocked !== null || recording !== null} />
+            <TalkButton {...speech} disabled={blocked !== null} />
+          </>
+        )}
         {generating ? (
           <Button className="composer-go is-stop" icon={Square} onClick={onStop} busy={stopping} title={t("workspace.stopTitle")}>
             <span className="sr-only">{t("workspace.stop")}</span>

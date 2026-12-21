@@ -25,7 +25,7 @@ async fn claude_stream_run_needs_approval_then_reports_the_diff() {
     store
         .save_spec(&spec(
             "fake",
-            &["claude", "{prompt_file}"],
+            &["writes", "{prompt_file}"],
             OutputFormat::ClaudeStreamJson,
         ))
         .await
@@ -159,7 +159,7 @@ async fn paths_outside_the_worktree_are_refused() {
     let (runner, _) = runner(&store, Arc::new(Gate::default()));
     let mut s = spec(
         "planted",
-        &["claude", "{prompt_file}"],
+        &["writes", "{prompt_file}"],
         OutputFormat::ClaudeStreamJson,
     );
     s.executable = planted.to_string_lossy().into_owned();
@@ -371,7 +371,7 @@ async fn a_thinking_level_the_cli_has_no_flag_for_is_left_out_and_said() {
     store
         .save_spec(&spec(
             "fake",
-            &["claude", "{prompt_file}"],
+            &["writes", "{prompt_file}"],
             OutputFormat::ClaudeStreamJson,
         ))
         .await
@@ -406,7 +406,7 @@ async fn a_spending_limit_stops_the_run_before_the_cli_starts() {
     store
         .save_spec(&spec(
             "fake",
-            &["claude", "{prompt_file}"],
+            &["writes", "{prompt_file}"],
             OutputFormat::ClaudeStreamJson,
         ))
         .await

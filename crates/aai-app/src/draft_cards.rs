@@ -167,6 +167,7 @@ impl AppCore {
                 "this request was already decided".into(),
             ));
         }
+        self.refuse_left_requester(&request).await?;
         let key = approval_key(id);
         let current = match &approval.fingerprint {
             Some(seen) => self.review_inbox_fingerprint(&key).await? == *seen,

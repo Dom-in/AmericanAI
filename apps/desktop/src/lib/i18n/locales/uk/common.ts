@@ -2,6 +2,7 @@ export default {
   save: "Зберегти",
   cancel: "Скасувати",
   close: "Закрити",
+  back: "Назад",
   delete: "Видалити",
   edit: "Редагувати",
   retry: "Повторити",

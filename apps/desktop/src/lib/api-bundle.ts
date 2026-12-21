@@ -10,7 +10,7 @@
 import { call, type Uuid } from "./api";
 
 /** `ItemKind`. */
-export type BundleItemKind = "company" | "department" | "employee" | "skill" | "automation" | "mcp_server";
+export type BundleItemKind = "company" | "department" | "employee" | "skill" | "automation" | "mcp_server" | "document";
 
 /** `PlannedAction` (serde tag "action", content "reason"). */
 export type PlannedAction =
@@ -110,6 +110,7 @@ export interface ImportReport {
   employees: Record<string, Uuid>;
   automations: Record<string, Uuid>;
   mcp_servers: Record<string, Uuid>;
+  documents: Record<string, Uuid>;
   skills_assigned: number;
   skipped: string[];
   applied_by: Uuid;
@@ -122,7 +123,7 @@ export const bundleApi = {
   setValue: (planId: number, key: string, value: string) => call<PlanView>("bundle_set_value", { planId, key, value }),
   /** Accepts one looser permission (signed-in person only; audited). There is no "accept all". */
   acceptPermission: (planId: number, changeId: string) => call<PlanView>("bundle_accept_permission", { planId, changeId }),
-  /** Leaves out an automation or MCP server. */
+  /** Leaves out an automation, MCP server or document. */
   exclude: (planId: number, key: string) => call<PlanView>("bundle_exclude", { planId, key }),
   rename: (planId: number, name: string) => call<PlanView>("bundle_rename", { planId, name }),
   /** Creates the company. The plan is used up either way. */

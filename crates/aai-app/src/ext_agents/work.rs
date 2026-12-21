@@ -4,20 +4,26 @@
 //!
 //! Bound to the [`AppCore`] once it is built (the dispatcher is created
 //! before it). What the CLI says is untrusted: only its fenced summary
-//! reaches the task, and its changes stay uncommitted for review.
+//! reaches the task. What becomes of its changes is [`publish`]'s.
 
 use super::ExtRunInput;
+use super::launch;
 use super::place::WorkPlace;
+use super::publish::{self, Finished};
 use super::staffing::staffed_on;
 use super::usage::{observed, reported_reset, waiting_for_reset};
 use crate::AppCore;
+use crate::work::STOPPED_BY_OWNER;
 use aai_core::id::EmployeeId;
 use aai_core::{CoreError, CoreResult};
-use aai_extagent::{ApprovalState, ExternalRunReport, RunOutcome};
+use aai_extagent::{CancellationToken, ExtAgentError, ExternalRunReport, RunOutcome};
 use aai_memory::knowledge::Work;
 use aai_runtime::{Run, StopCause};
 use aai_tasks::Task;
-use aai_workforce::{ExternalOutcome, ExternalWork};
+use aai_workforce::{
+    EmployeeDirectory, ExternalNotice, ExternalOutcome, ExternalWork, LaunchWait, OrgStaff,
+    role_block,
+};
 use async_trait::async_trait;
 use chrono::Utc;
 use std::sync::{Arc, OnceLock};
@@ -41,7 +47,29 @@ impl ExtWork {
     }
 }
 
-fn finished(report: &ExternalRunReport, place: &WorkPlace) -> ExternalOutcome {
+/// At most this many files are named to the owner.
+const NAMED_FILES: usize = 5;
+
+/// The files the agent was not allowed to change.
+fn not_allowed(report: &ExternalRunReport) -> String {
+    let named: Vec<&str> = report
+        .denials
+        .iter()
+        .filter(|d| d.writes)
+        .filter_map(|d| d.target.as_deref())
+        .collect();
+    let mut text = named[..named.len().min(NAMED_FILES)].join(", ");
+    if named.len() > NAMED_FILES {
+        text.push_str(", …");
+    }
+    text
+}
+
+fn finished(
+    report: &ExternalRunReport,
+    place: &WorkPlace,
+    published: Option<String>,
+) -> ExternalOutcome {
     if let Some(h) = &report.handover {
         return ExternalOutcome::Later {
             reason: h.message.clone(),
@@ -49,9 +77,15 @@ fn finished(report: &ExternalRunReport, place: &WorkPlace) -> ExternalOutcome {
         };
     }
     let success = report.succeeded();
+    if success && report.no_change_allowed {
+        return ExternalOutcome::Held {
+            reason: not_allowed(report),
+            cause: StopCause::ChangesDenied,
+        };
+    }
     let mut summary = report.fenced_summary.clone();
     summary.push_str("\n\n");
-    summary.push_str(&place.changes_note(report.change_set.files.len()));
+    summary.push_str(&place.changes_note(report.change_set.files.len(), published.as_deref()));
     if !success {
         summary.push_str(&match (report.timed_out, report.exit_code) {
             (true, _) => " The run timed out.".to_string(),
@@ -62,7 +96,30 @@ fn finished(report: &ExternalRunReport, place: &WorkPlace) -> ExternalOutcome {
     for w in &report.warnings {
         summary.push_str(&format!("\nWarning: {w}"));
     }
-    ExternalOutcome::Finished { summary, success }
+    let notice = if report.denials.iter().any(|d| d.writes) {
+        Some(ExternalNotice {
+            cause: StopCause::ChangesDenied,
+            detail: not_allowed(report),
+        })
+    } else if report.change_set.files.is_empty() {
+        Some(ExternalNotice {
+            cause: StopCause::NothingChanged,
+            detail: String::new(),
+        })
+    } else {
+        None
+    };
+    ExternalOutcome::Finished {
+        summary,
+        success,
+        notice,
+    }
+}
+
+fn stopped_by_owner() -> ExternalOutcome {
+    ExternalOutcome::Stopped {
+        reason: STOPPED_BY_OWNER.into(),
+    }
 }
 
 /// Keep what the CLI reported for the run's trace. A failure to keep it is
@@ -132,6 +189,19 @@ impl ExternalWork for ExtWork {
                 &about,
             )
             .await;
+        // Who the employee is and how they work: the engine's employees have
+        // it as their role instructions. Read now, so a change made while the
+        // task waited counts.
+        let role = match OrgStaff::new(core.org.clone())
+            .profile(run.employee_id)
+            .await?
+        {
+            Some(profile) => {
+                let company = core.org.get_company(task.company).await?;
+                role_block(&profile, &company.name)
+            }
+            None => return Err(CoreError::not_found("employee", run.employee_id)),
+        };
         // What the employee learned from earlier work, as the engine's
         // employees are given it (`LearningPreparer`).
         let lessons = match core
@@ -148,7 +218,14 @@ impl ExternalWork for ExtWork {
         let permissions = core
             .ext_run_permissions(run, task.company, agent, &place.worktree.path)
             .await?;
-        let outcome = core
+        // The app runs only from here on: a Stop that came before is seen now,
+        // one that comes later ends the app.
+        let stop = CancellationToken::new();
+        core.work.track_request(task.id, stop.clone());
+        if core.work.stop_asked(task.id) {
+            return Ok(stopped_by_owner());
+        }
+        let ran = core
             .ext_agents
             .run(
                 ExtRunInput {
@@ -162,6 +239,7 @@ impl ExternalWork for ExtWork {
                     prompt: [
                         run.objective.as_str(),
                         place.briefing(),
+                        &role,
                         &goal,
                         &known,
                         &lessons.block,
@@ -174,17 +252,28 @@ impl ExternalWork for ExtWork {
                     // The commit the branch started from: what the CLI's
                     // repository-config check compares against.
                     base_ref: Some(place.worktree.base_commit.clone()),
-                    permissions: Some(permissions),
+                    permissions: Some(permissions.clone()),
                 },
                 core.is_stopped(),
+                &stop,
             )
-            .await?;
+            .await;
+        // The owner's Stop, not a failure: the work can be started again.
+        let ended = match &ran {
+            Err(CoreError::Internal(m)) => *m == ExtAgentError::Cancelled.to_string(),
+            Ok(RunOutcome::Finished(report)) => !report.succeeded(),
+            _ => false,
+        };
+        if ended && stop.is_cancelled() {
+            if let Ok(RunOutcome::Finished(report)) = &ran {
+                record_trace(core, run, agent, report).await;
+            }
+            return Ok(stopped_by_owner());
+        }
+        let outcome = ran?;
         Ok(match outcome {
             RunOutcome::Finished(report) => {
                 record_trace(core, run, agent, &report).await;
-                if !place.publishes() {
-                    core.record_own_results(run, &place.worktree).await;
-                }
                 // Given only once the app really ran.
                 if let Err(e) = core
                     .learning
@@ -193,7 +282,27 @@ impl ExternalWork for ExtWork {
                 {
                     tracing::warn!(run = %run.id, error = %e, "could not record which lessons the run was given");
                 }
-                finished(&report, &place)
+                let published = match &place.repository {
+                    Some(repo) => {
+                        publish::after_run(
+                            core,
+                            Finished {
+                                task,
+                                run,
+                                repo,
+                                worktree: &place.worktree,
+                                report: &report,
+                                permissions,
+                            },
+                        )
+                        .await
+                    }
+                    None => {
+                        core.record_own_results(run, &place.worktree).await;
+                        None
+                    }
+                };
+                finished(&report, &place, published)
             }
             RunOutcome::NeedsApproval { request } => ExternalOutcome::NeedsApproval {
                 reason: format!(
@@ -202,6 +311,17 @@ impl ExternalWork for ExtWork {
                 ),
             },
             RunOutcome::Denied { reason } => ExternalOutcome::Denied { reason },
+            RunOutcome::FilesNotAllowed => ExternalOutcome::Held {
+                reason: "the owner has not allowed this employee to change files".into(),
+                cause: StopCause::FilesNotAllowed,
+            },
+            RunOutcome::TooOld { found } => ExternalOutcome::Held {
+                reason: format!(
+                    "{agent} on this computer is too old to keep its changes inside the work \
+                     folder (version: {found})"
+                ),
+                cause: StopCause::AgentTooOld,
+            },
             RunOutcome::AgentFiles { files } => ExternalOutcome::NoWorkPlace {
                 reason: format!("an earlier run left agent settings: {}", files.join(", ")),
                 cause: StopCause::AgentFiles,
@@ -229,13 +349,7 @@ impl ExternalWork for ExtWork {
         })
     }
 
-    async fn approval_decided(&self, task: &Task) -> CoreResult<bool> {
-        let latest = self
-            .core()?
-            .ext_agents
-            .store
-            .latest_for_launch(&task.id.to_string())
-            .await?;
-        Ok(latest.is_none_or(|a| a.state != ApprovalState::Pending))
+    async fn launch_wait(&self, task: &Task) -> CoreResult<LaunchWait> {
+        launch::wait_of(self.core()?, task).await
     }
 }

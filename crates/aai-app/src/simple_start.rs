@@ -120,7 +120,7 @@ pub struct SimpleStarted {
 
 /// Ids that name something other than a chat model. A hint from the name
 /// only: such a model is not offered here, and stays available elsewhere.
-fn looks_like_chat(provider: &str, model_id: &str) -> bool {
+pub(crate) fn looks_like_chat(provider: &str, model_id: &str) -> bool {
     const OTHER: &[&str] = &[
         "dall-e",
         "image",
@@ -187,7 +187,11 @@ fn listed_created(details: &serde_json::Value) -> Option<i64> {
 impl AppCore {
     /// An agent app or a ChatGPT plan answers on the owner's own account and
     /// plan: only the owner may start an employee on it.
-    async fn owner_for_own_sign_in(&self, actor: &Actor, ai: &StartAi) -> CoreResult<()> {
+    pub(crate) async fn owner_for_own_sign_in(
+        &self,
+        actor: &Actor,
+        ai: &StartAi,
+    ) -> CoreResult<()> {
         match ai {
             StartAi::Agent { .. } => crate::ext_agents::require_owner(actor),
             StartAi::Model { account_id, .. } => {
@@ -487,7 +491,7 @@ impl AppCore {
         }
     }
 
-    async fn start_on_model(
+    pub(crate) async fn start_on_model(
         &self,
         actor: &Actor,
         employee: EmployeeId,

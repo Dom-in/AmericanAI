@@ -23,7 +23,7 @@ user-reachable feature. Nothing here has had an external security review.
 | 7 | Agents cannot grant themselves permissions | Enforced in recruitment; tested |
 | 8 | Sensitive actions leave an audit trail | Partly: best-effort event log, with gaps |
 | 9 | External content is untrusted input | In progress in several crates; not end to end |
-| 10 | No unrestricted remote execution | Holds: off by default, a linked PC can only ask for or give AI answers |
+| 10 | No unrestricted remote execution | Holds: off by default, a linked PC can ask for or give AI answers and, if the owner there allows it, hand over tasks limited to files in one folder; no programs |
 
 ### 1. Credentials are never stored in the database, config files or logs
 
@@ -245,8 +245,12 @@ address the owner chose. `aai-bridge` provides pairing with one-time codes
 confirmed on both PCs, pinned device keys, a Noise-encrypted transport and
 per-device grants that default to resource reports only; see
 [../bridge/OVERVIEW.md](../bridge/OVERVIEW.md). The application installs no
-handler for remote tasks, commands, files or logs, so no remote execution path
-exists.
+handler for remote commands, files or logs.
+
+A task from the main PC runs only after the owner of the PC that does it set
+that up. It is an ordinary local task under the local rules, with file tools for
+one folder and no way to start programs; the section "Tasks" there lists every
+limit and what stops the work.
 
 ## Gaps not tied to one rule
 

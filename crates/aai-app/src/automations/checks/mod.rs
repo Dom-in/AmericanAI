@@ -434,7 +434,7 @@ impl AppCore {
                 name: r.full_name(),
             })
             .collect();
-        let root = aai_workforce::company_workspace(&self.workspaces, Some(company));
+        let root = self.folders.of(Some(company));
         let (files, more_files) = tokio::task::spawn_blocking(move || offered_files(&root))
             .await
             .map_err(|e| CoreError::Internal(format!("could not list the work folder: {e}")))??;

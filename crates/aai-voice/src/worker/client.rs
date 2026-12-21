@@ -2,6 +2,8 @@
 
 use super::frames::{self, Answer, Request, encode};
 use super::{ARGUMENT, Task};
+use crate::VoiceProblem;
+use crate::mouth::{Line, Mouth, Sound};
 use futures::future::BoxFuture;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -16,6 +18,9 @@ const ANSWER_WITHIN: Duration = Duration::from_secs(300);
 /// Something that turns 16 kHz sound into text. `None`: nobody spoke.
 pub trait Ears: Send {
     fn transcribe(&mut self, sound: Vec<f32>) -> BoxFuture<'_, Result<Option<String>, String>>;
+    /// The next sound of a microphone that stays open: for every 512 samples,
+    /// how likely they hold speech.
+    fn watch(&mut self, sound: Vec<f32>) -> BoxFuture<'_, Result<Vec<f32>, String>>;
 }
 
 /// Starts [`Ears`]. Tests have their own.
@@ -74,14 +79,13 @@ impl Worker {
             input,
             output,
         };
-        match worker.answer(LOAD_WITHIN).await? {
+        match worker.answer(LOAD_WITHIN).await?.0 {
             Answer::Ready => Ok(worker),
-            Answer::Failed { message } => Err(message),
-            Answer::Text { .. } => Err("it answered out of turn".into()),
+            other => Err(unexpected(other)),
         }
     }
 
-    async fn ask(&mut self, request: &Request, data: &[u8]) -> Result<Answer, String> {
+    async fn ask(&mut self, request: &Request, data: &[u8]) -> Result<(Answer, Vec<u8>), String> {
         let frame = encode(request, data).map_err(|e| e.to_string())?;
         self.input
             .write_all(&frame)
@@ -91,14 +95,15 @@ impl Worker {
         self.answer(ANSWER_WITHIN).await
     }
 
-    async fn answer(&mut self, within: Duration) -> Result<Answer, String> {
+    async fn answer(&mut self, within: Duration) -> Result<(Answer, Vec<u8>), String> {
         let read = async {
             let mut start = [0; 8];
             self.output.read_exact(&mut start).await?;
             let (header, data) = frames::lengths(start)?;
             let mut bytes = vec![0; header + data];
             self.output.read_exact(&mut bytes).await?;
-            Ok::<_, std::io::Error>(serde_json::from_slice(&bytes[..header])?)
+            let data = bytes.split_off(header);
+            Ok::<_, std::io::Error>((serde_json::from_slice(&bytes)?, data))
         };
         tokio::time::timeout(within, read)
             .await
@@ -113,11 +118,48 @@ impl Ears for Worker {
             match self
                 .ask(&Request::Transcribe, &frames::bytes(&sound))
                 .await?
+                .0
             {
                 Answer::Text { text } => Ok(text),
-                Answer::Failed { message } => Err(message),
-                Answer::Ready => Err("it answered out of turn".into()),
+                other => Err(unexpected(other)),
             }
         })
+    }
+
+    fn watch(&mut self, sound: Vec<f32>) -> BoxFuture<'_, Result<Vec<f32>, String>> {
+        Box::pin(async move {
+            let steps = sound.len().div_ceil(crate::turns::STEP);
+            match self.ask(&Request::Watch, &frames::bytes(&sound)).await?.0 {
+                Answer::Speech { likely } if likely.len() == steps => Ok(likely),
+                other => Err(unexpected(other)),
+            }
+        })
+    }
+}
+
+impl Mouth for Worker {
+    fn say<'a>(&'a mut self, line: &'a Line) -> BoxFuture<'a, Result<Sound, VoiceProblem>> {
+        Box::pin(async move {
+            let request = Request::Say {
+                text: line.text.clone(),
+                language: line.language.clone(),
+                voice: line.voice.clone(),
+                speed: line.speed,
+            };
+            match self.ask(&request, &[]).await.map_err(crate::failed)? {
+                (Answer::Sound { rate }, data) => Ok(Sound {
+                    rate,
+                    samples: frames::samples(&data),
+                }),
+                (other, _) => Err(crate::failed(unexpected(other))),
+            }
+        })
+    }
+}
+
+fn unexpected(answer: Answer) -> String {
+    match answer {
+        Answer::Failed { message } => message,
+        _ => "it answered out of turn".into(),
     }
 }

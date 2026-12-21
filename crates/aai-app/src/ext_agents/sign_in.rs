@@ -309,9 +309,7 @@ impl AppCore {
         // The app then works on this account and plan: the owner's own.
         require_owner(actor)?;
         if self.is_stopped() {
-            return Err(CoreError::PermissionDenied(
-                "the emergency stop is engaged".into(),
-            ));
+            return Err(crate::stop_refusal("the emergency stop is engaged"));
         }
         let (profile, spec, _) = self.vendor_app(id).await?;
         spec.auth

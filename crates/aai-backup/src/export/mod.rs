@@ -245,6 +245,11 @@ pub const COMPANY_DATA_NOT_EXPORTED: &[(&str, &str)] = &[
         "comms_read_state, comms_inbox, comms_presence, comms_summaries",
         "per-participant and derived channel state keyed to message sequence numbers",
     ),
+    (
+        "knowledge_documents, knowledge_readers, knowledge_passages, knowledge_handed_over",
+        "Knowledge Base documents are checked and indexed when they are added; the company setup \
+         file carries them (aai-bundle), and so does a full backup",
+    ),
     ("notifications", "owner notifications are transient"),
     (
         "events",

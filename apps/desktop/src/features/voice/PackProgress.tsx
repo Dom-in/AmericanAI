@@ -28,7 +28,7 @@ export function PackProgress({ pack }: { pack: VoicePack }) {
   if (!pack.problem) return null;
   return (
     <p className="field-error" role="alert">
-      {t(`voice.packProblem.${pack.problem}`)}
+      {t(pack.id === "speaking" && pack.problem === "does_not_work" ? "voice.voicesDoNotWork" : `voice.packProblem.${pack.problem}`)}
     </p>
   );
 }

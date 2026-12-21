@@ -320,6 +320,28 @@ impl ApprovalStore {
         Ok(current)
     }
 
+    /// Take back an approval whose call never ran, so that it never will.
+    /// `why` is added to the decision's note. False when it was not (or no
+    /// longer) approved and unrun; whoever claims it first wins.
+    pub async fn withdraw_unrun(&self, id: ApprovalId, why: &str) -> Result<bool, ToolError> {
+        let changed = sqlx::query(
+            "UPDATE tool_approvals SET status='rejected', \
+             decision_note=CASE WHEN COALESCE(decision_note,'')='' THEN ?1 ELSE decision_note || '; ' || ?1 END \
+             WHERE id=?2 AND status='approved'",
+        )
+        .bind(why)
+        .bind(id.to_string())
+        .execute(&self.pool)
+        .await?
+        .rows_affected();
+        if changed == 1
+            && let Some(request) = self.get(id).await?
+        {
+            self.discard_hidden(&request).await;
+        }
+        Ok(changed == 1)
+    }
+
     /// Atomically move `approved -> executed`. Returns false if the request is
     /// not (or no longer) approved, which is what makes execution single-use.
     pub(crate) async fn claim(&self, id: ApprovalId) -> Result<bool, ToolError> {

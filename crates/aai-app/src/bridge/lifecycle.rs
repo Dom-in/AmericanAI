@@ -45,6 +45,9 @@ impl AppCore {
     /// app from starting.
     pub async fn start_bridge(&self) {
         let _change = self.bridge.change.lock().await;
+        if let Err(e) = self.close_left_requests().await {
+            tracing::error!(error = %e, "tasks left from a linked computer could not be closed");
+        }
         if let Err(e) = self.bridge_apply().await {
             tracing::error!(error = %e, "the Bridge could not be started");
         }
@@ -105,6 +108,7 @@ impl AppCore {
         let node = BridgeNode::builder(self.db.clone(), identity.clone())
             .inference_backend(Arc::new(own_models))
             .resource_probe(Arc::new(probe))
+            .executor(Arc::new(super::work::WorkForMain { core: self.clone() }))
             .config(NodeConfig {
                 backoff_max: TRY_AGAIN_WITHIN,
                 ..NodeConfig::default()
@@ -117,7 +121,16 @@ impl AppCore {
         self.gateway.set_paired_devices(Arc::new(
             DeviceModels::new(hub.clone()).with_emergency_stop(self.emergency_stop.clone()),
         ));
+        let work = RemoteWork::new(
+            hub.clone(),
+            self.tasks.clone(),
+            self.engine.store().clone(),
+            Arc::new(self.staff.clone()),
+            &self.db,
+            self.emergency_stop.clone(),
+        );
         let followers = vec![
+            work.clone().spawn().abort_handle(),
             self.follow_bridge_hub(&hub),
             self.look_after_bridge(),
             follow_emergency_stop(hub.clone(), &self.bus, self.emergency_stop.clone())
@@ -128,6 +141,7 @@ impl AppCore {
             identity,
             hub,
             node,
+            work,
             followers,
         });
         {
@@ -228,6 +242,13 @@ impl AppCore {
                 return;
             };
             tracing::warn!(error = %e, "no longer connecting to the main computer");
+            if matches!(e, BridgeError::Revoked | BridgeError::UnknownDevice)
+                && let Err(e) = core
+                    .end_requests(None, "the computers are no longer linked")
+                    .await
+            {
+                tracing::error!(error = %e, "work for a computer that is no longer linked was not stopped");
+            }
             let mut parts = core.bridge.parts();
             if parts.dialing.as_ref().is_some_and(|d| d.main == main_id) {
                 parts.main_problem = Some(match e {
@@ -317,6 +338,9 @@ impl AppCore {
         tokio::spawn(async move {
             loop {
                 tokio::time::sleep(LOOK_AGAIN).await;
+                if let Err(e) = core.take_back_left(false).await {
+                    tracing::error!(error = %e, "a task on a linked computer could not be taken back");
+                }
                 let gone = {
                     let mut parts = core.bridge.parts();
                     let gone = parts

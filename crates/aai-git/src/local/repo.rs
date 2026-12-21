@@ -6,6 +6,7 @@ use super::status::{Status, parse_porcelain_v2};
 use crate::error::{GitError, GitResult};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 mod refs;
@@ -693,28 +694,79 @@ impl Repo {
     /// with forward slashes. What was staged behind
     /// them before is unstaged; what is already committed is not looked at.
     pub async fn add_all_inside(&self) -> GitResult<Vec<String>> {
+        let left_out = self.ways_out().await?;
+        if left_out.is_empty() {
+            self.add_all().await?;
+            return Ok(Vec::new());
+        }
+        self.stage_without(self.cmd(["add", "--all", "--", "."]), &left_out)
+            .await?;
+        Ok(left_out.into_iter().collect())
+    }
+
+    /// [`Repo::add`] with the care of [`Repo::add_all_inside`]: nothing
+    /// behind a link that leads out of the working tree is staged, or stays
+    /// staged. With no `paths` only what was staged before is looked at.
+    pub async fn add_inside(&self, paths: &[String]) -> GitResult<Vec<String>> {
+        let mut left_out = self.ways_out().await?;
         let root = std::fs::canonicalize(&self.dir)?;
         let mut known = std::collections::HashMap::new();
-        let left_out: std::collections::BTreeSet<String> = self
+        let mut inside = Vec::new();
+        for p in paths {
+            // With the slash the path itself is looked at too, and not only
+            // the folders on the way to it. The disk is asked, so another
+            // spelling of the same name makes no difference.
+            match way_out(&root, &format!("{}/", p.trim_end_matches('/')), &mut known) {
+                Some(out) => {
+                    left_out.insert(out);
+                }
+                None => inside.push(p),
+            }
+        }
+        if inside.is_empty() {
+            self.unstage_literal(&left_out).await?;
+        } else {
+            let mut add = self.cmd(["add", "--"]);
+            for p in inside {
+                add = add.arg(p);
+            }
+            self.stage_without(add, &left_out).await?;
+        }
+        Ok(left_out.into_iter().collect())
+    }
+
+    /// The links that lead out of the working tree and have changed files
+    /// behind them.
+    async fn ways_out(&self) -> GitResult<BTreeSet<String>> {
+        let root = std::fs::canonicalize(&self.dir)?;
+        let mut known = std::collections::HashMap::new();
+        Ok(self
             .status()
             .await?
             .entries
             .iter()
             .filter_map(|e| way_out(&root, &e.path, &mut known))
-            .collect();
-        if left_out.is_empty() {
-            self.add_all().await?;
-            return Ok(Vec::new());
-        }
-        let mut add = self.cmd(["add", "--all", "--", "."]);
-        let mut reset = self.cmd(["reset", "--quiet", "--"]);
-        for p in &left_out {
+            .collect())
+    }
+
+    async fn stage_without(&self, mut add: Cmd<'_>, left_out: &BTreeSet<String>) -> GitResult<()> {
+        for p in left_out {
             add = add.arg(format!(":(exclude,literal){p}"));
-            reset = reset.arg(format!(":(literal){p}"));
         }
         self.cli.run(add).await?;
+        self.unstage_literal(left_out).await
+    }
+
+    async fn unstage_literal(&self, paths: &BTreeSet<String>) -> GitResult<()> {
+        if paths.is_empty() {
+            return Ok(());
+        }
+        let mut reset = self.cmd(["reset", "--quiet", "--"]);
+        for p in paths {
+            reset = reset.arg(format!(":(literal){p}"));
+        }
         self.cli.run(reset).await?;
-        Ok(left_out.into_iter().collect())
+        Ok(())
     }
 
     /// Remove paths from the index, keeping the files (`git restore --staged`).
@@ -773,6 +825,14 @@ impl Repo {
         Ok(out.stdout)
     }
 
+    /// Move the current branch to `commit`, leaving the index and the files
+    /// as they are (`git reset --soft`).
+    pub async fn soft_reset(&self, commit: &str) -> GitResult<()> {
+        check_ref(commit, "revision")?;
+        self.git(["reset", "--quiet", "--soft", commit]).await?;
+        Ok(())
+    }
+
     /// Commit what is staged, authored and committed by `identity`. Returns the commit id.
     pub async fn commit(&self, message: &str, identity: &Identity) -> GitResult<String> {
         identity.validate()?;
@@ -813,6 +873,15 @@ impl Repo {
         refuse_ssh_remote(url)?;
         self.git(["remote", "add", name, url]).await?;
         Ok(())
+    }
+
+    /// Every address a push to `name` goes to, as git resolves them.
+    pub async fn push_urls(&self, name: &str) -> GitResult<Vec<String>> {
+        check_ref(name, "remote")?;
+        let out = self
+            .git(["remote", "get-url", "--push", "--all", name])
+            .await?;
+        Ok(out.trim().lines().map(str::to_string).collect())
     }
 
     pub async fn remote_url(&self, name: &str) -> GitResult<Option<String>> {

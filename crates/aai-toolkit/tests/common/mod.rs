@@ -216,6 +216,7 @@ impl Fx {
                 knowledge: Some(knowledge.clone()),
                 tasks: Some(tasks.clone()),
                 comms: Some(comms.clone()),
+                test_runs: None,
             },
         )
         .expect("every toolkit descriptor registers");

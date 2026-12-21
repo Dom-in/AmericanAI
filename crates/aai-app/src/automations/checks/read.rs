@@ -66,9 +66,10 @@ impl AppCore {
         let tools = RegistryTools::new(
             self.tools.clone(),
             self.org.clone(),
-            self.workspaces.clone(),
+            self.folders.workspaces().to_path_buf(),
             self.emergency_stop.clone(),
         )
+        .with_folders(self.folders.clone())
         .with_grant_check(self.grant_check.clone());
         let result = tools
             .check_call(who.id, who.employee, who.company, tool, args)
@@ -154,9 +155,7 @@ impl AppCore {
 
     /// Only asked after the gatekeeper let the employee look there.
     fn is_folder(&self, who: Looker, path: &str) -> bool {
-        aai_workforce::company_workspace(&self.workspaces, Some(who.company))
-            .join(path)
-            .is_dir()
+        self.folders.of(Some(who.company)).join(path).is_dir()
     }
 
     async fn look_at_folder(&self, who: Looker, path: &str) -> Result<Look, String> {

@@ -84,3 +84,25 @@
   justify-content: flex-end;
   gap: var(--s2);
 }
+
+.paused-assignee {
+  display: flex;
+  gap: var(--s3);
+  padding: var(--s4);
+  border-bottom: 1px solid var(--border);
+}
+.paused-assignee > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--warn);
+}
+.paused-assignee > div {
+  display: grid;
+  justify-items: start;
+  gap: var(--s2);
+  min-width: 0;
+}
+.paused-assignee p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

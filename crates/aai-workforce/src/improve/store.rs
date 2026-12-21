@@ -16,8 +16,17 @@ use serde_json::{Value, json};
 use sqlx::{Sqlite, SqlitePool, Transaction};
 use uuid::Uuid;
 
-/// The kind of work of task `t`: what it says it is, else its category.
-pub(super) const WORK_KIND: &str = "COALESCE(CASE WHEN json_valid(t.spec) THEN NULLIF(json_extract(t.spec, '$.kind'), '') END, t.category)";
+/// The kind of work of task `t`: a kind of its own if it has one, else its
+/// category. A plan writes the category's name in both places; the owner
+/// changes the category, so that one counts.
+pub(super) const WORK_KIND: &str = "COALESCE(CASE WHEN json_valid(t.spec) AND json_extract(t.spec, '$.kind') NOT IN \
+    ('', 'feature', 'bug', 'improvement', 'research', 'tech_debt', 'infrastructure', 'documentation', 'testing', \
+     'release', 'writing', 'design', 'communication', 'analysis', 'other') \
+    THEN json_extract(t.spec, '$.kind') END, t.category)";
+
+/// Answers to a message in the chat (aai-app `CHAT_REPLY_KIND`): talk, not
+/// work that can be compared or repeated.
+pub(super) const CHAT_REPLY: &str = "chat_reply";
 
 /// Whether failures of task `t` were being recorded from its start.
 pub(super) const RECORDED: &str = "(t.created_at >= (SELECT MAX(at) FROM learning_started) AND NOT EXISTS \
@@ -33,6 +42,8 @@ pub(crate) struct NewItem<'a> {
     pub signature: Option<&'a str>,
     pub task: TaskId,
     pub memory: Option<MemoryId>,
+    /// The owner wrote it: it stays until the owner says otherwise.
+    pub by_owner: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -192,7 +203,7 @@ impl ImproveStore {
         let r = sqlx::query(sqlx::AssertSqlSafe(format!(
             "INSERT INTO learned_items (id, company_id, employee_id, kind, rule, tool, signature, work_kind, \
              task_id, state, decided_by, memory_id, created_at, in_use_since, updated_at) \
-             SELECT ?, e.company_id, e.id, ?, ?, ?, ?, {WORK_KIND}, t.id, 'trying', 'system', ?, ?, ?, ? \
+             SELECT ?, e.company_id, e.id, ?, ?, ?, ?, {WORK_KIND}, t.id, ?, ?, ?, ?, ?, ? \
              FROM employees e JOIN tasks t ON t.company_id = e.company_id WHERE e.id = ? AND t.id = ?"
         )))
         .bind(new.to_string())
@@ -200,6 +211,12 @@ impl ImproveStore {
         .bind(n.rule)
         .bind(n.tool)
         .bind(n.signature)
+        .bind(if n.by_owner {
+            LearnedState::Kept.as_str()
+        } else {
+            LearnedState::Trying.as_str()
+        })
+        .bind(who(n.by_owner))
         .bind(n.memory.map(|m| m.to_string()))
         .bind(&now)
         .bind(&now)
@@ -212,7 +229,11 @@ impl ImproveStore {
         if r.rows_affected() == 0 {
             return Err(internal("the task is not of the employee's company"));
         }
-        let learned = Step::system(LearnedAction::Learned, json!({}));
+        let learned = Step {
+            by_owner: n.by_owner,
+            action: LearnedAction::Learned,
+            detail: json!({}),
+        };
         add_event(&mut tx, new, &learned).await?;
         tx.commit().await.map_err(internal)?;
         Ok((new, true))
@@ -390,5 +411,17 @@ impl ImproveStore {
                 .map_err(internal)?;
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::WORK_KIND;
+
+    #[test]
+    fn every_category_is_known_to_the_query() {
+        for c in aai_tasks::TaskCategory::ALL {
+            assert!(WORK_KIND.contains(&format!("'{}'", c.as_str())), "{c}");
+        }
     }
 }

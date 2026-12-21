@@ -65,6 +65,11 @@ Note: `aai_git::ProviderKind` (git hosts) is a different type from
   removed with the account. Tools connected earlier with a key of their own keep
   it until the owner chooses "Use the connected account". Connecting gives no
   employee access: tools are still checked, allowed and granted one by one.
+- From "connect GitHub" to the first pull request: the command
+  `pull_request_guide` ([guide.rs](../../crates/aai-app/src/repos/guide.rs))
+  reads the state of eight steps from git, the account, the repository, its
+  settings, the employees and the tasks. It stores nothing and changes nothing;
+  the page `/repositories/guide` calls the commands that existed before.
 - What the tools reach on the connected account: the token opens every
   repository it was given, for all companies. So every call is checked outside
   the model ([github_gate.rs](../../crates/aai-app/src/extensions/apps/github_gate.rs)):
@@ -106,9 +111,18 @@ Note: `aai_git::ProviderKind` (git hosts) is a different type from
 
 | Mode | Behaviour |
 |------|-----------|
-| `Manual` (default) | The agent's branch is pushed; a person opens and merges the PR |
+| `Manual` (default) | The PR is prepared and nothing leaves the computer; a person presses "Open pull request", and merges it on GitHub |
 | `AutoPr` | A PR is opened automatically; a person merges |
-| `AutoMerge` | The PR is merged when `merge_readiness` reports it ready and the repository policy allows |
+| `AutoMerge` | The PR is merged when `merge_readiness` reports it ready and the repository policy allows. The app does not offer this mode |
+
+The owner picks `Manual` or `AutoPr` per repository ("When an employee
+finishes", `aai-app` `repos/finish.rs`). `AutoPr` is a standing permission for
+exactly two steps: pushing a task's own branch and opening its pull request
+into the work branch. Only a signed-in person who may approve high-risk work
+can give it, it is listed under Permissions, it can be taken back there, and
+it is read again before each step that reaches GitHub. Work by outside agents
+is committed by the app itself (`GitService::collect_work`) and published by
+`GitService::publish`, which never forces a push and never merges.
 
 ## Local safety properties with tests
 

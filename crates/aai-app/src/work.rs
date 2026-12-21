@@ -13,7 +13,7 @@
 use crate::AppCore;
 use crate::learning::ReviewOutcome;
 use aai_core::id::{CompanyId, EmployeeId, RunId, TaskId};
-use aai_core::{CoreError, CoreResult, Event, EventKind};
+use aai_core::{CoreError, CoreResult, Event, EventKind, Refusal, RefusalCode};
 use aai_gateway::{
     ChatResponse, ContentPart, Message, MockProvider, MockStep, ProviderKind, Role, StopReason,
     Usage,
@@ -21,7 +21,10 @@ use aai_gateway::{
 use aai_runtime::{AgentStatus, ApprovalResolution, Run, RunControl, RuntimeError};
 use aai_security::{ApproverRequirement, HeldAction, Verdict};
 use aai_tasks::{Actor, ColumnKey, MoveOutcome, ProposedAssignment, Task, TaskStatus, Transition};
-use aai_tools::{ApprovalId, ApprovalRequest, ApprovalStatus, ToolContext, ToolResult, Workspace};
+use aai_tools::{
+    ApprovalId, ApprovalRequest, ApprovalStatus, CancellationToken, ToolContext, ToolResult,
+    Workspace,
+};
 use aai_workforce::{RunCancellation, permissions_for, tool_output};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -46,7 +49,8 @@ pub struct ActiveWork {
     pub company_id: CompanyId,
     pub employee_id: Option<EmployeeId>,
     pub started_at: DateTime<Utc>,
-    /// The owner asked for this work to stop; it pauses after the step in flight.
+    /// The owner asked for this work to stop; it pauses at its next step, also
+    /// when it was asked before its run existed.
     pub stop_requested: bool,
 }
 
@@ -105,21 +109,119 @@ pub struct ApprovalOutcome {
 
 #[derive(Default)]
 struct Inner {
+    /// The one worker of each task. Whether it was asked to stop is on it
+    /// (`stop_requested`), so the mark ends with the worker.
     running: HashMap<TaskId, ActiveWork>,
-    /// Runs the owner asked to stop; cleared when the activation ends.
-    stops: HashSet<RunId>,
+    /// Workers asked to stop whose request in flight is not waited for either.
+    cut: HashSet<TaskId>,
+    /// Ends the model request, or the outside agent, each worker waits for.
+    requests: HashMap<TaskId, CancellationToken>,
     errors: HashMap<TaskId, WorkError>,
     recovery: Option<RecoveryReport>,
     /// What the accounts looked like when each waiting run last had to wait.
     /// A run is retried when they look different; one without an entry (a
     /// restart, or its employee was busy at the last retry) is retried anyway.
     waited_under: HashMap<RunId, String>,
+    /// Runs held for approval that went on by themselves: where they were,
+    /// and how often from that same place.
+    went_on: HashMap<RunId, (Place, u32)>,
     /// Work held at pick-up by an owner pause, until it starts.
     held: HashMap<TaskId, crate::safety::HeldWork>,
     /// When each employee's last worker ended, for the wake cooldown.
     last_ended: HashMap<EmployeeId, DateTime<Utc>>,
     /// When each employee's wake timer last fired.
     timer_wakes: HashMap<EmployeeId, DateTime<Utc>>,
+}
+
+/// How far a run is: when it is held here again, going on did nothing.
+type Place = (u32, Option<String>);
+
+fn place(run: &Run) -> Place {
+    let held = run.state.awaiting_approval.as_ref();
+    (run.state.steps, held.map(|a| a.approval_id.clone()))
+}
+
+/// So often may a run held for approval go on by itself from the same place.
+/// More would be a fault of the app, and it must not go round for hours.
+const GO_ON_LIMIT: u32 = 3;
+
+/// What the task says then.
+const GOES_ROUND: &str = "it was started again several times and each time came back to wait for \
+     an approval without doing anything, so it is not started by itself any more";
+
+impl Inner {
+    fn may_go_on(&self, run: &Run) -> bool {
+        self.went_on
+            .get(&run.id)
+            .is_none_or(|(at, times)| *at != place(run) || *times < GO_ON_LIMIT)
+    }
+
+    fn goes_on(&mut self, run: &Run) {
+        let now = place(run);
+        let entry = self.went_on.entry(run.id).or_insert((now.clone(), 0));
+        if entry.0 != now {
+            *entry = (now, 0);
+        }
+        entry.1 += 1;
+    }
+
+    /// It could not be started after all.
+    fn stays(&mut self, run: RunId) {
+        if let Some(entry) = self.went_on.get_mut(&run) {
+            entry.1 = entry.1.saturating_sub(1);
+        }
+    }
+
+    /// The employee or the company has as much under way as allowed.
+    fn no_room(
+        &self,
+        task: &Task,
+        assignee: EmployeeId,
+        at_once: usize,
+        company_limit: usize,
+    ) -> Option<CoreError> {
+        let mine: Vec<&ActiveWork> = self
+            .running
+            .values()
+            .filter(|w| w.employee_id == Some(assignee))
+            .collect();
+        if mine.len() >= at_once {
+            return Some(employee_occupied(assignee, &mine));
+        }
+        let in_company = self
+            .running
+            .values()
+            .filter(|w| w.company_id == task.company)
+            .count();
+        (in_company >= company_limit).then(|| company_full(task.company, company_limit, in_company))
+    }
+
+    /// Ask the worker of a task to stop. False when it has none.
+    fn stop(&mut self, task: TaskId, cut_request: bool) -> bool {
+        let Some(work) = self.running.get_mut(&task) else {
+            return false;
+        };
+        work.stop_requested = true;
+        if cut_request {
+            self.cut.insert(task);
+            if let Some(request) = self.requests.get(&task) {
+                request.cancel();
+            }
+        }
+        true
+    }
+
+    fn stop_asked(&self, task: TaskId) -> bool {
+        self.running.get(&task).is_some_and(|w| w.stop_requested)
+    }
+
+    /// Take the worker off the list with every mark a Stop left on it, so
+    /// that none reaches the next one.
+    fn end(&mut self, task: TaskId) -> Option<ActiveWork> {
+        self.cut.remove(&task);
+        self.requests.remove(&task);
+        self.running.remove(&task)
+    }
 }
 
 /// Shared, in-memory state of the work layer. Never held across an await.
@@ -145,6 +247,23 @@ impl WorkState {
         self.inner.lock().unwrap_or_else(|p| p.into_inner())
     }
 
+    /// Whether the owner asked the work on this task to stop.
+    pub(crate) fn stop_asked(&self, task: TaskId) -> bool {
+        self.lock().stop_asked(task)
+    }
+
+    /// Hand the worker of a task what ends its request in flight: cancelled
+    /// by a Stop that does not wait, also one that came before.
+    pub(crate) fn track_request(&self, task: TaskId, token: CancellationToken) {
+        let mut inner = self.lock();
+        if inner.cut.contains(&task) {
+            token.cancel();
+        }
+        if inner.running.contains_key(&task) {
+            inner.requests.insert(task, token);
+        }
+    }
+
     /// Record held work. True the first time it is held for this reason.
     pub(crate) fn note_held(&self, held: crate::safety::HeldWork) -> bool {
         let mut inner = self.lock();
@@ -154,6 +273,19 @@ impl WorkState {
                 inner.held.insert(held.task_id, held);
                 true
             }
+        }
+    }
+
+    /// Drop everything noted about people and tasks that no longer exist.
+    pub(crate) fn forget(&self, employees: &[EmployeeId], tasks: &[TaskId]) {
+        let mut inner = self.lock();
+        for t in tasks {
+            inner.held.remove(t);
+            inner.errors.remove(t);
+        }
+        for e in employees {
+            inner.last_ended.remove(e);
+            inner.timer_wakes.remove(e);
         }
     }
 
@@ -181,6 +313,11 @@ impl WorkState {
     /// When the employee's wake timer last fired, if it has since startup.
     pub(crate) fn last_timer_wake(&self, employee: EmployeeId) -> Option<DateTime<Utc>> {
         self.lock().timer_wakes.get(&employee).copied()
+    }
+
+    /// A person answered what the run waits for.
+    pub(crate) fn moved(&self, run: RunId) {
+        self.lock().went_on.remove(&run);
     }
 
     pub(crate) fn note_timer_wake(&self, employee: EmployeeId, at: DateTime<Utc>) {
@@ -212,16 +349,20 @@ impl RunControl for StopSwitch {
         if self.emergency_stop.load(Ordering::SeqCst) {
             return Some(EMERGENCY_STOPPED.to_string());
         }
-        self.state
-            .lock()
-            .stops
-            .contains(&run.id)
+        // By task: the Stop may be older than this run.
+        run.task_id
+            .is_some_and(|task| self.state.stop_asked(task))
             .then(|| STOPPED_BY_OWNER.to_string())
     }
 
-    /// The same token the run's tool calls get.
-    fn cut_off(&self, run: &Run) -> Option<aai_tools::CancellationToken> {
-        Some(self.cancellation.run_token(run.id))
+    /// Not the token of the run's tool calls: quitting cancels those, but
+    /// waits for the answer of the model.
+    fn cut_off(&self, run: &Run) -> Option<CancellationToken> {
+        let token = self.cancellation.app_token();
+        if let Some(task) = run.task_id {
+            self.state.track_request(task, token.clone());
+        }
+        Some(token)
     }
 }
 
@@ -229,14 +370,34 @@ impl RunControl for StopSwitch {
 struct WorkerGuard {
     state: WorkState,
     task: TaskId,
+    ended: bool,
+}
+
+impl WorkerGuard {
+    /// The worker ends now. Whether it was asked to stop, up to this moment.
+    fn finish(mut self) -> bool {
+        self.end()
+    }
+
+    fn end(&mut self) -> bool {
+        // Once only: the task may have its next worker already.
+        if std::mem::replace(&mut self.ended, true) {
+            return false;
+        }
+        let mut inner = self.state.lock();
+        let Some(work) = inner.end(self.task) else {
+            return false;
+        };
+        if let Some(e) = work.employee_id {
+            inner.last_ended.insert(e, aai_core::now());
+        }
+        work.stop_requested
+    }
 }
 
 impl Drop for WorkerGuard {
     fn drop(&mut self) {
-        let mut inner = self.state.lock();
-        if let Some(e) = inner.running.remove(&self.task).and_then(|w| w.employee_id) {
-            inner.last_ended.insert(e, aai_core::now());
-        }
+        self.end();
     }
 }
 
@@ -285,6 +446,68 @@ pub fn mock_script_from_json(json_text: &str) -> CoreResult<Vec<MockStep>> {
         .collect())
 }
 
+fn task_closed(task: &Task) -> CoreError {
+    Refusal::new(
+        RefusalCode::TaskClosed,
+        format!("task \"{}\" is already {}", task.title, task.status),
+    )
+    .fact("task", task.title.clone())
+    .about("task", task.id)
+    .into()
+}
+
+fn task_unassigned(task: &Task) -> CoreError {
+    Refusal::new(
+        RefusalCode::TaskUnassigned,
+        format!(
+            "task \"{}\" has no assignee; assign it before starting work",
+            task.title
+        ),
+    )
+    .fact("task", task.title.clone())
+    .about("task", task.id)
+    .into()
+}
+
+/// The employee has as many tasks as they may have; `mine` is not empty.
+fn employee_occupied(employee: EmployeeId, mine: &[&ActiveWork]) -> CoreError {
+    if let [only] = mine {
+        return Refusal::new(
+            RefusalCode::EmployeeBusy,
+            format!(
+                "the assignee is already working on \"{}\"; an employee works on one task at a time",
+                only.task_title
+            ),
+        )
+        .fact("task", only.task_title.clone())
+        .about("task", only.task_id)
+        .about("employee", employee)
+        .into();
+    }
+    Refusal::new(
+        RefusalCode::EmployeeFull,
+        format!(
+            "the assignee is already working on {} tasks, the most their wake rules allow at once",
+            mine.len()
+        ),
+    )
+    .fact("count", mine.len())
+    .about("employee", employee)
+    .into()
+}
+
+fn company_full(company: CompanyId, limit: usize, working: usize) -> CoreError {
+    Refusal::new(
+        RefusalCode::CompanyFull,
+        format!(
+            "the company's policy allows {limit} employee(s) working at once and {working} already are"
+        ),
+    )
+    .fact("limit", limit)
+    .about("company", company)
+    .into()
+}
+
 impl AppCore {
     // ---- starting and stopping -----------------------------------------
 
@@ -303,28 +526,17 @@ impl AppCore {
         let _not_updating = self.work.program_updates.read().await;
         let _not_compacting = self.work.starts.read().await;
         self.ensure_running()?;
+        self.refuse_if_handed_over(task_id).await?;
         let task = self.tasks.get_task(task_id).await?;
         self.ensure_company_running(task.company).await?;
         if task.status.is_terminal() {
-            return Err(CoreError::Conflict(format!(
-                "task \"{}\" is already {}",
-                task.title, task.status
-            )));
+            return Err(task_closed(&task));
         }
         let Some(assignee) = task.assignee else {
-            return Err(CoreError::Invalid(format!(
-                "task \"{}\" has no assignee; assign it before starting work",
-                task.title
-            )));
+            return Err(task_unassigned(&task));
         };
         self.refuse_left_assignee(assignee).await?;
-        let limit = self
-            .org
-            .get_company(task.company)
-            .await?
-            .policy
-            .max_concurrent_working as usize;
-        let at_once = self.org.wake_rules(assignee).await?.max_concurrent_runs as usize;
+        let (at_once, limit) = self.work_limits(&task, assignee).await?;
         self.hold_if_paused(&task, assignee).await?;
         self.admit_outcome(&task, assignee).await?;
         self.hold_if_review_backlog(&task).await?;
@@ -352,36 +564,18 @@ impl AppCore {
                     task.title
                 )));
             }
-            let mine: Vec<&ActiveWork> = inner
-                .running
-                .values()
-                .filter(|w| w.employee_id == Some(assignee))
-                .collect();
-            if mine.len() >= at_once {
-                return Err(CoreError::Conflict(if at_once == 1 {
-                    format!(
-                        "the assignee is already working on \"{}\"; an employee works on one task at a time",
-                        mine[0].task_title
-                    )
-                } else {
-                    format!(
-                        "the assignee is already working on {} tasks, the most their wake rules allow at once",
-                        mine.len()
-                    )
-                }));
-            }
-            let in_company = inner
-                .running
-                .values()
-                .filter(|w| w.company_id == task.company)
-                .count();
-            if in_company >= limit {
-                return Err(CoreError::Conflict(format!(
-                    "the company's policy allows {limit} employee(s) working at once and {in_company} already are"
-                )));
+            if let Some(no_room) = inner.no_room(&task, assignee, at_once, limit) {
+                return Err(no_room);
             }
             inner.errors.remove(&task_id);
             inner.running.insert(task_id, work.clone());
+        }
+        // Stopping the company asks the work on the list to stop. If it was
+        // stopped just before this work was listed, the check above was too
+        // early to see it.
+        if let Err(stopped) = self.ensure_company_running(task.company).await {
+            self.work.lock().end(task_id);
+            return Err(stopped);
         }
         self.work.review.remove(task_id);
         self.lease_started(&task, &footprint).await;
@@ -389,6 +583,23 @@ impl AppCore {
         tokio::spawn(async move { core.drive(task_id).await });
         self.spawn_lease_renewal(task_id);
         Ok(work)
+    }
+
+    /// How many tasks the assignee and the company may have under way at once.
+    async fn work_limits(&self, task: &Task, assignee: EmployeeId) -> CoreResult<(usize, usize)> {
+        let company = self.org.get_company(task.company).await?;
+        let employee = self.org.wake_rules(assignee).await?;
+        Ok((
+            employee.max_concurrent_runs as usize,
+            company.policy.max_concurrent_working as usize,
+        ))
+    }
+
+    /// Refused when the assignee or the company has no room for `task` now.
+    pub(crate) async fn check_room(&self, task: &Task, assignee: EmployeeId) -> CoreResult<()> {
+        let (at_once, limit) = self.work_limits(task, assignee).await?;
+        let no_room = self.work.lock().no_room(task, assignee, at_once, limit);
+        no_room.map_or(Ok(()), Err)
     }
 
     async fn make_way(&self, task_id: TaskId) -> CoreResult<()> {
@@ -401,6 +612,7 @@ impl AppCore {
         let guard = WorkerGuard {
             state: self.work.clone(),
             task: task_id,
+            ended: false,
         };
         let ended = match self.make_way(task_id).await {
             Ok(()) => self.dispatcher.work_on(task_id).await,
@@ -413,10 +625,15 @@ impl AppCore {
             Err(_) => true,
         };
         let mut assignee = ended.as_ref().ok().map(|o| o.run.employee_id);
-        let stop_requested = match &ended {
-            Ok(outcome) => self.work.lock().stops.remove(&outcome.run.id),
-            Err(_) => false,
-        };
+        let company = ended.as_ref().ok().map(|o| o.task.company);
+        let mut stop_requested = false;
+        if let Ok(outcome) = &ended
+            && outcome.run.status.is_terminal()
+        {
+            self.work.moved(outcome.run.id);
+        }
+        // The chat does not call a reply ended while its messages are not settled.
+        let settling = self.chat_settling(task_id);
         match ended {
             Ok(outcome) => {
                 if outcome.run.status == AgentStatus::WaitingForResources {
@@ -434,7 +651,7 @@ impl AppCore {
                 // Before the worker is deregistered: work that starts next, and an
                 // orderly shutdown, find what was learned from this one.
                 self.record_model_outcome(&outcome.task, &outcome.run).await;
-                drop(guard);
+                stop_requested = guard.finish();
                 self.bus.publish(Event::new(
                     EventKind::TaskUpdated,
                     format!("Work on \"{}\" ended: task is {}", outcome.task.title, outcome.task.status),
@@ -462,20 +679,7 @@ impl AppCore {
                     code: e.code().to_string(),
                     message: e.to_string(),
                 };
-                let open = self
-                    .dispatcher
-                    .open_run(task_id)
-                    .await
-                    .ok()
-                    .flatten()
-                    .map(|r| r.id);
-                {
-                    let mut inner = self.work.lock();
-                    if let Some(run) = open {
-                        inner.stops.remove(&run);
-                    }
-                    inner.errors.insert(task_id, error);
-                }
+                self.work.lock().errors.insert(task_id, error);
                 // The worker stays registered until its error is recorded, so
                 // nobody sees the task idle without the failure that ended it.
                 drop(guard);
@@ -490,7 +694,12 @@ impl AppCore {
             }
         }
         self.overlap_work_ended(task_id, release_leases).await;
-        self.chat_work_ended(task_id, assignee).await;
+        self.chat_work_ended(task_id, assignee, settling).await;
+        // There is room again for work whose launch was answered meanwhile,
+        // but not for what the owner stopped just now.
+        if let Some(company) = company.filter(|_| !stop_requested) {
+            self.continue_answered_launches(company).await;
+        }
     }
 
     /// Continue a run held for approval once its held call has been decided.
@@ -522,11 +731,30 @@ impl AppCore {
             if self.work.lock().running.contains_key(&task) {
                 return (true, None);
             }
-            match self.start_task_work(task).await {
+            if !self.work.lock().may_go_on(run) {
+                tracing::error!(run = %run.id, task = %task, "a run held for approval goes round; it is held");
+                let error = WorkError {
+                    task_id: task,
+                    at: aai_core::now(),
+                    code: "goes_round".into(),
+                    message: GOES_ROUND.into(),
+                };
+                self.work.lock().errors.insert(task, error);
+                return (false, Some(GOES_ROUND.into()));
+            }
+            // Counted first: the worker may be back here before this returns.
+            self.work.lock().goes_on(run);
+            let started = self.start_task_work(task).await;
+            if started.is_err() {
+                self.work.lock().stays(run.id);
+            }
+            match started {
                 Ok(_) => (true, None),
                 // Started by a concurrent decision or by the ending worker: it is being driven.
-                Err(CoreError::Conflict(m)) if self.work.lock().running.contains_key(&task) => {
-                    tracing::debug!(task = %task, reason = %m, "run already continued");
+                Err(e)
+                    if e.code() == "conflict" && self.work.lock().running.contains_key(&task) =>
+                {
+                    tracing::debug!(task = %task, reason = %e, "run already continued");
                     (true, None)
                 }
                 Err(e) => (false, Some(e.to_string())),
@@ -579,26 +807,31 @@ impl AppCore {
     /// Ask a run that is executing to stop. Its model request or tool call in
     /// flight is cut off; the task then waits and can be started again later.
     pub async fn stop_run(&self, run_id: RunId) -> CoreResult<()> {
+        self.ask_run_to_stop(run_id, true).await
+    }
+
+    /// Ask a run that is executing to stop after its step: a tool call is
+    /// cancelled, but the answer the model is giving is waited for.
+    pub(crate) async fn stop_run_after_step(&self, run_id: RunId) -> CoreResult<()> {
+        self.ask_run_to_stop(run_id, false).await
+    }
+
+    async fn ask_run_to_stop(&self, run_id: RunId, cut_request: bool) -> CoreResult<()> {
         let run = self.engine.store().get(run_id).await?;
         let Some(task) = run.task_id else {
             return Err(CoreError::Conflict(
                 "this run is not attached to a task and is not executing".into(),
             ));
         };
-        let mut inner = self.work.lock();
-        match inner.running.get_mut(&task) {
-            Some(work) => {
-                work.stop_requested = true;
-                inner.stops.insert(run_id);
-                // A model request or tool call running now is cut off.
-                self.cancellation.cancel_run(run_id);
-                Ok(())
-            }
-            None => Err(CoreError::Conflict(format!(
+        // A run that is over is not what works on the task now.
+        if run.status.is_terminal() || !self.work.lock().stop(task, cut_request) {
+            return Err(CoreError::Conflict(format!(
                 "{} is not working right now",
                 run.state.identity.name
-            ))),
+            )));
         }
+        self.cancellation.cancel_run(run_id);
+        Ok(())
     }
 
     /// Stop the work on a task (if any is executing) and wait until its worker has ended.
@@ -606,20 +839,13 @@ impl AppCore {
         if !self.is_task_running(task_id) {
             return Ok(());
         }
-        // The run exists once the worker has started it; until then keep asking.
+        // A tool call can be cancelled once the run exists; until then keep asking.
         let deadline = tokio::time::Instant::now() + wait;
         loop {
             if !self.is_task_running(task_id) {
                 return Ok(());
             }
-            if let Some(run) = self.dispatcher.open_run(task_id).await? {
-                let mut inner = self.work.lock();
-                if let Some(work) = inner.running.get_mut(&task_id) {
-                    work.stop_requested = true;
-                    inner.stops.insert(run.id);
-                    self.cancellation.cancel_run(run.id);
-                }
-            }
+            self.ask_work_to_stop(task_id, true).await;
             if tokio::time::Instant::now() >= deadline {
                 return Err(CoreError::Conflict("the employee has not reached a point where the work can stop yet; try again in a moment".into()));
             }
@@ -631,12 +857,23 @@ impl AppCore {
         self.work.lock().running.contains_key(&task_id)
     }
 
-    /// Mark a task's work as asked to stop before its run exists; the worker
-    /// stops at its first step.
-    pub(crate) fn request_stop_before_run(&self, task_id: TaskId) {
-        if let Some(w) = self.work.lock().running.get_mut(&task_id) {
-            w.stop_requested = true;
+    /// Ask a task's work to stop, whether its run exists yet or not: one made
+    /// after this stops before its first step. False when nothing works on it.
+    pub(crate) async fn ask_work_to_stop(&self, task_id: TaskId, cut_request: bool) -> bool {
+        if !self.work.lock().stop(task_id, cut_request) {
+            return false;
         }
+        match self.dispatcher.open_run(task_id).await {
+            Ok(Some(run)) => {
+                self.cancellation.cancel_run(run.id);
+            }
+            Ok(None) => {}
+            // The mark stands: the run stops at its next step.
+            Err(e) => {
+                tracing::warn!(task = %task_id, error = %e, "could not look for the run of work that was asked to stop");
+            }
+        }
+        true
     }
 
     /// Tasks with a background worker right now.
@@ -701,8 +938,7 @@ impl AppCore {
                     // The employee or the company was busy: try again soon. A
                     // pause, an overlap and a full review queue start what
                     // they hold again themselves.
-                    if matches!(e, CoreError::Conflict(_))
-                        && !self.waits_elsewhere(run.company_id, task).await?
+                    if e.code() == "conflict" && !self.waits_elsewhere(run.company_id, task).await?
                     {
                         self.work.lock().waited_under.remove(&run.id);
                     }
@@ -893,7 +1129,8 @@ impl AppCore {
             .await?)
     }
 
-    /// Assign a task to an employee and start work on it. A task still in
+    /// Assign a task to an employee and start work on it, also again when it
+    /// failed (a new run, the old one stays in the history). One still in
     /// Backlog or Planned is first moved to Ready, which the task engine
     /// refuses while dependencies are incomplete.
     pub async fn assign_and_start(
@@ -906,7 +1143,10 @@ impl AppCore {
         self.refuse_left_assignee(employee).await?;
         let tasks = self.owner_tasks();
         let task = tasks.get_task(task_id).await?;
-        if matches!(task.status, TaskStatus::Backlog | TaskStatus::Planned) {
+        if matches!(
+            task.status,
+            TaskStatus::Backlog | TaskStatus::Planned | TaskStatus::Failed
+        ) {
             tasks
                 .transition(task_id, Transition::to(TaskStatus::Ready))
                 .await?;
@@ -959,6 +1199,9 @@ impl AppCore {
     ) -> CoreResult<ApprovalOutcome> {
         // An approval given while stopped could not run; keep it pending instead.
         self.ensure_running()?;
+        if let Some(held) = self.tools.approvals().get(id).await? {
+            self.refuse_left_requester(&held).await?;
+        }
         let (approved, decided_by) = self
             .decide(actor, id, Verdict::Approve, note.as_deref())
             .await?;
@@ -1242,3 +1485,6 @@ impl AppCore {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

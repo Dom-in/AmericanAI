@@ -16,9 +16,9 @@ export function actionText(action: PlannedAction): string {
   return action.action === "skip" ? t("bundleImport.action.skip", { reason: action.reason }) : t(`bundleImport.action.${action.action}`);
 }
 
-/** Only automations and MCP servers can be left out (`ImportPlan::exclude`). */
+/** Only automations, MCP servers and documents can be left out (`ImportPlan::exclude`). */
 export function canLeaveOut(item: BundlePlanItem): boolean {
-  return (item.kind === "automation" || item.kind === "mcp_server") && item.action.action !== "skip";
+  return (item.kind === "automation" || item.kind === "mcp_server" || item.kind === "document") && item.action.action !== "skip";
 }
 
 interface ReviewProps {

@@ -235,7 +235,7 @@ async fn the_ceo_drafts_the_owner_revises_and_approving_creates_the_work() {
     w.core.set_emergency_stop(true).await.unwrap();
     let stopped = w.core.plan_approve(&w.owner, session.id).await;
     assert!(
-        matches!(stopped, Err(CoreError::PermissionDenied(_))),
+        matches!(&stopped, Err(e) if e.is_refused_for(aai_core::RefusalCode::EmergencyStop)),
         "{stopped:?}"
     );
     w.core.set_emergency_stop(false).await.unwrap();
@@ -368,7 +368,7 @@ async fn only_a_signed_in_human_plans_and_the_emergency_stop_holds_the_ceo() {
         .plan_start(&w.owner, w.company, "Document the tool")
         .await;
     assert!(
-        matches!(stopped, Err(CoreError::PermissionDenied(_))),
+        matches!(&stopped, Err(e) if e.is_refused_for(aai_core::RefusalCode::EmergencyStop)),
         "{stopped:?}"
     );
     assert!(w.mock.requests().is_empty());
@@ -384,7 +384,7 @@ async fn only_a_signed_in_human_plans_and_the_emergency_stop_holds_the_ceo() {
         .id;
     let headless = w.core.plan_start(&w.owner, other, "Anything").await;
     assert!(
-        matches!(headless, Err(CoreError::Conflict(_))),
+        matches!(&headless, Err(e) if e.is_refused_for(aai_core::RefusalCode::NoBoss)),
         "{headless:?}"
     );
 
@@ -498,7 +498,11 @@ async fn the_emergency_stop_ends_the_request_of_a_plan_being_drafted() {
     })
     .await
     .expect("the stop must end the request");
-    let session = drafted.unwrap();
+    let said = drafted.unwrap_err().to_string();
+    assert!(said.contains("everything was stopped"), "{said}");
+    let mut kept = w.core.planning_sessions(w.company).await.unwrap();
+    assert_eq!(kept.len(), 1);
+    let session = kept.remove(0);
     assert_eq!(session.status, SessionStatus::Failed);
     let reason = session.failure_reason.clone().unwrap_or_default();
     assert!(reason.contains("everything was stopped"), "{reason}");

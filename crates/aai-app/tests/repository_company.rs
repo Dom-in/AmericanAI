@@ -7,11 +7,14 @@
 mod repository_world;
 
 use aai_app::Readable;
+use aai_app::company_delete::CompanyDeletion;
 use aai_core::CoreError;
 use aai_gateway::MockStep;
+use aai_git::RepositoryId;
 use aai_security::Actor;
+use aai_storage::sqlx::{self, Row};
 use aai_tasks::TaskStatus;
-use repository_world::{call, world};
+use repository_world::{World, call, world};
 use serde_json::json;
 
 #[tokio::test]
@@ -186,7 +189,7 @@ async fn the_only_company_gets_the_repositories_nobody_was_chosen_for() {
     let acme = w.company("Acme").await;
     assert_eq!(read().await, Some(acme));
     // A second company changes nothing.
-    let other = w.company("Globex").await;
+    w.company("Globex").await;
     assert_eq!(read().await, Some(acme));
     assert!(
         w.core
@@ -194,7 +197,87 @@ async fn the_only_company_gets_the_repositories_nobody_was_chosen_for() {
             .await
             .is_ok()
     );
-    // When its company is deleted, the one that is left gets it.
-    w.core.org.delete_company(acme).await.unwrap();
-    assert_eq!(read().await, Some(other));
+}
+
+/// Its automatic settings: checks, comments, employees, up to date, issues.
+async fn automatic(w: &World, repo: RepositoryId) -> [bool; 5] {
+    let id = repo.to_string();
+    let r = sqlx::query(
+        "SELECT (SELECT enabled FROM ci_watch_settings WHERE repository_id = ?1),
+                (SELECT enabled FROM pr_comment_settings WHERE repository_id = ?1),
+                (SELECT selected_for_agents FROM repo_sync_settings WHERE repository_id = ?1),
+                (SELECT keep_up_to_date FROM repo_sync_settings WHERE repository_id = ?1),
+                (SELECT enabled FROM git_issue_watches WHERE repository_id = ?1)",
+    )
+    .bind(&id)
+    .fetch_one(w.core.db.pool())
+    .await
+    .unwrap();
+    std::array::from_fn(|i| r.get::<bool, _>(i))
+}
+
+#[tokio::test]
+async fn a_deleted_companys_repositories_wait_for_the_owner_with_everything_automatic_off() {
+    let Some(w) = world().await else { return };
+    let acme = w.company("Acme").await;
+    let globex = w.company("Globex").await;
+    let web = w.project(acme, "Web").await;
+    let whole = w.connect("whole", Some(acme), None).await;
+    let of_project = w.connect("of-project", Some(acme), Some(web)).await;
+    let theirs = w.connect("theirs", Some(globex), None).await;
+    for repo in [whole, of_project, theirs] {
+        for sql in [
+            "INSERT INTO ci_watch_settings (repository_id, enabled, updated_at) VALUES (?1, 1, 'x')
+             ON CONFLICT DO UPDATE SET enabled = 1",
+            "INSERT INTO pr_comment_settings (repository_id, enabled, updated_at) VALUES (?1, 1, 'x')
+             ON CONFLICT DO UPDATE SET enabled = 1",
+            "INSERT INTO repo_sync_settings (repository_id, selected_for_agents, keep_up_to_date,
+                 updated_by_user, updated_by_session, updated_at) VALUES (?1, 1, 1, 'x', 'x', 'x')
+             ON CONFLICT DO UPDATE SET selected_for_agents = 1, keep_up_to_date = 1",
+            "INSERT INTO git_issue_watches (id, repository_id, config, started_at, created_at, updated_at)
+             VALUES (?1, ?1, '{}', 'x', 'x', 'x')",
+        ] {
+            sqlx::query(sql)
+                .bind(repo.to_string())
+                .execute(w.core.db.pool())
+                .await
+                .unwrap();
+        }
+    }
+    let read = async |repo| w.core.git.get_repository(repo).await.unwrap();
+    let delete = async |company, name| {
+        w.core
+            .company_delete(&w.owner, company, name)
+            .await
+            .unwrap()
+    };
+
+    let done = delete(acme, "Acme").await;
+    assert!(matches!(done, CompanyDeletion::Deleted { .. }), "{done:?}");
+    for repo in [whole, of_project] {
+        let r = read(repo).await;
+        assert_eq!((r.company_id, r.project_id), (None, None), "{}", r.name);
+        assert_eq!(automatic(&w, repo).await, [false; 5], "{}", r.name);
+        assert!(r.local_path.unwrap().join("README.md").exists());
+    }
+    // The company that is left has its own repository as it was, no more.
+    assert_eq!(read(theirs).await.company_id, Some(globex));
+    assert_eq!(automatic(&w, theirs).await, [true; 5]);
+    assert_eq!(w.repos_of(globex).await.len(), 1);
+
+    // The owner chooses; that alone turns nothing on.
+    let given = w.assign(whole, globex).await;
+    assert_eq!(given.repository.company_id, Some(globex));
+    assert_eq!(automatic(&w, whole).await, [false; 5]);
+
+    // A company made after the last one was deleted gets none of them
+    // either, but does get one connected without a company.
+    delete(globex, "Globex").await;
+    let fresh = w.connect("fresh", None, None).await;
+    let next = w.company("Initech").await;
+    assert_eq!(read(fresh).await.company_id, Some(next));
+    for repo in [whole, of_project, theirs] {
+        assert_eq!(read(repo).await.company_id, None);
+        assert_eq!(automatic(&w, repo).await, [false; 5]);
+    }
 }

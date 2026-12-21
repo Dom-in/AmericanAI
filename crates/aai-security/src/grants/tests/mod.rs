@@ -1,6 +1,7 @@
 //! Tests of scoped grants and hard limits, including bypass attempts.
 
 mod create;
+mod day;
 mod evaluate;
 mod pure;
 mod suggest;

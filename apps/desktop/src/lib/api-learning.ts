@@ -8,7 +8,7 @@ import { call, type EmployeeId, type IsoDateTime, type TaskId, type Uuid } from 
 export type MemoryId = Uuid;
 
 /** `LessonSignal`. */
-export type LessonSignal = "sent_back" | "accepted" | "repeated_failure" | "failure";
+export type LessonSignal = "sent_back" | "accepted" | "repeated_failure" | "failure" | "corrected";
 
 /** `LessonReviewer` (adjacently tagged `kind`/`id`). */
 export type LessonReviewer = { kind: "owner" } | { kind: "system" } | { kind: "employee"; id: EmployeeId };

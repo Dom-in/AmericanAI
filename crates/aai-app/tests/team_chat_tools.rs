@@ -235,7 +235,10 @@ async fn a_quote_must_come_from_the_same_conversation() {
     let late = core
         .team_chat_reply(owner, w.ada, "ok", &quote(mine.id, "Hello"))
         .await;
-    assert!(matches!(late, Err(CoreError::Conflict(_))), "{late:?}");
+    assert!(
+        matches!(&late, Err(e) if e.is_refused_for(aai_core::RefusalCode::EmployeeLeft)),
+        "{late:?}"
+    );
 }
 
 #[tokio::test]

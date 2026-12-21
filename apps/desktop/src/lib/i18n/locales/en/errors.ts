@@ -90,4 +90,7 @@ export default {
   "feature.staffing_pool": "Choosing employees' models from your connected accounts",
   "feature.skill_from_run": "Saving a run as a skill",
   "undo.files_changed": "The files of this work changed after you opened it, so nothing was restored. Look at the list again.",
+  "learned.orders": "This reads like an order to get around approvals or rules, so it is not kept as a lesson. Change the words and try again.",
+  "learned.off": "Learning is switched off for this employee.",
+  "learned.known": "This message is remembered already.",
 };

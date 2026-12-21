@@ -18,12 +18,13 @@ use crate::work::{
 };
 use aai_core::id::{CompanyId, EmployeeId, RunId, TaskId};
 use aai_core::{CoreError, CoreResult};
+use aai_extagent::PERM_CHANGE_FILES;
 use aai_runtime::{AgentStatus, Run, StopCause};
 use aai_security::{Action, Actor, Resource};
 use aai_tasks::{Task, TaskStatus};
 use aai_workforce::{
-    BUDGET_BLOCKED, BUDGET_CHECK_FAILED, CALL_LIMITED, NO_TOKEN_LIMIT_SENT, ORG_PAUSE_PREFIX,
-    parked_by_pause,
+    BUDGET_BLOCKED, BUDGET_CHECK_FAILED, CALL_LIMITED, LaunchWait, NO_TOKEN_LIMIT_SENT,
+    ORG_PAUSE_PREFIX, parked_by_pause,
 };
 use chrono::{DateTime, Utc};
 use serde::Serialize;
@@ -57,6 +58,9 @@ pub enum RunReason {
     Approval,
     /// The approval was decided, but the work has not started again.
     Decided,
+    /// It waited for the owner to allow the AI app, and that question is no
+    /// longer there: the app's settings changed. Starting it asks again.
+    AskAgain,
     /// A provider's usage limit.
     ModelLimit,
     /// No connected model can take the work now.
@@ -90,6 +94,21 @@ pub enum RunReason {
     DownloadRepository,
     /// It did not start: its folder holds agent settings nobody checked.
     AgentFiles,
+    /// It did not start: the owner has not allowed the employee to change
+    /// files.
+    FilesNotAllowed,
+    /// The same, and the company's rules forbid it too. Allowing it changes
+    /// those, which also reaches others who have the permission.
+    FilesNotAllowedCompany,
+    /// It did not start: the AI app is too old to be held to the folder.
+    AgentTooOld,
+    /// The AI app wanted to change files, was not allowed to, and changed
+    /// nothing. `detail` names them.
+    ChangesDenied,
+    /// The work is handed in, but some files could not be changed.
+    SomeChangesDenied,
+    /// The work is handed in, but no file was changed.
+    NothingChanged,
     /// It did not start: git is not installed.
     GitMissing,
     /// No AI was called: a token limit applies, and the account cannot be
@@ -189,7 +208,11 @@ pub(crate) fn reason_of(run: &Run) -> (RunPhase, RunReason) {
     use RunPhase::{Done, Stopped, Waiting};
     let cause = run.state.stop_cause.as_ref();
     match run.status {
-        AgentStatus::Completed => (Done, RunReason::Finished),
+        AgentStatus::Completed => match cause {
+            Some(StopCause::ChangesDenied) => (Waiting, RunReason::SomeChangesDenied),
+            Some(StopCause::NothingChanged) => (Waiting, RunReason::NothingChanged),
+            _ => (Done, RunReason::Finished),
+        },
         AgentStatus::WaitingForApproval => (Waiting, RunReason::Approval),
         AgentStatus::WaitingForResources => match cause {
             Some(StopCause::Model { code }) => model_reason(code),
@@ -207,6 +230,9 @@ pub(crate) fn reason_of(run: &Run) -> (RunPhase, RunReason) {
                 Some(StopCause::DownloadRepository) => RunReason::DownloadRepository,
                 Some(StopCause::AgentFiles) => RunReason::AgentFiles,
                 Some(StopCause::GitMissing) => RunReason::GitMissing,
+                Some(StopCause::FilesNotAllowed) => RunReason::FilesNotAllowed,
+                Some(StopCause::AgentTooOld) => RunReason::AgentTooOld,
+                Some(StopCause::ChangesDenied) => RunReason::ChangesDenied,
                 _ => RunReason::Blocker,
             },
         ),
@@ -261,6 +287,8 @@ fn shows_detail(reason: RunReason) -> bool {
         reason,
         RunReason::ModelLimit
             | RunReason::AgentFiles
+            | RunReason::ChangesDenied
+            | RunReason::SomeChangesDenied
             | RunReason::NoModel
             | RunReason::ModelSignIn
             | RunReason::ModelError
@@ -275,7 +303,7 @@ impl AppCore {
     pub async fn run_status(&self, actor: &Actor, run_id: RunId) -> CoreResult<RunStatusLine> {
         let run = self.engine.store().get(run_id).await?;
         self.allow_run(actor, Action::TaskView, &run).await?;
-        self.status_line(&run).await
+        self.run_status_line(&run).await
     }
 
     /// The line for an employee's conversation: the run that is working now,
@@ -305,7 +333,7 @@ impl AppCore {
             .iter()
             .max_by_key(|r| (self.is_driven(r), r.updated_at));
         match latest {
-            Some(run) => Ok(Some(self.status_line(run).await?)),
+            Some(run) => Ok(Some(self.run_status_line(run).await?)),
             None => Ok(None),
         }
     }
@@ -316,7 +344,7 @@ impl AppCore {
     pub async fn keep_going(&self, actor: &Actor, run_id: RunId) -> CoreResult<ActiveWork> {
         let run = self.engine.store().get(run_id).await?;
         let resource = self.allow_run(actor, Action::TaskUpdate, &run).await?;
-        let line = self.status_line(&run).await?;
+        let line = self.run_status_line(&run).await?;
         if let Some(block) = line.blocked_by {
             return Err(CoreError::Conflict(block.message().into()));
         }
@@ -360,7 +388,7 @@ impl AppCore {
                 || run.task_id.is_some_and(|t| self.is_task_running(t)))
     }
 
-    async fn status_line(&self, run: &Run) -> CoreResult<RunStatusLine> {
+    pub(crate) async fn run_status_line(&self, run: &Run) -> CoreResult<RunStatusLine> {
         let mut line = RunStatusLine {
             run_id: run.id,
             task_id: run.task_id,
@@ -404,7 +432,14 @@ impl AppCore {
                 .as_ref()
                 .is_some_and(|t| matches!(t.status, TaskStatus::Reviewing | TaskStatus::Testing))
             {
-                line.reason = RunReason::InReview;
+                if line.reason == RunReason::Finished {
+                    line.reason = RunReason::InReview;
+                } else if shows_detail(line.reason) {
+                    line.detail.clone_from(&run.state.status_reason);
+                }
+            } else {
+                // Somebody looked at it since.
+                (line.phase, line.reason) = (RunPhase::Done, RunReason::Finished);
             }
             return Ok(line);
         }
@@ -412,17 +447,31 @@ impl AppCore {
             (line.phase, line.reason) = (RunPhase::Stopped, RunReason::TaskClosed);
             return Ok(line);
         }
-        let undecided = line.reason == RunReason::Approval
-            && match &task {
-                Some(_) => !self.dispatcher.approval_decided(run).await?,
-                None => !self.engine.approval_decided(run).await?,
-            };
+        if line.reason == RunReason::FilesNotAllowed {
+            let company = self.org.get_employee(run.employee_id).await?.company_id;
+            let rules = self.org.get_company(company).await?.policy;
+            if !rules.allows_tool(PERM_CHANGE_FILES) {
+                line.reason = RunReason::FilesNotAllowedCompany;
+            }
+        }
+        let wait = match (&task, line.reason) {
+            (Some(_), RunReason::Approval) => self.dispatcher.launch_wait(run).await?,
+            (None, RunReason::Approval) if !self.engine.approval_decided(run).await? => {
+                LaunchWait::Unanswered
+            }
+            _ => LaunchWait::Answered,
+        };
+        let undecided = wait == LaunchWait::Unanswered;
         if undecided {
             let held = run.state.awaiting_approval.as_ref();
             line.approval_id = held.map(|a| a.approval_id.clone());
             line.tool = held.map(|a| a.tool.clone());
         } else if line.reason == RunReason::Approval {
-            (line.phase, line.reason) = (RunPhase::Stopped, RunReason::Decided);
+            let reason = match wait {
+                LaunchWait::NotAsked => RunReason::AskAgain,
+                _ => RunReason::Decided,
+            };
+            (line.phase, line.reason) = (RunPhase::Stopped, reason);
         }
         if shows_detail(line.reason) {
             line.detail = run
@@ -512,7 +561,11 @@ impl AppCore {
 
     /// A cap over this employee is used up. The gate in front of the model
     /// call decides; this only reads, and opens no incident.
-    async fn budget_spent(&self, company: CompanyId, employee: EmployeeId) -> CoreResult<bool> {
+    pub(crate) async fn budget_spent(
+        &self,
+        company: CompanyId,
+        employee: EmployeeId,
+    ) -> CoreResult<bool> {
         let caps = self
             .budget
             .status(company, Some(employee))

@@ -294,6 +294,12 @@ impl ExternalAgentRunner {
                 return Ok(ChatOutcome::NeedsApproval { request });
             }
             LaunchDecision::Denied { reason } => return Ok(ChatOutcome::Denied { reason }),
+            // An answer in the chat changes no files, so nobody asks here.
+            LaunchDecision::FilesNotAllowed => {
+                return Ok(ChatOutcome::Denied {
+                    reason: "the employee may not change files".into(),
+                });
+            }
         }
         let stored =
             self.store

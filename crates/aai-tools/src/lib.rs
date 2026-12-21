@@ -38,6 +38,7 @@ pub mod process;
 pub mod registry;
 pub mod schema;
 pub mod tool;
+pub mod watch;
 pub mod workspace;
 
 pub use approval::{
@@ -66,7 +67,8 @@ pub use grants::{
 pub use netscope::{NetTargets, NetworkScope, url_host};
 pub use outgoing::{CredentialVault, MemoryVault, Outgoing, OutgoingHold, SECRET_KINDS};
 pub use output::{InvocationId, ToolFailure, ToolOutput, ToolResult, ToolStatus};
-pub use registry::{HELD_BY_GUARD, ToolRegistry};
+pub use registry::{AskReason, HELD_BY_GUARD, Preview, PreviewAnswer, ToolRegistry};
 pub use tokio_util::sync::CancellationToken;
 pub use tool::{CallAssessment, Tool};
+pub use watch::{CallWatch, Watched};
 pub use workspace::{Access, ResolvedPath, Workspace};

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-bridge-work-pick-folder"
+description = "Enables the bridge_work_pick_folder command without any pre-configured scope."
+commands.allow = ["bridge_work_pick_folder"]
+
+[[permission]]
+identifier = "deny-bridge-work-pick-folder"
+description = "Denies the bridge_work_pick_folder command without any pre-configured scope."
+commands.deny = ["bridge_work_pick_folder"]

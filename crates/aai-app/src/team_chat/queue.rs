@@ -123,6 +123,7 @@ impl AppCore {
             match body {
                 Some(body) => requeued = self.chat_rewrite(&q, me, body).await?,
                 None => {
+                    let recording = self.attachments.voice_of_message(message).await?;
                     // The note goes and the message waits again, in one step; only
                     // then is the message removed. A failure between leaves it
                     // waiting, never lost and never with the run twice.
@@ -137,6 +138,7 @@ impl AppCore {
                         }
                         return Err(e.into());
                     }
+                    self.delete_attachment_files(recording).await;
                     // A removed message is never sent, even if this row stays.
                     store.forget(message).await?;
                 }

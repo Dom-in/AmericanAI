@@ -18,6 +18,8 @@ pub const MAX_EXPIRY_DAYS: u32 = 90;
 /// A run grant also lapses after this long, in case the run's end is never
 /// reported (crash, lost event).
 pub const RUN_GRANT_MAX_HOURS: u64 = 24;
+/// How long "Allow for 24 hours" lasts.
+pub const DAY_GRANT_HOURS: u32 = 24;
 /// Identical one-time approvals before a standing grant is proposed.
 pub const DEFAULT_SUGGEST_AFTER: u32 = 3;
 
@@ -146,6 +148,9 @@ pub enum GrantKind {
     Standing,
     /// "Allow for this run": ends when the run ends.
     Run,
+    /// "Allow for 24 hours": ends then, whichever run asks, and at once when
+    /// the computer's clock is set back.
+    Day,
 }
 
 impl GrantKind {
@@ -153,6 +158,7 @@ impl GrantKind {
         match self {
             GrantKind::Standing => "standing",
             GrantKind::Run => "run",
+            GrantKind::Day => "day",
         }
     }
 }

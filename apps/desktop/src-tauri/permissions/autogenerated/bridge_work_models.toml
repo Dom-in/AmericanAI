@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-bridge-work-models"
+description = "Enables the bridge_work_models command without any pre-configured scope."
+commands.allow = ["bridge_work_models"]
+
+[[permission]]
+identifier = "deny-bridge-work-models"
+description = "Denies the bridge_work_models command without any pre-configured scope."
+commands.deny = ["bridge_work_models"]

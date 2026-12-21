@@ -2,6 +2,7 @@ export default {
   save: "Spara",
   cancel: "Avbryt",
   close: "Stäng",
+  back: "Tillbaka",
   delete: "Ta bort",
   edit: "Redigera",
   retry: "Försök igen",

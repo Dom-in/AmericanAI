@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-analysis-files-pick"
+description = "Enables the analysis_files_pick command without any pre-configured scope."
+commands.allow = ["analysis_files_pick"]
+
+[[permission]]
+identifier = "deny-analysis-files-pick"
+description = "Denies the analysis_files_pick command without any pre-configured scope."
+commands.deny = ["analysis_files_pick"]

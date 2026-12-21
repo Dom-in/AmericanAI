@@ -76,7 +76,7 @@ export function ChannelDialog({ channel, companies, startCompany, onClose, onSav
           <Button variant="ghost" onClick={onClose}>
             {t("common.cancel")}
           </Button>
-          <Button variant="primary" onClick={submit} disabled={!ready} busy={save.isPending}>
+          <Button variant="primary" onClick={submit} why={!ready && t("whyOff.missing")} busy={save.isPending}>
             {t(channel ? "common.save" : "communication.createChannel")}
           </Button>
         </>

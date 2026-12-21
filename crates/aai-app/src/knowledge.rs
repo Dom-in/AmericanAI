@@ -21,8 +21,8 @@ use crate::AppCore;
 use crate::attachments::{AttachmentKind, MAX_TEXT_BYTES, Refusal, clean_name, recognise};
 use aai_core::id::{CompanyId, EmployeeId};
 use aai_core::{CoreError, CoreResult};
-use aai_memory::knowledge::{MAX_BODY_CHARS, MAX_TITLE_CHARS, Reader, Shown, Work};
-use aai_security::{Action, Actor, AuditEntry, AuditOutcome, Decision, Resource};
+use aai_memory::knowledge::{MAX_BODY_CHARS, MAX_TITLE_CHARS, Reader, Work};
+use aai_security::{Action, Actor, AuditEntry, AuditOutcome, HumanActor, Resource};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use serde::{Deserialize, Serialize};
@@ -32,7 +32,7 @@ pub use in_records::NOT_SHOWN;
 
 pub use aai_memory::knowledge::{
     Audience, Document, DocumentDraft, DocumentId, DocumentInfo, KnowledgeBase, PassageHit,
-    SaveOutcome, SaveRefusal, Source, SourceState, Sources,
+    SaveOutcome, SaveRefusal, Shown, Source, SourceState, Sources,
 };
 
 /// Documents a search on the screen shows.
@@ -80,20 +80,23 @@ impl AppCore {
     }
 
     /// Authorise a read and say how much of the company's documents it covers.
-    async fn knowledge_shown(&self, actor: &Actor, company: CompanyId) -> CoreResult<Shown> {
+    pub async fn knowledge_shown(&self, actor: &Actor, company: CompanyId) -> CoreResult<Shown> {
         let resource = Resource::Company(company);
         self.security
             .require(actor, Action::CompanyView, &resource)
             .await?;
-        let edits = self
-            .security
-            .authorize(actor, Action::CompanyUpdate, &resource)
-            .await?;
-        Ok(if matches!(edits, Decision::Allow) {
-            Shown::All
-        } else {
-            Shown::WholeCompanyOnly
-        })
+        self.knowledge_in_records(actor, company).await
+    }
+
+    /// The signed-in person's name, for "saved by" on their documents.
+    pub async fn knowledge_author(&self, actor: &Actor, human: &HumanActor) -> String {
+        match self.security.get_user(actor, human.user_id()).await {
+            Ok(user) => user.display_name,
+            Err(e) => {
+                tracing::warn!(error = %e, "could not read the signed-in user's name for a document");
+                human.role().to_string()
+            }
+        }
     }
 
     pub async fn knowledge_overview(
@@ -165,13 +168,7 @@ impl AppCore {
                 details.clone(),
             )
             .await?;
-        let author = match self.security.get_user(actor, human.user_id()).await {
-            Ok(user) => user.display_name,
-            Err(e) => {
-                tracing::warn!(error = %e, "could not read the signed-in user's name for a document");
-                human.role().to_string()
-            }
-        };
+        let author = self.knowledge_author(actor, human).await;
         let outcome = self
             .knowledge()
             .save(company, save.replacing, save.draft, &author)
@@ -270,7 +267,9 @@ impl AppCore {
             .map_err(|e| CoreError::Invalid(format!("the file did not arrive intact: {e}")))?;
         match recognise(&bytes) {
             Ok((AttachmentKind::Text, _)) => {}
-            Ok((AttachmentKind::Image, _)) => return refused(Refusal::NotSupported),
+            Ok((AttachmentKind::Image | AttachmentKind::Voice, _)) => {
+                return refused(Refusal::NotSupported);
+            }
             Err(refusal) => return refused(refusal),
         }
         let body = String::from_utf8(bytes)

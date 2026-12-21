@@ -307,7 +307,10 @@ async fn someone_who_left_can_be_read_but_not_written_to() {
         "nothing was ever said"
     );
     let r = w.core.team_chat_post(&w.owner, ada, "Wait").await;
-    assert!(matches!(r, Err(CoreError::Conflict(_))), "{r:?}");
+    assert!(
+        matches!(&r, Err(e) if e.is_refused_for(aai_core::RefusalCode::EmployeeLeft)),
+        "{r:?}"
+    );
 }
 
 #[tokio::test]

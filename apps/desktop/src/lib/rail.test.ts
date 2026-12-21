@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CHAT_PATH, HUBS, NAV_AREAS, areaForPath, areasOfHub, hubIsPlanned, listedAreas, moreGroups, navBadges, railFor, type NavNeed } from "@/app/nav";
+import { CHAT_PATH, HUBS, NAV_AREAS, areaForPath, areasOfHub, listedAreas, moreGroups, navBadges, railFor, type NavNeed } from "@/app/nav";
 import { usesCode } from "@/app/navNeeds";
 import paletteSource from "@/app/CommandPalette.tsx?raw";
 import routesSource from "@/app/routes.tsx?raw";
@@ -66,14 +66,6 @@ describe("More", () => {
     const reachable = new Set([...moreGroups(code).flatMap((g) => g.areas.map((a) => a.id)), "chat", "tasks", "activity", "settings", ...areasOfHub("marketplace").map((a) => a.id)]);
     for (const a of NAV_AREAS) expect(reachable, a.id).toContain(a.id);
   });
-
-  it("keeps screens that are not built under Coming later", () => {
-    for (const a of NAV_AREAS) {
-      if (a.status === "planned") expect(["later", "marketplace"]).toContain(a.hub);
-      else expect(a.hub).not.toBe("later");
-    }
-    expect(hubIsPlanned("later")).toBe(true);
-  });
 });
 
 describe("Repositories in the navigation", () => {
@@ -88,7 +80,7 @@ describe("Repositories in the navigation", () => {
     expect(inMore(nothing)).toBe(false);
     expect(beside(nothing)).toBe(false);
     const listed = listedAreas(NAV_AREAS, nothing);
-    expect(NAV_AREAS.filter((x) => !listed.includes(x)).map((x) => x.id)).toEqual(["repositories", "development"]);
+    expect(NAV_AREAS.filter((x) => !listed.includes(x)).map((x) => x.id)).toEqual(["repositories", "development", "testing"]);
   });
 
   it("is there with a git account, with a repository alone, and with both", () => {
@@ -116,8 +108,8 @@ describe("Repositories in the navigation", () => {
 });
 
 describe("routes", () => {
-  it("has a route for every live area, under the paths links and pins already use", () => {
-    for (const a of NAV_AREAS.filter((x) => x.status === "live")) {
+  it("has a route for every area, under the paths links and pins already use", () => {
+    for (const a of NAV_AREAS) {
       const path = a.path.startsWith("/marketplace/") ? "/marketplace/:tab" : a.path;
       expect(routesSource).toContain(`path: "${path}"`);
     }

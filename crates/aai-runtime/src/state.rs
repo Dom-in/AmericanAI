@@ -87,6 +87,13 @@ pub struct RunState {
     /// Steps whose answer stopped at its output limit, oldest first.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub cut_offs: Vec<CutOff>,
+    /// Answers in a row with neither text nor a tool call.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub empty_answers: u32,
+}
+
+fn is_zero(n: &u32) -> bool {
+    *n == 0
 }
 
 /// A step whose answer was cut off because it reached the most output the
@@ -136,6 +143,17 @@ pub enum StopCause {
     /// Not started: the app's own folder holds settings or instructions the
     /// agent would load, and nobody checked them.
     AgentFiles,
+    /// An external agent was not started: the owner has not allowed the
+    /// employee to change files.
+    FilesNotAllowed,
+    /// An external agent was not started: the installed version cannot be
+    /// held to the work folder.
+    AgentTooOld,
+    /// An external agent wanted to change files and was not allowed to. On a
+    /// finished run: only some of them.
+    ChangesDenied,
+    /// An external agent finished without changing any file.
+    NothingChanged,
     /// Not started: work folders need git, and it is not installed.
     GitMissing,
     /// A person rewound it.

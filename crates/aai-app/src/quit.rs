@@ -1,10 +1,10 @@
 //! Ending the work before the application quits (v0.1.2), and which work is
 //! really moving (for keeping the computer awake).
 //!
-//! [`AppCore::stop_all_work`] asks every executing run to stop, the same way
-//! the owner's Stop on one run does: a tool call under way is cancelled, the
-//! run pauses after its step in flight with its checkpoint kept, and it can
-//! be started again later. It then waits until the workers have ended, so the
+//! [`AppCore::stop_all_work`] asks every executing run to stop: a tool call
+//! under way is cancelled, the run pauses after its step in flight with its
+//! checkpoint kept, and it can be started again later. Unlike the owner's
+//! Stop on one run it waits for the answer a model is giving. It then waits until the workers have ended, so the
 //! process does not go away in the middle of a step.
 
 use crate::chat::CancelReason;
@@ -95,7 +95,7 @@ impl AppCore {
             for w in &running {
                 match self.dispatcher.open_run(w.task_id).await? {
                     Some(run) if w.stop_requested && asked.contains(&run.id) => {}
-                    Some(run) => match self.stop_run(run.id).await {
+                    Some(run) => match self.stop_run_after_step(run.id).await {
                         Ok(()) => {
                             asked.insert(run.id);
                         }
@@ -104,7 +104,9 @@ impl AppCore {
                             tracing::debug!(task = %w.task_id, error = %e, "work ended before it was asked to stop")
                         }
                     },
-                    None => self.request_stop_before_run(w.task_id),
+                    None => {
+                        self.ask_work_to_stop(w.task_id, false).await;
+                    }
                 }
             }
             if tokio::time::Instant::now() >= deadline {

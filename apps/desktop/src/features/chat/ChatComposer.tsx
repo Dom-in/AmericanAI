@@ -3,7 +3,11 @@ import { ArrowUp, Square } from "lucide-react";
 import { useEffect, useLayoutEffect, type KeyboardEvent, type RefObject } from "react";
 import { getSendKey, isSendKeyEvent } from "@/app/appearance";
 import { Spinner, cx } from "@/components/ui";
-import { TalkButton, TalkLine } from "@/features/voice/TalkButton";
+import { RecordingDraft } from "@/features/voice/VoicePlayer";
+import { recordings, useRecording } from "@/features/voice/recordings";
+import { ConversationBar } from "@/features/voice/ConversationBar";
+import { useConversing } from "@/features/voice/conversing";
+import { RecordButton, TalkButton, TalkLine } from "@/features/voice/TalkButton";
 import { joinWords } from "@/features/voice/talk";
 import { useTalk } from "@/features/voice/useTalk";
 import { useVoiceSettings } from "@/features/voice/data";
@@ -12,6 +16,8 @@ import { t, useT } from "@/lib/i18n";
 const MAX_HEIGHT = 220;
 
 interface Props {
+  /** Whose conversation it is. Voice messages are kept under it; without one there are none. */
+  conversationId?: string;
   boxRef: RefObject<HTMLTextAreaElement | null>;
   name: string;
   /** What the empty box says, when it is not "Message {name}". */
@@ -30,7 +36,7 @@ interface Props {
   stopping: boolean;
 }
 
-export function ChatComposer({ boxRef: ref, name, placeholder = t("chat.messageTo", { name }), draft, onDraft, onSend, sendLabel, closed, note, onStop, stopping }: Props) {
+export function ChatComposer({ conversationId = "", boxRef: ref, name, placeholder = t("chat.messageTo", { name }), draft, onDraft, onSend, sendLabel, closed, note, onStop, stopping }: Props) {
   useT();
   const text = draft.trim();
 
@@ -50,16 +56,22 @@ export function ChatComposer({ boxRef: ref, name, placeholder = t("chat.messageT
   }, [ref]);
 
   const checkFirst = useVoiceSettings().data?.check_before_sending ?? false;
+  const recording = useRecording(conversationId);
+  const byVoice = useConversing(conversationId);
   const speech = useTalk({
     // Words added to a message that was already begun are never sent by themselves.
-    onWords: (words, { send: wanted }) => {
-      if (wanted && !checkFirst && text === "" && !closed) onSend(words);
+    onWords: (words, { send: wanted, recording: made }) => {
+      if (made) recordings.set(conversationId, made);
+      if (wanted && !recording && !checkFirst && text === "" && !closed) onSend(words);
       else {
         onDraft(joinWords(draft, words));
         ref.current?.focus();
       }
     },
-    onLeft: (words) => onDraft(joinWords(draft, words)),
+    onLeft: (words, made) => {
+      if (made) recordings.set(conversationId, made);
+      onDraft(joinWords(draft, words));
+    },
   });
 
   if (closed) return <p className="chat-closed">{closed}</p>;
@@ -86,10 +98,17 @@ export function ChatComposer({ boxRef: ref, name, placeholder = t("chat.messageT
           {note}
         </p>
       )}
+      {byVoice && <ConversationBar conversationId={conversationId} handle={speech} />}
       <TalkLine {...speech} />
+      {recording && <RecordingDraft recording={recording} onRemove={() => recordings.discard(conversationId)} />}
       <div className="chat-box">
         <textarea ref={ref} rows={1} value={draft} placeholder={placeholder} aria-label={placeholder} onChange={(e) => onDraft(e.target.value)} onKeyDown={onKeyDown} />
-        <TalkButton {...speech} />
+        {!byVoice && (
+          <>
+            {conversationId && <RecordButton {...speech} disabled={recording !== null} />}
+            <TalkButton {...speech} />
+          </>
+        )}
         {stops ? (
           <button type="button" className="chat-go is-stop" onClick={onStop} disabled={stopping} aria-label={t("chat.stopPerson", { name })} title={t("chat.stopPerson", { name })}>
             {stopping ? <Spinner label="" /> : <Square size={13} fill="currentColor" aria-hidden />}

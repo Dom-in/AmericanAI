@@ -72,6 +72,7 @@ fn valid() -> Bundle {
         skills: vec![],
         automations: vec![],
         mcp_servers: vec![],
+        documents: vec![],
         placeholders: vec![],
     };
     Bundle {

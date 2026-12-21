@@ -63,9 +63,7 @@ export function AboutPanel({ system }: { system: SystemInfo | undefined }) {
                 Tauri {system.tauri_version} · {system.os} {system.arch}
               </dd>
               <dt>{t("settings.inThisBuild")}</dt>
-              <dd>{areas("live")}</dd>
-              <dt>{t("settings.planned")}</dt>
-              <dd className="muted">{areas("planned")}</dd>
+              <dd>{NAV_AREAS.map((a) => a.label).join(", ")}</dd>
             </dl>
           </Disclosure>
         )}
@@ -76,11 +74,6 @@ export function AboutPanel({ system }: { system: SystemInfo | undefined }) {
     </Panel>
   );
 }
-
-const areas = (status: "live" | "planned") =>
-  NAV_AREAS.filter((a) => a.status === status)
-    .map((a) => a.label)
-    .join(", ");
 
 /** A link that looks like the buttons next to it; the app hands it to the system browser. */
 function WebButton({ href, label }: { href: string; label: string }) {

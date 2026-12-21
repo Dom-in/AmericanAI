@@ -99,6 +99,10 @@ const LEGACY: Legacy[] = [
   // crates/aai-app/src/ext_agents.rs OWNERS_OWN_ACCOUNT
   [/^only the owner can do this: the agent app works on the owner's own account and plan/, "ext_agent.owners_own"],
   [/^only the owner can do this: it uses the owner's own ChatGPT plan/, "ext_agent.owners_plan"],
+  // crates/aai-workforce/src/improve/chat.rs
+  [/^this reads like an order to get around approvals or rules/, "learned.orders"],
+  [/^learning is switched off for this employee$/, "learned.off"],
+  [/^this message is remembered already$/, "learned.known"],
   // src-tauri/src/updater.rs
   [/^Updates are not configured for this build/, "update.not_configured"],
   [/^The update public key in this build is not a valid minisign key/, "update.bad_public_key"],
@@ -219,7 +223,17 @@ export function resolveError(err: unknown): ResolvedError {
 }
 
 function translated(t: Translate, code: string, params: ErrorParams): string | null {
-  const key = NS + code;
+  // A refusal (aai-core refusal.rs): why, then what to do about it.
+  if (code.startsWith("refusal.")) {
+    const base = `refusals.${code.slice("refusal.".length)}`;
+    const why = filled(t, `${base}.why`, params);
+    const what = filled(t, `${base}.do`, params);
+    return why && what ? `${why} ${what}` : null;
+  }
+  return filled(t, NS + code, params);
+}
+
+function filled(t: Translate, key: string, params: ErrorParams): string | null {
   const text = t(key, params);
   if (!text || text === key || /\{\w+\}/.test(text)) return null;
   return text;
@@ -232,12 +246,12 @@ function translated(t: Translate, code: string, params: ErrorParams): string | n
 export function errorText(err: unknown, t: Translate): string {
   const { code, generic, params, fallback } = resolveError(err);
   // A param naming another message (e.g. feature.ci_watch) is translated first.
-  const filled: ErrorParams = { ...params };
-  if (typeof filled.feature === "string" && filled.feature.startsWith("feature.")) {
-    filled.feature = translated(t, filled.feature, {}) ?? filled.feature.slice("feature.".length);
+  const values: ErrorParams = { ...params };
+  if (typeof values.feature === "string" && values.feature.startsWith("feature.")) {
+    values.feature = translated(t, values.feature, {}) ?? values.feature.slice("feature.".length);
   }
   // A specific code is translated; a generic one only replaces the English detail when there is none.
-  const specific = code !== generic ? translated(t, code, filled) : null;
+  const specific = code !== generic ? translated(t, code, values) : null;
   return (
     specific ||
     fallback ||

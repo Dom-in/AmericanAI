@@ -14,7 +14,7 @@ created until you approve it.
 
 ## Ask for a plan
 
-1. Open **Work > Planning** and pick the company with the company picker.
+1. Open **More > Planning** and pick the company with the company picker.
 2. Under **New objective**, write **What should the company achieve?** Be specific
    about the outcome.
 3. Choose **Ask the CEO for a plan**.
@@ -56,5 +56,5 @@ If drafting failed, choose **Try again** (or **Resume drafting**).
 - **Reject**: say **Why** (it is kept with the session). Nothing is created and
   this cannot be undone; you can start a new objective.
 
-The created project then appears on **Work > Projects**, with **Open the project**
+The created project then appears on **More > Projects**, with **Open the project**
 on the plan page.

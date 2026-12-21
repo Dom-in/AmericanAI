@@ -80,7 +80,44 @@ const AUTOMATION_CHECK: readonly [string, CheckProblem][] = [
   ["the pre-check timed out", "timed_out"],
 ];
 
+/** Why a linked PC did not do a task (aai-app bridge/work, aai-workforce bridge_work/settle.rs). */
+const DEVICE_WHY: [RegExp, string][] = [
+  [/^its owner said no$/, "no"],
+  [/^nobody answered there$/, "noAnswer"],
+  [/^(?:it was taken back|the lease was taken back|taken back by the owner)$/, "taken"],
+  [/^its owner stopped it$/, "ownerStopped"],
+  [/^the time allowed without asking is over$/, "timeOver"],
+  [/^(?:the emergency stop is on there|the owner engaged the emergency stop)$/, "emergency"],
+  [/^the app was closed there$/, "appClosed"],
+  [/^the computers are no longer linked$/, "unlinked"],
+  [/^(?:the owner of that computer does not allow tasks|tasks are not set up on that computer)$/, "notAllowed"],
+  [/^(?:its settings for this work were changed; its owner has to set it up again|its owner changed the settings for this work)$/, "changed"],
+  [/^the folder chosen for this work is not there$/, "folder"],
+  [/^it stopped answering \(disconnected or too slow\)$/, "lost"],
+  [/^it could not be started there\b/, "notStarted"],
+  [/^it declined the task$/, "declined"],
+  [/^it gave the task back$/, "gaveBack"],
+  [/^(?:invalid input: )?.+ cannot use tools, so it cannot work with files; /, "noTools"],
+  [/^(?:invalid input: )?it is not known whether .+ can use tools; /, "toolsUnknown"],
+];
+
+/** "what (reason)": the reason says more, so it is shown when it is known. */
+export function deviceWhy(why: string): string {
+  const known = (s: string | undefined) => (s === undefined ? undefined : DEVICE_WHY.find(([re]) => re.test(s))?.[1]);
+  const [, what, reason] = /^(.+?) \(([^()]+)\)$/s.exec(why) ?? [];
+  const key = known(reason) ?? known(why) ?? known(what);
+  return key ? t(`backend.device.${key}`) : why;
+}
+
 const RULES: Rule[] = [
+  // aai-workforce bridge_work, aai-app bridge/work: a task done on a linked PC
+  [/^Handed to paired device "(.+)"$/, (m) => ({ key: "device.handed", params: { name: m[1] ?? "" }, detail: false })],
+  [/^Returned from paired device "([^"]+)": (.+)$/s, (m) => ({ key: "device.returned", params: { name: m[1] ?? "", why: deviceWhy(m[2] ?? "") }, detail: true })],
+  [/^Taken back from paired device "(.+)"$/, (m) => ({ key: "device.takenBack", params: { name: m[1] ?? "" }, detail: false })],
+  [/^Done on paired device "(.+)"; awaiting review\./, (m) => ({ key: "device.done", params: { name: m[1] ?? "" }, detail: false })],
+  [/^The work failed on paired device "([^"]+)": (.+)$/s, (m) => ({ key: "device.failed", params: { name: m[1] ?? "", why: deviceWhy(m[2] ?? "") }, detail: true })],
+  [/^([^\n]{1,64}) asks this computer to do a task$/, (m) => ({ key: "device.asks", params: { name: m[1] ?? "" }, detail: false })],
+  ...DEVICE_WHY.map(([re, key]): Rule => [re, () => ({ key: `device.${key}`, detail: false })]),
   // aai-router selection/types.rs CircuitOpen and AccountCoolingDown: what the owner can do comes before the general sentence
   [new RegExp(`^all options exhausted: (?:.*; )?[^;]*? on "([^"]+)": account paused after rejected credentials: needs the owner's attention`), (m) => ({ key: "router.badKey", params: { name: m[1] ?? "" }, detail: true })],
   [new RegExp(`^all options exhausted: (?:.*; )?[^;]*? on "([^"]+)": account (?:in cooldown|paused after [a-z ]+) until (\\d\\d:\\d\\d) UTC`), (m) => ({ key: "router.resting", params: { name: m[1] ?? "", time: localTime(m[2] ?? "") }, detail: true })],
@@ -104,7 +141,13 @@ const RULES: Rule[] = [
   // aai-workforce dispatch.rs: why a task waits or stopped
   [/^Waiting for a person to approve `([^`]+)`$/, (m) => ({ key: "wait.approve", params: { what: m[1] ?? "" }, detail: false })],
   [/^Waiting for a person to approve an action$/, () => ({ key: "wait.approveAction", detail: false })],
+  // aai-app ext_agents/work.rs: the start of an AI app waits for the owner
+  [/^Waiting for a person to approve running [\w.-]+: /, () => ({ key: "wait.approveApp", detail: true })],
+  // aai-app work.rs GOES_ROUND
+  [/^it was started again several times and each time came back to wait for an approval without doing anything\b/, () => ({ key: "start.goesRound", detail: false })],
   [/^waiting for your answer$/, () => ({ key: "wait.answer", detail: false })],
+  // aai-runtime engine/run_loop.rs EMPTY_ANSWER
+  [/^the AI answered with nothing, also when asked again$/, () => ({ key: "run.emptyAnswer", detail: false })],
   [/^the agent run failed$/, () => ({ key: "run.failed", detail: false })],
   [/^the agent reported a blocker$/, () => ({ key: "run.blocker", detail: false })],
   [/^Paused: \S/, () => ({ key: "wait.paused", detail: true })],
@@ -115,6 +158,8 @@ const RULES: Rule[] = [
   [/^Work finished, but \S/, () => ({ key: "wait.finishedBut", detail: true })],
   // aai-app left_assignee.rs: the task's employee is retired or suspended
   [/^(.+) is (retired|suspended) and cannot start work; assign someone else or bring them back$/, (m) => ({ key: `start.${m[2]}`, params: { name: m[1] ?? "" }, detail: false })],
+  // The same file: a held action of theirs can only be denied
+  [/^(.+) is (retired|suspended), so this action cannot run; deny it$/, (m) => ({ key: `deny.${m[2]}`, params: { name: m[1] ?? "" }, detail: false })],
   // aai-app team_chat/replies.rs: why an answer stopped or waits, and a reply that never began
   [/^The reply did not start$/, () => ({ key: "reply.notStarted", detail: false })],
   [/^the run failed$/, () => ({ key: "run.failed", detail: false })],
@@ -138,6 +183,10 @@ const RULES: Rule[] = [
   [/^Emergency stop released$/, () => ({ key: "stop.released", detail: false })],
   // aai-router error.rs: a request outside a run (a plan, the assistant) cut off by the stop
   [/^(?:permission denied: )?everything was stopped, so the request to the model was ended$/, () => ({ key: "stop.requestEnded", detail: false })],
+  // aai-gateway error.rs ProviderError::Server
+  [/^provider overloaded or server error \(\d+\): /, () => ({ key: "provider.fault", detail: true })],
+  // aai-app safety/pauses.rs and aai-workforce pause.rs: work held by a pause
+  [/^(?:Work on ".*" is held: |Held by an owner pause: )?(employee|department|company) paused by the owner: (.+)$/is, (m) => ({ key: `pause.${(m[1] ?? "").toLowerCase()}`, params: { reason: m[2] ?? "" }, detail: false })],
   // aai-app dev_workspaces.rs, aai-git worktree.rs: a task's work folder
   [/^an employee is working on this task; stop the work first$/, () => ({ key: "folder.working", detail: false })],
   [/^something is running in this folder; stop it first$/, () => ({ key: "folder.running", detail: false })],

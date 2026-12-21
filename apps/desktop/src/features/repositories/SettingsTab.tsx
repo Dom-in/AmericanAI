@@ -5,8 +5,9 @@ import { Button, Field, Panel, Segmented, Switch } from "@/components/ui";
 import { MoreOptions } from "@/features/tasks/MoreOptions";
 import { toast } from "@/lib/toast";
 import { BranchName, Loaded, useAdapterLoad } from "./common";
+import { FinishChoicePanel } from "./FinishChoice";
 import { DEFAULT_BRANCH_PATTERN, INTERVAL_OPTIONS, SAMPLE_VARS, MAX_CI_FIX_ATTEMPTS, MIN_CI_FIX_ATTEMPTS, diffSettings, formatInterval, isEmptyPatch, patternPreview, validateFixAttempts, validateInterval, validateMode, validateUpstreamRemote } from "./logic";
-import type { CiWatchSettings, RemoteMode, RepoSyncSettings, RepoSyncView, RepositoriesApi, UpdateStrategy } from "./types";
+import type { CiWatchSettings, FinishChoice, RemoteMode, RepoSyncSettings, RepoSyncView, RepositoriesApi, UpdateStrategy } from "./types";
 import { PrCommentsPanel } from "../pr-comments/PrCommentsPanel";
 import { RepoCompany } from "./RepoCompany";
 import { WorkBranchPicker } from "./WorkBranchPicker";
@@ -17,6 +18,9 @@ export interface SettingsTabProps {
   view: RepoSyncView;
   employees: ReadonlyMap<string, string>;
   onChanged: (after: RepoSyncSettings) => void;
+  /** What happens with finished work; undefined until it is known. */
+  choice?: FinishChoice | undefined;
+  onChoice?: ((choice: FinishChoice) => void) | undefined;
   /** The repository's company or project changed: read the list again. */
   onCompany: () => void;
 }
@@ -37,7 +41,7 @@ const draftOf = (s: RepoSyncSettings): Draft => ({
   interval_seconds: s.interval_seconds,
 });
 
-export function SettingsTab({ api, view, employees, onChanged, onCompany }: SettingsTabProps) {
+export function SettingsTab({ api, view, employees, onChanged, choice, onChoice, onCompany }: SettingsTabProps) {
   const t = useT();
   const [draft, setDraft] = useState<Draft>(() => draftOf(view.settings));
   const [busy, setBusy] = useState(false);
@@ -70,6 +74,7 @@ export function SettingsTab({ api, view, employees, onChanged, onCompany }: Sett
 
   return (
     <div className="rp-stack">
+      {choice && <FinishChoicePanel key={String(choice.opens_itself)} api={api} choice={choice} onChanged={(c) => onChoice?.(c)} />}
       {view.company_id && <RepoCompany api={api} view={view} onSaved={onCompany} />}
       <Panel title={t("repositories.list.workBranch")}>
         <div className="rp-form">

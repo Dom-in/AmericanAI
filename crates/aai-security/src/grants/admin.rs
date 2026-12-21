@@ -88,7 +88,7 @@ impl GrantPolicy {
         self.svc
             .require(actor, Action::ApprovalView, &resource)
             .await?;
-        let now = self.now();
+        let now = self.time().await?;
         let all = store::list(self.pool(), company, employee).await?;
         Ok(all
             .into_iter()

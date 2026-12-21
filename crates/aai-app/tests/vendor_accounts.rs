@@ -409,6 +409,20 @@ impl HelperHost for OldGit {
     }
 
     async fn refresh_path(&self) {}
+
+    // GitHub's test computers run everything as administrator, and nothing is
+    // offered there.
+    fn elevated(&self) -> bool {
+        false
+    }
+
+    fn installer_running(&self, _package: &str) -> bool {
+        false
+    }
+
+    fn unseen_installer_wait(&self) -> Duration {
+        Duration::ZERO
+    }
 }
 
 #[tokio::test]

@@ -232,6 +232,65 @@ async fn always_allow_makes_a_scoped_expiring_grant_for_a_person_only() {
     assert_eq!(w.status(task).await, TaskStatus::Completed);
 }
 
+/// Through the app only: "Allow for 24 hours" on the card covers the same
+/// call in later work, shows its end, and ends there, also after a restart.
+#[tokio::test]
+async fn allow_for_24_hours_covers_later_work_and_ends() {
+    let w = world(ApprovalPolicy::AlwaysAsk).await;
+    let ada = w.employee("Ada").await;
+    let args = json!({"path": "log.txt", "content": "one"});
+    w.mock
+        .push(call("c1", "fs_write", args.clone()))
+        .push(MockStep::Text("Finished.".into()));
+    let task = w.task("Write the log", ada).await;
+    w.core.start_task_work(task).await.unwrap();
+    w.idle().await;
+    let id = w.core.approvals_pending(None).await.unwrap()[0].request.id;
+    assert!(w.core.grant_options(id).await.unwrap().can_allow_for_day);
+    for nobody in [
+        aai_security::Actor::System,
+        aai_security::Actor::Employee(ada),
+    ] {
+        assert!(w.core.grant_allow_for_day(&nobody, id, None).await.is_err());
+    }
+    assert_eq!(w.core.approvals_pending(None).await.unwrap().len(), 1);
+
+    let made = w
+        .core
+        .grant_allow_for_day(&w.owner, id, None)
+        .await
+        .unwrap();
+    assert!(made.grant_error.is_none(), "{:?}", made.grant_error);
+    let g = made.grant.expect("a permission");
+    assert_eq!(g.kind, aai_security::grants::GrantKind::Day);
+    assert_eq!((g.expires_at - g.created_at).num_minutes(), 24 * 60);
+    w.idle().await;
+
+    // The same action in later work: nobody is asked.
+    w.mock
+        .push(call("c2", "fs_write", args.clone()))
+        .push(MockStep::Text("Finished.".into()));
+    let again = w.task("Write it again", ada).await;
+    w.core.start_task_work(again).await.unwrap();
+    w.idle().await;
+    assert_eq!(w.status(again).await, TaskStatus::Completed);
+
+    // Its end has passed: the third time asks.
+    aai_storage::sqlx::query("UPDATE security_grants SET expires_at = ? WHERE id = ?")
+        .bind((aai_core::now() - chrono::Duration::seconds(1)).to_rfc3339())
+        .bind(g.id.to_string())
+        .execute(w.core.db.pool())
+        .await
+        .unwrap();
+    w.mock
+        .push(call("c3", "fs_write", args))
+        .push(MockStep::Text("Finished.".into()));
+    let third = w.task("And once more", ada).await;
+    w.core.start_task_work(third).await.unwrap();
+    w.idle().await;
+    assert_eq!(w.status(third).await, TaskStatus::Waiting);
+}
+
 #[tokio::test]
 async fn work_on_an_automation_task_is_unattended_and_delegation_is_followed() {
     use aai_runtime::{AgentIdentity, ModelNeeds, StartRun};

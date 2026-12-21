@@ -3,7 +3,7 @@
 use crate::fallback::{NoEligibleOption, OptionsExhausted};
 use crate::router::Attempt;
 use crate::selection::NoRoute;
-use aai_core::CoreError;
+use aai_core::{CoreError, Refusal, RefusalCode};
 use aai_gateway::{GatewayError, ProviderError};
 use aai_storage::StorageError;
 use serde::{Deserialize, Serialize};
@@ -104,6 +104,16 @@ impl RouterError {
     }
 }
 
+/// No model could take the request: none is registered, or none is usable now.
+fn no_model(none_registered: bool, message: String) -> CoreError {
+    let code = if none_registered {
+        RefusalCode::NoAi
+    } else {
+        RefusalCode::AiUnavailable
+    };
+    Refusal::new(code, message).into()
+}
+
 impl From<RouterError> for CoreError {
     fn from(e: RouterError) -> Self {
         match e {
@@ -118,11 +128,14 @@ impl From<RouterError> for CoreError {
             RouterError::PolicyNotFound(id) => Self::not_found("routing policy", id),
             RouterError::Gateway(g) => g.into(),
             RouterError::Storage(s) => s.into(),
-            RouterError::NoEligibleOption(e) => Self::ApprovalRequired(e.to_string()),
-            other @ (RouterError::NoRoute(_)
-            | RouterError::Fatal { .. }
-            | RouterError::Exhausted { .. }
-            | RouterError::OptionsExhausted(_)) => Self::Provider(other.to_string()),
+            RouterError::NoEligibleOption(e) => {
+                Refusal::new(RefusalCode::AiNotAllowed, e.to_string()).into()
+            }
+            RouterError::NoRoute(e) => no_model(e.exclusions.is_empty(), e.to_string()),
+            RouterError::OptionsExhausted(e) => no_model(e.options.is_empty(), e.to_string()),
+            other @ (RouterError::Fatal { .. } | RouterError::Exhausted { .. }) => {
+                Self::Provider(other.to_string())
+            }
         }
     }
 }

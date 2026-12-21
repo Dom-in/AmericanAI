@@ -455,3 +455,119 @@ async fn an_unrated_model_without_needed_image_support_stays_refused() {
     let job = w.core.jobs.create(&w.owner, spec).await.unwrap();
     stays_refused(&w, model, &job.id).await;
 }
+
+/// Everything the owner does goes through the hire dialog and the task page:
+/// nothing is granted or recorded by hand here.
+#[tokio::test]
+async fn the_owners_go_ahead_lets_a_reverse_engineer_read_only_the_picked_files() {
+    let w = world().await;
+    let model = mock_model(&w).await;
+    let job = aai_jobs::REVERSE_ENGINEER;
+    let hire = ProfileHire {
+        profile_id: job.into(),
+        profile_version: w.core.jobs.get(job).await.unwrap().version,
+        company_id: w.company,
+        department_id: None,
+        manager_id: None,
+        name: Some("Rex".into()),
+        model,
+        stated_purpose: Some(aai_app::jobs::StatedPurpose {
+            purpose: AnalysisPurpose::Interoperability,
+            statement: "Read our own old save files".into(),
+            rights_confirmed: true,
+        }),
+        accept_unrated: false,
+    };
+    let HireOutcome::Hired { employee_id, .. } =
+        w.core.job_hire_confirm(&w.owner, &hire).await.unwrap()
+    else {
+        panic!("expected a hire");
+    };
+    let mut new = NewTask::new(w.company, "Look at the save format");
+    new.assignee = Some(employee_id);
+    let task = w.core.owner_tasks().create_task(new).await.unwrap().id;
+
+    let before = w.core.analysis_go_ahead(task).await.unwrap();
+    assert!(before.needed && before.switches_on_tools);
+    assert!(before.authorisation.is_none());
+
+    // Two files with one name, from outside the company's folder.
+    let outside = w.dir.path().join("pictures");
+    std::fs::create_dir_all(outside.join("old")).unwrap();
+    let picked = vec![outside.join("save.dat"), outside.join("old/save.dat")];
+    std::fs::write(&picked[0], b"\x7fELF new").unwrap();
+    std::fs::write(&picked[1], b"\x7fELF old").unwrap();
+    let allow = async |actor: &Actor, picked: Vec<std::path::PathBuf>, confirmed: bool| {
+        w.core
+            .allow_analysis_files(
+                actor,
+                w.company,
+                task,
+                AnalysisPurpose::Interoperability,
+                "Read our own old save files to import them",
+                picked,
+                confirmed,
+            )
+            .await
+    };
+    for nobody in [Actor::System, Actor::Employee(employee_id)] {
+        assert!(allow(&nobody, picked.clone(), true).await.is_err());
+    }
+    assert!(allow(&w.owner, picked.clone(), false).await.is_err());
+    assert!(allow(&w.owner, vec![], true).await.is_err());
+    let still = w.core.analysis_go_ahead(task).await.unwrap();
+    assert!(still.authorisation.is_none() && still.switches_on_tools);
+
+    let auth = allow(&w.owner, picked.clone(), true).await.unwrap();
+    assert_eq!(auth.files.len(), 2);
+    let after = w.core.analysis_go_ahead(task).await.unwrap();
+    assert!(!after.switches_on_tools);
+    let notes = w.core.task_notes(&w.owner, task).await.unwrap();
+    assert!(notes[0].note.body.contains(&auth.files[1]));
+
+    // What a run of this employee may do now.
+    let ws = w.core.workspaces_dir().join(w.company.to_string());
+    let mut perms = PermissionSet::new();
+    for tool in w.core.org.effective_tools(employee_id).await.unwrap() {
+        perms.grant(&tool);
+    }
+    let mut ctx = ToolContext::new(RunId::new(), employee_id, Workspace::new(&ws).unwrap())
+        .with_permissions(perms);
+    ctx.company_id = Some(w.company);
+    ctx.task_id = Some(task);
+    let status = async |path: &str| {
+        w.core
+            .tools
+            .invoke(&ctx, "re.identify", json!({ "path": path }))
+            .await
+            .status
+    };
+    std::fs::write(ws.join("other.dat"), b"\x7fELF other").unwrap();
+    for file in &auth.files {
+        assert_eq!(status(file).await, ToolStatus::Success, "{file}");
+    }
+    assert_ne!(status("other.dat").await, ToolStatus::Success);
+
+    assert!(
+        w.core
+            .withdraw_analysis_files(&w.owner, w.company, task)
+            .await
+            .unwrap()
+    );
+    assert_ne!(status(&auth.files[0]).await, ToolStatus::Success);
+    assert!(!ws.join(&auth.files[0]).exists());
+    assert!(picked[0].exists(), "the original is never touched");
+
+    // Deleting the company deletes copies too; what employees made stays.
+    let again = allow(&w.owner, picked.clone(), true).await.unwrap();
+    let preview = w.core.company_delete_preview(&w.owner, w.company).await;
+    assert_eq!(preview.unwrap().contents.analysis_copies, 2);
+    assert!(again.files.iter().all(|f| ws.join(f).exists()));
+    w.core
+        .company_delete(&w.owner, w.company, "Acme")
+        .await
+        .unwrap();
+    assert!(again.files.iter().all(|f| !ws.join(f).exists()));
+    assert!(ws.join("other.dat").exists());
+    assert!(picked.iter().all(|p| p.exists()));
+}

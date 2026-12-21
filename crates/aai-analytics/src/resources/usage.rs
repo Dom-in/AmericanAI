@@ -303,7 +303,9 @@ impl UsageGroup {
             UsageGroup::Model => ("u.model_id", "u.model_id", j),
             UsageGroup::Employee => (
                 "u.employee_id",
-                "e.name",
+                // Someone of a deleted company: the name kept, with the company's.
+                "COALESCE(e.name, (SELECT r.name || ' (' || d.name || ')' FROM deleted_company_refs r
+                    JOIN deleted_companies d ON d.id = r.company_id WHERE r.id = u.employee_id))",
                 Joins {
                     employees: true,
                     ..j

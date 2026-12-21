@@ -20,6 +20,7 @@ mod archive;
 mod channels;
 mod cli;
 mod context;
+mod lessons;
 mod news;
 mod queue;
 mod record;
@@ -31,6 +32,7 @@ mod view;
 pub use channels::ChannelDraft;
 pub use cli::ChatDelta;
 pub(crate) use context::{ChatPreparer, asked_in_chat};
+pub use lessons::ChatLessons;
 pub(crate) use news::NewsPreparer;
 pub use queue::QueuedMessage;
 pub use record::{
@@ -52,7 +54,7 @@ use aai_comms::{
     NotificationKind, Page, Participant, Severity,
 };
 use aai_core::id::{ChannelId, CompanyId, DepartmentId, EmployeeId, MessageId, RunId, TaskId};
-use aai_core::{CoreError, CoreResult, Event, EventKind};
+use aai_core::{CoreError, CoreResult, Event, EventKind, Refusal, RefusalCode};
 use aai_org::{Company, Employee};
 use aai_runtime::{AgentStatus, Run};
 use aai_security::{Action, Actor, AuditEntry, AuditOutcome, Decision, Resource, Role};
@@ -162,7 +164,7 @@ pub struct ChatPage {
 }
 
 /// Who `actor` is in a conversation: the owner only with the owner's role.
-fn speaker(actor: &Actor) -> CoreResult<Participant> {
+pub(crate) fn speaker(actor: &Actor) -> CoreResult<Participant> {
     let person = actor.human().ok_or_else(|| {
         CoreError::PermissionDenied("only a signed-in person can use the chat".into())
     })?;
@@ -355,6 +357,18 @@ impl AppCore {
         Ok(out)
     }
 
+    /// The conversation with an employee, if anything was written yet.
+    pub(crate) async fn team_chat_channel(
+        &self,
+        actor: &Actor,
+        employee: EmployeeId,
+    ) -> CoreResult<Option<ChannelId>> {
+        self.chat_employee(actor, employee).await?;
+        let me = speaker(actor)?;
+        let channel = self.comms.find_direct_channel(me, employee.into()).await?;
+        Ok(channel.map(|c| c.id))
+    }
+
     /// One page of the conversation with an employee. Reading marks nothing
     /// as read and creates nothing.
     pub async fn team_chat_page(
@@ -441,10 +455,16 @@ impl AppCore {
         quoted: Option<MessageId>,
     ) -> CoreResult<Message> {
         if !to.is_employed() {
-            return Err(CoreError::Conflict(format!(
-                "{} no longer works here; the conversation can only be read",
-                to.name
-            )));
+            return Err(Refusal::new(
+                RefusalCode::EmployeeLeft,
+                format!(
+                    "{} no longer works here; the conversation can only be read",
+                    to.name
+                ),
+            )
+            .fact("employee", to.name.clone())
+            .about("employee", to.id)
+            .into());
         }
         if body.trim().is_empty() {
             return Err(CoreError::Invalid("the message is empty".into()));

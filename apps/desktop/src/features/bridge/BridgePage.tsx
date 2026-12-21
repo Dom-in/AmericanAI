@@ -11,6 +11,7 @@ import { ComputerCard } from "./ComputerCard";
 import { LinkDialog } from "./LinkDialog";
 import { PassphraseDialog } from "./PassphraseDialog";
 import { isNew } from "./logic";
+import { WorkRequests } from "./WorkRequests";
 import { useBridgeAction, useBridgeStatus, type BridgeAction } from "./useBridge";
 import "./bridge.css";
 
@@ -69,6 +70,7 @@ export function BridgeView({ status: s, action, onLink }: { status: BridgeStatus
           <p>{t("bridge.empty.body")}</p>
         </EmptyState>
       )}
+      <WorkRequests status={s} action={action} />
       {s.computers.map((c) => (
         <ComputerCard key={c.id} computer={c} isMain={false} status={s} action={action} />
       ))}

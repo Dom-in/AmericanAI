@@ -110,6 +110,17 @@ impl GitService {
         )))
     }
 
+    async fn base_or_work_branch(
+        &self,
+        repo: &ConnectedRepo,
+        base: Option<&str>,
+    ) -> GitResult<String> {
+        match base {
+            Some(b) => Ok(b.to_string()),
+            None => self.work_branch(repo).await,
+        }
+    }
+
     /// The commits a pull request of `head` into `base` is about: `head`,
     /// and where it left the base. It changes with either.
     pub async fn pull_request_range(
@@ -119,7 +130,7 @@ impl GitService {
         head: &str,
         base: Option<&str>,
     ) -> GitResult<String> {
-        let base = base.unwrap_or(&repo.default_branch);
+        let base = &self.base_or_work_branch(repo, base).await?;
         let git = self.cli.open(workdir).await?;
         let commit = git.rev_parse(&format!("refs/heads/{head}")).await?;
         let into = resolve_base(&git, base).await?;
@@ -128,7 +139,7 @@ impl GitService {
     }
 
     /// Whether the repository's own rules find a secret between `base` (the
-    /// default branch when `None`) and `branch`. They refuse the push or the
+    /// work branch when `None`) and `branch`. They refuse the push or the
     /// pull request for it unless a person allowed it.
     pub async fn rules_find_secret(
         &self,
@@ -137,8 +148,8 @@ impl GitService {
         branch: &str,
         base: Option<&str>,
     ) -> GitResult<bool> {
-        let base = base.unwrap_or(&repo.default_branch);
-        if branch == base {
+        let base = &self.base_or_work_branch(repo, base).await?;
+        if branch == base.as_str() {
             return Ok(false);
         }
         let git = self.cli.open(workdir).await?;

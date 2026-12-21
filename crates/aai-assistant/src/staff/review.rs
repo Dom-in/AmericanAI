@@ -364,6 +364,7 @@ impl Assistant {
                 Err(
                     e @ (CoreError::Invalid(_)
                     | CoreError::Conflict(_)
+                    | CoreError::Refused(_)
                     | CoreError::NotFound { .. }),
                 ) => {
                     review.skipped.push(format!("{name}: {e}"));

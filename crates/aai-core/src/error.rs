@@ -1,3 +1,4 @@
+use crate::refusal::{Refusal, RefusalCode};
 use thiserror::Error;
 
 /// Errors shared across subsystems. Subsystem crates define richer errors and
@@ -27,6 +28,11 @@ pub enum CoreError {
 
     #[error("internal error: {0}")]
     Internal(String),
+
+    /// A refusal the owner can do something about: it has a stable code.
+    /// Its [`Self::code`] and text are those of its general category.
+    #[error("{0}")]
+    Refused(Box<Refusal>),
 }
 
 impl CoreError {
@@ -48,6 +54,29 @@ impl CoreError {
             Self::Storage(_) => "storage",
             Self::Provider(_) => "provider",
             Self::Internal(_) => "internal",
+            Self::Refused(r) => r.class_code(),
+        }
+    }
+
+    /// The refusal's own code and facts, when it has one.
+    pub fn refusal(&self) -> Option<&Refusal> {
+        match self {
+            Self::Refused(r) => Some(r),
+            _ => None,
+        }
+    }
+
+    /// Whether this was refused for `code`.
+    pub fn is_refused_for(&self, code: RefusalCode) -> bool {
+        self.refusal().is_some_and(|r| r.code == code)
+    }
+
+    /// The reason alone, without the category in front of it.
+    pub fn reason(&self) -> String {
+        match self {
+            Self::Refused(r) => r.message.clone(),
+            Self::Conflict(m) | Self::PermissionDenied(m) | Self::Invalid(m) => m.clone(),
+            other => other.to_string(),
         }
     }
 }

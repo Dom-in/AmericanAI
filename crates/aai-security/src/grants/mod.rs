@@ -18,7 +18,9 @@
 //! read-only low-risk calls only, a narrow [`ArgPattern`]) + the working
 //! folder + the employee + the company, up to the risk it was granted at.
 //! Standing grants expire (default [`DEFAULT_EXPIRY_DAYS`], at most
-//! [`MAX_EXPIRY_DAYS`]); run grants end with the run ([`GrantPolicy::end_run`]).
+//! [`MAX_EXPIRY_DAYS`]); run grants end with the run ([`GrantPolicy::end_run`]);
+//! day grants ([`GrantPolicy::allow_for_day`]) end after [`DAY_GRANT_HOURS`],
+//! measured so that setting the computer's clock back cannot stretch them.
 //!
 //! # Who can create one
 //!
@@ -54,6 +56,7 @@ mod manage;
 pub mod scope;
 mod store;
 mod suggest;
+mod timekeeper;
 mod types;
 
 #[cfg(test)]
@@ -66,14 +69,15 @@ pub use inherit::{
 };
 pub use scope::{ArgPattern, FieldPattern, fingerprint, normalize_folder};
 pub use types::{
-    ActionKind, ArgScope, Attendance, CallScope, CallStanding, DEFAULT_EXPIRY_DAYS,
-    DEFAULT_SUGGEST_AFTER, Grant, GrantId, GrantKind, GrantProposal, GrantRequest, MAX_EXPIRY_DAYS,
-    Outcome, RUN_GRANT_MAX_HOURS, RefusalKind,
+    ActionKind, ArgScope, Attendance, CallScope, CallStanding, DAY_GRANT_HOURS,
+    DEFAULT_EXPIRY_DAYS, DEFAULT_SUGGEST_AFTER, Grant, GrantId, GrantKind, GrantProposal,
+    GrantRequest, MAX_EXPIRY_DAYS, Outcome, RUN_GRANT_MAX_HOURS, RefusalKind,
 };
 
 use crate::actor::Actor;
 use crate::service::SecurityService;
 use chrono::{DateTime, Utc};
+pub use timekeeper::CLOCK_SET_BACK;
 
 /// Grants and hard limits over the security service's database, clock and
 /// audit trail. Cheap to clone.
@@ -82,6 +86,7 @@ pub struct GrantPolicy {
     svc: SecurityService,
     app_data_dir: Option<String>,
     suggest_after: u32,
+    time: timekeeper::TimeKeeper,
 }
 
 impl GrantPolicy {
@@ -90,6 +95,7 @@ impl GrantPolicy {
             svc,
             app_data_dir: None,
             suggest_after: DEFAULT_SUGGEST_AFTER,
+            time: Default::default(),
         }
     }
 

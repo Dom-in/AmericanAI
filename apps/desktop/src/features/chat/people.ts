@@ -133,6 +133,8 @@ export function rowTime(iso: string, now: Date = new Date()): string {
 /** Message text on one line, without Markdown marks. Shown as plain text, never as markup. */
 export function plainPreview(text: string): string {
   return text
+    // A web page or a picture is shown as a preview in the message; its code says nothing on one line.
+    .replace(/```(html|svg)\b[^\n]*\n[\s\S]*?(?:```|$)/gi, (_, kind: string) => ` ${kind.toUpperCase()} `)
     .replace(/```[^\n]*\n?/g, " ")
     .replace(/^\s{0,3}(?:#{1,6}|>|[-*+]|\d+[.)])\s+/gm, "")
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")

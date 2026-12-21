@@ -309,7 +309,7 @@ pub async fn hidden_repo_config(worktree: &Worktree) -> ExtResult<Vec<String>> {
 /// Instruction files the CLIs load by themselves. In a connected repository
 /// they are the repository's content; in a folder AmericanAI made they can
 /// only come from an earlier run.
-const INSTRUCTION_FILES: &[&str] = &[
+pub(crate) const INSTRUCTION_FILES: &[&str] = &[
     "claude.md",
     "claude.local.md",
     "agents.md",

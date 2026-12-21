@@ -174,7 +174,9 @@ impl ExtAgentStore {
         Ok(done.rows_affected() > 0)
     }
 
-    /// The most recent approval for exactly this spec version, scope and launch.
+    /// The most recent approval for exactly this spec version, scope and
+    /// launch. One for a launch belongs to the employee it was asked for;
+    /// one for a spec to the whole company.
     pub async fn find_approval(
         &self,
         company: CompanyId,
@@ -182,12 +184,13 @@ impl ExtAgentStore {
         digest: &str,
         scope: ApprovalScope,
         launch_ref: &str,
+        employee: EmployeeId,
     ) -> ExtResult<Option<ApprovalRecord>> {
         const SQL: &str = concat!(
             "SELECT ",
             approval_columns!(),
             " FROM external_agent_approvals WHERE company_id = ? AND spec_id = ? AND spec_digest = ? \
-             AND scope = ? AND launch_ref = ? ORDER BY created_at DESC, id DESC LIMIT 1"
+             AND scope = ? AND launch_ref = ? AND (scope <> 'launch' OR employee_id = ?) ORDER BY created_at DESC, id DESC LIMIT 1"
         );
         let row = sqlx::query(SQL)
             .bind(company.to_string())
@@ -195,6 +198,7 @@ impl ExtAgentStore {
             .bind(digest)
             .bind(scope.as_str())
             .bind(launch_ref)
+            .bind(employee.to_string())
             .fetch_optional(self.db.pool())
             .await?;
         row.map(|r| approval_from_row(&r)).transpose()
@@ -227,7 +231,7 @@ impl ExtAgentStore {
         reason: &str,
     ) -> ExtResult<ApprovalRecord> {
         if let Some(existing) = self
-            .find_approval(company, spec_id, digest, scope, launch_ref)
+            .find_approval(company, spec_id, digest, scope, launch_ref, employee)
             .await?
             && existing.state == ApprovalState::Pending
         {
@@ -275,6 +279,21 @@ impl ExtAgentStore {
             "SELECT ",
             approval_columns!(),
             " FROM external_agent_approvals WHERE status = 'pending' ORDER BY created_at"
+        );
+        let rows = sqlx::query(SQL).fetch_all(self.db.pool()).await?;
+        rows.iter().map(approval_from_row).collect()
+    }
+
+    /// First uses whose last answer was no.
+    pub async fn refused_first_uses(&self) -> ExtResult<Vec<ApprovalRecord>> {
+        const SQL: &str = concat!(
+            "SELECT ",
+            approval_columns!(),
+            " FROM external_agent_approvals a WHERE scope = 'spec' AND status = 'rejected' \
+             AND NOT EXISTS (SELECT 1 FROM external_agent_approvals b \
+             WHERE b.company_id = a.company_id AND b.spec_id = a.spec_id \
+             AND b.spec_digest = a.spec_digest AND b.scope = 'spec' AND b.launch_ref = a.launch_ref \
+             AND (b.created_at, b.id) > (a.created_at, a.id)) ORDER BY created_at"
         );
         let rows = sqlx::query(SQL).fetch_all(self.db.pool()).await?;
         rows.iter().map(approval_from_row).collect()

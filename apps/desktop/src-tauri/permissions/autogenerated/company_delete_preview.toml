@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-company-delete-preview"
+description = "Enables the company_delete_preview command without any pre-configured scope."
+commands.allow = ["company_delete_preview"]
+
+[[permission]]
+identifier = "deny-company-delete-preview"
+description = "Denies the company_delete_preview command without any pre-configured scope."
+commands.deny = ["company_delete_preview"]

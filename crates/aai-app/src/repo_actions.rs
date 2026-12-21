@@ -26,7 +26,7 @@
 //! What a command starts in turn runs as the person using the computer; the
 //! approval says what is started, not what it does.
 
-mod proof;
+pub(crate) mod proof;
 pub mod run;
 
 use crate::AppCore;
@@ -327,8 +327,8 @@ impl AppCore {
             .emergency_stop_flag()
             .load(std::sync::atomic::Ordering::SeqCst)
         {
-            return Err(CoreError::PermissionDenied(
-                "the emergency stop is on; nothing is fetched".into(),
+            return Err(crate::stop_refusal(
+                "the emergency stop is on; nothing is fetched",
             ));
         }
         let repo = self.git.get_repository(id).await?;
@@ -779,7 +779,7 @@ impl AppCore {
     }
 }
 
-fn clone_of(repo: &ConnectedRepo) -> CoreResult<PathBuf> {
+pub(crate) fn clone_of(repo: &ConnectedRepo) -> CoreResult<PathBuf> {
     repo.local_path
         .clone()
         .filter(|p| p.is_dir())

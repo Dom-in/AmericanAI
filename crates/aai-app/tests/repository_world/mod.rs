@@ -1,5 +1,6 @@
 //! A fresh profile driven only through what the desktop app can do, with a
-//! local bare repository to connect and the fake CLI as the outside agent.
+//! local bare repository to connect and the fake Claude Code, which obeys the
+//! flags it is started with, as the outside agent.
 #![allow(dead_code)] // each test binary uses its own part
 
 use aai_app::AppCore;
@@ -8,8 +9,8 @@ use aai_app::repos::{ConnectRepositoryInput, RepositoryAssignment};
 use aai_core::id::{CompanyId, EmployeeId, ProjectId, TaskId};
 use aai_core::{ApprovalPolicy, CoreError};
 use aai_extagent::{
-    Allowance, AuthConfig, AuthMode, ExternalAgentSpec, OutputFormat, PERM_EXTERNAL_AGENT,
-    PromptDelivery, RunStyle,
+    Allowance, AuthConfig, AuthMode, ExternalAgentSpec, OutputFormat, PERM_CHANGE_FILES,
+    PERM_EXTERNAL_AGENT, PromptDelivery, RunStyle, presets,
 };
 use aai_gateway::*;
 use aai_git::RepositoryId;
@@ -24,12 +25,24 @@ use std::time::Duration;
 const FAKE: &str = env!("CARGO_BIN_EXE_aai-app-fake-cli");
 const WAIT: Duration = Duration::from_secs(60);
 
+/// What the app offers as "Claude Code", with the fake one in its place.
+pub fn claude_code(dir: &std::path::Path) -> ExternalAgentSpec {
+    let exe = dir.join(format!("claude{}", std::env::consts::EXE_SUFFIX));
+    if std::fs::hard_link(FAKE, &exe).is_err() {
+        std::fs::copy(FAKE, &exe).unwrap();
+    }
+    let mut s = presets::claude_code_subscription();
+    s.executable = exe.to_string_lossy().into_owned();
+    s
+}
+
+/// Another program, which asks nobody.
 pub fn spec() -> ExternalAgentSpec {
     ExternalAgentSpec {
         id: "fake".into(),
         display_name: "Fake agent".into(),
         executable: FAKE.into(),
-        args: vec!["claude".into(), "{prompt_file}".into()],
+        args: vec!["writes".into(), "{prompt_file}".into()],
         prompt_delivery: PromptDelivery::FileArgument,
         output_format: OutputFormat::ClaudeStreamJson,
         env_passthrough: vec![],
@@ -113,7 +126,9 @@ pub async fn world() -> Option<World> {
     core.gateway
         .install_provider(account.id, Arc::new(mock.clone()));
     core.gateway.discover_models(account.id).await.unwrap();
-    core.ext_agent_save(&owner, spec()).await.unwrap();
+    core.ext_agent_save(&owner, claude_code(dir.path()))
+        .await
+        .unwrap();
     Some(World {
         core,
         owner,
@@ -172,6 +187,7 @@ impl World {
                     name: name.into(),
                     local_path: self.dir.path().join("clones").join(name),
                     clone_url: Some(self.url.clone()),
+                    open_pull_requests: None,
                     company_id,
                     project_id,
                 },
@@ -200,9 +216,14 @@ impl World {
     }
 
     pub async fn outside_agent(&self, company: CompanyId, name: &str) -> EmployeeId {
-        let id = self.hire(company, name, &[PERM_EXTERNAL_AGENT]).await;
+        self.on_claude(company, name, &[PERM_EXTERNAL_AGENT, PERM_CHANGE_FILES])
+            .await
+    }
+
+    pub async fn on_claude(&self, company: CompanyId, name: &str, tools: &[&str]) -> EmployeeId {
+        let id = self.hire(company, name, tools).await;
         self.core
-            .ext_agent_set_staffing(&self.owner, id, Some("fake"))
+            .ext_agent_set_staffing(&self.owner, id, Some("claude-code"))
             .await
             .unwrap();
         id
@@ -226,7 +247,19 @@ impl World {
         project: Option<ProjectId>,
         who: EmployeeId,
     ) -> TaskId {
+        self.task_saying(title, "", company, project, who).await
+    }
+
+    pub async fn task_saying(
+        &self,
+        title: &str,
+        description: &str,
+        company: CompanyId,
+        project: Option<ProjectId>,
+        who: EmployeeId,
+    ) -> TaskId {
         let mut new = NewTask::new(company, title);
+        new.description = description.into();
         new.project = project;
         new.status = Some(TaskStatus::Ready);
         let t = self.core.owner_tasks().create_task(new).await.unwrap();

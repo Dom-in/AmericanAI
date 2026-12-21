@@ -114,6 +114,8 @@ pub fn claude_code_subscription() -> ExternalAgentSpec {
         },
     );
     s.concurrency_group = Some("claude-subscription".into());
+    // Shown and part of the digest the owner approved, so it stays as saved
+    // agents have it. The file rules are added to each launch (`files`).
     s.sandbox_notes = "--permission-mode dontAsk: anything not pre-allowed is denied, never \
                        auto-approved. Add --allowedTools from the employee's grants and \
                        --permission-prompt-tool once AmericanAI serves the approval MCP tool."
@@ -341,9 +343,10 @@ pub fn copilot_cli() -> ExternalAgentSpec {
         },
     );
     s.concurrency_group = Some("copilot-account".into());
-    s.sandbox_notes = "No permission flags: in a non-interactive run Copilot denies every \
-                       request that needs approval. Add scoped --allow-tool rules (read, \
-                       write, shell(<command>)) from the employee's grants; never --allow-all, \
+    s.sandbox_notes = "A task is started with --allow-tool=write, and only for an employee the \
+                       owner allowed to change files. In a non-interactive run Copilot denies \
+                       every other request that needs approval, and its own rules decide which \
+                       folders it may write in. Never --allow-all, \
                        --allow-all-tools, --allow-all-paths, --yolo, --assisted-approval or \
                        --trust-folder. --no-auto-update keeps the detected version the one \
                        that runs."

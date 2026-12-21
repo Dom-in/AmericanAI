@@ -23,9 +23,18 @@ use std::sync::{Arc, Mutex};
 struct InFlight {
     company: CompanyId,
     employee: EmployeeId,
+    /// A task, which may change files; a chat answer cannot.
+    task: bool,
     cancel: CancellationToken,
     /// The external agent it runs on.
     agent: String,
+}
+
+/// Work in flight, as [`ExtAgents::running_in`] lists it.
+pub(crate) struct Running {
+    pub employee: EmployeeId,
+    pub task: bool,
+    pub cancel: CancellationToken,
 }
 
 /// The external-agent services kept for the app's lifetime.
@@ -93,12 +102,16 @@ impl ExtAgents {
 
     /// The employees with external work in flight in `company`, each with
     /// the cancellation of that work.
-    pub(crate) fn running_in(&self, company: CompanyId) -> Vec<(EmployeeId, CancellationToken)> {
+    pub(crate) fn running_in(&self, company: CompanyId) -> Vec<Running> {
         match self.runs.lock() {
             Ok(runs) => runs
                 .values()
                 .filter(|r| r.company == company)
-                .map(|r| (r.employee, r.cancel.clone()))
+                .map(|r| Running {
+                    employee: r.employee,
+                    task: r.task,
+                    cancel: r.cancel.clone(),
+                })
                 .collect(),
             Err(_) => {
                 tracing::error!("external run list poisoned; runs not checked");
@@ -148,19 +161,25 @@ impl ExtAgents {
         Ok(())
     }
 
-    /// Launch one run through the runner's gate, cancellable by the
-    /// emergency stop while it is in flight.
-    pub(crate) async fn run(&self, input: ExtRunInput, stopped: bool) -> CoreResult<RunOutcome> {
+    /// Launch one run through the runner's gate, cancellable by `cancel` and
+    /// by the emergency stop while it is in flight.
+    pub(crate) async fn run(
+        &self,
+        input: ExtRunInput,
+        stopped: bool,
+        cancel: &CancellationToken,
+    ) -> CoreResult<RunOutcome> {
         if stopped {
             return Ok(RunOutcome::Denied {
                 reason: "the emergency stop is engaged".into(),
             });
         }
-        let cancel = CancellationToken::new();
+        let cancel = cancel.child_token();
         self.track_run(
             &input.launch_ref,
             (input.company, input.employee),
             &input.spec_id,
+            true,
             &cancel,
         )?;
         let launch_ref = input.launch_ref.clone();
@@ -216,7 +235,7 @@ impl ExtAgents {
         // Listed before the gate is asked: a stop engaged in between is seen
         // by one of the two.
         let run = format!("chat-{}", uuid::Uuid::now_v7());
-        self.track_run(&run, (req.company, req.employee), &agent, &cancel)
+        self.track_run(&run, (req.company, req.employee), &agent, false, &cancel)
             .map_err(|e| ExtAgentError::ProcessControl(e.to_string()))?;
         let outcome = self.runner.chat(req, on_text).await;
         self.untrack_run(&run);
@@ -235,6 +254,7 @@ impl ExtAgents {
         launch_ref: &str,
         (company, employee): (CompanyId, EmployeeId),
         agent: &str,
+        task: bool,
         cancel: &CancellationToken,
     ) -> CoreResult<()> {
         self.runs
@@ -245,6 +265,7 @@ impl ExtAgents {
                 InFlight {
                     company,
                     employee,
+                    task,
                     cancel: cancel.clone(),
                     agent: agent.to_string(),
                 },

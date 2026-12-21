@@ -309,6 +309,25 @@ impl AppCore {
                 return Err(e);
             }
         }
+        if let Some(p) = hire
+            .stated_purpose
+            .as_ref()
+            .filter(|_| profile.spec.requires_authorisation)
+        {
+            self.record_change(
+                actor,
+                ChangeRecord::new("job.hire.stated_purpose", "employee")
+                    .id(employee.id)
+                    .company(hire.company_id)
+                    .details(serde_json::json!({
+                        "job": profile.title(),
+                        "purpose": p.purpose,
+                        "statement": p.statement.trim(),
+                        "rights_confirmed": p.rights_confirmed,
+                    })),
+            )
+            .await;
+        }
         if unrated {
             self.record_change(
                 actor,

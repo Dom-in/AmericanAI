@@ -281,7 +281,10 @@ impl AppCore {
                 (O::Suggested, None, Some(model))
             }
             Err(
-                e @ (CoreError::Invalid(_) | CoreError::Conflict(_) | CoreError::NotFound { .. }),
+                e @ (CoreError::Invalid(_)
+                | CoreError::Conflict(_)
+                | CoreError::Refused(_)
+                | CoreError::NotFound { .. }),
             ) => (O::Dropped, Some(e.to_string()), Some(model)),
             Err(e) => (O::Failed, Some(e.to_string()), Some(model)),
         }

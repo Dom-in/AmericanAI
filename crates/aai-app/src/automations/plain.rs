@@ -129,7 +129,8 @@ impl AppCore {
             .new_task_cost_preview(
                 draft.company_id,
                 draft.employee_id,
-                &format!("{title}\n\n{details}"),
+                &title,
+                &details,
                 draft.model.as_ref().map(ModelPick::to_ref).as_ref(),
             )
             .await?;

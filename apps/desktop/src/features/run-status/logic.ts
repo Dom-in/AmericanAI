@@ -44,20 +44,26 @@ export interface NextLink {
 export function nextLink(line: RunStatusLine): NextLink | null {
   const task = line.task_id ? `/tasks/${line.task_id}` : null;
   const toTask = task ? { to: task, label: t("runStatus.link.task") } : null;
+  // Without a held call it is the start of an AI app that waits: asked on its own page.
+  const toApps = { to: "/external-agents", label: t("runStatus.link.apps") };
   const byBlock: Partial<Record<KeepGoingBlock, NextLink | null>> = {
     newer_run: toTask,
     task_paused: toTask,
     task_moved: toTask,
     no_assignee: toTask,
     reassigned: toTask,
-    company_stopped: { to: "/employees", label: t("runStatus.link.team") },
+    company_stopped: { to: "/employees?view=map", label: t("runStatus.link.team") },
     owner_pause: { to: `/employees/${line.employee_id}`, label: t("runStatus.link.employee", { name: line.employee_name }) },
-    approval: asksOwner(line) ? { to: "/questions", label: t("questions.answer") } : { to: "/reviews", label: t("runStatus.link.approval") },
+    approval: asksOwner(line) ? { to: "/questions", label: t("questions.answer") } : line.approval_id ? { to: "/reviews", label: t("runStatus.link.approval") } : toApps,
     budget: { to: "/budgets", label: t("runStatus.link.budget") },
   };
   if (line.blocked_by) return byBlock[line.blocked_by] ?? null;
   switch (line.reason) {
+    case "agent_too_old":
+      return toApps;
     case "in_review":
+    case "some_changes_denied":
+    case "nothing_changed":
       return task ? { to: task, label: t("runStatus.link.result") } : null;
     case "budget_cap":
     case "budget_unchecked":
@@ -68,6 +74,7 @@ export function nextLink(line: RunStatusLine): NextLink | null {
     case "choose_repository":
     case "download_repository":
     case "agent_files":
+    case "changes_denied":
     case "git_missing":
       return toTask;
     case "model_sign_in":

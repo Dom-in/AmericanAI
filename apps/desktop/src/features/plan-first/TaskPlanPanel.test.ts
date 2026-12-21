@@ -34,6 +34,14 @@ describe("TaskPlanBody", () => {
     expect(out).toContain("Add a comment");
   });
 
+  it("offers only Deny when the employee is retired or suspended", () => {
+    const out = text(renderToStaticMarkup(createElement(TaskPlanBody, { info: INFO, pending: PENDING, denyOnly: "Ada is retired.", onDeny: noop, onApprove: noop, onRequestChanges: noop, onSendComments: async () => {}, noteTask: null })));
+    expect(out).toContain("Ada is retired. Deny");
+    expect(out).not.toContain("Approve");
+    expect(out).not.toContain("Request changes");
+    expect(out).not.toContain("Edit");
+  });
+
   it("shows the approved plan once there is no pending one", () => {
     const info: TaskPlanFirst = { ...INFO, approved: true, plans: [{ approval_id: "a1", task_id: "t", run_id: "r", edited: "1. Copy first", edited_by: "user:o", approved_text: "1. Copy first" }] };
     const out = text(renderToStaticMarkup(createElement(TaskPlanBody, { info, pending: null, onApprove: noop, onRequestChanges: noop, onSendComments: async () => {}, noteTask: null })));

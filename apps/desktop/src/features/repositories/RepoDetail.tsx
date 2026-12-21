@@ -5,10 +5,11 @@ import { ActionsPanel } from "@/features/repo-actions/ActionsPanel";
 import { ApprovalsPanel } from "./ApprovalsPanel";
 import { BranchesTab } from "./BranchesTab";
 import { ProjectSetupTab } from "./ProjectSetupTab";
+import { PullRequests } from "./PullRequests";
 import { RepoCompany } from "./RepoCompany";
 import { SettingsTab } from "./SettingsTab";
 import { SyncTab } from "./SyncTab";
-import type { PrereqStatus, RepoSyncSettings, RepoSyncView, RepositoriesApi } from "./types";
+import type { FinishChoice, PrereqStatus, RepoSyncSettings, RepoSyncView, RepositoriesApi } from "./types";
 import { useT, localizeFields } from "@/lib/i18n";
 
 export type DetailTab = "branches" | "actions" | "settings" | "setup" | "sync";
@@ -27,16 +28,19 @@ export interface RepoDetailProps {
   view: RepoSyncView;
   employees: ReadonlyMap<string, string>;
   onChanged: (after: RepoSyncSettings) => void;
+  choice?: FinishChoice | undefined;
+  onChoice?: ((choice: FinishChoice) => void) | undefined;
   onSynced: () => void;
   onInstallPrereq: (prereq: PrereqStatus, view: RepoSyncView) => void;
   onOpenTask?: ((taskId: string) => void) | undefined;
   initialTab?: DetailTab;
 }
 
-export function RepoDetail({ api, view, employees, onChanged, onSynced, onInstallPrereq, onOpenTask, initialTab = "branches" }: RepoDetailProps) {
+export function RepoDetail({ api, view, employees, onChanged, choice, onChoice, onSynced, onInstallPrereq, onOpenTask, initialTab = "branches" }: RepoDetailProps) {
   const t = useT();
   const [tab, setTab] = useState<DetailTab>(initialTab);
   const base = useId();
+  const [opened, setOpened] = useState(0);
 
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     const i = DETAIL_TABS.findIndex((d) => d.id === tab);
@@ -71,9 +75,14 @@ export function RepoDetail({ api, view, employees, onChanged, onSynced, onInstal
         ))}
       </div>
       <div className="rp-tabpanel" id={`${base}-panel`} role="tabpanel" aria-labelledby={`${base}-tab-${tab}`}>
-        {tab === "branches" && <BranchesTab api={api} view={view} employees={employees} onOpenTask={onOpenTask} />}
+        {tab === "branches" && (
+          <div className="rp-stack">
+            <PullRequests api={api} load={() => api.pullRequests(view.repository_id)} loadKey={view.repository_id} onOpened={() => setOpened((n) => n + 1)} onOpenTask={onOpenTask} />
+            <BranchesTab key={opened} api={api} view={view} employees={employees} onOpenTask={onOpenTask} />
+          </div>
+        )}
         {tab === "actions" && <ActionsPanel repositoryId={view.repository_id} repositoryName={view.full_name} />}
-        {tab === "settings" && <SettingsTab key={view.repository_id} api={api} view={view} employees={employees} onChanged={onChanged} onCompany={onSynced} />}
+        {tab === "settings" && <SettingsTab key={view.repository_id} api={api} view={view} employees={employees} onChanged={onChanged} choice={choice} onChoice={onChoice} onCompany={onSynced} />}
         {tab === "setup" && <ProjectSetupTab api={api} view={view} onInstallPrereq={onInstallPrereq} />}
         {tab === "sync" && <SyncTab api={api} view={view} employees={employees} onSynced={onSynced} />}
       </div>
