@@ -21,10 +21,40 @@ export interface BackendText {
   key: string | null;
 }
 
-type Rule = [RegExp, (m: RegExpExecArray) => { key: string; params?: Record<string, string>; detail: boolean }];
+/** `more`: `backend.*` keys of sentences to add after the first one. */
+type Rule = [RegExp, (m: RegExpExecArray) => { key: string; params?: Record<string, string>; detail: boolean; more?: string[] }];
 
 /** Prefixes the backend's error types put before the message. */
 const PREFIX = /^(?:invalid input|conflict|permission denied|provider error|internal error|storage error|routing failed|planner model failed): /i;
+
+/**
+ * aai-router selection/types.rs ExclusionReason: why models were left out of a request, with what to
+ * change. Most are the owner's own rules, so none of them may read as a fault or as "wait".
+ */
+const WHY_LEFT_OUT: [RegExp, string][] = [
+  [/^(?:account disabled|model disabled by user|(?:account|model|provider .+) excluded by preferences)$/, "off"],
+  [/^account reached its .+ monthly spend limit$/, "limit"],
+  [/ paused after .+: needs the owner's attention$/, "attention"],
+  [/^account in cooldown until | paused after .+ until /, "paused"],
+  [/^a ChatGPT plan and an OpenAI API key never replace each other/, "choose"],
+  [/^not in the employee's fallback chain$/, "chain"],
+  [/^not eligible for this employee: /, "notAllowed"],
+  [/^(?:estimated cost above the |pricing unknown )/, "cost"],
+  [/^no .+ support$/, "ability"],
+  [/^context window too small /, "size"],
+  [/^already failed for this work$/, "failed"],
+  [/^(?:account no longer exists|model no longer offered by its account)$/, "gone"],
+  [/^(?:not a local model |account not in group |model tier above the allowed maximum )/, "rule"],
+];
+
+/** The reasons in ": 3 models excluded: <reason>; 2 excluded: <reason>", most common first, three at most. */
+function whyNoFit(list: string): string[] {
+  const keys = list
+    .split(/(?:^: |; )\d+ (?:models? )?excluded: /)
+    .map((reason) => WHY_LEFT_OUT.find(([re]) => re.test(reason))?.[1])
+    .filter((k) => k !== undefined);
+  return [...new Set(keys)].slice(0, 3).map((k) => `router.why.${k}`);
+}
 
 const RULES: Rule[] = [
   // aai-router fallback/plan.rs OptionsExhausted / NoEligibleOption
@@ -33,7 +63,7 @@ const RULES: Rule[] = [
   [/^no eligible option, waiting for the owner\b/, () => ({ key: "router.notAllowed", detail: true })],
   // aai-router selection/types.rs: a request that is not work, for example drafting a plan
   [/^no model can serve this request: no models are registered/, () => ({ key: "router.noModels", detail: false })],
-  [/^no model can serve this request\b/, () => ({ key: "router.exhausted", detail: true })],
+  [/^no model can serve this request\b(.*)$/s, (m) => ({ key: "router.noFit", detail: true, more: whyNoFit(m[1] ?? "") })],
   // aai-planner service/draft.rs
   [/^the model produced no valid output in \d+ attempt/, () => ({ key: "plan.noValidOutput", detail: true })],
   // aai-workforce dispatch.rs: why a task waits or stopped
@@ -101,14 +131,15 @@ const RULES: Rule[] = [
 /** "Waiting for an available model: <why>" (aai-workforce dispatch.rs). */
 const WAITING_FOR_MODEL = /^Waiting for an available model(?::\s*(.*))?$/s;
 
-function translate(text: string): { key: string; params: Record<string, string>; detail: boolean } | null {
+function translate(text: string): { key: string; text: string; detail: boolean } | null {
   let body = text;
   while (PREFIX.test(body)) body = body.replace(PREFIX, "");
   for (const [re, pick] of RULES) {
     const m = re.exec(body);
     if (m) {
       const r = pick(m);
-      return { key: r.key, params: r.params ?? {}, detail: r.detail };
+      const first = t(`backend.${r.key}`, r.params ?? {});
+      return { key: r.key, text: [first, ...(r.more ?? []).map((k) => t(`backend.${k}`))].join(" "), detail: r.detail };
     }
   }
   return null;
@@ -123,13 +154,13 @@ export function backendText(raw: string | null | undefined): BackendText {
     const why = (waiting[1] ?? "").trim();
     const inner = why ? translate(why) : null;
     if (inner) {
-      return { text: t("backend.wait.modelBecause", { reason: t(`backend.${inner.key}`, inner.params) }), detail: text, key: "wait.modelBecause" };
+      return { text: t("backend.wait.modelBecause", { reason: inner.text }), detail: text, key: "wait.modelBecause" };
     }
     return { text: t("backend.wait.model"), detail: why ? text : null, key: "wait.model" };
   }
   const hit = translate(text);
   if (!hit) return { text, detail: null, key: null };
-  return { text: t(`backend.${hit.key}`, hit.params), detail: hit.detail ? text : null, key: hit.key };
+  return { text: hit.text, detail: hit.detail ? text : null, key: hit.key };
 }
 
 /** Shorthand: only the text to show. */

@@ -98,7 +98,7 @@ describe("delegation status mapping", () => {
   it("treats a closed delegation as finished, as its outcome says", () => {
     const closed = (outcome: DelegationView["outcome"], status: string | null = "in_progress") => delegationLook(view("a", status, { closed_at: "2026-12-18T11:00:00Z", outcome }));
     expect(closed("completed")).toMatchObject({ state: "done", label: "Done", tone: "ok", open: false });
-    expect(closed("applied", "applied")).toMatchObject({ state: "done", label: "Plan applied" });
+    expect(closed("applied", "applied")).toMatchObject({ state: "done", label: "Project created" });
     expect(closed("failed")).toMatchObject({ state: "failed", tone: "danger" });
     expect(closed("cancelled")).toMatchObject({ state: "cancelled", label: "Cancelled" });
     expect(closed("rejected", "rejected")).toMatchObject({ state: "cancelled", label: "Plan rejected" });
@@ -240,7 +240,7 @@ describe("the assistant in another language", () => {
   it("leaves no English in statuses, badges and links", async () => {
     await setLocale("pl");
     expect(delegationLook({ status: "in_progress", outcome: null, closed_at: null }).label).toBe("W toku");
-    expect(outcomeLook("applied").label).toBe("Plan wdrożony");
+    expect(outcomeLook("applied").label).toBe("Utworzono projekt");
     expect(messageKindLook("report", outcomeLook("completed")).label).toBe("Raport: gotowe");
     expect(proposalReason("split")).toContain("Potwierdź");
     expect(proposalReason("from_a_newer_app")).toBeNull();
