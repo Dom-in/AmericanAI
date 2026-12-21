@@ -92,14 +92,16 @@ const isSpace = (char: string | undefined) => char === " " || char === "\n" || c
  * app's own window, where a pattern that tries again from each place could hold up the Stop button.
  */
 function takeAddresses(css: string): { css: string; blocked: number } {
-  const lower = css.toLowerCase();
+  // On the text itself: a lower-case copy can be longer ("İ" becomes two), and its places would be off.
+  const opening = /url\(/gi;
   let blocked = 0;
   let out = "";
   let copied = 0;
   let at = 0;
   for (;;) {
-    const start = lower.indexOf("url(", at);
-    if (start < 0) break;
+    opening.lastIndex = at;
+    const start = opening.exec(css)?.index;
+    if (start === undefined) break;
     at = start + 4;
     while (isSpace(css[at])) at += 1;
     const quote = css[at] === '"' || css[at] === "'" ? css[at]! : "";
