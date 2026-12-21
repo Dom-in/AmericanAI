@@ -357,7 +357,16 @@ fn every_employee_has_a_home_folder_of_its_own() {
     let a = employee_home("0195d2c8-0000-7000-8000-0000000000a1").unwrap();
     let b = employee_home("0195d2c8-0000-7000-8000-0000000000b2").unwrap();
     assert!(a.is_dir() && b.is_dir() && a != b);
+    #[cfg(windows)]
     assert!(a.starts_with(std::env::temp_dir()));
+    // Elsewhere not in the shared /tmp, and closed to others.
+    #[cfg(not(windows))]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert!(!a.starts_with("/tmp"));
+        let mode = std::fs::metadata(&a).unwrap().permissions().mode();
+        assert_eq!(mode & 0o077, 0, "{mode:o}");
+    }
     // Nothing in the id can leave the folder.
     let odd = employee_home("../../x").unwrap();
     assert_eq!(odd.file_name().unwrap(), "x");

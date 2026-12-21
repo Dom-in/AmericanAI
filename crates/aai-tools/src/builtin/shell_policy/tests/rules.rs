@@ -153,3 +153,57 @@ fn ssh_and_git_ssh_settings_are_refused() {
         assert!(!matches!(direct(cmd), CommandClass::Denied { .. }), "{cmd}");
     }
 }
+
+/// A program named in the arguments is checked too (S113), and PuTTY's
+/// programs are refused like OpenSSH's (S114).
+#[test]
+fn ssh_named_in_the_arguments_is_refused() {
+    let policy = ShellPolicy::default();
+    let facts = ProjectFacts::default();
+    let call = |program: &str, args: &[&str]| {
+        let args: Vec<String> = args.iter().map(|a| (*a).to_string()).collect();
+        policy.classify_direct(program, &args, &facts)
+    };
+    for (program, args) in [
+        ("cmd", &["/c", "ssh host"][..]),
+        ("cmd", &["/c", "ssh", "host"][..]),
+        ("powershell", &["-c", "ssh -T git@github.com"][..]),
+        ("pwsh", &["-Command", "& ssh.exe host"][..]),
+        ("env", &["ssh", "host"][..]),
+        ("bash", &["-c", "ssh host"][..]),
+        ("wsl", &["ssh", "host"][..]),
+        ("git", &["clone", "ssh://git@github.com/a/b.git"][..]),
+        ("plink", &["host"][..]),
+        ("PSCP.EXE", &["a", "host:b"][..]),
+        ("psftp", &["host"][..]),
+        ("pageant", &[][..]),
+        (r"C:\Program Files\PuTTY\plink.exe", &["host"][..]),
+        ("cmd", &["/c", "plink host"][..]),
+        ("cmd", &["/c", "format", "c:"][..]),
+        ("wsl", &["dd", "if=/dev/zero"][..]),
+    ] {
+        let class = call(program, args);
+        assert!(
+            matches!(class, CommandClass::Denied { .. }),
+            "{program} {args:?}: {class:?}"
+        );
+    }
+    for s in [
+        "plink host",
+        "pscp a host:b",
+        "Start-Process pageant",
+        "cmd /c psftp host",
+    ] {
+        assert!(matches!(script(s), CommandClass::Denied { .. }), "{s}");
+    }
+    // The owner's deny list applies to arguments of launchers only: a build
+    // script called "format" stays a build script.
+    assert!(!matches!(
+        call("npm", &["run", "format"]),
+        CommandClass::Denied { .. }
+    ));
+    assert!(!matches!(
+        call("cargo", &["fmt"]),
+        CommandClass::Denied { .. }
+    ));
+}
