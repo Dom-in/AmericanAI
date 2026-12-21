@@ -22,6 +22,9 @@ use std::str::FromStr;
 pub enum OverlapKind {
     /// The task waits until the other one ends (company setting).
     Held,
+    /// It was held when everything was stopped: the owner starts it now.
+    /// Worked out when asked, never stored.
+    OwnerStart,
     /// The task runs next to the other one; the overlap is a warning.
     Warned,
     /// Both are under way and their leases meet. Worked out when asked,
@@ -39,6 +42,7 @@ impl OverlapKind {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Held => "held",
+            Self::OwnerStart => "owner_start",
             Self::Warned => "warned",
             Self::RunningTogether => "running_together",
             Self::WriteHeld => "write_held",
@@ -64,6 +68,7 @@ impl FromStr for OverlapKind {
     fn from_str(s: &str) -> Result<Self, String> {
         Ok(match s {
             "held" => Self::Held,
+            "owner_start" => Self::OwnerStart,
             "warned" => Self::Warned,
             "running_together" => Self::RunningTogether,
             "write_held" => Self::WriteHeld,
@@ -119,9 +124,12 @@ impl OverlapNotices {
     }
 
     /// Add a notice, replacing one of the same kind about the same other task.
-    /// `RunningTogether` is never stored (it is worked out from the leases).
+    /// `RunningTogether` and `OwnerStart` are never stored (it is worked out from the leases).
     pub async fn add(&self, notice: &OverlapNotice) -> Result<(), StorageError> {
-        if notice.kind == OverlapKind::RunningTogether {
+        if matches!(
+            notice.kind,
+            OverlapKind::RunningTogether | OverlapKind::OwnerStart
+        ) {
             return Ok(());
         }
         let mut tx = self.repo.begin().await?;
@@ -131,7 +139,8 @@ impl OverlapNotices {
     }
 
     /// The task ended: drop its notices and those about it. Returns the
-    /// tasks that were held behind it, by id.
+    /// tasks that were held behind it, by id. Their `held` notices stay until
+    /// they start ([`Self::set_start`]), so a wait is never forgotten.
     pub async fn ended(&self, task: TaskId) -> Result<Vec<TaskId>, StorageError> {
         let mut tx = self.repo.begin().await?;
         let mut waiting = NoticeRepo::held_behind(&mut tx, task).await?;
@@ -140,6 +149,11 @@ impl OverlapNotices {
         waiting.sort();
         waiting.dedup();
         Ok(waiting)
+    }
+
+    /// Every `held` notice, of all companies, by task.
+    pub async fn held(&self) -> Result<Vec<OverlapNotice>, StorageError> {
+        self.repo.held().await
     }
 
     /// The stored notices of a company's tasks.

@@ -130,17 +130,53 @@ spending limit. Saving starts nothing: work and spending begin when you choose
 
 ## Lessons
 
-Employees learn from your reviews. When you send work back with feedback, or
-accept work with every criterion checked, the employee keeps a lesson that is
-given to its later tasks.
+Employees learn from their work. A short lesson is kept, and given to the same
+employee's later tasks, when:
+
+- you send work back with feedback;
+- you accept work with every criterion checked;
+- work goes wrong. AmericanAI looks at what was recorded (steps used, tool
+  errors, answers cut off, a refused request) and picks the likely reason by
+  fixed rules. No AI model is asked, so this costs nothing.
+
+**Company > What your team has learned** shows every lesson, the task it came
+from and whether it helped. AmericanAI compares similar tasks of that employee
+before and after the lesson. With too few of them it says "Not enough data
+yet". A lesson that clearly helped stays. One that did not help is no longer
+used. You can:
+
+- **Keep** a lesson, so AmericanAI does not put it away;
+- **Change** its words;
+- **Forget** it;
+- **Undo** your last decision, or use a lesson again that was put away;
+- **Pass on** a lesson that is kept to colleagues with the same job title or work
+  in the same project. Nobody gets it before you choose them, and each of them
+  tries it on their own work.
+
+When the same work was finished three times (the same words in the title,
+numbers left out), AmericanAI drafts a skill from the latest run and shows it
+under **For you to do**. You read it and approve or reject it on the **Skills**
+page; nobody can use it before that.
+
+**For you to do** also lists things only you can change, such as choosing another AI
+model. AmericanAI never changes a model, a permission, a budget or an account
+because of a lesson. **What went wrong** lists the latest failed work with the
+likely reason, or says that the reason is not known.
+
+**Who does what best** puts employees, and AI models, side by side for the same
+kind of work: how many finished tasks had no problems. Someone is named only
+when each has done at least 10 such tasks and the difference is clear; before
+that it says "Not enough data yet". Tasks of the kind "Other" are left out,
+because they cannot be compared. Who gets the work stays your choice.
 
 On an employee's profile, the **Lessons** panel shows:
 
 - the acceptance rate and number of send-backs;
-- each lesson, with a delete button (deleting cannot be undone; the review it
-  came from stays in the task history);
-- the **Learn from reviews** switch. With it off, nothing new is learned and
-  lessons are not given to runs. Existing lessons are kept.
+- each lesson, with a delete button. Deleting removes the lesson and its history
+  for good; the review it came from stays in the task history;
+- the **Learn from reviews** switch. With it off, nothing new is learned from
+  reviews or failures and lessons are not given to runs. Existing lessons are
+  kept.
 
 ## Projects
 

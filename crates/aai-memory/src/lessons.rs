@@ -38,8 +38,10 @@ pub enum LessonSignal {
     SentBack,
     /// The work was accepted with its acceptance criteria verified: what worked.
     Accepted,
-    /// Several tasks failed in the same way.
+    /// Several tasks failed in the same way (recorded up to v0.1.2).
     RepeatedFailure,
+    /// The work failed or stopped, and the records show the likely cause.
+    Failure,
 }
 
 impl LessonSignal {
@@ -48,13 +50,19 @@ impl LessonSignal {
             Self::SentBack => "sent_back",
             Self::Accepted => "accepted",
             Self::RepeatedFailure => "repeated_failure",
+            Self::Failure => "failure",
         }
     }
 
     pub fn parse(s: &str) -> Option<Self> {
-        [Self::SentBack, Self::Accepted, Self::RepeatedFailure]
-            .into_iter()
-            .find(|k| k.as_str() == s)
+        [
+            Self::SentBack,
+            Self::Accepted,
+            Self::RepeatedFailure,
+            Self::Failure,
+        ]
+        .into_iter()
+        .find(|k| k.as_str() == s)
     }
 
     /// Whether the lesson says what to avoid (as opposed to what worked).
@@ -296,6 +304,24 @@ impl MemoryService {
             lesson,
             evicted,
         })
+    }
+
+    /// Add an occurrence to a lesson the employee already has: the same
+    /// problem came up again. Returns false when `id` is not one of the
+    /// employee's lessons or the decision was already counted.
+    pub async fn reinforce_lesson(
+        &self,
+        employee: EmployeeId,
+        id: MemoryId,
+        occurrence: LessonOccurrence,
+    ) -> MemoryResult<bool> {
+        match self.store.get(id).await? {
+            Some(m) if m.kind == Kind::Lesson && m.scope == Scope::Employee(employee) => Ok(self
+                .store
+                .insert_lesson_occurrence(id, employee, &occurrence)
+                .await?),
+            _ => Ok(false),
+        }
     }
 
     async fn enforce_lesson_cap(

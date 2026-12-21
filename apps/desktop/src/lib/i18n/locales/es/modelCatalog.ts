@@ -1,6 +1,7 @@
 export default {
   "provider.custom": "Dirección propia",
   "provider.mock": "Modo de práctica (sin IA)",
+  "provider.paired_device": "Otro PC tuyo",
   unknownProvider: "Servicio de IA desconocido",
   "capability.streaming": "Streaming",
   "capability.tools": "Herramientas",

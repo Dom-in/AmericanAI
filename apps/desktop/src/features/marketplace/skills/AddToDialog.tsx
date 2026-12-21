@@ -63,7 +63,7 @@ export function AddToDialog({ give, onClose }: { give: GiveSkill; onClose: () =>
           <Button variant="ghost" onClick={onClose}>
             {t("officialSkills.notNow")}
           </Button>
-          <Button variant="primary" type="submit" form="give-skill" busy={add.isPending} disabled={!target}>
+          <Button variant="primary" type="submit" form="give-skill" busy={add.isPending} why={!target && t("whyOff.choose")}>
             {t("officialSkills.addConfirm")}
           </Button>
         </>

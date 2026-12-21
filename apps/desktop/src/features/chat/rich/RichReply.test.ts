@@ -64,6 +64,25 @@ describe("RichReply", () => {
     expect(html("```mermaid\nflowchart LR\nA-->B")).toContain("Preview");
   });
 
+  it("previews a finished page or SVG picture, and shows only the code while it is still arriving", () => {
+    for (const [lang, name] of [["html", "HTML"], ["svg", "SVG"]]) {
+      const done = html(`\`\`\`${lang}\n<p>hi</p>\n\`\`\``);
+      expect(done).toContain(`data-preview="${lang}"`);
+      expect(done).toContain(`>${name}<`);
+      expect(done).toContain('aria-pressed="true">Preview');
+      expect(done).toContain("Expand");
+      expect(done).toContain("Buttons, links and forms in it do nothing");
+      const open = html(`\`\`\`${lang}\n<p>hi`, true);
+      expect(open).toContain("&lt;p&gt;hi");
+      expect(open).not.toMatch(/aria-pressed|Expand|do nothing/);
+    }
+    expect(html("```xml\n<a/>\n```")).not.toContain("data-preview");
+  });
+
+  it("does not put the frame of a preview in the page before it is near the screen", () => {
+    expect(html("```html\n<p>hi</p>\n```")).not.toContain("<iframe");
+  });
+
   it("looks the same when it is streamed, apart from the fade", () => {
     const text = "## A\n\n| x | y |\n|---|---|\n| 1 | 2 |\n\nEnd.\n";
     expect(html(text, true).replaceAll(" rr-in", "")).toBe(html(text));

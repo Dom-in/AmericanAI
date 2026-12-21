@@ -149,7 +149,10 @@ async fn blob(repo: &Repo, id: Option<&String>) -> CoreResult<Option<Vec<u8>>> {
 impl AppCore {
     /// The owner's git settings (signing, hooks, filters) have no say here.
     fn own_git(&self) -> GitCli {
-        GitCli::new().hermetic(self.workspaces_dir().join(".no-git-config"))
+        self.git
+            .cli()
+            .clone()
+            .hermetic(self.workspaces_dir().join(".no-git-config"))
     }
 
     fn own_company_git(&self) -> CompanyGit {

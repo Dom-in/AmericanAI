@@ -29,8 +29,12 @@ const COPY: Record<FailureKind, FailureCopy> = {
 /** OpenAI refuses the ChatGPT plan itself (`aai_gateway::profiles::chatgpt_plan`): there is no key to replace. */
 const PLAN_REFUSED = /subscription_sharing_user_not_eligible|OpenAI does not allow the ChatGPT plan here/;
 
-/** `message`: the failure's own text, which tells a refused ChatGPT plan from a wrong key. */
+/** The ChatGPT plan is at a limit: nothing to top up here, and no switching to another account (OpenAI's terms). */
+const PLAN_LIMIT = "subscription_sharing_usage_limit_exceeded";
+
+/** `message`: the failure's own text, which tells a ChatGPT plan from an account with a key. */
 export function failureCopy(kind: string | null | undefined, message?: string | null): FailureCopy {
+  if (kind === "quota_exhausted" && message?.includes(PLAN_LIMIT)) return { title: t("chatgptSignIn.limitTitle"), advice: `${t("chatgptSignIn.limitHint")} ${t("chatgptSignIn.noSwitchAtLimit")}` };
   if (kind === "auth" && message && PLAN_REFUSED.test(message)) return { title: t("chatgptSignIn.refusedTitle"), advice: t("chatgptSignIn.instead") };
   return (kind && COPY[kind as FailureKind]) || { title: t("lib.failure.fallback.title"), advice: t("lib.failure.fallback.advice") };
 }

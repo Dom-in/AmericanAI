@@ -15,6 +15,7 @@ use aai_gateway::SecretStore;
 use aai_org::OrgService;
 use aai_storage::Db;
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 
@@ -23,6 +24,8 @@ struct InFlight {
     company: CompanyId,
     employee: EmployeeId,
     cancel: CancellationToken,
+    /// The external agent it runs on.
+    agent: String,
 }
 
 /// The external-agent services kept for the app's lifetime.
@@ -48,8 +51,9 @@ impl ExtAgents {
         emergency_stop: Arc<AtomicBool>,
         secrets: Arc<dyn SecretStore>,
         waiting: Waiting,
+        accounts_dir: PathBuf,
     ) -> Self {
-        let store = ExtAgentStore::new(db.clone());
+        let store = ExtAgentStore::new(db.clone()).with_accounts_dir(accounts_dir);
         let gate = gate::AppLaunchGate {
             db: db.clone(),
             org,
@@ -103,6 +107,14 @@ impl ExtAgents {
         }
     }
 
+    /// Whether work or a chat answer is running on `agent`. A list that
+    /// cannot be read counts as running.
+    pub(super) fn is_working(&self, agent: &str) -> bool {
+        self.runs
+            .lock()
+            .map_or(true, |runs| runs.values().any(|r| r.agent == agent))
+    }
+
     /// Whether external work or a chat answer is in flight.
     pub(crate) fn any_running(&self) -> bool {
         match self.runs.lock() {
@@ -112,6 +124,11 @@ impl ExtAgents {
                 true
             }
         }
+    }
+
+    /// Whether a vendor's program is signing in, or out of a removed account.
+    pub(crate) fn any_sign_in(&self) -> bool {
+        self.sign_ins.any_running()
     }
 
     /// Keep a window until it closes; drop the ones already closed.
@@ -140,7 +157,12 @@ impl ExtAgents {
             });
         }
         let cancel = CancellationToken::new();
-        self.track_run(&input.launch_ref, input.company, input.employee, &cancel)?;
+        self.track_run(
+            &input.launch_ref,
+            (input.company, input.employee),
+            &input.spec_id,
+            &cancel,
+        )?;
         let launch_ref = input.launch_ref.clone();
         let agent = input.spec_id.clone();
         let effort = ThinkingStore::new(self.db.pool().clone())
@@ -194,7 +216,7 @@ impl ExtAgents {
         // Listed before the gate is asked: a stop engaged in between is seen
         // by one of the two.
         let run = format!("chat-{}", uuid::Uuid::now_v7());
-        self.track_run(&run, req.company, req.employee, &cancel)
+        self.track_run(&run, (req.company, req.employee), &agent, &cancel)
             .map_err(|e| ExtAgentError::ProcessControl(e.to_string()))?;
         let outcome = self.runner.chat(req, on_text).await;
         self.untrack_run(&run);
@@ -211,8 +233,8 @@ impl ExtAgents {
     fn track_run(
         &self,
         launch_ref: &str,
-        company: CompanyId,
-        employee: EmployeeId,
+        (company, employee): (CompanyId, EmployeeId),
+        agent: &str,
         cancel: &CancellationToken,
     ) -> CoreResult<()> {
         self.runs
@@ -224,6 +246,7 @@ impl ExtAgents {
                     company,
                     employee,
                     cancel: cancel.clone(),
+                    agent: agent.to_string(),
                 },
             );
         Ok(())

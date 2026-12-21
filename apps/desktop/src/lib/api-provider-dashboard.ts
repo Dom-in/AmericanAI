@@ -26,6 +26,7 @@ import type {
 import type { CatalogEntry, ModelPage } from "@/features/model-catalog/types";
 import { api, call, toAppError, type ModelEntry, type ProviderAccount, type ProviderDescriptor } from "./api";
 import { connectionApi, needsPaidConsent, normalizeTestReport, plannedTestBilling, type KeyTest } from "./api-connection";
+import { vendorSignInApi } from "./api-vendor-sign-in";
 import type { ObservedUsage } from "./ext-usage";
 import { t } from "./i18n";
 
@@ -52,6 +53,8 @@ export type ConnectionStatus =
 export interface ExtAgentSpec {
   id: string;
   display_name: string;
+  /** A further account of the app with this id. */
+  account_of?: string;
   auth: { mode: "vendor_login" | "api_key"; vendor_login: Allowance; terms_source: string; [key: string]: unknown };
   [key: string]: unknown;
 }
@@ -117,6 +120,8 @@ export function setupOf(d: DescriptorWire): SetupFields {
 }
 
 const isVendorLogin = (v: ExtAgentView) => v.spec.auth.mode === "vendor_login";
+/** A further account of an app belongs to the same service as the app's first one. */
+const providerOf = (v: ExtAgentView): string | undefined => SPEC_PROVIDER[v.spec.account_of ?? v.spec.id];
 
 /** The vendor app that signs in with a subscription for this provider, if any. */
 export function vendorLoginOf(kind: string, views: readonly ExtAgentView[]): VendorLoginInfo | null {
@@ -251,14 +256,14 @@ function subscriptionRow(v: ExtAgentView, provider: string, priority: number): D
 }
 
 const descriptors = () => call<DescriptorWire[]>("provider_catalog");
-const savedLogins = async () => (await extAgentsApi.list()).filter((v) => v.saved && isVendorLogin(v) && SPEC_PROVIDER[v.spec.id] != null);
+const savedLogins = async () => (await extAgentsApi.list()).filter((v) => v.saved && isVendorLogin(v) && providerOf(v) != null);
 
 async function listAccounts(): Promise<DashAccount[]> {
   const [accounts, catalog, logins] = await Promise.all([api.accountsList(), descriptors(), savedLogins().catch((): ExtAgentView[] => [])]);
   const localKinds = new Set(catalog.filter((d) => d.local).map((d) => d.kind));
   const rows = await Promise.all(accounts.map((a) => decorate(a, localKinds.has(a.provider))));
   for (const v of logins) {
-    const provider = SPEC_PROVIDER[v.spec.id] as string;
+    const provider = providerOf(v) as string;
     // Sign-ins have no gateway priority: they are listed after the provider's accounts.
     const after = Math.max(0, ...accounts.filter((a) => a.provider === provider).map((a) => a.priority)) + 1;
     rows.push(subscriptionRow(v, provider, after));
@@ -328,7 +333,10 @@ export const providerDashboardApi: ProviderDashboardApi = {
     return accountRow(id);
   },
   removeAccount: async (id) => {
-    if (await isSubscription(id)) await extAgentsApi.remove(id);
+    const login = (await savedLogins().catch((): ExtAgentView[] => [])).find((v) => v.spec.id === id);
+    // A further account is signed out first; the app's own one only leaves the list.
+    if (login?.spec.account_of) await vendorSignInApi.removeAccount(id);
+    else if (login) await extAgentsApi.remove(id);
     else await api.accountRemove(id);
   },
   testConnection,
@@ -362,10 +370,10 @@ export const providerDashboardApi: ProviderDashboardApi = {
   },
   listExternalAgents: async (): Promise<ExternalAgent[]> =>
     (await extAgentsApi.list())
-      .filter((v) => SPEC_PROVIDER[v.spec.id] != null)
+      .filter((v) => providerOf(v) != null)
       .map((v) => ({
         agent_id: v.spec.id,
-        provider: SPEC_PROVIDER[v.spec.id] as string,
+        provider: providerOf(v) as string,
         app_name: v.spec.display_name,
         installed: v.detection.installed,
         version: v.detection.version,

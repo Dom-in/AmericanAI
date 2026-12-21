@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-bridge-accept-computers"
+description = "Enables the bridge_accept_computers command without any pre-configured scope."
+commands.allow = ["bridge_accept_computers"]
+
+[[permission]]
+identifier = "deny-bridge-accept-computers"
+description = "Denies the bridge_accept_computers command without any pre-configured scope."
+commands.deny = ["bridge_accept_computers"]

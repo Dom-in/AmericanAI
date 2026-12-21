@@ -21,6 +21,7 @@ import {
   Compass,
   Cpu,
   Gauge,
+  GraduationCap,
   FileBarChart,
   Files,
   FlaskConical,
@@ -28,6 +29,7 @@ import {
   GitBranch,
   History,
   HardDrive,
+  Hash,
   Home,
   Hourglass,
   KeyRound,
@@ -144,6 +146,8 @@ export const NAV_AREAS: readonly NavArea[] = [
     description: "The org chart and employee list: hire, suspend, retire and move people, and see what each one is doing.", keywords: "staff hire org chart organisation" },
   { id: "knowledge", path: "/knowledge", label: "Knowledge Base", icon: BookOpen, hub: "company", status: "live", phase: 5,
     description: "Documents and notes a company's employees can search and cite, with control over who can read what.", keywords: "documents memory notes wiki rules policy faq source" },
+  { id: "learned", path: "/learned", label: "What your team has learned", icon: GraduationCap, hub: "company", status: "live", phase: 5,
+    description: "What your employees learned from their work, from which task, and whether it helped. Keep, change or forget each lesson.", keywords: "learning lessons improvement mistakes memory self-learning" },
 
   { id: "tasks", path: "/tasks", label: "Tasks", icon: ListChecks, hub: "work", status: "live", phase: 3,
     description: "Every task as a sortable list: create, assign, start work and follow what happened.", keywords: "tasklist todo assign" },
@@ -165,8 +169,8 @@ export const NAV_AREAS: readonly NavArea[] = [
     description: "Everything your employees made or changed, newest first.", keywords: "library documents deliverables results output made produced" },
   { id: "undo", path: "/undo", label: "Undo changes", icon: History, hub: "work", status: "live", phase: 3,
     description: "Files each run changed, and putting one file or a whole run back as it was before, with confirmation.", keywords: "undo restore revert snapshot files rollback" },
-  { id: "communication", path: "/communication", label: "Communication", icon: MessagesSquare, hub: "later", status: "planned", phase: 3,
-    description: "Channels and direct messages between you and your employees, and between employees, with a durable record.", keywords: "messages channels" },
+  { id: "communication", path: "/communication", label: "Communication", icon: Hash, hub: "chat", status: "live", phase: 3,
+    description: "Channels, announcements and everything your employees wrote to each other, easy to search.", keywords: "messages channels announcements record history search" },
 
   // /accounts redirects here. The run pages keep /agents (labelled "Who is working").
   { id: "connections", path: "/connections", label: "AI accounts", icon: KeyRound, hub: "resources", status: "live", phase: 1,
@@ -187,13 +191,13 @@ export const NAV_AREAS: readonly NavArea[] = [
     description: "Coding apps from other companies (Claude Code, Gemini CLI, Copilot CLI): whether they are installed and signed in, and your approval to start them.", keywords: "claude code gemini cli copilot subscription sign in external agent cli" },
   { id: "mcp", path: "/mcp", label: "Outside tools (MCP)", icon: Plug, hub: "resources", status: "live", phase: 5,
     description: "Third-party tool servers: add, approve each step, and decide whether AI employees may use them.", keywords: "mcp model context protocol tools servers plugins" },
-  { id: "bridge", path: "/bridge", label: "Bridge Network", icon: Waypoints, hub: "later", status: "planned", phase: 6,
-    description: "Link your own devices so a company can use models and tools running on another machine you control.", keywords: "devices remote" },
+  { id: "bridge", path: "/bridge", label: "Bridge Network", icon: Waypoints, hub: "resources", status: "live", phase: 6,
+    description: "Link another PC of yours so your companies can use the AI models running on it.", keywords: "devices remote pair another computer pc share local models lan home network" },
 
   { id: "repositories", path: "/repositories", label: "Repositories", icon: GitBranch, hub: "work", status: "live", phase: 4, needs: "code",
     description: "Connect source repositories so employees can read code, work on branches and propose changes for review.", keywords: "git source code" },
-  { id: "development", path: "/development", label: "Development", icon: Code2, hub: "later", status: "planned", phase: 4,
-    description: "Sandboxed development workspaces where employees edit, build and run code under your approval policy." },
+  { id: "development", path: "/development", label: "Development", icon: Code2, hub: "work", status: "live", phase: 4, needs: "code",
+    description: "Every task's own copy of a project: what changed in it, what is running, and the build and run actions you approved.", keywords: "workspaces worktree code changes diff build run branch folder" },
   { id: "testing", path: "/testing", label: "Testing", icon: FlaskConical, hub: "later", status: "planned", phase: 4,
     description: "Test runs started by employees, with results attached to the task as completion evidence.", keywords: "qa" },
 

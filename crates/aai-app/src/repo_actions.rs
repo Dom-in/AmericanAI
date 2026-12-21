@@ -33,7 +33,7 @@ use crate::AppCore;
 use aai_core::id::{CompanyId, EmployeeId, RunId, TaskId};
 use aai_core::{CoreError, CoreResult, RiskLevel};
 use aai_git::worktree::WorktreeStatus;
-use aai_git::{ConnectedRepo, GitCli, ManagedWorktree, RepositoryId, StartPoint, WorktreeManager};
+use aai_git::{ConnectedRepo, ManagedWorktree, RepositoryId, StartPoint, WorktreeManager};
 use aai_projectkit::actions::{
     ActionDraft, ActionKind, ActionRun, ChangedFile, MAX_ACTIONS, PinnedFile, RepoAction,
     RepoActionStore, SERVER_LIMIT_SECS, SealKey, changed_pins, commit_of, folder_changes,
@@ -142,7 +142,7 @@ struct Guarded {
 }
 
 impl AppCore {
-    fn repo_action_store(&self) -> RepoActionStore {
+    pub(crate) fn repo_action_store(&self) -> RepoActionStore {
         RepoActionStore::new(&self.db)
     }
 
@@ -513,6 +513,16 @@ impl AppCore {
         actor: &Actor,
         id: RepositoryId,
     ) -> CoreResult<RepoActionsView> {
+        self.repo_actions_for(actor, id, None).await
+    }
+
+    /// [`Self::repo_actions`]; with `task`, only the runs in its folder.
+    pub async fn repo_actions_for(
+        &self,
+        actor: &Actor,
+        id: RepositoryId,
+        task: Option<TaskId>,
+    ) -> CoreResult<RepoActionsView> {
         let repo = self.git.get_repository(id).await?;
         let company = repo.company_id;
         self.repo_action_require_view(actor, company).await?;
@@ -554,7 +564,7 @@ impl AppCore {
                     action,
                 })
                 .collect(),
-            runs: store.runs(id, RECENT_RUNS).await?,
+            runs: store.runs(id, task, RECENT_RUNS).await?,
             work_folders: match (&root, company) {
                 (Some(_), Some(c)) => self.repo_action_work_folders(&repo, c).await?,
                 _ => Vec::new(),
@@ -605,7 +615,7 @@ impl AppCore {
         let git = CompanyGit::new(
             self.db.clone(),
             self.git.clone(),
-            GitCli::new(),
+            self.git.cli().clone(),
             self.workspaces_dir(),
         );
         let managed_root = git.worktree_root(company)?;

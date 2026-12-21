@@ -182,6 +182,7 @@ export default {
   "cause.paused": "{name} is paused.",
   "cause.company_stopped": "The company is stopped.",
   "cause.left": "{name} has left the company.",
+  "cause.suspended": "{name} is suspended.",
   "cause.wakes_off": "In this company a message does not start work by itself. Send it when you want {name} to read it.",
   "cause.busy": "{name} is busy with other work and reads this next.",
   "cause.company_limit": "The company already has as many answers under way as it allows. This goes out when one ends.",

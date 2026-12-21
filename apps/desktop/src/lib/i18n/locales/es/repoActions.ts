@@ -104,4 +104,5 @@ export default {
   startNoneHost: "Se lee del servidor del repositorio al crear la primera carpeta de trabajo.",
   startSubject: "Mensaje del commit: «{subject}»",
   startNoHost: "Este repositorio no tiene una cuenta de servidor en la aplicación, así que su primer punto de partida se tomó de este equipo tal como estaba. Comprueba que el commit de arriba es el que esperas.",
+  folderNotUsable: "Ahora no se pueden ejecutar acciones en la carpeta de esta tarea.",
 };

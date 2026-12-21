@@ -110,6 +110,7 @@ impl AppCore {
         .await;
         if let Some(run) = self.engine.store().list_for_task(task_id).await?.pop() {
             self.record_task_outcome(&done, &run, true).await;
+            self.offer_repeated_work(&done, &run).await;
         }
         Ok(done)
     }

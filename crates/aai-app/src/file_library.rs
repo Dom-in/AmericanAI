@@ -341,7 +341,7 @@ fn as_text(mut bytes: Vec<u8>, truncated: bool) -> Option<String> {
     })
 }
 
-fn read_preview(root: &Path, path: &str) -> FilePreview {
+pub(crate) fn read_preview(root: &Path, path: &str) -> FilePreview {
     let unreadable = |reason: String| FilePreview::Unreadable { reason };
     let workspace = match open_folder(root) {
         Ok(Some(ws)) => ws,
@@ -379,14 +379,20 @@ fn read_preview(root: &Path, path: &str) -> FilePreview {
 }
 
 /// File system work off the async threads.
-async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> CoreResult<T> {
+pub(crate) async fn blocking<T: Send + 'static>(
+    f: impl FnOnce() -> T + Send + 'static,
+) -> CoreResult<T> {
     tokio::task::spawn_blocking(f)
         .await
         .map_err(|e| CoreError::Internal(format!("file library: {e}")))
 }
 
 impl AppCore {
-    async fn may_see_files(&self, actor: &Actor, company: CompanyId) -> CoreResult<PathBuf> {
+    pub(crate) async fn may_see_files(
+        &self,
+        actor: &Actor,
+        company: CompanyId,
+    ) -> CoreResult<PathBuf> {
         self.security
             .require(actor, Action::RunView, &Resource::Company(company))
             .await?;

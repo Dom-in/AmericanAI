@@ -1,6 +1,7 @@
 export default {
   "provider.custom": "Eigene Adresse",
   "provider.mock": "Übungsmodus (ohne KI)",
+  "provider.paired_device": "Ein anderer Ihrer PCs",
   unknownProvider: "Unbekannter KI-Dienst",
   "capability.streaming": "Streaming",
   "capability.tools": "Werkzeuge",

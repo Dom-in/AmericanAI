@@ -1,6 +1,7 @@
 /** Pure helpers for the Updates panel. */
-import { formatDate } from "@/lib/i18n";
+import { formatDate, t } from "@/lib/i18n";
 import type { DownloadProgress } from "./api";
+import type { UpdateFailure } from "./machine";
 
 /** Whole percent of the download, or null when the server sent no size. */
 export function downloadPercent(p: DownloadProgress | null): number | null {
@@ -14,4 +15,9 @@ export function releaseDate(iso: string | null): string | null {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return null;
   return formatDate(d, { day: "numeric", month: "short", year: "numeric" });
+}
+
+/** Why a step failed. The updater reports a dropped connection as a failed check, whatever the step: say what happened. */
+export function failureReason(f: UpdateFailure): string {
+  return f.code === "update.check_failed" ? t("updateBar.connectionFailed") : f.message;
 }
