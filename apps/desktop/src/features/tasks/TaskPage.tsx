@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { Avatar, PriorityMark, RunRow, TaskStatusMark } from "@/components/work";
 import { ApplySelect, Badge, Button, EmptyState, ErrorState, IconButton, Page, Panel, Skeleton, Spinner, Status } from "@/components/ui";
-import { TASK_STATUSES, api, type TaskStatus, type TaskSummary, type TaskView } from "@/lib/api";
+import { TASK_STATUSES, api, type TaskResult, type TaskStatus, type TaskSummary, type TaskView } from "@/lib/api";
 import { queryKeys } from "@/lib/events";
 import { formatClock, formatDateTime, formatRelative, humanize } from "@/lib/format";
 import { useOrgView, useTask, useTasks } from "@/lib/queries";
@@ -23,6 +23,7 @@ import { PlanFirstSetting } from "@/features/plan-first/PlanFirstSetting";
 import { TaskPlanPanel } from "@/features/plan-first/TaskPlanPanel";
 import { t as tt, tr } from "@/lib/i18n";
 import { taskTitle } from "@/lib/backendText";
+import { shownBody } from "@/features/chat/people";
 
 export function TaskPage() {
   const { taskId } = useParams();
@@ -159,22 +160,24 @@ function TaskBody({ view }: { view: TaskView }) {
     </div>
   );
 
+  // Practice mode's line is shown in the owner's language, as in the chat.
+  const summary = task.result?.summary ? shownBody(task.result.summary, false) : "";
   const result = task.result && (task.result.summary || task.result.failure) && (
       <Panel title={task.result.failure ? tt("tasks.resultFailed") : tt("tasks.result")}>
         {task.result.failure && <p className="tone-danger selectable">{task.result.failure.message}</p>}
-        {task.result.summary &&
+        {summary &&
           (open && task.assignee ? (
-            <OwnerNoteComments id={`result:${task.id}`} title={task.title} passages={task.result.summary.split("\n")} runId={null} taskId={task.id}>
-              <p className="prose selectable">{task.result.summary}</p>
+            <OwnerNoteComments id={`result:${task.id}`} title={task.title} passages={summary.split("\n")} runId={null} taskId={task.id}>
+              <p className="prose selectable">{summary}</p>
             </OwnerNoteComments>
           ) : (
-            <p className="prose selectable">{task.result.summary}</p>
+            <p className="prose selectable">{summary}</p>
           ))}
         {task.result.deliverables.length > 0 && (
           <ul className="plain-list">
             {task.result.deliverables.map((d) => (
               <li key={d.location} className="selectable">
-                {d.name} <span className="mono faint">{d.location}</span>
+                <Deliverable item={d} />
               </li>
             ))}
           </ul>
@@ -483,5 +486,16 @@ function Dependencies({ view, disabled }: { view: TaskView; disabled: boolean })
         </div>
       )}
     </Panel>
+  );
+}
+
+/** One thing the work produced. The app's own report of a run opens that run, by a plain name. */
+export function Deliverable({ item }: { item: TaskResult["deliverables"][number] }) {
+  const run = item.kind === "run_report" && item.location.startsWith("run:") ? item.location.slice(4) : null;
+  if (run) return <Link to={`/agents/${run}`}>{tt("tasks.workReport")}</Link>;
+  return (
+    <>
+      {item.name} <span className="mono faint">{item.location}</span>
+    </>
   );
 }
