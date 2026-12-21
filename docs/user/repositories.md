@@ -17,11 +17,23 @@ those changes to you.
 1. Open **Build > Repositories** and choose **Connect a repository**.
 2. Pick your GitHub account.
 3. Type the repository as `owner/name`, or paste its web address.
-4. Choose the folder on your computer where the copy will live.
+4. If you have several companies, choose which one works on it. Only that
+   company's employees see and change the repository. If only one of its
+   projects uses the repository, choose the project too.
+5. Choose the folder on your computer where the copy will live.
 
 Then, in the list, tick **Selected for agents**. Only selected repositories
 are worked on. Untick it and agents stop working there (and "Keep up to date"
 turns off with it).
+
+A task works in its project's own repository. If the project has none, it uses
+the company's. A repository that nobody was chosen for shows **Which company
+works on this?** and nobody works in it until you answer. Tasks that waited
+for the answer then go on by themselves.
+
+You can change the company later in the repository's **Settings**. While
+another company still has unfinished work or an open pull request in it, the
+app names that work and leaves the repository where it is.
 
 ## Choose the work branch
 

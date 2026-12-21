@@ -121,18 +121,6 @@ fn checkout(repo: &ConnectedRepo) -> CoreResult<std::path::PathBuf> {
 }
 
 impl AppCore {
-    /// The company that owns a repository: through its project, or the only company.
-    pub(crate) async fn repo_company(&self, repo: &ConnectedRepo) -> CoreResult<Option<CompanyId>> {
-        if let Some(project) = repo.project_id {
-            return Ok(Some(self.tasks.get_project(project).await?.company));
-        }
-        let companies = self.org.list_companies().await?;
-        Ok(match companies.as_slice() {
-            [only] => Some(only.id),
-            _ => None,
-        })
-    }
-
     /// Authorise and record an owner change to a repository's project setup.
     async fn project_change(
         &self,
@@ -141,7 +129,7 @@ impl AppCore {
         details: serde_json::Value,
     ) -> CoreResult<String> {
         let by = by_whom(actor, "change a project's setup")?;
-        let (action, resource) = match self.repo_company(repo).await? {
+        let (action, resource) = match repo.company_id {
             Some(c) => (Action::CompanyUpdate, Resource::Company(c)),
             None => (Action::PolicyChange, Resource::Policy),
         };

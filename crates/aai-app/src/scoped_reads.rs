@@ -143,17 +143,6 @@ impl AppCore {
         Ok(out)
     }
 
-    /// The company a connected repository belongs to: its project's.
-    pub(crate) async fn repository_company(
-        &self,
-        id: aai_git::RepositoryId,
-    ) -> CoreResult<Option<CompanyId>> {
-        Ok(match self.git.get_repository(id).await?.project_id {
-            Some(p) => Some(self.tasks.get_project(p).await?.company),
-            None => None,
-        })
-    }
-
     /// [`AppCore::repo_sync_list`] with the repositories `actor` may see.
     pub async fn repo_sync_list_for(&self, actor: &Actor) -> CoreResult<Vec<RepoSyncView>> {
         let mut scope = self.read_scope(actor, Action::CompanyView);
@@ -162,8 +151,7 @@ impl AppCore {
         }
         let mut out = Vec::new();
         for r in self.repo_sync_list().await? {
-            let company = self.repository_company(r.repository_id).await?;
-            if scope.shows(company).await? {
+            if scope.shows(r.company_id).await? {
                 out.push(r);
             }
         }

@@ -159,6 +159,7 @@ pub async fn world() -> World {
     git_service
         .connect_repository(NewConnectedRepo {
             account_id: None,
+            company_id: None,
             project_id: Some(project),
             owner: "studio".into(),
             name: "widgets".into(),

@@ -385,6 +385,7 @@
     "allow-github-disconnect",
     "allow-github-open-page",
     "allow-git-connect-repository",
+    "allow-git-repository-assign",
     "allow-repo-sync-list",
     "allow-repo-sync-remote-branches",
     "allow-repo-sync-work-branch-preview",

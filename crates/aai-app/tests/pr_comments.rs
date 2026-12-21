@@ -67,6 +67,7 @@ async fn repository(core: &AppCore, account: GitAccountId, project: Option<Proje
     let repo = ConnectedRepo {
         id: RepositoryId::new(),
         account_id: Some(account),
+        company_id: None,
         project_id: project,
         owner: "acme".into(),
         name: if project.is_some() { "app" } else { "loose" }.into(),

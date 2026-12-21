@@ -126,18 +126,14 @@ impl GitShared {
         }
     }
 
-    /// A repository connected to the run task's project, with a local clone.
+    /// A repository the run's task may work in, with a local clone (the
+    /// same rule as for external agents).
     async fn repo(&self, run: &RunInfo, args: &Value) -> Result<ConnectedRepo, ToolError> {
         let task = run.require_task()?;
-        let project = task.project.ok_or_else(|| {
-            ToolError::PolicyDenied(
-                "this run's task belongs to no project, and git tools only work on repositories connected to the task's project".into(),
-            )
-        })?;
         let repos: Vec<ConnectedRepo> = self
             .git
             .service
-            .list_project_repositories(project)
+            .repositories_for_work(run.company, task.project)
             .await
             .map_err(git_error)?
             .into_iter()
@@ -152,19 +148,19 @@ impl GitShared {
                         || r.id.to_string() == name
                 })
                 .ok_or_else(|| ToolError::NotFound {
-                    entity: "repository connected to this task's project",
+                    entity: "repository of this task's project or company",
                     id: name.to_string(),
                 }),
             None => {
                 let mut repos = repos;
                 match repos.len() {
                     0 => Err(ToolError::Execution(
-                        "no repository with a local clone is connected to this task's project"
+                        "no repository with a local clone belongs to this task's project or company"
                             .into(),
                     )),
                     1 => Ok(repos.remove(0)),
                     _ => Err(ToolError::InvalidArguments(format!(
-                        "this project has several repositories; pass repository as one of: {}",
+                        "this task can use several repositories; pass repository as one of: {}",
                         repos
                             .iter()
                             .map(ConnectedRepo::full_name)
@@ -252,7 +248,7 @@ fn location(ctx: &ToolContext, w: &ManagedWorktree) -> String {
 
 fn repo_schema(extra: Value) -> Value {
     let mut props = json!({
-        "repository": {"type": "string", "maxLength": 200, "description": "owner/name of the repository; needed only when the project has several."}
+        "repository": {"type": "string", "maxLength": 200, "description": "owner/name of the repository; needed only when the task can use several."}
     });
     if let (Some(p), Some(e)) = (props.as_object_mut(), extra.as_object()) {
         for (k, v) in e {
