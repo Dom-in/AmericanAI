@@ -486,6 +486,7 @@ export const EVENT_KINDS = [
   "settings_changed",
   "emergency_stop",
   "emergency_resume",
+  "device_stop_incomplete",
   "agent_started",
   "agent_resumed",
   "agent_status_changed",

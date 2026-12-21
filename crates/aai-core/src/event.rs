@@ -41,6 +41,9 @@ pub enum EventKind {
     SettingsChanged,
     EmergencyStop,
     EmergencyResume,
+    /// After an emergency stop: a paired device did not confirm it, or part
+    /// of it could not be recorded. The summary is written for the owner.
+    DeviceStopIncomplete,
     // Agent runtime
     AgentStarted,
     AgentResumed,

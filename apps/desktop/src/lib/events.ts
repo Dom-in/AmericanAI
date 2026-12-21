@@ -194,6 +194,8 @@ const BY_KIND: Partial<Record<EventKind, QueryKeyPrefix[]>> = {
   // Stopping pauses runs in flight; releasing lets waiting ones continue.
   emergency_stop: [K.emergencyStop, K.work, K.tasks],
   emergency_resume: [K.emergencyStop, K.work, K.tasks],
+  // Arrives as a notification as well.
+  device_stop_incomplete: [K.notifications],
   // Integration kinds (INTEGRATION_PLAN.md §4). "home" is the digest and the
   // briefing (under work); "agents" is the runs screen (work); "employees" and
   // "team" are org; "reviews" are approvals.
