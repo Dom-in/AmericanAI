@@ -1,6 +1,5 @@
 /** Deleting a company (aai-app company_delete; src-tauri commands/companies.rs). Same mirroring rules as `api.ts`. */
 import { call, type CompanyId, type IsoDateTime } from "./api";
-import type { SavedFile } from "./api-save-as";
 
 /** `CompanyContents`: everything that goes, counted. */
 export interface CompanyContents {
@@ -65,6 +64,12 @@ export interface DeletedCompany {
   employees: Record<string, string>;
 }
 
+export interface SavedSetup {
+  name: string;
+  /** What the file leaves out or changes, in the backend's words. */
+  notes: string[];
+}
+
 export const companyDeleteApi = {
   preview: (id: CompanyId) => call<CompanyDeletionPreview>("company_delete_preview", { id }),
   /** Asks everything of the company to stop; returns what has not ended yet. */
@@ -73,5 +78,5 @@ export const companyDeleteApi = {
   remove: (id: CompanyId, typedName: string) => call<CompanyDeletion>("company_delete", { id, typedName }),
   deleted: () => call<DeletedCompany[]>("deleted_companies_list"),
   /** Opens the system save dialog; `null` when cancelled. */
-  saveSetup: (companyId: CompanyId) => call<SavedFile | null>("bundle_export_file", { companyId }),
+  saveSetup: (companyId: CompanyId) => call<SavedSetup | null>("bundle_export_file", { companyId }),
 };

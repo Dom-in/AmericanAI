@@ -134,6 +134,7 @@ export function DeleteCompanyDialog({ company, onClose }: { company: Company; on
                   <span>{t("companyDelete.openBackups")}</span>
                 </Link>
               </div>
+              <Named title={t("companyDelete.setupNotes")} items={save.data?.notes ?? []} />
             </Part>
 
             <Field label={t("companyDelete.typeName", { name: p.name })}>

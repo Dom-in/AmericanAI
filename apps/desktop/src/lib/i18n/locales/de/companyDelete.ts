@@ -25,6 +25,7 @@ export default {
   unreadable: "konnte nicht geprüft werden",
   copyFirst: "Zuerst eine Kopie behalten?",
   copyHint: "Eine Sicherung kann das ganze Unternehmen zurückbringen, aber keine entfernten Anmeldungen. Eine Einrichtungsdatei behält die Mitarbeiter und ihre Einstellungen, nicht Aufgaben oder Chats.",
+  setupNotes: "In der Datei weggelassen oder geändert:",
   saveSetup: "Einrichtung in Datei speichern",
   setupSaved: "Einrichtung gespeichert: {file}",
   setupFailed: "Die Einrichtung wurde nicht gespeichert",

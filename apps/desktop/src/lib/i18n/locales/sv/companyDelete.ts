@@ -25,6 +25,7 @@ export default {
   unreadable: "kunde inte kontrolleras",
   copyFirst: "Spara en kopia först?",
   copyHint: "En säkerhetskopia kan återställa hela företaget, men inte borttagna inloggningar. En inställningsfil behåller medarbetarna och deras inställningar, inte uppgifter eller chattar.",
+  setupNotes: "Utelämnat ur filen eller ändrat i den:",
   saveSetup: "Spara inställningarna i en fil",
   setupSaved: "Inställningarna sparades: {file}",
   setupFailed: "Inställningarna sparades inte",

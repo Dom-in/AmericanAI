@@ -25,6 +25,7 @@ export default {
   unreadable: "não foi possível verificar",
   copyFirst: "Guardar uma cópia antes?",
   copyHint: "Um backup pode trazer a empresa inteira de volta, mas não os dados de acesso removidos. Um arquivo de configuração guarda os funcionários e seus ajustes, não as tarefas nem as conversas.",
+  setupNotes: "Deixado de fora do arquivo ou alterado nele:",
   saveSetup: "Salvar a configuração em um arquivo",
   setupSaved: "Configuração salva: {file}",
   setupFailed: "A configuração não foi salva",

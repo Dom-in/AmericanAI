@@ -25,6 +25,7 @@ export default {
   unreadable: "nie udało się sprawdzić",
   copyFirst: "Zachować kopię?",
   copyHint: "Z kopii zapasowej można odzyskać całą firmę, ale nie usunięte dane logowania. Plik ustawień zachowuje pracowników i ich ustawienia, bez zadań i rozmów.",
+  setupNotes: "Pominięte w pliku albo w nim zmienione:",
   saveSetup: "Zapisz ustawienia do pliku",
   setupSaved: "Zapisano ustawienia: {file}",
   setupFailed: "Nie zapisano ustawień",

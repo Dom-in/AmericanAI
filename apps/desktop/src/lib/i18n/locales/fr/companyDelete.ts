@@ -25,6 +25,7 @@ export default {
   unreadable: "n'a pas pu être vérifié",
   copyFirst: "Garder une copie avant ?",
   copyHint: "Une sauvegarde peut rétablir toute l'entreprise, mais pas les identifiants supprimés. Un fichier de configuration garde les employés et leurs réglages, pas les tâches ni les discussions.",
+  setupNotes: "Omis du fichier ou modifié dedans :",
   saveSetup: "Enregistrer la configuration dans un fichier",
   setupSaved: "Configuration enregistrée : {file}",
   setupFailed: "La configuration n'a pas été enregistrée",

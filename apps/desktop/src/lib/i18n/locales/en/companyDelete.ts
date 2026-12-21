@@ -25,6 +25,7 @@ export default {
   unreadable: "could not be checked",
   copyFirst: "Keep a copy first?",
   copyHint: "A backup can bring the whole company back, but not removed sign-ins. A setup file keeps the people and their settings, not tasks or chats.",
+  setupNotes: "Left out of the file or changed in it:",
   saveSetup: "Save the setup to a file",
   setupSaved: "Setup saved: {file}",
   setupFailed: "The setup was not saved",
