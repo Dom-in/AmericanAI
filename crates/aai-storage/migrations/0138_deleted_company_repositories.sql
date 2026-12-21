@@ -28,5 +28,20 @@ BEGIN
     WHERE repository_id IN (SELECT id FROM git_repositories WHERE company_id = OLD.id);
     UPDATE git_issue_watches SET enabled = 0
     WHERE repository_id IN (SELECT id FROM git_repositories WHERE company_id = OLD.id);
+    -- Prepared pull requests are its employees' words, waiting for a click.
+    -- One that was opened stays on the host, and in git_trace.
+    DELETE FROM git_proposals
+    WHERE task_id IN (SELECT id FROM tasks WHERE company_id = OLD.id)
+       OR employee_id IN (SELECT id FROM employees WHERE company_id = OLD.id);
     UPDATE git_repositories SET owner_chooses_company = 1 WHERE company_id = OLD.id;
+END;
+
+-- "Open pull requests by itself" (0128) was allowed for one company's work.
+-- It ends when the repository leaves that company, whichever way: the owner
+-- moves it, its project does, or the company is deleted.
+CREATE TRIGGER git_repositories_company_left AFTER UPDATE OF company_id ON git_repositories
+WHEN OLD.company_id IS NOT NULL AND NEW.company_id IS NOT OLD.company_id
+BEGIN
+    UPDATE git_finish_choices SET mode = 'manual' WHERE repository_id = NEW.id;
+    UPDATE git_repositories SET pr_mode = 'manual' WHERE id = NEW.id;
 END;

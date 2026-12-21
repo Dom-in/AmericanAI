@@ -779,6 +779,9 @@ const STAY: &[&str] = &[
     "repo_sync_outcomes",
     // This device's work for another installation; `task_id` is that one's.
     "bridge_held_leases",
+    // The owner's choice per repository; it falls back to "prepare only"
+    // (open_prs.rs). The prepared pull requests, git_proposals, go.
+    "git_finish_choices",
     // The trigger takes the company's people and projects off them.
     "git_repositories",
     "git_trace",
