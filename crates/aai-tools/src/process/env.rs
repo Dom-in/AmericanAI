@@ -39,7 +39,16 @@ pub(super) fn scrub_env(
 /// bare repository, whose `config` could otherwise run programs through
 /// `core.fsmonitor`, `diff.external` or textconv drivers during a read-only
 /// command. (The real `.git` directory is write-protected by the workspace.)
-const FORCED_GIT_CONFIG: &[(&str, &str)] = &[("safe.bareRepository", "explicit")];
+///
+/// The rest keeps the owner's own logins out of an employee's git: no
+/// credential helper (Git Credential Manager), no askpass program and no
+/// extra HTTP header from the owner's config. Empty values clear each list.
+const FORCED_GIT_CONFIG: &[(&str, &str)] = &[
+    ("safe.bareRepository", "explicit"),
+    ("credential.helper", ""),
+    ("core.askPass", ""),
+    ("http.extraHeader", ""),
+];
 
 /// The environment for tool processes: [`scrubbed_env`] plus
 /// [`FORCED_GIT_CONFIG`], appended after any `GIT_CONFIG_*` entries the
