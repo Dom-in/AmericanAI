@@ -54,6 +54,22 @@ const RULES: Rule[] = [
   [/^Emergency stop activated$/, () => ({ key: "stop.title", detail: false })],
   [/^Emergency stop engaged: all agent activity halted$/, () => ({ key: "stop.body", detail: false })],
   [/^Work resumed after emergency stop$/, () => ({ key: "stop.resumed", detail: false })],
+  // aai-app emergency_stop.rs: the resume event's own line
+  [/^Emergency stop released$/, () => ({ key: "stop.released", detail: false })],
+  // aai-comms notification/mapping.rs: titles, "<title>" or "<title>: <name>"
+  ...(
+    [
+      ["Task completed", "notify.taskDone"],
+      ["Task failed", "notify.taskFailed"],
+      ["Task blocked", "notify.taskBlocked"],
+      ["Approval needed", "notify.approval"],
+      ["Agent failed", "notify.agentFailed"],
+      ["Agent blocked", "notify.agentBlocked"],
+      ["Agent resumed", "notify.agentResumed"],
+    ] as const
+  ).map(([title, key]): Rule => [new RegExp(`^${title}(?:: ([^\\n]+))?$`), (m) => (m[1] ? { key: "notify.named", params: { title: t(`backend.${key}`), name: taskTitle(m[1]) }, detail: false } : { key, detail: false })]),
+  // aai-workforce: an agent_completed summary, "<name> completed: <task>" (the bell's body)
+  [/^([^\n:]{1,80}) completed: ([^\n]+)/, (m) => ({ key: "notify.finished", params: { name: m[1] ?? "", task: taskTitle(m[2] ?? "") }, detail: true })],
 ];
 
 /** "Waiting for an available model: <why>" (aai-workforce dispatch.rs). */
