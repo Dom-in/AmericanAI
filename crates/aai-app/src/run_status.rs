@@ -13,7 +13,9 @@
 //! here only tell the owner beforehand what to do first.
 
 use crate::AppCore;
-use crate::work::{ActiveWork, CALL_CANCELLED, EMERGENCY_STOPPED, STOPPED_BY_OWNER};
+use crate::work::{
+    ActiveWork, CALL_CANCELLED, EMERGENCY_STOPPED, REQUEST_CUT_OFF, STOPPED_BY_OWNER,
+};
 use aai_core::id::{CompanyId, EmployeeId, RunId, TaskId};
 use aai_core::{CoreError, CoreResult};
 use aai_runtime::{AgentStatus, Run, StopCause};
@@ -231,7 +233,7 @@ fn pause_reason(run: &Run) -> RunReason {
     }
     match run.state.status_reason.as_deref() {
         Some(EMERGENCY_STOPPED) => RunReason::EmergencyStop,
-        Some(STOPPED_BY_OWNER | CALL_CANCELLED) => RunReason::StoppedByOwner,
+        Some(STOPPED_BY_OWNER | CALL_CANCELLED | REQUEST_CUT_OFF) => RunReason::StoppedByOwner,
         _ => RunReason::Paused,
     }
 }

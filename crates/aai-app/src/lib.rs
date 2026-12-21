@@ -672,7 +672,7 @@ impl AppCore {
                 questions,
             )),
             // Owner pauses park a run after its current step (see `safety::pauses`).
-            pauses.control_after(work.control(emergency_stop.clone())),
+            pauses.control_after(work.control(emergency_stop.clone(), cancellation.clone())),
             EngineConfig::default(),
         )
         .with_shaper(Arc::new(context_shaping::ContextShaper::new(
