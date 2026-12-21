@@ -225,6 +225,8 @@ export interface ExtensionGrant {
   employee_has: boolean | null;
 }
 
+/** The permission to change files, for every way of working. */
+export const CHANGE_FILES = "fs.write";
 /** aai-extagent `PERM_EXTERNAL_AGENT`: working through an app on this PC with the owner's account. */
 export const AGENT_APPS = "external_agent.run";
 

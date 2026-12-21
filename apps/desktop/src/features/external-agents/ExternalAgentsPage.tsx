@@ -51,6 +51,8 @@ function AgentRow({ agent, canManage }: { agent: ExtAgentView; canManage: boolea
             <dd>{conn.detail}</dd>
           </>
         )}
+        <dt>{t("externalAgents.files")}</dt>
+        <dd>{t(`externalAgents.files_${agent.file_work}`)}</dd>
         <dt>{t("externalAgents.quota")}</dt>
         <dd>{usageLines(agent.usage).join("; ") || t("externalAgents.quotaNotReported")}{usageSeen(agent.usage) && <span className="muted"> ({usageSeen(agent.usage)})</span>}</dd>
         <dt>{t("externalAgents.terms")}</dt>

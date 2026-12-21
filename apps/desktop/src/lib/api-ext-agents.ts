@@ -59,6 +59,8 @@ export interface ExtAgentView {
   access: "account" | "api_key";
   /** A run may use the owner's own sign-in, account and plan; only the owner sets it up. */
   owners_sign_in: boolean;
+  /** Whether it can change files in a task, and who limits it (aai-extagent `FileWork`). */
+  file_work: "limited" | "own_rules" | "refused" | "unknown";
   detection: Detection;
   connection: ConnectionStatus;
   /** What the CLI last reported about its usage windows; null when it never did. */
@@ -116,5 +118,7 @@ export const extAgentsApi = {
   setRepoTrusted: (companyId: string, repositoryId: string, trusted: boolean) =>
     call<null>("ext_agent_set_repo_trusted", { companyId, repositoryId, trusted }),
   staffing: (employeeId: string) => call<string | null>("ext_agent_staffing", { employeeId }),
+  /** Lets the employee change files; answers how many held tasks went on. */
+  allowFiles: (employeeId: string) => call<number>("ext_agent_allow_files", { employeeId }),
   setStaffing: (employeeId: string, agentId: string | null) => call<null>("ext_agent_set_staffing", { employeeId, agentId }),
 };

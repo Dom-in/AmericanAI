@@ -148,6 +148,20 @@ pub async fn ext_agent_set_staffing(
         .await?)
 }
 
+/// Let an employee change files in their tasks; tasks held for it go on.
+#[tauri::command]
+pub async fn ext_agent_allow_files(
+    state: State<'_, AppState>,
+    employee_id: EmployeeId,
+) -> ApiResult<usize> {
+    let actor = state.owner.current().await?.actor();
+    let started = state
+        .core
+        .ext_agent_allow_files(&actor, employee_id)
+        .await?;
+    Ok(started.len())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

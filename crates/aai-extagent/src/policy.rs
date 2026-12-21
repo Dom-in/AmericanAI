@@ -11,6 +11,9 @@
 //!    working tree changed that configuration.) In a folder AmericanAI made
 //!    itself ([`LaunchContext::own_folder`]) no such mark exists: the runner
 //!    refuses while there is any agent configuration in it, whoever wrote it.
+//!    The employee must also be allowed to change files
+//!    ([`PERM_CHANGE_FILES`]): a task is held before it starts, never run in
+//!    the hope that no file needs changing.
 //! 4. The first use of each exact spec (by digest) in a company needs the
 //!    owner's approval; changing the spec needs a new one.
 //! 5. A launch is [`RiskLevel::Medium`] (changes stay in the worktree and go
@@ -18,6 +21,7 @@
 //!    under `AlwaysAsk` every launch needs its own one-time approval.
 
 use crate::error::ExtResult;
+use crate::files::{FileWork, PERM_CHANGE_FILES, file_work};
 use crate::spec::{API_KEY_EXPOSURE_WARNING, CUSTOM_CLI_WARNING, ExternalAgentSpec, OutputFormat};
 use crate::store::{ApprovalRecord, ApprovalScope, ApprovalState, ExtAgentStore, StoredSpec};
 use aai_core::id::{CompanyId, EmployeeId};
@@ -129,6 +133,8 @@ pub enum LaunchDecision {
     Denied {
         reason: String,
     },
+    /// The owner has not allowed this employee to change files.
+    FilesNotAllowed,
 }
 
 fn denied(reason: impl Into<String>) -> ExtResult<LaunchDecision> {
@@ -271,6 +277,12 @@ pub async fn check_launch(
             spec.display_name
         ));
     }
+    if !gate
+        .employee_has_permission(ctx.employee, PERM_CHANGE_FILES)
+        .await?
+    {
+        return Ok(LaunchDecision::FilesNotAllowed);
+    }
     let digest = spec.digest()?;
 
     let ask = first_use_reason(stored);
@@ -328,11 +340,18 @@ pub async fn check_launch(
 /// What the owner is asked on first use. Plain about the trust boundary.
 fn first_use_reason(stored: &StoredSpec) -> String {
     let spec: &ExternalAgentSpec = &stored.spec;
+    let tools = if file_work(spec) == FileWork::Limited {
+        "It may read and change files in the task's folder only. Commands, the web, hooks and \
+         MCP servers are switched off. It enforces this itself, outside AmericanAI's per-tool \
+         approvals; you review what it changed."
+    } else {
+        "The CLI's own tools (file edits, commands) run outside AmericanAI's per-tool \
+         approvals; the limits are the worktree, this approval, and review of the resulting \
+         diff."
+    };
     let mut text = format!(
         "First use of external agent \"{}\" ({}). It runs the vendor's own CLI in the \
-         employee's worktree with arguments {:?}. The CLI's own tools (file edits, \
-         commands) run outside AmericanAI's per-tool approvals; the limits are the \
-         worktree, this approval, and review of the resulting diff. Auth: {}.",
+         employee's worktree with arguments {:?}. {tools} Auth: {}.",
         spec.display_name,
         spec.executable,
         spec.args,

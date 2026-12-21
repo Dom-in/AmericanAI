@@ -176,6 +176,8 @@ fn prompt(conversation: &[CliChatMessage], message: &str) -> String {
     )
 }
 
+const FILES_NOT_ALLOWED: &str = "the employee may not change files";
+
 impl AppCore {
     /// Answer one chat message as `req.employee`, through the external agent
     /// the employee works with. `on_text` gets the text as it is written.
@@ -206,6 +208,12 @@ impl AppCore {
             LaunchDecision::Allowed { .. } => {}
             LaunchDecision::NeedsApproval { request } => return stop(needs_approval(request)),
             LaunchDecision::Denied { reason } => return stop(CliChatEnd::NotAllowed { reason }),
+            // Asked only for tasks: an answer in the chat changes no files.
+            LaunchDecision::FilesNotAllowed => {
+                return stop(CliChatEnd::NotAllowed {
+                    reason: FILES_NOT_ALLOWED.into(),
+                });
+            }
         }
         if let Some(seen) = observed(&self.db, &agent).await?
             && let Some((_, at)) = waiting_for_reset(&seen, Utc::now())
@@ -335,6 +343,9 @@ impl AppCore {
                 Ok(())
             }
             LaunchDecision::Denied { reason } => Err(CoreError::PermissionDenied(reason)),
+            LaunchDecision::FilesNotAllowed => {
+                Err(CoreError::PermissionDenied(FILES_NOT_ALLOWED.into()))
+            }
         }
     }
 

@@ -8,7 +8,7 @@ use aai_core::ApprovalPolicy;
 use aai_core::id::EmployeeId;
 use aai_extagent::{
     Allowance, AuthConfig, AuthMode, ExternalAgentSpec, ExternalRunReport, OutputFormat,
-    PERM_EXTERNAL_AGENT, PromptDelivery, RunOutcome, RunStyle, Worktree,
+    PERM_CHANGE_FILES, PERM_EXTERNAL_AGENT, PromptDelivery, RunOutcome, RunStyle, Worktree,
 };
 use aai_org::{CompanyPatch, NewCompany, NewEmployee, RoleKind};
 use aai_runtime::{AgentIdentity, ModelNeeds, Run, StartRun};
@@ -104,7 +104,7 @@ async fn world() -> World {
     };
     core.org.update_company(company.id, patch).await.unwrap();
     let mut hire = NewEmployee::new(company.id, "Ada", "Developer", RoleKind::Specialist);
-    hire.profile.tool_permissions = vec![PERM_EXTERNAL_AGENT.into()];
+    hire.profile.tool_permissions = vec![PERM_EXTERNAL_AGENT.into(), PERM_CHANGE_FILES.into()];
     let ada = core.org.hire_employee(hire).await.unwrap().id;
     core.ext_agent_save(&owner, spec()).await.unwrap();
     core.ext_agent_set_repo_trusted(&owner, company.id, "repo-1", true)

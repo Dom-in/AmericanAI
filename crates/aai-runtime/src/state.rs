@@ -136,6 +136,17 @@ pub enum StopCause {
     /// Not started: the app's own folder holds settings or instructions the
     /// agent would load, and nobody checked them.
     AgentFiles,
+    /// An external agent was not started: the owner has not allowed the
+    /// employee to change files.
+    FilesNotAllowed,
+    /// An external agent was not started: the installed version cannot be
+    /// held to the work folder.
+    AgentTooOld,
+    /// An external agent wanted to change files and was not allowed to. On a
+    /// finished run: only some of them.
+    ChangesDenied,
+    /// An external agent finished without changing any file.
+    NothingChanged,
     /// Not started: work folders need git, and it is not installed.
     GitMissing,
     /// A person rewound it.

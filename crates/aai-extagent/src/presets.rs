@@ -112,6 +112,8 @@ pub fn claude_code_subscription() -> ExternalAgentSpec {
         },
     );
     s.concurrency_group = Some("claude-subscription".into());
+    // Shown and part of the digest the owner approved, so it stays as saved
+    // agents have it. The file rules are added to each launch (`files`).
     s.sandbox_notes = "--permission-mode dontAsk: anything not pre-allowed is denied, never \
                        auto-approved. Add --allowedTools from the employee's grants and \
                        --permission-prompt-tool once AmericanAI serves the approval MCP tool."

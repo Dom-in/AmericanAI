@@ -4,6 +4,7 @@
 mod acp;
 
 mod chat;
+mod task;
 
 use std::io::{Read, Write};
 use std::time::Duration;
@@ -12,17 +13,19 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mode = args.first().map(String::as_str).unwrap_or("");
     match mode {
-        "--version" => println!("fake-cli 1.2.3 (test)"),
-        // Claude Code's print mode, as a chat answer uses it.
-        "-p" => chat::answer(&args),
+        "--version" => task::version(),
+        // Claude Code's print mode: a chat answer, or a task.
+        "-p" if args.iter().any(|a| a == "--safe-mode") => chat::answer(&args),
+        "-p" => task::run(&args),
         "auth" if args.iter().any(|a| a == "--text") => chat::auth_status(),
         // Claude Code's shape (`auth login|status|logout`) and Antigravity's
         // (`login`, `login --status`, `logout`).
         "auth" => account(args.get(1).map_or("", String::as_str), true),
         "login" if args.get(1).is_some_and(|a| a == "--status") => account("status", false),
         "login" | "logout" => account(mode, false),
-        // Reads the prompt file, edits a file in cwd, prints Claude stream-json.
-        "claude" => {
+        // Not Claude Code: another program that asks nobody. Reads the prompt
+        // file, edits a file in cwd, prints Claude stream-json.
+        "writes" => {
             let prompt = std::fs::read_to_string(&args[1]).expect("prompt file");
             std::fs::write("hello.txt", format!("prompt was: {prompt}\n")).expect("write");
             let lines = [

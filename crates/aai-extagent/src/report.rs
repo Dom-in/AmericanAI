@@ -6,7 +6,7 @@ use crate::error::ExtResult;
 use crate::launch::{ExitKind, LaunchOutcome, LineWatch};
 use crate::parse::{
     AgentEvent, LimitNotice, Usage, UsageWindow, cut, fence_for_model, final_text, first_limit,
-    limit_in_line, parse_output, total_usage, usage_windows,
+    limit_in_line, parse_output, total_usage, usage_windows, writes_files,
 };
 use crate::paths::Worktree;
 use crate::spec::ExternalAgentSpec;
@@ -23,6 +23,17 @@ pub struct Handover {
     pub notice: LimitNotice,
     /// Owner-facing ("Claude subscription limit reached until ...").
     pub message: String,
+}
+
+/// A call the CLI refused itself because nobody allowed it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Denial {
+    pub tool: String,
+    /// The file it was about, relative to the work folder when inside it.
+    /// Untrusted; one line, cut. `None` when the CLI did not say.
+    pub target: Option<String>,
+    /// It would have changed a file.
+    pub writes: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -53,6 +64,12 @@ pub struct ExternalRunReport {
     pub stderr_tail: String,
     /// What the run changed according to git: this goes to review.
     pub change_set: ChangeSet,
+    /// Calls the CLI refused itself, each once.
+    #[serde(default)]
+    pub denials: Vec<Denial>,
+    /// It wanted to change files, and none of it was allowed.
+    #[serde(default)]
+    pub no_change_allowed: bool,
     /// Owner-facing warnings (agent config changed on the branch, ...).
     pub warnings: Vec<String>,
     /// Final text and changed files inside the untrusted-content fence.
@@ -126,6 +143,7 @@ pub(crate) async fn build_report(
             touched.join(", ")
         ));
     }
+    let (denials, no_change_allowed) = denials(&events, &changes, worktree);
     let handover = first_limit(&events).map(|notice| Handover {
         message: notice.describe(&spec.display_name),
         notice,
@@ -152,9 +170,70 @@ pub(crate) async fn build_report(
         stdout_truncated: out.stdout_truncated,
         stderr_tail: tail(&out.stderr, STDERR_KEEP / 4),
         change_set: changes,
+        denials,
+        no_change_allowed,
         warnings,
         fenced_summary: fence_for_model(&spec.id, &summary),
     })
+}
+
+/// The denied calls, and whether every change the run tried was denied. The
+/// change set can hold an earlier run's files, so it alone does not tell.
+fn denials(events: &[AgentEvent], changes: &ChangeSet, worktree: &Worktree) -> (Vec<Denial>, bool) {
+    // A call is reported as it happens and again in the final list, which
+    // alone names the file.
+    let mut calls: Vec<(&str, &str, Option<&str>)> = Vec::new();
+    let mut tried = 0;
+    for e in events {
+        match e {
+            AgentEvent::FileChanged { .. } => tried += 1,
+            AgentEvent::Denied { call, name, target } => {
+                match calls.iter_mut().find(|c| !call.is_empty() && c.0 == call) {
+                    Some(known) => known.2 = known.2.or(target.as_deref()),
+                    None => calls.push((call, name, target.as_deref())),
+                }
+            }
+            _ => {}
+        }
+    }
+    let writes = calls.iter().filter(|c| writes_files(c.1)).count();
+    let none = writes > 0 && (changes.files.is_empty() || tried <= writes);
+    let mut out: Vec<Denial> = Vec::new();
+    for (_, tool, target) in calls {
+        let d = Denial {
+            tool: one_line(tool),
+            target: target.map(|t| one_line(&inside(t, worktree))),
+            writes: writes_files(tool),
+        };
+        if !out.contains(&d) {
+            out.push(d);
+        }
+    }
+    (out, none)
+}
+
+/// `path` without the work folder in front of it.
+fn inside(path: &str, worktree: &Worktree) -> String {
+    let plain = |s: &str| s.replace('\\', "/");
+    let (path, root) = (plain(path), plain(&worktree.path().to_string_lossy()));
+    match path.get(..root.len()) {
+        Some(start) if start.eq_ignore_ascii_case(&root) && path[root.len()..].starts_with('/') => {
+            path[root.len() + 1..].to_string()
+        }
+        _ => path,
+    }
+}
+
+fn one_line(s: &str) -> String {
+    const MAX: usize = 160;
+    let flat: String = s
+        .chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect();
+    if flat.chars().count() <= MAX {
+        return flat;
+    }
+    flat.chars().take(MAX).chain(std::iter::once('…')).collect()
 }
 
 /// Stop the run at the first usage-limit / billing / sign-in event, so the
@@ -210,6 +289,7 @@ fn redact_events(events: &mut [AgentEvent], key: &str) -> bool {
             }
             AgentEvent::ToolCall { name, detail } => redact(name, key) | redact(detail, key),
             AgentEvent::FileChanged { path } => redact(path, key),
+            AgentEvent::Denied { target, .. } => target.as_mut().is_some_and(|t| redact(t, key)),
             AgentEvent::Unparsed { line } => redact(line, key),
             AgentEvent::Usage(_) | AgentEvent::UsageWindow(_) | AgentEvent::Limit(_) => false,
         };

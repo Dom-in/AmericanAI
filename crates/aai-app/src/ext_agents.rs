@@ -8,6 +8,7 @@
 //! never reports a quota the CLI does not expose. Every change here needs a
 //! verified human and is audited.
 
+mod files;
 mod gate;
 mod own_folder;
 mod permission;
@@ -35,8 +36,8 @@ use aai_core::id::{CompanyId, EmployeeId};
 use aai_core::{CoreError, CoreResult};
 use aai_extagent::{
     API_KEY_EXPOSURE_WARNING, ApprovalRecord, AuthMode, CUSTOM_CLI_WARNING, ConnectionStatus,
-    Detection, ExternalAgentSpec, OwnFolder, PERM_EXTERNAL_AGENT, RunOutcome, StoredSpec, Worktree,
-    connection_status, detect, open_login_window, presets,
+    Detection, ExternalAgentSpec, FileWork, OwnFolder, PERM_CHANGE_FILES, PERM_EXTERNAL_AGENT,
+    RunOutcome, StoredSpec, Worktree, connection_status, detect, open_login_window, presets,
 };
 use aai_security::{Action, Actor, Resource, Role};
 use serde::Serialize;
@@ -89,6 +90,8 @@ pub struct ExtAgentView {
     /// when it never did (then `quota_note` says so).
     pub usage: Option<ObservedUsage>,
     pub quota_note: &'static str,
+    /// Whether it can change files in a task, and who limits it.
+    pub file_work: FileWork,
     /// Warnings the owner must have read (custom CLI, API-key exposure).
     pub warnings: Vec<&'static str>,
 }
@@ -207,22 +210,26 @@ pub struct ExtRunInput {
 
 impl AppCore {
     /// Stop the external work in `company` whose employee may no longer use
-    /// the agent apps: the permission was taken back, the company stopped
+    /// the agent apps or, for a task, may no longer change files: the
+    /// permission was taken back, the company stopped
     /// allowing it, or the employee was suspended or retired. Call it after
     /// such a change is saved: work is listed before the gate reads the
     /// permission, so work that starts in between is either seen here or
     /// refused there. Work whose permission cannot be read is stopped too.
     pub(crate) async fn stop_ext_work_no_longer_allowed(&self, company: CompanyId) {
-        for (employee, cancel) in self.ext_agents.running_in(company) {
-            let allowed = match self.org.effective_tools(employee).await {
-                Ok(tools) => tools.iter().any(|t| t == PERM_EXTERNAL_AGENT),
+        for r in self.ext_agents.running_in(company) {
+            let allowed = match self.org.effective_tools(r.employee).await {
+                Ok(tools) => {
+                    let has = |p: &str| tools.iter().any(|t| t == p);
+                    has(PERM_EXTERNAL_AGENT) && (!r.task || has(PERM_CHANGE_FILES))
+                }
                 Err(e) => {
                     tracing::warn!(error = %e, "could not read an employee's permissions; stopping their outside-app work");
                     false
                 }
             };
             if !allowed {
-                cancel.cancel();
+                r.cancel.cancel();
             }
         }
     }
@@ -265,6 +272,7 @@ impl AppCore {
             warnings: warnings_of(&spec),
             access: AccessKind::of(spec.auth.mode),
             owners_sign_in: may_use_owners_sign_in(&spec),
+            file_work: aai_extagent::file_work(&spec),
             spec,
             saved,
             enabled,

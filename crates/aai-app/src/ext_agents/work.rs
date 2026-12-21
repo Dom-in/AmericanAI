@@ -16,7 +16,7 @@ use aai_core::{CoreError, CoreResult};
 use aai_extagent::{ApprovalState, ExternalRunReport, RunOutcome};
 use aai_runtime::{Run, StopCause};
 use aai_tasks::Task;
-use aai_workforce::{ExternalOutcome, ExternalWork};
+use aai_workforce::{ExternalNotice, ExternalOutcome, ExternalWork};
 use async_trait::async_trait;
 use chrono::Utc;
 use std::sync::{Arc, OnceLock};
@@ -40,7 +40,25 @@ impl ExtWork {
     }
 }
 
-fn finished(report: &ExternalRunReport, place: &WorkPlace) -> ExternalOutcome {
+/// At most this many files are named to the owner.
+const NAMED_FILES: usize = 5;
+
+/// The files (or commands) the agent was not allowed to touch.
+fn not_allowed(report: &ExternalRunReport, only_writes: bool) -> String {
+    let named: Vec<&str> = report
+        .denials
+        .iter()
+        .filter(|d| d.writes || !only_writes)
+        .filter_map(|d| d.target.as_deref())
+        .collect();
+    let mut text = named[..named.len().min(NAMED_FILES)].join(", ");
+    if named.len() > NAMED_FILES {
+        text.push_str(", …");
+    }
+    text
+}
+
+fn finished(name: &str, report: &ExternalRunReport, place: &WorkPlace) -> ExternalOutcome {
     if let Some(h) = &report.handover {
         return ExternalOutcome::Later {
             reason: h.message.clone(),
@@ -48,6 +66,12 @@ fn finished(report: &ExternalRunReport, place: &WorkPlace) -> ExternalOutcome {
         };
     }
     let success = report.succeeded();
+    if success && report.no_change_allowed {
+        return ExternalOutcome::Held {
+            reason: not_allowed(report, true),
+            cause: StopCause::ChangesDenied,
+        };
+    }
     let mut summary = report.fenced_summary.clone();
     summary.push_str("\n\n");
     summary.push_str(&place.changes_note(report.change_set.files.len()));
@@ -58,10 +82,38 @@ fn finished(report: &ExternalRunReport, place: &WorkPlace) -> ExternalOutcome {
             (false, None) => " The agent was stopped.".to_string(),
         });
     }
+    for d in &report.denials {
+        let what = d.target.as_deref().unwrap_or("something it did not name");
+        summary.push_str(&if d.writes {
+            format!("\n{name} wanted to change {what} but was not allowed.")
+        } else {
+            format!(
+                "\n{name} wanted to use {} on {what} but was not allowed.",
+                d.tool
+            )
+        });
+    }
     for w in &report.warnings {
         summary.push_str(&format!("\nWarning: {w}"));
     }
-    ExternalOutcome::Finished { summary, success }
+    let notice = if report.denials.iter().any(|d| d.writes) {
+        Some(ExternalNotice {
+            cause: StopCause::ChangesDenied,
+            detail: not_allowed(report, true),
+        })
+    } else if report.change_set.files.is_empty() {
+        Some(ExternalNotice {
+            cause: StopCause::NothingChanged,
+            detail: String::new(),
+        })
+    } else {
+        None
+    };
+    ExternalOutcome::Finished {
+        summary,
+        success,
+        notice,
+    }
 }
 
 /// Keep what the CLI reported for the run's trace. A failure to keep it is
@@ -151,7 +203,11 @@ impl ExternalWork for ExtWork {
                 if !place.publishes() {
                     core.record_own_results(run, &place.worktree).await;
                 }
-                finished(&report, &place)
+                let name = match core.ext_agent_spec(agent).await {
+                    Ok((spec, _, _)) => spec.display_name,
+                    Err(_) => agent.to_string(),
+                };
+                finished(&name, &report, &place)
             }
             RunOutcome::NeedsApproval { request } => ExternalOutcome::NeedsApproval {
                 reason: format!(
@@ -160,6 +216,17 @@ impl ExternalWork for ExtWork {
                 ),
             },
             RunOutcome::Denied { reason } => ExternalOutcome::Denied { reason },
+            RunOutcome::FilesNotAllowed => ExternalOutcome::Held {
+                reason: "the owner has not allowed this employee to change files".into(),
+                cause: StopCause::FilesNotAllowed,
+            },
+            RunOutcome::TooOld { found } => ExternalOutcome::Held {
+                reason: format!(
+                    "{agent} on this computer is too old to keep its changes inside the work \
+                     folder (version: {found})"
+                ),
+                cause: StopCause::AgentTooOld,
+            },
             RunOutcome::AgentFiles { files } => ExternalOutcome::NoWorkPlace {
                 reason: format!("an earlier run left agent settings: {}", files.join(", ")),
                 cause: StopCause::AgentFiles,
