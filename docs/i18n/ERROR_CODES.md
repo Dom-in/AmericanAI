@@ -129,6 +129,7 @@ show their scrubbed English text until each gets its own key.
 | `backup.no_restore_staged` | No restore is staged, so there is nothing to apply. | – | `commands/backups.rs:105` |
 | `bundle.preview_not_found` | That import preview has expired. Open the file again. | – | `commands/bundle.rs:53` |
 | `bundle.human_only` | An import must be applied by a signed-in person. | – | `commands/bundle.rs:113` |
+| `undo.files_changed` | The files of this work changed after you opened it, so nothing was restored. Look at the list again. | – | `commands/undo.rs` |
 | `digest.bad_date` | "{date}" is not a date (YYYY-MM-DD). | `date` | `commands/digest.rs:43` |
 | `planning.human_only` | Planning decisions are made by a signed-in person. | – | `crates/aai-app/src/planning.rs:237` |
 | `ext_agent.owners_own` | Only the owner can do this. The agent app works on the owner's own account and plan, so ask the owner. | – | `crates/aai-app/src/ext_agents.rs` `OWNERS_OWN_ACCOUNT` |
@@ -148,6 +149,9 @@ show their scrubbed English text until each gets its own key.
 | `update.check_first` | Check for updates first. | – | `:304` |
 | `update.download_first` | Download the update first. | – | `:370` |
 | `update.download_superseded` | Another update check ran during the download. Download again. | – | `:328` |
+| `update.recheck_failed` | The update server could not be asked whether this version is still offered. Nothing was installed. | – | `confirm_offered` |
+| `update.withdrawn` | This version is no longer offered. Nothing was installed. | – | `refusal` |
+| `update.replaced` | Another package is offered now. Nothing was installed. Download it again. | – | `refusal` |
 | `update.dev_build` | This is a development build. Updates can be checked but not installed. | – | `:360` |
 | `update.signature_mismatch` | The downloaded update no longer matches its signature and was discarded. | – | `:378` |
 | `update.installer_failed` | The installer could not be started. | – | `:386` |

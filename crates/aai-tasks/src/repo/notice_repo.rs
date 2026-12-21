@@ -100,19 +100,29 @@ impl NoticeRepo {
             .collect()
     }
 
-    /// Remove every notice of `task` and every notice about it.
+    /// Remove every notice of `task`, and those about it except `held`.
     pub async fn delete_involving(
         tx: &mut Transaction<'static, Sqlite>,
         task: TaskId,
     ) -> Result<u64, StorageError> {
         let id = task.to_string();
         let done =
-            sqlx::query("DELETE FROM work_overlap_notices WHERE task_id=? OR other_task_id=?")
+            sqlx::query("DELETE FROM work_overlap_notices WHERE task_id=? OR (other_task_id=? AND kind<>'held')")
                 .bind(&id)
                 .bind(&id)
                 .execute(&mut **tx)
                 .await?;
         Ok(done.rows_affected())
+    }
+
+    pub async fn held(&self) -> Result<Vec<OverlapNotice>, StorageError> {
+        let rows = sqlx::query(
+            "SELECT task_id, other_task_id, company_id, kind, other_title, files, modules, reason, at
+             FROM work_overlap_notices WHERE kind='held' ORDER BY task_id, at",
+        )
+        .fetch_all(&self.pool)
+        .await?;
+        rows.iter().map(row_to_notice).collect()
     }
 
     pub async fn for_company(

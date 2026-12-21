@@ -7,7 +7,8 @@ import { Badge, Button, ErrorState, Spinner } from "@/components/ui";
 import { reviewInboxApi, type DiffFile, type InboxItem } from "@/lib/api-review-inbox";
 import { undoApi } from "@/lib/api-undo";
 import { queryKeys } from "@/lib/events";
-import { CHANGE_TONE, UNDO_KEY, changeLabel } from "@/lib/undo";
+import { CHANGE_TONE, UNDO_KEY, changeLabel, noDiffText, shownDiff } from "@/lib/undo";
+import "@/features/undo/undo.css";
 import { formatRelative } from "@/lib/format";
 import { formatNumber, t as tt } from "@/lib/i18n";
 import { MoreOptions } from "@/features/tasks/MoreOptions";
@@ -164,7 +165,7 @@ export function InboxFiles({ item, comments, onComments }: { item: InboxItem; co
                 <Button size="sm" variant="ghost" onClick={() => setDraft(null)}>
                   {tt("common.back")}
                 </Button>
-                <Button size="sm" variant="primary" onClick={save} disabled={!draft.text.trim()}>
+                <Button size="sm" variant="primary" onClick={save} why={!draft.text.trim() && tt("whyOff.write")}>
                   {tt("reviewInbox.addComment")}
                 </Button>
               </span>
@@ -191,6 +192,6 @@ function FileDiffView({ file }: { file: DiffFile }) {
   const change = changes.data.files.find((c) => c.file.rel_path === file.path);
   if (!change) return <p className="muted">{tt("reviewInbox.diffMissing")}</p>;
   const d = change.diff;
-  if (d.kind === "summary") return <p className="faint">{tt("undo.noTextDiff", { reason: d.reason })}</p>;
-  return <pre className="undo-diff mono selectable">{d.unified || tt("reviewInbox.diffEmpty")}</pre>;
+  if (d.kind === "summary") return <p className="faint">{noDiffText(d.reason)}</p>;
+  return <pre className="undo-diff mono selectable">{shownDiff(d.unified) || tt("reviewInbox.diffEmpty")}</pre>;
 }

@@ -16,6 +16,7 @@ import type {
 } from "./types";
 import { FAILURE_CONDITIONS } from "./types";
 import { localizeFields, plural, t } from "@/lib/i18n";
+import { modelReason } from "@/lib/modelReasons";
 
 export const MAX_ATTEMPTS = 5;
 export const MAX_WAIT_SECONDS = 3600;
@@ -76,8 +77,8 @@ localizeFields(STEP_LABEL, "fallbackBlocks.step", ["try", "wait", "ask_owner", "
  * (the buttons inside a block are not Tab stops, so sighted keyboard users need it).
  */
 export const KEYBOARD_HINTS: readonly { keys: readonly string[]; action: string }[] = [
-  { keys: ["Up", "Down"], action: "select a block" },
-  { keys: ["Alt+Up", "Alt+Down"], action: "move it" },
+  { keys: ["↑", "↓"], action: "select a block" },
+  { keys: ["Alt+↑", "Alt+↓"], action: "move it" },
   { keys: ["Delete"], action: "remove it" },
   { keys: ["A"], action: "add a block" },
   { keys: ["Ctrl+Z"], action: "undo" },
@@ -316,7 +317,7 @@ export function validateChain(steps: readonly ChainStep[], models: readonly Mode
     }
     const verdict = eligibility?.steps[step.id];
     if (verdict && !verdict.eligible) {
-      add(step.id, "error", verdict.reason ?? t("fallbackBlocks.notAllowedRole"));
+      add(step.id, "error", (verdict.reason && modelReason(verdict.reason)) ?? t("fallbackBlocks.notAllowedRole"));
     }
   });
   return issues;

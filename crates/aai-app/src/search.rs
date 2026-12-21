@@ -12,7 +12,7 @@ use crate::AppCore;
 use crate::company_scope::ShownCompanies;
 use crate::conversations::ConversationId;
 use aai_comms::{ChannelKind, Participant, SearchQuery};
-use aai_core::id::{CompanyId, EmployeeId, ProjectId, TaskId};
+use aai_core::id::{ChannelId, CompanyId, EmployeeId, ProjectId, TaskId};
 use aai_core::{CoreError, CoreResult};
 use aai_org::{Company, Employee};
 use aai_tasks::{SortKey, TaskFilter, TaskSort};
@@ -69,7 +69,11 @@ pub enum SearchTarget {
     Departments {
         company_id: CompanyId,
     },
-    /// No screen shows this record yet (e.g. a team channel message from the owner).
+    /// A team channel or the announcements, on the Communication page.
+    Channel {
+        id: ChannelId,
+    },
+    /// No screen shows this record.
     None,
 }
 
@@ -397,7 +401,7 @@ impl AppCore {
                 continue;
             }
             let (where_, target) =
-                channel_place(channel.kind, channel_label(channel), company, m.author);
+                channel_place(channel, channel_label(channel), company, m.author);
             let (company_id, company_name) = match company {
                 Some(c) => company_hit(c),
                 None => (None, None),
@@ -439,7 +443,7 @@ fn channel_label(channel: &aai_comms::Channel) -> String {
 }
 
 fn channel_place(
-    kind: ChannelKind,
+    channel: &aai_comms::Channel,
     name: String,
     company: Option<CompanyId>,
     author: Participant,
@@ -448,7 +452,7 @@ fn channel_place(
         Participant::Employee(id) => SearchTarget::Employee { id },
         _ => SearchTarget::None,
     };
-    match kind {
+    match channel.kind {
         ChannelKind::Task(id) => ("a task discussion".into(), SearchTarget::Task { id }),
         ChannelKind::Project(id) => (name, SearchTarget::Project { id }),
         ChannelKind::Department(_) => (
@@ -458,7 +462,9 @@ fn channel_place(
             }),
         ),
         ChannelKind::Direct => ("a direct conversation".into(), by_author),
-        ChannelKind::Team | ChannelKind::Announcements => (name, by_author),
+        ChannelKind::Team | ChannelKind::Announcements => {
+            (name, SearchTarget::Channel { id: channel.id })
+        }
     }
 }
 

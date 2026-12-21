@@ -1,4 +1,6 @@
 export default {
+  ownPlanApp: "{app} (din prenumeration)",
+  apiKeyApp: "{app} (API-nyckel)",
   title: "AI-appar på den här datorn",
   description: "AI-appar som Claude Code som dina anställda kan arbeta genom. Du loggar själv in i appen eller använder en nyckel du har sparat.",
   checkAgain: "Kontrollera igen",
@@ -49,7 +51,6 @@ export default {
   notEnabled: "{name} (inte aktiverad)",
   repos: "Betrodda repositoryn",
   reposNote: "Vissa appar läser inställningar från ett repository. De arbetar bara i ett repository du litar på här, och aldrig när en gren har ändrat de inställningarna.",
-  noRepos: "Företaget har inga anslutna repositoryn.",
   noClone: "Ingen lokal klon",
   trustConfig: "Lita på dess konfiguration",
   trustFailed: "Kunde inte ändra förtroendet för {name}",
@@ -60,4 +61,7 @@ export default {
   usageSeen: "rapporterat {when}",
   companyStays: "Företagets regler hade redan ändrats och kunde inte återställas: {reason}",
   quotaNotReported: "Inte tillgängligt: appen har ännu inte rapporterat sin användning under en körning. AmericanAI visar bara det appen själv rapporterar och uppskattar aldrig.",
+  "keyExposure": "Med en API-nyckel får appen nyckeln på den här datorn, så AI:n som arbetar i den kan läsa den. AmericanAI letar efter nyckeln i resultat och ändringar men kan inte hindra att den skickas någon annanstans. Använd en nyckel med utgiftsgräns, bara för den här appen, och byt ut den om en rapport säger att den läckt.",
+  oneAccount: "Ett konto i taget: appens tillverkare beskriver inget sätt för andra program att hålla flera isär.",
+  manageAccount: "Hantera kontot",
 };

@@ -83,7 +83,7 @@ export function QuestionCard({ question: q, busy, onAnswer, hideTask }: Question
         </Field>
       )}
       <div className="question-actions">
-        <Button type="submit" variant="primary" icon={Send} busy={busy} disabled={!answer}>
+        <Button type="submit" variant="primary" icon={Send} busy={busy} why={!answer && t("whyOff.answer")}>
           {t("questions.send")}
         </Button>
         <Button variant="ghost" disabled={busy} onClick={() => onAnswer({ kind: "leave_to_employee" })}>

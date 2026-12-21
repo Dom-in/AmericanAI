@@ -13,9 +13,10 @@ use crate::AppCore;
 use aai_core::id::EmployeeId;
 use aai_core::{CoreError, CoreResult};
 use aai_extagent::{ApprovalState, ExternalRunReport, RunOutcome, Worktree};
+use aai_git::ManagedWorktree;
 use aai_git::pr::TemplateVars;
 use aai_git::worktree::{NewWorktree, WorktreeStatus};
-use aai_git::{GitCli, ManagedWorktree};
+use aai_memory::knowledge::Work;
 use aai_runtime::Run;
 use aai_tasks::Task;
 use aai_workforce::{CompanyGit, ExternalOutcome, ExternalWork};
@@ -147,7 +148,7 @@ impl ExternalWork for ExtWork {
         }
         let repo = match core.task_repo(task).await? {
             Ok(r) => r,
-            Err(reason) => return Ok(ExternalOutcome::Denied { reason }),
+            Err(outcome) => return Ok(outcome),
         };
         let Some(root) = repo.local_path.clone() else {
             return Ok(ExternalOutcome::Denied {
@@ -157,7 +158,7 @@ impl ExternalWork for ExtWork {
         let company_git = CompanyGit::new(
             core.db.clone(),
             core.git.clone(),
-            GitCli::new(),
+            core.git.cli().clone(),
             core.workspaces_dir(),
         );
         let wt = worktree_for(&company_git, task, run, &repo, &root).await?;
@@ -174,6 +175,30 @@ impl ExternalWork for ExtWork {
                 String::new()
             }
         };
+        // Its program has none of our tools, so what the Knowledge Base says
+        // about the task goes along.
+        let about = format!("{} {}", task.title, task.description);
+        let known = core
+            .knowledge_for_cli(
+                task.company,
+                run.employee_id,
+                Some(&Work::Run(run.id)),
+                &about,
+            )
+            .await;
+        // What the employee learned from earlier work, as the engine's
+        // employees are given it (`LearningPreparer`).
+        let lessons = match core
+            .learning
+            .lesson_context(run.employee_id, &run.objective)
+            .await
+        {
+            Ok(lessons) => lessons,
+            Err(e) => {
+                tracing::warn!(task = %task.id, error = %e, "could not read the employee's lessons; continuing without them");
+                Default::default()
+            }
+        };
         let permissions = core
             .ext_run_permissions(run, task.company, agent, &wt.path)
             .await?;
@@ -187,9 +212,12 @@ impl ExternalWork for ExtWork {
                     repository: repo.id.to_string(),
                     spec_id: agent.to_string(),
                     worktree,
-                    prompt: format!("{}\n\n{goal}", run.objective)
-                        .trim_end()
-                        .to_string(),
+                    prompt: [run.objective.as_str(), &goal, &known, &lessons.block]
+                        .into_iter()
+                        .map(str::trim_end)
+                        .filter(|part| !part.is_empty())
+                        .collect::<Vec<_>>()
+                        .join("\n\n"),
                     // The commit the branch started from: what the CLI's
                     // repository-config check compares against.
                     base_ref: Some(wt.base_commit.clone()),
@@ -201,6 +229,14 @@ impl ExternalWork for ExtWork {
         Ok(match outcome {
             RunOutcome::Finished(report) => {
                 record_trace(core, run, agent, &report).await;
+                // Given only once the app really ran.
+                if let Err(e) = core
+                    .learning
+                    .note_given(run.id, task.id, &lessons.lessons)
+                    .await
+                {
+                    tracing::warn!(run = %run.id, error = %e, "could not record which lessons the run was given");
+                }
                 finished(&report, &wt)
             }
             RunOutcome::NeedsApproval { request } => ExternalOutcome::NeedsApproval {

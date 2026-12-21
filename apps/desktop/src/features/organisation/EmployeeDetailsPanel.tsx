@@ -7,6 +7,7 @@ import { formatDateTime, formatRelative } from "@/lib/format";
 import { ROLE_LABEL } from "@/lib/work";
 import { EmployeePauseButton, EmployeePausedMark } from "@/features/pauses/EmployeePause";
 import { t as tt } from "@/lib/i18n";
+import { templateText } from "@/lib/templateText";
 import { lastActiveAt } from "./people";
 
 /** A change to the employee: `what` is toasted on success, `refused` titles the error otherwise. */
@@ -24,7 +25,7 @@ interface HeadProps {
 }
 
 /** Head of the profile: who this is, what state they are in and the everyday actions. */
-export function EmployeeHero({ view, org, busy, onAct, onEdit }: HeadProps & { onEdit: () => void }) {
+export function EmployeeHero({ view, org, busy, onAct, onEdit, onBringBack }: HeadProps & { onEdit: () => void; onBringBack: () => void }) {
   const e = view.employee;
   const retired = e.status === "retired";
   return (
@@ -37,16 +38,21 @@ export function EmployeeHero({ view, org, busy, onAct, onEdit }: HeadProps & { o
           {!(view.current_run && e.status === "working") && <EmploymentMark status={e.status} />}
           {view.current_run && <AgentStatusMark status={view.current_run.status} />}
           <Badge>{ROLE_LABEL[e.role_kind]}</Badge>
-          <EmployeePausedMark employee={e} names={{ company: view.company_name, departments: new Map((org?.departments ?? []).map((d) => [d.id, d.name] as const)) }} />
+          <EmployeePausedMark employee={e} names={{ company: view.company_name, departments: new Map((org?.departments ?? []).map((d) => [d.id, templateText(d.name)] as const)) }} />
         </div>
       </div>
       <div className="profile-actions">
-        {(e.status === "suspended" || retired) && (
+        {retired && (
+          <Button size="sm" variant="primary" onClick={onBringBack} busy={busy}>
+            {tt("org.reinstate")}
+          </Button>
+        )}
+        {e.status === "suspended" && (
           <Button size="sm" variant="primary" onClick={() => onAct({ what: tt("org.reinstated", { name: e.name }), refused: tt("org.reinstateRefused"), run: () => api.employeeReinstate(e.id) })} busy={busy}>
             {tt("org.reinstate")}
           </Button>
         )}
-        <Button size="sm" icon={Pencil} onClick={onEdit} disabled={retired}>
+        <Button size="sm" icon={Pencil} onClick={onEdit} why={retired && tt("whyOff.left")}>
           {tt("common.edit")}
         </Button>
         <EmployeePauseButton employee={e} disabled={retired} />
@@ -81,7 +87,7 @@ export function EmployeeDetailsPanel({ view, org, busy, onAct }: HeadProps) {
             <option value="">{tt("tasks.none")}</option>
             {(org?.departments ?? []).map((d) => (
               <option key={d.id} value={d.id}>
-                {d.name}
+                {templateText(d.name)}
               </option>
             ))}
           </select>

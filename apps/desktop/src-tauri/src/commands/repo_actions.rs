@@ -12,14 +12,19 @@ use aai_core::id::TaskId;
 use aai_git::RepositoryId;
 use tauri::State;
 
-/// The actions, their recent runs and the folders they can run in.
+/// The actions, their recent runs (with `task_id`, those in its folder) and
+/// the folders they can run in.
 #[tauri::command]
 pub async fn repo_actions(
     state: State<'_, AppState>,
     repository_id: RepositoryId,
+    task_id: Option<TaskId>,
 ) -> ApiResult<RepoActionsView> {
     let actor = state.owner.current().await?.actor();
-    Ok(state.core.repo_actions(&actor, repository_id).await?)
+    Ok(state
+        .core
+        .repo_actions_for(&actor, repository_id, task_id)
+        .await?)
 }
 
 /// What approving this text would cover. Stores nothing.

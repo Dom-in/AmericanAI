@@ -3,12 +3,15 @@ import { useEffect, useRef, type FocusEvent, type RefObject } from "react";
 import { Switch } from "@/components/ui";
 import { t, useT } from "@/lib/i18n";
 import { AreaRow } from "./AreaRow";
-import { moreGroups, type NavBadge } from "./nav";
+import { moreGroups, type NavArea, type NavBadge, type NavNeeds } from "./nav";
 
 interface Props {
   /** The More button: focus returns to it, and a press on it is not "outside". */
   anchor: RefObject<HTMLButtonElement | null>;
   badges: ReadonlyMap<string, NavBadge>;
+  /** What the person has: areas that need more are left out. */
+  has: NavNeeds;
+  current: NavArea | undefined;
   pinned: readonly string[];
   onTogglePin: (id: string) => void;
   showAll: boolean;
@@ -16,7 +19,7 @@ interface Props {
   onClose: () => void;
 }
 
-export function MorePanel({ anchor, badges, pinned, onTogglePin, showAll, onShowAllChange, onClose }: Props) {
+export function MorePanel({ anchor, badges, has, current, pinned, onTogglePin, showAll, onShowAllChange, onClose }: Props) {
   useT();
   const ref = useRef<HTMLElement>(null);
   const close = useRef(onClose);
@@ -51,7 +54,7 @@ export function MorePanel({ anchor, badges, pinned, onTogglePin, showAll, onShow
   return (
     <nav ref={ref} className="more-panel" id="more-panel" aria-label={t("app.moreTitle")} onBlur={onBlur}>
       <div className="more-groups">
-        {moreGroups().map(({ hub, areas }) => (
+        {moreGroups(has, current).map(({ hub, areas }) => (
           <section key={hub.id} className="more-group" aria-labelledby={`more-${hub.id}`}>
             <h2 className="more-head" id={`more-${hub.id}`}>
               {hub.label}

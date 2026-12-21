@@ -56,7 +56,7 @@ export function NoteComposer({ runId, taskId, hint }: { runId: string | null; ta
       </Field>
       <div className="row-actions">
         <span className="faint">{t("steer.guidanceOnly")}</span>
-        <Button type="submit" size="sm" icon={Send} disabled={!text || tooLong} busy={send.isPending}>
+        <Button type="submit" size="sm" icon={Send} why={!text && t("whyOff.write")} disabled={tooLong} busy={send.isPending}>
           {t("steer.send")}
         </Button>
       </div>

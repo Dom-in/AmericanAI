@@ -5,7 +5,8 @@ import { Button, EmptyState, Field } from "@/components/ui";
 import { toast } from "@/lib/toast";
 import { Loaded, useAdapterLoad } from "./common";
 import { parseRepoInput, suggestClonePath, validateClonePath } from "./logic";
-import type { ConnectedRepo, GitAccount, RepositoriesApi } from "./types";
+import { CompanyFields, nothingToChoose, type CompanyChoice } from "./RepoCompany";
+import type { CompanyRef, ConnectedRepo, GitAccount, RepositoriesApi } from "./types";
 import { useT } from "@/lib/i18n";
 
 /** Repositories shown to pick from; typing narrows them down. */
@@ -31,17 +32,17 @@ export function ConnectRepoDialog({ api, open, onClose, onConnected, cloneBase, 
 
 function ConnectRepoDialogOpen({ api, onClose, onConnected, cloneBase, addAccount, reachable }: Omit<ConnectRepoDialogProps, "open">) {
   const t = useT();
-  const { load, reload } = useAdapterLoad(() => api.listAccounts(), "accounts");
+  const { load, reload } = useAdapterLoad(() => Promise.all([api.listAccounts(), api.listCompanies()]), "accounts");
   return (
     <Dialog open onClose={onClose} title={t("repositories.connect.title")} description={t("repositories.connect.description")}>
       <Loaded load={load} title={t("repositories.connect.accountsFailed")} onRetry={reload}>
-        {(accounts) => <ConnectForm api={api} accounts={accounts} onClose={onClose} onConnected={onConnected} cloneBase={cloneBase} addAccount={addAccount?.(reload)} reachable={reachable} />}
+        {([accounts, companies]) => <ConnectForm api={api} accounts={accounts} companies={companies} onClose={onClose} onConnected={onConnected} cloneBase={cloneBase} addAccount={addAccount?.(reload)} reachable={reachable} />}
       </Loaded>
     </Dialog>
   );
 }
 
-export function ConnectForm({ api, accounts, onClose, onConnected, cloneBase, addAccount, reachable }: { api: RepositoriesApi; accounts: GitAccount[]; onClose: () => void; onConnected: (repo: ConnectedRepo) => void; cloneBase?: string | undefined; addAccount?: ReactNode; reachable?: ConnectRepoDialogProps["reachable"] }) {
+export function ConnectForm({ api, accounts, companies = [], onClose, onConnected, cloneBase, addAccount, reachable }: { api: RepositoriesApi; accounts: GitAccount[]; companies?: readonly CompanyRef[]; onClose: () => void; onConnected: (repo: ConnectedRepo) => void; cloneBase?: string | undefined; addAccount?: ReactNode; reachable?: ConnectRepoDialogProps["reachable"] }) {
   const t = useT();
   const usable = accounts.filter((a) => a.enabled && a.has_token);
   const [chosenId, setAccountId] = useState("");
@@ -50,6 +51,8 @@ export function ConnectForm({ api, accounts, onClose, onConnected, cloneBase, ad
   const [repoText, setRepoText] = useState("");
   const [path, setPath] = useState("");
   const [pathTouched, setPathTouched] = useState(false);
+  // The only company is chosen already; with several the owner says which.
+  const [home, setHome] = useState<CompanyChoice>({ companyId: companies.length === 1 ? companies[0]!.id : "", projectId: "" });
   const [busy, setBusy] = useState(false);
   const [tried, setTried] = useState(false);
   const [reach, setReach] = useState<{ account: string; names: readonly string[] }>({ account: "", names: [] });
@@ -80,14 +83,15 @@ export function ConnectForm({ api, accounts, onClose, onConnected, cloneBase, ad
   const shownPath = pathTouched ? path : parsed && cloneBase ? suggestClonePath(cloneBase, parsed.name) : path;
   const repoError = repoText.trim() && !parsed ? t("repositories.connect.repoInvalid") : null;
   const pathError = shownPath ? validateClonePath(shownPath) : null;
-  const ready = Boolean(accountId && parsed && shownPath && !pathError);
+  const homeMissing = companies.length > 0 && !home.companyId;
+  const ready = Boolean(!homeMissing && accountId && parsed && shownPath && !pathError);
 
   const connect = async () => {
     setTried(true);
     if (!ready || !parsed) return;
     setBusy(true);
     try {
-      const repo = await api.connectRepository({ account_id: accountId, owner: parsed.owner, name: parsed.name, local_path: shownPath.trim() });
+      const repo = await api.connectRepository({ account_id: accountId, owner: parsed.owner, name: parsed.name, local_path: shownPath.trim(), ...(home.companyId ? { company_id: home.companyId } : {}), ...(home.projectId ? { project_id: home.projectId } : {}) });
       toast("success", t("repositories.connect.connected", { name: `${repo.owner}/${repo.name}` }), t("repositories.connect.connectedHint"));
       onConnected(repo);
     } catch (e) {
@@ -118,6 +122,7 @@ export function ConnectForm({ api, accounts, onClose, onConnected, cloneBase, ad
           ))}
         </div>
       )}
+      {!nothingToChoose(companies) && <CompanyFields companies={companies} value={home} error={tried && homeMissing ? t("repositories.company.choose") : null} onChange={setHome} />}
       <Field label={t("repositories.connect.cloneInto")} error={pathError ?? (tried && !shownPath ? t("repositories.connect.chooseFolder") : null)} hint={t("repositories.connect.cloneHint")}>
         {(p) => (
           <input

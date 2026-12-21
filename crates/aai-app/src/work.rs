@@ -110,8 +110,10 @@ struct Inner {
     stops: HashSet<RunId>,
     errors: HashMap<TaskId, WorkError>,
     recovery: Option<RecoveryReport>,
-    /// Account state at the last automatic retry of waiting runs.
-    last_resource_fingerprint: Option<String>,
+    /// What the accounts looked like when each waiting run last had to wait.
+    /// A run is retried when they look different; one without an entry (a
+    /// restart, or its employee was busy at the last retry) is retried anyway.
+    waited_under: HashMap<RunId, String>,
     /// Work held at pick-up by an owner pause, until it starts.
     held: HashMap<TaskId, crate::safety::HeldWork>,
     /// When each employee's last worker ended, for the wake cooldown.
@@ -290,6 +292,7 @@ impl AppCore {
     ///
     /// Returns once the worker is registered. Refused while the emergency stop
     /// is engaged, when the task already has a worker, when its assignee is
+    /// retired or suspended (see [`crate::left_assignee`]), when they are
     /// working on as many tasks as their wake rules allow (one by default) or
     /// held by an owner pause (see
     /// [`crate::safety::pauses`]), when the company is at its
@@ -314,6 +317,7 @@ impl AppCore {
                 task.title
             )));
         };
+        self.refuse_left_assignee(assignee).await?;
         let limit = self
             .org
             .get_company(task.company)
@@ -387,13 +391,21 @@ impl AppCore {
         Ok(work)
     }
 
+    async fn make_way(&self, task_id: TaskId) -> CoreResult<()> {
+        let task = self.tasks.get_task(task_id).await?;
+        self.close_run_left_behind(&task).await
+    }
+
     /// The worker: drive the task's run until it settles.
     async fn drive(&self, task_id: TaskId) {
         let guard = WorkerGuard {
             state: self.work.clone(),
             task: task_id,
         };
-        let ended = self.dispatcher.work_on(task_id).await;
+        let ended = match self.make_way(task_id).await {
+            Ok(()) => self.dispatcher.work_on(task_id).await,
+            Err(e) => Err(e),
+        };
         // A run that is over, or could not be driven, gives up its leases; one
         // left waiting (approval, a model, a pause) keeps them until they lapse.
         let release_leases = match &ended {
@@ -407,8 +419,22 @@ impl AppCore {
         };
         match ended {
             Ok(outcome) => {
-                drop(guard);
+                if outcome.run.status == AgentStatus::WaitingForResources {
+                    // Tried again when the accounts look different from now.
+                    match self.resources_now().await {
+                        Ok((_, seen)) => {
+                            let mut inner = self.work.lock();
+                            inner.waited_under.insert(outcome.run.id, seen);
+                        }
+                        Err(e) => {
+                            tracing::warn!(error = %e, "could not note why a run waits for a model")
+                        }
+                    }
+                }
+                // Before the worker is deregistered: work that starts next, and an
+                // orderly shutdown, find what was learned from this one.
                 self.record_model_outcome(&outcome.task, &outcome.run).await;
+                drop(guard);
                 self.bus.publish(Event::new(
                     EventKind::TaskUpdated,
                     format!("Work on \"{}\" ended: task is {}", outcome.task.title, outcome.task.status),
@@ -509,16 +535,25 @@ impl AppCore {
     }
 
     /// Tell the router how the model's work on this task turned out.
+    /// Work that failed or got stuck is learned from, and finished work shows
+    /// whether what was learned before helped.
     async fn record_model_outcome(&self, task: &Task, run: &Run) {
+        match task.status {
+            TaskStatus::Failed | TaskStatus::Blocked => {
+                self.learn_from_review(aai_tasks::Actor::System, task.id, ReviewOutcome::Failed)
+                    .await;
+            }
+            TaskStatus::Completed | TaskStatus::Reviewing => {
+                self.remeasure_lessons(task.id).await;
+                self.offer_repeated_work(task, run).await;
+            }
+            _ => {}
+        }
         let verified = match task.status {
             TaskStatus::Completed => true,
             TaskStatus::Failed => false,
             _ => return,
         };
-        if !verified {
-            self.learn_from_review(aai_tasks::Actor::System, task.id, ReviewOutcome::Failed)
-                .await;
-        }
         self.record_task_outcome(task, run, verified).await;
     }
 
@@ -644,42 +679,49 @@ impl AppCore {
     /// Try again every run that is waiting for a model.
     pub async fn resume_waiting(&self) -> CoreResult<Vec<ResumeAttempt>> {
         self.ensure_running()?;
+        let runs = self.engine.waiting_for_resources().await?;
+        self.resume_runs(runs).await
+    }
+
+    async fn resume_runs(&self, runs: Vec<Run>) -> CoreResult<Vec<ResumeAttempt>> {
         let mut out = Vec::new();
-        for run in self.engine.waiting_for_resources().await? {
-            let attempt = match run.task_id {
-                None => ResumeAttempt {
+        for run in runs {
+            let Some(task) = run.task_id else {
+                out.push(ResumeAttempt {
                     run_id: run.id,
                     task_id: None,
                     started: false,
                     error: Some("the run is not attached to a task".into()),
-                },
-                Some(task) => match self.start_task_work(task).await {
-                    Ok(_) => ResumeAttempt {
-                        run_id: run.id,
-                        task_id: Some(task),
-                        started: true,
-                        error: None,
-                    },
-                    Err(e) => ResumeAttempt {
-                        run_id: run.id,
-                        task_id: Some(task),
-                        started: false,
-                        error: Some(e.to_string()),
-                    },
-                },
+                });
+                continue;
             };
-            out.push(attempt);
+            let error = match self.start_task_work(task).await {
+                Ok(_) => None,
+                Err(e) => {
+                    // The employee or the company was busy: try again soon. A
+                    // pause, an overlap and a full review queue start what
+                    // they hold again themselves.
+                    if matches!(e, CoreError::Conflict(_))
+                        && !self.waits_elsewhere(run.company_id, task).await?
+                    {
+                        self.work.lock().waited_under.remove(&run.id);
+                    }
+                    Some(e.to_string())
+                }
+            };
+            out.push(ResumeAttempt {
+                run_id: run.id,
+                task_id: Some(task),
+                started: error.is_none(),
+                error,
+            });
         }
         Ok(out)
     }
 
-    /// Retry waiting runs when the accounts look different from the last
-    /// automatic attempt (a cooldown ended, an account was added or repaired).
-    /// Returns the attempts made, if any were.
-    pub async fn resume_waiting_if_resources_changed(&self) -> CoreResult<Vec<ResumeAttempt>> {
-        if self.is_stopped() || self.engine.waiting_for_resources().await?.is_empty() {
-            return Ok(Vec::new());
-        }
+    /// The accounts that can take work now, and what the router still blocks:
+    /// a usable account behind an open breaker serves nothing.
+    async fn resources_now(&self) -> CoreResult<(bool, String)> {
         let now = aai_core::now();
         let mut usable: Vec<String> = self
             .gateway
@@ -690,17 +732,55 @@ impl AppCore {
             .map(|a| format!("{}:{:?}", a.id, a.health.status))
             .collect();
         usable.sort();
-        let fingerprint = usable.join(",");
+        let mut blocked = self.router.blocked_now().await?;
+        blocked.sort();
+        Ok((
+            !usable.is_empty(),
+            format!("{}|{}", usable.join(","), blocked.join(",")),
+        ))
+    }
+
+    async fn waits_elsewhere(&self, company: Option<CompanyId>, task: TaskId) -> CoreResult<bool> {
+        match company {
+            Some(c) => Ok(self.work.review.list(c).iter().any(|w| w.task_id == task)
+                || self.held_elsewhere(c, task).await?),
+            None => Ok(false),
+        }
+    }
+
+    /// Retry the waiting runs for which the accounts look different from when
+    /// they had to wait (a cooldown ended, an account was added, tested or
+    /// repaired), and those whose employee was busy at the last retry.
+    /// Returns the attempts made, if any were.
+    pub async fn resume_waiting_if_resources_changed(&self) -> CoreResult<Vec<ResumeAttempt>> {
+        if self.is_stopped() {
+            return Ok(Vec::new());
+        }
+        let mut runs = self.engine.waiting_for_resources().await?;
         {
             let mut inner = self.work.lock();
-            if usable.is_empty()
-                || inner.last_resource_fingerprint.as_deref() == Some(fingerprint.as_str())
-            {
-                return Ok(Vec::new());
-            }
-            inner.last_resource_fingerprint = Some(fingerprint);
+            let waiting: HashSet<RunId> = runs.iter().map(|r| r.id).collect();
+            inner.waited_under.retain(|id, _| waiting.contains(id));
         }
-        self.resume_waiting().await
+        if runs.is_empty() {
+            return Ok(Vec::new());
+        }
+        let (any_usable, resources) = self.resources_now().await?;
+        if !any_usable {
+            return Ok(Vec::new());
+        }
+        {
+            let mut inner = self.work.lock();
+            let inner = &mut *inner;
+            runs.retain(|r| {
+                !r.task_id.is_some_and(|t| inner.running.contains_key(&t))
+                    && inner.waited_under.get(&r.id) != Some(&resources)
+            });
+            for r in &runs {
+                inner.waited_under.insert(r.id, resources.clone());
+            }
+        }
+        self.resume_runs(runs).await
     }
 
     /// Check on a timer whether waiting runs can continue. The interval only
@@ -721,6 +801,9 @@ impl AppCore {
                     Err(e) => {
                         tracing::warn!(error = %e, "could not check runs waiting for a model")
                     }
+                }
+                if let Err(e) = core.start_ended_overlap_waits().await {
+                    tracing::warn!(error = %e, "could not check tasks that waited for another task");
                 }
             }
         });
@@ -813,6 +896,8 @@ impl AppCore {
         employee: EmployeeId,
     ) -> CoreResult<ActiveWork> {
         self.ensure_running()?;
+        // Before anything about the task changes.
+        self.refuse_left_assignee(employee).await?;
         let tasks = self.owner_tasks();
         let task = tasks.get_task(task_id).await?;
         if matches!(task.status, TaskStatus::Backlog | TaskStatus::Planned) {

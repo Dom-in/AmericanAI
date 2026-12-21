@@ -81,6 +81,9 @@ pub enum RunReason {
     /// An external agent did not start: a token limit applies and it has
     /// no documented way to hold a run to a number of tokens.
     NoRunLimit,
+    /// An external agent did not start: the owner has not chosen which
+    /// company works in the connected repository.
+    RepositoryCompany,
     /// No AI was called: a token limit applies, and the account cannot be
     /// held to a number of output tokens (a ChatGPT plan).
     NoTokenLimitSent,
@@ -191,6 +194,7 @@ pub(crate) fn reason_of(run: &Run) -> (RunPhase, RunReason) {
                 Some(StopCause::LoopBreaker) => RunReason::LoopBreaker,
                 Some(StopCause::LaunchRefused) => RunReason::LaunchRefused,
                 Some(StopCause::NoRunLimit) => RunReason::NoRunLimit,
+                Some(StopCause::RepositoryCompany) => RunReason::RepositoryCompany,
                 _ => RunReason::Blocker,
             },
         ),

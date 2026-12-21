@@ -11,13 +11,14 @@ import { toast } from "@/lib/toast";
 import { mayManageAgents } from "./acp-spec";
 import { AddAcpAgent } from "./AddAcpAgent";
 import { CompanyPanels } from "./CompanyPanels";
-import { canSignIn, connectionText } from "./logic";
+import { Link } from "react-router";
+import { appName, canSignIn, connectionText } from "./logic";
 import "./external-agents.css";
 
 function AgentRow({ agent, canManage }: { agent: ExtAgentView; canManage: boolean }) {
   const client = useQueryClient();
   const refresh = () => void client.invalidateQueries({ queryKey: queryKeys.extAgents });
-  const name = agent.spec.display_name;
+  const name = appName(agent.spec.display_name);
   const fail = (title: string) => (e: Error) => toast("error", title, e.message);
   const add = useMutation({ mutationFn: () => extAgentsApi.save(agent.spec), onSuccess: refresh, onError: fail(t("externalAgents.addFailed", { name })) });
   const enable = useMutation({ mutationFn: (on: boolean) => extAgentsApi.setEnabled(agent.spec.id, on), onSuccess: refresh, onError: fail(t("externalAgents.changeFailed", { name })) });
@@ -39,7 +40,8 @@ function AgentRow({ agent, canManage }: { agent: ExtAgentView; canManage: boolea
       <dl className="ext-agent-facts">
         <dt>{t("externalAgents.installed")}</dt>
         <dd>{d.installed ? (d.version ?? t("externalAgents.versionUnknown")) : t("externalAgents.notInstalled")}</dd>
-        {d.problem && (
+        {/* "Not installed" is said above already. */}
+        {d.installed && d.problem && (
           <>
             <dt>{t("externalAgents.problem")}</dt>
             <dd>{d.problem}</dd>
@@ -53,25 +55,41 @@ function AgentRow({ agent, canManage }: { agent: ExtAgentView; canManage: boolea
         )}
         <dt>{t("externalAgents.quota")}</dt>
         <dd>{usageLines(agent.usage).join("; ") || t("externalAgents.quotaNotReported")}{usageSeen(agent.usage) && <span className="muted"> ({usageSeen(agent.usage)})</span>}</dd>
-        <dt>{t("externalAgents.terms")}</dt>
-        <dd>{agent.spec.auth.terms_source}</dd>
+        {/* For the built-in apps this names a file of the project's own notes, which means nothing here. */}
+        {/^https:/.test(agent.spec.auth.terms_source) && (
+          <>
+            <dt>{t("externalAgents.terms")}</dt>
+            <dd>{agent.spec.auth.terms_source}</dd>
+          </>
+        )}
       </dl>
       {agent.warnings.map((w) => (
         <p key={w} className="ext-agent-warning">
-          {w}
+          {/* aai-extagent spec.rs API_KEY_EXPOSURE_WARNING */}
+          {w.startsWith("In API-key mode the key is in the CLI's environment.") ? t("externalAgents.keyExposure") : w}
         </p>
       ))}
       {!d.installed && <p className="ext-agent-note">{t("externalAgents.installYourself")}</p>}
+      {agent.one_account && <p className="ext-agent-note">{t("externalAgents.oneAccount")}</p>}
+      {agent.spec.account_of && (
+        <p className="ext-agent-note">
+          <Link to="/connections" className="link-btn">
+            {t("externalAgents.manageAccount")}
+          </Link>
+        </p>
+      )}
       <div className="ext-agent-actions">
         {!canManage ? null : agent.saved ? (
           <>
             <Switch checked={agent.enabled} onChange={(on) => enable.mutate(on)} label={t("externalAgents.enabled")} disabled={enable.isPending} />
-            <Button size="sm" variant="ghost" onClick={() => remove.mutate()} busy={remove.isPending}>
-              {t("externalAgents.remove")}
-            </Button>
+            {!agent.spec.account_of && (
+              <Button size="sm" variant="ghost" onClick={() => remove.mutate()} busy={remove.isPending}>
+                {t("externalAgents.remove")}
+              </Button>
+            )}
           </>
         ) : (
-          <Button size="sm" onClick={() => add.mutate()} busy={add.isPending} disabled={agent.connection.state === "not_allowed_by_vendor_terms"}>
+          <Button size="sm" onClick={() => add.mutate()} busy={add.isPending} why={agent.connection.state === "not_allowed_by_vendor_terms" && t("whyOff.vendorTerms")}>
             {t("externalAgents.add")}
           </Button>
         )}
