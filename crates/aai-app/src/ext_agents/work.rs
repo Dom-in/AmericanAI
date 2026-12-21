@@ -120,6 +120,12 @@ impl ExternalWork for ExtWork {
                 String::new()
             }
         };
+        // Its program has none of our tools, so what the Knowledge Base says
+        // about the task goes along.
+        let about = format!("{} {}", task.title, task.description);
+        let known = core
+            .knowledge_for_cli(task.company, run.employee_id, &about)
+            .await;
         let permissions = core
             .ext_run_permissions(run, task.company, agent, &place.worktree.path)
             .await?;
@@ -134,9 +140,12 @@ impl ExternalWork for ExtWork {
                     own_folder: place.own.clone(),
                     spec_id: agent.to_string(),
                     worktree: place.open()?,
-                    prompt: format!("{}{}\n\n{goal}", run.objective, place.briefing())
-                        .trim_end()
-                        .to_string(),
+                    prompt: [run.objective.as_str(), place.briefing(), &goal, &known]
+                        .into_iter()
+                        .map(str::trim_end)
+                        .filter(|part| !part.is_empty())
+                        .collect::<Vec<_>>()
+                        .join("\n\n"),
                     // The commit the branch started from: what the CLI's
                     // repository-config check compares against.
                     base_ref: Some(place.worktree.base_commit.clone()),

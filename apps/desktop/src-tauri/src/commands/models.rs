@@ -57,11 +57,11 @@ pub async fn model_set_overrides(
     model_id: String,
     overrides: ModelOverrides,
 ) -> ApiResult<()> {
+    let actor = state.owner.current().await?.actor();
     Ok(state
         .app_action(Action::AccountManage)
         .await?
-        .gateway
-        .set_model_overrides(account_id, &model_id, &overrides)
+        .correct_model(&actor, account_id, &model_id, &overrides)
         .await?)
 }
 

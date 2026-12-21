@@ -137,3 +137,11 @@ automations held at a step, plans awaiting approval) only when
 
 `deliver_all` returns every failed toast with its error. Log each one with
 `tracing::warn!`. Never drop the result.
+
+## Sound
+
+`format` sets `Toast::sound` when a toast needs the owner or tells of a failure.
+Before showing, the host asks `SoundGate::admit`, which also applies the owner's
+`sound` switch, quiet hours (always silent) and one sound for toasts within five
+seconds. On Windows the sink names the sound `Default`; a toast without a sound name
+is silent.

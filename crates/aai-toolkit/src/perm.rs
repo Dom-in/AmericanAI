@@ -17,7 +17,8 @@ pub const WEB_SEARCH: &str = "web.search";
 /// web.fetch and the research session tools.
 pub const WEB_FETCH: &str = "web.fetch";
 
-/// memory.search.
+/// memory.search, knowledge.search, knowledge.read. Which documents an employee
+/// may read is decided per document, not by this.
 pub const MEMORY_READ: &str = "memory.read";
 /// memory.remember.
 pub const MEMORY_WRITE: &str = "memory.write";
