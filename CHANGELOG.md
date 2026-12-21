@@ -13,15 +13,16 @@ Words used below:
 
 <!-- TODO(C1 release): set the date, the line at the top of this file, and the date note in README.md. -->
 
-The app is now simple first. It opens in a chat with your employees, the first
-start takes three short steps, and you can use your own Claude account.
+The app is now simple first. It opens in a chat with your employees, looks and
+works like a messenger, and the first start takes three short steps. You can use
+your own Claude or ChatGPT plan.
 
 ### Good to know when updating
 
 - **Make a backup first** (**Settings > Backups** in v0.1.1).
-- **Your colours stay.** New installs are orange. If v0.1.1 saved your accent
-  colour, it stays, so the default blue stays blue. Change it in **Settings > Look
-  and language**.
+- **Your colours stay.** New installs use orange. If v0.1.1 saved your accent
+  colour, it stays, so the blue of v0.1.1 stays blue. Blue is still one of the
+  accent colours in **Settings > Look and language**.
 - **The app opens in the chat.** Every other screen is under **More**, and
   **Show all features** there brings back the full bar. Your pins are kept.
 - **Some screens have new names:**
@@ -49,9 +50,31 @@ start takes three short steps, and you can use your own Claude account.
   they were (#112).
 - **A task with a pull request is done only after the merge.** This also applies
   to tasks you already have (#155).
+- **ssh addresses for repositories are refused.** Employees' git uses https and
+  your token. A repository that was set up with an ssh address shows what to do
+  in plain words (#278).
+- **Under a spending limit, a chat answer through Claude Code is shorter.** It is
+  held to one turn and 8,192 output tokens, and the limit check counts those
+  8,192. A small token limit can now stop such an answer before it starts
+  (#284). Requests to other AI services carry the output limit that the
+  spending check counted (#277).
+- **AmericasM Expert is no longer a built-in skill.** It is a download in the
+  Marketplace. If you used it, you keep it (#222).
 - **AmericanAI is now open source** under AGPL-3.0-only, with a paid commercial
   licence for companies that want other terms. Versions up to v0.1.1 keep "all
   rights reserved" (#145).
+
+<!-- TODO(B12 #286, #290, #289): when bundle 12 (#292) is in dev, add these points:
+- **AI apps on this PC now go through spending limits.** Task runs and chat
+  answers through Claude Code, Codex and other AI apps on this PC count towards
+  the company's and the employee's limits. Their cost is always "unknown". Under
+  a money limit, with "allow work with no known price" off (the default), they
+  wait for you. Under a token limit a task run does not start, and a chat answer
+  does not start either, because these apps cannot promise to stay within a
+  number of tokens. Before v0.1.2 these runs skipped the limits (#286, #290).
+- **Only the owner can put their own plan to work.** An admin can no longer
+  connect, switch on or staff an employee on the owner's own Claude Code
+  sign-in or ChatGPT plan. Anyone with the right can still switch it off (#289). -->
 
 ### Chat
 
@@ -63,55 +86,85 @@ start takes three short steps, and you can use your own Claude account.
 - You see an answer while it is written, can stop it, and can see what it used.
   A message that could not go out says why and waits for your click (#184).
 - Steps, plans, approvals and questions are inside the conversation (#150).
-- Messages to someone who is busy wait, and you can edit or remove them (#174).
-- Answers show tables, code, checklists and diagrams (#125, #196).
+- Messages to someone who is busy wait. You can change or take back your
+  message until the employee reads it. A held message says why it waits, with
+  the button that fixes it (#174, #240, #250, #258, #261, #276).
+- Attach pictures and text files: pick, paste or drop them. Files from earlier
+  in a chat go to a newly chosen AI only after you were told. At most 20 files
+  or 40 MiB can wait unsent per person (#191, #252).
+- **Question cards**: an employee can ask you to choose. The card shows in the
+  chat and in Needs you. An answer is never an approval and never grants a right
+  or money (#141).
+- Quote a message, pin a person, mark as unread, and "unread from here" (#139,
+  #226).
+- Why work stopped, with **Keep going**; the question about money; context use;
+  **Save as skill** on finished work (#156, #226).
+- Choose how hard a model thinks, per employee and per conversation, when the
+  model is known to have levels (#230).
+- Answers show tables, code, checklists and diagrams (#125, #196). An answer
+  that was cut off at its length limit says so in the run details (#277).
 - Model chat and the main assistant have the same look (#85, #189).
 
 ### First start and accounts
 
 - The first start connects an AI, asks what you need and introduces one employee.
-  Nothing is sent before you press Send (#121, #183).
+  Nothing is sent before you press Send (#121, #183, #239).
 - **Use your Claude account.** You sign in on Anthropic's website through
-  Anthropic's Claude Code app, and your first employee answers through it, without
-  tools (#127, #129, #192). *Not tried with a real account yet.*
+  Anthropic's Claude Code app. A missing Claude Code can be installed from the
+  card (#127, #129, #192, #226). *Not tried with a real account yet.*
+- **Use your ChatGPT plan.** You sign in on OpenAI's website, and the app uses
+  your own plan if OpenAI allows it. The app never moves work between a ChatGPT
+  plan and an OpenAI API key on its own (#157, #226). *Not tried with a real
+  account yet.*
+- **Choose who may use your account**: on the account card, under AI apps on
+  this PC, and on the company and employee pages. Taking it back stops running
+  work that relied on it (#226, #239).
+- Your ChatGPT plan answers only you. Another signed-in person or a linked
+  device is refused (#275).
 - A simpler page for connecting an AI, with a guide for getting a key (#162).
 - Simpler pages for models, local AI and AI services (#161, #180, #182).
+- **Check it now**: test in the hire step whether an AI can use tools. The step
+  says what the check costs before you click. Moving an account to another
+  address forgets earlier checks (#256, #275).
+- Hire on an AI nobody has rated yet, knowingly (#229).
 - **Settings** shows the installed version of Claude Code, Codex CLI and Git, and
   can update them when you click (#147, #185).
 
-<!-- TODO(C2 connect-features): ChatGPT sign-in (#157) is in bundle 3, but no screen shows it yet. If connect-features is in, add:
-- **Continue with ChatGPT.** You sign in on OpenAI's website and use your own plan, if OpenAI says it is eligible (#157). *Not tried with a real account yet.*
-     Also if it is in: install Claude Code from the sign-in card, and the working-memory panel in the chat and on runs. -->
-
 ### Look
 
-- A new look: near-black or off-white, our own orange, rounder cards (#78, #91,
-  #111).
+- A messenger look: near-black or off-white, our own orange, rounder cards (#78,
+  #91, #111).
 - Five buttons on the left and **More** (#152).
 - Every employee has their own bird, every company a birdhouse (#137, #201).
+- Plain words in all 8 languages, with a test that keeps technical words out
+  (#231, #239).
+- Error messages, reasons, activity lines and the texts of Settings, Reports, AI
+  apps and the Marketplace now show in your chosen language. The English detail
+  is behind **Details** (#274, #279).
 - Settings for contrast, text size, density and the send key, and a list of all
-  shortcuts (Ctrl+/). The employee chat does not follow the send-key setting yet
-  (#193).
-  <!-- TODO(C3 connect-features): remove the last sentence if it is in. -->
+  shortcuts (Ctrl+/) (#193, #226).
 - **Ctrl+K** starts with what you use and what waits for you (#194).
-- Home shows what needs you and who is working, for all companies (#195).
+- Home shows what needs you and who is working, for all companies. Start and
+  Companies use one meaning of working, waiting and done (#195, #262).
 - Settings in four groups (#89, #165).
 - Simpler screens for employees, companies, permissions, tasks, approvals,
   projects, planning, repositories, activity, the security log, analytics,
   reports, spending limits, backups and the health check (#146, #160, #163, #164,
-  #167, #168, #169, #171, #175, #176, #177, #178, #179).
+  #167, #168, #169, #171, #175, #176, #177, #178, #179, #239).
 - Dates and numbers follow your language (#80).
-
-<!-- TODO(C4 plain words): #148, #149, #151 and #158 are not in train 4. Add "plain words in all 8 languages" if they are. -->
 
 ### Companies and employees
 
 - A **handbook** with your rules for every employee of a company (#104).
 - **Goals**, linked to projects and tasks. Employees are told the goal (#133).
+- **Hire by describing the job** in a sentence (#120, #123).
+- **Own this result**: give an employee a result, a deadline and a spending
+  limit, with "ask me first before it goes online" (#136, #255).
+- **Suggested work**, off by default. Employees may suggest the next task; Add
+  only creates a task that has not started (#128).
+- Share an employee as a template, without secrets or company data (#187, #260).
 - See, correct or delete what an employee remembers (#105).
 - See what fills an employee's working memory, and shorten it (#122).
-
-<!-- TODO(C5): hire by describing (#120, #123), "Own this result" (#136), suggested work (#128), employee templates (#187). -->
 
 ### Work and approvals
 
@@ -119,23 +172,27 @@ start takes three short steps, and you can use your own Claude account.
 - Comment on passages of a plan and send all comments as one note (#140).
 - Correct the text of a message, comment or pull request summary while you
   approve it (#119).
-- Approvals can be decided on the task page and show how long they have waited
-  (#81, #117).
+- Approvals say in plain words what an employee wants to do, can be decided on
+  the task page and show how long they have waited (#81, #117, #239).
 - A wall of everyone at work, with two runs side by side (#97, #130).
-- Each step of a run shows tokens, time and cost, as far as they were reported
-  (#92, #143).
+- Each step of a run shows tokens, time and cost, as far as they were reported.
+  Runs on Claude Code show its own cost estimate, which is never counted as
+  spending (#92, #143, #241, #254).
 - A company can hold new tasks while too many wait for your review (#106).
 - Approvals are a list beside the selected item, and the list can be used with the
   keyboard (#77, #98).
 - Due dates and filters on the task board, and one switch between list and board
   (#76, #86). Press C to create a task (#86).
-- Turn a finished run into a skill and run it on a schedule (#144).
-
-<!-- TODO(C6 connect-features): "done / waiting for / stopped because" line with Keep going (#156); what a task waits for and the per-project merge switch (#199). Built, on no screen in train 4. -->
-<!-- TODO(C7): quote, pin and mark unread (#139), built but on no screen in train 4; attachments (#191); question cards (#141); Files (#115). -->
+- **Files**: everything employees made or changed, with a text preview (#115).
+- Turn a finished run into a skill and run it on a schedule. Save test requests
+  for a skill and run them as ordinary tasks (#144, #235).
+- What a task waits for, and the merge status on tasks and projects (#199,
+  #226).
 
 ### Automations
 
+- Schedules in plain words, "Ask me first" steps, and a calmer page (#172, #173,
+  #190).
 - A calendar of scheduled work with a monthly cost range, and an optional
   "ask me first when one run would cost more than" limit (#88).
 - Choose what happens after a missed time or a failed step, or start one
@@ -145,30 +202,37 @@ start takes three short steps, and you can use your own Claude account.
 - You are told when an automation waits for your answer (#170).
 - Calmer run history and starters (#188).
 
-<!-- TODO(C8 automations-all): schedules in plain words (#173), "Ask me first" steps (#172), the new page (#190). -->
-
 ### Marketplace
 
 - A new **Agents** tab with 18 official agents, and agent packages from your own
-  sources, reviewed like skills (#79, #102). Adding one to a company works. Hiring
-  straight from it is not on a screen yet.
-  <!-- TODO(C5 #123): remove the last sentence if hiring from a profile is in. -->
-- 111 apps, up from 10. 72 can be connected today; 39 wait for browser sign-in and
-  say so (#206, #207, #209). The 101 new ones were not tried with real accounts.
+  sources, reviewed like skills. **Add and hire** adds one and opens the hire
+  window (#79, #102, #226).
+- **44 official skills to download**, for a company or an employee (#212, #213,
+  #214, #215, #222).
+- 113 apps, up from 10. 74 can be connected today, including the built-in
+  Telegram and Discord links. 39 sign in only through the browser and cannot be
+  connected from the Marketplace yet, because none was tried (#206, #207, #209,
+  #211, #236).
+- **Browser sign-in for outside tools (MCP).** Before the browser opens, a window
+  says whose page it is and who gets the access (#217, #218).
 - One search for everything, calmer cards, and official logos where the owner
   allows it (#204, #205, #210).
 - Go back to an earlier approved version of a skill (#159).
-
-<!-- TODO(C9 mcp-sign-in, market-skills-download): browser sign-in for apps; downloadable skills, with AmericasM Expert moved there from the built-in skills. -->
+- **Outside agents through the Agent Client Protocol (ACP).** Each permission an
+  outside agent asks for needs a person's one-time yes. Only the owner or an
+  admin can manage them, and the emergency stop ends them (#242, #243).
 
 ### GitHub
 
+- **Connect GitHub from the app** with an access token. The app opens GitHub's
+  page with the rights filled in, names any missing right, and stores a new token
+  only after GitHub confirms it (#224, #232).
+- Check results that cannot be read are named. Automatic merging then leaves the
+  merge to a person (#232).
 - Comments by reviewers you list become tasks for the employee who opened the
   pull request. Off until you turn it on (#124, #181, #200).
 - Commits and pushes are checked against files other tasks are working on, and
   overlap notices survive a restart (#100).
-
-<!-- TODO(C10 github-account): adding a GitHub account. In train 4 no screen can do that, so a new user cannot connect a repository. Mention it here if it is in. -->
 
 ### Notifications, phone and Discord
 
@@ -176,13 +240,19 @@ start takes three short steps, and you can use your own Claude account.
   Reminders for old decisions. Silence never approves anything (#112).
 - The phone gets open approvals again after a restart, and a reminder while they
   wait (#93, #118). *The reminder was not tried with a real Telegram bot yet.*
+- **Discord bot**: write to your employees from Discord, add tasks, pause work
+  or stop everything, through a bot you own. It cannot approve anything. Only the
+  owner can set it up (#236, #237).
+- **GitHub updates in a Discord channel**: paste a webhook address, pick
+  repositories and kinds of news, send a test. New channels start switched off
+  (#211, #246).
 - Discord settings explain that Discord hides your own button from you (#202).
-
-<!-- TODO(C11): Discord bot; posting GitHub updates to Discord (#211 and its screen). -->
 
 ### Money
 
 - A task can stop once and ask when it passes an amount you set (#142).
+- Under a spending cap, a request without its own output limit now carries the
+  one the check counted, so the estimate is a ceiling (#277, #284).
 - The setting for use without a known price can no longer be changed before it has
   loaded (#87).
 
@@ -190,32 +260,74 @@ start takes three short steps, and you can use your own Claude account.
 
 - Closing the window while work runs asks what to do. The app can keep working
   next to the clock, and can keep the computer awake (#126).
+- A second start ends at once when the app is already running (#269).
 - After three failed starts a recovery window opens. It can start the app safely,
   and can bring back a backup if the data cannot be opened (#138, #186).
 - A bar tells you about a new version, and the restart can wait for running work
   (#84).
 - The health check shows storage size and can remove old run records, only when
   you say so (#132).
-- Home and the status bar no longer load every finished task (#135).
+- Home and the status bar no longer load every finished task, bursts of events
+  cause far fewer reads, and the window no longer waits for the security-log
+  check (#135, #220, #223).
+- **Settings > About** shows the licence, the source code and the licences of
+  other software in the app (#221).
+
+### Fixes
+
+- **Web links work again.** Links to web pages did nothing in the desktop app
+  (#221).
+- **Telegram phone link: only the owner can set it up.** Any signed-in person
+  could set up or pair the phone link, which would let their Telegram act as
+  the owner. This was also in v0.1.1. Now only the owner can set it up, pair,
+  unpair, resume or turn it off (#249).
 
 ### Security
 
-- Secrets are kept out of employee memory, tags and lessons (#154).
+- Secrets are kept out of employee memory, tags and lessons, and passwords are
+  hidden in log lines (#154).
+- **Employees' git uses none of your logins.** No credential helper on any git
+  command, no extra HTTP headers, and ssh without your keys or ssh-agent (#259,
+  #264, #278).
+- **Restores are checked.** The app checks that the restore it applies is the one
+  you asked for, in one read of its signed marker. A marker for another restore
+  is set aside and its copy of the data deleted (#263). If an unfinished restore
+  that was not expected stops the start, the recovery window can undo it after
+  you confirm. Nothing is deleted, and the security log says "undone" only when
+  the undo's own signed record is there (#273, #282).
+- **Emergency stop first.** Pressing Stop ends every running thing before any
+  save. Linked devices are told first, each in its own time, and the app says
+  which ones it could not reach. No task can be leased again after a stop (#219,
+  #247, #272).
+- The app's windows load only the app's own pages, and open at most one web page
+  a second in your browser (#228).
+- **This PC only.** Every tool of a connected app counts as going online for
+  "ask me first", unless you mark the app **This PC only** (#265, #271).
 - The guard on destructive commands has a page. You can add your own "always ask"
   patterns. It cannot be turned off (#94, #110).
-- A skill's website limits survive a restart (#96).
-- Reading and changing runs, tasks and companies checks the person's role and
-  company. Today there is only one person, the owner (#107, #109, #114).
+- A skill's website limits survive a restart, and an employee's package website
+  limit survives company export and import (#96, #238).
+- Reading and changing runs, tasks, companies and the rest checks the person's
+  role and company, and every command asks who is signed in (#107, #109, #114,
+  #251).
+- Letting a company use the AI apps on this PC is the owner's decision, also
+  for a company made from a template (#226).
+- Limits of the command guard are written down in the README: it checks names
+  and settings, and commands still run as your Windows user.
 
 ### For developers
 
 - New shared sign-in code, `aai-oauth` (PKCE, a return address on 127.0.0.1)
   (#116).
+- **Test profile build**, debug only, for trying the app beside an installed
+  copy: Cargo feature `test-profile` and `AMERICANAI_TEST_PROFILE=<folder>`. A
+  release build with the feature does not compile (#253, #266).
+- RELEASE.md: the bundled web runtime adds about 295 MB to the installer (#234).
 - New dependency `mermaid` 12.4.1 for diagrams (#196). `object` 0.41.1 (#74).
 - Shared layout parts and design tokens (#75, #83).
 - Run activity has employee pictures and links to the run (#82).
-
-<!-- TODO(C12): ACP agents; licence page and notices in the app (about-licences). -->
+- The backup bit-flip test names exactly which changes cannot alter restored data
+  (#244).
 
 ## v0.1.1 (2026-12-20)
 
