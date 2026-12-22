@@ -352,6 +352,8 @@ struct HubInner {
     /// and before its sweep. So work that passed the check before the stop is
     /// visible to the sweep, which takes it back, and its message is queued
     /// before the revocation. Later work sees the flag and is refused.
+    /// Revoking a device or its `run_tasks` grant uses the same barrier
+    /// before taking its leases back.
     ///
     /// Never wait for a peer while holding it (reserve a [`Link`] slot first),
     /// or one stuck device would delay the stop. Never take it twice in one
@@ -550,6 +552,7 @@ impl BridgeHub {
             self.inner.ask_for_models(device).await;
         }
         if !grants.run_tasks {
+            self.inner.wait_for_offers_in_flight().await;
             self.inner
                 .take_back_leases(
                     device,
@@ -582,6 +585,7 @@ impl BridgeHub {
         }
         // It may have connected again before its record changed.
         self.inner.cut(device);
+        self.inner.wait_for_offers_in_flight().await;
         self.audit()
             .record(
                 Some(device),
@@ -1372,6 +1376,7 @@ impl HubInner {
                 };
                 if pairs_again {
                     self.cut(hello.device_id);
+                    self.wait_for_offers_in_flight().await;
                     self.take_back_leases(
                         hello.device_id,
                         "device paired again",
@@ -1674,6 +1679,14 @@ impl HubInner {
             }
         }
         leases.into_iter().map(|l| l.lease_id).collect()
+    }
+
+    /// Wait until offers already past their checks (see `dispatch_gate`)
+    /// have written their leases. Call after a device lost its session or its
+    /// right to work and before taking its leases back: an offer that checked
+    /// the old state would otherwise grant a lease the take-back cannot see.
+    async fn wait_for_offers_in_flight(&self) {
+        drop(self.dispatch_gate.write().await);
     }
 
     async fn take_back_leases(
