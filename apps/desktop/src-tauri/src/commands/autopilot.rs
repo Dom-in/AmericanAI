@@ -9,7 +9,9 @@ use aai_planner::PlanSessionId;
 use tauri::State;
 
 fn limits(max_hires: Option<u32>) -> AutopilotLimits {
-    max_hires.map_or_else(AutopilotLimits::default, |max_hires| AutopilotLimits { max_hires })
+    max_hires.map_or_else(AutopilotLimits::default, |max_hires| AutopilotLimits {
+        max_hires,
+    })
 }
 
 /// Give the CEO one goal. Resolves once the plan is drafted and, when it
