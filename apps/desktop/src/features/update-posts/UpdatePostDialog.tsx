@@ -92,8 +92,10 @@ export function UpdatePostDialog({ post, onClose }: { post: UpdatePost | null; o
           <div className="check-list">
             {repositories.data?.map((r) => (
               <label key={r.repository_id}>
-                <input type="checkbox" checked={r.repository_id in form.repositories} onChange={(e) => setForm((f) => toggleRepository(f, r.repository_id, e.target.checked))} />
+                {/* Read from GitHub's own lists: a repository elsewhere is switched off, with the reason. */}
+                <input type="checkbox" checked={r.repository_id in form.repositories} disabled={r.provider === "forgejo"} onChange={(e) => setForm((f) => toggleRepository(f, r.repository_id, e.target.checked))} />
                 {r.full_name}
+                {r.provider === "forgejo" && <span className="muted"> · {t("forgejoAccount.why.channels")}</span>}
               </label>
             ))}
           </div>

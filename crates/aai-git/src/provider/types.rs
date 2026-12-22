@@ -10,9 +10,11 @@ use serde::{Deserialize, Serialize};
 
 /// Git hosting products the abstraction is designed for.
 ///
-/// Only [`ProviderKind::GitHub`] (github.com and GitHub Enterprise Server) is
-/// implemented today. The others are listed so accounts, configuration and UI
-/// can name them; connecting one returns `GitError::Unsupported`.
+/// [`ProviderKind::GitHub`] (github.com and GitHub Enterprise Server) and
+/// [`ProviderKind::Forgejo`] (any instance) are implemented today. The others
+/// are listed so accounts, configuration and UI can name them; connecting one
+/// returns `GitError::Unsupported`. Gitea is not served by the Forgejo client:
+/// its API differs in the merge body, workflow runs and label removal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ProviderKind {
@@ -34,7 +36,7 @@ impl ProviderKind {
 
     /// Whether this crate has a working implementation.
     pub fn is_implemented(self) -> bool {
-        matches!(self, Self::GitHub)
+        matches!(self, Self::GitHub | Self::Forgejo)
     }
 
     /// REST API base for the hosted service, when there is one.

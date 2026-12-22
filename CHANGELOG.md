@@ -88,6 +88,22 @@ Words used below:
 - **Work on one local Ollama model says why it waits.** When the only model fails, the reason names it and says what went wrong (it cannot use tools; it kept writing tool calls that could not be read; it did not answer) instead of "all options exhausted: ... already failed for this work". A tool call Ollama cannot read no longer puts the Ollama account on a cooldown or opens its breakers, and the same model is asked again up to 3 times. A model without tools now waits with that reason instead of failing as an "invalid request". The AI Models page marks models Ollama reports as unable to use tools as **Chat only**.
 - **Long work prompts on Ollama are no longer cut.** Ollama loaded models with 4096 tokens of context and silently cut longer prompts. AmericanAI now talks to Ollama's own chat API and loads each model with 16384 tokens (or less if the model is smaller); the router plans with that same size. To give a model more room, set **Context window** in AI Models → the model → Edit details (more room needs more memory).
 
+### Forgejo
+
+- **Repositories on Forgejo.** **Marketplace > Apps > Forgejo** connects an
+  account on Codeberg or your own Forgejo server with a token (https only;
+  http only for a server on this computer). The app checks each permission and
+  says which one is missing. Only the owner or an admin may connect or
+  disconnect, and the audit log records it without the token.
+- Employees clone, push branches and open pull requests there, as with GitHub.
+  Test results (commit statuses), merge readiness with reviews and branch
+  protection, merging, labels, comments, releases and Actions runs work too.
+- **Not for Forgejo yet:** automations started by events, fix tasks when tests
+  fail, tasks from review comments, updates in a channel and separate tools for
+  employees. They are greyed out for Forgejo repositories, with the reason.
+- Gitea servers are not supported. See
+  [docs/integrations/FORGEJO.md](docs/integrations/FORGEJO.md).
+
 ## v0.1.4
 
 Hotfix 1 for v0.1.3: give the CEO one goal, and the company plans, hires and

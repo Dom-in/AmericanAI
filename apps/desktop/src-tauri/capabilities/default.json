@@ -414,6 +414,8 @@
     "allow-github-repositories",
     "allow-github-disconnect",
     "allow-github-open-page",
+    "allow-forgejo-connect",
+    "allow-forgejo-open-tokens",
     "allow-git-connect-repository",
     "allow-repo-finish-choices",
     "allow-repo-finish-choice-set",

@@ -12,6 +12,8 @@ import { AppLogo } from "./AppLogo";
 import { ConnectDialog } from "./ConnectDialog";
 import { ConnectionPanel } from "./ConnectionPanel";
 import { DiscordBotPanel } from "./DiscordBotPanel";
+import { FORGEJO_APP } from "../../forgejo-account/logic";
+import { ForgejoPanel } from "../../forgejo-account/ForgejoPanel";
 import { GITHUB_APP, GitHubPanel } from "./GitHubPanel";
 import { useApps } from "./links";
 import "./apps.css";
@@ -45,9 +47,10 @@ export function AppDetailView({ card, backTo, onConnect }: { card: AppCard; back
   const command = commandLine(app);
   const runtime = runtimeOf(app);
   const github = app.id === GITHUB_APP;
-  const setUpHere = app.id === DISCORD_BOT || github;
+  const forgejo = app.id === FORGEJO_APP;
+  const setUpHere = app.id === DISCORD_BOT || github || forgejo;
   const actions =
-    github ? (
+    github || forgejo ? (
       card.signed_in && <Badge tone="ok">{t("marketplaceApps.connected")}</Badge>
     ) : setUpHere ? null : connection ? (
       <Badge tone="ok">{t("marketplaceApps.connected")}</Badge>
@@ -82,7 +85,7 @@ export function AppDetailView({ card, backTo, onConnect }: { card: AppCard; back
         </>
       }
     >
-      {github ? <GitHubPanel card={card} /> : setUpHere && <DiscordBotPanel />}
+      {github ? <GitHubPanel card={card} /> : forgejo ? <ForgejoPanel /> : setUpHere && <DiscordBotPanel />}
       {connection && !github && <ConnectionPanel app={app} connection={connection} />}
       <DetailSection title={t("marketplaceApps.whatItDoes")}>
         {detailsAreForeign() && <p className="muted">{t("marketplace.detailsInEnglish")}</p>}

@@ -25,12 +25,15 @@ unverified.
 | [local/](../../crates/aai-git/src/local/) | `GitCli`, `Repo`: status, branches, commit with an employee `Identity`, diff with size caps, merge, rebase, clone, fetch, push |
 | [worktree.rs](../../crates/aai-git/src/worktree.rs) | `WorktreeManager`: an isolated worktree and branch per agent, persisted in `git_worktrees` |
 | [policy/](../../crates/aai-git/src/policy/) | `RepoPolicy`, `evaluate_change(ChangeSet) -> PolicyReport` with `Violation`s |
-| [provider/](../../crates/aai-git/src/provider/) | `GitProvider` trait; `GitHubProvider` is the only implementation |
+| [provider/](../../crates/aai-git/src/provider/) | `GitProvider` trait; `GitHubProvider` and `ForgejoProvider` |
 | [accounts.rs](../../crates/aai-git/src/accounts.rs), [token.rs](../../crates/aai-git/src/token.rs) | Connected accounts and repositories; tokens in a `TokenStore` under `git-account:<id>` |
 | [pr/](../../crates/aai-git/src/pr/) | `PrMode`, `merge_readiness`, PR templates, `TraceStore` |
 | [watch/](../../crates/aai-git/src/watch/) | Issue watcher and webhook signature check |
 | [untrusted.rs](../../crates/aai-git/src/untrusted.rs) | `Untrusted<T>` wrapper for content fetched from a repository host |
 | [service.rs](../../crates/aai-git/src/service.rs) | `GitService`: `connect_account`, `rotate_token`, `connect_repository`, `commit`, `push`, `open_pull_request`, `assess_merge`, `try_auto_merge`, `create_release` |
+
+Forgejo servers use the same parts with their own provider; see
+[FORGEJO.md](FORGEJO.md).
 
 Note: `aai_git::ProviderKind` (git hosts) is a different type from
 `aai_gateway::ProviderKind` (model providers).

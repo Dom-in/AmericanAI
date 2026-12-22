@@ -52,8 +52,8 @@ pub use local::{GitAuth, GitCli, GitHold, Identity, Repo};
 pub use policy::{ChangeSet, PolicyReport, RepoPolicy, Violation, evaluate_change};
 pub use pr::{MergeReadiness, PrMode, Templates, TraceRecord, TraceStore, merge_readiness};
 pub use provider::{
-    DefaultProviderFactory, GitHubProvider, GitProvider, ProviderFactory, ProviderKind, RepoRef,
-    lacks_right,
+    DefaultProviderFactory, ForgejoProvider, GitHubProvider, GitProvider, ProviderFactory,
+    ProviderKind, RepoRef, lacks_right,
 };
 pub use service::{GitService, PullRequestOpened, StoredCredentials};
 pub use token::{MemoryTokenStore, TokenStore, token_ref};

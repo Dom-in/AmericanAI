@@ -25,6 +25,10 @@ mod model;
 pub mod tools;
 
 pub use github::{GITHUB_APP, GithubUse, GithubUseRepository};
+
+/// The built-in Forgejo entry in the catalogue: connected with a Forgejo
+/// account (`repos/forgejo_account.rs`); it gives employees no tools of its own.
+pub const FORGEJO_APP: &str = "forgejo";
 pub(crate) use github_gate::GithubGate;
 pub use model::*;
 
@@ -65,7 +69,11 @@ impl AppCore {
                 None => None,
             };
             apps.push(AppCard {
-                signed_in: app.id == GITHUB_APP && self.github_signed_in().await?,
+                signed_in: match app.id.as_str() {
+                    GITHUB_APP => self.github_signed_in().await?,
+                    FORGEJO_APP => self.forgejo_signed_in().await?,
+                    _ => false,
+                },
                 support: app.support(),
                 app: app.clone(),
                 connection,

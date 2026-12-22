@@ -95,6 +95,7 @@ const APP: Record<string, LucideIcon> = {
   "grep-code-search": SearchCode,
   "chrome-devtools": Wrench,
   gitlab: GitMerge,
+  forgejo: GitMerge,
   sentry: Bug,
   circleci: FlaskConical,
   launchdarkly: ToggleRight,

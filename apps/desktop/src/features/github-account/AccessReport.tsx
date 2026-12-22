@@ -12,18 +12,20 @@ export function needsChange(access: AccountAccess): boolean {
   return access.repositories.length === 0 || access.rights.some((r) => r.state === "missing");
 }
 
-export function AccessReport({ access }: { access: AccountAccess }) {
+/** `forgejo`: the same report with Forgejo's words (its rights are token scopes). */
+export function AccessReport({ access, provider = "github" }: { access: AccountAccess; provider?: "github" | "forgejo" }) {
   const t = useT();
+  const ns = provider === "forgejo" ? "forgejoAccount" : "githubAccount";
   const names = access.repositories.slice(0, SHOWN).map((r) => r.full_name);
   const rest = access.repositories.length - names.length;
-  const state = (right: TokenRight, s: RightState) => (s === "missing" ? t(`githubAccount.fix.${right}`) : t(`githubAccount.state.${s}`));
+  const state = (right: TokenRight, s: RightState) => (s === "missing" ? t(`${ns}.fix.${right}`) : t(`githubAccount.state.${s}`));
   return (
     <div className="gh-report">
       <p className="field-hint">{t("githubAccount.checkedAt", { date: formatDateTime(access.checked_at) })}</p>
       <section>
-        <h3>{t("githubAccount.reach")}</h3>
+        <h3>{t(`${ns}.reach`)}</h3>
         {names.length === 0 ? (
-          <p role="alert">{t("githubAccount.reachNone")}</p>
+          <p role="alert">{t(`${ns}.reachNone`)}</p>
         ) : (
           <ul className="gh-repos">
             {names.map((name) => (
@@ -41,7 +43,7 @@ export function AccessReport({ access }: { access: AccountAccess }) {
           <ul className="gh-rights">
             {access.rights.map(({ right, state: s }) => (
               <li key={right}>
-                <span>{t(`githubAccount.right.${right}`)}</span>
+                <span>{t(`${ns}.right.${right}`)}</span>
                 <Status tone={TONE[s]}>{state(right, s)}</Status>
               </li>
             ))}

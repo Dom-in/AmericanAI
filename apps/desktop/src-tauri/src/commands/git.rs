@@ -4,8 +4,9 @@ use crate::error::ApiResult;
 use crate::state::AppState;
 use aai_app::Readable;
 use aai_app::repos::{
-    ConnectRepositoryInput, ConnectedRepository, GithubConnection, GithubPage, GuideFor,
-    PullRequestGuide, PullRequestView, RepoFinishChoice, RepositoryAssignment, RepositoryForgotten,
+    ConnectRepositoryInput, ConnectedRepository, ForgejoConnection, ForgejoTokensFor,
+    GithubConnection, GithubPage, GuideFor, PullRequestGuide, PullRequestView, RepoFinishChoice,
+    RepositoryAssignment, RepositoryForgotten,
 };
 use aai_core::id::{CompanyId, ProjectId, TaskId};
 use aai_git::service::AccountAccess;
@@ -81,6 +82,35 @@ pub async fn github_disconnect(
 pub async fn github_open_page(state: State<'_, AppState>, page: GithubPage) -> ApiResult<()> {
     let actor = state.owner.current().await?.actor();
     Ok(state.core.open_github_page(&actor, page).await?)
+}
+
+/// Connect a Forgejo account on the server at `address` (or give a connected
+/// one a new token with `replace`). `token` goes only to that server and the
+/// OS credential store, and is in no answer. Checking, listing repositories
+/// and disconnecting use the `github_*` account commands, which serve any
+/// git account.
+#[tauri::command]
+pub async fn forgejo_connect(
+    state: State<'_, AppState>,
+    address: Option<String>,
+    token: String,
+    replace: Option<GitAccountId>,
+) -> ApiResult<ForgejoConnection> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .connect_forgejo(&actor, address.as_deref(), &token, replace)
+        .await?)
+}
+
+/// Open a Forgejo server's own token page (https only, or this computer).
+#[tauri::command]
+pub async fn forgejo_open_tokens(
+    state: State<'_, AppState>,
+    of: ForgejoTokensFor,
+) -> ApiResult<()> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.open_forgejo_tokens(&actor, of).await?)
 }
 
 /// Verify access, clone into the chosen folder and connect with the default
