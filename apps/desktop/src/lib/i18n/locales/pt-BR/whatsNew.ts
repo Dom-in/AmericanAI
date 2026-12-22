@@ -19,4 +19,7 @@ export default {
   "v0_1_3.files": "Funcionários que usam o Claude Code agora podem alterar arquivos, quando você permitir.",
   "v0_1_3.bridge": "Rede Bridge: use os modelos de IA do seu segundo PC em casa.",
   "v0_1_3.mayDo": "“O que a IA pode fazer” mostra, para cada funcionário, o que ele faz sozinho e o que pergunta a você.",
+  "v0_1_5.limitBackup": "Quando um app de programação como o Claude Code atinge o limite de uso, um substituto que você escolher pode continuar a tarefa até a renovação.",
+  "v0_1_5.limitBackupSafe": "Um substituto é o app de programação de outra empresa, ou um modelo de IA com chave de API ou neste computador. Nunca outra conta do mesmo app.",
+  "v0_1_5.limitBackupCost": "Cada substituto diz quanto custa. A página da tarefa mostra quem trabalha agora e até quando.",
 };

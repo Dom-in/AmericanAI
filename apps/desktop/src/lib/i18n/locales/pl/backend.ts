@@ -221,4 +221,8 @@ export default {
   "autopilot.unrated": "żaden oceniony model nie jest dość dobry dla „{job}”; oceń model albo zatrudnij sam na nieocenionym",
   "autopilot.needsPurpose": "„{job}” wymaga podania celu i potwierdzenia praw; zatrudnij sam",
   "autopilot.profilesUnreadable": "nie udało się odczytać profili stanowisk",
+  "limit.handover": "{to} pracuje dalej, aż limit {from} odnowi się o {time}",
+  "limit.handoverUnknown": "{to} pracuje dalej, aż limit {from} się odnowi; {from} nie podał kiedy",
+  "limit.back": "Limit {from} się odnowił: kontynuuje pracę, którą wykonał {to}",
+  "limit.refused": "{name} nie może być zastępcą: {why}",
 };

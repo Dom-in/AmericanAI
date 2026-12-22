@@ -221,4 +221,8 @@ export default {
   "autopilot.unrated": "nenhum modelo avaliado é bom o bastante para “{job}”; avalie um modelo ou contrate você mesmo em um não avaliado",
   "autopilot.needsPurpose": "“{job}” exige que você informe um propósito e confirme seus direitos; contrate você mesmo",
   "autopilot.profilesUnreadable": "não foi possível ler os perfis de cargo",
+  "limit.handover": "{to} continua até o limite do {from} ser renovado às {time}",
+  "limit.handoverUnknown": "{to} continua até o limite do {from} ser renovado; o {from} não disse quando",
+  "limit.back": "O limite do {from} foi renovado: ele continua o trabalho feito por {to}",
+  "limit.refused": "{name} não pode ser substituto: {why}",
 };

@@ -221,4 +221,8 @@ export default {
   "autopilot.unrated": "kein bewertetes Modell ist gut genug für „{job}“; bewerten Sie ein Modell oder stellen Sie selbst auf einem unbewerteten ein",
   "autopilot.needsPurpose": "„{job}“ braucht einen genannten Zweck und Ihre bestätigten Rechte; stellen Sie selbst ein",
   "autopilot.profilesUnreadable": "die Stellenprofile konnten nicht gelesen werden",
+  "limit.handover": "{to} macht weiter, bis das Limit von {from} um {time} zurückgesetzt wird",
+  "limit.handoverUnknown": "{to} macht weiter, bis das Limit von {from} zurückgesetzt wird; {from} hat nicht gesagt, wann",
+  "limit.back": "Das Limit von {from} ist zurückgesetzt: es macht mit der Arbeit von {to} weiter",
+  "limit.refused": "{name} kann keine Vertretung sein: {why}",
 };

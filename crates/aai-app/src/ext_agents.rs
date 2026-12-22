@@ -9,8 +9,10 @@
 //! verified human and is audited.
 
 mod accounts;
+mod backup;
 mod files;
 mod gate;
+mod handover;
 mod launch;
 mod own_folder;
 mod permission;
@@ -22,6 +24,8 @@ mod staffing;
 mod usage;
 mod work;
 
+pub use backup::{AtLimit, Backup, BackupCost, BackupView, LimitPlan, LimitPlanView, Unusable};
+pub use handover::HandoverView;
 pub use own_folder::{FolderState, TaskFolder};
 pub(crate) use permission::{HidePermissionTool, PermissionTool, Waiting};
 pub use permission::{RunPermissions, TOOL_ID as PERMISSION_TOOL};

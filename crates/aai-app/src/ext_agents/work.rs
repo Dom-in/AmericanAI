@@ -21,8 +21,8 @@ use aai_memory::knowledge::Work;
 use aai_runtime::{Run, StopCause};
 use aai_tasks::Task;
 use aai_workforce::{
-    EmployeeDirectory, ExternalNotice, ExternalOutcome, ExternalWork, LaunchWait, OrgStaff,
-    role_block,
+    EmployeeDirectory, ExternalNotice, ExternalOutcome, ExternalWork, Handover, LaunchWait,
+    OrgStaff, role_block,
 };
 use async_trait::async_trait;
 use chrono::Utc;
@@ -71,7 +71,7 @@ fn finished(
     published: Option<String>,
 ) -> ExternalOutcome {
     if let Some(h) = &report.handover {
-        return ExternalOutcome::Later {
+        return ExternalOutcome::AtLimit {
             reason: h.message.clone(),
             retry_at: h.notice.resets_at.as_deref().and_then(reported_reset),
         };
@@ -148,12 +148,13 @@ impl ExternalWork for ExtWork {
 
     async fn work(&self, task: &Task, run: &Run, agent: &str) -> CoreResult<ExternalOutcome> {
         let core = self.core()?;
-        // The CLI said its limit is used up until a reset: wait for it, on
-        // the same agent. Never another login of the same vendor.
+        // The CLI said its limit is used up until a reset: wait for it, or
+        // the owner's backup carries on (`backup`). Never another login of
+        // the same vendor.
         if let Some(seen) = observed(&core.db, agent).await?
             && let Some((w, at)) = waiting_for_reset(&seen, Utc::now())
         {
-            return Ok(ExternalOutcome::Later {
+            return Ok(ExternalOutcome::AtLimit {
                 reason: format!(
                     "{agent} reported its {} limit reached; waiting for the reset at {}",
                     w.window,
@@ -162,6 +163,8 @@ impl ExternalWork for ExtWork {
                 retry_at: Some(at),
             });
         }
+        // Back from a backup: the agent app goes on from its files.
+        core.handed_back(task, run, agent).await;
         let place = match core.work_place(task, run).await? {
             Ok(p) => p,
             Err(outcome) => return Ok(outcome),
@@ -358,5 +361,35 @@ impl ExternalWork for ExtWork {
 
     async fn launch_wait(&self, task: &Task) -> CoreResult<LaunchWait> {
         launch::wait_of(self.core()?, task).await
+    }
+
+    async fn backup(
+        &self,
+        task: &Task,
+        run: &Run,
+        agent: &str,
+        until: Option<chrono::DateTime<Utc>>,
+        tried: &[String],
+    ) -> CoreResult<Option<Handover>> {
+        self.core()?
+            .limit_backup(task, run, agent, until, tried)
+            .await
+    }
+
+    async fn holding_backup(&self, run: &Run) -> CoreResult<Option<Handover>> {
+        self.core()?.holding_backup(run).await
+    }
+
+    async fn backup_finished(&self, task: &Task, run: &Run, agent: &str) -> Option<String> {
+        let core = self.core().ok()?;
+        match core.model_backup_finished(task, run, agent).await {
+            Ok(said) => Some(said),
+            Err(e) => {
+                tracing::error!(task = %task.id, error = %e, "the changes a backup model made could not be collected");
+                Some(format!(
+                    "The changes could not be collected for review: {e}."
+                ))
+            }
+        }
     }
 }

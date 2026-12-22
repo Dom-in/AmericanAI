@@ -221,4 +221,8 @@ export default {
   "autopilot.unrated": "no rated model is good enough for “{job}”; rate a model, or hire it yourself on an unrated one",
   "autopilot.needsPurpose": "“{job}” needs you to state a purpose and confirm your rights; hire it yourself",
   "autopilot.profilesUnreadable": "the job profiles could not be read",
+  "limit.handover": "{to} carries on until {from}'s limit resets at {time}",
+  "limit.handoverUnknown": "{to} carries on until {from}'s limit resets; {from} did not say when",
+  "limit.back": "{from}'s limit has reset: it carries on with the work {to} did",
+  "limit.refused": "{name} cannot be a backup: {why}",
 };

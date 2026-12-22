@@ -20,4 +20,7 @@ export default {
   "v0_1_3.files": "Employees who use Claude Code can now change files, once you allow it.",
   "v0_1_3.bridge": "Bridge Network: use the AI models of your second PC at home.",
   "v0_1_3.mayDo": "“What AI may do” shows for each employee what they do alone and what they ask you about.",
+  "v0_1_5.limitBackup": "When a coding app such as Claude Code reaches its usage limit, a backup you choose can carry the task on until the reset.",
+  "v0_1_5.limitBackupSafe": "A backup is another company's coding app, or an AI model on an API key or on this computer. Never another account of the same app.",
+  "v0_1_5.limitBackupCost": "Each backup says what it costs. The task's page says who works now and until when.",
 };

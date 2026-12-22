@@ -221,4 +221,8 @@ export default {
   "autopilot.unrated": "жодна оцінена модель не достатня для «{job}»; оцініть модель або найміть самі на неоціненій",
   "autopilot.needsPurpose": "«{job}» потребує вказати мету й підтвердити ваші права; найміть самі",
   "autopilot.profilesUnreadable": "не вдалося прочитати профілі посад",
+  "limit.handover": "{to} продовжує, доки ліміт {from} не оновиться о {time}",
+  "limit.handoverUnknown": "{to} продовжує, доки ліміт {from} не оновиться; {from} не повідомив коли",
+  "limit.back": "Ліміт {from} оновився: він продовжує роботу, яку зробив {to}",
+  "limit.refused": "{name} не може бути заступником: {why}",
 };

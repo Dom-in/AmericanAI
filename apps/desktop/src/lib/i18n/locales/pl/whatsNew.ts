@@ -19,4 +19,7 @@ export default {
   "v0_1_3.files": "Pracownicy korzystający z Claude Code mogą teraz zmieniać pliki, gdy na to pozwolisz.",
   "v0_1_3.bridge": "Sieć Bridge: korzystaj z modeli AI na swoim drugim komputerze w domu.",
   "v0_1_3.mayDo": "„Co wolno AI” pokazuje dla każdego pracownika, co robi sam, a o co pyta ciebie.",
+  "v0_1_5.limitBackup": "Gdy aplikacja do kodowania, np. Claude Code, osiągnie limit użycia, wybrany przez ciebie zastępca może prowadzić zadanie do odnowienia.",
+  "v0_1_5.limitBackupSafe": "Zastępca to aplikacja do kodowania innej firmy albo model AI z kluczem API lub na tym komputerze. Nigdy inne konto tej samej aplikacji.",
+  "v0_1_5.limitBackupCost": "Każdy zastępca pokazuje, ile kosztuje. Strona zadania mówi, kto teraz pracuje i do kiedy.",
 };

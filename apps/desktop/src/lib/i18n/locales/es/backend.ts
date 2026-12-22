@@ -221,4 +221,8 @@ export default {
   "autopilot.unrated": "ningún modelo valorado es suficiente para «{job}»; valora un modelo o contrata tú en uno sin valorar",
   "autopilot.needsPurpose": "«{job}» necesita que indiques un propósito y confirmes tus derechos; contrátalo tú",
   "autopilot.profilesUnreadable": "no se pudieron leer los perfiles de puesto",
+  "limit.handover": "{to} continúa hasta que el límite de {from} se restablezca a las {time}",
+  "limit.handoverUnknown": "{to} continúa hasta que el límite de {from} se restablezca; {from} no dijo cuándo",
+  "limit.back": "El límite de {from} se restableció: continúa con el trabajo que hizo {to}",
+  "limit.refused": "{name} no puede ser suplente: {why}",
 };

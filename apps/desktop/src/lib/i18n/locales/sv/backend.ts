@@ -221,4 +221,8 @@ export default {
   "autopilot.unrated": "ingen betygsatt modell är tillräckligt bra för ”{job}”; betygsätt en modell, eller anställ själv på en obetygsatt",
   "autopilot.needsPurpose": "”{job}” kräver att du anger ett syfte och bekräftar dina rättigheter; anställ själv",
   "autopilot.profilesUnreadable": "yrkesprofilerna kunde inte läsas",
+  "limit.handover": "{to} fortsätter tills gränsen för {from} återställs kl. {time}",
+  "limit.handoverUnknown": "{to} fortsätter tills gränsen för {from} återställs; {from} sa inte när",
+  "limit.back": "Gränsen för {from} har återställts: den fortsätter med arbetet som {to} gjorde",
+  "limit.refused": "{name} kan inte vara ersättare: {why}",
 };

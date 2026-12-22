@@ -24,6 +24,7 @@ import { MoreOptions } from "./MoreOptions";
 import { TaskNotes } from "./TaskNotes";
 import { CostEstimateRows, SpendRows } from "./TaskCost";
 import { WorkPlaceCard, useWorkPlace } from "@/features/work-place/WorkPlaceCard";
+import { HandoverLine } from "@/features/limit-backup/HandoverLine";
 import { RunStatus } from "@/features/run-status/RunStatus";
 import { useOwnersTurn } from "@/features/run-status/ownersTurn";
 import { LaunchQuestions } from "@/features/external-agents/LaunchQuestions";
@@ -344,6 +345,7 @@ function TaskBody({ view }: { view: TaskView }) {
       <LaunchQuestions questions={launches} />
       <TaskApprovals task={task} pending={pendingApprovals} />
 
+      <HandoverLine handover={place?.handover} />
       <WorkPlaceCard taskId={task.id} category={task.category} place={place} />
       <AnalysisFiles task={task} assignee={view.assignee} open={open} />
 

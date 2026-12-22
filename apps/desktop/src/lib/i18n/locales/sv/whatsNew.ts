@@ -19,4 +19,7 @@ export default {
   "v0_1_3.files": "Medarbetare som använder Claude Code kan nu ändra filer, när du har tillåtit det.",
   "v0_1_3.bridge": "Bridge-nätverk: använd AI-modellerna på din andra dator hemma.",
   "v0_1_3.mayDo": "”Vad AI får göra” visar för varje medarbetare vad den gör själv och vad den frågar dig om.",
+  "v0_1_5.limitBackup": "När en kodapp som Claude Code når sin användningsgräns kan en ersättare du väljer fortsätta uppgiften tills återställningen.",
+  "v0_1_5.limitBackupSafe": "En ersättare är ett annat företags kodapp, eller en AI-modell med API-nyckel eller på den här datorn. Aldrig ett annat konto för samma app.",
+  "v0_1_5.limitBackupCost": "Varje ersättare visar vad den kostar. Uppgiftens sida visar vem som arbetar nu och till när.",
 };

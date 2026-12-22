@@ -368,3 +368,20 @@ describe("a list of permissions that has changed", () => {
     expect(said.text).toContain("Nothing was changed");
   });
 });
+
+describe("a backup at an agent app's limit", () => {
+  // The sentences of aai-app ext_agents/handover.rs and backup.rs, as they arrive.
+  it.each([
+    ["Codex carries on until Claude Code's limit resets (it resets at 2026-12-22T14:00:00+00:00)", "limit.handover"],
+    ["Main / m carries on until Claude Code's limit resets (the vendor did not say when it resets)", "limit.handoverUnknown"],
+    ["Claude Code's limit has reset: it carries on with the work Codex did", "limit.back"],
+    ["invalid input: Claude Code: Work cannot be a backup for Claude Code: same_vendor", "limit.refused"],
+  ])("knows %s", (text, key) => {
+    expect(backendText(text).key).toBe(key);
+  });
+
+  it("says who works now and why a backup was refused, in the owner's words", () => {
+    expect(backendLine("Codex carries on until Claude Code's limit resets (the vendor did not say when it resets)")).toBe("Codex carries on until Claude Code's limit resets; Claude Code did not say when");
+    expect(backendLine("Claude Code: Work cannot be a backup for Claude Code: same_vendor")).toContain("get around Claude Code's limit");
+  });
+});

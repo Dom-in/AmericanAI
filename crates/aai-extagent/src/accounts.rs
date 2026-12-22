@@ -61,6 +61,34 @@ pub fn further_account(base: &ExternalAgentSpec, name: &str) -> ExtResult<Extern
     Ok(spec)
 }
 
+/// The entry a spec belongs to: the app's own entry for a further account.
+pub fn root_of(spec: &ExternalAgentSpec) -> &str {
+    spec.account_of.as_deref().unwrap_or(&spec.id)
+}
+
+/// The program's name without folder and suffix, in lower case.
+fn program(spec: &ExternalAgentSpec) -> String {
+    Path::new(&spec.executable)
+        .file_stem()
+        .map(|s| s.to_string_lossy().to_lowercase())
+        .unwrap_or_default()
+}
+
+/// `a` and `b` are the same vendor's program: one entry and its further
+/// accounts, two entries of one program (a login and a key), or two entries
+/// of one known app. Handing work from one to the other would get around
+/// that vendor's limit for one account, so it never happens.
+pub fn same_vendor(a: &ExternalAgentSpec, b: &ExternalAgentSpec) -> bool {
+    if root_of(a) == root_of(b) {
+        return true;
+    }
+    let (pa, pb) = (program(a), program(b));
+    if !pa.is_empty() && pa == pb {
+        return true;
+    }
+    matches!((profile_of(a), profile_of(b)), (Some(x), Some(y)) if x.app == y.app)
+}
+
 /// What the owner called this account.
 pub fn name_of(spec: &ExternalAgentSpec) -> Option<&str> {
     let app = profile_for(spec.account_of.as_deref()?)?.app;
@@ -192,6 +220,23 @@ mod tests {
             further_account(&presets::claude_code_subscription(), " Work ../..\\x ").unwrap();
         s.account_dir = Some(std::env::temp_dir().join(&s.id));
         s
+    }
+
+    #[test]
+    fn further_accounts_and_one_program_are_one_vendor() {
+        let claude = presets::claude_code_subscription();
+        let mut key = presets::claude_code_api_key();
+        key.id = "claude-with-a-key".into();
+        assert!(same_vendor(&claude, &work()), "a further account");
+        assert!(same_vendor(&work(), &claude));
+        assert!(same_vendor(&claude, &key), "the same program with a key");
+        let mut renamed = claude.clone();
+        renamed.id = "mine".into();
+        renamed.executable = r"C:\Tools\CLAUDE.EXE".into();
+        assert!(same_vendor(&claude, &renamed), "the same program elsewhere");
+        for other in [presets::copilot_cli(), presets::gemini_cli()] {
+            assert!(!same_vendor(&claude, &other), "{}", other.id);
+        }
     }
 
     #[test]

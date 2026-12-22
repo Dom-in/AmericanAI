@@ -221,4 +221,8 @@ export default {
   "autopilot.unrated": "aucun modèle noté n'est assez bon pour « {job} » ; notez un modèle, ou embauchez vous-même sur un modèle non noté",
   "autopilot.needsPurpose": "« {job} » demande d'indiquer un objectif et de confirmer vos droits ; embauchez vous-même",
   "autopilot.profilesUnreadable": "les profils de poste n'ont pas pu être lus",
+  "limit.handover": "{to} continue jusqu'à la réinitialisation de la limite de {from} à {time}",
+  "limit.handoverUnknown": "{to} continue jusqu'à la réinitialisation de la limite de {from} ; {from} n'a pas dit quand",
+  "limit.back": "La limite de {from} est réinitialisée : il reprend le travail fait par {to}",
+  "limit.refused": "{name} ne peut pas être remplaçant : {why}",
 };
