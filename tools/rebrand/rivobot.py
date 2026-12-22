@@ -66,6 +66,21 @@ HISTORY_LINE = [
 
 KEEP_MARK = "rebrand:keep"
 
+# Grammar the plain swap would break, applied first. French elides before a vowel ("d'AmericanAI")
+# but not before R ("de RivoBot"); Swedish writes the genitive of an abbreviation with a colon
+# ("AmericanAI:s") but not of a word ("RivoBots"). Gender agreement (Polish "RivoBot zostało")
+# cannot be fixed by pattern: new translations need a person who reads that language.
+GRAMMAR: list[tuple[re.Pattern[str], str]] = [
+    (re.compile(r"\b([dD]|[qQ]u)['’]AmericanAI"), r"\1e RivoBot"),
+    (re.compile(r"AmericanAI:s\b"), "RivoBots"),
+]
+
+
+def swap(text: str) -> str:
+    for pattern, replacement in GRAMMAR:
+        text = pattern.sub(replacement, text)
+    return OLD.sub(NEW, text)
+
 
 def repo_root() -> Path:
     out = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=True)
@@ -115,15 +130,15 @@ def rename_line(line: str) -> str:
     for pattern, _ in PROTECTED:
         spans += [m.span() for m in pattern.finditer(line)]
     if not spans:
-        return OLD.sub(NEW, line)
+        return swap(line)
     out, at = [], 0
     for start, end in sorted(spans):
         if start < at:
             continue
-        out.append(OLD.sub(NEW, line[at:start]))
+        out.append(swap(line[at:start]))
         out.append(line[start:end])
         at = end
-    out.append(OLD.sub(NEW, line[at:]))
+    out.append(swap(line[at:]))
     return "".join(out)
 
 
