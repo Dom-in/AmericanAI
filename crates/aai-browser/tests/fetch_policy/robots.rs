@@ -35,6 +35,26 @@ async fn robots_server(status: StatusCode, body: &'static str) -> (String, Robot
 
 const ROBOTS: &str = "User-agent: *\nDisallow: /private/\n\nUser-agent: AmericanAI-Research\nDisallow: /no-research/\nAllow: /\n";
 
+/// A site that still names the token from before the rename to RivoBot.
+const ROBOTS_OLD_NAME: &str = "User-agent: *\nDisallow: /private/\n\nUser-agent: AmericanAI-Research\nDisallow: /old-name/\nAllow: /\n"; // rebrand:keep: the old token
+
+#[tokio::test]
+async fn rules_for_the_token_before_the_rename_still_apply() {
+    let (base, _) = robots_server(StatusCode::OK, ROBOTS_OLD_NAME).await;
+    let mut cfg = test_config();
+    cfg.cache.enabled = false;
+    let svc = service(cfg).await;
+    let get = |path: &str| svc.fetch(&ctx(), &FetchRequest::new(format!("{base}{path}")));
+    assert!(get("/public/a").await.is_ok());
+    // The * group applies to the current token, so /private/ is closed to it.
+    assert!(get("/private/a").await.is_err());
+    let err = get("/old-name/a").await.unwrap_err();
+    assert!(
+        matches!(&err, BrowserError::RobotsDisallowed { detail, .. } if detail.contains(LEGACY_ROBOTS_TOKEN)),
+        "{err:?}"
+    );
+}
+
 #[tokio::test]
 async fn robots_txt_is_respected_cached_and_overridable_with_a_record() {
     let (base, state) = robots_server(StatusCode::OK, ROBOTS).await;

@@ -84,6 +84,12 @@ impl ParsedRobots {
         Self { groups }
     }
 
+    /// Whether a group names `token` itself (not only `*`).
+    pub fn names(&self, token: &str) -> bool {
+        let token = token.to_ascii_lowercase();
+        self.groups.iter().any(|g| g.agents.contains(&token))
+    }
+
     /// Whether `token` may fetch `path` (path plus optional `?query`).
     pub fn is_allowed(&self, token: &str, path: &str) -> bool {
         if path == "/robots.txt" {
@@ -152,6 +158,11 @@ impl RobotsRules {
             Self::DisallowAll(_) => path == "/robots.txt",
             Self::Parsed(p) => p.is_allowed(token, path),
         }
+    }
+
+    /// Whether the rules have a group of their own for `token`.
+    pub fn names(&self, token: &str) -> bool {
+        matches!(self, Self::Parsed(p) if p.names(token))
     }
 }
 

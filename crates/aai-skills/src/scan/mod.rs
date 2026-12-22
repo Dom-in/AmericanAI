@@ -91,7 +91,8 @@ fn check_impersonation(r: &mut Report, input: &ScanInput<'_>) {
     // A skill proposal the owner approved is written by the app itself under
     // this publisher; the name and skill authors are still checked.
     let learned = m.id.starts_with(crate::proposal::LEARNED_PACKAGE_PREFIX)
-        && m.publisher == crate::proposal::LEARNED_PUBLISHER;
+        && (m.publisher == crate::proposal::LEARNED_PUBLISHER
+            || m.publisher == crate::proposal::LEGACY_LEARNED_PUBLISHER);
     let mut claims: Vec<String> = [("publisher", &m.publisher), ("name", &m.name)]
         .into_iter()
         .filter(|(field, _)| !(learned && *field == "publisher"))

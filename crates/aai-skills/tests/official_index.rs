@@ -80,7 +80,13 @@ async fn entry_of(dir: &Path) -> OfficialSkill {
             .filter(|v| !v.is_empty())
     };
     let required = |key: &str| field(key).unwrap_or_else(|| panic!("{id}: metadata.{key} missing"));
-    assert_eq!(required("author"), "AmericanAI", "{id}: author");
+    // Published skills were written before the rename to RivoBot; a new version of a skill may
+    // name either.
+    let author = required("author");
+    assert!(
+        author == "RivoBot" || author == "AmericanAI", // rebrand:keep: published skills
+        "{id}: author {author}"
+    );
     assert!(
         meta.description.contains("Use when"),
         "{id}: the description must say \"Use when\""

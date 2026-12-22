@@ -40,6 +40,8 @@ pub const LEARNED_PACKAGE_PREFIX: &str = "local.learned.";
 /// app because the app wrote the package; the impersonation check accepts it
 /// only together with [`LEARNED_PACKAGE_PREFIX`].
 pub const LEARNED_PUBLISHER: &str = "Learned in AmericanAI";
+/// The publisher such packages got before the app was renamed to RivoBot in 0.1.5.
+pub const LEGACY_LEARNED_PUBLISHER: &str = "Learned in AmericanAI"; // rebrand:keep: written by 0.1.4 and older
 
 /// How a proposal came about.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]

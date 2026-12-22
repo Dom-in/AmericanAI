@@ -372,7 +372,7 @@ async fn a_third_party_package_named_americanai_is_not_official() {
         "fake",
         &PackageSpec {
             id: "acme.official-looking",
-            publisher: "American AI",
+            publisher: "American AI", // rebrand:keep: the old name is still first-party
             ..PackageSpec::default()
         },
     );

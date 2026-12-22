@@ -268,9 +268,15 @@ pub fn claims_first_party(name: &str) -> bool {
         })
         .collect();
     let words: Vec<&str> = folded.split_whitespace().collect();
+    // The app's name, and the name it had before 0.1.5: "rivo bot" and "american ai" split in two.
+    let named = |w: &str, name: &str| {
+        w.strip_prefix(name)
+            .is_some_and(|rest| rest.chars().all(|c| c.is_ascii_digit()))
+    };
     words.iter().enumerate().any(|(i, w)| {
-        *w == "americanai"
-            || (w.starts_with("americanai") && w[10..].chars().all(|c| c.is_ascii_digit()))
+        named(w, "rivobot")
+            || named(w, "americanai")
+            || (*w == "rivo" && words.get(i + 1) == Some(&"bot"))
             || (*w == "american" && words.get(i + 1) == Some(&"ai"))
     })
 }
@@ -343,15 +349,26 @@ mod tests {
     #[test]
     fn first_party_claims_are_detected_through_disguises() {
         for name in [
-            "AmericanAI",
-            "American AI",
+            "RivoBot",
+            "Rivo Bot",
+            "rivobot2 official",
+            "R1V0B0T",
+            "Riv0-Bot Team",
+            "AmericanAI",  // rebrand:keep: the old name stays first-party
+            "American AI", // rebrand:keep: the old name stays first-party
             "american-ai official",
             "AMER1CAN A1",
             "Americ4n.AI Team",
         ] {
             assert!(claims_first_party(name), "{name}");
         }
-        for name in ["Acme Ltd", "American Airlines", "Latin America AI Lab"] {
+        for name in [
+            "Acme Ltd",
+            "American Airlines",
+            "Latin America AI Lab",
+            "Rivoli Robotics",
+            "RivoBotanics",
+        ] {
             assert!(!claims_first_party(name), "{name}");
         }
     }

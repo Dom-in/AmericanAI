@@ -128,7 +128,9 @@ fn real_folders(
     let mut real = vec![
         base("APPDATA")?.join(identifier),
         local.join(identifier),
-        local.join("AmericanAI"),
+        // Where the installer puts the app; versions before 0.1.5 used the old name.
+        local.join("RivoBot"),
+        local.join("AmericanAI"), // rebrand:keep: install folder of 0.1.4 and older
     ];
     // Somebody may keep the real data elsewhere.
     real.extend(

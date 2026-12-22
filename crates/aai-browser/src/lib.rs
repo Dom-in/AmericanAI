@@ -52,6 +52,7 @@ pub use session::{
 };
 pub use ssrf::{BlockReason, NetworkPolicy, PinnedTarget, Resolver, SystemResolver};
 pub use types::{
-    BrowserConfig, CacheConfig, DEFAULT_ROBOTS_TOKEN, DEFAULT_USER_AGENT, FetchLimits, RateConfig,
+    BrowserConfig, CacheConfig, DEFAULT_ROBOTS_TOKEN, DEFAULT_USER_AGENT, FetchLimits,
+    LEGACY_ROBOTS_TOKEN, RateConfig,
     RequestContext, RobotsMode, Scope, SessionId, SourceId, sha256_hex,
 };
