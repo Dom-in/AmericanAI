@@ -160,7 +160,7 @@ pub struct AutopilotProgress {
     pub tasks_total: usize,
     pub tasks_done: usize,
     pub tasks_working: usize,
-    /// Tasks waiting for a person (an approval, an answer).
+    /// Tasks waiting for a person (an approval, an answer, a review).
     pub tasks_waiting: usize,
     pub tasks_failed: usize,
 }
@@ -370,7 +370,12 @@ impl AppCore {
                 tasks_total: tasks.len(),
                 tasks_done: count(&|s| matches!(s, TaskStatus::Completed | TaskStatus::Cancelled)),
                 tasks_working: tasks.iter().filter(|t| self.is_task_running(t.id)).count(),
-                tasks_waiting: count(&|s| matches!(s, TaskStatus::Waiting | TaskStatus::Blocked)),
+                tasks_waiting: count(&|s| {
+                    matches!(
+                        s,
+                        TaskStatus::Waiting | TaskStatus::Blocked | TaskStatus::Reviewing
+                    )
+                }),
                 tasks_failed: count(&|s| s == TaskStatus::Failed),
                 record,
             });
@@ -516,6 +521,23 @@ impl AppCore {
                 profile.title()
             ));
         }
+        // No new people: someone employed may still cover the job, whatever
+        // models are connected (they keep the model they have).
+        if !may_hire {
+            if let Ok(preview) = self.job_hire_preview(profile_id, company, None).await
+                && let aai_org::RecruitmentDecision::UseExisting { employee, .. } = preview.decision
+            {
+                return Ok(Some(AutopilotHire {
+                    skill: String::new(),
+                    job_title: profile.title().to_string(),
+                    employee_id: employee.id,
+                    employee_name: employee.name,
+                    model: None,
+                    reused: true,
+                }));
+            }
+            return Err("the hiring limit for this goal was reached".into());
+        }
         let models = self
             .job_hire_models(profile_id, company)
             .await
@@ -536,22 +558,6 @@ impl AppCore {
                 format!("no connected model can run \"{}\"", profile.title())
             });
         };
-        if !may_hire {
-            // No new people, but someone employed may still cover the job.
-            if let Ok(preview) = self.job_hire_preview(profile_id, company, None).await
-                && let aai_org::RecruitmentDecision::UseExisting { employee, .. } = preview.decision
-            {
-                return Ok(Some(AutopilotHire {
-                    skill: String::new(),
-                    job_title: profile.title().to_string(),
-                    employee_id: employee.id,
-                    employee_name: employee.name,
-                    model: None,
-                    reused: true,
-                }));
-            }
-            return Err("the hiring limit for this goal was reached".into());
-        }
         let hire = ProfileHire {
             profile_id: profile.id.clone(),
             profile_version: profile.version,

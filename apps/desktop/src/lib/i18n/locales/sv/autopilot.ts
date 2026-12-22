@@ -51,4 +51,10 @@ export default {
   handOverConfirmBody: "Autopiloten godkänner {project}, anställer högst {hires} nya personer för det ingen gör än och startar arbetet. Uppgifter som behöver ditt godkännande väntar fortfarande på dig.",
   handOverConfirm: "Starta med autopilot",
   handOverFailed: "Autopiloten kunde inte ta över",
+  nobodyHired: "Ingen ny anställdes.",
+  hiresInvalid: "Ange ett heltal från 0 till {max}.",
+  resume: "Slå på igen",
+  resumeHint: "Autopiloten startar åter uppgifter som blir redo. Uppgifter du har stoppat förblir stoppade.",
+  resumedToast: "Autopiloten är på igen",
+  resumeFailed: "Autopiloten kunde inte slås på",
 };

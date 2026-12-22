@@ -24,7 +24,7 @@ export default {
   nMilestones: {"one":"{count} étape","other":"{count} étapes"},
   nAnswers: {"one": "{count} réponse", "other": "{count} réponses"},
   title: "Planification",
-  description: "Décrivez un objectif. Votre PDG en fait un plan, et rien n'est créé sans votre accord.",
+  description: "Décrivez un objectif. Confiez-le au pilote automatique pour commencer tout de suite, ou relisez le plan de votre PDG avant que rien ne soit créé.",
   sessionsLoadFailed: "Impossible de charger les sessions de planification",
   plans: "Plans",
   "col.objective": "Objectif",

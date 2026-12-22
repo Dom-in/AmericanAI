@@ -43,6 +43,12 @@ describe("backend text", () => {
     ["the approval rule of the job this employee was hired for counts again", "jobRules.again"],
     ["Updated details of Elena (Editor)", "audit.details"],
     ["invalid input: path refused: D:\\old\\w: outside the company's worktree folder D:\\new\\w", "folder.outside"],
+    ["the hiring limit for this goal was reached", "autopilot.limit"],
+    ["no job profile fits this skill", "autopilot.noProfile"],
+    ['no connected model can run "Technical Writer"', "autopilot.noModel"],
+    ['no rated model is good enough for "Technical Writer"; rate a model, or hire it yourself on an unrated one', "autopilot.unrated"],
+    ['"Reverse Engineer" needs you to state a purpose and confirm your rights; hire it yourself', "autopilot.needsPurpose"],
+    ["the job profiles could not be read: storage error: locked", "autopilot.profilesUnreadable"],
   ])("knows %s", async (text, key) => {
     await setLocale("pl");
     const shown = backendText(text);

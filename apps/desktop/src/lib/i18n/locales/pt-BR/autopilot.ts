@@ -51,4 +51,10 @@ export default {
   handOverConfirmBody: "O piloto automático aprova {project}, contrata no máximo {hires} pessoas novas para o que ninguém faz ainda e começa o trabalho. Tarefas que precisam da sua aprovação continuam esperando por você.",
   handOverConfirm: "Começar no piloto automático",
   handOverFailed: "O piloto automático não conseguiu assumir",
+  nobodyHired: "Ninguém novo foi contratado.",
+  hiresInvalid: "Digite um número inteiro de 0 a {max}.",
+  resume: "Ligar de novo",
+  resumeHint: "O piloto automático volta a iniciar as tarefas que ficam prontas. As tarefas que você parou continuam paradas.",
+  resumedToast: "O piloto automático está ligado de novo",
+  resumeFailed: "Não foi possível ligar o piloto automático",
 };

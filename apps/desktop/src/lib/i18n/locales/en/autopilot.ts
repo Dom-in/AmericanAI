@@ -51,4 +51,10 @@ export default {
   handOverConfirmBody: "Autopilot approves {project}, hires at most {hires} new people for what nobody does yet, and starts the work. Tasks that need your approval still wait for you.",
   handOverConfirm: "Start on autopilot",
   handOverFailed: "Autopilot could not take over",
+  nobodyHired: "Nobody new was hired.",
+  hiresInvalid: "Enter a whole number from 0 to {max}.",
+  resume: "Turn on again",
+  resumeHint: "Autopilot starts tasks that become ready again. Tasks you stopped stay stopped.",
+  resumedToast: "Autopilot is on again",
+  resumeFailed: "Autopilot could not be turned on",
 };

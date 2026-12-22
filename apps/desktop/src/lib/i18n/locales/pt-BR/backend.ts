@@ -215,4 +215,10 @@ export default {
   "autoCheck.timed_out": "Demorou demais.",
   "autoCheck.other": "Algo deu errado ao olhar.",
   "autoCheck.modelWaits": "O modelo de IA escolhido para esta automação não pode ser usado, e nenhum outro que não custe mais está livre. Faça com que ele volte a funcionar ou escolha outro modelo para a automação.",
+  "autopilot.limit": "o limite de contratações para este objetivo foi atingido",
+  "autopilot.noProfile": "nenhum perfil de cargo combina com esta habilidade",
+  "autopilot.noModel": "nenhum modelo conectado pode fazer o trabalho de “{job}”",
+  "autopilot.unrated": "nenhum modelo avaliado é bom o bastante para “{job}”; avalie um modelo ou contrate você mesmo em um não avaliado",
+  "autopilot.needsPurpose": "“{job}” exige que você informe um propósito e confirme seus direitos; contrate você mesmo",
+  "autopilot.profilesUnreadable": "não foi possível ler os perfis de cargo",
 };

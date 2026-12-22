@@ -35,7 +35,7 @@ works by itself.
   not started again behind your back.
 - **Hand to autopilot** on a plan waiting for your OK does the same for that plan.
 - **On autopilot** lists the goals with progress, and **Stop autopilot** switches
-  one off. You get a notice in the bell when a goal is finished.
+  one off; **Turn on again** switches it back on (tasks you stopped stay stopped). You get a notice in the bell when a goal is finished.
 - **What it leaves for you:** the CEO's blocking questions, jobs with no rated
   model good enough, jobs that need a stated purpose (such as Reverse Engineer),
   and tasks that need your approval. Budgets, pauses, the emergency stop and tool

@@ -215,4 +215,10 @@ export default {
   "autoCheck.timed_out": "Cela a pris trop de temps.",
   "autoCheck.other": "Un problème est survenu pendant la vérification.",
   "autoCheck.modelWaits": "Le modèle d'IA choisi pour cette automatisation est inutilisable, et aucun autre qui ne coûte pas plus cher n'est libre. Rétablissez-le ou choisissez un autre modèle pour l'automatisation.",
+  "autopilot.limit": "la limite d'embauches pour cet objectif est atteinte",
+  "autopilot.noProfile": "aucun profil de poste ne correspond à cette compétence",
+  "autopilot.noModel": "aucun modèle connecté ne peut faire le travail de « {job} »",
+  "autopilot.unrated": "aucun modèle noté n'est assez bon pour « {job} » ; notez un modèle, ou embauchez vous-même sur un modèle non noté",
+  "autopilot.needsPurpose": "« {job} » demande d'indiquer un objectif et de confirmer vos droits ; embauchez vous-même",
+  "autopilot.profilesUnreadable": "les profils de poste n'ont pas pu être lus",
 };

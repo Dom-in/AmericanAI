@@ -51,4 +51,10 @@ export default {
   handOverConfirmBody: "Der Autopilot genehmigt {project}, stellt höchstens {hires} neue Leute für das ein, was noch niemand macht, und startet die Arbeit. Aufgaben, die Ihre Zustimmung brauchen, warten weiter auf Sie.",
   handOverConfirm: "Mit Autopilot starten",
   handOverFailed: "Der Autopilot konnte nicht übernehmen",
+  nobodyHired: "Niemand Neues wurde eingestellt.",
+  hiresInvalid: "Geben Sie eine ganze Zahl von 0 bis {max} ein.",
+  resume: "Wieder einschalten",
+  resumeHint: "Der Autopilot startet wieder Aufgaben, die bereit werden. Aufgaben, die Sie angehalten haben, bleiben angehalten.",
+  resumedToast: "Der Autopilot ist wieder an",
+  resumeFailed: "Der Autopilot konnte nicht eingeschaltet werden",
 };

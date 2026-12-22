@@ -51,4 +51,10 @@ export default {
   handOverConfirmBody: "Le pilote automatique approuve {project}, embauche au plus {hires} nouvelles personnes pour ce que personne ne fait encore, et démarre le travail. Les tâches qui demandent votre accord vous attendent toujours.",
   handOverConfirm: "Démarrer en pilote automatique",
   handOverFailed: "Le pilote automatique n'a pas pu prendre la main",
+  nobodyHired: "Personne de nouveau n'a été embauché.",
+  hiresInvalid: "Saisissez un nombre entier de 0 à {max}.",
+  resume: "Rallumer",
+  resumeHint: "Le pilote automatique relance les tâches qui deviennent prêtes. Les tâches que vous avez arrêtées restent arrêtées.",
+  resumedToast: "Le pilote automatique est rallumé",
+  resumeFailed: "Le pilote automatique n'a pas pu être allumé",
 };

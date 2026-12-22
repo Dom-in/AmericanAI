@@ -22,10 +22,12 @@ const TONE: Record<AutopilotState, WorkTone> = {
   finished: "ok",
 };
 
-/** Hires a person may ask for: a whole number from 0 to the ceiling. */
-export function clampHires(value: number): number {
-  if (!Number.isFinite(value)) return DEFAULT_MAX_HIRES;
-  return Math.min(MAX_HIRES_CEILING, Math.max(0, Math.round(value)));
+/** What the person typed in the hires box: the number, or null when it is not a whole number from 0 to the ceiling. */
+export function parseHires(text: string): number | null {
+  const trimmed = text.trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  const value = Number(trimmed);
+  return value <= MAX_HIRES_CEILING ? value : null;
 }
 
 /** One goal to the boss, and the company's goals on autopilot. */
@@ -43,15 +45,17 @@ function GoalForm({ companyId }: { companyId: string }) {
   const client = useQueryClient();
   const navigate = useNavigate();
   const [goal, setGoal] = useState("");
-  const [hires, setHires] = useState(DEFAULT_MAX_HIRES);
+  const [hiresText, setHiresText] = useState(String(DEFAULT_MAX_HIRES));
+  const hires = parseHires(hiresText);
   const [submitted, setSubmitted] = useState(false);
   const [result, setResult] = useState<AutopilotReport | null>(null);
   const working = useIsMutating({ mutationKey: AUTOPILOT_START_KEY }) > 0;
   const start = useMutation({
     mutationKey: AUTOPILOT_START_KEY,
-    mutationFn: (text: string) => autopilotApi.start(companyId, text, clampHires(hires)),
+    mutationFn: ({ text, maxHires }: { text: string; maxHires: number }) => autopilotApi.start(companyId, text, maxHires),
     onSuccess: (report) => {
       setGoal("");
+      setHiresText(String(DEFAULT_MAX_HIRES));
       setSubmitted(false);
       if (report.state === "needs_answers") {
         toast("info", t("autopilot.needsAnswersToast"), t("autopilot.needsAnswersBody"));
@@ -71,7 +75,7 @@ function GoalForm({ companyId }: { companyId: string }) {
     e.preventDefault();
     setSubmitted(true);
     const text = goal.trim();
-    if (text) start.mutate(text);
+    if (text && hires !== null) start.mutate({ text, maxHires: hires });
   };
 
   return (
@@ -81,8 +85,8 @@ function GoalForm({ companyId }: { companyId: string }) {
         <Field label={t("autopilot.goalLabel")} hint={t("autopilot.goalHint")} error={submitted && !goal.trim() ? t("autopilot.goalRequired") : null}>
           {(p) => <textarea className="textarea" rows={4} value={goal} onChange={(e) => setGoal(e.target.value)} placeholder={t("autopilot.goalPlaceholder")} disabled={working} {...p} />}
         </Field>
-        <Field label={t("autopilot.hiresLabel")} hint={t("autopilot.hiresHint", { max: MAX_HIRES_CEILING })}>
-          {(p) => <input className="input" type="number" min={0} max={MAX_HIRES_CEILING} value={hires} onChange={(e) => setHires(clampHires(e.target.valueAsNumber))} disabled={working} {...p} />}
+        <Field label={t("autopilot.hiresLabel")} hint={t("autopilot.hiresHint", { max: MAX_HIRES_CEILING })} error={hires === null ? t("autopilot.hiresInvalid", { max: MAX_HIRES_CEILING }) : null}>
+          {(p) => <input className="input" type="number" min={0} max={MAX_HIRES_CEILING} step={1} value={hiresText} onChange={(e) => setHiresText(e.target.value)} disabled={working} {...p} />}
         </Field>
         <p className="faint">{t("autopilot.safety")}</p>
         {start.error && <ErrorState error={start.error} title={t("autopilot.startFailed")} compact />}
@@ -116,7 +120,7 @@ export function ReportView({ report, onClose }: { report: AutopilotReport; onClo
         {reused.map((h) => (
           <li key={`${h.employee_id}-${h.skill}`}>{t("autopilot.reused", { name: h.employee_name, skill: h.skill })}</li>
         ))}
-        {report.hires.length === 0 && <li>{t("autopilot.noHires")}</li>}
+        {report.hires.length === 0 && <li>{t(report.gaps_left.length > 0 ? "autopilot.nobodyHired" : "autopilot.noHires")}</li>}
         <li>{plural("autopilot.startedBody", report.started.length)}</li>
       </ul>
       {report.gaps_left.length > 0 && (
@@ -177,6 +181,15 @@ function AutopilotRow({ row }: { row: AutopilotProgress }) {
     onSuccess: () => toast("success", t("autopilot.stoppedToast"), t("autopilot.stoppedBody")),
     onSettled: () => void client.invalidateQueries({ queryKey: queryKeys.autopilot(row.company_id) }),
   });
+  // The plan is already applied: handing it over again hires nobody and only switches autopilot on.
+  const resume = useMutation({
+    mutationFn: () => autopilotApi.handOver(row.session_id, 0),
+    onSuccess: () => toast("success", t("autopilot.resumedToast")),
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: queryKeys.autopilot(row.company_id) });
+      void client.invalidateQueries({ queryKey: queryKeys.tasks });
+    },
+  });
   return (
     <Panel>
       <div className="cell-stack">
@@ -212,8 +225,14 @@ function AutopilotRow({ row }: { row: AutopilotProgress }) {
               {t("autopilot.stop")}
             </Button>
           )}
+          {row.state === "stopped" && (
+            <Button size="sm" icon={Rocket} onClick={() => resume.mutate()} busy={resume.isPending} title={t("autopilot.resumeHint")}>
+              {t("autopilot.resume")}
+            </Button>
+          )}
         </div>
         {stop.error && <ErrorState error={stop.error} title={t("autopilot.stopFailed")} compact />}
+        {resume.error && <ErrorState error={resume.error} title={t("autopilot.resumeFailed")} compact />}
       </div>
     </Panel>
   );
