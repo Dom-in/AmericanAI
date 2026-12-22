@@ -121,7 +121,7 @@ export type Backup = { kind: "app"; agent: string } | { kind: "model"; account_i
 export type BackupCost = "own_plan" | "paid_per_message" | "free";
 
 /** Why a backup cannot carry a task on (`Unusable`). */
-export type Unusable = "same_vendor" | "not_found" | "off" | "visible_only" | "no_file_changes" | "not_key_or_local" | "files_not_allowed" | "at_limit";
+export type Unusable = "same_vendor" | "not_found" | "off" | "visible_only" | "no_file_changes" | "not_key_or_local" | "files_not_allowed" | "at_limit" | "unknown_vendor" | "two_of_one_vendor" | "owner_only";
 
 export interface BackupView {
   backup: Backup;

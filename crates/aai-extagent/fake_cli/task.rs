@@ -187,6 +187,31 @@ impl Rules {
     }
 }
 
+/// Another company's app, which asks nobody: reads the task on stdin, writes
+/// `hello.txt`, prints Claude stream-json. A file `limit` next to it holds a
+/// reset time: it reports its usage limit.
+pub fn other_vendor() {
+    let mut prompt = String::new();
+    std::io::stdin().read_to_string(&mut prompt).expect("stdin");
+    say(json!({ "type": "system", "subtype": "init" }));
+    let exe = std::env::current_exe().expect("exe");
+    if let Ok(reset) = std::fs::read_to_string(exe.with_file_name("limit")) {
+        std::fs::write("started.txt", "begun before the limit\n").expect("write");
+        say(
+            json!({ "type": "system", "subtype": "api_retry", "error": "rate_limit",
+                    "resets_at": reset.trim() }),
+        );
+        std::io::Write::flush(&mut std::io::stdout()).expect("flush");
+        std::thread::sleep(std::time::Duration::from_secs(120));
+        return;
+    }
+    std::fs::write("hello.txt", format!("prompt was: {prompt}\n")).expect("write");
+    say(
+        json!({ "type": "result", "subtype": "success", "is_error": false,
+                "result": "Done", "usage": { "input_tokens": 10, "output_tokens": 5 } }),
+    );
+}
+
 pub fn run(args: &[String]) {
     let rules = Rules::from(args);
     let mut prompt = String::new();

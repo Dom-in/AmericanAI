@@ -31,7 +31,8 @@ pub use handover::{HandoverReason, HandoverReport};
 pub use model::{FailureKind, ModelClient, ModelFailure, ModelNeeds, ModelRef};
 pub use shaper::{CompactionOffer, NoShaping, RequestShaper};
 pub use state::{
-    AgentIdentity, AwaitedApproval, CompactionMark, CutOff, ProgressNotes, Run, RunState, StopCause,
+    AgentIdentity, AwaitedApproval, CompactionMark, CutOff, ProgressNotes, Run, RunState, StandIn,
+    StopCause,
 };
 pub use status::AgentStatus;
 pub use store::{

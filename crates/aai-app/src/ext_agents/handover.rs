@@ -6,7 +6,7 @@
 //! Every handover is in the task's record (an event and an audit entry), and
 //! the task's page says who works now and why.
 
-use super::backup::{AtLimit, Backup, BackupCost, load, short_name};
+use super::backup::{AtLimit, Backup, BackupCost, SavedPlan, load, short_name};
 use super::publish::{self, Finished};
 use super::staffing::staffed_on;
 use super::usage::{observed, waiting_for_reset};
@@ -125,7 +125,7 @@ impl AppCore {
         if self.is_stopped() || self.work.stop_asked(task.id) {
             return Ok(None);
         }
-        let plan = load(&self.db, run.employee_id).await?;
+        let SavedPlan { plan, by_owner } = load(&self.db, run.employee_id).await?;
         if plan.at_limit != AtLimit::HandOver || plan.backups.is_empty() {
             return Ok(None);
         }
@@ -134,15 +134,35 @@ impl AppCore {
             return Ok(None);
         }
         let (from, _, _) = self.ext_agent_spec(agent).await?;
-        for b in &plan.backups {
-            // It reached its own limit in this very handover.
-            if matches!(b, Backup::App { agent } if tried.contains(agent)) {
-                continue;
+        // The apps that reached their own limit in this very handover.
+        let mut spent = Vec::new();
+        for id in tried {
+            match self.ext_agents.store.get_spec(id).await? {
+                Some(s) => spent.push(s.spec),
+                // Not there any more: nothing of its company is trusted.
+                None => return Ok(None),
             }
-            let view = self.backup_view(&from, run.employee_id, b, false).await?;
+        }
+        for b in &plan.backups {
+            let view = self
+                .backup_view(&from, run.employee_id, b, false, by_owner)
+                .await?;
             if let Some(why) = view.unusable {
                 tracing::info!(task = %task.id, backup = %view.name, reason = ?why, "a backup is skipped");
                 continue;
+            }
+            // Nor another app of a company whose app just reached its limit.
+            if let Backup::App { agent } = b {
+                let Some(stored) = self.ext_agents.store.get_spec(agent).await? else {
+                    continue;
+                };
+                if spent
+                    .iter()
+                    .any(|s| aai_extagent::accounts::same_vendor(s, &stored.spec))
+                {
+                    tracing::info!(task = %task.id, backup = %view.name, "a backup of a company at its limit is skipped");
+                    continue;
+                }
             }
             let (to, folder) = match b {
                 Backup::App { agent } => (HandoverTo::App(agent.clone()), None),
@@ -155,12 +175,14 @@ impl AppCore {
                         // Settled by the agent app's own run first.
                         Err(_) => return Ok(None),
                     };
-                    let folder = place.worktree.path.display().to_string();
+                    let folder = place.worktree.path.clone();
+                    let shown = folder.display().to_string();
                     (
                         HandoverTo::Model {
                             policy: model_policy(*account_id, model_id),
+                            folder,
                         },
-                        Some(folder),
+                        Some(shown),
                     )
                 }
             };
@@ -238,8 +260,22 @@ impl AppCore {
 
     /// The agent app works on `task` again: the backup's turn is over.
     pub(super) async fn handed_back(&self, task: &Task, run: &Run, agent: &str) {
-        let Ok(Some(record)) = self.handover_record(task.id).await else {
-            return;
+        let record = match self.handover_record(task.id).await {
+            Ok(Some(record)) => record,
+            Ok(None) => return,
+            Err(e) => {
+                // Unreadable, it would stay on the task's page for good.
+                tracing::error!(task = %task.id, error = %e, "could not read who carried a task on; the record is cleared");
+                if let Err(e) = self
+                    .db
+                    .settings()
+                    .set(&record_key(task.id), &None::<HandoverView>)
+                    .await
+                {
+                    tracing::error!(task = %task.id, error = %e, "could not clear an unreadable handover record");
+                }
+                return;
+            }
         };
         if record.from != agent {
             return;
@@ -282,9 +318,14 @@ impl AppCore {
         if record.run != run.id {
             return Ok(None);
         }
+        // Where its tools were confined; without it, it never goes on.
+        let Some(stand_in) = &run.state.stand_in else {
+            return Ok(None);
+        };
         Ok(Some(Handover {
             to: HandoverTo::Model {
                 policy: model_policy(*account_id, model_id),
+                folder: stand_in.workspace.clone(),
             },
             note: String::new(),
             reason: run.state.status_reason.clone().unwrap_or_default(),

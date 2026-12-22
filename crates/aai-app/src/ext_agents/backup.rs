@@ -4,16 +4,20 @@
 //!
 //! A backup is another vendor's agent app, or a model the app's engine runs
 //! through the router on an API key or on this computer. Never another account
-//! or login of the same vendor's app: that would get around the vendor's
-//! limit for one account. That rule is checked here, when the owner saves the
-//! list, and again before every handover, whatever the list says.
+//! or login of the same vendor's app, nor two apps of one company in a list:
+//! that would get around the vendor's limit for one account. An app whose
+//! company cannot be told for sure is never a backup, and while any app of a
+//! company reports its limit, none of that company's carries on. An app on the
+//! owner's own sign-in is the owner's to choose, not an admin's. These rules
+//! are checked here, when the list is saved, and again before every handover,
+//! whatever the list says.
 
 use super::staffing::staffed_on;
 use super::usage::{observed, waiting_for_reset};
 use crate::AppCore;
 use aai_core::id::{AccountId, EmployeeId};
 use aai_core::{CoreError, CoreResult};
-use aai_extagent::accounts::same_vendor;
+use aai_extagent::accounts::{same_vendor, vendor_of};
 use aai_extagent::{AuthMode, ExternalAgentSpec, FileWork, PERM_CHANGE_FILES, RunStyle};
 use aai_gateway::AuthMethod;
 use aai_security::{Action, Actor, Resource};
@@ -62,6 +66,16 @@ pub struct LimitPlan {
     pub backups: Vec<Backup>,
 }
 
+/// The list as it is kept: also whether the owner saved it, as only the
+/// owner may hand work to an app on the owner's own sign-in.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub(super) struct SavedPlan {
+    #[serde(flatten)]
+    pub plan: LimitPlan,
+    #[serde(default)]
+    pub by_owner: bool,
+}
+
 /// What a backup costs, as far as it is known. No quota is ever invented.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -92,8 +106,16 @@ pub enum Unusable {
     NotKeyOrLocal,
     /// The employee may not change files.
     FilesNotAllowed,
-    /// It reported its own limit; it is skipped until its reset.
+    /// It, or another app of its company, reported a limit; it is skipped
+    /// until the reset.
     AtLimit,
+    /// Which company makes it, or the employee's app, cannot be told for
+    /// sure (started through another program, renamed, a custom program).
+    UnknownVendor,
+    /// Another backup in the list is of the same company.
+    TwoOfOneVendor,
+    /// It runs on the owner's own sign-in and the owner did not choose it.
+    OwnerOnly,
 }
 
 impl Unusable {
@@ -108,6 +130,9 @@ impl Unusable {
             Self::NotKeyOrLocal => "not_key_or_local",
             Self::FilesNotAllowed => "files_not_allowed",
             Self::AtLimit => "at_limit",
+            Self::UnknownVendor => "unknown_vendor",
+            Self::TwoOfOneVendor => "two_of_one_vendor",
+            Self::OwnerOnly => "owner_only",
         }
     }
 
@@ -115,7 +140,11 @@ impl Unusable {
     fn refused_on_save(self) -> bool {
         matches!(
             self,
-            Self::SameVendor | Self::NotFound | Self::NotKeyOrLocal
+            Self::SameVendor
+                | Self::NotFound
+                | Self::NotKeyOrLocal
+                | Self::UnknownVendor
+                | Self::TwoOfOneVendor
         )
     }
 }
@@ -145,10 +174,10 @@ pub struct LimitPlanView {
     pub may_change: bool,
 }
 
-pub(super) async fn load(db: &aai_storage::Db, employee: EmployeeId) -> CoreResult<LimitPlan> {
+pub(super) async fn load(db: &aai_storage::Db, employee: EmployeeId) -> CoreResult<SavedPlan> {
     Ok(db
         .settings()
-        .get::<LimitPlan>(&plan_key(employee))
+        .get::<SavedPlan>(&plan_key(employee))
         .await?
         .unwrap_or_default())
 }
@@ -161,13 +190,15 @@ pub(super) fn short_name(spec: &ExternalAgentSpec) -> String {
 }
 
 impl AppCore {
-    /// `b` as a backup of `from` for `employee`, checked now.
+    /// `b` as a backup of `from` for `employee`, checked now. `owners`: the
+    /// owner's own names may be shown. `by_owner`: the owner chose it.
     pub(super) async fn backup_view(
         &self,
         from: &ExternalAgentSpec,
         employee: EmployeeId,
         b: &Backup,
         owners: bool,
+        by_owner: bool,
     ) -> CoreResult<BackupView> {
         let mut view = BackupView {
             backup: b.clone(),
@@ -199,11 +230,13 @@ impl AppCore {
                     AuthMode::ApiKey => BackupCost::PaidPerMessage,
                     AuthMode::VendorLogin => BackupCost::OwnPlan,
                 });
-                if let Some(seen) = observed(&self.db, agent).await? {
-                    view.resets_at = waiting_for_reset(&seen, Utc::now()).map(|(_, at)| at);
-                }
-                view.unusable = if same_vendor(from, spec) {
+                view.resets_at = self.vendor_reset(spec).await?;
+                view.unusable = if vendor_of(spec).is_none() || vendor_of(from).is_none() {
+                    Some(Unusable::UnknownVendor)
+                } else if same_vendor(from, spec) {
                     Some(Unusable::SameVendor)
+                } else if !by_owner && super::may_use_owners_sign_in(spec) {
+                    Some(Unusable::OwnerOnly)
                 } else if !stored.enabled {
                     Some(Unusable::Off)
                 } else if spec.run_style == RunStyle::VisibleTerminalOnly {
@@ -262,6 +295,51 @@ impl AppCore {
         Ok(view)
     }
 
+    /// The latest reset any app of `spec`'s company is waiting for: one of
+    /// them at its limit holds them all, so no other login of that company
+    /// takes its work on.
+    async fn vendor_reset(&self, spec: &ExternalAgentSpec) -> CoreResult<Option<DateTime<Utc>>> {
+        let vendor = vendor_of(spec);
+        let now = Utc::now();
+        let mut latest = None;
+        for other in self.ext_agents.store.list_specs().await? {
+            let kin = aai_extagent::accounts::root_of(&other.spec)
+                == aai_extagent::accounts::root_of(spec)
+                || (vendor.is_some() && vendor_of(&other.spec) == vendor);
+            if !kin {
+                continue;
+            }
+            if let Some(seen) = observed(&self.db, &other.spec.id).await?
+                && let Some((_, at)) = waiting_for_reset(&seen, now)
+            {
+                latest = latest.max(Some(at));
+            }
+        }
+        Ok(latest)
+    }
+
+    /// Marks each app backup after the first of its company.
+    async fn mark_two_of_one(&self, views: &mut [BackupView]) -> CoreResult<()> {
+        let mut seen: Vec<&'static str> = Vec::new();
+        for v in views.iter_mut() {
+            let Backup::App { agent } = &v.backup else {
+                continue;
+            };
+            let Some(stored) = self.ext_agents.store.get_spec(agent).await? else {
+                continue;
+            };
+            let Some(vendor) = vendor_of(&stored.spec) else {
+                continue;
+            };
+            if seen.contains(&vendor) {
+                v.unusable = Some(Unusable::TwoOfOneVendor);
+            } else {
+                seen.push(vendor);
+            }
+        }
+        Ok(())
+    }
+
     /// The setting for `employee`, as `actor` may see it.
     pub async fn ext_agent_limit_plan(
         &self,
@@ -285,7 +363,7 @@ impl AppCore {
             .await?
             .is_allowed()
             && actor.human().is_some();
-        let plan = load(&self.db, employee).await?;
+        let SavedPlan { plan, by_owner } = load(&self.db, employee).await?;
         let Some(agent) = staffed_on(&self.db, employee).await? else {
             return Ok(LimitPlanView {
                 agent: None,
@@ -299,14 +377,19 @@ impl AppCore {
         let (from, _, _) = self.ext_agent_spec(&agent).await?;
         let mut backups = Vec::new();
         for b in &plan.backups {
-            backups.push(self.backup_view(&from, employee, b, may_change).await?);
+            backups.push(
+                self.backup_view(&from, employee, b, may_change, by_owner)
+                    .await?,
+            );
         }
+        self.mark_two_of_one(&mut backups).await?;
         // The names of the owner's other apps and accounts are the owner's.
         let mut choices = Vec::new();
         if may_change {
+            let owner = super::require_owner(actor).is_ok();
             for b in self.backup_candidates(&agent).await? {
                 if !plan.backups.contains(&b) {
-                    choices.push(self.backup_view(&from, employee, &b, true).await?);
+                    choices.push(self.backup_view(&from, employee, &b, true, owner).await?);
                 }
             }
         }
@@ -342,8 +425,10 @@ impl AppCore {
     }
 
     /// Set what happens when `employee`'s agent app reaches its limit. The
-    /// owner or an admin only, audited. A backup of the same vendor, one that
-    /// is not there, and a model on a personal sign-in plan are refused.
+    /// owner or an admin only, audited; an app on the owner's own sign-in the
+    /// owner only. A backup of the same vendor, two of one company, one whose
+    /// company cannot be told, one that is not there, and a model on a
+    /// personal sign-in plan are refused.
     pub async fn ext_agent_set_limit_plan(
         &self,
         actor: &Actor,
@@ -362,11 +447,21 @@ impl AppCore {
         if plan.backups.len() > MAX_BACKUPS {
             return Err(CoreError::Invalid(format!("at most {MAX_BACKUPS} backups")));
         }
+        let by_owner = super::require_owner(actor).is_ok();
+        let mut views = Vec::new();
         for (i, b) in plan.backups.iter().enumerate() {
             if plan.backups[..i].contains(b) {
                 return Err(CoreError::Invalid("a backup is in the list twice".into()));
             }
-            let view = self.backup_view(&from, employee, b, true).await?;
+            if let Backup::App { agent } = b
+                && let Some(stored) = self.ext_agents.store.get_spec(agent).await?
+            {
+                super::require_owner_for(actor, &stored.spec)?;
+            }
+            views.push(self.backup_view(&from, employee, b, true, by_owner).await?);
+        }
+        self.mark_two_of_one(&mut views).await?;
+        for view in views {
             if let Some(why) = view.unusable.filter(|u| u.refused_on_save()) {
                 return Err(CoreError::Invalid(format!(
                     "{} cannot be a backup for {}: {}",
@@ -384,10 +479,15 @@ impl AppCore {
                     company: e.company_id,
                     employee: Some(employee),
                 },
-                json!({ "ext_agent_at_limit": plan.at_limit, "backups": plan.backups }),
+                json!({
+                    "ext_agent_at_limit": plan.at_limit,
+                    "backups": plan.backups,
+                    "chosen_by_owner": by_owner,
+                }),
             )
             .await?;
-        self.db.settings().set(&plan_key(employee), &plan).await?;
+        let saved = SavedPlan { plan, by_owner };
+        self.db.settings().set(&plan_key(employee), &saved).await?;
         self.ext_agent_limit_plan(actor, employee).await
     }
 }

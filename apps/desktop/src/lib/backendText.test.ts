@@ -376,6 +376,8 @@ describe("a backup at an agent app's limit", () => {
     ["Main / m carries on until Claude Code's limit resets (the vendor did not say when it resets)", "limit.handoverUnknown"],
     ["Claude Code's limit has reset: it carries on with the work Codex did", "limit.back"],
     ["invalid input: Claude Code: Work cannot be a backup for Claude Code: same_vendor", "limit.refused"],
+    ["invalid input: Work agent cannot be a backup for Claude Code: unknown_vendor", "limit.refused"],
+    ["invalid input: Antigravity two cannot be a backup for Claude Code: two_of_one_vendor", "limit.refused"],
   ])("knows %s", (text, key) => {
     expect(backendText(text).key).toBe(key);
   });

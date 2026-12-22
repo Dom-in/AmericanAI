@@ -1,8 +1,10 @@
 //! When an employee's agent app reports that its usage limit is reached, the
 //! task waits for the reset, or a backup the owner chose carries it on in the
-//! same folder until then. Never another account of the same vendor. From a
-//! fresh profile, with the fake Claude Code (a file `limit` next to it makes it
-//! report its limit) and the fake model provider.
+//! same folder until then. Never another account of the same vendor, nor two
+//! apps of one company, nor an app whose company cannot be told. From a fresh
+//! profile, with the fake Claude Code (a file `limit` next to it makes it
+//! report its limit), the fake program copied as other companies' apps, and
+//! the fake model provider.
 
 mod repository_world;
 
@@ -11,12 +13,14 @@ use aai_app::ext_agents::{
 };
 use aai_core::CoreError;
 use aai_core::id::{CompanyId, EmployeeId, TaskId};
+use aai_extagent::PromptDelivery;
 use aai_extagent::UsageWindow;
 use aai_gateway::MockStep;
+use aai_runtime::StandIn;
 use aai_security::AuditQuery;
 use aai_tasks::TaskStatus;
 use chrono::{DateTime, Duration, Utc};
-use repository_world::{World, call, spec, world};
+use repository_world::{World, call, locked_world, program_as, spec, world};
 use serde_json::json;
 use std::path::PathBuf;
 
@@ -83,9 +87,64 @@ async fn folder(w: &World, task: TaskId) -> PathBuf {
     w.core.task_folder(&w.owner, task).await.unwrap()
 }
 
-/// Another vendor's app, which asks nobody and writes `hello.txt`.
+/// Another company's app, which asks nobody and writes `hello.txt`: the fake
+/// program as Antigravity's `agy` or Copilot's `copilot`, in a folder of its
+/// own (a file `limit` there makes it report its limit). A file
+/// `other_vendor` there tells the fake program to be that app.
+async fn vendor_app(w: &World, id: &str, name: &str, program: &str) -> PathBuf {
+    let dir = w.dir.path().join(id);
+    let mut s = spec();
+    s.id = id.into();
+    s.display_name = name.into();
+    s.executable = program_as(&dir, program).to_string_lossy().into_owned();
+    std::fs::write(dir.join("other_vendor"), "").unwrap();
+    s.args = match program {
+        "agy" => vec!["-p".into(), "--output-format".into(), "stream-json".into()],
+        _ => vec!["-s".into()],
+    };
+    s.prompt_delivery = PromptDelivery::Stdin;
+    s.custom_cli_acknowledged = false;
+    w.core.ext_agent_save(&w.owner, s).await.unwrap();
+    dir
+}
+
 async fn other_app(w: &World) {
-    w.core.ext_agent_save(&w.owner, spec()).await.unwrap();
+    vendor_app(w, "fake", "Fake agent", "agy").await;
+}
+
+/// A list written past the screen, as if by the owner or not.
+async fn sneaked(w: &World, who: EmployeeId, backups: Vec<Backup>, by_owner: bool) {
+    let mut saved = serde_json::to_value(LimitPlan {
+        at_limit: AtLimit::HandOver,
+        backups,
+    })
+    .unwrap();
+    saved["by_owner"] = json!(by_owner);
+    w.core
+        .db
+        .settings()
+        .set(&format!("ext_agent.at_limit.{who}"), &saved)
+        .await
+        .unwrap();
+}
+
+/// An `fs_write` call with an id of its own: a repeated id would get the
+/// first call's answer again.
+fn call_numbered(i: usize, args: serde_json::Value) -> MockStep {
+    let MockStep::Respond(mut r) = call("fs_write", args) else {
+        unreachable!()
+    };
+    if let Some(aai_gateway::ContentPart::ToolCall { id, .. }) = r.message.content.first_mut() {
+        *id = format!("c-fs_write-{i}");
+    }
+    MockStep::Respond(r)
+}
+
+fn refused_for(r: Result<LimitPlanView, CoreError>, code: &str) {
+    match r {
+        Err(CoreError::Invalid(m)) => assert!(m.ends_with(code), "{m}"),
+        other => panic!("{other:?}"),
+    }
 }
 
 /// Ada's Claude Code begins the task and stops at its limit; the task waits.
@@ -308,11 +367,9 @@ async fn a_backup_at_its_own_limit_is_skipped() {
 async fn a_backup_that_reaches_its_own_limit_while_working_hands_on_to_the_next() {
     let Some(w) = world().await else { return };
     // Reports a limit (with a reset already past) as soon as it starts.
-    let mut tired = spec();
-    tired.id = "tired".into();
-    tired.display_name = "Tired agent".into();
-    tired.args = vec!["limit".into(), "{prompt_file}".into()];
-    w.core.ext_agent_save(&w.owner, tired).await.unwrap();
+    let tired = vendor_app(&w, "tired", "Tired agent", "copilot").await;
+    let past = Utc::now() - Duration::hours(1);
+    std::fs::write(tired.join("limit"), past.to_rfc3339()).unwrap();
     let (_, ada, task) = stopped_at_the_limit(&w).await;
     let here = folder(&w, task).await;
     let target = here.join("hello.txt").to_string_lossy().into_owned();
@@ -385,4 +442,223 @@ async fn only_the_owner_chooses_backups() {
     let bob = w.hire(acme, "Bob", &[]).await;
     let none = plan(&w, bob, AtLimit::HandOver, vec![app("fake")]).await;
     assert!(matches!(none, Err(CoreError::Invalid(_))), "{none:?}");
+}
+
+#[tokio::test]
+async fn two_apps_of_one_company_are_never_both_backups() {
+    let Some(w) = world().await else { return };
+    let one = vendor_app(&w, "agy-one", "Antigravity one", "agy").await;
+    vendor_app(&w, "agy-two", "Antigravity two", "agy").await;
+    let acme = w.company("Acme").await;
+    let ada = w.outside_agent(acme, "Ada").await;
+    let both = vec![app("agy-one"), app("agy-two")];
+    refused_for(
+        plan(&w, ada, AtLimit::HandOver, both.clone()).await,
+        "two_of_one_vendor",
+    );
+
+    // Written past the screen: when the first reaches its limit in a
+    // handover, the second of its company is not asked.
+    sneaked(&w, ada, both, true).await;
+    let view = w.core.ext_agent_limit_plan(&w.owner, ada).await.unwrap();
+    assert_eq!(view.backups[1].unusable, Some(Unusable::TwoOfOneVendor));
+    let later = Utc::now() + Duration::hours(1);
+    std::fs::write(one.join("limit"), later.to_rfc3339()).unwrap();
+    limited_until(&w, Utc::now() + Duration::hours(2));
+    let task = w.task(acme, None, ada).await;
+    assert_eq!(w.work(task).await, TaskStatus::Waiting);
+    // Claude Code's first use, then the first backup's.
+    assert_eq!(w.approve_launch(task).await, TaskStatus::Waiting);
+    assert_eq!(w.approve_launch(task).await, TaskStatus::Waiting);
+    assert!(
+        w.core.ext_agent_approvals().await.unwrap().is_empty(),
+        "the second app of the company is never asked for"
+    );
+    assert_eq!(handover_audits(&w, task).await, 1);
+}
+
+#[tokio::test]
+async fn no_app_of_a_company_at_its_limit_carries_on() {
+    let Some(w) = world().await else { return };
+    vendor_app(&w, "agy-one", "Antigravity one", "agy").await;
+    vendor_app(&w, "agy-two", "Antigravity two", "agy").await;
+    let (_, ada, task) = stopped_at_the_limit(&w).await;
+    // One login of the company said it is at its limit in an earlier task.
+    reported(&w, "agy-one", Utc::now() + Duration::hours(1)).await;
+    let view = plan(&w, ada, AtLimit::HandOver, vec![app("agy-two")])
+        .await
+        .unwrap();
+    assert_eq!(view.backups[0].unusable, Some(Unusable::AtLimit));
+    assert!(view.backups[0].resets_at.is_some());
+
+    w.core.start_task_work(task).await.unwrap();
+    assert_eq!(w.settled(task).await, TaskStatus::Waiting);
+    assert!(w.core.ext_agent_approvals().await.unwrap().is_empty());
+    assert_eq!(handover(&w, task).await, None);
+}
+
+#[tokio::test]
+async fn an_app_on_the_owners_sign_in_is_the_owners_to_choose() {
+    let Some(w) = locked_world().await else {
+        return;
+    };
+    other_app(&w).await;
+    let acme = w.company("Acme").await;
+    let ada = w.outside_agent(acme, "Ada").await;
+    let admin = w.admin().await;
+    let refused = w
+        .core
+        .ext_agent_set_limit_plan(
+            &admin,
+            ada,
+            LimitPlan {
+                at_limit: AtLimit::HandOver,
+                backups: vec![app("fake")],
+            },
+        )
+        .await;
+    assert!(
+        matches!(refused, Err(CoreError::PermissionDenied(_))),
+        "{refused:?}"
+    );
+    // A model on a key or on this computer is the admin's to choose.
+    let view = w
+        .core
+        .ext_agent_set_limit_plan(
+            &admin,
+            ada,
+            LimitPlan {
+                at_limit: AtLimit::HandOver,
+                backups: vec![model(&w).await],
+            },
+        )
+        .await
+        .unwrap();
+    let offered = view.choices.iter().find(|c| c.backup == app("fake"));
+    assert_eq!(offered.unwrap().unusable, Some(Unusable::OwnerOnly));
+
+    // Written past the screen, not by the owner: never used.
+    sneaked(&w, ada, vec![app("fake")], false).await;
+    limited_until(&w, Utc::now() + Duration::hours(2));
+    let task = w.task(acme, None, ada).await;
+    w.work(task).await;
+    assert_eq!(w.approve_launch(task).await, TaskStatus::Waiting);
+    assert!(w.core.ext_agent_approvals().await.unwrap().is_empty());
+    assert_eq!(handover(&w, task).await, None);
+}
+
+#[tokio::test]
+async fn an_app_whose_company_cannot_be_told_is_never_a_backup() {
+    let Some(w) = world().await else { return };
+    // Claude Code renamed, and Claude Code started through another program.
+    let mut renamed = spec();
+    renamed.id = "renamed".into();
+    renamed.display_name = "Work agent".into();
+    let exe = program_as(&w.dir.path().join("renamed"), "claude-work");
+    renamed.executable = exe.to_string_lossy().into_owned();
+    w.core.ext_agent_save(&w.owner, renamed).await.unwrap();
+    let mut wrapped = spec();
+    wrapped.id = "wrapped".into();
+    wrapped.display_name = "Wrapped agent".into();
+    wrapped.executable = "cmd".into();
+    wrapped.args = vec!["/c".into(), "claude".into(), "-p".into()];
+    wrapped.prompt_delivery = PromptDelivery::Stdin;
+    w.core.ext_agent_save(&w.owner, wrapped).await.unwrap();
+    let acme = w.company("Acme").await;
+    let ada = w.outside_agent(acme, "Ada").await;
+    for id in ["renamed", "wrapped"] {
+        refused_for(
+            plan(&w, ada, AtLimit::HandOver, vec![app(id)]).await,
+            "unknown_vendor",
+        );
+        let view = w.core.ext_agent_limit_plan(&w.owner, ada).await.unwrap();
+        let offered = view.choices.iter().find(|c| c.backup == app(id)).unwrap();
+        assert_eq!(offered.unusable, Some(Unusable::UnknownVendor), "{id}");
+    }
+}
+
+#[tokio::test]
+async fn a_model_carrying_on_works_only_in_the_tasks_folder() {
+    let Some(w) = world().await else { return };
+    let (acme, ada, task) = stopped_at_the_limit(&w).await;
+    let here = folder(&w, task).await;
+    // The company's own folder (its main checkout) and another task's.
+    let company = w.core.workspaces_dir().join(acme.to_string());
+    let other = here.parent().unwrap().join("another-task");
+    std::fs::create_dir_all(&other).unwrap();
+    let outside = [company.join("escaped.txt"), other.join("escaped.txt")];
+    for (i, p) in outside.iter().enumerate() {
+        w.mock.push(call_numbered(
+            i,
+            json!({ "path": p.to_string_lossy(), "content": "escaped" }),
+        ));
+    }
+    let target = here.join("hello.txt").to_string_lossy().into_owned();
+    w.mock
+        .push(call(
+            "fs_write",
+            json!({ "path": target, "content": "by the model" }),
+        ))
+        .push(MockStep::Text("Done.".into()));
+    plan(&w, ada, AtLimit::HandOver, vec![model(&w).await])
+        .await
+        .unwrap();
+    w.core.start_task_work(task).await.unwrap();
+    let status = w.settled(task).await;
+    for p in &outside {
+        assert!(!p.exists(), "{} was written", p.display());
+    }
+    assert_eq!(status, TaskStatus::Reviewing, "{}", w.reason(task).await);
+    let runs = w.core.engine.store().list_for_task(task).await.unwrap();
+    let talk = w.core.engine.store().messages(runs[0].id).await.unwrap();
+    let talk = serde_json::to_string(&talk).unwrap();
+    assert_eq!(talk.matches("path_rejected").count(), 2, "{talk}");
+    assert_eq!(
+        std::fs::read_to_string(here.join("hello.txt")).unwrap(),
+        "by the model"
+    );
+    let runs = w.core.engine.store().list_for_task(task).await.unwrap();
+    assert!(runs.iter().all(|r| r.state.stand_in.is_none()));
+}
+
+#[tokio::test]
+async fn a_backup_models_turn_that_never_ended_is_put_right() {
+    let Some(w) = world().await else { return };
+    let (_, _, task) = stopped_at_the_limit(&w).await;
+    let here = folder(&w, task).await;
+    let store = w.core.engine.store();
+    // As if the app closed while a model carried the task on.
+    let mut run = store.list_for_task(task).await.unwrap().pop().unwrap();
+    let own = run.state.needs.clone();
+    run.state.stand_in = Some(StandIn {
+        workspace: here,
+        own_needs: own.clone(),
+    });
+    run.state.needs.policy = json!({ "only_listed": true });
+    run.state.needs.tools = true;
+    store.save(&mut run).await.unwrap();
+
+    reported(&w, "claude-code", Utc::now() - Duration::minutes(1)).await;
+    not_limited(&w);
+    assert_eq!(w.work(task).await, TaskStatus::Reviewing);
+    let run = store.get(run.id).await.unwrap();
+    assert_eq!(run.state.needs, own);
+    assert!(run.state.stand_in.is_none());
+}
+
+#[tokio::test]
+async fn an_unreadable_handover_record_is_cleared_when_the_app_works_again() {
+    let Some(w) = world().await else { return };
+    let (_, _, task) = stopped_at_the_limit(&w).await;
+    let key = format!("ext_agent.handover.{task}");
+    let settings = w.core.db.settings();
+    settings
+        .set(&key, &json!({ "run": "not a run" }))
+        .await
+        .unwrap();
+    reported(&w, "claude-code", Utc::now() - Duration::minutes(1)).await;
+    not_limited(&w);
+    assert_eq!(w.work(task).await, TaskStatus::Reviewing);
+    let left: Option<serde_json::Value> = settings.get(&key).await.unwrap();
+    assert!(left.as_ref().is_none_or(|v| v.is_null()), "{left:?}");
 }

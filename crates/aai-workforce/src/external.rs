@@ -135,8 +135,12 @@ pub enum HandoverTo {
     /// Another vendor's agent app, by its id.
     App(String),
     /// A model the engine runs, held to this model policy
-    /// (`AgentModelPolicy` as JSON).
-    Model { policy: serde_json::Value },
+    /// (`AgentModelPolicy` as JSON), its tools confined to `folder`, the
+    /// task's own.
+    Model {
+        policy: serde_json::Value,
+        folder: std::path::PathBuf,
+    },
 }
 
 /// The question a held run waits for, as [`ExternalWork::launch_wait`] and

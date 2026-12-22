@@ -1,5 +1,6 @@
 //! Test fixture: a tiny stand-in for a vendor coding-agent CLI. Behaviour is
-//! chosen by the first argument.
+//! chosen by the first argument; with a file `other_vendor` next to it, it is
+//! another company's app instead (see [`task::other_vendor`]).
 
 mod acp;
 
@@ -11,6 +12,13 @@ use std::time::Duration;
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    // A file `other_vendor` next to it: another company's app.
+    let me = std::env::current_exe().expect("exe");
+    if me.with_file_name("other_vendor").is_file() && args.first().is_none_or(|a| a != "--version")
+    {
+        task::other_vendor();
+        return;
+    }
     let mode = args.first().map(String::as_str).unwrap_or("");
     match mode {
         "--version" => task::version(),

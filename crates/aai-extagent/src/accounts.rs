@@ -66,27 +66,31 @@ pub fn root_of(spec: &ExternalAgentSpec) -> &str {
     spec.account_of.as_deref().unwrap_or(&spec.id)
 }
 
-/// The program's name without folder and suffix, in lower case.
-fn program(spec: &ExternalAgentSpec) -> String {
-    Path::new(&spec.executable)
-        .file_stem()
-        .map(|s| s.to_string_lossy().to_lowercase())
-        .unwrap_or_default()
+/// The company that makes `spec`'s program, when it can be told for sure:
+/// the program is a known vendor CLI by its own name, and the app it is
+/// saved as (if any) is that vendor's too. `None` for a program started
+/// through another (`npx`, `node`, `cmd /c`, `wsl`), a renamed copy, a
+/// custom CLI, or an app and a program that disagree.
+pub fn vendor_of(spec: &ExternalAgentSpec) -> Option<&'static str> {
+    let vendor = crate::argcheck::vendor_of_program(&spec.executable)?;
+    match profile_of(spec) {
+        Some(p) if p.vendor != vendor => None,
+        _ => Some(vendor),
+    }
 }
 
-/// `a` and `b` are the same vendor's program: one entry and its further
-/// accounts, two entries of one program (a login and a key), or two entries
-/// of one known app. Handing work from one to the other would get around
+/// `a` and `b` may be the same vendor's: one entry and its further accounts,
+/// two entries or two apps of one company, or either one's company cannot be
+/// told ([`vendor_of`]). Handing work from one to the other could get around
 /// that vendor's limit for one account, so it never happens.
 pub fn same_vendor(a: &ExternalAgentSpec, b: &ExternalAgentSpec) -> bool {
     if root_of(a) == root_of(b) {
         return true;
     }
-    let (pa, pb) = (program(a), program(b));
-    if !pa.is_empty() && pa == pb {
-        return true;
+    match (vendor_of(a), vendor_of(b)) {
+        (Some(x), Some(y)) => x == y,
+        _ => true,
     }
-    matches!((profile_of(a), profile_of(b)), (Some(x), Some(y)) if x.app == y.app)
 }
 
 /// What the owner called this account.
@@ -234,9 +238,52 @@ mod tests {
         renamed.id = "mine".into();
         renamed.executable = r"C:\Tools\CLAUDE.EXE".into();
         assert!(same_vendor(&claude, &renamed), "the same program elsewhere");
+        assert!(
+            same_vendor(&presets::antigravity(), &presets::gemini_cli()),
+            "two apps of one company"
+        );
         for other in [presets::copilot_cli(), presets::gemini_cli()] {
             assert!(!same_vendor(&claude, &other), "{}", other.id);
         }
+    }
+
+    #[test]
+    fn a_vendor_is_known_only_from_its_own_program() {
+        let claude = presets::claude_code_subscription();
+        assert_eq!(vendor_of(&claude), Some("Anthropic"));
+        assert_eq!(vendor_of(&work()), Some("Anthropic"));
+        assert_eq!(vendor_of(&presets::antigravity()), Some("Google"));
+        assert_eq!(vendor_of(&presets::gemini_cli()), Some("Google"));
+        assert_eq!(vendor_of(&presets::copilot_cli()), Some("GitHub"));
+        // Started through another program, or renamed: it could be anyone's.
+        let wrapped: [(&str, &[&str]); 7] = [
+            ("npx", &["@anthropic-ai/claude-code"]),
+            (
+                "node",
+                &[r"C:\npm\node_modules\@anthropic-ai\claude-code\cli.js"],
+            ),
+            ("cmd", &["/c", "claude"]),
+            ("wsl", &["claude"]),
+            ("bunx", &["@anthropic-ai/claude-code"]),
+            (r"C:\Tools\claude-work.exe", &[]),
+            ("my-agent", &[]),
+        ];
+        for (exe, args) in wrapped {
+            let mut s = claude.clone();
+            s.id = "mine".into();
+            s.executable = exe.into();
+            s.args = args.iter().map(|a| a.to_string()).collect();
+            assert_eq!(vendor_of(&s), None, "{exe}");
+            assert!(
+                same_vendor(&s, &presets::copilot_cli()),
+                "{exe}: fails closed"
+            );
+            assert!(same_vendor(&presets::copilot_cli(), &s), "{exe}");
+        }
+        // An app saved as one vendor's that starts another's program.
+        let mut odd = presets::copilot_cli();
+        odd.executable = "claude".into();
+        assert_eq!(vendor_of(&odd), None);
     }
 
     #[test]

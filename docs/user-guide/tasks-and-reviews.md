@@ -236,21 +236,29 @@ app uses its own plan and limits, an API key costs money for every message, and
 only a model on this computer is free. AmericanAI shows only the reset time the
 app reported, or that it is not known; it never guesses how much is left.
 
-Never a backup: **another account or login of the same app**. Moving work to
-your second Claude account when the first one is used up would get around the
-limit the vendor sets for each account, so AmericanAI refuses it when you save
-the list and again before every handover.
+Never a backup: **another account or login of the same app**, or of the same
+company. Moving work to your second Claude account when the first one is used
+up would get around the limit the vendor sets for each account, so AmericanAI
+refuses it when you save the list and again before every handover. For the same
+reason the list holds at most one app per company, and an app whose company
+AmericanAI cannot tell for sure (one started through another program such as
+`npx`, `node`, `cmd` or `wsl`, a renamed copy, or your own program) is never a
+backup.
 
-A backup is skipped while it reports a limit of its own, while it is switched
-off, when it can only open a window for you to type in, or when it does not
-change files without asking someone. The list says why. Budgets, pauses, the
+A backup is skipped while it, or any other app of its company, reports a limit
+of its own, while it is switched off, when it can only open a window for you to
+type in, or when it does not change files without asking someone. The list says
+why. A model that carries on reads and changes files only in the task's own
+folder, never elsewhere in the company's folder. Budgets, pauses, the
 emergency stop and approvals apply to a backup as to anyone: the emergency
 stop hands nothing over. The task's page says who works now and why, for
 example "Codex carries on until Claude Code's limit resets at 14:00", and the
 task's history and the audit log record the handover. After the reset the next
 run goes back to the employee's own app; a backup's run is never cut off.
 
-Only the owner or an admin can change this setting.
+Only the owner or an admin can change this setting. A coding app that runs on
+your own sign-in is yours alone to choose as a backup: an admin can choose
+models only.
 
 ## Projects
 
