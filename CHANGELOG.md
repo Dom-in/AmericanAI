@@ -43,6 +43,15 @@ works by itself.
   goal box says so.
 - **German texts** of autopilot use the formal "Sie", like the rest of the app.
 
+### Fixes
+
+- **Bridge Network: a removed PC no longer keeps work.** A task offered at the
+  moment a PC was revoked, or lost its right to run tasks, could still be given
+  to it (and, after removing the right only, run there). Removing a PC or a
+  right now waits for offers already under way, then takes everything back. The
+  same holds for model calls when a PC's models are switched off.
+- A backup test no longer fails on a busy test machine.
+
 ### Releasing
 
 - The release build may take up to 3 hours (was 2). The v0.1.3 build used the
