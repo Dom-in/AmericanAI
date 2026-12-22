@@ -191,14 +191,31 @@ export function SettingsTab({ api, view, employees, onChanged, choice, onChoice,
         </Button>
       </div>
 
-      {view.settings.selected_for_agents && <CiWatchPanel api={api} view={view} />}
-      {view.settings.selected_for_agents && <PrCommentsPanel repositoryId={view.repository_id} employees={employees} />}
+      {view.settings.selected_for_agents && (githubOnlyOff(view) ? <GitHubOnlyPanel /> : <CiWatchPanel api={api} view={view} />)}
+      {view.settings.selected_for_agents && !githubOnlyOff(view) && <PrCommentsPanel repositoryId={view.repository_id} employees={employees} />}
       {onForgotten && <ForgetRepository api={api} view={view} onForgotten={onForgotten} />}
     </div>
   );
 }
 
 // ---- CI watching (aai-ciwatch) ----------------------------------------------------------
+
+/** Test-failure fixes and review-comment tasks read GitHub's own APIs: elsewhere they are switched off, with the reason. */
+export function githubOnlyOff(view: Pick<RepoSyncView, "provider">): boolean {
+  return view.provider === "forgejo";
+}
+
+function GitHubOnlyPanel() {
+  const t = useT();
+  return (
+    <Panel title={t("repositories.ciWatch.title")}>
+      <div className="rp-form">
+        <Switch checked={false} onChange={() => undefined} label={t("repositories.ciWatch.switch")} disabled />
+        <p className="muted">{t("forgejoAccount.why.testFixes")}</p>
+      </div>
+    </Panel>
+  );
+}
 
 /**
  * "Watch CI on agent PRs" and the fix-attempt cap. Saved on its own

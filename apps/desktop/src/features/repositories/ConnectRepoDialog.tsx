@@ -10,6 +10,7 @@ import { parseRepoInput, suggestClonePath, validateClonePath } from "./logic";
 import { CompanyFields, nothingToChoose, type CompanyChoice } from "./RepoCompany";
 import type { CompanyRef, ConnectedRepo, GitAccount, RepositoriesApi } from "./types";
 import { useT } from "@/lib/i18n";
+import { serverName } from "../forgejo-account/logic";
 
 /** Repositories shown to pick from; typing narrows them down. */
 const MAX_OFFERED = 6;
@@ -141,6 +142,7 @@ export function ConnectForm({ api, accounts, companies = [], onClose, onConnecte
               <option key={a.id} value={a.id}>
                 {a.display_name}
                 {a.login ? ` (${a.login})` : ""}
+                {a.provider === "forgejo" ? ` · ${serverName(a.base_url)}` : ""}
               </option>
             ))}
           </select>

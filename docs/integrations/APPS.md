@@ -12,11 +12,12 @@ For hosted servers the address was called once without any key: it answered as
 an MCP server, or asked for a sign-in. For local programs the pinned version
 was looked up in the npm or PyPI registry; the programs were not started.
 
-## Can be connected now (74)
+## Can be connected now (75)
 
 | Id | Name | What it needs | Read on |
 |---|---|---|---|
 | `github` | GitHub | GitHub personal access token | https://github.com/github/github-mcp-server/blob/main/docs/remote-server.md |
+| `forgejo` | Forgejo | Built in; a Forgejo personal access token and the server's address (read on 2026-12-22) | https://forgejo.org/docs/latest/user/api-usage/ |
 | `linear` | Linear | Linear API key | https://linear.app/docs/mcp |
 | `notion` | Notion | Runs here with npx; Notion internal integration token | https://github.com/makenotion/notion-mcp-server#installation |
 | `trello` | Trello | Runs here with npx; Trello API key and Trello token | https://github.com/delorenj/mcp-server-trello#readme |

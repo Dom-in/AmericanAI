@@ -249,6 +249,8 @@ export interface PollState {
 export interface RepoSyncView {
   repository_id: RepositoryId;
   full_name: string;
+  /** Where it is hosted; null for a repository on this computer only. Absent in older answers. */
+  provider?: ProviderKind | null;
   /** The company that works in it; null until the owner chooses. */
   company_id: string | null;
   project_id: string | null;

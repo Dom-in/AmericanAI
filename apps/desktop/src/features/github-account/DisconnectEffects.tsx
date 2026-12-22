@@ -4,11 +4,11 @@ import { ErrorState, Skeleton } from "@/components/ui";
 import { githubApi, type GithubUse } from "@/lib/api-github-account";
 import { useT } from "@/lib/i18n";
 
-export function DisconnectEffects({ accountId }: { accountId: string }) {
+export function DisconnectEffects({ accountId, provider = "github" }: { accountId: string; provider?: "github" | "forgejo" }) {
   const t = useT();
   // Asked each time the question is opened: the answer changes with every repository and automation.
   const use = useQuery({ queryKey: ["git-account-use", accountId], queryFn: () => githubApi.use(accountId), staleTime: 0, gcTime: 0 });
-  if (use.data) return <DisconnectEffectsView use={use.data} />;
+  if (use.data) return <DisconnectEffectsView use={use.data} provider={provider} />;
   return (
     <>
       <p>{t("githubAccount.disconnectBody")}</p>
@@ -18,7 +18,7 @@ export function DisconnectEffects({ accountId }: { accountId: string }) {
 }
 
 /** Exported for tests. */
-export function DisconnectEffectsView({ use }: { use: GithubUse }) {
+export function DisconnectEffectsView({ use, provider = "github" }: { use: GithubUse; provider?: "github" | "forgejo" }) {
   const t = useT();
   const names = (list: readonly string[]) => ({ names: list.join(", ") });
   const stops = [
@@ -53,7 +53,7 @@ export function DisconnectEffectsView({ use }: { use: GithubUse }) {
               ))}
             </li>
           )}
-          <li>{t("githubApp.staysWork")}</li>
+          <li>{t(provider === "forgejo" ? "forgejoAccount.staysWork" : "githubApp.staysWork")}</li>
         </ul>
       </section>
     </>

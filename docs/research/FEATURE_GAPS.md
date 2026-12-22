@@ -358,7 +358,7 @@ build, value, size and risk.
 | LSP diagnostics after edits | codex#8745 (519) | `aai-codeindex` | L | Install through the OG-05 missing-tool popup |
 | Client-only desktop connecting to a host PC | hermes#38602 (65), #18715 (55), codex#10450 (696) | `aai-bridge` | L | Later |
 | OpenTelemetry/Langfuse export (opt-in) | anything-llm#1505 (19), Roo #11185 | event log | M | Off by default |
-| Gitea, Forgejo, GitLab | OpenHands#9354 (44), paperclip#1052 | `aai-git` (GitHub) | M | |
+| Gitea, Forgejo, GitLab | OpenHands#9354 (44), paperclip#1052 | `aai-git` (GitHub, Forgejo from v0.1.5) | M | Forgejo done ([FORGEJO.md](../integrations/FORGEJO.md)); Gitea and GitLab open |
 | Voice input (local speech-to-text) | codex#3000 (248), cherry#41 | none | M | Nice to have |
 | Readable themes and high contrast | hermes#18080 (61), openclaw#28300 | desktop tokens | S | Accessibility |
 

@@ -8,6 +8,24 @@ Words used below:
   screen uses it, or its app commands still answer "not connected yet".
 - **Engine only** (older entries): committed with tests, no screen.
 
+## v0.1.5
+
+### Forgejo
+
+- **Repositories on Forgejo.** **Marketplace > Apps > Forgejo** connects an
+  account on Codeberg or your own Forgejo server with a token (https only;
+  http only for a server on this computer). The app checks each permission and
+  says which one is missing. Only the owner or an admin may connect or
+  disconnect, and the audit log records it without the token.
+- Employees clone, push branches and open pull requests there, as with GitHub.
+  Test results (commit statuses), merge readiness with reviews and branch
+  protection, merging, labels, comments, releases and Actions runs work too.
+- **Not for Forgejo yet:** automations started by events, fix tasks when tests
+  fail, tasks from review comments, updates in a channel and separate tools for
+  employees. They are greyed out for Forgejo repositories, with the reason.
+- Gitea servers are not supported. See
+  [docs/integrations/FORGEJO.md](docs/integrations/FORGEJO.md).
+
 ## v0.1.4
 
 Hotfix 1 for v0.1.3: give the CEO one goal, and the company plans, hires and

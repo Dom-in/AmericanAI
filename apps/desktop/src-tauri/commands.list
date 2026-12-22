@@ -402,6 +402,8 @@ github_saved_access
 github_repositories
 github_disconnect
 github_open_page
+forgejo_connect
+forgejo_open_tokens
 git_connect_repository
 repo_finish_choices
 repo_finish_choice_set

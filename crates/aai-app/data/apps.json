@@ -54,6 +54,48 @@
       "subscription_note": null
     },
     {
+      "id": "forgejo",
+      "name": "Forgejo",
+      "publisher": "AmericanAI",
+      "provenance": "builtin",
+      "category": "coding",
+      "featured": false,
+      "version": "built in",
+      "summary": "For work on code on Codeberg or your own Forgejo server: repositories, pull requests and test results. Optional.",
+      "summaries": {
+        "pl": "Do pracy nad kodem na Codebergu lub własnym serwerze Forgejo: repozytoria, pull requesty i wyniki testów. Nieobowiązkowe.",
+        "sv": "För arbete med kod på Codeberg eller din egen Forgejo-server: kodförråd, pull requests och testresultat. Valfritt.",
+        "de": "Für Arbeit am Code auf Codeberg oder Ihrem eigenen Forgejo-Server: Repositorys, Pull Requests und Testergebnisse. Freiwillig.",
+        "es": "Para trabajar con código en Codeberg o en tu propio servidor Forgejo: repositorios, pull requests y resultados de pruebas. Opcional.",
+        "fr": "Pour le travail sur le code sur Codeberg ou votre propre serveur Forgejo : dépôts, pull requests et résultats de tests. Facultatif.",
+        "uk": "Для роботи над кодом на Codeberg або власному сервері Forgejo: репозиторії, pull request і результати тестів. Необовʼязково.",
+        "pt-BR": "Para trabalho com código no Codeberg ou no seu próprio servidor Forgejo: repositórios, pull requests e resultados de testes. Opcional."
+      },
+      "description": "Built into AmericanAI. Connect an account on any Forgejo server (Codeberg or your own) with a personal access token. Employees copy your repositories, work on their own branches and propose changes as pull requests; test results come from the commit statuses that Forgejo Actions and other services report. Employees get no separate Forgejo tools from it. Automations started by events, test-failure follow-up and channel updates work with GitHub only for now.",
+      "website": "https://forgejo.org",
+      "privacy_url": null,
+      "source_url": "https://github.com/Dom-in/AmericanAI/tree/main/crates/aai-git/src/provider",
+      "docs_url": "https://forgejo.org/docs/latest/user/api-usage/",
+      "license": "Part of AmericanAI (AGPL-3.0-only)",
+      "connect": { "kind": "builtin", "settings_path": "/repositories" },
+      "needs": [
+        {
+          "id": "token",
+          "kind": "api_token",
+          "label": "Forgejo personal access token",
+          "help_url": "https://forgejo.org/docs/latest/user/token-scope/",
+          "hint": "Made on your Forgejo server under Settings, Applications, with the scopes write:repository, write:issue and read:user."
+        }
+      ],
+      "capabilities": [
+        { "group": "Read repositories, issues, pull requests and commit statuses", "access": "read" },
+        { "group": "Push branches, open pull requests, add labels and comments", "access": "write" }
+      ],
+      "example_prompts": [],
+      "price_note": "AmericanAI does not charge for it. Codeberg and other Forgejo servers have their own terms; a server of your own costs what you pay to run it.",
+      "subscription_note": null
+    },
+    {
       "id": "linear",
       "name": "Linear",
       "publisher": "Linear",

@@ -94,6 +94,7 @@ All pages read on 2026-12-20.
 | `microsoft-learn`, `markitdown` | Microsoft: the same rule as for `playwright`. | [Microsoft trademark guidelines](https://www.microsoft.com/en-us/legal/intellectualproperty/trademarks) |
 | `gmail`, `google-calendar`, `google-drive`, `chrome-devtools` | Google's brand features are for uses Google has approved. | [Google trademark guidelines](https://about.google/brand-resource-center/rules/) |
 | `openai-docs` | Not "without permission or outside OpenAI's terms"; sign-in and AI services stay plain text here anyway. | [OpenAI brand](https://openai.com/brand/) |
+| `forgejo` | Forgejo publishes no brand or trademark page (forgejo.org/brand and forgejo.org/trademark answer 404; read 2026-12-22), so the use of its logo is unclear. | [forgejo.org](https://forgejo.org/) |
 | `gitlab` | "Use of the Logos is not permitted", except for a purpose that is not ours. | [Trademark guidelines](https://handbook.gitlab.com/handbook/marketing/brand-experience/trademark-guidelines/) |
 | `hubspot` | No logos or icons "without HubSpot's express written permission". | [Trademark usage guidelines](https://legal.hubspot.com/tm-usage-guidelines) |
 | `clickhouse` | "You may use the word mark, but not the logo" to describe how software relates to theirs. | [Trademark policy](https://clickhouse.com/legal/trademark-policy) |

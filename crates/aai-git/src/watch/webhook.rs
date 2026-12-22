@@ -164,7 +164,7 @@ impl IssueWatcher {
                 ) {
                     return ignored(format!("issues action '{action}' is not relevant"));
                 }
-                let issue = crate::provider::github::parse_issue(&payload["issue"])?;
+                let issue = crate::provider::json::parse_issue(&payload["issue"])?;
                 for repo in &candidates {
                     let Some(watch) = self
                         .watches

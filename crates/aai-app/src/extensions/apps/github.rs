@@ -49,10 +49,19 @@ pub struct GithubUse {
 impl AppCore {
     /// Whether a GitHub account is connected, whatever its tools are used for.
     pub(super) async fn github_signed_in(&self) -> CoreResult<bool> {
+        self.git_signed_in(ProviderKind::GitHub).await
+    }
+
+    /// Whether a Forgejo account is connected.
+    pub(crate) async fn forgejo_signed_in(&self) -> CoreResult<bool> {
+        self.git_signed_in(ProviderKind::Forgejo).await
+    }
+
+    async fn git_signed_in(&self, provider: ProviderKind) -> CoreResult<bool> {
         let accounts = self.git.list_accounts().await?;
         Ok(accounts
             .iter()
-            .any(|a| a.provider == ProviderKind::GitHub && a.has_token))
+            .any(|a| a.provider == provider && a.has_token))
     }
 
     /// The token of a connected account, for the app's tools. Sharing it is

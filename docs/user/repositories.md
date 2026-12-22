@@ -65,10 +65,33 @@ lists what stops. Folders on your computer stay.
 
 **Repositories** appears in the navigation once GitHub is connected.
 
+## Connect Forgejo
+
+Code on Codeberg or on your own Forgejo server works too. Open **Marketplace >
+Apps > Forgejo** and choose **Connect Forgejo**:
+
+1. Type the server address, for example `codeberg.org`. It must start with
+   `https://` (only a server on your own computer may use `http://`).
+2. Press **Open the token page**. On the server, give the token a name and
+   these permissions: **Repository: Read and write**, **Issue: Read and write**
+   and **User: Read**. Press "Generate token".
+3. Paste the token and press **Connect**. The app checks it with your server and
+   lists any missing permission.
+
+The token is kept like a GitHub token and is sent only to that server. After
+that, pick the Forgejo account in **Connect a repository**; the rest of this page
+works the same: branches, pull requests, test results and merging.
+
+Some things still work with GitHub repositories only: automations started by
+new issues or comments, fix tasks when tests fail, tasks from review comments and
+updates in a channel. For a Forgejo repository they are greyed out, with the
+reason next to them. Gitea servers are not supported. Details:
+[Forgejo](../integrations/FORGEJO.md).
+
 ## Connect a repository
 
 1. Open **Repositories** and choose **Connect a repository**.
-2. Pick your GitHub account.
+2. Pick your GitHub or Forgejo account.
 3. Type the repository as `owner/name`, or paste its web address.
 4. If you have several companies, choose which one works on it. Only that
    company's employees see and change the repository. If only one of its

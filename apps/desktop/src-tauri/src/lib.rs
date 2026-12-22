@@ -635,6 +635,8 @@ pub fn run() {
             commands::git::github_repositories,
             commands::git::github_disconnect,
             commands::git::github_open_page,
+            commands::git::forgejo_connect,
+            commands::git::forgejo_open_tokens,
             commands::git::git_connect_repository,
             commands::git::repo_finish_choices,
             commands::git::repo_finish_choice_set,
