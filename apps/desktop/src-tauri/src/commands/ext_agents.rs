@@ -8,7 +8,8 @@ use crate::error::ApiResult;
 use crate::state::AppState;
 use aai_app::Readable;
 use aai_app::ext_agents::{
-    ExtAgentRepo, ExtAgentSpec, ExtAgentView, ExtApproval, LoginWindow, StoredExtAgent,
+    ExtAgentRepo, ExtAgentSpec, ExtAgentView, ExtApproval, LimitPlan, LimitPlanView, LoginWindow,
+    StoredExtAgent,
 };
 use aai_core::id::{CompanyId, EmployeeId};
 use tauri::State;
@@ -162,6 +163,32 @@ pub async fn ext_agent_set_staffing(
     Ok(state
         .core
         .ext_agent_set_staffing(&actor, employee_id, agent_id.as_deref())
+        .await?)
+}
+
+/// What happens when the employee's agent app reaches its usage limit: wait
+/// for the reset, or the owner's backups carry on until then.
+#[tauri::command]
+pub async fn ext_agent_limit_plan(
+    state: State<'_, AppState>,
+    employee_id: EmployeeId,
+) -> ApiResult<LimitPlanView> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.ext_agent_limit_plan(&actor, employee_id).await?)
+}
+
+/// Set it: owner or admin only, audited. Another account or login of the
+/// same vendor's app is refused as a backup.
+#[tauri::command]
+pub async fn ext_agent_set_limit_plan(
+    state: State<'_, AppState>,
+    employee_id: EmployeeId,
+    plan: LimitPlan,
+) -> ApiResult<LimitPlanView> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .ext_agent_set_limit_plan(&actor, employee_id, plan)
         .await?)
 }
 

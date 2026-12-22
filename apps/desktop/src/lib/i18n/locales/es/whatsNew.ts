@@ -22,4 +22,7 @@ export default {
   "v0_1_3.files": "Los empleados que usan Claude Code ya pueden cambiar archivos, cuando tú lo permitas.",
   "v0_1_3.bridge": "Red Bridge: usa los modelos de IA de tu segundo PC en casa.",
   "v0_1_3.mayDo": "«Qué puede hacer la IA» muestra para cada empleado qué hace solo y qué te pregunta.",
+  "v0_1_5.limitBackup": "Cuando una app de programación como Claude Code alcanza su límite de uso, un suplente que elijas puede continuar la tarea hasta el restablecimiento.",
+  "v0_1_5.limitBackupSafe": "Un suplente es la app de programación de otra empresa, o un modelo de IA con clave API o en este ordenador. Nunca otra cuenta de la misma app.",
+  "v0_1_5.limitBackupCost": "Cada suplente indica lo que cuesta. La página de la tarea dice quién trabaja ahora y hasta cuándo.",
 };

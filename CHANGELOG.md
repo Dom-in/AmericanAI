@@ -58,6 +58,31 @@ Words used below:
 - Codex cannot be the boss yet: `codex exec --json` gives machine-readable
   output, but its documentation shows no way to turn its tools off for planning.
 
+### Good to know when updating
+
+- **No database changes.** The new setting is kept in the existing settings.
+
+### When a coding app reaches its limit
+
+- **In the app.** On an employee's page, under their coding app: **When the limit
+  is reached**: **Wait for the reset** (the default, as before) or **Hand the task
+  to a backup until the reset**, with an ordered list of backups you choose. A
+  backup is another company's coding app, or an AI model the app runs itself on
+  an API key or on this computer. Owner or admin only, recorded in the audit log.
+- The backup carries on in the same folder with the work so far and is told why.
+  The task's page says who works now and until when; the task's history and the
+  audit log record the handover. After the reset the next run goes back to the
+  employee's own app. A backup's run is never cut off.
+- **Never another account or login of the same app**: refused when saved and
+  checked again before every handover, so the vendor's limit for one account is
+  never worked around. A backup at its own limit is skipped.
+- Each backup says what it costs: its own plan, money for every message (API
+  key), or free (only a model on this computer). Only the reset time the app
+  reported is shown, or "not known".
+- Budgets, pauses, the emergency stop and approvals apply to backups. A coding
+  app that cannot change files without asking is not used, and the list says
+  why.
+
 ## v0.1.4
 
 Hotfix 1 for v0.1.3: give the CEO one goal, and the company plans, hires and

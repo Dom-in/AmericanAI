@@ -228,4 +228,8 @@ export default {
   "bossApp.terminalOnly": "O {app} só abre em um terminal que você controla, então não consegue planejar nem responder sozinho; não pode ser o chefe",
   "bossApp.noChat": "O {app} pode trabalhar em tarefas, mas não consegue planejar nem responder sozinho; não pode ser o chefe",
   "bossApp.cannotPlan": "O {app} não consegue planejar agora",
+  "limit.handover": "{to} continua até o limite do {from} ser renovado às {time}",
+  "limit.handoverUnknown": "{to} continua até o limite do {from} ser renovado; o {from} não disse quando",
+  "limit.back": "O limite do {from} foi renovado: ele continua o trabalho feito por {to}",
+  "limit.refused": "{name} não pode ser substituto: {why}",
 };

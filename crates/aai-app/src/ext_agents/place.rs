@@ -64,6 +64,8 @@ pub struct TaskWorkPlace {
     pub folder: Option<TaskFolder>,
     /// The task waits for the owner to trust its repository.
     pub trust: Option<TrustAsk>,
+    /// A backup carries the task on while its agent app is at its limit.
+    pub handover: Option<super::HandoverView>,
 }
 
 /// The repository a task's AI app waits to be trusted for.
@@ -328,6 +330,7 @@ impl AppCore {
             git_missing,
             folder: self.place_record(id).await?.folder,
             trust,
+            handover: self.task_handover(id).await,
         })
     }
 

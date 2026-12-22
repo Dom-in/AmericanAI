@@ -333,6 +333,8 @@
     "allow-boss-app-choices",
     "allow-boss-app-of",
     "allow-boss-app-set",
+    "allow-ext-agent-limit-plan",
+    "allow-ext-agent-set-limit-plan",
     "allow-ext-agent-allow-files",
     "allow-vendor-sign-ins",
     "allow-vendor-sign-in",

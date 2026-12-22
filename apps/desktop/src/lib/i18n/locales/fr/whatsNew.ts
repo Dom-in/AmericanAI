@@ -22,4 +22,7 @@ export default {
   "v0_1_3.files": "Les employés qui utilisent Claude Code peuvent maintenant modifier des fichiers, une fois que vous l’autorisez.",
   "v0_1_3.bridge": "Réseau Bridge : utilisez les modèles d’IA de votre deuxième PC à la maison.",
   "v0_1_3.mayDo": "« Ce que l’IA peut faire » montre pour chaque employé ce qu’il fait seul et ce qu’il vous demande.",
+  "v0_1_5.limitBackup": "Quand une app de code comme Claude Code atteint sa limite d'utilisation, un remplaçant que vous choisissez peut poursuivre la tâche jusqu'à la réinitialisation.",
+  "v0_1_5.limitBackupSafe": "Un remplaçant est l'app de code d'une autre entreprise, ou un modèle d'IA avec une clé API ou sur cet ordinateur. Jamais un autre compte de la même app.",
+  "v0_1_5.limitBackupCost": "Chaque remplaçant indique ce qu'il coûte. La page de la tâche dit qui travaille maintenant et jusqu'à quand.",
 };

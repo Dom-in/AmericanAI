@@ -12,6 +12,7 @@
 import type { AppEvent } from "./api";
 import type { CheckProblem } from "./api-automation-checks";
 import { formatDate, t } from "@/lib/i18n";
+import { formatDateTime } from "./format";
 
 export interface BackendText {
   /** What to show: translated when the text was recognised, otherwise the text itself. */
@@ -118,6 +119,11 @@ const RULES: Rule[] = [
   [/^(.+) only opens in a terminal you drive, so it cannot plan or answer by itself; it cannot be the boss$/, (m) => ({ key: "bossApp.terminalOnly", params: { app: m[1] ?? "" }, detail: false })],
   [/^(.+) can work on tasks but cannot plan or answer by itself; it cannot be the boss$/, (m) => ({ key: "bossApp.noChat", params: { app: m[1] ?? "" }, detail: false })],
   [/^(.+?) cannot plan now: /, (m) => ({ key: "bossApp.cannotPlan", params: { app: m[1] ?? "" }, detail: true })],
+  // aai-app ext_agents/handover.rs and backup.rs: a backup carries a task on at an agent app's limit
+  [/^(.+) carries on until (.+)'s limit resets \(it resets at (\S+)\)$/, (m) => ({ key: "limit.handover", params: { to: m[1] ?? "", from: m[2] ?? "", time: formatDateTime(m[3] ?? "") }, detail: false })],
+  [/^(.+) carries on until (.+)'s limit resets \(the vendor did not say when it resets\)$/, (m) => ({ key: "limit.handoverUnknown", params: { to: m[1] ?? "", from: m[2] ?? "" }, detail: false })],
+  [/^(.+)'s limit has reset: it carries on with the work (.+) did$/, (m) => ({ key: "limit.back", params: { from: m[1] ?? "", to: m[2] ?? "" }, detail: false })],
+  [/^(.+) cannot be a backup for (.+): (same_vendor|not_found|not_key_or_local)$/, (m) => ({ key: "limit.refused", params: { name: m[1] ?? "", why: t(`limitBackup.unusable.${m[3] ?? ""}`, { app: m[2] ?? "" }) }, detail: false })],
   // aai-app autopilot.rs: why a staffing gap was left for the owner
   [/^the hiring limit for this goal was reached$/, () => ({ key: "autopilot.limit", detail: false })],
   [/^no job profile fits this skill$/, () => ({ key: "autopilot.noProfile", detail: false })],

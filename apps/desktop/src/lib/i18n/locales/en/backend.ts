@@ -228,4 +228,8 @@ export default {
   "bossApp.terminalOnly": "{app} only opens in a terminal you drive, so it cannot plan or answer by itself; it cannot be the boss",
   "bossApp.noChat": "{app} can work on tasks but cannot plan or answer by itself; it cannot be the boss",
   "bossApp.cannotPlan": "{app} cannot plan right now",
+  "limit.handover": "{to} carries on until {from}'s limit resets at {time}",
+  "limit.handoverUnknown": "{to} carries on until {from}'s limit resets; {from} did not say when",
+  "limit.back": "{from}'s limit has reset: it carries on with the work {to} did",
+  "limit.refused": "{name} cannot be a backup: {why}",
 };

@@ -22,4 +22,7 @@ export default {
   "v0_1_3.files": "Mitarbeiter, die mit Claude Code arbeiten, können jetzt Dateien ändern, sobald Sie es erlauben.",
   "v0_1_3.bridge": "Bridge-Netzwerk: Nutzen Sie die KI-Modelle Ihres zweiten PCs zu Hause.",
   "v0_1_3.mayDo": "„Was KI darf“ zeigt für jeden Mitarbeiter, was er allein tut und wann er Sie fragt.",
+  "v0_1_5.limitBackup": "Erreicht eine Coding-App wie Claude Code ihr Nutzungslimit, kann eine von Ihnen gewählte Vertretung die Aufgabe bis zum Zurücksetzen weiterführen.",
+  "v0_1_5.limitBackupSafe": "Eine Vertretung ist die Coding-App eines anderen Unternehmens oder ein KI-Modell mit API-Schlüssel oder auf diesem Computer. Nie ein anderes Konto derselben App.",
+  "v0_1_5.limitBackupCost": "Jede Vertretung zeigt, was sie kostet. Die Seite der Aufgabe zeigt, wer gerade arbeitet und bis wann.",
 };

@@ -322,6 +322,8 @@ ext_agent_set_staffing
 boss_app_choices
 boss_app_of
 boss_app_set
+ext_agent_limit_plan
+ext_agent_set_limit_plan
 ext_agent_allow_files
 vendor_sign_ins
 vendor_sign_in

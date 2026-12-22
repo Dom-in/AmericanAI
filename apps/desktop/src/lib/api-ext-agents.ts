@@ -111,6 +111,58 @@ export interface ExtAgentRepo {
   trusted: boolean;
 }
 
+/** `aai_app::ext_agents::AtLimit`: what happens when the employee's agent app reaches its usage limit. */
+export type AtLimit = "wait" | "hand_over";
+
+/** `Backup` (serde tag `kind`): another vendor's agent app, or a model the app runs itself. */
+export type Backup = { kind: "app"; agent: string } | { kind: "model"; account_id: string; model_id: string };
+
+/** What a backup costs, only as far as it is known: never an invented quota. */
+export type BackupCost = "own_plan" | "paid_per_message" | "free";
+
+/** Why a backup cannot carry a task on (`Unusable`). */
+export type Unusable = "same_vendor" | "not_found" | "off" | "visible_only" | "no_file_changes" | "not_key_or_local" | "files_not_allowed" | "at_limit";
+
+export interface BackupView {
+  backup: Backup;
+  name: string;
+  cost: BackupCost | null;
+  unusable: Unusable | null;
+  /** The reset it reported for a limit of its own. */
+  resets_at: IsoDateTime | null;
+}
+
+/** `LimitPlan`, as it is saved. */
+export interface LimitPlan {
+  at_limit: AtLimit;
+  backups: Backup[];
+}
+
+/** `LimitPlanView`: the setting on the employee's page. */
+export interface LimitPlanView {
+  agent: string | null;
+  agent_name: string | null;
+  at_limit: AtLimit;
+  backups: BackupView[];
+  /** What else could be added; refused ones carry the reason. */
+  choices: BackupView[];
+  /** Only the owner or an admin changes it. */
+  may_change: boolean;
+}
+
+/** `HandoverView`: a backup carries a task on while its agent app is at its limit. */
+export interface HandoverView {
+  run: string;
+  from: string;
+  from_name: string;
+  to: Backup;
+  to_name: string;
+  /** The reset the vendor reported; null when it said none. */
+  until: IsoDateTime | null;
+  since: IsoDateTime;
+  cost: BackupCost | null;
+}
+
 export const extAgentsApi = {
   list: () => call<ExtAgentView[]>("ext_agents_list"),
   status: (id: string) => call<ExtAgentView>("ext_agent_status", { id }),
@@ -131,4 +183,6 @@ export const extAgentsApi = {
   /** Lets the employee change files; answers how many held tasks went on. */
   allowFiles: (employeeId: string) => call<number>("ext_agent_allow_files", { employeeId }),
   setStaffing: (employeeId: string, agentId: string | null) => call<null>("ext_agent_set_staffing", { employeeId, agentId }),
+  limitPlan: (employeeId: string) => call<LimitPlanView>("ext_agent_limit_plan", { employeeId }),
+  setLimitPlan: (employeeId: string, plan: LimitPlan) => call<LimitPlanView>("ext_agent_set_limit_plan", { employeeId, plan }),
 };

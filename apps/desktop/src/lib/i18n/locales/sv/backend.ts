@@ -228,4 +228,8 @@ export default {
   "bossApp.terminalOnly": "{app} öppnas bara i en terminal som du själv styr, så den kan inte planera eller svara på egen hand; den kan inte vara vd",
   "bossApp.noChat": "{app} kan arbeta med uppgifter men kan inte planera eller svara på egen hand; den kan inte vara vd",
   "bossApp.cannotPlan": "{app} kan inte planera just nu",
+  "limit.handover": "{to} fortsätter tills gränsen för {from} återställs kl. {time}",
+  "limit.handoverUnknown": "{to} fortsätter tills gränsen för {from} återställs; {from} sa inte när",
+  "limit.back": "Gränsen för {from} har återställts: den fortsätter med arbetet som {to} gjorde",
+  "limit.refused": "{name} kan inte vara ersättare: {why}",
 };

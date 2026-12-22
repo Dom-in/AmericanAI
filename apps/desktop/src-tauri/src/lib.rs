@@ -559,6 +559,8 @@ pub fn run() {
             commands::ext_agents::boss_app_choices,
             commands::ext_agents::boss_app_of,
             commands::ext_agents::boss_app_set,
+            commands::ext_agents::ext_agent_limit_plan,
+            commands::ext_agents::ext_agent_set_limit_plan,
             commands::ext_agents::ext_agent_allow_files,
             commands::vendor_sign_in::vendor_sign_ins,
             commands::vendor_sign_in::vendor_sign_in,

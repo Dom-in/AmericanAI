@@ -215,6 +215,43 @@ On an employee's profile, the **Lessons** panel shows:
   reviews or failures and lessons are not given to runs. Existing lessons are
   kept.
 
+## When a coding app reaches its usage limit
+
+An employee who works through a coding app on your subscription (such as Claude
+Code or Codex) can reach that app's usage limit in the middle of a task. On the
+employee's page, under their coding app, **When the limit is reached** sets what
+happens next:
+
+- **Wait for the reset** (the default). The task waits and goes on by itself at
+  the reset time the app reported.
+- **Hand the task to a backup until the reset.** You choose the backups and their
+  order (add, remove, move up and down). The first one that can work carries on
+  in the same folder, with the files as they are, the same task, role, lessons
+  and knowledge. It is told that the previous run stopped at its usage limit.
+
+A backup is either **another company's coding app** (for example Codex when the
+employee works through Claude Code), or **an AI model the app runs itself**: one
+on an API key, or one on this computer. Each backup says what it costs: a coding
+app uses its own plan and limits, an API key costs money for every message, and
+only a model on this computer is free. AmericanAI shows only the reset time the
+app reported, or that it is not known; it never guesses how much is left.
+
+Never a backup: **another account or login of the same app**. Moving work to
+your second Claude account when the first one is used up would get around the
+limit the vendor sets for each account, so AmericanAI refuses it when you save
+the list and again before every handover.
+
+A backup is skipped while it reports a limit of its own, while it is switched
+off, when it can only open a window for you to type in, or when it does not
+change files without asking someone. The list says why. Budgets, pauses, the
+emergency stop and approvals apply to a backup as to anyone: the emergency
+stop hands nothing over. The task's page says who works now and why, for
+example "Codex carries on until Claude Code's limit resets at 14:00", and the
+task's history and the audit log record the handover. After the reset the next
+run goes back to the employee's own app; a backup's run is never cut off.
+
+Only the owner or an admin can change this setting.
+
 ## Projects
 
 **More > Projects** groups tasks under objectives, with milestones. Progress is

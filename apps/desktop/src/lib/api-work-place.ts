@@ -1,5 +1,6 @@
 /** Where an outside agent works on a task (src-tauri commands/work_place.rs). */
 import { call } from "./api";
+import type { HandoverView } from "./api-ext-agents";
 
 export interface PlaceRepo {
   repository_id: string;
@@ -28,6 +29,8 @@ export interface TaskWorkPlace {
   folder: TaskFolder | null;
   /** The task waits for the owner to trust its repository. */
   trust: TrustAsk | null;
+  /** A backup carries the task on while its agent app is at its usage limit. */
+  handover: HandoverView | null;
 }
 
 /** The repository a task's AI app waits to be trusted for. */
