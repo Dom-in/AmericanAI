@@ -15,6 +15,7 @@ pub mod assistant;
 pub mod attachments;
 pub mod audit;
 pub mod automations;
+pub mod autopilot;
 pub mod away;
 pub mod backups;
 pub mod bridge;

@@ -215,4 +215,10 @@ export default {
   "autoCheck.timed_out": "Det tog för lång tid.",
   "autoCheck.other": "Något gick fel under kontrollen.",
   "autoCheck.modelWaits": "AI-modellen som valts för automationen går inte att använda, och ingen annan som inte kostar mer är ledig. Få den att fungera igen, eller välj en annan modell för automationen.",
+  "autopilot.limit": "anställningsgränsen för det här målet är nådd",
+  "autopilot.noProfile": "ingen yrkesprofil passar den här färdigheten",
+  "autopilot.noModel": "ingen ansluten modell kan göra arbetet som ”{job}”",
+  "autopilot.unrated": "ingen betygsatt modell är tillräckligt bra för ”{job}”; betygsätt en modell, eller anställ själv på en obetygsatt",
+  "autopilot.needsPurpose": "”{job}” kräver att du anger ett syfte och bekräftar dina rättigheter; anställ själv",
+  "autopilot.profilesUnreadable": "yrkesprofilerna kunde inte läsas",
 };

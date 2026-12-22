@@ -1,5 +1,5 @@
 import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Check, FolderKanban, RotateCcw, Send, X } from "lucide-react";
+import { ArrowLeft, Check, FolderKanban, Rocket, RotateCcw, Send, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
 import { ConfirmDialog, Dialog } from "@/components/Dialog";
@@ -11,6 +11,9 @@ import { backendLine } from "@/lib/backendText";
 import { formatDateTime, formatRelative } from "@/lib/format";
 import { SESSION_STATUS, collectAnswers, latestRevision, sessionActions } from "@/lib/planning";
 import { useOrgView, usePlanningSession } from "@/lib/queries";
+import { autopilotApi, DEFAULT_MAX_HIRES } from "@/lib/api-autopilot";
+import { ReportView } from "@/features/autopilot/AutopilotPanel";
+import type { AutopilotReport } from "@/lib/api-autopilot";
 import { toast } from "@/lib/toast";
 import { rich } from "@/components/RichText";
 import { PlanView } from "./PlanView";
@@ -100,6 +103,8 @@ function SessionActions({ session, revision, working }: { session: PlanningSessi
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [confirmApprove, setConfirmApprove] = useState(false);
   const [rejecting, setRejecting] = useState(false);
+  const [handingOver, setHandingOver] = useState(false);
+  const [handed, setHanded] = useState<AutopilotReport | null>(null);
   const refresh = () => void client.invalidateQueries({ queryKey: queryKeys.tasks });
 
   const draft = useMutation({
@@ -131,11 +136,21 @@ function SessionActions({ session, revision, working }: { session: PlanningSessi
     onSettled: refresh,
   });
 
+  const handOver = useMutation({
+    mutationFn: () => autopilotApi.handOver(session.id, DEFAULT_MAX_HIRES),
+    onSuccess: (report) => {
+      setHandingOver(false);
+      setHanded(report);
+      toast("success", t("autopilot.startedToast"), plural("autopilot.startedBody", report.started.length));
+    },
+    onSettled: refresh,
+  });
+
   if (!revision && !allowed.retry) return null;
   const open = revision?.plan.open_questions ?? [];
   const typedAnswers = revision ? collectAnswers(revision.plan, answers) : [];
   const canSend = feedback.trim().length > 0 || typedAnswers.length > 0;
-  const busy = working || approve.isPending;
+  const busy = working || approve.isPending || handOver.isPending;
 
   return (
     <>
@@ -159,6 +174,7 @@ function SessionActions({ session, revision, working }: { session: PlanningSessi
             )}
             {draft.error && <ErrorState error={draft.error} title={t("planning.refused")} compact />}
             {approve.error && <ErrorState error={approve.error} title={t("planning.applyFailed")} compact />}
+            {handOver.error && <ErrorState error={handOver.error} title={t("autopilot.handOverFailed")} compact />}
             <div className="toolbar">
               {allowed.reject && (
                 <Button variant="danger-quiet" icon={X} onClick={() => setRejecting(true)} disabled={busy}>
@@ -176,6 +192,11 @@ function SessionActions({ session, revision, working }: { session: PlanningSessi
                   {t("planning.askRevision")}
                 </Button>
               )}
+              {session.status === "awaiting_approval" && (
+                <Button icon={Rocket} onClick={() => setHandingOver(true)} disabled={busy} title={t("autopilot.handOverHint")}>
+                  {t("autopilot.handOver")}
+                </Button>
+              )}
               {allowed.approve && (
                 <Button variant="primary" icon={Check} onClick={() => setConfirmApprove(true)} disabled={busy}>
                   {session.status === "approved" ? t("planning.finishTasks") : t("planning.approvePlan")}
@@ -184,6 +205,16 @@ function SessionActions({ session, revision, working }: { session: PlanningSessi
             </div>
           </div>
         </Panel>
+      )}
+      {handed && (
+        <Panel>
+          <ReportView report={handed} onClose={() => setHanded(null)} />
+        </Panel>
+      )}
+      {revision && (
+        <ConfirmDialog open={handingOver} onClose={() => setHandingOver(false)} onConfirm={() => handOver.mutate()} title={t("autopilot.handOverConfirmTitle")} confirmLabel={t("autopilot.handOverConfirm")} busy={handOver.isPending}>
+          <p>{rich(t("autopilot.handOverConfirmBody", { hires: DEFAULT_MAX_HIRES }), { project: <strong>{revision.plan.project_name}</strong> })}</p>
+        </ConfirmDialog>
       )}
       {revision && (
         <ConfirmDialog open={confirmApprove} onClose={() => setConfirmApprove(false)} onConfirm={() => approve.mutate()} title={t("planning.confirmTitle")} confirmLabel={t("planning.confirmLabel")} busy={approve.isPending}>

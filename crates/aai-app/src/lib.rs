@@ -17,6 +17,7 @@ pub mod assistant;
 pub mod attachments;
 pub mod audit;
 pub mod automations;
+pub mod autopilot;
 pub mod backups;
 pub mod bridge;
 pub mod chat;
@@ -122,6 +123,10 @@ pub mod phone_link;
 pub use activity::{ActivityCursor, ActivityPage, ActivityQuery};
 pub use analytics::{Bucket, UsagePoint};
 pub use audit::AuditIntegrity;
+pub use autopilot::{
+    AutopilotGap, AutopilotHire, AutopilotLimits, AutopilotProgress, AutopilotRecord,
+    AutopilotReport, AutopilotState, NotStarted,
+};
 pub use backups::{BackupEntry, BackupFolder, BackupStatus, ExportedBackup, StartupReport};
 pub use chat::{CancelReason, TurnEvent, TurnRequest};
 pub use company_scope::Readable;

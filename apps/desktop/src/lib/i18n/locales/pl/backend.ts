@@ -215,4 +215,10 @@ export default {
   "autoCheck.timed_out": "Trwało to zbyt długo.",
   "autoCheck.other": "Coś poszło nie tak podczas sprawdzania.",
   "autoCheck.modelWaits": "Nie można użyć modelu AI wybranego dla tej automatyzacji, a żaden inny, który nie kosztuje więcej, nie jest wolny. Przywróć jego działanie albo wybierz dla automatyzacji inny model.",
+  "autopilot.limit": "osiągnięto limit zatrudnień dla tego celu",
+  "autopilot.noProfile": "żaden profil stanowiska nie pasuje do tej umiejętności",
+  "autopilot.noModel": "żaden podłączony model nie wykona pracy „{job}”",
+  "autopilot.unrated": "żaden oceniony model nie jest dość dobry dla „{job}”; oceń model albo zatrudnij sam na nieocenionym",
+  "autopilot.needsPurpose": "„{job}” wymaga podania celu i potwierdzenia praw; zatrudnij sam",
+  "autopilot.profilesUnreadable": "nie udało się odczytać profili stanowisk",
 };

@@ -122,7 +122,7 @@ pub enum HireOutcome {
 }
 
 /// A signed-in owner or admin with `company` in scope.
-pub(super) fn hiring_human(actor: &Actor, company: CompanyId) -> CoreResult<()> {
+pub(crate) fn hiring_human(actor: &Actor, company: CompanyId) -> CoreResult<()> {
     let Some(human) = actor.human() else {
         return Err(CoreError::PermissionDenied(
             "only a person signed in to the app can hire from a job profile".into(),

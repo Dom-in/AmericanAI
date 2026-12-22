@@ -67,6 +67,19 @@ impl AppCore {
         company: CompanyId,
         objective: &str,
     ) -> CoreResult<PlanningSession> {
+        self.plan_start_with(actor, company, objective, Vec::new())
+            .await
+    }
+
+    /// [`AppCore::plan_start`] with extra documents for the CEO. They are
+    /// untrusted data in the prompt, like everything else the planner sees.
+    pub(crate) async fn plan_start_with(
+        &self,
+        actor: &Actor,
+        company: CompanyId,
+        objective: &str,
+        context: Vec<aai_planner::ContextDocument>,
+    ) -> CoreResult<PlanningSession> {
         let objective = objective.trim();
         if objective.is_empty() {
             return Err(CoreError::Invalid(
@@ -88,7 +101,7 @@ impl AppCore {
                 company,
                 requested_by: by,
                 objective: objective.to_string(),
-                context: Vec::new(),
+                context,
             })
             .await;
         self.audit_planning_failure(actor, company, "start", started.as_ref().err())

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-autopilot-stop"
+description = "Enables the autopilot_stop command without any pre-configured scope."
+commands.allow = ["autopilot_stop"]
+
+[[permission]]
+identifier = "deny-autopilot-stop"
+description = "Denies the autopilot_stop command without any pre-configured scope."
+commands.deny = ["autopilot_stop"]

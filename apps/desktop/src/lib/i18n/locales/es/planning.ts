@@ -24,7 +24,7 @@ export default {
   nMilestones: {"one":"{count} etapa","other":"{count} etapas"},
   nAnswers: {"one": "{count} respuesta", "other": "{count} respuestas"},
   title: "Planificación",
-  description: "Describe un objetivo. Tu director ejecutivo lo convierte en un plan y no se crea nada hasta que lo apruebes.",
+  description: "Describe un objetivo. Dáselo al piloto automático para empezar ya, o revisa el plan de tu director ejecutivo antes de que se cree nada.",
   sessionsLoadFailed: "No se pudieron cargar las sesiones de planificación",
   plans: "Planes",
   "col.objective": "Objetivo",

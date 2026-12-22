@@ -695,6 +695,11 @@ impl AppCore {
         }
         self.overlap_work_ended(task_id, release_leases).await;
         self.chat_work_ended(task_id, assignee, settling).await;
+        // A project on autopilot starts what has become ready; not when the
+        // owner stopped this work.
+        if !stop_requested {
+            self.autopilot_work_ended(task_id).await;
+        }
         // There is room again for work whose launch was answered meanwhile,
         // but not for what the owner stopped just now.
         if let Some(company) = company.filter(|_| !stop_requested) {
@@ -1046,6 +1051,9 @@ impl AppCore {
                 }
                 if let Err(e) = core.start_ended_overlap_waits().await {
                     tracing::warn!(error = %e, "could not check tasks that waited for another task");
+                }
+                if let Err(e) = core.autopilot_tick().await {
+                    tracing::warn!(error = %e, "could not carry on the projects on autopilot");
                 }
             }
         });

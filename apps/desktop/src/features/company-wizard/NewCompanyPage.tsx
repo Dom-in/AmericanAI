@@ -44,7 +44,8 @@ export function NewCompanyPage() {
             );
             return;
           }
-          void navigate("/companies");
+          // Straight to the one thing left to do: give the boss a goal.
+          void navigate("/planning");
         }}
         onCancel={() => void navigate("/companies")}
       />

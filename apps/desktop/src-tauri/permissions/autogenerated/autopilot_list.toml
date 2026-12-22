@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-autopilot-list"
+description = "Enables the autopilot_list command without any pre-configured scope."
+commands.allow = ["autopilot_list"]
+
+[[permission]]
+identifier = "deny-autopilot-list"
+description = "Denies the autopilot_list command without any pre-configured scope."
+commands.deny = ["autopilot_list"]

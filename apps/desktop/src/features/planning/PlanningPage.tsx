@@ -5,6 +5,7 @@ import { Link, useNavigate } from "react-router";
 import { CompanyGate, CompanyPicker } from "@/components/work";
 import { Button, ErrorState, Field, Page, Panel, Section, Skeleton, Status } from "@/components/ui";
 import { planningApi } from "@/lib/api-planning";
+import { AutopilotPanel } from "@/features/autopilot/AutopilotPanel";
 import { queryKeys } from "@/lib/events";
 import { backendLine } from "@/lib/backendText";
 import { formatRelative } from "@/lib/format";
@@ -36,6 +37,7 @@ function PlanningBody({ companyId }: { companyId: string }) {
   const rows = sortSessions(sessions.data ?? []);
   return (
     <>
+      <AutopilotPanel companyId={companyId} />
       <ObjectiveForm companyId={companyId} />
       {sessions.error && <ErrorState error={sessions.error} title={t("planning.sessionsLoadFailed")} onRetry={() => void sessions.refetch()} />}
       {sessions.isPending && <Skeleton lines={3} />}
@@ -114,7 +116,7 @@ function ObjectiveForm({ companyId }: { companyId: string }) {
   };
 
   return (
-    <Panel>
+    <Panel title={t("autopilot.reviewFirst")}>
       <form className="form" onSubmit={submit}>
         <Field
           label={t("planning.objectiveLabel")}

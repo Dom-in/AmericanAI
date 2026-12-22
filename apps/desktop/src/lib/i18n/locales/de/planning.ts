@@ -24,7 +24,7 @@ export default {
   nMilestones: {"one":"{count} Etappe","other":"{count} Etappen"},
   nAnswers: {"one": "{count} Antwort", "other": "{count} Antworten"},
   title: "Planung",
-  description: "Beschreiben Sie ein Ziel. Ihr Geschäftsführer macht daraus einen Plan, und ohne Ihre Zustimmung wird nichts angelegt.",
+  description: "Beschreiben Sie ein Ziel. Übergeben Sie es dem Autopiloten, der sofort anfängt, oder prüfen Sie den Plan Ihres Geschäftsführers, bevor etwas angelegt wird.",
   sessionsLoadFailed: "Die Planungssitzungen konnten nicht geladen werden",
   plans: "Pläne",
   "col.objective": "Ziel",
