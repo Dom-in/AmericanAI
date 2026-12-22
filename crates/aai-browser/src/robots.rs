@@ -247,7 +247,7 @@ Sitemap: https://example.com/sitemap.xml
     #[test]
     fn specific_group_replaces_the_wildcard_group() {
         let r = ParsedRobots::parse(SAMPLE);
-        assert!(!r.is_allowed("americanai-research", "/no-research/page"));
+        assert!(!r.is_allowed("rivobot-research", "/no-research/page"));
         assert!(
             r.is_allowed("RivoBot-Research", "/private/x"),
             "the * group no longer applies"
