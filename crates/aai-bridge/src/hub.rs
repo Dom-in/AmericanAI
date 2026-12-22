@@ -540,6 +540,10 @@ impl BridgeHub {
             )
             .await?;
         self.inner.emit(HubEvent::GrantsChanged { device });
+        if !grants.serve_inference {
+            // Calls already past their check start before the stop below.
+            self.inner.wait_for_offers_in_flight().await;
+        }
         if let Some(link) = self.inner.session(device) {
             if !grants.serve_inference {
                 link.stop_calls("stopped: this device's models were switched off");
@@ -1016,6 +1020,11 @@ impl BridgeHub {
         if self.inner.is_halted() {
             return Err(BridgeError::Halted);
         }
+        // Its grant or session may have gone while this waited for the gate:
+        // `set_grants` and `revoke_device` change them before their barrier.
+        self.inner
+            .usable(device, Capability::ServeInference)
+            .await?;
         let stream = Services::start_inference(&link, slot, model, payload)?;
         self.inner.work_queued(device);
         Ok(stream)
