@@ -73,7 +73,15 @@ KEEP_MARK = "rebrand:keep"
 GRAMMAR: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"\b([dD]|[qQ]u)['’]AmericanAI"), r"\1e RivoBot"),
     (re.compile(r"AmericanAI:s\b"), "RivoBots"),
+    # English: "an AmericanAI backup" becomes "a RivoBot backup".
+    (re.compile(r"\b([Aa])n (?:AmericanAI|American AI)\b"), r"\1 RivoBot"),
+    # The wordmark drawn in two weights: "American" + bold "AI" becomes "Rivo" + bold "Bot".
+    (re.compile(r"\bAmerican(</tspan>\s*<tspan[^>]*>|<span className=\"wordmark-strong\">)AI\b"), r"Rivo\1Bot"),
 ]
+
+
+def has_old(text: str) -> bool:
+    return bool(OLD.search(text) or any(p.search(text) for p, _ in GRAMMAR))
 
 
 def swap(text: str) -> str:
@@ -194,7 +202,7 @@ def main() -> int:
             if ANY_OLD.search(path.read_bytes().decode("latin-1")):
                 unreadable.append(rel)
             continue
-        if not ANY_OLD.search(text):
+        if not (ANY_OLD.search(text) or has_old(text)):
             continue
         reason = denied(rel)
         if reason:
@@ -202,7 +210,7 @@ def main() -> int:
             continue
         new, kept = process(rel, text)
         if new != text:
-            count = len(OLD.findall(text)) - len(OLD.findall(new))
+            count = sum(a != b for a, b in zip(text.split("\n"), new.split("\n")))
             changed.append((rel, count))
             if not args.check:
                 # Keep the file's own line endings and encoding: only the name changes.
@@ -211,7 +219,7 @@ def main() -> int:
             kept_lines[why].append((rel, line_no, line))
 
     verb = "would change" if args.check else "changed"
-    print(f"== Files {verb}: {len(changed)} ({sum(c for _, c in changed)} replacements)")
+    print(f"== Files {verb}: {len(changed)} ({sum(c for _, c in changed)} lines)")
     for rel, count in changed:
         print(f"  {rel}  ({count})")
 
