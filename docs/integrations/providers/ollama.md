@@ -149,6 +149,24 @@ AmericanAI needs neither: it uses its own Rust adapter.
 | Queue full | **503** [S4] | `Server` → `Transient` | Keep |
 | Out of memory | Not documented as a distinct status. Generic errors are `500` with `{"error": "..."}` [S4]; mid-stream errors arrive as an `{"error": ...}` line on a 200 stream [S4] | `Server` → `Transient` | `ModelIncompatible` when the body mentions memory (a smaller model may fit; retrying the same one will not). Text match is a heuristic: the exact message is not documented |
 | Cloud model without credit | **402** [S4] | `QuotaExhausted` → `AccountUnavailable` | Keep |
+| Tools sent to a model without them | **400** `"<model>" does not support tools` (capability check before the model loads) [S15] | `Unsupported` (`no_tool_support`) → `ModelIncompatible` | Keep. Before 2026-12-22 it was `InvalidRequest` → `Fatal`, which failed the work instead of trying another model |
+| Tool call the model wrote cannot be read | **500** with the parser's error, e.g. `XML syntax error on line 1: ...` (Qwen 3.5 / Qwen3-Coder) or `failed to parse JSON: ...` (Qwen 3); only when tools were sent, without tools the text goes back as content [S15] | `Unsupported` (`tool_call_unreadable`) → `ModelIncompatible` | Heuristic text match (see "Tool use errors"). Not counted against the account's health; the same model is asked again a few times, then the work waits with this reason |
+
+### Tool use errors
+
+Small local models (for example 4B) often write tool calls that are not valid
+JSON or XML. Ollama's model-specific parsers then fail the request with HTTP
+500 and the parser's own message, but only when the request carried tools; a
+chat without tools gets the same text back as content [S15]. This is why such
+a model chats normally but fails in work, which always sends tools. The
+messages are not documented, so the adapter matches `tool call`, `failed to
+parse json`, `empty function name` and `xml syntax error` in a 5xx body.
+
+The `/v1` endpoint takes no `num_ctx` [S3], so a work prompt longer than the
+runtime context (4096 tokens by default [S7]) is cut by Ollama without an
+error. `/api/show` reports the trained maximum, which the router uses as the
+context window. Not fixed yet: it needs the native `/api/chat` with
+`options.num_ctx`, or the loaded context from `/api/ps` [S9].
 
 **Sources**
 
@@ -168,3 +186,7 @@ All checked 2026-12-18.
 - [S12] <https://github.com/ollama/ollama/blob/main/LICENSE>
 - [S13] <https://docs.ollama.com/capabilities/tool-calling>
 - [S14] <https://docs.ollama.com/capabilities/structured-outputs>
+- [S15] Ollama source, checked 2026-12-22: `server/routes.go` (`ChatHandler`,
+  `scheduleError`), `server/images.go` (`CheckCapabilities`),
+  `model/parsers/qwen3.go`, `model/parsers/qwen3coder.go`, `middleware/openai.go`
+  at <https://github.com/ollama/ollama>

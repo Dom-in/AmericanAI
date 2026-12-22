@@ -72,6 +72,27 @@ describe("backend text", () => {
     expect(backendLine("the time allowed without asking is over")).toBe("the time without asking ended there");
   });
 
+  // As aai-runtime engine/lost.rs writes it, alone on a run and after "Waiting for an available model: " on its task.
+  it("says which model failed and why when no other can take over", async () => {
+    const lost = (what: string) =>
+      `qwen3.5:4b on "Ollama (Ollama)" ${what} and no other model can take it over. Choose a model that can use tools, or add another model. Last error: not supported by this provider: x`;
+    for (const [what, key] of [
+      ["cannot use tools, which this work needs,", "lostNoTools"],
+      ["wrote tool calls that could not be read, also when asked again,", "lostBadToolCalls"],
+      ["did not answer, also when tried again,", "lostNoAnswer"],
+      ["could not do this work,", "lostFailed"],
+    ] as const) {
+      const raw = lost(what);
+      expect(backendText(raw)).toEqual({ text: t(`backend.run.${key}`, { model: "qwen3.5:4b", provider: "Ollama (Ollama)" }), detail: raw, key: `run.${key}` });
+    }
+    await setLocale("de");
+    const raw = lost("cannot use tools, which this work needs,");
+    const waiting = backendText(`Waiting for an available model: ${raw}`, "task");
+    expect(waiting.key).toBe("wait.modelBecause");
+    expect(waiting.text).toContain("qwen3.5:4b auf Ollama (Ollama) kann keine Werkzeuge nutzen");
+    expect(waiting.text).not.toContain("Last error");
+  });
+
   it("translates the router's 'all options exhausted' and keeps the English as detail", async () => {
     await setLocale("pl");
     const shown = backendText(EXHAUSTED);

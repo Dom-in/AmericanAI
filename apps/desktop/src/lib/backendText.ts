@@ -109,6 +109,14 @@ export function deviceWhy(why: string): string {
   return key ? t(`backend.device.${key}`) : why;
 }
 
+/** aai-runtime engine/lost.rs: what happened to the model, as its sentence starts. */
+const LOST: Record<string, string> = {
+  "cannot use tools": "lostNoTools",
+  "wrote tool calls that could not be read": "lostBadToolCalls",
+  "did not answer": "lostNoAnswer",
+  "could not do this work": "lostFailed",
+};
+
 const RULES: Rule[] = [
   // aai-app autopilot.rs: why a staffing gap was left for the owner
   [/^the hiring limit for this goal was reached$/, () => ({ key: "autopilot.limit", detail: false })],
@@ -160,6 +168,8 @@ const RULES: Rule[] = [
   // aai-app work.rs GOES_ROUND
   [/^it was started again several times and each time came back to wait for an approval without doing anything\b/, () => ({ key: "start.goesRound", detail: false })],
   [/^waiting for your answer$/, () => ({ key: "wait.answer", detail: false })],
+  // aai-runtime engine/lost.rs: the only usable model failed and no other can take over
+  [/^(.+?) on "([^"]+)" (cannot use tools|wrote tool calls that could not be read|did not answer|could not do this work)\b.*? no other model can take it over\./s, (m) => ({ key: `run.${LOST[m[3] ?? ""] ?? "lostFailed"}`, params: { model: m[1] ?? "", provider: m[2] ?? "" }, detail: true })],
   // aai-runtime engine/run_loop.rs EMPTY_ANSWER
   [/^the AI answered with nothing, also when asked again$/, () => ({ key: "run.emptyAnswer", detail: false })],
   [/^the agent run failed$/, () => ({ key: "run.failed", detail: false })],

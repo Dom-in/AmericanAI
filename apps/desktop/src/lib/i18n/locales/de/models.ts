@@ -58,6 +58,8 @@ export default {
   edited: "Bearbeitet",
   strengths: "Stärken: {list}",
   localSuffix: "lokal",
+  chatOnly: "Nur Chat",
+  chatOnlyTitle: "Kann keine Werkzeuge nutzen, die für Arbeit nötig sind: Sie können damit chatten, aber kein Mitarbeiter kann damit arbeiten.",
   costNotComputable: "Kosten der Anfragen nicht berechenbar",
   neverUsed: "nie verwendet",
   neverUsedCap: "Nie verwendet",

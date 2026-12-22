@@ -58,6 +58,8 @@ export default {
   edited: "Ändrad",
   strengths: "Styrkor: {list}",
   localSuffix: "lokal",
+  chatOnly: "Bara chatt",
+  chatOnlyTitle: "Kan inte använda verktyg, som arbete behöver: du kan chatta med den, men ingen medarbetare kan arbeta med den.",
   costNotComputable: "kostnaden för förfrågningar kan inte beräknas",
   neverUsed: "aldrig använd",
   neverUsedCap: "Aldrig använd",

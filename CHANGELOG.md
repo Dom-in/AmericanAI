@@ -1,12 +1,16 @@
 # Changelog
 
-The latest release is **v0.1.4**. Numbers like (#40) are pull requests.
+The latest release is **v0.1.5**. Numbers like (#40) are pull requests.
 
 Words used below:
 - **In the app**: you can use it from the desktop app.
 - **Backend ready, not yet in the app**: the code and its tests exist, but no
   screen uses it, or its app commands still answer "not connected yet".
 - **Engine only** (older entries): committed with tests, no screen.
+
+## v0.1.5
+
+- **Work on one local Ollama model says why it waits.** When the only model fails, the reason names it and says what went wrong (it cannot use tools; it kept writing tool calls that could not be read; it did not answer) instead of "all options exhausted: ... already failed for this work". A tool call Ollama cannot read no longer puts the Ollama account on a cooldown or opens its breakers, and the same model is asked again up to 3 times. A model without tools now waits with that reason instead of failing as an "invalid request". The AI Models page marks models Ollama reports as unable to use tools as **Chat only**.
 
 ## v0.1.4
 
