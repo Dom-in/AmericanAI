@@ -193,3 +193,84 @@ async fn many_agents_switch_at_the_same_time_without_mixing_state() {
         "every run reached the replacement with its own objective"
     );
 }
+
+/// The owner's report: one local model, chat works, work "waits" with only
+/// "all options exhausted: ...: already failed for this work". The reason
+/// must name the model and say what went wrong with it.
+#[tokio::test]
+async fn the_only_model_failing_says_which_model_and_why() {
+    for (kind, code, says) in [
+        (
+            FailureKind::ModelIncompatible,
+            "no_tool_support",
+            LOST_NO_TOOLS,
+        ),
+        (
+            FailureKind::ModelIncompatible,
+            "tool_call_unreadable",
+            LOST_BAD_TOOL_CALLS,
+        ),
+        (FailureKind::Transient, "timeout", LOST_NO_ANSWER),
+        (
+            FailureKind::ModelIncompatible,
+            "context_too_long",
+            LOST_FAILED,
+        ),
+    ] {
+        let (r, _db) = rig().await;
+        r.fake.add(
+            "Ollama (Ollama)",
+            "qwen3.5:4b",
+            None,
+            true,
+            vec![Step::Fail(kind, code)],
+        );
+        let run = r.engine.start(start("Fix the login bug")).await.unwrap();
+
+        let rep = r.engine.run(run.id).await.unwrap();
+        assert_eq!(rep.run.status, AgentStatus::WaitingForResources, "{code}");
+        let reason = rep.run.state.status_reason.clone().unwrap();
+        assert!(
+            reason.starts_with(&format!("qwen3.5:4b on \"Ollama (Ollama)\" {says}")),
+            "{code}: {reason}"
+        );
+        // The provider's own words stay, for "Details".
+        assert!(
+            reason.ends_with(&format!("Last error: {code} on qwen3.5:4b")),
+            "{reason}"
+        );
+        assert_eq!(
+            rep.run.state.stop_cause,
+            Some(StopCause::Model { code: code.into() })
+        );
+
+        // Not "failed for this work" for good: the next activation asks the
+        // same model again, and the work goes on when it answers.
+        r.fake.models.lock()[0]
+            .script
+            .push_back(Step::Say("Fixed the login bug."));
+        let rep = r.engine.run(run.id).await.unwrap();
+        assert_eq!(rep.run.status, AgentStatus::Completed, "{code}");
+        assert_eq!(r.fake.requests_to("qwen3.5:4b").len(), 2);
+    }
+}
+
+/// A usage limit keeps the router's text: it says when the limit ends.
+#[tokio::test]
+async fn a_usage_limit_on_the_only_model_keeps_the_routers_text() {
+    let (r, _db) = rig().await;
+    r.fake.add(
+        "Anthropic",
+        "claude",
+        None,
+        true,
+        vec![Step::Fail(FailureKind::AccountUnavailable, "rate_limited")],
+    );
+    let run = r.engine.start(start("Fix the login bug")).await.unwrap();
+    let rep = r.engine.run(run.id).await.unwrap();
+    assert_eq!(rep.run.status, AgentStatus::WaitingForResources);
+    assert_eq!(
+        rep.run.state.status_reason.as_deref(),
+        Some("no available model satisfies the requirements")
+    );
+}

@@ -58,6 +58,8 @@ export default {
   edited: "Poprawiony",
   strengths: "Mocne strony: {list}",
   localSuffix: "lokalny",
+  chatOnly: "Tylko czat",
+  chatOnlyTitle: "Nie potrafi używać narzędzi, których wymaga praca: możesz z nim rozmawiać, ale żaden pracownik nie może z nim pracować.",
   costNotComputable: "nie da się obliczyć kosztu żądań",
   neverUsed: "nigdy nieużyty",
   neverUsedCap: "Nigdy nieużyty",

@@ -18,6 +18,22 @@ pub trait ModelProvider: Send + Sync {
     /// Streaming chat. The stream ends with exactly one `Completed` event on success.
     async fn chat_stream(&self, req: &ChatRequest) -> ProviderResult<EventStream>;
 
+    /// [`Self::chat`] in a context window of `context` tokens. Only servers
+    /// that size a model's context per request use it (Ollama's `num_ctx`);
+    /// the rest answer as `chat` does.
+    async fn chat_within(&self, req: &ChatRequest, _context: u32) -> ProviderResult<ChatResponse> {
+        self.chat(req).await
+    }
+
+    /// [`Self::chat_stream`] in a context window of `context` tokens, as [`Self::chat_within`].
+    async fn chat_stream_within(
+        &self,
+        req: &ChatRequest,
+        _context: u32,
+    ) -> ProviderResult<EventStream> {
+        self.chat_stream(req).await
+    }
+
     /// GET `url` with this account's credentials, for a connection test.
     /// The gateway only passes URLs on the account's own server or the
     /// provider's default host.

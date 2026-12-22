@@ -196,6 +196,29 @@ impl FallbackModels {
                     ));
                 }
             };
+            if error.is_tool_call_unreadable() {
+                // The model's own answer: nothing is wrong with the model or
+                // the account, so no breaker opens. Asked again, it may write
+                // the call right; after that the work waits with this reason.
+                self.record_stats(&rref, &task_kind, false, latency_ms, None)
+                    .await;
+                let failure = ModelFailure::new(
+                    FailureKind::ModelIncompatible,
+                    error.code(),
+                    error.to_string(),
+                );
+                if attempts >= self.defaults.max_attempts.max(1) {
+                    return Err(failure);
+                }
+                let wait = self
+                    .defaults
+                    .backoff
+                    .saturating_mul(attempts)
+                    .min(self.defaults.max_wait);
+                tracing::warn!(model = %model.model_id, attempts, error = %error, "the model wrote a tool call that could not be read; asking again");
+                tokio::time::sleep(wait).await;
+                continue;
+            }
             let report = FailureReport::from(&error);
             if let Err(e) = self.router.record_failure(&rref, &report).await {
                 tracing::error!(error = %e, "could not report a model failure to the router");
@@ -208,7 +231,7 @@ impl FallbackModels {
                 self.record_stats(&rref, &task_kind, false, latency_ms, None)
                     .await;
             }
-            let failure = ModelFailure::new(class_kind(class), error.kind(), error.to_string())
+            let failure = ModelFailure::new(class_kind(class), error.code(), error.to_string())
                 .with_retry_after(error.retry_after());
             match after_failure(&rules, &report, attempts, &self.defaults) {
                 StepAction::RetrySame { after_ms } => {

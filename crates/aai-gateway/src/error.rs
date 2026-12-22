@@ -63,6 +63,17 @@ pub const LOCAL_SERVER_DOWN: &str = "local server is not running";
 /// retrying does not help, another account does.
 pub const DEVICE_OFFLINE: &str = "paired computer is not available";
 
+/// Start of the message of a [`ProviderError::Unsupported`] raised because the
+/// model cannot use tools (a local server says so when tools are sent to it).
+/// Another model may serve; this one never will.
+pub const NO_TOOL_SUPPORT: &str = "the model cannot use tools";
+
+/// Start of the message of a [`ProviderError::Unsupported`] raised because the
+/// server could not read a tool call the model wrote (a small local model
+/// writing broken JSON or XML). It says nothing about the account's health,
+/// so it is not `Transient`; the same model may write it right when asked again.
+pub const TOOL_CALL_UNREADABLE: &str = "the model wrote a tool call that could not be read";
+
 impl ProviderError {
     pub fn device_offline(detail: impl std::fmt::Display) -> Self {
         Self::Network(format!("{DEVICE_OFFLINE}: {detail}"))
@@ -79,6 +90,22 @@ impl ProviderError {
 
     pub fn is_local_server_down(&self) -> bool {
         matches!(self, Self::Network(m) if m.starts_with(LOCAL_SERVER_DOWN))
+    }
+
+    pub fn no_tool_support(detail: impl std::fmt::Display) -> Self {
+        Self::Unsupported(format!("{NO_TOOL_SUPPORT}: {detail}"))
+    }
+
+    pub fn is_no_tool_support(&self) -> bool {
+        matches!(self, Self::Unsupported(m) if m.starts_with(NO_TOOL_SUPPORT))
+    }
+
+    pub fn tool_call_unreadable(detail: impl std::fmt::Display) -> Self {
+        Self::Unsupported(format!("{TOOL_CALL_UNREADABLE}: {detail}"))
+    }
+
+    pub fn is_tool_call_unreadable(&self) -> bool {
+        matches!(self, Self::Unsupported(m) if m.starts_with(TOOL_CALL_UNREADABLE))
     }
 
     pub fn class(&self) -> FailureClass {
@@ -113,6 +140,19 @@ impl ProviderError {
             Self::Unsupported(_) => "unsupported",
             Self::MissingCredential(_) => "missing_credential",
             Self::Decode(_) => "decode",
+        }
+    }
+
+    /// [`Self::kind`], or a finer identifier where the message says more:
+    /// `no_tool_support` and `tool_call_unreadable` (both of kind `unsupported`).
+    /// For the runtime's failure codes; usage records keep [`Self::kind`].
+    pub fn code(&self) -> &'static str {
+        if self.is_no_tool_support() {
+            "no_tool_support"
+        } else if self.is_tool_call_unreadable() {
+            "tool_call_unreadable"
+        } else {
+            self.kind()
         }
     }
 

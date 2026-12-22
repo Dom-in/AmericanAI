@@ -15,7 +15,31 @@ pub const PRICE: PriceSpec = PriceSpec {
     currency: PriceCurrency::Usd,
 };
 
+/// Words of Ollama's tool-call parsers when a model's call cannot be read
+/// (`model/parsers`: the Qwen 3 parser's "failed to parse JSON" and "empty
+/// function name", the XML parser's "XML syntax error"), and "tool call" for
+/// the other parsers' messages.
+const TOOL_CALL_PARSE: &[&str] = &[
+    "tool call",
+    "failed to parse json",
+    "empty function name",
+    "xml syntax error",
+];
+
 pub fn classify(status: u16, body: &str, _retry_after: Option<Duration>) -> Option<ProviderError> {
+    let lower = body.to_ascii_lowercase();
+    // Tools sent to a model without the `tools` capability: 400 "<model> does
+    // not support tools" (ollama.md "Tool use errors"). Another model may
+    // serve; this one never will, so it is not an invalid request.
+    if status == 400 && lower.contains("does not support tools") {
+        return Some(ProviderError::no_tool_support(truncate(body, 400)));
+    }
+    // HEURISTIC (ollama.md "Tool use errors"): the model's tool call could not
+    // be parsed. Ollama answers 500 with the parser's own words, which are
+    // not documented. Asking again may give a readable call.
+    if (500..=599).contains(&status) && TOOL_CALL_PARSE.iter().any(|n| lower.contains(n)) {
+        return Some(ProviderError::tool_call_unreadable(truncate(body, 400)));
+    }
     // GW-18: "402 Payment Required" = cloud model credit depleted
     // (ollama.md integration table, [S4]).
     if status == 402 {
@@ -106,6 +130,31 @@ mod tests {
         .unwrap();
         assert_eq!(e.class(), FailureClass::ModelIncompatible);
         assert!(classify(503, "queue full", None).is_none());
+    }
+
+    #[test]
+    fn tool_failures_are_the_model_s_not_the_request_s() {
+        // What /v1/chat/completions answers when tools go to a model without them.
+        let body = r#"{"error":{"message":"registry.ollama.ai/library/gemma3:4b does not support tools","type":"invalid_request_error","param":null,"code":null}}"#;
+        let e = classify(400, body, None).unwrap();
+        assert!(e.is_no_tool_support(), "{e}");
+        assert_eq!(e.class(), FailureClass::ModelIncompatible);
+        assert_eq!(e.code(), "no_tool_support");
+        // A call the model wrote that Ollama's parser could not read.
+        for msg in [
+            "XML syntax error on line 1: unexpected EOF",
+            "failed to parse JSON: unexpected end of JSON input",
+        ] {
+            let body = json!({"error": {"message": msg, "type": "api_error"}}).to_string();
+            let e = classify(500, &body, None).unwrap();
+            assert!(e.is_tool_call_unreadable(), "{msg}");
+            // Not the account's fault: it must not count against its health.
+            assert_eq!(e.class(), FailureClass::ModelIncompatible);
+            assert_eq!(e.code(), "tool_call_unreadable");
+        }
+        // Other 400s stay invalid requests; other 500s stay server faults.
+        assert!(classify(400, "bad field", None).is_none());
+        assert!(classify(500, "llama runner process has terminated", None).is_none());
     }
 
     #[test]
