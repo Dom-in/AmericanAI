@@ -1,6 +1,6 @@
 [package]
 name = "aai-undo"
-description = "AmericanAI undo of employee file changes: per-run snapshots before writes, change list with diffs, conflict-aware restore and retention."
+description = "RivoBot undo of employee file changes: per-run snapshots before writes, change list with diffs, conflict-aware restore and retention."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

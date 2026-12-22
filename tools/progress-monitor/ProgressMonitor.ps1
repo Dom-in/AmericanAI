@@ -1,4 +1,4 @@
-﻿# AmericanAI build progress monitor.
+﻿# RivoBot build progress monitor.
 # A small always-on-top window that shows what is being built, by whom, and
 # what remains. It only reads status.json (next to this script) and refreshes
 # every 3 seconds. Close it with the X button; start it again with
@@ -10,7 +10,7 @@ $statusPath = Join-Path $PSScriptRoot 'status.json'
 [xml]$xaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="AmericanAI build progress" Width="400" Height="640" MinWidth="320" MinHeight="300"
+        Title="RivoBot build progress" Width="400" Height="640" MinWidth="320" MinHeight="300"
         Topmost="True" WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         ResizeMode="CanResizeWithGrip" ShowInTaskbar="True" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="12.5">
   <Border Background="#F2111418" BorderBrush="#2A3340" BorderThickness="1" CornerRadius="8">

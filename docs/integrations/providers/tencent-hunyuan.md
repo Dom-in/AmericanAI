@@ -146,7 +146,7 @@ The docs use the OpenAI SDKs (and Anthropic-compatible clients) against the
 TokenHub base URL; a TokenHub CLI is documented
 (https://cloud.tencent.com/document/product/1823/138217, not opened).
 
-## Integration notes for AmericanAI
+## Integration notes for RivoBot
 
 - **Adapter:** reuse `openai_compat` with `https://tokenhub.tencentmaas.com/v1`
   (Guangzhou) or `https://tokenhub-intl.tencentmaas.com/v1` (Singapore). The

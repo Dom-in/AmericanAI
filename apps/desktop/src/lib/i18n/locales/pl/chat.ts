@@ -168,7 +168,7 @@ export default {
   usageTokens: "Przeczytane tokeny: {read}, napisane: {wrote}, czas: {time}.",
   usageTime: "Czas: {time}. Liczby tokenów nie podano.",
   usageWorth: "Około {cost} według cennika API, jak szacuje ich aplikacja. To nie jest rachunek.",
-  usageNotCounted: "Nie wlicza się do twoich limitów w AmericanAI.",
+  usageNotCounted: "Nie wlicza się do twoich limitów w RivoBot.",
   allowTitle: "Czy {name} może tu odpowiadać?",
   allowBody: "{name} odpowiada przez podłączoną przez ciebie aplikację AI i korzysta z twojego planu w niej. Odpowiadanie na czacie nie daje dostępu do plików ani narzędzi.",
   allowAction: "Pozwól odpowiadać",

@@ -1,5 +1,5 @@
 /**
- * AmericanAI's own skill icons, drawn for this app on a 24 by 24 grid: a soft solid shape
+ * RivoBot's own skill icons, drawn for this app on a 24 by 24 grid: a soft solid shape
  * under a 1.7 line. One per category, and special ones for skills that deserve their own.
  * They are not taken from an icon library; keep new ones original too.
  */

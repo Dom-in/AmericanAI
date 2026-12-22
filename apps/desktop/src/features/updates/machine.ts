@@ -43,7 +43,7 @@ export interface UpdateState {
   configured: boolean;
   currentVersion: string | null;
   canInstall: boolean;
-  /** Settings > Updates: "Check for updates when AmericanAI starts". */
+  /** Settings > Updates: "Check for updates when RivoBot starts". */
   checksOn: boolean;
   /** A check runs now. Kept apart from `phase` so a background check never hides a known update. */
   checking: boolean;

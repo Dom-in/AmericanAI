@@ -59,7 +59,7 @@ pub const MAX_REPOSITORIES: usize = 20;
 /// Names one connected channel.
 pub type UpdatePostId = Uuid;
 const MAX_NAME: usize = 80;
-const TEST_TEXT: &str = "**AmericanAI**: this is a test. Updates will be posted in this channel.";
+const TEST_TEXT: &str = "**RivoBot**: this is a test. Updates will be posted in this channel.";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

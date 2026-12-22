@@ -194,7 +194,7 @@ export default {
   "reason.no model usage is recorded against the completed tasks": "для завершених завдань не записано використання ШІ",
   "reason.no request made for the completed tasks has a recorded cost": "жоден запит для завершених завдань не має записаної вартості",
   "reason.no task completed in this selection went through reviewing or testing": "жодне завершене завдання не проходило перевірку чи тестування",
-  "reason.limits": "залишки лімітів сервісу ШІ не записуються, бо AmericanAI не зберігає їх з його відповідей",
+  "reason.limits": "залишки лімітів сервісу ШІ не записуються, бо RivoBot не зберігає їх з його відповідей",
   "reason.notEnoughData": "замало даних: для оцінки потрібно щонайменше {days} повних днів цього місяця і {requests} запитів із записаною вартістю; поки повних днів: {haveDays}, таких запитів: {haveRequests}",
   "reason.noUnit": "тут нічого не записано ({unit})",
   "reason.allFailed": "не записано: {what}; усі запити тут ({n}) не вдалися",

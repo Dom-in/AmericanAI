@@ -161,7 +161,7 @@ mod active {
                 name
             }
             Err(reason) => {
-                eprintln!("AmericanAI did not start: {reason}.");
+                eprintln!("RivoBot did not start: {reason}.");
                 std::process::exit(2);
             }
         }
@@ -177,7 +177,7 @@ mod active {
         window: WebviewWindowBuilder<'a, R, M>,
     ) -> WebviewWindowBuilder<'a, R, M> {
         window
-            .title("AmericanAI (test profile)")
+            .title("RivoBot (test profile)")
             .data_directory(current().browser.clone())
     }
 }

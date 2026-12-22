@@ -15,7 +15,7 @@
 //!
 //! Everything read here is data written by whoever can change the
 //! repository. The renderer fences it so that it cannot close its fence or
-//! imitate AmericanAI's own blocks, and labels it as notes that never
+//! imitate RivoBot's own blocks, and labels it as notes that never
 //! override system or security policy. Nothing here grants a permission or
 //! a tool, and nothing in the files is executed or interpreted beyond the
 //! two skill fields. Reads go through [`crate::source::read_repo_text`]:

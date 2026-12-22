@@ -104,7 +104,7 @@ export default {
   noneSelectable: "Nenhum dos seus agentes conectados pode ser chefe ainda. Conecte um mais forte em Contas de IA ou dê a sua própria nota a um deles abaixo. Se ainda faltar algum dado de um modelo, preencha em Modelos de IA.",
   yourRating: "Sua nota",
   yourRatingOf: "Sua nota para {name}",
-  ratingNote: "Só você pode dizer o quanto um modelo é bom: o AmericanAI nunca adivinha. Frontier significa que está entre os melhores que você tem. Sua nota vale para todos os seus funcionários.",
+  ratingNote: "Só você pode dizer o quanto um modelo é bom: o RivoBot nunca adivinha. Frontier significa que está entre os melhores que você tem. Sua nota vale para todos os seus funcionários.",
   ratingFailed: "Não foi possível salvar a nota",
   bossLegend: "Chefe",
   recommended: "Recomendado",

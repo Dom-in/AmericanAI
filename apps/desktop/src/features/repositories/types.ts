@@ -68,7 +68,7 @@ export interface ConnectRepositoryInput {
   name: string;
   /** Folder the repository is cloned into; agents' worktrees are made from it. */
   local_path: string;
-  /** `true`: AmericanAI opens pull requests by itself (the owner's standing permission); `false`: it prepares them. */
+  /** `true`: RivoBot opens pull requests by itself (the owner's standing permission); `false`: it prepares them. */
   open_pull_requests: boolean;
   /** The company that works in it; may be left out while there is only one. */
   company_id?: string;

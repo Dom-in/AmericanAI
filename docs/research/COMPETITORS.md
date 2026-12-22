@@ -4,17 +4,17 @@ Status: research snapshot. All facts were checked on **2026-12-17** against the 
 
 Licence shorthand used below:
 
-| Class | Meaning for AmericanAI (proprietary, distributed desktop app) |
+| Class | Meaning for RivoBot (proprietary, distributed desktop app) |
 |---|---|
 | Permissive (MIT, Apache-2.0, BSD) | Code may be copied/adapted and shipped, keeping copyright and licence notices (Apache-2.0 also needs NOTICE handling and a statement of changes). Trademarks are never granted. |
-| Source-available / "fair-code" / branding-restricted | Read for ideas only. Do not copy code, do not bundle, do not link. Running it as a separate user-installed service that AmericanAI talks to over its public API is acceptable. |
+| Source-available / "fair-code" / branding-restricted | Read for ideas only. Do not copy code, do not bundle, do not link. Running it as a separate user-installed service that RivoBot talks to over its public API is acceptable. |
 | Proprietary | Integrate only through published interfaces; never redistribute. |
 
 Ideas, architectures and protocols are not copyrightable; code, text, prompts and assets are. "Reuse" below always means code-level reuse.
 
 ## Summary table
 
-| Project | Current form (2026-12-17) | Licence | Code reuse permitted? | Most useful idea for AmericanAI |
+| Project | Current form (2026-12-17) | Licence | Code reuse permitted? | Most useful idea for RivoBot |
 |---|---|---|---|---|
 | Anton (MindsDB) | Python CLI agent, tag v2.26.12.14.1 | MIT | Yes (Python, little direct value) | Lessons-from-failures loop; shows the gap: no measurement |
 | OpenHands | "Agent Canvas" control centre + Agent Server + Python/TS SDK | MIT (root LICENSE) | Yes | Agent Server per sandbox; harness-agnostic via ACP |
@@ -46,7 +46,7 @@ Ideas, architectures and protocols are not copyrightable; code, text, prompts an
 - **Architecture.** Markdown/JSONL memory (`profile.md`, `rules.md`, `lessons.md`, topics, per-turn episodes) written by a memorise tool; a consolidator replays sessions after errors or long runs; a "cerebellum" extracts lessons from failed cells; skills are `SKILL.md` procedures saved manually (`/skill save`), automatic extraction only planned.
 - **Useful.** Separation of profile / rules / lessons / episodes; failure-triggered consolidation rather than continuous summarisation.
 - **Limitations.** Lesson de-duplication is substring matching; no evaluation showing the agent measurably improves; telemetry on by default.
-- **Improve / AmericanAI equivalent.** Store lessons as rows with provenance (task id, evidence id, model), de-duplicate by embedding + keyword, and attach each lesson to a before/after metric on a held-out task set so it can be retired if it does not help.
+- **Improve / RivoBot equivalent.** Store lessons as rows with provenance (task id, evidence id, model), de-duplicate by embedding + keyword, and attach each lesson to a before/after metric on a held-out task set so it can be retired if it does not help.
 - **Licence.** MIT. Reuse allowed; Python, so only prompt/structure ideas are practical.
 - **Sources (checked 2026-12-17).** https://github.com/mindsdb/anton (README summarised in the research brief; repository metadata re-checked: MIT, latest tag v2.26.12.14.1).
 
@@ -54,10 +54,10 @@ Ideas, architectures and protocols are not copyrightable; code, text, prompts an
 
 - **What it does.** Coding-agent platform. The main repository README now describes **Agent Canvas**, a self-hosted "developer control centre" for coding agents and automations.
 - **Architecture.** Canvas (frontend) connects to one or more **Agent Servers** (REST/WebSocket API, one host:port each) that may run on a laptop, a VM or OpenHands Cloud; an **Automation Server** runs agents on schedules or events. With `OH_CONVERSATION_RUNTIME=docker` each conversation gets its own container with its own Agent Server; without it the agent has full host filesystem access (the README warns about this). The Python SDK (separate `software-agent-sdk` repo) owns agents, tools, conversations, workspaces and events. Canvas can drive other harnesses (Claude Code, Codex, Gemini CLI, Pi, OpenCode, "any ACP-compatible agent").
-- **Useful.** (a) Agent Server as the unit of remote execution — the same shape as an AmericanAI Bridge worker. (b) Harness-agnostic control plane through the Agent Client Protocol. (c) Honest sandbox scoping: "isolates conversation execution only".
+- **Useful.** (a) Agent Server as the unit of remote execution — the same shape as an RivoBot Bridge worker. (b) Harness-agnostic control plane through the Agent Client Protocol. (c) Honest sandbox scoping: "isolates conversation execution only".
 - **Problems solved.** Running many coding agents, locally or remotely, behind one UI; scheduled/event automations.
 - **Limitations.** Coding-centric; isolation depends on Docker (WSL 2 on Windows); no organisational model, budgets or cross-session employee identity in the README.
-- **AmericanAI equivalent.** A Bridge worker exposing a narrow, versioned task API; one sandbox per task run; ACP adapter so an employee can be backed by an external harness.
+- **RivoBot equivalent.** A Bridge worker exposing a narrow, versioned task API; one sandbox per task run; ACP adapter so an employee can be backed by an external harness.
 - **Licence.** MIT (root LICENSE, "Copyright © 2025 OpenHands contributors"). The fetched LICENSE names no differently-licensed directory; whether an `enterprise/` directory with separate terms still exists is **unverified**. SDK: MIT.
 - **Sources.** https://github.com/OpenHands/OpenHands (README, LICENSE; note `All-Hands-AI/OpenHands` now redirects here) · https://github.com/OpenHands/software-agent-sdk (README; states SWE-bench score 77.6 without methodology on the page).
 
@@ -67,7 +67,7 @@ Ideas, architectures and protocols are not copyrightable; code, text, prompts an
 - **Architecture.** Codex-style TUI; `/harness` switches between agent harnesses (native, claude-code, kimi-code, qwen-code, swe-agent); commands run inside **native sandboxing on macOS, Linux and Windows** with a separate approvals policy; supports MCP, skills, hooks, permissions, `AGENTS.md`, `.agents/skills`; runs as an ACP agent (`interpreter acp`); any OpenAI-compatible provider via Chat Completions.
 - **Useful.** Proof that a Rust agent with OS-native sandboxing on Windows is practical; Apache-2.0 Rust code that can be studied or adapted (sandbox, approvals, exec protocol).
 - **Limitations.** Single-user coding agent; no persistence of identity beyond sessions; inherits Codex design choices.
-- **AmericanAI equivalent.** Reuse the *shape*: permission profile (read paths, write paths, network) separate from approval policy; see TECHNOLOGY_DECISIONS ADR-14.
+- **RivoBot equivalent.** Reuse the *shape*: permission profile (read paths, write paths, network) separate from approval policy; see TECHNOLOGY_DECISIONS ADR-14.
 - **Licence.** Apache-2.0. Reuse permitted with NOTICE/attribution; check upstream Codex licence headers in any file copied.
 - **Sources.** https://github.com/openinterpreter/openinterpreter (README; `openinterpreter/open-interpreter` redirects here).
 
@@ -77,7 +77,7 @@ Ideas, architectures and protocols are not copyrightable; code, text, prompts an
 - **Architecture.** Builds a **map of the whole codebase** to fit large projects into context; applies edits, **auto-commits with descriptive messages** so normal git tools diff/undo AI changes; **lints and tests after each change** and feeds failures back; supports images, web pages, voice, IDE comment triggers. Edit formats and architect/editor split are not described in the README (**unverified today**).
 - **Useful.** Repo map as cheap structural context; git commit per change as the undo/audit primitive; lint/test loop as built-in evidence.
 - **Limitations.** Single agent, single repo, no sandbox. Activity has slowed: last tag v0.86.0, repository last pushed 2026-05-22; README still recommends 2025-era models.
-- **AmericanAI equivalent.** Every code-changing task runs in a git worktree; each tool-applied change is a commit referenced from the task's evidence record; test/lint output is stored as evidence.
+- **RivoBot equivalent.** Every code-changing task runs in a git worktree; each tool-applied change is a commit referenced from the task's evidence record; test/lint output is stored as evidence.
 - **Licence.** Apache-2.0. Reuse permitted (Python).
 - **Sources.** https://github.com/Aider-AI/aider (README, repository metadata).
 
@@ -95,7 +95,7 @@ Ideas, architectures and protocols are not copyrightable; code, text, prompts an
 - **MAF.** "Enterprise-ready successor"; Python and .NET with consistent APIs (Go SDK in a separate repo). Agents across providers, declarative YAML agents, Agent Skills support, middleware pipeline, **graph-based workflows** (sequential, concurrent, hand-off, group) with **checkpointing, streaming, human-in-the-loop and time travel**, A2A samples, OpenTelemetry, a separate Durable Agent extension. Licence: MIT (repository metadata).
 - **Useful.** Workflow = typed graph with checkpoints and a pause-for-human primitive; middleware as the place for policy and cost accounting; OpenTelemetry conventions.
 - **Limitations.** Library, not a product; no Rust; Azure/Foundry-leaning hosting; no persistent employee or org model.
-- **AmericanAI equivalent.** Checkpoint after every step into the event log; approvals as first-class suspended states; a middleware chain in `aai-gateway` for budget, redaction and logging.
+- **RivoBot equivalent.** Checkpoint after every step into the event log; approvals as first-class suspended states; a middleware chain in `aai-gateway` for budget, redaction and logging.
 - **Sources.** https://github.com/microsoft/autogen (README, archived flag) · https://github.com/microsoft/agent-framework (README, metadata) · https://github.com/ag2ai/ag2 (metadata only).
 
 ## 7. LangGraph
@@ -104,7 +104,7 @@ Ideas, architectures and protocols are not copyrightable; code, text, prompts an
 - **Architecture.** Graph execution inspired by Pregel/Beam; **durable execution** (resume after failure); **human-in-the-loop** inspection and modification of state; **checkpointers** persist thread state (`InMemorySaver`, `SqliteSaver` for development, `PostgresSaver` for production) keyed by `thread_id`; **stores** hold cross-thread long-term memory. Docs note checkpoints accumulate and need pruning. LangSmith / LangSmith Deployment are separate commercial products.
 - **Useful.** The thread + checkpoint + store split maps cleanly to task-run state vs employee memory. The pruning warning applies to any append-only log.
 - **Limitations.** Library; you build identity, budgets, UI and governance yourself; production story leans on the commercial platform.
-- **AmericanAI equivalent.** Task run = thread; event log entries = checkpoints; employee memory = store. Retention policy designed from day one.
+- **RivoBot equivalent.** Task run = thread; event log entries = checkpoints; employee memory = store. Retention policy designed from day one.
 - **Licence.** MIT. Reuse permitted (not Rust).
 - **Sources.** https://github.com/langchain-ai/langgraph (README) · https://docs.langchain.com/oss/python/langgraph/persistence
 
@@ -114,7 +114,7 @@ Ideas, architectures and protocols are not copyrightable; code, text, prompts an
 - **Architecture.** **Crews**: role/goal/backstory agents that collaborate and delegate; processes are sequential or **hierarchical (an automatically assigned manager agent plans, delegates and validates)**. **Flows**: event-driven control (`@start`, `@listen`, `@router`) that can call Crews as steps. Memory, knowledge, skills, checkpointing, human input, MCP and A2A listed. Commercial "AMP" suite adds deployment, tracing, governance.
 - **Useful.** The explicit split between deterministic control (Flow) and autonomous collaboration (Crew); manager-validates-result pattern.
 - **Limitations.** Roles are prompt text, not persistent identities with history or accountability; telemetry is on by default (disable with `OTEL_SDK_DISABLED=true`; README says prompts and outputs are not collected unless `share_crew` is set).
-- **AmericanAI equivalent.** Task DAG = Flow; an employee's work on a task = bounded autonomous loop; manager review = a required evidence-check step, not a prompt convention.
+- **RivoBot equivalent.** Task DAG = Flow; an employee's work on a task = bounded autonomous loop; manager review = a required evidence-check step, not a prompt convention.
 - **Licence.** MIT. Reuse permitted (not Rust).
 - **Sources.** https://github.com/crewAIInc/crewAI (README).
 
@@ -135,7 +135,7 @@ Ideas, architectures and protocols are not copyrightable; code, text, prompts an
 - **Useful.** Human-review node; publish-as-API; marketplace packaging.
 - **Limitations.** Multi-container server product; not a desktop app; app-builder rather than persistent workforce.
 - **Licence — restricted.** "Dify Open Source License" = Apache-2.0 **with additional conditions**: (1a) no operating a **multi-tenant** environment from the source without written authorisation (tenant = workspace); (1b) when using Dify's frontend, the **logo and copyright must not be removed or modified**; contributors accept that the producer may tighten or loosen the licence. The LICENSE also notes a design ("appearance") patent on the interaction design.
-- **What we may do.** Backend code is nominally Apache-2.0 with the multi-tenant restriction; AmericanAI plans multi-company and later multi-user operation, which sits uncomfortably close to 1a. **Treat as do-not-copy**; do not imitate the canvas look closely.
+- **What we may do.** Backend code is nominally Apache-2.0 with the multi-tenant restriction; RivoBot plans multi-company and later multi-user operation, which sits uncomfortably close to 1a. **Treat as do-not-copy**; do not imitate the canvas look closely.
 - **Sources.** https://github.com/langgenius/dify (README, LICENSE).
 
 ## 11. n8n
@@ -153,8 +153,8 @@ Ideas, architectures and protocols are not copyrightable; code, text, prompts an
 - **What it does.** Python SDK and proxy ("AI Gateway") presenting 100+ providers in OpenAI format.
 - **Architecture.** SDK `Router` for retries, fallbacks, load balancing; proxy adds virtual keys, per-project budgets and spend tracking, guardrails, admin UI, an MCP gateway and A2A invocation. README claims "8ms P95 latency at 1k RPS" (no setup given on the page). Deployment stacks include Postgres and Redis.
 - **Useful.** The *feature list* is the checklist for `aai-router`: ordered fallbacks, cooldowns, per-key budgets, spend attribution.
-- **Limitations for us.** Python runtime (sidecar on a Windows desktop); proxy wants a database; OpenAI-format normalisation loses provider-specific features; its price tables are maintained centrally, which conflicts with AmericanAI's rule that pricing comes only from provider-reported or user-entered data.
-- **AmericanAI equivalent.** Already decided: provider-neutral message model with thin protocol adapters. Allow a user's LiteLLM/OpenRouter endpoint as just another OpenAI-compatible provider.
+- **Limitations for us.** Python runtime (sidecar on a Windows desktop); proxy wants a database; OpenAI-format normalisation loses provider-specific features; its price tables are maintained centrally, which conflicts with RivoBot's rule that pricing comes only from provider-reported or user-entered data.
+- **RivoBot equivalent.** Already decided: provider-neutral message model with thin protocol adapters. Allow a user's LiteLLM/OpenRouter endpoint as just another OpenAI-compatible provider.
 - **Licence.** MIT for everything outside `litellm/enterprise/`, which is under a separate commercial licence. Reuse of the MIT part is permitted; never copy from the enterprise directory.
 - **Sources.** https://github.com/BerriAI/litellm (README, LICENSE).
 
@@ -173,7 +173,7 @@ Ideas, architectures and protocols are not copyrightable; code, text, prompts an
 - **Memory architecture.** **Memory blocks**: labelled, size-limited sections of the context window with a description that tells the agent how to use them; always in context; agent-editable through tools; can be read-only; **shareable between agents**. In Letta Code all context including blocks is **tracked in git ("MemFS")** and can sync to a GitHub repository; skills at global, project and agent scope; **sleep-time "dreaming" and reflection** (`/sleeptime`, `/dream`, `/reflect`; automatic client-side dreaming is off by default on native Windows).
 - **Useful.** Blocks with descriptions and limits; shared blocks as a company-wide memory primitive; version-controlled memory (diff, blame, revert); reflection as a background job.
 - **Limitations.** Whole-value replacement of blocks means concurrent writers can overwrite each other (documented); best experience tied to Letta Cloud; no evidence on the pages read that reflection measurably improves outcomes.
-- **AmericanAI equivalent.** Memory blocks as rows (label, description, limit, value, version) with optimistic concurrency and full history in the event log; company-, team- and employee-scoped blocks; reflection as a queued task with budget.
+- **RivoBot equivalent.** Memory blocks as rows (label, description, limit, value, version) with optimistic concurrency and full history in the event log; company-, team- and employee-scoped blocks; reflection as a queued task with budget.
 - **Licence.** `letta-ai/letta`: Apache-2.0 (repository metadata). `letta-ai/letta-code`: **unverified** (README does not state it).
 - **Sources.** https://github.com/letta-ai/letta (README) · https://github.com/letta-ai/letta-code (README) · https://docs.letta.com/guides/agents/memory-blocks
 
@@ -183,7 +183,7 @@ Ideas, architectures and protocols are not copyrightable; code, text, prompts an
 - **mini-swe-agent architecture.** Agent class of about 100 lines of Python; **bash is the only tool** and the model's tool-calling interface is not used; **linear history** (trajectory equals what the model saw); **stateless actions** via `subprocess.run` rather than a persistent shell, which simplifies sandboxing. Environments: local, Docker/Podman, Singularity, Bubblewrap and others. README claims ">74% on SWE-bench Verified".
 - **Useful.** Strong evidence that scaffolding complexity buys little with current models; a trajectory format that is directly replayable and auditable.
 - **Limitations.** Benchmark-oriented; Linux shell assumptions; no memory, approvals or UI.
-- **AmericanAI equivalent.** Keep the core loop small and inspectable; one append-only transcript per task run; prefer stateless tool invocations so a run can resume after restart.
+- **RivoBot equivalent.** Keep the core loop small and inspectable; one append-only transcript per task run; prefer stateless tool invocations so a run can resume after restart.
 - **Licence.** MIT (both; repository metadata).
 - **Sources.** https://github.com/SWE-agent/SWE-agent (README) · https://github.com/SWE-agent/mini-swe-agent (README).
 
@@ -193,7 +193,7 @@ Ideas, architectures and protocols are not copyrightable; code, text, prompts an
 - **Architecture.** The model writes Python cells executed in a persistent REPL with helper functions and **raw Chrome DevTools Protocol** calls (the README does not mention Playwright); an "ultrafast" mode acts on accessibility-tree element IDs; screenshots feed a judge step. `Browser('chrome')` attaches to the user's running Chrome with their logins once remote debugging is enabled; a profile can be copied or kept separate. `browser-use --mcp` exposes a single `browser_exec` tool.
 - **Useful.** CDP-direct is sufficient (no Playwright layer); accessibility IDs as the cheap action space; explicit profile modes.
 - **Limitations / risks.** README warns the local debugging port has **no authentication**; "stealth" positioning invites terms-of-service problems; telemetry on by default (`ANONYMIZED_TELEMETRY=false`).
-- **AmericanAI equivalent.** Dedicated automation profile by default; attaching to the user's own profile only by explicit opt-in per site; never market evasion features.
+- **RivoBot equivalent.** Dedicated automation profile by default; attaching to the user's own profile only by explicit opt-in per site; never market evasion features.
 - **Licence.** MIT. Reuse permitted (Python).
 - **Sources.** https://github.com/browser-use/browser-use (README).
 
@@ -218,7 +218,7 @@ Ideas, architectures and protocols are not copyrightable; code, text, prompts an
 - **How agents run.** Bring your own: adapters to Claude Code, Codex, OpenClaw, Cursor, Gemini CLI, OpenCode, Pi, Hermes, Copilot and others, or custom process/HTTP adapters. Paperclip "is not an agent framework". Subscription sign-in works by driving the vendor's own CLI on the host.
 - **Roadmap (README).** Shipped includes agent reviews/approvals, "enforced outcomes", "agent evals", MCP tool gateway, skill version history. **In progress: memory/knowledge**, cloud deployments. **Planned: automatic organisational learning, self-organisation, desktop app.**
 - **Limitations.** Does not own the agent runtime, model routing or memory, so identity and memory live in whichever harness is adapted; server-style install (Node 24.11+, pnpm, Postgres); no Windows-native UI automation; telemetry on by default (`PAPERCLIP_TELEMETRY_DISABLED=1`).
-- **Implication.** The org-chart + budget + approval + heartbeat concept is **not** unoccupied. AmericanAI's defensible differences are narrower than assumed: owning the runtime (provider-independent identity and memory), evidence as a typed gate rather than a review stage, measured improvement, Windows-native desktop and real-application testing, and the peer-to-peer Bridge. See ARCHITECTURE_COMPARISON §11.
+- **Implication.** The org-chart + budget + approval + heartbeat concept is **not** unoccupied. RivoBot's defensible differences are narrower than assumed: owning the runtime (provider-independent identity and memory), evidence as a typed gate rather than a review stage, measured improvement, Windows-native desktop and real-application testing, and the peer-to-peer Bridge. See ARCHITECTURE_COMPARISON §11.
 - **Licence.** MIT (© 2026 Paperclip Labs, Inc.). Code may be reused (TypeScript); the design is well documented and worth reading in full.
 - **Sources.** https://github.com/paperclipai/paperclip (README, metadata: latest tag v2026.1214.0).
 
@@ -252,7 +252,7 @@ Sources: https://github.com/best-of-ai/best-of-ai · https://github.com/topics/a
 
 ## Protocols, memory systems, routing and local inference (brief)
 
-| Item | Current state | Licence | Note for AmericanAI | Source |
+| Item | Current state | Licence | Note for RivoBot | Source |
 |---|---|---|---|---|
 | MCP | Revision **2026-07-28**: stateless (no `initialize` handshake, no `Mcp-Session-Id`), `server/discover`, `subscriptions/listen`, multi-round-trip requests replace server-initiated requests; **Roots, Sampling and Logging deprecated**; Tasks, Skills-over-MCP and MCP Apps are extensions; 12-month deprecation policy | repo licence not asserted by GitHub (**unverified**) | Target this revision, fall back to 2025-11-25. Official Rust SDK `rmcp` 3.16.0 (Apache-2.0) | https://modelcontextprotocol.io/specification/latest · https://modelcontextprotocol.io/specification/2026-07-28/changelog.md · https://crates.io/crates/rmcp |
 | A2A | Spec **1.0.0**; bindings JSON-RPC, gRPC, HTTP+JSON; AgentCard, Task (states SUBMITTED, WORKING, INPUT_REQUIRED, AUTH_REQUIRED, COMPLETED, FAILED, CANCELED, REJECTED), Message, Part, Artifact; SSE streaming, webhook push; Linux Foundation / AAIF; Rust SDK `a2a-lf` 0.4.3 | Apache-2.0 | Use its task state vocabulary for the Bridge | https://github.com/a2aproject/A2A · https://a2a-protocol.org/latest/specification/ |

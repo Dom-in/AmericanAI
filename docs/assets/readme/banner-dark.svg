@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="880" height="230" viewBox="0 0 880 230" role="img" aria-labelledby="title desc">
-<title id="title">AmericanAI</title>
-<desc id="desc">AmericanAI: an operating system for AI companies, on Windows. Persistent AI employees plan, build and test software on the models you connect.</desc>
+<title id="title">RivoBot</title>
+<desc id="desc">RivoBot: an operating system for AI companies, on Windows. Persistent AI employees plan, build and test software on the models you connect.</desc>
 <defs>
 <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#3a414d"/></marker>
 <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8eb0ff"/></marker>

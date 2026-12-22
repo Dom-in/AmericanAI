@@ -35,7 +35,7 @@ pub struct RepoSyncConfig {
 impl Default for RepoSyncConfig {
     fn default() -> Self {
         Self {
-            identity: Identity::new("AmericanAI Repo Sync", "repo-sync@americanai.invalid"),
+            identity: Identity::new("RivoBot Repo Sync", "repo-sync@americanai.invalid"),
             max_repos_per_tick: 4,
             max_backoff: chrono::Duration::hours(1),
             auth_failure_limit: 3,

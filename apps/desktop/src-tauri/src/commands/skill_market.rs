@@ -85,7 +85,7 @@ pub async fn skill_market_remove_builtin(
         .await?)
 }
 
-/// Switch on every built-in skill (the AmericanAI Essentials pack).
+/// Switch on every built-in skill (the RivoBot Essentials pack).
 #[tauri::command]
 pub async fn skill_essentials_add(state: State<'_, AppState>) -> ApiResult<Vec<String>> {
     let actor = state.owner.current().await?.actor();

@@ -45,7 +45,7 @@ pub enum BackupError {
     SourceChanged { path: PathBuf },
 
     /// The file is not a backup archive of this application at all.
-    #[error("not an AmericanAI backup archive: {0}")]
+    #[error("not an RivoBot backup archive: {0}")]
     NotAnArchive(String),
 
     /// The archive ends before its end marker.
@@ -101,7 +101,7 @@ pub enum BackupError {
 
     /// The archive was written by a newer version of the application.
     #[error(
-        "the backup was made by a newer version of AmericanAI (unknown schema migrations: {unknown:?}); update the app to restore it"
+        "the backup was made by a newer version of RivoBot (unknown schema migrations: {unknown:?}); update the app to restore it"
     )]
     NewerSchema { unknown: Vec<i64> },
 

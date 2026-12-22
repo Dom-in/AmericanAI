@@ -65,7 +65,7 @@ function BuiltinDetail({ agent, onAdd, dialog }: { agent: BuiltinAgent; onAdd: (
       header={
         <DetailHeader
           name={spec.title}
-          publisher="AmericanAI"
+          publisher="RivoBot"
           provenance="official"
           summary={spec.summary}
           picture={<EmployeeAvatar id={agent.key} name={spec.title} size="lg" decorative />}
@@ -75,7 +75,7 @@ function BuiltinDetail({ agent, onAdd, dialog }: { agent: BuiltinAgent; onAdd: (
       aside={
         <InfoBlock
           rows={[
-            { label: t("marketplaceAgents.info.publisher"), value: "AmericanAI" },
+            { label: t("marketplaceAgents.info.publisher"), value: "RivoBot" },
             { label: t("marketplaceAgents.info.trust"), value: t("marketplaceAgents.trustOfficial") },
             { label: t("marketplaceAgents.info.source"), value: t("marketplaceAgents.builtInSource") },
             { label: t("marketplaceAgents.info.profile"), value: agent.profile.id },

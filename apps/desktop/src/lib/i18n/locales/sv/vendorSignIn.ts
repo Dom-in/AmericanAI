@@ -1,6 +1,6 @@
 export default {
   use: "Använd ditt {account}-konto",
-  how: "Du loggar in på {vendor}s webbplats. AmericanAI ser aldrig ditt lösenord.",
+  how: "Du loggar in på {vendor}s webbplats. RivoBot ser aldrig ditt lösenord.",
   notInstalled: "{vendor}s app {app} finns inte på den här datorn än. Den behövs för att använda ditt konto här.",
   getApp: "Öppna nedladdningssidan",
   checkAgain: "Kontrollera igen",
@@ -53,7 +53,7 @@ export default {
   signOutBodyOne: "Bara det här kontot loggas ut; dina andra konton påverkas inte. Medarbetare som använder det väntar tills du loggar in igen.",
   remove: "Ta bort",
   removeTitle: "Ta bort kontot {name}?",
-  removeBody: "{app} loggar ut kontot. Sedan tar AmericanAI bort mappen som skapades för det, med kontots inställningar och historik i {app}. Själva kontot finns kvar hos {vendor}, och dina andra konton påverkas inte.",
+  removeBody: "{app} loggar ut kontot. Sedan tar RivoBot bort mappen som skapades för det, med kontots inställningar och historik i {app}. Själva kontot finns kvar hos {vendor}, och dina andra konton påverkas inte.",
   removeUsedTitle: "Kontot {name} används fortfarande",
   removeUsedBody: "De här medarbetarna arbetar via kontot: {names}. Välj först något annat för dem.",
   removed: "Kontot {name} togs bort",

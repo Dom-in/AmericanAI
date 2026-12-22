@@ -1,6 +1,6 @@
 # Security Model
 
-Security in AmericanAI is meant to be enforced by ordinary code outside any
+Security in RivoBot is meant to be enforced by ordinary code outside any
 model. This document states each rule, its status, and where it is enforced.
 The detailed analysis, with test names and limits, is
 [docs/architecture/SECURITY_MODEL.md](docs/architecture/SECURITY_MODEL.md).
@@ -16,7 +16,7 @@ more narrowly than the rule says), **In progress** (uncommitted code),
 
 | # | Rule | Status | Where, and the limits |
 |---|------|--------|-----------------------|
-| 1 | Credentials are never stored in the database, config files or logs. | Enforced for provider keys | `crates/aai-gateway/src/secrets.rs`: keys go to Windows Credential Manager (service `AmericanAI`, entry `account:<id>`); the database holds `has_secret`. Test: `secrets_never_reach_the_database_and_are_removed_with_the_account` in `crates/aai-gateway/tests/contract.rs` (uses the in-memory store; the real keyring path has no automated test). No test asserts keys never reach logs. A provider error body that echoed a key would be stored in `last_error`. |
+| 1 | Credentials are never stored in the database, config files or logs. | Enforced for provider keys | `crates/aai-gateway/src/secrets.rs`: keys go to Windows Credential Manager (service `RivoBot`, entry `account:<id>`); the database holds `has_secret`. Test: `secrets_never_reach_the_database_and_are_removed_with_the_account` in `crates/aai-gateway/tests/contract.rs` (uses the in-memory store; the real keyring path has no automated test). No test asserts keys never reach logs. A provider error body that echoed a key would be stored in `last_error`. |
 | 2 | Agents never receive credentials. | Enforced for provider keys | `ChatRequest` has no credential field; adapters add the key when sending. An agent with `shell.run` could still read credentials stored elsewhere on the machine (environment, dotfiles); the sensitive-path guard covers file tools only. |
 | 3 | The UI cannot read a stored secret back. | Enforced | `apps/desktop/src-tauri/src/commands/accounts.rs` accepts a key and returns `has_secret` only; no command reads the secret store. The key passes through the webview once, when typed. |
 | 4 | Model output cannot authorise actions. | Enforced in the engine; not in the app | `ToolRegistry::invoke` (`crates/aai-tools/src/registry.rs`) checks tool, permission, schema and `ApprovalPolicy` on every call; approvals are bound to an argument digest, employee and workspace and run once. Tests: `crates/aai-tools/tests/gatekeeper.rs`, `crates/aai-workforce/tests/tools.rs`. The runtime has no gate of its own: the rule holds only when the engine is built with `RegistryTools`. The desktop app starts no agent runs. |
@@ -98,16 +98,16 @@ key. **Being connected.** Per-vendor terms are in
 [docs/integrations/MUST_SUPPORT.md](docs/integrations/MUST_SUPPORT.md).
 
 - The owner signs in with the vendor's own CLI, in their own terminal.
-  AmericanAI never reads, copies or moves vendor token files (for example
+  RivoBot never reads, copies or moves vendor token files (for example
   `.claude\.credentials.json`), never stores vendor login tokens, never
   extracts cookies and never impersonates an official client.
 - An auth mode the vendor's terms do not allow is refused.
 - No auto-approve or permission-skipping flags (for example
-  `--dangerously-skip-permissions`, `--yolo`, `--auto-approve`). AmericanAI's
+  `--dangerously-skip-permissions`, `--yolo`, `--auto-approve`). RivoBot's
   own approvals stay in charge.
 - CLIs that load configuration from the repository run only on repositories
   the owner marked trusted.
-- One run per subscription login at a time by default. AmericanAI does not
+- One run per subscription login at a time by default. RivoBot does not
   work around usage limits.
 - The launch spec is owner data, never model output; it is validated before
   each launch and approval is bound to its SHA-256. No shell, the prompt is
@@ -172,12 +172,12 @@ preview, then apply. **Being connected.**
 
 ### Discord presence
 
-`aai-presence` shows "Playing AmericanAI" to the owner's Discord friends
+`aai-presence` shows "Playing RivoBot" to the owner's Discord friends
 through the local Discord app. **Being connected.** On by default at the
 Basic level; one switch turns it off and clears it at once.
 
 - Basic: "Running an AI company", the number of employees working, elapsed
-  time, the logo and a "Try AmericanAI" button. No names.
+  time, the logo and a "Try RivoBot" button. No names.
 - Detailed adds the company name and a short focus line (sanitised).
 - Never shared: task text, prompts, file paths, conversations or secrets.
   `PresenceState` has no field for them, so they cannot be sent.
@@ -243,7 +243,7 @@ The tool "sandbox" is a path check, not an operating-system sandbox.
 
 ## Provider terms
 
-AmericanAI uses only officially supported access: API keys and local
+RivoBot uses only officially supported access: API keys and local
 endpoints (`AuthMethod` has only `ApiKey` and `None`; OAuth is planned). It
 does not extract session cookies, impersonate first-party clients or work
 around subscription limits. A consumer subscription (Claude.ai, ChatGPT) is

@@ -121,7 +121,7 @@ export default {
   "failure.no_route.title": "Kein nutzbares Konto für dieses Modell",
   "failure.no_route.advice": "Jedes Konto mit diesem Modell ist nach Fehlern pausiert, ausgeschaltet oder über dem Monatslimit. Warten Sie kurz, löschen Sie den Fehler unter KI-Konten oder wählen Sie ein anderes Modell.",
   "failure.internal.title": "Interner Fehler",
-  "failure.internal.advice": "In AmericanAI ist etwas fehlgeschlagen. Details stehen in der Protokolldatei im Datenordner.",
+  "failure.internal.advice": "In RivoBot ist etwas fehlgeschlagen. Details stehen in der Protokolldatei im Datenordner.",
   "failure.fallback.title": "Anfrage fehlgeschlagen",
   "failure.fallback.advice": "Die Anfrage wurde nicht abgeschlossen.",
   "failureClass.transient": "Vorübergehend",

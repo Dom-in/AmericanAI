@@ -1,6 +1,6 @@
 # Logos in the Marketplace
 
-Which app logos AmericanAI bundles, where each file came from, and the rule that allows it.
+Which app logos RivoBot bundles, where each file came from, and the rule that allows it.
 The logos name the service an app connects to, nothing else. They belong to their owners,
 are not covered by this project's licence ([LICENSING.md](../../LICENSING.md)), and do not
 mean a partnership. The Marketplace says so on the Apps list and on every app's page.
@@ -161,5 +161,5 @@ The icons say what an app does (mail, calendar, database). They are chosen in
 ## Skill icons
 
 The icons of skills are our own drawings (`skills/glyphs.tsx`), part of this project and under
-its licence: one per category and special ones for some of AmericanAI's own skills. Skills from
+its licence: one per category and special ones for some of RivoBot's own skills. Skills from
 other sources always get their category's icon, so a listing cannot borrow a special one.

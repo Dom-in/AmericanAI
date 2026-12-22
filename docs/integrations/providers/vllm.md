@@ -9,7 +9,7 @@ the official docs we read do not say; nothing has been filled in from memory.
 vLLM is a high-throughput inference engine (Apache 2.0 [S9]) whose
 `vllm serve` command starts an OpenAI-compatible HTTP server [S1], [S3]. It is
 aimed at GPU servers: **"vLLM does not support Windows natively"**; on
-Windows it runs under WSL or community forks [S8]. For AmericanAI's Windows
+Windows it runs under WSL or community forks [S8]. For RivoBot's Windows
 users it will typically be reached on a WSL instance or another machine, so
 it is the runtime in this set least likely to answer on the user's own
 loopback. Catalogue entry: OpenAI-compatible at `http://localhost:8000/v1`.
@@ -110,13 +110,13 @@ reachable without the API key [S2].
 No separate client SDK; the docs use the official OpenAI Python client
 against `http://localhost:8000/v1` [S1].
 
-## Integration notes for AmericanAI (auto-detection on default ports without scanning the network; only loopback by default; which adapter to use; the FailureClass mapping for "not running", "model not loaded" and "out of memory")
+## Integration notes for RivoBot (auto-detection on default ports without scanning the network; only loopback by default; which adapter to use; the FailureClass mapping for "not running", "model not loaded" and "out of memory")
 
 - **Detection:** `GET http://127.0.0.1:8000/version`; then `GET /health`.
   Port 8000 is a very common development-server port, so a 200 alone is not
   proof: require the `/version` JSON and a `/v1/models` list whose entries
   have `max_model_len`. If `/v1/models` returns 401, the server has a key.
-- **Loopback only:** the docs list no default host [S3]; AmericanAI should
+- **Loopback only:** the docs list no default host [S3]; RivoBot should
   probe only `127.0.0.1`. A WSL-hosted vLLM is usually reachable on
   `localhost` from Windows, but that depends on the user's WSL networking
   setup (not covered by vLLM docs), so offer manual entry.

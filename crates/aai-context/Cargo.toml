@@ -1,6 +1,6 @@
 [package]
 name = "aai-context"
-description = "AmericanAI context economy: token estimates, prompt-cache plans, tool-schema trimming, tool-output truncation, history compaction, read de-duplication and output caps. Pure functions; no provider calls."
+description = "RivoBot context economy: token estimates, prompt-cache plans, tool-schema trimming, tool-output truncation, history compaction, read de-duplication and output caps. Pure functions; no provider calls."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

@@ -23,7 +23,7 @@ export default {
   useAgain: "Réutiliser",
   history: "Historique",
   byYou: "vous",
-  byApp: "AmericanAI",
+  byApp: "RivoBot",
   changeTitle: "Modifier cette leçon",
   changeLabel: "Que doit retenir {name} ?",
   changeHint: "Elle est donnée comme conseil aux tâches suivantes. Elle ne change pas ce que chacun a le droit de faire.",

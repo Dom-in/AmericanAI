@@ -1,6 +1,6 @@
 [package]
 name = "aai-workforce"
-description = "AmericanAI orchestration: connects the agent runtime to the router, gateway, organisation and tasks."
+description = "RivoBot orchestration: connects the agent runtime to the router, gateway, organisation and tasks."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

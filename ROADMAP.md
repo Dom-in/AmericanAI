@@ -1,6 +1,6 @@
 # Roadmap
 
-What AmericanAI can do now, and what we would like to add. The second list is a list
+What RivoBot can do now, and what we would like to add. The second list is a list
 of wishes: it has no order, no dates, and nothing in it is promised.
 
 This page describes v0.1.3. What changed in each version is in the
@@ -35,4 +35,4 @@ Not all of this was tried with real accounts and devices. The README says
 - Writing to employees from Telegram.
 - More of each AI app's own steps visible and controlled, such as Claude Code changing files.
 
-Missing something? [Tell us](https://github.com/Dom-in/AmericanAI/issues).
+Missing something? [Tell us](https://github.com/Dom-in/RivoBot/issues).

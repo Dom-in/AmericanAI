@@ -144,7 +144,7 @@ impl InstanceGuard {
                     continue;
                 }
                 Err(e) => {
-                    eprintln!("AmericanAI could not check for another running copy: {e}");
+                    eprintln!("RivoBot could not check for another running copy: {e}");
                     None
                 }
             };

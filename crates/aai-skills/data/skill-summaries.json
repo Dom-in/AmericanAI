@@ -950,13 +950,13 @@
     "uk": "Коли просять щотижневе оновлення, звіт про стан, підсумок прогресу для керівника чи клієнта або нотатку «що було цього тижня»."
   },
   "working-in-americanai": {
-    "de": "Zu Beginn jeder Aufgabe in AmericanAI und immer, wenn unklar ist, wie die App Berichte, Fragen oder ein Anhalten erwartet.",
-    "en": "Use when starting any task in AmericanAI, and whenever you are unsure how the app expects you to report, ask or stop.",
-    "es": "Al empezar cualquier tarea en AmericanAI y siempre que no sepas cómo espera la app que informes, preguntes o te detengas.",
-    "fr": "Au début de toute tâche dans AmericanAI, et chaque fois que vous ne savez pas comment l'app attend que vous rendiez compte, demandiez ou vous arrêtiez.",
-    "pl": "Na początku każdego zadania w AmericanAI i zawsze, gdy nie wiesz, jak aplikacja oczekuje raportu, pytania lub zatrzymania.",
-    "pt-BR": "No início de qualquer tarefa no AmericanAI e sempre que não souber como o app espera que você informe, pergunte ou pare.",
-    "sv": "I början av varje uppgift i AmericanAI, och när du är osäker på hur appen vill att du rapporterar, frågar eller stannar.",
-    "uk": "На початку кожного завдання в AmericanAI і щоразу, коли незрозуміло, як застосунок чекає звіту, запитання чи зупинки."
+    "de": "Zu Beginn jeder Aufgabe in RivoBot und immer, wenn unklar ist, wie die App Berichte, Fragen oder ein Anhalten erwartet.",
+    "en": "Use when starting any task in RivoBot, and whenever you are unsure how the app expects you to report, ask or stop.",
+    "es": "Al empezar cualquier tarea en RivoBot y siempre que no sepas cómo espera la app que informes, preguntes o te detengas.",
+    "fr": "Au début de toute tâche dans RivoBot, et chaque fois que vous ne savez pas comment l'app attend que vous rendiez compte, demandiez ou vous arrêtiez.",
+    "pl": "Na początku każdego zadania w RivoBot i zawsze, gdy nie wiesz, jak aplikacja oczekuje raportu, pytania lub zatrzymania.",
+    "pt-BR": "No início de qualquer tarefa no RivoBot e sempre que não souber como o app espera que você informe, pergunte ou pare.",
+    "sv": "I början av varje uppgift i RivoBot, och när du är osäker på hur appen vill att du rapporterar, frågar eller stannar.",
+    "uk": "На початку кожного завдання в RivoBot і щоразу, коли незрозуміло, як застосунок чекає звіту, запитання чи зупинки."
   }
 }

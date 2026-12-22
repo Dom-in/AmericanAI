@@ -121,7 +121,7 @@ export default {
   "failure.no_route.title": "Aucun compte utilisable pour ce modèle",
   "failure.no_route.advice": "Tous les comptes avec ce modèle sont en pause après des erreurs, désactivés ou au-delà de leur limite mensuelle. Patientez un peu, effacez l'erreur dans Comptes IA ou choisissez un autre modèle.",
   "failure.internal.title": "Erreur interne",
-  "failure.internal.advice": "Une erreur s'est produite dans AmericanAI. Le fichier journal du dossier de données contient les détails.",
+  "failure.internal.advice": "Une erreur s'est produite dans RivoBot. Le fichier journal du dossier de données contient les détails.",
   "failure.fallback.title": "Échec de la requête",
   "failure.fallback.advice": "La requête n'a pas abouti.",
   "failureClass.transient": "Temporaire",

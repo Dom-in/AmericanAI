@@ -41,10 +41,10 @@ export default {
   removeBody: "Alla som har den förlorar den och de nedladdade filerna raderas. Du kan ladda ner den igen när du vill.",
   removed: "{name} togs bort",
   notRemoved: "{name} kunde inte tas bort",
-  howItWorks: "Skriven av AmericanAI. Den ingår inte i appen: när du laddar ner hämtas den från projektets sida på GitHub, det kontrolleras att det är exakt den listade versionen och du får se den innan någon kan använda den.",
+  howItWorks: "Skriven av RivoBot. Den ingår inte i appen: när du laddar ner hämtas den från projektets sida på GitHub, det kontrolleras att det är exakt den listade versionen och du får se den innan någon kan använda den.",
   trust: "Officiell: stämmer med listan i appen",
   source: "Filer på GitHub",
   hosts: "Webbplatser den räknar med att använda",
   hostsNote: "Som information. Vad varje medarbetare får öppna avgörs av medarbetarens och företagets egna regler.",
-  reviewDescription: "Skriven av AmericanAI och kontrollerad mot listan i appen. När du har godkänt den väljer du vem som får den.",
+  reviewDescription: "Skriven av RivoBot och kontrollerad mot listan i appen. När du har godkänt den väljer du vem som får den.",
 };

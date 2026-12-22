@@ -104,7 +104,7 @@ export default {
   noneSelectable: "Ninguno de tus agentes conectados puede ser jefe todavía. Conecta uno más potente en Cuentas de IA o dale a uno tu propia valoración abajo. Si aún falta algún dato de un modelo, complétalo en Modelos de IA.",
   yourRating: "Tu valoración",
   yourRatingOf: "Tu valoración de {name}",
-  ratingNote: "Solo tú puedes decir lo bueno que es un modelo: AmericanAI nunca lo adivina. Frontier significa que es de los mejores que tienes. Tu valoración vale para todos tus empleados.",
+  ratingNote: "Solo tú puedes decir lo bueno que es un modelo: RivoBot nunca lo adivina. Frontier significa que es de los mejores que tienes. Tu valoración vale para todos tus empleados.",
   ratingFailed: "No se pudo guardar la valoración",
   bossLegend: "Jefe",
   recommended: "Recomendado",

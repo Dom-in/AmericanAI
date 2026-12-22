@@ -94,7 +94,7 @@ export default {
   askFailed: "Could not save this",
   askChoose: "Choose…",
   unclearTitle: "When should these employees ask you?",
-  unclearBody: "The job they were hired for is gone, so AmericanAI does not know its rule. Until you decide, they ask before every change.",
+  unclearBody: "The job they were hired for is gone, so RivoBot does not know its rule. Until you decide, they ask before every change.",
   unclearHiredAs: "Hired as {job}, {company}",
   tools: "Tools",
   noTools: "No tools granted",

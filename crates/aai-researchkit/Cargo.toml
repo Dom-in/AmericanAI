@@ -1,6 +1,6 @@
 [package]
 name = "aai-researchkit"
-description = "AmericanAI research notebook: questions, sources, quotes and claims per task, with citation lint and cited Markdown export for Researcher employees"
+description = "RivoBot research notebook: questions, sources, quotes and claims per task, with citation lint and cited Markdown export for Researcher employees"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

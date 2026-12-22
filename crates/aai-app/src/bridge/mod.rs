@@ -233,5 +233,5 @@ fn computer_name() -> String {
         .ok()
         .map(|n| n.trim().chars().take(64).collect::<String>())
         .filter(|n| !n.is_empty())
-        .unwrap_or_else(|| "AmericanAI".into())
+        .unwrap_or_else(|| "RivoBot".into())
 }

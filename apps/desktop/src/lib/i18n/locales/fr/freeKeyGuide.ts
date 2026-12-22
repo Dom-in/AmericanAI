@@ -16,7 +16,7 @@ export default {
   chooseLead: "Vous avez un compte mais pas de clé API ? Ces services d'IA vous permettent de créer une clé gratuitement. L'usage gratuit est limité, et chaque service fixe ses propres limites.",
   noVendors: "Aucun service d'IA avec clé gratuite n'est encore listé.",
   vendor: "Service d'IA",
-  createLead: "Créez la clé sur le site de {name}, connecté à votre compte. AmericanAI ne voit jamais votre mot de passe.",
+  createLead: "Créez la clé sur le site de {name}, connecté à votre compte. RivoBot ne voit jamais votre mot de passe.",
   open: "Ouvrir {name}",
   freeTier: "Offre gratuite",
   yourData: "Vos données",

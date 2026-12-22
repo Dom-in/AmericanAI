@@ -1,4 +1,4 @@
-//! AmericanAI Universal Model Gateway.
+//! RivoBot Universal Model Gateway.
 //!
 //! Every model request in the system passes through [`Gateway`]. It owns
 //! provider accounts and their credentials, the live model registry, health

@@ -58,7 +58,7 @@ async fn a_repeating_run_is_warned_then_parked_for_a_person() {
     let transcript = r.engine.store().messages(run.id).await.unwrap();
     let notes: Vec<_> = texts(&transcript)
         .into_iter()
-        .filter(|t| t.starts_with("Note from AmericanAI"))
+        .filter(|t| t.starts_with("Note from RivoBot"))
         .collect();
     assert_eq!(notes.len(), 1, "one note, not one per repeat");
     assert!(notes[0].contains("`read_file` 3 times"), "{}", notes[0]);
@@ -196,7 +196,7 @@ async fn the_note_follows_every_result_of_a_parallel_step() {
     // assistant, four results, then the note.
     let note = &transcript[assistant + 5];
     assert_eq!(note.role, Role::User);
-    assert!(texts(std::slice::from_ref(note))[0].starts_with("Note from AmericanAI"));
+    assert!(texts(std::slice::from_ref(note))[0].starts_with("Note from RivoBot"));
     assert!(
         transcript[assistant + 1..assistant + 5]
             .iter()

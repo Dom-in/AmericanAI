@@ -14,7 +14,7 @@ with one model (`-m`, `-hf`) or in **router mode** (started without a model),
 where it loads and unloads models on demand [S1]. A `llama serve` / `llama
 service` daemon mode shares one host and port across several models [S1].
 
-**Important for AmericanAI:** the README now gives the default port as
+**Important for RivoBot:** the README now gives the default port as
 **9931** (`--port PORT ... (default: 9931)`; "listens on `127.0.0.1:9931`")
 [S1]. The catalogue entry uses `http://localhost:8080/v1`. The README's Docker
 examples still pass `--port 8080` explicitly [S1], so 8080 remains common,
@@ -137,7 +137,7 @@ when one is set (not documented either way).
 No official client SDK for the server; the README uses the OpenAI Python
 client with a placeholder key [S1].
 
-## Integration notes for AmericanAI (auto-detection on default ports without scanning the network; only loopback by default; which adapter to use; the FailureClass mapping for "not running", "model not loaded" and "out of memory")
+## Integration notes for RivoBot (auto-detection on default ports without scanning the network; only loopback by default; which adapter to use; the FailureClass mapping for "not running", "model not loaded" and "out of memory")
 
 - **Catalogue fix:** change the default base URL to `http://localhost:9931/v1`
   (current documented default) and keep 8080 as a second probe because of

@@ -53,7 +53,7 @@ wording are taken.
 - **Safety:** "nothing risky runs silently" (page). Harness binds to 127.0.0.1. Secrets are write-only in the UI. Packaged desktop encrypts provider keys via the OS, but the README states some values stay plaintext in `config.json`, and CLI/server keys are plaintext (0600). An approval relayed by another bot, webhook or page counts as information, never approval. The MCP control plane excludes approval grants, deletion, credentials and settings. **New bots default to Full access** on personal installs (Ask on hosted company workspaces). [P]
 - **Pricing (as stated, 2026-12-18):** app is "Free"; AI cost comes from your own subscriptions. "OpenMausBot Pro" is "coming next" with no price (waitlist): cloud computers, always-on routines while the Mac sleeps, phone access. The SupaMaus pricing page does not list OpenMausBot at all; its two plans are priced on a call. The README mentions paid Cloud plans and a "licensed monthly spend limit"; prices for those were not found. [P]/[U]
 
-## 4. What it does better than AmericanAI today
+## 4. What it does better than RivoBot today
 
 Based on README.md, ROADMAP.md, docs/user-guide/ and `apps/desktop/src/app/nav.ts`.
 
@@ -98,5 +98,5 @@ Suggested order: 5 and 1 (safety), 2, 3, then 4, 6, 7; 8 to 10 as capacity allow
 - Repository star/fork/commit counts and release dates.
 - Prices of the Pro/Cloud plans and the "licensed monthly spend limit".
 - Whether the Windows build has feature parity with macOS.
-- Whether AmericanAI already enforces budgets anywhere (only the budget view was found).
+- Whether RivoBot already enforces budgets anywhere (only the budget view was found).
 - All UX claims are from documentation; nothing was run.

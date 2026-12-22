@@ -4,7 +4,7 @@
 //!
 //! Sign-in happens only in the vendor's own CLI, in a visible window the
 //! owner drives, and only where the vendor's terms (as recorded in the spec)
-//! allow it. AmericanAI never reads the CLI's credential files or cookies and
+//! allow it. RivoBot never reads the CLI's credential files or cookies and
 //! never reports a quota the CLI does not expose. Every change here needs a
 //! verified human and is audited.
 
@@ -60,7 +60,7 @@ pub use aai_extagent::{StoredSpec as StoredExtAgent, presets as ext_presets};
 /// only from what the vendor's CLI itself reports in its output during a
 /// run (see [`usage`]); otherwise it is not available, never estimated.
 pub const QUOTA_NOT_EXPOSED: &str = "Not available: this CLI has not reported its usage in a run. \
-     AmericanAI shows only what the CLI itself reports and never estimates.";
+     RivoBot shows only what the CLI itself reports and never estimates.";
 
 /// Account-based (the owner's own subscription, signed in through the
 /// vendor's CLI) or API access (a key the owner stored), labelled plainly.
@@ -220,7 +220,7 @@ pub struct ExtRunInput {
     pub launch_ref: String,
     /// The connected repository (its id in aai-git).
     pub repository: String,
-    /// The worktree is in a folder AmericanAI made, without a repository.
+    /// The worktree is in a folder RivoBot made, without a repository.
     pub own_folder: Option<OwnFolder>,
     pub spec_id: String,
     /// Already validated against the company's worktree folder.
@@ -426,7 +426,7 @@ impl AppCore {
     }
 
     /// Open the vendor CLI's own sign-in in a visible window. The owner signs
-    /// in on the vendor's website; AmericanAI never sees the password or token.
+    /// in on the vendor's website; RivoBot never sees the password or token.
     pub async fn ext_agent_open_login(&self, actor: &Actor, id: &str) -> CoreResult<LoginWindow> {
         let human = actor.human().ok_or_else(|| {
             CoreError::PermissionDenied("only the signed-in owner can sign in to an agent".into())

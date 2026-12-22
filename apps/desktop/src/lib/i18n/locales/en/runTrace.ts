@@ -19,7 +19,7 @@ export default {
   unpriced: {"one": "{count} request without a recorded price", "other": "{count} requests without a recorded price"},
   requestFailed: "failed: {kind}",
   cliTitle: "External agent launches",
-  cliNote: "As the CLI reported them. The CLI runs on its own sign-in or key, so AmericanAI does not see what you were billed.",
+  cliNote: "As the CLI reported them. The CLI runs on its own sign-in or key, so RivoBot does not see what you were billed.",
   cliLaunch: "{agent}, {when}",
   wallTime: "Wall time",
   apiPrice: "At API list price",

@@ -24,7 +24,7 @@ was looked up in the npm or PyPI registry; the programs were not started.
 | `stripe` | Stripe | Stripe agent API key | https://docs.stripe.com/mcp |
 | `grafana` | Grafana | Runs here with uvx; Grafana address and Grafana service account token | https://github.com/grafana/mcp-grafana#readme |
 | `playwright` | Playwright browser | Runs here with npx; no key | https://github.com/microsoft/playwright-mcp#readme |
-| `telegram` | Telegram (phone link) | Built in | https://github.com/Dom-in/AmericanAI/tree/main/crates/aai-ownerlink |
+| `telegram` | Telegram (phone link) | Built in | https://github.com/Dom-in/RivoBot/tree/main/crates/aai-ownerlink |
 | `discord-updates` | GitHub updates in Discord | Built in; webhook address of a channel | https://docs.discord.com/developers/resources/webhook |
 | `discord-bot` | Discord bot | Built in; a bot token from your own Discord app | https://docs.discord.com/developers/quick-start/getting-started |
 | `microsoft-learn` | Microsoft Learn docs | No key | https://github.com/MicrosoftDocs/mcp |
@@ -95,7 +95,7 @@ was looked up in the npm or PyPI registry; the programs were not started.
 
 These only sign in with the browser. The Apps tab shows them without a
 Connect button (`auth: oauth`). "Own app needed" means the service does not
-let AmericanAI register itself: the owner has to register an app there first.
+let RivoBot register itself: the owner has to register an app there first.
 
 | Id | Name | What it needs | Read on |
 |---|---|---|---|
@@ -143,7 +143,7 @@ let AmericanAI register itself: the owner has to register an app there first.
 
 | Service | Why |
 |---|---|
-| Vercel (account) | Only accepts apps it has reviewed, or ones that identify themselves by a web address, which AmericanAI does not do |
+| Vercel (account) | Only accepts apps it has reviewed, or ones that identify themselves by a web address, which RivoBot does not do |
 | Figma | Its page only speaks of clients on Figma's own list |
 | Dropbox | Lets only a fixed list of apps register |
 | Gamma | Return addresses must be arranged with Gamma first |
@@ -151,7 +151,7 @@ let AmericanAI register itself: the owner has to register an app there first.
 | Canva | The server address is not on a page that could be read |
 | PayPal | The documented address answered "not found" |
 | Stack Overflow | Publishes no sign-in details an app can discover |
-| Excalidraw | Its tools draw inside the chat window of other apps, which AmericanAI does not do |
+| Excalidraw | Its tools draw inside the chat window of other apps, which RivoBot does not do |
 | Contentful | Needs a space id, and the form only takes web addresses as plain settings |
 | Google Maps, Google developer documentation | Not added: a key in a header of its own is not a sign-in kind the Apps list has |
 | Semgrep, PagerDuty, Browserbase, CircleCI's local server, Stripe's local server | The local server is marked as no longer maintained |

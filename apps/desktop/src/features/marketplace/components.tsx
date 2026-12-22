@@ -9,7 +9,7 @@ import { Link } from "react-router";
 import { Badge, cx, type Tone } from "@/components/ui";
 import { t } from "@/lib/i18n";
 
-/** Where an item comes from, as far as AmericanAI can tell. */
+/** Where an item comes from, as far as RivoBot can tell. */
 export type Provenance = "official" | "community" | "unverified" | "builtin";
 
 const PROVENANCE_TONE: Record<Provenance, Tone> = {

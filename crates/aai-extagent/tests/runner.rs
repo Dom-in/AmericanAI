@@ -253,7 +253,7 @@ async fn ignored_or_masked_agent_config_is_refused() {
     assert!(reason.contains(".mcp.json"), "{reason}");
 }
 
-/// In a folder AmericanAI made there is nothing to mark as trusted, so any
+/// In a folder RivoBot made there is nothing to mark as trusted, so any
 /// agent configuration in it or around it stops the launch.
 #[tokio::test]
 async fn own_folders_need_no_trust_and_never_carry_agent_config() {

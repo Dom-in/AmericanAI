@@ -2,7 +2,7 @@ export default {
   title: "Rapportera ett problem",
   public: "Rapporten är offentlig: vem som helst på internet kan läsa den.",
   filled: "Formuläret öppnas i din webbläsare med bara det här ifyllt:",
-  version: "Version av AmericanAI",
+  version: "Version av RivoBot",
   windows: "Windows",
   unknown: "Okänd. Du kan skriva den i formuläret.",
   you: "Du skriver vad som hände och skickar rapporten själv på GitHub. Du behöver ett GitHub-konto.",

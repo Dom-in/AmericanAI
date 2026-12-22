@@ -111,7 +111,7 @@ pub(crate) fn until(at: DateTime<Utc>, offset: FixedOffset, now: DateTime<Utc>) 
 /// hand over the output, since it has no tool to call.
 fn output_rules(request: &ChatRequest) -> String {
     let mut s = String::from(
-        "You are planning for the company as its CEO, inside AmericanAI. You cannot open files, \
+        "You are planning for the company as its CEO, inside RivoBot. You cannot open files, \
          use the internet or run programs here; you only write.\n\
          You are given the conversation so far as a JSON list. Reply to its last message.\n\
          Reply with exactly one JSON object and nothing else: no prose before or after it.",

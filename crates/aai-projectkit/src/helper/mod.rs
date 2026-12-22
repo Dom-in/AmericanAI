@@ -1,4 +1,4 @@
-//! Helper apps: the programs AmericanAI and its employees use (Claude Code,
+//! Helper apps: the programs RivoBot and its employees use (Claude Code,
 //! Codex CLI, Git, and the project tools of [`crate::install`]). Install or
 //! update one after the signed-in owner clicked, and say when a newer version
 //! is published.
@@ -10,9 +10,9 @@
 //!
 //! A program installed for everyone on the computer is updated the same way,
 //! by winget running as the user. Its installer then asks Windows for
-//! administrator permission, and the owner answers Windows. AmericanAI never
+//! administrator permission, and the owner answers Windows. RivoBot never
 //! sees, answers or avoids that question; "No" is a cancelled update. Started
-//! as administrator itself, AmericanAI offers no such update, because Windows
+//! as administrator itself, RivoBot offers no such update, because Windows
 //! would then ask nothing.
 //!
 //! An installer that already has administrator rights cannot be stopped from
@@ -77,7 +77,7 @@ pub enum UpdateRoute {
     /// Installed for everyone, in a way winget does not know or cannot
     /// update without running as administrator itself.
     NeedsAdmin,
-    /// Not while AmericanAI itself runs as administrator.
+    /// Not while RivoBot itself runs as administrator.
     StartNormally,
     /// It was installed another way; update it the same way.
     Elsewhere,

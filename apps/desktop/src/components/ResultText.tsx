@@ -1,4 +1,4 @@
-/** What was handed in for a task. The words of an outside AI app are marked as its own, never as AmericanAI's. */
+/** What was handed in for a task. The words of an outside AI app are marked as its own, never as RivoBot's. */
 import type { ReactNode } from "react";
 import { useT } from "@/lib/i18n";
 import { outsideResult } from "@/lib/outsideResult";

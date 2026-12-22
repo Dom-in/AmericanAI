@@ -31,7 +31,7 @@ export default {
   step2: "Välj ett namn och kopiera sedan token som BotFather ger dig.",
   step3: "Klistra in den nedan. Den kontrolleras en gång och sparas bara i Windows skyddade lösenordslager.",
   token: "Bottoken",
-  tokenHint: "AmericanAI visar eller loggar aldrig denna token.",
+  tokenHint: "RivoBot visar eller loggar aldrig denna token.",
   "status.not_set_up": "Inte konfigurerad",
   "status.paired": "Parkopplad",
   "status.paused": "Pausad",

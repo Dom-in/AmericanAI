@@ -43,7 +43,7 @@ export default {
   hardRefusedBody: "Ces actions sont toujours refusées, quelle que soit la liberté d'un employé. Aucune autorisation ni approbation ne peut les permettre.",
   noneListed: "Aucune",
   "refused.format_disk": "Formater, effacer ou repartitionner un disque",
-  "refused.delete_app_data": "Supprimer ou écraser le dossier de données d'AmericanAI ou sa base de données",
+  "refused.delete_app_data": "Supprimer ou écraser le dossier de données d'RivoBot ou sa base de données",
   "refused.disable_audit_log": "Désactiver, vider ou modifier le journal d'audit",
   "refused.change_security_policy": "Modifier la politique de sécurité, les utilisateurs ou le verrouillage de l'application",
   "refused.grant_permissions": "Un employé IA qui accorde des autorisations ou des approbations, à lui-même ou à quiconque",

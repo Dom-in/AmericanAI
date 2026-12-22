@@ -1,5 +1,5 @@
 export default {
-  titleFailed: "AmericanAI nie uruchomił się poprawnie",
+  titleFailed: "RivoBot nie uruchomił się poprawnie",
   introFailed: { one: "Ostatnie uruchomienie nie zostało ukończone. Nic nie usunięto.", few: "Ostatnie {count} uruchomienia nie zostały ukończone. Nic nie usunięto.", many: "Ostatnich {count} uruchomień nie ukończono. Nic nie usunięto.", other: "Ostatnich {count} uruchomienia nie ukończono. Nic nie usunięto." },
   titleOpened: "Odzyskiwanie",
   introOpened: "To okno odzyskiwania. Nic się nie zmieni, dopóki czegoś nie wybierzesz.",

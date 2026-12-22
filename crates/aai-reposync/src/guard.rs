@@ -195,7 +195,7 @@ impl RebaseTaskRequest {
                 }
             }
             TaskReason::LeaseFailed { expected, found } => d.push_str(&format!(
-                "The remote branch is at {} but AmericanAI expected {}: someone pushed to it from elsewhere. Nothing was force-pushed. Reconcile the remote commits with your work, then update onto the base.\n",
+                "The remote branch is at {} but RivoBot expected {}: someone pushed to it from elsewhere. Nothing was force-pushed. Reconcile the remote commits with your work, then update onto the base.\n",
                 tidy(found, 64),
                 tidy(expected, 64)
             )),

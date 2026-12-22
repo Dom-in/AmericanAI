@@ -184,7 +184,7 @@ impl McpError {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ErrorClass {
-    /// Refused by AmericanAI's own rules before reaching the server (policy,
+    /// Refused by RivoBot's own rules before reaching the server (policy,
     /// scope, review state, approvals). Retrying will not help.
     Refused,
     /// The request itself is malformed (arguments, ids).

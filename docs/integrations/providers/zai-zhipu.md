@@ -146,7 +146,7 @@ No official status page found. Checked 2026-12-18 (unconfirmed).
   `ai.z.openapi:zai-sdk`; the OpenAI SDKs also work.
   Source: https://docs.z.ai/guides/overview/quick-start, checked 2026-12-18.
 
-## Integration notes for AmericanAI
+## Integration notes for RivoBot
 
 - **Adapter:** reuse `openai_compat` with base URLs
   `https://api.z.ai/api/paas/v4` (international) and
@@ -158,7 +158,7 @@ No official status page found. Checked 2026-12-18 (unconfirmed).
   or a tolerated 404 on `/models`, as the connection test.
 - **Do not offer Coding Plan endpoints as a general provider.** Z.ai states
   "The GLM Coding Plan is strictly limited to use within officially supported
-  tools and products", and BigModel says the same. AmericanAI is not on those
+  tools and products", and BigModel says the same. RivoBot is not on those
   lists, so it should ask for a standard API key and use `/api/paas/v4`.
 - **`tool_choice`:** send only `auto` (or omit) for this kind.
 - **FailureClass mapping:** the HTTP status alone is not enough; parse

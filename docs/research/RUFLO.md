@@ -23,8 +23,8 @@ rvf, workflows, goals). Nothing was installed or run.
 | Surfaces | The coding agent itself (Claude Code, Codex, any MCP client); a "Mission Control" console inside Claude Code; an optional phone connector; a hosted desktop product (ruOS) sold separately. [P] README |
 | Users | Developers already using a coding agent who want swarms, memory and guard-rails on top. [I] |
 
-The main difference from AmericanAI: ruflo **extends someone else's agent**,
-while AmericanAI **is the agent host** (a desktop app that employs models).
+The main difference from RivoBot: ruflo **extends someone else's agent**,
+while RivoBot **is the agent host** (a desktop app that employs models).
 So ruflo's distribution ideas (plugins, `init`) mostly do not transfer, but its
 guard-rails and operations ideas do.
 
@@ -44,9 +44,9 @@ guard-rails and operations ideas do.
 | Phone connector | Pairs a phone over LAN or Tailscale with end-to-end encryption; **read-only unless full access is chosen**; a pairing code is treated as a password; devices can be listed and revoked. | [P] README |
 | MCP server | Any MCP client can use ruflo's tools (`ruflo mcp start`). | [P] README |
 
-## 3. Where AmericanAI already matches or leads
+## 3. Where RivoBot already matches or leads
 
-| Area | AmericanAI | Ruflo |
+| Area | RivoBot | Ruflo |
 |---|---|---|
 | Budgets | Caps per company and employee that **block** unattended work (`aai-budget`; wired to runs in 0.1.1) | Cost tracking and alerts [P] |
 | Model failover | Router with fallback chains and switch-back, handover reports | 5 providers with failover [P]; we have 45 |
@@ -66,7 +66,7 @@ guard-rails and operations ideas do.
 | RF-04 | **Maintenance automation templates**: "find untested code", "dependency audit", "docs out of date", each producing a task with evidence, never a direct change. | Gives a new company useful recurring work on day one. | `aai-automation` templates, `aai-jobs` | S |
 | RF-05 | **Compare two runs** of the same task (model, steps, cost, result, review outcome) from the run reports. | Helps the owner pick models and spot regressions after a model change. | `aai-runreport`, desktop Reports | M |
 | RF-06 | **Optional-integration contract**: each optional integration (Discord presence, vendor CLI agents, Telegram) reports "unavailable: reason" instead of failing, plus one CI job that builds and tests with them turned off. | Keeps the core app working when an optional piece breaks. | `aai-presence`, `aai-extagent`, `aai-ownerlink`, CI | S |
-| RF-07 | **AmericanAI as an MCP server** (local only, off by default): create a task for a company, read its status, list waiting approvals. Approvals stay in the desktop app. | Lets the owner hand work to an AmericanAI company from Claude Code or Codex. | new crate over `aai-tasks` and `aai-org`; reuse `aai-mcp` types | L |
+| RF-07 | **RivoBot as an MCP server** (local only, off by default): create a task for a company, read its status, list waiting approvals. Approvals stay in the desktop app. | Lets the owner hand work to an RivoBot company from Claude Code or Codex. | new crate over `aai-tasks` and `aai-org`; reuse `aai-mcp` types | L |
 | RF-08 | **Export an employee's memory** in the company bundle (opt-in, reviewed before import, never secrets). | Moving a trained employee to another company or machine. | `aai-bundle`, `aai-memory` | M |
 
 Recommended for 0.1.1: RF-02 (check), RF-03 and RF-06. RF-01 is the most

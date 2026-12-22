@@ -1,4 +1,4 @@
-/** In the Updates part of Settings: the programs AmericanAI uses that are on this computer, and whether a newer version is published. */
+/** In the Updates part of Settings: the programs RivoBot uses that are on this computer, and whether a newer version is published. */
 import { Download, ExternalLink, RefreshCw, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router";

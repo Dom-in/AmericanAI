@@ -104,7 +104,7 @@ export default {
   noneSelectable: "Keiner Ihrer verbundenen Agenten kann bisher Chef sein. Verbinden Sie einen stärkeren unter „KI-Konten“ oder geben Sie einem unten Ihre eigene Bewertung. Fehlen noch Angaben zu einem Modell, ergänzen Sie sie unter „KI-Modelle“.",
   yourRating: "Ihre Bewertung",
   yourRatingOf: "Ihre Bewertung für {name}",
-  ratingNote: "Wie gut ein Modell ist, können nur Sie sagen: AmericanAI rät nie. Frontier heißt, es gehört zu Ihren besten. Ihre Bewertung gilt für alle Ihre Mitarbeiter.",
+  ratingNote: "Wie gut ein Modell ist, können nur Sie sagen: RivoBot rät nie. Frontier heißt, es gehört zu Ihren besten. Ihre Bewertung gilt für alle Ihre Mitarbeiter.",
   ratingFailed: "Die Bewertung konnte nicht gespeichert werden",
   bossLegend: "Chef",
   recommended: "Empfohlen",

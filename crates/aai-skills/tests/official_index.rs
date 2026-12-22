@@ -18,7 +18,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const REPOSITORY: &str = "Dom-in/AmericanAI";
+const REPOSITORY: &str = "Dom-in/RivoBot";
 /// What an employee gets of one skill (`SkillContextConfig::max_skill_tokens`).
 const MAX_SKILL_TOKENS: usize = 2_500;
 

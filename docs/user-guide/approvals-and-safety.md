@@ -116,7 +116,7 @@ did (connections, model requests, health changes, setting changes), newest first
 
 ## App lock
 
-Without a lock, anyone at this computer can use AmericanAI as you, including
+Without a lock, anyone at this computer can use RivoBot as you, including
 approving what your employees ask for.
 
 ### Turn it on

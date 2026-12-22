@@ -1,6 +1,6 @@
 [package]
 name = "aai-e2e"
-description = "AmericanAI end-to-end tests: whole scenarios through AppCore's public API, as the desktop app drives it."
+description = "RivoBot end-to-end tests: whole scenarios through AppCore's public API, as the desktop app drives it."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

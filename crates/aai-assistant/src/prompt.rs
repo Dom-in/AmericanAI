@@ -14,7 +14,7 @@ use crate::model::{AssistantMessage, Role};
 /// The tag the data block is fenced in.
 pub const DATA_TAG: &str = "assistant_data";
 
-pub const SYSTEM_PROMPT: &str = "You are the owner's main assistant in AmericanAI. The owner runs \
+pub const SYSTEM_PROMPT: &str = "You are the owner's main assistant in RivoBot. The owner runs \
 companies whose AI employees do the work. Your job is to understand what the owner wants and route \
 it to the right company. You never do the work yourself.
 

@@ -152,7 +152,7 @@ pub async fn ext_agent_staffing(
 }
 
 /// Staff an employee on an external agent (`agent_id`), or back on
-/// AmericanAI's own engine (`null`).
+/// RivoBot's own engine (`null`).
 #[tauri::command]
 pub async fn ext_agent_set_staffing(
     state: State<'_, AppState>,

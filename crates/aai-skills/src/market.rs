@@ -14,9 +14,9 @@
 //!
 //! Everything here comes from the package author and is untrusted. The one
 //! label a package cannot give itself is "official": that is decided by
-//! where the package came from (built into AmericanAI), never by what it
+//! where the package came from (built into RivoBot), never by what it
 //! says, and [`claims_first_party`] lets the scan flag packages that use the
-//! AmericanAI name anyway.
+//! RivoBot name anyway.
 
 use crate::manifest::Permissions;
 use crate::signature::SignatureState;
@@ -86,7 +86,7 @@ const MAX_ITEM_CHARS: usize = 100;
 const MAX_SUMMARY_CHARS: usize = 200;
 const MAX_NEVER_CHARS: usize = 300;
 
-/// The languages besides English that AmericanAI's own skills have a summary in.
+/// The languages besides English that RivoBot's own skills have a summary in.
 pub const SUMMARY_LOCALES: [&str; 7] = ["pl", "sv", "de", "es", "fr", "uk", "pt-BR"];
 
 /// Skill name -> locale -> the card's one-line summary in that language, for
@@ -117,7 +117,7 @@ pub fn first_party_summary_source(skill: &str) -> Option<&'static str> {
         .map(String::as_str)
 }
 
-/// The translated summaries of one of AmericanAI's own skills, given the
+/// The translated summaries of one of RivoBot's own skills, given the
 /// skill's current English summary. Empty when it has none, or when they were
 /// made from a different English line (the skill changed since): the screen
 /// then shows English rather than an old translation. Only for built-in and
@@ -253,7 +253,7 @@ pub fn display_name(name: &str, metadata: &BTreeMap<String, String>) -> String {
     }
 }
 
-/// Whether a name presents itself as AmericanAI (any spacing, case,
+/// Whether a name presents itself as RivoBot (any spacing, case,
 /// punctuation or common look-alike letters). Only built-in content may.
 pub fn claims_first_party(name: &str) -> bool {
     let folded: String = name

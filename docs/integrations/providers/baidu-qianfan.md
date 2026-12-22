@@ -150,7 +150,7 @@ via search result, checked 2026-12-18; page not opened). The OpenAI SDK with
 `base_url=https://qianfan.baidubce.com/v2` is shown in community posts, not
 in the official pages checked (unconfirmed).
 
-## Integration notes for AmericanAI
+## Integration notes for RivoBot
 
 - **Adapter:** reuse `openai_compat` with base `https://qianfan.baidubce.com/v2`
   for chat and streaming. A native adapter is not required for chat.

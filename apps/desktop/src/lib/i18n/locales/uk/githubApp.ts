@@ -37,7 +37,7 @@ export default {
   moved: "GitHub тепер є застосунком у Маркетплейсі.",
   movedLink: "Відкрити GitHub",
   stopsTitle: "Це перестане працювати",
-  stopsRepos: "Ці репозиторії зникнуть з AmericanAI разом із налаштуваннями та історією тут: {names}",
+  stopsRepos: "Ці репозиторії зникнуть з RivoBot разом із налаштуваннями та історією тут: {names}",
   stopsAutomations: "Ці автоматизації більше не запускатимуться: {names}",
   stopsChannels: "Ці канали більше не отримуватимуть новин про них: {names}",
   stopsTools: "Працівники втратять інструменти GitHub.",

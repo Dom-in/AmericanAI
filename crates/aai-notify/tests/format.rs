@@ -81,7 +81,7 @@ fn empty_or_hostile_titles_fall_back_to_fixed_text() {
         panic!("expected a toast, got {d:?}")
     };
     assert_eq!(t.title, "Run failed");
-    assert_eq!(t.body, "Open AmericanAI to see what went wrong.");
+    assert_eq!(t.body, "Open RivoBot to see what went wrong.");
     // The hostile id never reaches the route.
     assert_eq!(t.link.id, None);
     assert_eq!(t.link.route().as_deref(), Some("/agents"));

@@ -153,7 +153,7 @@ No Moonshot-specific SDK is documented; the official docs use the OpenAI
 Python and Node SDKs with a custom `base_url`, and the Anthropic-compatible
 endpoint for Anthropic SDKs. Source: https://platform.kimi.ai/docs/api/chat, checked 2026-12-18.
 
-## Integration notes for AmericanAI
+## Integration notes for RivoBot
 
 - **Adapter:** reuse `openai_compat` (`Protocol::OpenAiChat`). Defaults:
   international `https://api.moonshot.ai/v1`; mainland `https://api.moonshot.cn/v1`.

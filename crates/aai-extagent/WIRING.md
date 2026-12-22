@@ -123,9 +123,9 @@ Add an executor kind for runs: `Internal` (today's engine) or
 ## Still to do (outside this crate)
 
 - Claude Code `--permission-prompt-tool` served by aai-mcp so the CLI's own
-  permission requests go through AmericanAI's approval queue; then add the
+  permission requests go through RivoBot's approval queue; then add the
   flag to the Claude allowlist.
-- Claude Code `apiKeyHelper` (via a settings file passed by AmericanAI) to
+- Claude Code `apiKeyHelper` (via a settings file passed by RivoBot) to
   keep the API key out of the CLI's shells; needs a small helper that hands
   the key over once per run.
 - DeepSeek through Claude Code in API-key mode (DeepSeek's

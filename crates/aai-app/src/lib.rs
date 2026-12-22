@@ -1,4 +1,4 @@
-//! AmericanAI composition root.
+//! RivoBot composition root.
 //!
 //! [`AppCore`] wires the subsystems together. The desktop app, the Bridge
 //! service and integration tests all construct one of these; none of them

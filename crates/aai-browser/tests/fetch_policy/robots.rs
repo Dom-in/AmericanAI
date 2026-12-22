@@ -33,7 +33,7 @@ async fn robots_server(status: StatusCode, body: &'static str) -> (String, Robot
     (serve(app).await, state)
 }
 
-const ROBOTS: &str = "User-agent: *\nDisallow: /private/\n\nUser-agent: AmericanAI-Research\nDisallow: /no-research/\nAllow: /\n";
+const ROBOTS: &str = "User-agent: *\nDisallow: /private/\n\nUser-agent: RivoBot-Research\nDisallow: /no-research/\nAllow: /\n";
 
 /// A site that still names the token from before the rename to RivoBot.
 const ROBOTS_OLD_NAME: &str = "User-agent: *\nDisallow: /private/\n\nUser-agent: AmericanAI-Research\nDisallow: /old-name/\nAllow: /\n"; // rebrand:keep: the old token

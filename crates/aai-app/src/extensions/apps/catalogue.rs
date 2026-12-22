@@ -43,7 +43,7 @@ pub enum Provenance {
     Community,
     /// Listed by a third party, publisher not checked.
     Unverified,
-    /// Part of AmericanAI.
+    /// Part of RivoBot.
     Builtin,
 }
 
@@ -148,7 +148,7 @@ pub enum Connect {
         /// Environment variable -> the need whose value it gets.
         env: BTreeMap<String, String>,
     },
-    /// Part of AmericanAI, set up on its own settings page.
+    /// Part of RivoBot, set up on its own settings page.
     Builtin { settings_path: String },
 }
 
@@ -193,7 +193,7 @@ pub enum Support {
     Supported,
     /// The server only accepts OAuth sign-in, which this build does not do yet.
     OauthNotSupported,
-    /// Set up elsewhere in AmericanAI.
+    /// Set up elsewhere in RivoBot.
     Builtin,
 }
 

@@ -6,7 +6,7 @@
 //! can be tested exhaustively and previewed in the UI. The service layer
 //! (`crate::service`) enforces the result at commit, push and pull-request time.
 //!
-//! Serialization format: JSON. It is the format every other AmericanAI
+//! Serialization format: JSON. It is the format every other RivoBot
 //! structure already uses (database JSON columns, IPC to the desktop UI),
 //! `serde_json` is already a dependency, and the commonly used YAML crate for
 //! serde is unmaintained. `RepoPolicy::to_json` / `from_json` are the

@@ -182,7 +182,7 @@ pub fn create_folder(spec: &ExternalAgentSpec) -> ExtResult<()> {
         .map_err(|e| ExtAgentError::io("making an account's folder", e))
 }
 
-/// Remove the account's folder, which AmericanAI made. The caller has signed
+/// Remove the account's folder, which RivoBot made. The caller has signed
 /// the account out with the vendor's own command first.
 pub async fn remove_folder(spec: &ExternalAgentSpec) -> ExtResult<()> {
     let dir = own_folder(spec)?.to_path_buf();

@@ -1,11 +1,11 @@
-//! AmericanAI owner link: one optional owner channel for approvals, notices
+//! RivoBot owner link: one optional owner channel for approvals, notices
 //! and the emergency stop from a phone.
 //!
 //! * **Off by default.** Nothing is stored and no request is made until the
 //!   owner enables a channel at the desk. Disabling deletes the credential.
 //! * **Generic.** [`OwnerChannel`] is the transport; [`OwnerLink`] holds every
 //!   security rule, so Telegram ([`channels::telegram`]) and the future
-//!   AmericanAI phone app share them:
+//!   RivoBot phone app share them:
 //!   - exactly ONE paired sender; everyone else is ignored silently and logged;
 //!   - pairing with a one-time 8-character code valid for 10 minutes;
 //!   - decisions only via single-use, expiring button tokens bound to one

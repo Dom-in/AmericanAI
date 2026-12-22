@@ -2,7 +2,7 @@
 //!
 //! **On the owner's installation** (the Bridge hub), [`RemoteWork::offload`]
 //! gives an assigned task that has not started to a paired device that runs
-//! its own AmericanAI worker. It becomes a leased Bridge task; the
+//! its own RivoBot worker. It becomes a leased Bridge task; the
 //! organisation task is `InProgress` while the device has it, which keeps the
 //! local [`crate::Worker`] away from it (the worker only starts assigned
 //! tasks and resumes tasks with a local run). What comes back goes through

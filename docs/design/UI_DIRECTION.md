@@ -1,4 +1,4 @@
-# AmericanAI UI direction (informed by a study of OpenBot)
+# RivoBot UI direction (informed by a study of OpenBot)
 
 Written 2026-12-17. Audience: the front-end engineer(s) working in `apps/desktop`.
 
@@ -6,7 +6,7 @@ Sources studied:
 
 - OpenBot repository `openbot-hub/openbot`, shallow clone of `main` at commit `cd9d5cfb73d4154c2e4c48b987d39f44932ce062` (package version 0.92.0), read locally. Nothing from it was run, built or copied into this repository.
 - https://openbot.run/ , /guides/openbot-101 and /changelog, through a fetch tool that returns condensed text only.
-- AmericanAI `apps/desktop/src` as it stood on the same day (read only; another engineer was editing it).
+- RivoBot `apps/desktop/src` as it stood on the same day (read only; another engineer was editing it).
 - The public npm registry, for library versions and licence fields.
 
 How to read the evidence markers:
@@ -16,7 +16,7 @@ How to read the evidence markers:
 - **[S]** stated in text on openbot.run.
 - **[I]** inference.
 
-Everything in section 2 and 3 describes OpenBot in our own words. Pixel and millisecond figures are measurements of how their product behaves; they are facts, not code. Section 4 onwards is AmericanAI's own design.
+Everything in section 2 and 3 describes OpenBot in our own words. Pixel and millisecond figures are measurements of how their product behaves; they are facts, not code. Section 4 onwards is RivoBot's own design.
 
 ---
 
@@ -36,7 +36,7 @@ What PolyForm Noncommercial 1.0.0 permits, from the licence text itself [C]: use
 
 ### 1.2 Conclusion
 
-AmericanAI is a product its owner intends to own and potentially sell, and it competes in the same category. **Nothing authored by OpenBot may be reused**: no source code, no CSS, no token file, no icon paths, no avatar/mascot artwork, no logos, no screenshots, no interface wording, no marketplace templates, no sounds, no names of branded features. This holds even for small snippets. Their custom icon set is included in this: the shapes live in `packages/brand/src/icons.ts` with no third-party licence note, so they are OpenBot's own work under the noncommercial licence even where they resemble a public icon family [C2].
+RivoBot is a product its owner intends to own and potentially sell, and it competes in the same category. **Nothing authored by OpenBot may be reused**: no source code, no CSS, no token file, no icon paths, no avatar/mascot artwork, no logos, no screenshots, no interface wording, no marketplace templates, no sounds, no names of branded features. This holds even for small snippets. Their custom icon set is included in this: the shapes live in `packages/brand/src/icons.ts` with no third-party licence note, so they are OpenBot's own work under the noncommercial licence even where they resemble a public icon family [C2].
 
 What is free to use:
 
@@ -46,7 +46,7 @@ What is free to use:
 
 Working rule for the team: implement from this brief, not with the OpenBot source open beside the editor. The scratch clone used for this study sits outside the repository and should be deleted once this brief is accepted.
 
-This is not legal advice. If AmericanAI is to be sold, have this section reviewed.
+This is not legal advice. If RivoBot is to be sold, have this section reviewed.
 
 ### 1.3 Third-party UI dependencies of OpenBot, and whether we can use them directly
 
@@ -250,13 +250,13 @@ Not worth copying: the signal-based page switch (we have a router and deep links
 
 ---
 
-## 4. Direction for AmericanAI
+## 4. Direction for RivoBot
 
 ### 4.0 Identity: where we deliberately differ
 
-OpenBot feels like a friendly messenger for a handful of agents. AmericanAI is a **company operations console**: an owner supervising organisations, budgets, approvals and evidence. Same level of finish, different character.
+OpenBot feels like a friendly messenger for a handful of agents. RivoBot is a **company operations console**: an owner supervising organisations, budgets, approvals and evidence. Same level of finish, different character.
 
-| Aspect | OpenBot | AmericanAI |
+| Aspect | OpenBot | RivoBot |
 |---|---|---|
 | Metaphor | Contacts and chats | Organisation, work and accountability |
 | Neutrals | Hue-free grey | Cool blue-grey (as today) |
@@ -340,7 +340,7 @@ Nothing over 240 ms. Hover styles inside `@media (hover: hover) and (pointer: fi
 
 ```
 +--------------------------------------------------------------------------------+
-| [A] AmericanAI  Company v |  Search or run a command  Ctrl+K  | Appr 3  Bell  STOP  _ [] X |  40
+| [A] RivoBot  Company v |  Search or run a command  Ctrl+K  | Appr 3  Bell  STOP  _ [] X |  40
 +----+-----------------+-----------------------------------------+---------------+
 |    |                 | Page header: title, tabs, actions   44  |               |
 | R  |  Context list   +-----------------------------------------+   Inspector   |

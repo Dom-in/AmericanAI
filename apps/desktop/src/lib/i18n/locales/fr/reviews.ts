@@ -49,7 +49,7 @@ export default {
   handedInBy: "Rendue par {name}",
   anUnknownEmployee: "un employé inconnu",
   noSummary: "L'employé l'a rendu sans résumé.",
-  outsideSays: "L'application d'IA externe écrit (ses propres mots, non vérifiés par AmericanAI) :",
+  outsideSays: "L'application d'IA externe écrit (ses propres mots, non vérifiés par RivoBot) :",
   outsideSaidNothing: "L'application d'IA externe a terminé sans message.",
   readFullRun: "Voir tout ce que l'employé a fait",
   noCriteria: "Cette tâche n'a pas de conditions à cocher : l'accepter, c'est accepter le travail tel quel.",

@@ -195,7 +195,7 @@ pub(super) fn transport(
             Ok(McpTransport::Stdio(config))
         }
         Connect::Builtin { .. } => Err(CoreError::Invalid(
-            "this app is part of AmericanAI and is set up on its own page".into(),
+            "this app is part of RivoBot and is set up on its own page".into(),
         )),
     }
 }

@@ -1,6 +1,6 @@
 [package]
 name = "aai-comms"
-description = "AmericanAI internal communication platform (channels, messages, task discussions, inbox) and owner notifications."
+description = "RivoBot internal communication platform (channels, messages, task discussions, inbox) and owner notifications."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

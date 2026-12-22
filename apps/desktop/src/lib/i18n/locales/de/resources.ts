@@ -12,7 +12,7 @@ export default {
   knownCostToday: "Bekannte Kosten heute",
   plusUnknown: {"one": "plus {count} Anfrage mit unbekannten Kosten", "other": "plus {count} Anfragen mit unbekannten Kosten"},
   noUnknown: "keine Anfrage mit unbekannten Kosten",
-  notice: "Limitbalken erscheinen nur, wo ein Limit wirklich bekannt ist: derzeit ein Monatsbudget, das Sie für ein Konto festlegen. KI-Dienste teilen AmericanAI weder ihre Tempolimits noch Ihr Restguthaben mit{headers}, daher wird nichts angezeigt oder geschätzt. Online-Konten nutzen hier API-Schlüssel, und der KI-Dienst berechnet jede Anfrage; die Anmeldung mit einem Abo wird nicht unterstützt.",
+  notice: "Limitbalken erscheinen nur, wo ein Limit wirklich bekannt ist: derzeit ein Monatsbudget, das Sie für ein Konto festlegen. KI-Dienste teilen RivoBot weder ihre Tempolimits noch Ihr Restguthaben mit{headers}, daher wird nichts angezeigt oder geschätzt. Online-Konten nutzen hier API-Schlüssel, und der KI-Dienst berechnet jede Anfrage; die Anmeldung mit einem Abo wird nicht unterstützt.",
   noticeHeaders: "(ihre Ratenlimit-Header werden nicht erfasst)",
   foot: "„Heute“ zählt ab {dayStart}. Dieser Monat ist der Kalendermonat in UTC (ab {monthStart}), der Zeitraum, den Monatsbudgets verwenden. Fehler umfassen die letzten 24 Stunden.",
   defaultModelFailed: "Das Standardmodell konnte nicht geändert werden",

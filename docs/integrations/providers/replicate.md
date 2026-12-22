@@ -8,7 +8,7 @@ an `input` object whose shape is defined per model, then wait for it, poll
 it, or stream its output over server-sent events. It is not a chat API and
 no official OpenAI-compatible endpoint was found. Billing is by compute time
 for most models, or per input/output for some official models. It is not in
-the AmericanAI catalogue.
+the RivoBot catalogue.
 
 Sources: https://replicate.com/docs/reference/http and
 https://replicate.com/docs/topics/billing (checked 2026-12-18).
@@ -121,7 +121,7 @@ throughout the docs (e.g. https://replicate.com/docs/get-started/python,
 checked 2026-12-18). Replicate also has an MCP server
 (https://replicate.com/docs/reference/mcp).
 
-## Integration notes for AmericanAI
+## Integration notes for RivoBot
 
 - **Adapter:** cannot reuse `openai_compat`. A native adapter would need to:
   create a prediction for `owner/name`, map `ChatRequest` messages into the

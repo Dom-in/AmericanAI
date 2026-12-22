@@ -45,7 +45,7 @@ Each server panel shows a **Next:** line telling you the next step.
    tools listed. If the server adds, removes or changes a tool, the approval is
    withdrawn automatically ("Tool list changed: approval withdrawn").
 5. Grant the server to the company and the employee (below), then **restart
-   AmericanAI**. Newly approved servers reach employees after a restart.
+   RivoBot**. Newly approved servers reach employees after a restart.
 
 ### Other actions
 
@@ -66,7 +66,7 @@ Each server panel shows a **Next:** line telling you the next step.
 A skill is a set of instructions an employee can be given for a kind of work. A
 skill adds no tools or permissions.
 
-Open **More > Skills**. The built-in package, **AmericanAI starter skills**
+Open **More > Skills**. The built-in package, **RivoBot starter skills**
 (marked **Built in**), contains: acceptance criteria, bug report triage, code
 review checklist, handover note and research with citations.
 
@@ -77,7 +77,7 @@ review checklist, handover note and research with citations.
 A skill reaches an employee only when its package is installed and on, and both
 the company and the employee hold its grant.
 
-### Download a skill made by AmericanAI
+### Download a skill made by RivoBot
 
 Some skills are not part of the app. You download the ones you want:
 
@@ -104,7 +104,7 @@ takes no orders from it.
 
 1. In Discord, open Server Settings, then Integrations, and make a webhook for the
    channel. Copy its URL. ([Discord's guide](https://support.discord.com/hc/en-us/articles/228383668-Intro-to-Webhooks))
-2. In AmericanAI, press **Connect a channel** and paste the address.
+2. In RivoBot, press **Connect a channel** and paste the address.
 3. Choose repositories and what to post: pull requests opened or merged, checks
    failed or fixed, releases, new issues. You can add work from one company: tasks
    finished and things that need you.
@@ -118,7 +118,7 @@ Good to know:
 - A private repository needs a separate yes, because everyone in the channel can
   read the messages. If a public repository becomes private later, posting from it
   stops until you say yes.
-- GitHub is checked every few minutes while AmericanAI is open. Only news from the
+- GitHub is checked every few minutes while RivoBot is open. Only news from the
   moment you switch it on is posted, gathered into as few messages as possible.
 - Quiet hours and the emergency stop hold posts back. News older than two days is
   not posted.

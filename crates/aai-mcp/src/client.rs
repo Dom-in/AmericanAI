@@ -52,7 +52,7 @@ pub struct ClientOptions {
 impl Default for ClientOptions {
     fn default() -> Self {
         Self {
-            client_name: "AmericanAI".into(),
+            client_name: "RivoBot".into(),
             client_version: env!("CARGO_PKG_VERSION").into(),
             era_hint: None,
             probe_timeout: Duration::from_secs(5),

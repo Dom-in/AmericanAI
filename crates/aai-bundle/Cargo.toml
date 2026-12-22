@@ -1,6 +1,6 @@
 [package]
 name = "aai-bundle"
-description = "AmericanAI company bundles: export a company setup as versioned JSON and import it safely (preview, then apply)."
+description = "RivoBot company bundles: export a company setup as versioned JSON and import it safely (preview, then apply)."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

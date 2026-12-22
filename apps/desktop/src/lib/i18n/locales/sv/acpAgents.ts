@@ -1,6 +1,6 @@
 export default {
   title: "Lägg till en annan agent",
-  intro: "Om ett agentprogram på den här datorn talar det öppna Agent Client Protocol (ACP) kan en medarbetare arbeta genom det. AmericanAI har inte kontrollerat något sådant program åt dig.",
+  intro: "Om ett agentprogram på den här datorn talar det öppna Agent Client Protocol (ACP) kan en medarbetare arbeta genom det. RivoBot har inte kontrollerat något sådant program åt dig.",
   open: "Lägg till en agent",
   name: "Namn",
   program: "Program",
@@ -16,7 +16,7 @@ export default {
   added: "{name} har lagts till",
   addedNext: "Första starten väntar på ditt godkännande.",
   addFailed: "Det gick inte att lägga till agenten",
-  termsSource: "Bekräftat av dig när du lade till den. AmericanAI har inte kontrollerat villkoren.",
+  termsSource: "Bekräftat av dig när du lade till den. RivoBot har inte kontrollerat villkoren.",
   noKey: "Inte inställt för den här agenten.",
   sandboxNote: "Talar Agent Client Protocol. När den ber om tillåtelse bestämmer du, en gång i taget.",
 };

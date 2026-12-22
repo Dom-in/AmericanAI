@@ -4,7 +4,7 @@
 //! long-polls for inbound events and acknowledges button presses. Every
 //! security rule (one paired sender, single-use tokens bound to one approval,
 //! no critical approvals off-desk, /stop, rate limits, audit) lives in
-//! [`crate::OwnerLink`], so a new channel (the AmericanAI phone app) inherits
+//! [`crate::OwnerLink`], so a new channel (the RivoBot phone app) inherits
 //! them by implementing these two traits.
 
 use crate::error::ChannelError;

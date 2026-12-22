@@ -1,6 +1,6 @@
-//! First-party skills (the "AmericanAI Essentials" in the marketplace).
+//! First-party skills (the "RivoBot Essentials" in the marketplace).
 //!
-//! Working-practice skills written for AmericanAI ship inside the binary as
+//! Working-practice skills written for RivoBot ship inside the binary as
 //! data. They are installed through the same pipeline as any
 //! other package (copy, inventory, scan, integrity hash) and then approved
 //! automatically as first-party content, with **no** permissions: they are
@@ -40,7 +40,7 @@ pub const BUILTIN_DEFAULT_ON: &[&str] = &[
     "working-in-americanai",
 ];
 /// Built-in skills shown in the marketplace's Featured row. Only built-ins can
-/// be featured: it is an editorial choice by AmericanAI, not a popularity count.
+/// be featured: it is an editorial choice by RivoBot, not a popularity count.
 pub const BUILTIN_FEATURED: &[&str] =
     &["working-in-americanai", "meeting-actions", "release-notes"];
 /// Skills that used to be built in and are now downloaded from the
@@ -290,7 +290,7 @@ impl SkillService {
         let staged = match written {
             Ok(()) => {
                 let opts = StageOptions {
-                    origin: "built into AmericanAI".to_string(),
+                    origin: "built into RivoBot".to_string(),
                     first_party: true,
                     ..StageOptions::default()
                 };

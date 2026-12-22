@@ -19,8 +19,8 @@ pub struct AnswerPage {
 impl Default for AnswerPage {
     fn default() -> Self {
         Self {
-            title: "Go back to AmericanAI".into(),
-            text: "AmericanAI received the answer. You can close this tab and see the result in the app.".into(),
+            title: "Go back to RivoBot".into(),
+            text: "RivoBot received the answer. You can close this tab and see the result in the app.".into(),
         }
     }
 }

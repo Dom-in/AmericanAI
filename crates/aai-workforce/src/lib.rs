@@ -1,4 +1,4 @@
-//! AmericanAI workforce orchestration.
+//! RivoBot workforce orchestration.
 //!
 //! Domain crates do not depend on each other. This crate is where they meet:
 //! it implements the runtime's `ModelClient` over the router and gateway, and

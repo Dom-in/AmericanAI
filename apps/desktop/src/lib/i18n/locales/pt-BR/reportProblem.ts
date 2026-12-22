@@ -2,7 +2,7 @@ export default {
   title: "Relatar um problema",
   public: "O relato é público: qualquer pessoa na internet pode ler.",
   filled: "O formulário abre no seu navegador com apenas isto preenchido:",
-  version: "Versão do AmericanAI",
+  version: "Versão do RivoBot",
   windows: "Windows",
   unknown: "Desconhecida. Você pode escrever no formulário.",
   you: "Você escreve o que aconteceu e envia o relato por conta própria no GitHub. Para isso, precisa de uma conta do GitHub.",

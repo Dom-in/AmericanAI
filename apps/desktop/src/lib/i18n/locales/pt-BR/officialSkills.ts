@@ -41,10 +41,10 @@ export default {
   removeBody: "Todos que têm a habilidade a perdem e os arquivos baixados são apagados. Você pode baixá-la de novo quando quiser.",
   removed: "{name} foi removida",
   notRemoved: "Não foi possível remover {name}",
-  howItWorks: "Escrita pelo AmericanAI. Não faz parte do aplicativo: ao baixar, ela vem da página deste projeto no GitHub, é verificado se é exatamente a versão da lista e ela é mostrada a você antes que alguém possa usá-la.",
+  howItWorks: "Escrita pelo RivoBot. Não faz parte do aplicativo: ao baixar, ela vem da página deste projeto no GitHub, é verificado se é exatamente a versão da lista e ela é mostrada a você antes que alguém possa usá-la.",
   trust: "Oficial: confere com a lista deste aplicativo",
   source: "Arquivos no GitHub",
   hosts: "Sites que ela espera usar",
   hostsNote: "Para informação. O que cada funcionário pode abrir é decidido pelas regras dele e da empresa.",
-  reviewDescription: "Escrita pelo AmericanAI e conferida com a lista deste aplicativo. Depois de aprovar, você escolhe quem recebe.",
+  reviewDescription: "Escrita pelo RivoBot e conferida com a lista deste aplicativo. Depois de aprovar, você escolhe quem recebe.",
 };

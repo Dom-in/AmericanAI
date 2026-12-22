@@ -39,7 +39,7 @@ async fn app_lock(cx: &Ctx<'_>, out: &mut Vec<Finding>) -> CheckResult<()> {
             "Anyone who can open the app is the owner",
         )
         .explain(format!(
-            "{state} Whoever can use this Windows account can open AmericanAI and approve \
+            "{state} Whoever can use this Windows account can open RivoBot and approve \
                  actions, change settings and read every company's work without a password. \
                  Turn on the app lock to require a password or PIN."
         ))
@@ -62,7 +62,7 @@ async fn audit_markers(cx: &Ctx<'_>, out: &mut Vec<Finding>) -> CheckResult<()> 
             TAMPER_ACTION,
             ids::AUDIT_TAMPER_DETECTED,
             "The audit trail recorded signs of tampering",
-            "AmericanAI once found audit entries removed or replaced and recorded that it did. \
+            "RivoBot once found audit entries removed or replaced and recorded that it did. \
              Someone with access to the data folder may have edited the database. Open the Audit \
              Log, verify the trail, and restore from a backup you trust if needed.",
         ),

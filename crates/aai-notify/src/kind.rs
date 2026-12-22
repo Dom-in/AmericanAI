@@ -240,10 +240,10 @@ impl NotifyKind {
     pub fn hint(self) -> &'static str {
         use KindClass::*;
         match self.class() {
-            WaitingOnYou => "Open AmericanAI to decide.",
-            Problem => "Open AmericanAI to see what went wrong.",
-            Critical => "Open AmericanAI now.",
-            Info | Chatty => "Open AmericanAI for details.",
+            WaitingOnYou => "Open RivoBot to decide.",
+            Problem => "Open RivoBot to see what went wrong.",
+            Critical => "Open RivoBot now.",
+            Info | Chatty => "Open RivoBot for details.",
         }
     }
 

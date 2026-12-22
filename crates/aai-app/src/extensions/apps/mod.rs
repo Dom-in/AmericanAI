@@ -131,7 +131,7 @@ impl AppCore {
                     "this app signs you in with the browser, which has not been tried with it yet"
                         .into()
                 }
-                _ => "this app is part of AmericanAI and is set up on its own page".into(),
+                _ => "this app is part of RivoBot and is set up on its own page".into(),
             }));
         }
         match &input.scope {

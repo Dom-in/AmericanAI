@@ -7,7 +7,7 @@ use super::{Finding, FindingKind, Report, Severity};
 use crate::manifest::Permissions;
 use serde_json::Value;
 
-/// The `kind` an AmericanAI agent profile file declares (same as aai-jobs).
+/// The `kind` an RivoBot agent profile file declares (same as aai-jobs).
 const AGENT_KIND: &str = "americanai.agent";
 
 /// Keys that would choose a model, a provider or a price.

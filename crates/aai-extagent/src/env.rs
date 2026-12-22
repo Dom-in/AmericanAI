@@ -2,7 +2,7 @@
 //!
 //! The base allowlist is what a Windows program (or a node/python shim) needs
 //! to start, plus the profile variables a CLI uses to find *its own* login
-//! (USERPROFILE, APPDATA, LOCALAPPDATA, HOME). AmericanAI never looks inside
+//! (USERPROFILE, APPDATA, LOCALAPPDATA, HOME). RivoBot never looks inside
 //! those folders. Everything else, including every API key in the app's own
 //! environment, is dropped unless the spec names it, and the spec may not
 //! name secret-looking variables.

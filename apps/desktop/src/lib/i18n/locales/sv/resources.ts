@@ -12,7 +12,7 @@ export default {
   knownCostToday: "Känd kostnad i dag",
   plusUnknown: {"one": "plus {count} anrop med okänd kostnad", "other": "plus {count} anrop med okänd kostnad"},
   noUnknown: "inga anrop med okänd kostnad",
-  notice: "Gränsstaplar visas bara där en gräns verkligen är känd: i dag är det en månadsbudget du satt på ett konto. AI-tjänster talar inte om för AmericanAI vilka hastighetsgränser de har eller hur mycket du har kvar{headers}, så inget visas eller gissas. Konton på nätet använder API-nycklar här, och AI-tjänsten tar betalt för varje begäran; inloggning med en prenumeration stöds inte.",
+  notice: "Gränsstaplar visas bara där en gräns verkligen är känd: i dag är det en månadsbudget du satt på ett konto. AI-tjänster talar inte om för RivoBot vilka hastighetsgränser de har eller hur mycket du har kvar{headers}, så inget visas eller gissas. Konton på nätet använder API-nycklar här, och AI-tjänsten tar betalt för varje begäran; inloggning med en prenumeration stöds inte.",
   noticeHeaders: "(deras hastighetsgränshuvuden registreras inte)",
   foot: "I dag räknas från {dayStart}. Den här månaden är kalendermånaden i UTC (från {monthStart}), perioden som månadsbudgetar använder. Fel gäller de senaste 24 timmarna.",
   defaultModelFailed: "Standardmodellen kunde inte ändras",

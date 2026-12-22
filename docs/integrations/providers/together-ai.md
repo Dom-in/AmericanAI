@@ -2,7 +2,7 @@
 
 ## Summary
 
-Together AI hosts many open-weight models through a serverless, OpenAI-compatible API. It also offers dedicated endpoints, fine-tuning and batch processing. AmericanAI already has `ProviderKind::Together` with `https://api.together.xyz/v1`. The current docs use **`https://api.together.ai/v1`** instead. Billing is prepaid, a first purchase of at least $15 is required before inference works, and a zero balance returns 402.
+Together AI hosts many open-weight models through a serverless, OpenAI-compatible API. It also offers dedicated endpoints, fine-tuning and batch processing. RivoBot already has `ProviderKind::Together` with `https://api.together.xyz/v1`. The current docs use **`https://api.together.ai/v1`** instead. Billing is prepaid, a first purchase of at least $15 is required before inference works, and a zero balance returns 402.
 
 Every fact below was checked on 2026-12-18 against the URL given next to it.
 
@@ -90,7 +90,7 @@ https://status.together.ai. Source: https://docs.together.ai/docs/administration
 - TypeScript: `together-ai` (from the code samples in https://docs.together.ai/openapi.yaml).
 - Checked 2026-12-18.
 
-## Integration notes for AmericanAI
+## Integration notes for RivoBot
 
 - **Adapter:** keep `openai_compat`. **Change the default base URL to `https://api.together.ai/v1`**, the documented host.
 - **Request encoding:** don't send `logit_bias`. Read reasoning from `reasoning` or `reasoning_content`.

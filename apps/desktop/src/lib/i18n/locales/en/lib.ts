@@ -121,7 +121,7 @@ export default {
   "failure.no_route.title": "No usable account for this model",
   "failure.no_route.advice": "Every account with this model is paused after errors, switched off or over its monthly limit. Wait a little, clear the error in AI Accounts, or pick another model.",
   "failure.internal.title": "Internal error",
-  "failure.internal.advice": "Something failed inside AmericanAI. The log file in the data folder has the details.",
+  "failure.internal.advice": "Something failed inside RivoBot. The log file in the data folder has the details.",
   "failure.fallback.title": "Request failed",
   "failure.fallback.advice": "The request did not complete.",
   "failureClass.transient": "Temporary",

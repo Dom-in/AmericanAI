@@ -13,7 +13,7 @@ export default {
   details: "Detalhes:",
   restartTitle: "Reiniciar para instalar a atualização?",
   restartInstall: "Reiniciar e instalar",
-  restartBody: "O AmericanAI vai fechar, instalar a versão {version} e iniciar de novo. Automações em execução e servidores de ferramentas conectados são parados primeiro; o trabalho em andamento é retomado após a reinicialização, como após qualquer reinicialização.",
+  restartBody: "O RivoBot vai fechar, instalar a versão {version} e iniciar de novo. Automações em execução e servidores de ferramentas conectados são parados primeiro; o trabalho em andamento é retomado após a reinicialização, como após qualquer reinicialização.",
   dataUntouched: "O instalador não mexe na sua pasta de dados.",
   available: "A versão {version} está disponível",
   released: "Lançada em {date}.",
@@ -22,6 +22,6 @@ export default {
   downloadInstall: "Baixar e instalar",
   starting: "Iniciando",
   devBuild: "Esta é uma versão de desenvolvimento: as atualizações podem ser verificadas e baixadas aqui, mas não instaladas.",
-  autoCheck: "Procurar atualizações ao iniciar o AmericanAI",
+  autoCheck: "Procurar atualizações ao iniciar o RivoBot",
   autoCheckHint: "Só procura uma nova versão assinada. O download e a instalação sempre esperam por você.",
 };

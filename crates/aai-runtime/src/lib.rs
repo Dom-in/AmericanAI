@@ -1,6 +1,6 @@
-//! AmericanAI agent runtime.
+//! RivoBot agent runtime.
 //!
-//! The central rule: **AmericanAI owns the employee's work; a model is a
+//! The central rule: **RivoBot owns the employee's work; a model is a
 //! replaceable worker.** A [`Run`] is one employee pursuing one objective. Its
 //! transcript, structured progress notes, tool execution records and handover
 //! reports are persisted after every step, in a provider-neutral form. Any

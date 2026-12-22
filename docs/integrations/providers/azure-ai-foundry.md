@@ -9,7 +9,7 @@ Mistral, Anthropic and others) from the same resource. Since August 2025 there
 is a "v1" API at `https://<resource>.openai.azure.com/openai/v1/` that works
 with the standard OpenAI client and no longer needs a dated `api-version`.
 
-AmericanAI has no `ProviderKind` for it. `PROVIDERS.md` says Azure with an API
+RivoBot has no `ProviderKind` for it. `PROVIDERS.md` says Azure with an API
 key "might work through Custom, untested". This research says yes, the v1 API
 is designed for that, with two caveats (deployment names, `api-key` header)
 listed below.
@@ -33,7 +33,7 @@ Every fact below was checked 2026-12-18 against the linked page unless marked
   checked 2026-12-18).
 - Entra ID requires the `Cognitive Services OpenAI User` role. Entra/OAuth is
   official, but it is for the user's Azure tenant, not a consumer
-  subscription. AmericanAI does not support it today.
+  subscription. RivoBot does not support it today.
 - Key format: a resource key from the Azure portal; format not documented on
   the pages checked (unconfirmed).
 
@@ -93,7 +93,7 @@ Important: chat calls need the **deployment name**. Whether this endpoint
 lists the resource's deployments or the base models available to it is not
 stated (unconfirmed; the legacy equivalent listed base models). Listing
 deployments officially goes through Azure Resource Manager (management API,
-Entra token), which AmericanAI cannot call with an API key. So with key auth,
+Entra token), which RivoBot cannot call with an API key. So with key auth,
 the owner must type deployment names in manually (`add_manual_model`).
 
 Model input-token limits are published per model in
@@ -172,7 +172,7 @@ JavaScript, Go, Java) with `base_url` set to `.../openai/v1/`, plus
 (https://learn.microsoft.com/en-us/azure/foundry/openai/api-version-lifecycle,
 checked 2026-12-18). The older `AzureOpenAI()` client still exists.
 
-## Integration notes for AmericanAI
+## Integration notes for RivoBot
 
 - **Reuse `openai_compat`**: yes, with a new `ProviderKind::AzureOpenAi`
   (or document the Custom route). Needs:

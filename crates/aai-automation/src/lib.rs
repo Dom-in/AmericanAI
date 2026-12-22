@@ -1,4 +1,4 @@
-//! AmericanAI automation and scheduling engine.
+//! RivoBot automation and scheduling engine.
 //!
 //! The engine behind "every morning research industry news", "when a GitHub
 //! issue appears assign an employee", "when a build fails notify the

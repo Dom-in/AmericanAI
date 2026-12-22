@@ -20,7 +20,7 @@ Checked 2026-12-18. Ideas only: no code, assets, icons or wording copied. Nothin
 | Licence / price | MIT. The site says there is no paid edition; model providers charge separately [P] https://openclaw.ai (checked 2026-12-18). An "Enterprise" menu link exists but its purpose is unclear [U] |
 | Scale | About 396k GitHub stars, 83k forks, 5k+ open issues (as shown 2026-12-18) [P]. Formerly "Clawdbot"/"Moltbot", created by Peter Steinberger [T] |
 
-**Difference from AmericanAI [I]:** OpenClaw is one assistant (or a few routed agents) per install, reached from your phone. It has no companies, hierarchy, task board, evidence-gated reviews or audit chain. Paperclip describes it as "the employee" to Paperclip's "company" (see COMPETITORS.md). It does better at reach (channels, phone) and at the depth of its operator tooling.
+**Difference from RivoBot [I]:** OpenClaw is one assistant (or a few routed agents) per install, reached from your phone. It has no companies, hierarchy, task board, evidence-gated reviews or audit chain. Paperclip describes it as "the employee" to Paperclip's "company" (see COMPETITORS.md). It does better at reach (channels, phone) and at the depth of its operator tooling.
 
 ## 2. Core features and UX patterns
 
@@ -71,10 +71,10 @@ Source: https://docs.openclaw.ai/tools/skills [P]
 - The skill catalogue in the prompt has a character budget: descriptions are shortened, then dropped, and dropped skills stay findable through a `skills_search` tool.
 - `skills verify` checks a "trust envelope"; operators can set an install policy. Plugins (model harnesses, channels, tools) are built on a plugin SDK and shared via **ClawHub** (https://clawhub.ai).
 
-## 7. What it does better than AmericanAI today
+## 7. What it does better than RivoBot today
 
 Compared with README.md, ROADMAP.md, docs/user-guide/ and `apps/desktop/src/app/nav.ts` (Communication and Bridge are still "planned"):
-1. **Reach:** the owner can talk to and approve from a phone or chat app. AmericanAI is desktop-only; approvals only appear on Work > Reviews.
+1. **Reach:** the owner can talk to and approve from a phone or chat app. RivoBot is desktop-only; approvals only appear on Work > Reviews.
 2. **Approval ergonomics:** we offer only Allow once and Deny. OpenClaw adds scoped, expiring "allow always" grants and an automated first-pass reviewer.
 3. **Self-diagnosis:** a security audit with check IDs and auto-fixes. We have audit-chain verification but no configuration health check.
 4. **Model failover in practice:** rotation across credentials within a provider, and temporary fallbacks that revert on their own, are live. Our app chat still uses one chosen account (ROADMAP phase 2/3).
@@ -109,7 +109,7 @@ Compared with README.md, ROADMAP.md, docs/user-guide/ and `apps/desktop/src/app/
 
 ## 10. Do NOT copy
 
-- The "one trusted operator per gateway" trust model as a product boundary: AmericanAI has users, roles and companies, so isolation between companies must hold.
+- The "one trusted operator per gateway" trust model as a product boundary: RivoBot has users, roles and companies, so isolation between companies must hold.
 - Unsandboxed host execution as the default, and a "full" mode that skips prompts. Our default stays Ask first.
 - An open, unreviewed public skill/plugin hub.
 - Any install path that pipes a remote script into a shell.

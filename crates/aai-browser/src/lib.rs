@@ -1,4 +1,4 @@
-//! AmericanAI web research layer.
+//! RivoBot web research layer.
 //!
 //! How AI employees read the public web: guarded fetching, search through
 //! provider APIs, extraction into readable documents, and persisted research

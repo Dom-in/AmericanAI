@@ -1,6 +1,6 @@
 export default {
   use: "Użyj swojego konta {account}",
-  how: "Logujesz się na stronie {vendor}. AmericanAI nigdy nie widzi twojego hasła.",
+  how: "Logujesz się na stronie {vendor}. RivoBot nigdy nie widzi twojego hasła.",
   notInstalled: "Na tym komputerze nie ma jeszcze aplikacji {app} firmy {vendor}. Jest potrzebna, aby używać tu twojego konta.",
   getApp: "Otwórz stronę pobierania",
   checkAgain: "Sprawdź ponownie",
@@ -53,7 +53,7 @@ export default {
   signOutBodyOne: "Wylogowane zostanie tylko to konto; pozostałe bez zmian. Pracownicy, którzy z niego korzystają, poczekają, aż zalogujesz się ponownie.",
   remove: "Usuń",
   removeTitle: "Usunąć konto {name}?",
-  removeBody: "{app} wyloguje to konto. Potem AmericanAI usunie folder, który dla niego utworzyło, razem z ustawieniami i historią tego konta w {app}. Samo konto w {vendor} zostanie, a pozostałe konta się nie zmienią.",
+  removeBody: "{app} wyloguje to konto. Potem RivoBot usunie folder, który dla niego utworzyło, razem z ustawieniami i historią tego konta w {app}. Samo konto w {vendor} zostanie, a pozostałe konta się nie zmienią.",
   removeUsedTitle: "Konto {name} jest nadal używane",
   removeUsedBody: "Przez to konto pracują: {names}. Najpierw wybierz dla nich coś innego.",
   removed: "Usunięto konto {name}",

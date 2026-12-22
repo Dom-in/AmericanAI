@@ -1,6 +1,6 @@
 [package]
 name = "aai-digest"
-description = "AmericanAI owner digest: what needs attention, waiting-on-you badges and the Today summary, read from recorded data without any model."
+description = "RivoBot owner digest: what needs attention, waiting-on-you badges and the Today summary, read from recorded data without any model."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

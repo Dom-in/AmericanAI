@@ -559,7 +559,7 @@ impl IssueWatcher {
                 Some(n) => format!("The fix for this issue was merged in #{n}."),
                 None => "The fix for this issue was merged.".to_string(),
             }),
-            ClaimState::Abandoned => Some("AmericanAI has stopped working on this issue. A maintainer may want to take it from here.".to_string()),
+            ClaimState::Abandoned => Some("RivoBot has stopped working on this issue. A maintainer may want to take it from here.".to_string()),
             _ => None,
         };
         let finished = !claim.state.is_active();
@@ -624,7 +624,7 @@ impl IssueWatcher {
     }
 }
 
-const START_COMMENT: &str = "AmericanAI has picked up this issue and an AI employee is working on it. Progress will be reported here.";
+const START_COMMENT: &str = "RivoBot has picked up this issue and an AI employee is working on it. Progress will be reported here.";
 
 struct Fetched {
     issues: Vec<Issue>,

@@ -146,7 +146,7 @@ impl AppCore {
     }
 
     /// Staff an employee on an external agent CLI (`Some(agent id)`), or put
-    /// them back on AmericanAI's own engine (`None`). Their tasks then run
+    /// them back on RivoBot's own engine (`None`). Their tasks then run
     /// through that CLI, behind its launch gate.
     pub async fn ext_agent_set_staffing(
         &self,

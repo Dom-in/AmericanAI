@@ -1,4 +1,4 @@
-//! "Check my setup": model-free checks of an AmericanAI installation.
+//! "Check my setup": model-free checks of an RivoBot installation.
 //!
 //! [`run_checkup`] reads the database (read-only `SELECT`s and the public
 //! types of the crates that own the data) and returns a [`Report`] of

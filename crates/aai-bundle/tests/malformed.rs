@@ -126,11 +126,11 @@ fn not_json_or_not_a_bundle() {
     rejects("[1, 2, 3]", "JSON object");
     rejects(
         &edited(|v| v["format"] = json!("someone.else")),
-        "not an AmericanAI company bundle",
+        "not an RivoBot company bundle",
     );
     rejects(
         &edited(|v| drop(v.as_object_mut().unwrap().remove("format"))),
-        "not an AmericanAI",
+        "not an RivoBot",
     );
 }
 

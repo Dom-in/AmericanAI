@@ -63,7 +63,7 @@ export default {
   replaceTitle: "Nouveau jeton pour {name}",
   disconnect: "Déconnecter",
   disconnectTitle: "Déconnecter {name} ?",
-  disconnectBody: "Le jeton est supprimé de cet ordinateur. Les dépôts connectés avec lui, avec leurs réglages et leur historique ici, sont retirés d'AmericanAI. Leurs dossiers restent.",
+  disconnectBody: "Le jeton est supprimé de cet ordinateur. Les dépôts connectés avec lui, avec leurs réglages et leur historique ici, sont retirés d'RivoBot. Leurs dossiers restent.",
   disconnected: "Déconnecté",
   disconnectFailed: "Impossible de déconnecter",
   revokeLater: "Le jeton lui-même reste valable tant que vous ne le supprimez pas sur GitHub. Le lien vient ensuite.",

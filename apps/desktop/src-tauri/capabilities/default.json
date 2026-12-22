@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "The main window: window chrome controls, backend event subscription, and the AmericanAI command set. No shell, filesystem, HTTP or dialog access.",
+  "description": "The main window: window chrome controls, backend event subscription, and the RivoBot command set. No shell, filesystem, HTTP or dialog access.",
   "windows": [
     "main"
   ],

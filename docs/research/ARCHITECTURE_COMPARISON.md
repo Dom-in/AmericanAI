@@ -18,7 +18,7 @@ Observations:
 - mini-swe-agent shows a ~100-line loop with bash only scoring ">74%" on SWE-bench Verified (README claim): scaffolding complexity is not where quality comes from.
 - Paperclip's wake pipeline (DB-backed queue → coalescing → budget check → workspace → secrets → skills → adapter) and its rule that "a mention alone does not wake an agent" is the most complete public description of lazy activation.
 
-**Implication for AmericanAI.** Keep the decided design: a persistent task DAG in SQLite (the "Flow") with lazy, event-driven activation; inside one task an employee runs a small single-loop agent (the "Crew of one"). Do not implement free-form agent-to-agent chat as an orchestration primitive; inter-employee communication should always be attached to a task or produce one. Copy Paperclip's wake pipeline order, including coalescing duplicate wake-ups and the budget check *before* any model call.
+**Implication for RivoBot.** Keep the decided design: a persistent task DAG in SQLite (the "Flow") with lazy, event-driven activation; inside one task an employee runs a small single-loop agent (the "Crew of one"). Do not implement free-form agent-to-agent chat as an orchestration primitive; inter-employee communication should always be attached to a task or produce one. Copy Paperclip's wake pipeline order, including coalescing duplicate wake-ups and the budget check *before* any model call.
 
 ## 2. Agent identity and persistence
 
@@ -32,7 +32,7 @@ Observations:
 
 Nobody surveyed combines org-level identity (role, manager, permissions, budget) with harness-independent memory and track record in one store. Paperclip has the first half; Letta has the second.
 
-**Implication for AmericanAI.** An employee is a database entity: stable UUIDv7, role, manager, permissions, budget, memory, skills, and a performance record derived from task evidence. The model is an attribute chosen per activation by the router. Nothing about identity may be stored in a provider-side object (assistant ids, provider threads, provider memory features). This is the main structural difference from Paperclip and should be protected in code review.
+**Implication for RivoBot.** An employee is a database entity: stable UUIDv7, role, manager, permissions, budget, memory, skills, and a performance record derived from task evidence. The model is an attribute chosen per activation by the router. Nothing about identity may be stored in a provider-side object (assistant ids, provider threads, provider memory features). This is the main structural difference from Paperclip and should be protected in code review.
 
 ## 3. Memory
 
@@ -49,7 +49,7 @@ Nobody surveyed combines org-level identity (role, manager, permissions, budget)
 
 Convergent findings: (1) both Mem0 and Graphiti moved to **never overwrite** — append or invalidate; (2) both use **hybrid** retrieval (vector + BM25 + a structural signal); (3) provenance back to the source episode is what makes memory auditable; (4) a small always-in-context core plus retrieved long-term memory is the common shape; (5) reflection/consolidation is run as a background job (Letta sleep-time, Anton consolidator).
 
-**Implication for AmericanAI.** Four layers, all in SQLite: (a) *core blocks* per employee/team/company with description, limit and version; (b) *episodes* = the event log; (c) *facts/lessons* as append-only rows with `valid_from`, `invalidated_at`, source event ids, author employee and model; (d) *skills* as `SKILL.md` packages. Retrieval = FTS5 + vector, fused by reciprocal rank. No graph database. Consolidation is a budgeted task with its own evidence, not a hidden side effect.
+**Implication for RivoBot.** Four layers, all in SQLite: (a) *core blocks* per employee/team/company with description, limit and version; (b) *episodes* = the event log; (c) *facts/lessons* as append-only rows with `valid_from`, `invalidated_at`, source event ids, author employee and model; (d) *skills* as `SKILL.md` packages. Retrieval = FTS5 + vector, fused by reciprocal rank. No graph database. Consolidation is a budgeted task with its own evidence, not a hidden side effect.
 
 ## 4. Model abstraction, routing and fallback
 
@@ -64,7 +64,7 @@ Convergent findings: (1) both Mem0 and Graphiti moved to **never overwrite** —
 
 Protocol landscape verified today: local servers have converged on **three wire protocols** — OpenAI Chat Completions, OpenAI Responses, and Anthropic Messages. Ollama exposes Chat Completions and (non-stateful) Responses; llama.cpp server and LM Studio expose Chat Completions, Responses and an Anthropic Messages-compatible endpoint; LocalAI exposes OpenAI and Anthropic formats. Compatibility is partial: Ollama's OpenAI layer has no `tool_choice` and accepts images only as base64.
 
-**Implication for AmericanAI.** The decided design (provider-neutral message model, thin adapters for OpenAI-compatible, Anthropic Messages and Ollama native) is sound and better suited to a Rust desktop app than embedding LiteLLM. Add: (1) the OpenAI **Responses** protocol as a planned fourth adapter; (2) tri-state capabilities are necessary, not just tidy — "OpenAI-compatible" endpoints differ on tool choice and image input, so capabilities must be probed or user-declared per endpoint, with llama.cpp's `/props` and `/v1/models` modalities as a discovery source; (3) always persist the `model` actually returned, because gateways substitute models and bill accordingly; (4) fallback chains must be explicit and budget-aware — a free model falling back to a paid one is a cost event requiring policy.
+**Implication for RivoBot.** The decided design (provider-neutral message model, thin adapters for OpenAI-compatible, Anthropic Messages and Ollama native) is sound and better suited to a Rust desktop app than embedding LiteLLM. Add: (1) the OpenAI **Responses** protocol as a planned fourth adapter; (2) tri-state capabilities are necessary, not just tidy — "OpenAI-compatible" endpoints differ on tool choice and image input, so capabilities must be probed or user-declared per endpoint, with llama.cpp's `/props` and `/v1/models` modalities as a discovery source; (3) always persist the `model` actually returned, because gateways substitute models and bill accordingly; (4) fallback chains must be explicit and budget-aware — a free model falling back to a paid one is a cost event requiring policy.
 
 ## 5. Tool execution and sandboxing
 
@@ -82,7 +82,7 @@ Protocol landscape verified today: local servers have converged on **three wire 
 
 On Windows specifically (see TECHNOLOGY_DECISIONS ADR-14): Job Objects group and limit processes but do not restrict file or network access; AppContainer gives file, network, process and window isolation; Windows Sandbox is a disposable VM, not on Home edition, one instance at a time; Microsoft Execution Containers (GA on Windows 11) wrap AppContainer, session, WSL and micro-VM back ends behind a JSON policy.
 
-**Implication for AmericanAI.** Separate three things in the design: *permission profile* (what a task run may read, write and reach), *approval policy* (when a human is asked), and *containment back end* (how the profile is enforced on this machine). Ship honest labels in the UI: a run is "contained" only when a real boundary enforced it. Stateless tool invocations (mini-swe-agent) make containment and resumption simpler. Treat every MCP server, skill script and browser session as untrusted input sources (prompt injection) and as code execution.
+**Implication for RivoBot.** Separate three things in the design: *permission profile* (what a task run may read, write and reach), *approval policy* (when a human is asked), and *containment back end* (how the profile is enforced on this machine). Ship honest labels in the UI: a run is "contained" only when a real boundary enforced it. Stateless tool invocations (mini-swe-agent) make containment and resumption simpler. Treat every MCP server, skill script and browser session as untrusted input sources (prompt injection) and as code execution.
 
 ## 6. Human-in-the-loop and approvals
 
@@ -99,7 +99,7 @@ On Windows specifically (see TECHNOLOGY_DECISIONS ADR-14): Job Objects group and
 
 The common primitive is a **durable suspended state** that survives restarts, not a blocking prompt.
 
-**Implication for AmericanAI.** Approval is a task state stored in SQLite (`awaiting_approval` with the exact action payload hash), resumable after app restart or update. Use three-level tool policy per employee and tool (allowed / ask / off) as Paperclip does. Map MCP `input_required` and A2A `INPUT_REQUIRED` / `AUTH_REQUIRED` onto the same state so external tools and Bridge peers share one approval inbox. Approve the *specific* action (hash of arguments), not the tool in general, unless the user explicitly widens it.
+**Implication for RivoBot.** Approval is a task state stored in SQLite (`awaiting_approval` with the exact action payload hash), resumable after app restart or update. Use three-level tool policy per employee and tool (allowed / ask / off) as Paperclip does. Map MCP `input_required` and A2A `INPUT_REQUIRED` / `AUTH_REQUIRED` onto the same state so external tools and Bridge peers share one approval inbox. Approve the *specific* action (hash of arguments), not the tool in general, unless the user explicitly widens it.
 
 ## 7. Multi-machine and distributed execution
 
@@ -116,7 +116,7 @@ The common primitive is a **durable suspended state** that survives restarts, no
 
 Every surveyed product is **hub-and-spoke**: a server (self-hosted or vendor cloud) that other machines connect to, usually relying on the user's VPN/tailnet for reachability. None offers peer-to-peer cooperation between user-owned machines with NAT traversal and per-machine capability grants.
 
-**Implication for AmericanAI.** The Bridge is a genuine gap, but also the riskiest feature. Design tasks, evidence and events as self-contained, signed, idempotent envelopes from the start so they can cross machines; use A2A's task-state vocabulary for the remote contract; keep the SQLite database authoritative on exactly one machine per company (single writer) and let other machines act as workers that lease tasks — do not attempt multi-master replication.
+**Implication for RivoBot.** The Bridge is a genuine gap, but also the riskiest feature. Design tasks, evidence and events as self-contained, signed, idempotent envelopes from the start so they can cross machines; use A2A's task-state vocabulary for the remote contract; keep the SQLite database authoritative on exactly one machine per company (single writer) and let other machines act as workers that lease tasks — do not attempt multi-master replication.
 
 ## 8. Evaluation and self-improvement
 
@@ -133,7 +133,7 @@ Every surveyed product is **hub-and-spoke**: a server (self-hosted or vendor clo
 
 Benchmarks measure a scaffold + model on a fixed public task set. No surveyed project shows that an individual deployed agent gets better at its *own* work over time, with a baseline.
 
-**Implication for AmericanAI.** Make improvement a measured quantity: every task records outcome, evidence checks passed/failed, rework count, cost and latency, with the versions of prompt, skills and memory used. A lesson or skill change is an experiment: replay a fixed evaluation set of past tasks (or shadow-run) before and after, and keep the change only if the metric moves. Paperclip's Skill Studio (saved inputs, version history, restore) is the nearest prior art and worth matching. Never ship UI copy that says an employee "learned" something without a number behind it.
+**Implication for RivoBot.** Make improvement a measured quantity: every task records outcome, evidence checks passed/failed, rework count, cost and latency, with the versions of prompt, skills and memory used. A lesson or skill change is an experiment: replay a fixed evaluation set of past tasks (or shadow-run) before and after, and keep the change only if the metric moves. Paperclip's Skill Studio (saved inputs, version history, restore) is the nearest prior art and worth matching. Never ship UI copy that says an employee "learned" something without a number behind it.
 
 ## 9. Extensibility and marketplace
 
@@ -147,7 +147,7 @@ Benchmarks measure a scaffold + model on a fixed public task set. No surveyed pr
 
 The ecosystem has standardised on **MCP for tools** and **SKILL.md for procedures**. MCP's 2026-07-28 revision is a significant break (stateless, handshake removed, sampling/roots/logging deprecated), with a 12-month deprecation window.
 
-**Implication for AmericanAI.** Do not invent a plugin API. Tools = MCP servers; procedures = Agent Skills; external agents = ACP (local harness) and A2A (remote). The marketplace package is a signed bundle of skills plus declared MCP server dependencies and required permissions. Budget for MCP protocol churn: isolate it behind one crate.
+**Implication for RivoBot.** Do not invent a plugin API. Tools = MCP servers; procedures = Agent Skills; external agents = ACP (local harness) and A2A (remote). The marketplace package is a signed bundle of skills plus declared MCP server dependencies and required permissions. Budget for MCP protocol churn: isolate it behind one crate.
 
 ## 10. Desktop versus server deployment
 
@@ -161,11 +161,11 @@ The ecosystem has standardised on **MCP for tools** and **SKILL.md for procedure
 
 Windows is usually second-class: Docker sandboxes need WSL 2 (OpenHands); Letta's auto-reflection is off by default on native Windows; LocalAI's Windows installer is experimental; Restate lists no Windows binaries. Exceptions: Codex/Open Interpreter (native Windows sandbox) and Hermes (native install). Paperclip lists a desktop app only as planned.
 
-**Implication for AmericanAI.** A single-installer, Windows-native app with embedded SQLite and no Docker/Node/Python prerequisite is a real differentiator. It also constrains choices: every dependency must be an in-process Rust crate or an optional, user-installed external service. Design the storage layer so the same code can later run headless as the Bridge worker.
+**Implication for RivoBot.** A single-installer, Windows-native app with embedded SQLite and no Docker/Node/Python prerequisite is a real differentiator. It also constrains choices: every dependency must be an in-process Rust crate or an optional, user-installed external service. Design the storage layer so the same code can later run headless as the Bridge worker.
 
-## 11. Gaps that AmericanAI targets — honest assessment
+## 11. Gaps that RivoBot targets — honest assessment
 
-| Target | Nearest prior art | Is the gap real? | What AmericanAI must do to own it |
+| Target | Nearest prior art | Is the gap real? | What RivoBot must do to own it |
 |---|---|---|---|
 | Persistent employees with org hierarchy and accountability | **Paperclip** (org chart, reporting lines, budgets, approvals, audit); CrewAI/MetaGPT roles | **Partly filled.** Paperclip covers hierarchy, budgets and audit. It does not own the agent, so "accountability" is at ticket level, not a per-employee record tied to memory and skills | Own the runtime; make the employee record (history, evidence pass rate, cost) first-class and visible |
 | Provider-independent identity and memory | Letta (memory tied to its harness/cloud); Paperclip (memory "in progress") | **Real.** No project keeps identity + memory in a neutral local store usable by any model | Keep the neutral message model; forbid provider-side state; test by swapping an employee's model mid-project |

@@ -104,7 +104,7 @@ export default {
   noneSelectable: "None of your connected agents can be the boss yet. Connect a stronger one in AI accounts, or give one your own rating below. If something about a model is still missing, fill it in under AI Models.",
   yourRating: "Your rating",
   yourRatingOf: "Your rating of {name}",
-  ratingNote: "How good a model is, only you can say: AmericanAI never guesses. Frontier means it is among the best you have. Your rating counts for all your employees.",
+  ratingNote: "How good a model is, only you can say: RivoBot never guesses. Frontier means it is among the best you have. Your rating counts for all your employees.",
   ratingFailed: "The rating could not be saved",
   bossLegend: "Boss",
   recommended: "Recommended",

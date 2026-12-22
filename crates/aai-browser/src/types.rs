@@ -147,11 +147,11 @@ pub enum RobotsMode {
 }
 
 pub const DEFAULT_USER_AGENT: &str = concat!(
-    "AmericanAI-Research/",
+    "RivoBot-Research/",
     env!("CARGO_PKG_VERSION"),
     " (automated research agent)"
 );
-pub const DEFAULT_ROBOTS_TOKEN: &str = "AmericanAI-Research";
+pub const DEFAULT_ROBOTS_TOKEN: &str = "RivoBot-Research";
 /// The token used before the app was renamed to RivoBot in 0.1.5. Sites may still name it in
 /// robots.txt, so with the default token a path must be allowed for this one too.
 pub const LEGACY_ROBOTS_TOKEN: &str = "AmericanAI-Research"; // rebrand:keep: sites' robots.txt

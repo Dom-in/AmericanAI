@@ -5,7 +5,7 @@ export default {
   saveFirst: "Spara ändringarna först.",
   turnOnFirst: "Slå på Windows-aviseringar först.",
   testTitle: "Testavisering",
-  testBody: "Så här säger AmericanAI till när någon behöver dig.",
+  testBody: "Så här säger RivoBot till när någon behöver dig.",
   sent: "Testaviseringen skickades",
   sentWithSound: "Den skickades med Windows aviseringsljud. Om du inte hörde något, kontrollera volymen och aviseringsinställningarna i Windows.",
   sentSoundOff: "Utan ljud, eftersom ljudet är av.",

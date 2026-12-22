@@ -114,7 +114,7 @@ IBM Cloud status: https://cloud.ibm.com/status. Its content could not be read, s
 
 Python SDK, linked from the API reference: https://ibm.github.io/watsonx-ai-python-sdk/ (checked 2026-12-18). Package name and Node SDK: unconfirmed.
 
-## Integration notes for AmericanAI
+## Integration notes for RivoBot
 
 - **Adapter:** recommended is `openai_compat` for the wire format, plus a native shim.
   - Base URL `https://{region}.ml.cloud.ibm.com/ml/v1`, so chat goes to `.../chat/completions`.

@@ -25,7 +25,7 @@ use crate::token::TokenStore;
 use async_trait::async_trait;
 use std::sync::Arc;
 
-/// Operations AmericanAI needs from a Git hosting service.
+/// Operations RivoBot needs from a Git hosting service.
 ///
 /// Pagination: list methods return a [`Page`] with an opaque `next` cursor to
 /// pass back in the query. Errors are classified ([`GitError::Auth`],

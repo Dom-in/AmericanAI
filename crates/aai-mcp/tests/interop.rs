@@ -61,13 +61,13 @@ async fn the_reference_everything_server_works_through_npx() {
     let result = client
         .call_tool(
             "echo",
-            json!({"message": "hello from AmericanAI"}),
+            json!({"message": "hello from RivoBot"}),
             None,
             call_options(Duration::from_secs(30)),
         )
         .await
         .unwrap();
-    assert!(first_text(&result.content).contains("hello from AmericanAI"));
+    assert!(first_text(&result.content).contains("hello from RivoBot"));
 
     client.close().await;
     assert!(

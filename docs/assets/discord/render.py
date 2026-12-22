@@ -1,4 +1,4 @@
-"""Render the Discord Rich Presence art from the AmericanAI monogram geometry
+"""Render the Discord Rich Presence art from the RivoBot monogram geometry
 (apps/desktop/src/components/Logo.tsx) for the Discord Developer Portal
 (see docs/integrations/DISCORD_PRESENCE.md). Needs Pillow.
 Usage: python docs/assets/discord/render.py docs/assets/discord"""

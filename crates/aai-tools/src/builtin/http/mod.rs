@@ -274,7 +274,7 @@ impl Tool for HttpFetch {
                 .no_proxy()
                 .timeout(remaining)
                 .connect_timeout(remaining.min(Duration::from_secs(10)))
-                .user_agent("AmericanAI-http-fetch/1.0");
+                .user_agent("RivoBot-http-fetch/1.0");
             if literal_ip(&url).is_none() {
                 builder = builder.resolve_to_addrs(url.host_str().unwrap_or_default(), &addrs);
             }

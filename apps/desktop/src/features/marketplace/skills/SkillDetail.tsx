@@ -244,7 +244,7 @@ function EssentialsDetail({ market }: { market: Marketplace }) {
       header={
         <DetailHeader
           name={t("marketplaceSkills.essentialsName")}
-          publisher="AmericanAI"
+          publisher="RivoBot"
           provenance="official"
           version={market.essentials.version}
           summary={t("marketplaceSkills.essentialsSummary", { count: items.length })}
@@ -255,7 +255,7 @@ function EssentialsDetail({ market }: { market: Marketplace }) {
       aside={
         <InfoBlock
           rows={[
-            { label: t("marketplaceSkills.info.publisher"), value: "AmericanAI" },
+            { label: t("marketplaceSkills.info.publisher"), value: "RivoBot" },
             { label: t("marketplaceSkills.info.trust"), value: t("marketplaceSkills.trust.official") },
             { label: t("marketplaceSkills.info.package"), value: market.essentials.package_id },
           ]}

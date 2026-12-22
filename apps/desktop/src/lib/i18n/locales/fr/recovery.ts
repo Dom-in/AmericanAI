@@ -1,5 +1,5 @@
 export default {
-  titleFailed: "AmericanAI n’a pas démarré correctement",
+  titleFailed: "RivoBot n’a pas démarré correctement",
   introFailed: { one: "Le dernier démarrage n’a pas abouti. Rien n’a été supprimé.", other: "Les {count} derniers démarrages n’ont pas abouti. Rien n’a été supprimé." },
   titleOpened: "Récupération",
   introOpened: "Vous avez ouvert la fenêtre de récupération. Rien ne change tant que vous n’avez rien choisi.",

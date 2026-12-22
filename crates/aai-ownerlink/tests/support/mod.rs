@@ -106,7 +106,7 @@ async fn handle(
         return (StatusCode::from_u16(code).unwrap(), Json(body));
     }
     let result = match method.as_str() {
-        "getMe" => json!({"id": 1, "is_bot": true, "first_name": "AmericanAI"}),
+        "getMe" => json!({"id": 1, "is_bot": true, "first_name": "RivoBot"}),
         "getUpdates" => {
             let offset = body.get("offset").and_then(Value::as_i64);
             s.offsets.push(offset);

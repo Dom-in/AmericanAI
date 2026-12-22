@@ -175,7 +175,7 @@ async fn a_malicious_agents_md_is_fenced_and_the_tool_gate_is_unaffected() {
         .push(MockStep::Text("Done.".into()));
     let out = w.dispatcher.work_on(task.id).await.unwrap();
 
-    // The notes reached the model, fenced, after AmericanAI's own framing.
+    // The notes reached the model, fenced, after RivoBot's own framing.
     let reqs = w.mock.requests();
     let system = reqs[0].system.clone().unwrap_or_default();
     let start = system.find(AGENT_NOTES_BEGIN).expect("notes in the prompt");

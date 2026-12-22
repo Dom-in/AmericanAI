@@ -1,4 +1,4 @@
-//! AmericanAI internal communication platform and notification system.
+//! RivoBot internal communication platform and notification system.
 //!
 //! Two halves share this crate:
 //!

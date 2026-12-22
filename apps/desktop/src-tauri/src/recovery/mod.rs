@@ -71,7 +71,7 @@ pub fn open(
     let window =
         WebviewWindowBuilder::new(app, WINDOW_LABEL, WebviewUrl::App("recovery.html".into()));
     let window = crate::external_links::guard(window, &config)
-        .title("AmericanAI")
+        .title("RivoBot")
         .inner_size(760.0, 780.0)
         .min_inner_size(480.0, 480.0)
         .center();

@@ -60,7 +60,7 @@ export default {
   "how.leaves": "What an employee reads is sent to the AI service that employee works with.",
   "how.repeat": "An employee who read a document can repeat what it says to others. Give sensitive documents to few employees.",
   "sources.given": "What {name} was given from the Knowledge Base:",
-  "sources.explain": "AmericanAI records what it hands over. Whether {name} used it, and any source named in the text, is {name}'s own word.",
+  "sources.explain": "RivoBot records what it hands over. Whether {name} used it, and any source named in the text, is {name}'s own word.",
   "sources.hidden": { one: "{count} document you may not see", other: "{count} documents you may not see" },
   "sources.claimed": "The text names “{title}” as a source, but no document with that name was given for this work.",
   "sources.savedAt": "saved {when}",

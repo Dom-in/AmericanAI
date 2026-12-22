@@ -134,7 +134,7 @@ as official**.
 No Hyperbolic inference SDK; the docs use the OpenAI SDK, `requests` and curl.
 Source: https://hyperbolic.ai/docs/inference/text-apis (checked 2026-12-18)
 
-## Integration notes for AmericanAI
+## Integration notes for RivoBot
 
 - **Adapter:** `openai_compat`, base `https://api.hyperbolic.ai/inference/v1`.
   Do not use the old `api.hyperbolic.xyz` URL: listing models there returns

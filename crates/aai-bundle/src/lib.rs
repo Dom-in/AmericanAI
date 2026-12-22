@@ -1,4 +1,4 @@
-//! AmericanAI company bundles: share a company setup safely.
+//! RivoBot company bundles: share a company setup safely.
 //!
 //! * **Export** ([`BundleServices::export_company`]) writes a versioned JSON
 //!   [`Bundle`]: company profile and policy, departments, employee

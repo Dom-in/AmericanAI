@@ -1,4 +1,4 @@
-//! AmericanAI run reports.
+//! RivoBot run reports.
 //!
 //! A [`RunReport`] says what a finished or stopped run actually did, built
 //! only from what was recorded: the run row and its state, tool execution

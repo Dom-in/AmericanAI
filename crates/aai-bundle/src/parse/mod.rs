@@ -37,7 +37,7 @@ pub fn parse_bundle(text: &str, limits: &Limits) -> BundleResult<Bundle> {
         Some(BUNDLE_FORMAT) => {}
         other => {
             return Err(BundleError::rejected(format!(
-                "not an AmericanAI company bundle (format {other:?}, expected {BUNDLE_FORMAT:?})"
+                "not an RivoBot company bundle (format {other:?}, expected {BUNDLE_FORMAT:?})"
             )));
         }
     }
@@ -45,7 +45,7 @@ pub fn parse_bundle(text: &str, limits: &Limits) -> BundleResult<Bundle> {
         Some(v) if v == u64::from(BUNDLE_SCHEMA_VERSION) => {}
         Some(v) => {
             return Err(BundleError::rejected(format!(
-                "schema version {v} is not supported; this version of AmericanAI reads version \
+                "schema version {v} is not supported; this version of RivoBot reads version \
                  {BUNDLE_SCHEMA_VERSION}"
             )));
         }

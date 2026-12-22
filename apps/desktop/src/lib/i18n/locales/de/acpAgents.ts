@@ -1,6 +1,6 @@
 export default {
   title: "Weiteren Agenten hinzufügen",
-  intro: "Wenn ein Agentenprogramm auf diesem PC das offene Agent Client Protocol (ACP) spricht, kann ein Mitarbeiter damit arbeiten. AmericanAI hat kein solches Programm für Sie geprüft.",
+  intro: "Wenn ein Agentenprogramm auf diesem PC das offene Agent Client Protocol (ACP) spricht, kann ein Mitarbeiter damit arbeiten. RivoBot hat kein solches Programm für Sie geprüft.",
   open: "Agenten hinzufügen",
   name: "Name",
   program: "Programm",
@@ -16,7 +16,7 @@ export default {
   added: "{name} hinzugefügt",
   addedNext: "Der erste Start wartet auf Ihre Freigabe.",
   addFailed: "Der Agent konnte nicht hinzugefügt werden",
-  termsSource: "Von Ihnen beim Hinzufügen bestätigt. AmericanAI hat diese Bedingungen nicht geprüft.",
+  termsSource: "Von Ihnen beim Hinzufügen bestätigt. RivoBot hat diese Bedingungen nicht geprüft.",
   noKey: "Für diesen Agenten nicht eingerichtet.",
   sandboxNote: "Spricht das Agent Client Protocol. Wenn es um Erlaubnis bittet, entscheiden Sie, jedes Mal einzeln.",
 };

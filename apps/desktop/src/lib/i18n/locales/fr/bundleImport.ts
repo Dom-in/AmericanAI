@@ -1,7 +1,7 @@
 export default {
   open: "Importer une configuration",
   title: "Importer la configuration d'une entreprise",
-  intro: "Choisissez un fichier de configuration exporté depuis AmericanAI. Rien n'est créé tant que vous ne l'avez pas vérifié et cliqué sur Importer.",
+  intro: "Choisissez un fichier de configuration exporté depuis RivoBot. Rien n'est créé tant que vous ne l'avez pas vérifié et cliqué sur Importer.",
   chooseFile: "Fichier de configuration",
   chooseFileHint: "Un fichier .json. Il est vérifié avant tout affichage.",
   previewFailed: "Le fichier n'a pas pu être lu",

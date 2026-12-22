@@ -21,7 +21,7 @@ Responses formats are also offered. Status: **active**.
 - OAuth: the docs describe an MCP server for MCP clients (Claude Desktop,
   Cursor and others) that connects "over OAuth, with no API key to copy".
   Source: https://docs.aimlapi.com/quickstart/mcp (checked 2026-12-18). That
-  is for MCP use, not for the REST inference API; for AmericanAI use the API
+  is for MCP use, not for the REST inference API; for RivoBot use the API
   key.
 
 ## Base URL and endpoints
@@ -147,7 +147,7 @@ The OpenAI SDK (Python, JavaScript) is the documented route. There is also an
 Sources: https://docs.aimlapi.com/quickstart/supported-sdks,
 https://docs.aimlapi.com/integrations/langchain (checked 2026-12-18)
 
-## Integration notes for AmericanAI
+## Integration notes for RivoBot
 
 - **Adapter:** `openai_compat` for chat, base `https://api.aimlapi.com/v1`.
 - **Discovery needs special handling:**

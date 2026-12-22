@@ -1,8 +1,8 @@
-//! Discord Rich Presence for AmericanAI.
+//! Discord Rich Presence for RivoBot.
 //!
-//! What a person's Discord friends see while AmericanAI runs: "Playing
-//! AmericanAI · Running an AI company · 3 employees working", the AmericanAI
-//! logo, the elapsed time and a "Try AmericanAI" button.
+//! What a person's Discord friends see while RivoBot runs: "Playing
+//! RivoBot · Running an AI company · 3 employees working", the RivoBot
+//! logo, the elapsed time and a "Try RivoBot" button.
 //!
 //! The crate is split so the privacy rules can be tested without Discord:
 //!
@@ -45,5 +45,5 @@ pub use settings::{DetailLevel, PresenceSettings, SETTINGS_KEY, load_settings, s
 pub use state::{Focus, PresenceState, sanitize_company_name, sanitize_repository_name};
 pub use transport::{Connector, IpcConnector};
 
-/// The AmericanAI application id in the Discord Developer Portal.
+/// The RivoBot application id in the Discord Developer Portal.
 pub const DISCORD_APPLICATION_ID: &str = "1577250438200434739";

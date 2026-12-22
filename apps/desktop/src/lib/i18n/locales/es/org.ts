@@ -94,7 +94,7 @@ export default {
   askFailed: "No se pudo guardar",
   askChoose: "Elige…",
   unclearTitle: "¿Cuándo deben preguntarte estos empleados?",
-  unclearBody: "El puesto para el que se contrataron ya no existe, así que AmericanAI no conoce su regla. Hasta que decidas, preguntan antes de cada cambio.",
+  unclearBody: "El puesto para el que se contrataron ya no existe, así que RivoBot no conoce su regla. Hasta que decidas, preguntan antes de cada cambio.",
   unclearHiredAs: "Puesto: {job}, {company}",
   tools: "Herramientas",
   noTools: "Sin herramientas concedidas",

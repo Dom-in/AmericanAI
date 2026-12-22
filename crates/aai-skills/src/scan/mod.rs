@@ -78,7 +78,7 @@ impl Report {
     }
 }
 
-/// Only content built into AmericanAI may present itself as AmericanAI. A
+/// Only content built into RivoBot may present itself as RivoBot. A
 /// third-party package whose publisher, name or skill author uses the name is
 /// flagged: the marketplace never shows it as official, and the reviewer has
 /// to acknowledge the finding to install it.
@@ -112,7 +112,7 @@ fn check_impersonation(r: &mut Report, input: &ScanInput<'_>) {
             FindingKind::Provenance,
             (!input.inferred).then_some(MANIFEST_FILE),
             format!(
-                "this third-party package presents itself as AmericanAI ({}); only skills built into the app are from AmericanAI",
+                "this third-party package presents itself as RivoBot ({}); only skills built into the app are from RivoBot",
                 claims.join(", ")
             ),
         ));
@@ -160,7 +160,7 @@ pub fn scan_package(mut input: ScanInput<'_>) -> ScanReport {
                 Severity::High,
                 FindingKind::ExecutablePresent,
                 Some(&file.path),
-                format!("{what}. AmericanAI never runs package files itself; check why a skill package ships one"),
+                format!("{what}. RivoBot never runs package files itself; check why a skill package ships one"),
             )),
             Code::Script(what) => {
                 scripts_present = true;

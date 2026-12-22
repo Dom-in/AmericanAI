@@ -4,7 +4,7 @@
 //! An entry names one exact package: a commit of this project's repository,
 //! every file with its size and SHA-256, and the content hash of the whole.
 //! The index travels inside the application, so whatever matches it is what
-//! AmericanAI published; anything else is refused before it is staged.
+//! RivoBot published; anything else is refused before it is staged.
 //!
 //! Package ids starting with [`OFFICIAL_SKILL_PREFIX`] belong to these skills.
 //! The prefix is reserved ([`crate::FIRST_PARTY_PREFIX`]), so no folder,
@@ -258,7 +258,7 @@ mod tests {
         skill.sha256 = skill.package_hash();
         OfficialIndex {
             format: 1,
-            repository: "Dom-in/AmericanAI".into(),
+            repository: "Dom-in/RivoBot".into(),
             skills: vec![skill],
         }
     }
@@ -270,7 +270,7 @@ mod tests {
     #[test]
     fn the_embedded_index_is_valid_and_not_empty() {
         let index = OfficialIndex::parse(EMBEDDED).unwrap();
-        assert_eq!(index.repository, "Dom-in/AmericanAI");
+        assert_eq!(index.repository, "Dom-in/RivoBot");
         assert!(index.get("americasm-expert").is_some());
         assert_eq!(&index, OfficialIndex::embedded());
     }
@@ -281,7 +281,7 @@ mod tests {
         assert_eq!(
             index.file_url(&index.skills[0], SKILL_FILE),
             format!(
-                "https://raw.githubusercontent.com/Dom-in/AmericanAI/{}/marketplace/skills/tidy-notes/SKILL.md",
+                "https://raw.githubusercontent.com/Dom-in/RivoBot/{}/marketplace/skills/tidy-notes/SKILL.md",
                 "a".repeat(40)
             )
         );

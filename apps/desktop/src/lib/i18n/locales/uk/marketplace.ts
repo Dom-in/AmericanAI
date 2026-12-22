@@ -22,6 +22,6 @@ export default {
   "provenanceHint.official": "Опубліковано компанією, що стоїть за сервісом.",
   "provenanceHint.community": "Зроблено не компанією, що стоїть за сервісом. Перевірте перед використанням.",
   "provenanceHint.unverified": "Додано третьою стороною; ніхто не перевірив, хто це опублікував.",
-  "provenanceHint.builtin": "Частина AmericanAI.",
+  "provenanceHint.builtin": "Частина RivoBot.",
   detailsInEnglish: "Перекладено лише короткий опис. Подробиці нижче англійською.",
 };

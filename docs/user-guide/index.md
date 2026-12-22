@@ -1,6 +1,6 @@
-# AmericanAI user guide
+# RivoBot user guide
 
-AmericanAI is a Windows desktop app where you own and run companies staffed by
+RivoBot is a Windows desktop app where you own and run companies staffed by
 AI employees. You connect your own AI accounts and local models, create a
 company, give it tasks, and decide what gets approved and what counts as done.
 
@@ -9,7 +9,7 @@ shorter [Getting started for new users](../user/GETTING_STARTED.md).
 
 ## The main ideas
 
-**Accounts and models.** AmericanAI does not come with AI built in. It uses the
+**Accounts and models.** RivoBot does not come with AI built in. It uses the
 accounts you connect on **AI accounts** (a sign-in with your own plan, a provider
 API key, a model server on this computer, or a custom endpoint) and the models those accounts report on
 **AI Models**.
@@ -20,7 +20,7 @@ or start blank and hire people yourself.
 
 **Employees.** An employee is a persistent AI worker with a name, a job title, a
 manager, skills, tools and a rule for when they ask you (**Asks you**). The
-employee stays the same when the model behind it changes: AmericanAI keeps the
+employee stays the same when the model behind it changes: RivoBot keeps the
 work, and a model is a replaceable worker.
 
 **Tasks.** A task says what needs doing and how you will know it is done

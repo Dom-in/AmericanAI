@@ -117,7 +117,7 @@ Each repository has one choice, **When an employee finishes**:
   task and on the repository's **Work** tab. Press **Open pull request** when
   you are happy with it. If newer work came in while you were looking, nothing
   is sent and you see the new version first.
-- **Open a pull request by itself.** AmericanAI sends the employee's own
+- **Open a pull request by itself.** RivoBot sends the employee's own
   branch to GitHub and opens the pull request into the work branch.
 
 You make this choice when you connect a repository, and change it under
@@ -137,7 +137,7 @@ is deleted; pull requests are then only prepared until you choose again.
 
 For employees who work through an outside agent such as Claude Code:
 
-- When the agent finishes with changes, AmericanAI (not the agent) saves them
+- When the agent finishes with changes, RivoBot (not the agent) saves them
   as one commit on the task's own branch, runs the checks from the **Checks**
   tab, and then prepares or opens the pull request.
 - If a check fails, the pull request is only prepared, whatever you chose.
@@ -170,7 +170,7 @@ app names that work and leaves the repository where it is.
 ## Working without a repository
 
 You do not need a repository. When a task's company or project has none, an
-agent app such as Claude Code works in a plain folder that AmericanAI makes on
+agent app such as Claude Code works in a plain folder that RivoBot makes on
 your computer.
 
 - Each task has its own folder, so two tasks at once never overwrite each
@@ -298,7 +298,7 @@ What then happens for each task:
    fix it. After three tries the app tells you instead of trying again.
    (Turn this on with **Watch CI on agent pull requests** in the repository's
    settings. You can set the number of tries from 1 to 10.)
-5. You, or the project's maintainers, review and merge on GitHub. AmericanAI
+5. You, or the project's maintainers, review and merge on GitHub. RivoBot
    never merges.
 
 If you only have permission to work on your own copy (a "fork") of a
@@ -339,7 +339,7 @@ before you tick the box.
 
 ## Keeping Git and other programs up to date
 
-**Settings > This app > Updates** lists the programs AmericanAI uses that are on
+**Settings > This app > Updates** lists the programs RivoBot uses that are on
 your computer: Claude Code, Codex CLI, Git, Node.js, Rust (rustup), PowerShell 7
 and the .NET 8 SDK. **Check for updates** asks which versions are published. With
 automatic checks on, a quiet line at the top of the window tells you when there
@@ -347,20 +347,20 @@ is one. Nothing is updated until you click.
 
 - **Installed only for you**: click **Update**.
 - **Installed for everyone on the computer** (the usual Git): click **Update**,
-  and Windows asks for administrator permission. AmericanAI says beforehand who
-  the publisher is. AmericanAI itself never gets that permission. If you say no,
+  and Windows asks for administrator permission. RivoBot says beforehand who
+  the publisher is. RivoBot itself never gets that permission. If you say no,
   the update is cancelled and the old version stays.
-- **Installed another way**: AmericanAI says so and links to the publisher's page.
+- **Installed another way**: RivoBot says so and links to the publisher's page.
 - **Update all** updates them one after another. Each has its own result, and
   Windows may ask for each one.
 
 Updates are refused while an employee, a chat reply or a repository action is
 running. New tasks wait until the update ends. While Git itself is updated, other
 Git work, such as a clone you start, is refused with the reason. After **Stop**,
-an installer that already has administrator permission may go on, so AmericanAI
+an installer that already has administrator permission may go on, so RivoBot
 waits until it has ended, or one minute if it cannot see it.
 
-If AmericanAI was started as administrator, Windows would ask nothing. Programs
-installed for everyone are then not updated here: start AmericanAI normally.
+If RivoBot was started as administrator, Windows would ask nothing. Programs
+installed for everyone are then not updated here: start RivoBot normally.
 Updating rustup does not change
 the Rust compiler versions you have.

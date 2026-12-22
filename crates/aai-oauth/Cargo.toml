@@ -1,6 +1,6 @@
 [package]
 name = "aai-oauth"
-description = "AmericanAI browser sign-in building blocks: PKCE, the state value, a one-shot 127.0.0.1 return address and the system browser."
+description = "RivoBot browser sign-in building blocks: PKCE, the state value, a one-shot 127.0.0.1 return address and the system browser."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

@@ -217,7 +217,7 @@ Allow: /private/public-note.html
 Disallow: /*.pdf$
 Disallow: /search?*q=
 
-User-agent: AmericanAI-Research
+User-agent: RivoBot-Research
 User-agent: otherbot
 Disallow: /no-research/
 Crawl-delay: 5
@@ -249,7 +249,7 @@ Sitemap: https://example.com/sitemap.xml
         let r = ParsedRobots::parse(SAMPLE);
         assert!(!r.is_allowed("americanai-research", "/no-research/page"));
         assert!(
-            r.is_allowed("AmericanAI-Research", "/private/x"),
+            r.is_allowed("RivoBot-Research", "/private/x"),
             "the * group no longer applies"
         );
         assert!(!r.is_allowed("OtherBot", "/no-research/"));

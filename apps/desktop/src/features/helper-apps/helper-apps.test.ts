@@ -131,7 +131,7 @@ describe("a program installed for everyone", () => {
     expect(html).toContain("Git 2.56.1.2 is ready");
     expect(html).not.toContain("may still finish");
   });
-  it("asks to start AmericanAI normally when it runs as administrator", () => {
+  it("asks to start RivoBot normally when it runs as administrator", () => {
     const html = row({ ...git, offer: null, installed: { ...git.installed!, update_route: "start_normally" } });
     expect(html).toContain("Start it normally");
     expect(html).not.toContain(">Update<");

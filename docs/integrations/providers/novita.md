@@ -143,7 +143,7 @@ The docs use the official OpenAI SDKs with a custom `base_url`. Novita also
 publishes a `novita-sandbox` SDK, but it is for the sandbox product, not LLMs.
 https://docs.novita.ai/llms.txt (checked 2026-12-18)
 
-## Integration notes for AmericanAI
+## Integration notes for RivoBot
 
 - **Adapter:** reuse `openai_compat` with base URL
   `https://api.novita.ai/openai/v1`. Chat, streaming, tools and the model list

@@ -37,7 +37,7 @@ export default {
   moved: "GitHub is now an app in the Marketplace.",
   movedLink: "Open GitHub",
   stopsTitle: "This stops working",
-  stopsRepos: "These repositories leave AmericanAI, with their settings and history here: {names}",
+  stopsRepos: "These repositories leave RivoBot, with their settings and history here: {names}",
   stopsAutomations: "These automations no longer start: {names}",
   stopsChannels: "These channels get no more news about them: {names}",
   stopsTools: "Employees lose the GitHub tools.",

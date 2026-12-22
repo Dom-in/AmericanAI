@@ -10,7 +10,7 @@ Amazon Bedrock is AWS's managed model service. It hosts Anthropic, Meta, Mistral
   - on `bedrock-mantle`, which has an OpenAI `/v1/models` but whose path prefix varies by model.
 - **Auth:** either AWS SigV4 (access key and secret) or a **Bedrock API key** sent as a Bearer token.
 
-AmericanAI's `AuthMethod` has no SigV4 today. The PROVIDERS.md "Known gaps" section lists Bedrock as unsupported.
+RivoBot's `AuthMethod` has no SigV4 today. The PROVIDERS.md "Known gaps" section lists Bedrock as unsupported.
 
 Every fact below was checked on 2026-12-18 against the URL given next to it.
 
@@ -119,7 +119,7 @@ AWS Health Dashboard. The Bedrock troubleshooting guide says to "Check the AWS S
 - AWS SDKs: CLI v2, .NET v4, C++, Go v2, Java v2, JavaScript v3, Kotlin, PHP v3, Python (Boto3, client `bedrock-runtime`) and Ruby v3. A Rust SDK is not listed on these pages (unconfirmed). Source: https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_Converse.html (checked 2026-12-18)
 - Short-term key generators: Python `aws-bedrock-token-generator`, JS `@aws/bedrock-token-generator`, Java `software.amazon.bedrock:aws-bedrock-token-generator`. Source: https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys.html (checked 2026-12-18)
 
-## Integration notes for AmericanAI
+## Integration notes for RivoBot
 
 - **Recommended: a native `bedrock_converse` adapter** plus a region field on the account.
   - Converse has its own message, tool and usage shapes (`inputTokens`, `outputTokens`, `cacheRead/WriteInputTokens`) and a streaming encoding of its own. That is why `openai_compat` doesn't fit.

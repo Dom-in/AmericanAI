@@ -3,7 +3,7 @@ name: data-quality-check
 description: Check a dataset or spreadsheet for missing values, duplicates, inconsistent formats, impossible values and broken references before it is used, and report each problem with counts and examples. Use when asked to check, clean, validate or profile data, or before an analysis, import or migration.
 license: AGPL-3.0-only
 metadata:
-  author: AmericanAI
+  author: RivoBot
   version: "1.0.0"
   category: data-analytics
   never: "Never overwrites, deletes or silently fixes the original data. It reports problems and, when asked, writes a cleaned copy with every change listed."

@@ -452,7 +452,7 @@ async fn a_modern_server_is_used_statelessly_with_mirrored_headers() {
     );
     assert_eq!(
         call.body["params"]["_meta"]["io.modelcontextprotocol/clientInfo"]["name"],
-        "AmericanAI"
+        "RivoBot"
     );
 
     // Names that are not plain ASCII travel base64-encoded in the header.

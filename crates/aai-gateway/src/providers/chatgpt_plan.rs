@@ -73,7 +73,7 @@ fn encode(req: &ChatRequest) -> Value {
         body["tools"] = json!([{
             "type": "namespace",
             "name": NAMESPACE,
-            "description": "Tools of the AmericanAI app.",
+            "description": "Tools of the RivoBot app.",
             "tools": tools,
         }]);
     }

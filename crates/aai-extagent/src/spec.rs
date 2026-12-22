@@ -50,7 +50,7 @@ pub enum OutputFormat {
     AgentClientProtocol,
 }
 
-/// Whether AmericanAI may run the CLI unattended.
+/// Whether RivoBot may run the CLI unattended.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RunStyle {
@@ -58,14 +58,14 @@ pub enum RunStyle {
     #[default]
     Headless,
     /// No headless mode, or the terms allow only the owner driving it
-    /// (Freebuff): AmericanAI only opens a visible terminal in the worktree.
+    /// (Freebuff): RivoBot only opens a visible terminal in the worktree.
     VisibleTerminalOnly,
 }
 
 /// Shown with the API-key mode and on the first-use approval card.
 pub const API_KEY_EXPOSURE_WARNING: &str = "In API-key mode the key is in the CLI's environment. \
      The CLI's own shell tools inherit it, so the AI driving the CLI could read it (for example \
-     by printing its environment). AmericanAI checks the output and the change set for the key, \
+     by printing its environment). RivoBot checks the output and the change set for the key, \
      but cannot stop it being sent elsewhere. Use a key with a spending limit, only for this CLI, \
      and rotate it if a run reports it leaked.";
 

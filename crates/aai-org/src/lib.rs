@@ -1,4 +1,4 @@
-//! AmericanAI organisation subsystem.
+//! RivoBot organisation subsystem.
 //!
 //! Users run companies of persistent AI employees. This crate owns that
 //! structure: companies with their policy, departments, employees with their

@@ -21,7 +21,7 @@ name: meeting-notes
 description: What it does, in one or two sentences. Use when the user asks for ... or ...
 license: AGPL-3.0-only
 metadata:
-  author: AmericanAI
+  author: RivoBot
   version: "1.0.0"
   category: productivity
   display-name: "Meeting notes"
@@ -68,7 +68,7 @@ step 2 again. Without the variable the same test only checks that index and fold
 ```json
 {
   "format": 1,
-  "repository": "Dom-in/AmericanAI",
+  "repository": "Dom-in/RivoBot",
   "skills": [
     {
       "id": "meeting-notes",

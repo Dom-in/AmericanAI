@@ -2,7 +2,7 @@ export default {
   title: "Signaler un problème",
   public: "Le signalement est public : tout le monde sur Internet peut le lire.",
   filled: "Le formulaire s'ouvre dans votre navigateur. Seul ceci est déjà rempli :",
-  version: "Version d'AmericanAI",
+  version: "Version d'RivoBot",
   windows: "Windows",
   unknown: "Inconnue. Vous pouvez l'écrire dans le formulaire.",
   you: "Vous décrivez ce qui s'est passé et envoyez vous-même le signalement sur GitHub. Il faut pour cela un compte GitHub.",

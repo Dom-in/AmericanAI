@@ -5,7 +5,7 @@ import "../art.css";
 import type { MarketItem } from "./api";
 import { CATEGORY_GLYPH, ESSENTIALS_GLYPH, SKILL_GLYPH } from "./glyphs";
 
-/** Special icons are for AmericanAI's own skills; a listing cannot borrow one by using the same id. */
+/** Special icons are for RivoBot's own skills; a listing cannot borrow one by using the same id. */
 export function glyphOf(item: Pick<MarketItem, "skill" | "category" | "official" | "impersonation">): ReactNode {
   const own = item.official && !item.impersonation && item.skill && Object.hasOwn(SKILL_GLYPH, item.skill) ? SKILL_GLYPH[item.skill] : undefined;
   return own ?? CATEGORY_GLYPH[categoryOf(item)];

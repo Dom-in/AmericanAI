@@ -1,6 +1,6 @@
 [package]
 name = "aai-wintest"
-description = "AmericanAI real-application testing on Windows: process control, UI Automation, screenshots, monitoring, logs and a test-evidence store."
+description = "RivoBot real-application testing on Windows: process control, UI Automation, screenshots, monitoring, logs and a test-evidence store."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

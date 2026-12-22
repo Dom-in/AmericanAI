@@ -1,6 +1,6 @@
 [package]
 name = "aai-skills"
-description = "AmericanAI skills and marketplace packages: install, verify, permission review"
+description = "RivoBot skills and marketplace packages: install, verify, permission review"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

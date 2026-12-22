@@ -152,7 +152,7 @@ SDK and also document the OpenAI SDK and the Vercel AI SDK.
 Sources: https://platform.minimax.io/docs/guides/quickstart-preparation.md and
 https://platform.minimax.io/docs/llms.txt, checked 2026-12-18.
 
-## Integration notes for AmericanAI
+## Integration notes for RivoBot
 
 - **Adapter:** the `openai_compat` adapter can carry chat, tools and
   streaming, but it is **not sufficient on its own** because errors may come
@@ -179,7 +179,7 @@ https://platform.minimax.io/docs/llms.txt, checked 2026-12-18.
   - 1000, 1001, 1024, 1033, 2064, 2066 → `Server` → `Transient`.
 - **Balance:** the Admin balance endpoint needs a separate Admin key; it would
   need a second secret per account, so treat it as optional.
-- **M Plan keys:** AmericanAI should ask for a pay-as-you-go key. Using an M
+- **M Plan keys:** RivoBot should ask for a pay-as-you-go key. Using an M
   Plan subscription key in a third-party app is not addressed in the pages
   checked (unconfirmed); do not suggest it.
 - **Data residency:** mainland traffic goes to `api.minimax.cn`, international

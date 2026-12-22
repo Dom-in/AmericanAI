@@ -1,6 +1,6 @@
 # AI providers
 
-AmericanAI talks to model providers through `aai-gateway`. A provider is
+RivoBot talks to model providers through `aai-gateway`. A provider is
 reached with an API key (or no key, for local servers) over one of three wire
 protocols. This document lists every provider kind the code knows, how an
 account is added, and what the application will and will not do with vendor
@@ -195,8 +195,8 @@ This is the most common misunderstanding, so plainly:
   ChatGPT Plus or Pro, Gemini Advanced and similar plans pay for the vendor's
   own applications. API usage is a separate product, billed separately, with
   its own key from the vendor's developer console. A subscription login
-  cannot be entered into AmericanAI.
-- **AmericanAI does not use session cookies and does not impersonate a
+  cannot be entered into RivoBot.
+- **RivoBot does not use session cookies and does not impersonate a
   vendor's client.** It does not log into a vendor website, reuse a browser
   session, copy tokens from another application, or present itself as an
   official client to obtain subscription-priced access. There is no code for
@@ -208,7 +208,7 @@ This is the most common misunderstanding, so plainly:
   applications to use a subscription, it would be added as a new
   `AuthMethod`. None is implemented.
 
-Consequence for "what happens when I hit my limit": the limits AmericanAI
+Consequence for "what happens when I hit my limit": the limits RivoBot
 encounters are API limits (rate limits, spend limits, exhausted credit), not
 the rolling usage windows of consumer plans.
 
@@ -217,7 +217,7 @@ the rolling usage windows of consumer plans.
 Ollama uses its native API (`/api/tags` to list, `/api/show` for details).
 LM Studio, llama.cpp, LocalAI and vLLM use their OpenAI-compatible servers.
 The desktop's Local AI screen probes the default ports
-(`AppCore::probe_all_local`) and offers to add what answers. AmericanAI does
+(`AppCore::probe_all_local`) and offers to add what answers. RivoBot does
 not start, stop, download or manage local model servers; they must already be
 running. Capability flags for local models (tool calling, vision) are only as
 good as what the server reports and may be wrong or missing; correct them
@@ -235,7 +235,7 @@ cost in USD is computed **only when a price for that model is known**:
 | Owner override | A price entered with `set_model_overrides` |
 | None | Every other case, including Anthropic and OpenAI direct accounts unless the owner enters prices |
 
-AmericanAI ships no built-in price table. When no price is known the request's
+RivoBot ships no built-in price table. When no price is known the request's
 cost is stored as empty, **not as zero**. Totals in Analytics add up only
 known costs and show separately how many successful requests had unknown cost
 (`requests_with_unknown_cost`). A total of $0.00 next to a non-zero unknown

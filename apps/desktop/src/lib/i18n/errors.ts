@@ -65,7 +65,7 @@ type Legacy = [RegExp, string, ((m: RegExpExecArray) => ErrorParams)?];
  */
 const LEGACY: Legacy[] = [
   // src-tauri/src/state.rs
-  [/^AmericanAI is locked; enter your passphrase/, "session.locked"],
+  [/^RivoBot is locked; enter your passphrase/, "session.locked"],
   [/^no signed-in session is available in this process$/, "session.unavailable"],
   [/^set a passphrase in Settings first/, "session.no_passphrase"],
   [/^nobody can sign in with a passphrase$/, "session.no_passphrase_user"],

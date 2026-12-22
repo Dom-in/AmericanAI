@@ -63,7 +63,7 @@ export default {
   replaceTitle: "Ny token för {name}",
   disconnect: "Koppla från",
   disconnectTitle: "Koppla från {name}?",
-  disconnectBody: "Token tas bort från den här datorn. Kodförråd som anslutits med den, med inställningar och historik här, tas bort från AmericanAI. Mapparna finns kvar.",
+  disconnectBody: "Token tas bort från den här datorn. Kodförråd som anslutits med den, med inställningar och historik här, tas bort från RivoBot. Mapparna finns kvar.",
   disconnected: "Frånkopplad",
   disconnectFailed: "Det gick inte att koppla från",
   revokeLater: "Själva token fungerar tills du tar bort den på GitHub. Länken visas i nästa steg.",

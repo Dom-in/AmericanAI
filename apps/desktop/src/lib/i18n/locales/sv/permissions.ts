@@ -43,7 +43,7 @@ export default {
   hardRefusedBody: "De här åtgärderna nekas alltid, hur stor frihet en medarbetare än har. Inget tillstånd eller godkännande kan tillåta dem.",
   noneListed: "Inga listade",
   "refused.format_disk": "Formatera, radera eller partitionera om en disk",
-  "refused.delete_app_data": "Ta bort eller skriva över AmericanAI:s datamapp eller dess databas",
+  "refused.delete_app_data": "Ta bort eller skriva över RivoBot:s datamapp eller dess databas",
   "refused.disable_audit_log": "Stänga av, rensa eller redigera granskningsloggen",
   "refused.change_security_policy": "Ändra säkerhetspolicyn, användarna eller applåset",
   "refused.grant_permissions": "En AI-medarbetare som ger behörigheter eller godkännanden, till sig själv eller någon annan",
