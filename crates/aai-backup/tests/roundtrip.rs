@@ -258,6 +258,12 @@ async fn backup_verify_restore_roundtrip_restores_database_and_files_exactly() {
     db.close().await;
 }
 
+/// SQLITE_BUSY, plain or extended (e.g. `SQLITE_BUSY_SNAPSHOT`).
+fn is_busy(e: &sqlx::Error) -> bool {
+    matches!(e, sqlx::Error::Database(db)
+        if db.code().and_then(|c| c.parse::<i32>().ok()).is_some_and(|c| c & 0xff == 5))
+}
+
 #[tokio::test]
 async fn backup_taken_during_concurrent_writes_is_transactionally_consistent() {
     let env = Env::new();
@@ -277,20 +283,33 @@ async fn backup_taken_during_concurrent_writes_is_transactionally_consistent() {
         writers.push(tokio::spawn(async move {
             let mut n = 0u64;
             while !stop.load(Ordering::SeqCst) {
-                let mut tx = pool.begin().await.unwrap();
-                let company = new_id();
-                sqlx::query("INSERT INTO companies (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)")
-                    .bind(&company).bind(format!("w{w}-{n}")).bind(T).bind(T).execute(&mut *tx).await.unwrap();
-                sqlx::query("UPDATE settings SET value = CAST(CAST(value AS INTEGER) - 1 AS TEXT) WHERE key = 'ledger.a'").execute(&mut *tx).await.unwrap();
-                for d in 0..3 {
-                    sqlx::query("INSERT INTO departments (id, company_id, name, created_at) VALUES (?, ?, ?, ?)")
-                        .bind(new_id()).bind(&company).bind(format!("d{d}")).bind(T).execute(&mut *tx).await.unwrap();
-                    tokio::task::yield_now().await;
+                let attempt = async {
+                    let mut tx = pool.begin().await?;
+                    let company = new_id();
+                    sqlx::query("INSERT INTO companies (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)")
+                        .bind(&company).bind(format!("w{w}-{n}")).bind(T).bind(T).execute(&mut *tx).await?;
+                    sqlx::query("UPDATE settings SET value = CAST(CAST(value AS INTEGER) - 1 AS TEXT) WHERE key = 'ledger.a'").execute(&mut *tx).await?;
+                    for d in 0..3 {
+                        sqlx::query("INSERT INTO departments (id, company_id, name, created_at) VALUES (?, ?, ?, ?)")
+                            .bind(new_id()).bind(&company).bind(format!("d{d}")).bind(T).execute(&mut *tx).await?;
+                        tokio::task::yield_now().await;
+                    }
+                    sqlx::query("UPDATE settings SET value = CAST(CAST(value AS INTEGER) + 1 AS TEXT) WHERE key = 'ledger.b'").execute(&mut *tx).await?;
+                    tx.commit().await
+                };
+                match attempt.await {
+                    Ok(()) => {
+                        committed.fetch_add(1, Ordering::SeqCst);
+                        n += 1;
+                    }
+                    // Four writers in tight loops can keep one waiting for the
+                    // write lock past its busy timeout: SQLite's locks are not
+                    // fair. The backup only reads (`VACUUM INTO`), so this is
+                    // the writers' own contention; the transaction rolled back
+                    // and is simply tried again.
+                    Err(e) if is_busy(&e) => {}
+                    Err(e) => panic!("writer {w}: {e}"),
                 }
-                sqlx::query("UPDATE settings SET value = CAST(CAST(value AS INTEGER) + 1 AS TEXT) WHERE key = 'ledger.b'").execute(&mut *tx).await.unwrap();
-                tx.commit().await.unwrap();
-                committed.fetch_add(1, Ordering::SeqCst);
-                n += 1;
             }
         }));
     }
