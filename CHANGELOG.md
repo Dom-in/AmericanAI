@@ -1,12 +1,45 @@
 # Changelog
 
-The latest release is **v0.1.3**. Numbers like (#40) are pull requests.
+The latest release is **v0.1.4**. Numbers like (#40) are pull requests.
 
 Words used below:
 - **In the app**: you can use it from the desktop app.
 - **Backend ready, not yet in the app**: the code and its tests exist, but no
   screen uses it, or its app commands still answer "not connected yet".
 - **Engine only** (older entries): committed with tests, no screen.
+
+## v0.1.4
+
+Hotfix 1 for v0.1.3: give the CEO one goal, and the company plans, hires and
+works by itself.
+
+### Good to know when updating
+
+- **No database changes.** Autopilot keeps its list in the existing settings.
+- **After New company** the app now opens **Planning** for the new company
+  (before: the company list). The guided first start still ends in a chat with
+  the boss.
+
+### Autopilot
+
+- **One goal to the boss.** **Planning > Give your boss a goal**: the CEO drafts a
+  plan, told to make reasonable assumptions instead of asking. For each skill
+  nobody has, the best matching job is hired on the cheapest rated model good
+  enough for it, at most **Most new people the boss may hire** (3 unless changed,
+  10 at most). Someone already employed who covers it gets the work instead. The
+  plan is approved, tasks go to the people hired for them, and what can start
+  starts.
+- **It keeps going.** When work on a task of the project ends, and on the work
+  timer (so also after a restart), tasks that have become ready get an owner and
+  start. Autopilot starts each task once: a task you stopped, or that failed, is
+  not started again behind your back.
+- **Hand to autopilot** on a plan waiting for your OK does the same for that plan.
+- **On autopilot** lists the goals with progress, and **Stop autopilot** switches
+  one off. You get a notice in the bell when a goal is finished.
+- **What it leaves for you:** the CEO's blocking questions, jobs with no rated
+  model good enough, jobs that need a stated purpose (such as Reverse Engineer),
+  and tasks that need your approval. Budgets, pauses, the emergency stop and tool
+  approvals apply as to any work.
 
 ## v0.1.3
 
