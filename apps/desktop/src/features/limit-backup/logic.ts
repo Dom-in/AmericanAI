@@ -36,10 +36,10 @@ export function withAdded(list: readonly Backup[], b: Backup): Backup[] {
   return [...list, b];
 }
 
-/** Refused outright by the app: never offered to be added. */
-const NEVER: readonly Unusable[] = ["same_vendor", "not_found", "not_key_or_local"];
+/** Refused when the list is saved: never offered to be added. */
+const NEVER: readonly Unusable[] = ["same_vendor", "not_found", "not_key_or_local", "unknown_vendor", "owner_only"];
 
-/** What may still be added: never another account of the same vendor, nothing twice. */
+/** What may still be added: never another account of the same vendor, an app whose company is unknown, or anything twice. */
 export const addable = (choices: readonly BackupView[], chosen: readonly Backup[]): BackupView[] =>
   choices.filter((c) => !(c.unusable && NEVER.includes(c.unusable)) && !chosen.some((b) => sameBackup(b, c.backup)));
 

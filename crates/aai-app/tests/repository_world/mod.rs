@@ -26,12 +26,19 @@ use std::time::Duration;
 const FAKE: &str = env!("CARGO_BIN_EXE_aai-app-fake-cli");
 const WAIT: Duration = Duration::from_secs(60);
 
-/// What the app offers as "Claude Code", with the fake one in its place.
-pub fn claude_code(dir: &std::path::Path) -> ExternalAgentSpec {
-    let exe = dir.join(format!("claude{}", std::env::consts::EXE_SUFFIX));
+/// The fake program in `dir`, under the name `stem`.
+pub fn program_as(dir: &std::path::Path, stem: &str) -> std::path::PathBuf {
+    std::fs::create_dir_all(dir).unwrap();
+    let exe = dir.join(format!("{stem}{}", std::env::consts::EXE_SUFFIX));
     if std::fs::hard_link(FAKE, &exe).is_err() {
         std::fs::copy(FAKE, &exe).unwrap();
     }
+    exe
+}
+
+/// What the app offers as "Claude Code", with the fake one in its place.
+pub fn claude_code(dir: &std::path::Path) -> ExternalAgentSpec {
+    let exe = program_as(dir, "claude");
     let mut s = presets::claude_code_subscription();
     s.executable = exe.to_string_lossy().into_owned();
     s
@@ -75,6 +82,7 @@ pub fn spec() -> ExternalAgentSpec {
 pub struct World {
     pub core: AppCore,
     pub owner: Actor,
+    pub authority: aai_security::SessionAuthority,
     pub mock: MockProvider,
     /// The bare repository to connect.
     pub url: String,
@@ -84,6 +92,18 @@ pub struct World {
 /// A fresh profile with one model account and nothing else. `None` when git
 /// is not installed.
 pub async fn world() -> Option<World> {
+    world_with(None).await
+}
+
+/// [`world`] with the app lock on (the owner has a password), so that an
+/// admin can sign in too.
+pub async fn locked_world() -> Option<World> {
+    world_with(Some(OWNERS_PASSWORD)).await
+}
+
+const OWNERS_PASSWORD: &str = "Owner-long-Passw0rd";
+
+async fn world_with(password: Option<&str>) -> Option<World> {
     let dir = tempfile::tempdir().unwrap();
     let git = GitCli::new().hermetic(dir.path().join("no-gitconfig"));
     if git.version().await.is_err() {
@@ -108,8 +128,26 @@ pub async fn world() -> Option<World> {
         .await
         .unwrap();
     let authority = core.security.take_session_authority().unwrap();
-    authority.bootstrap_owner("Owner", None).await.unwrap();
-    let owner = authority.start_unlocked_session().await.unwrap().0.actor();
+    let owner = match password {
+        None => {
+            authority.bootstrap_owner("Owner", None).await.unwrap();
+            authority.start_unlocked_session().await.unwrap().0.actor()
+        }
+        Some(p) => {
+            let credential = aai_security::NewCredential::password(p);
+            let boot = authority
+                .bootstrap_owner("Owner", Some(credential))
+                .await
+                .unwrap();
+            let secret = aai_security::Secret::new(p.to_string());
+            authority
+                .login(boot.owner.id, &secret)
+                .await
+                .unwrap()
+                .0
+                .actor()
+        }
+    };
     let mock = MockProvider::new(&["m"]);
     let account = core
         .gateway
@@ -133,6 +171,7 @@ pub async fn world() -> Option<World> {
     Some(World {
         core,
         owner,
+        authority,
         mock,
         url,
         dir,
@@ -140,6 +179,32 @@ pub async fn world() -> Option<World> {
 }
 
 impl World {
+    /// A signed-in admin, who is not the owner (in a [`locked_world`]).
+    pub async fn admin(&self) -> Actor {
+        use aai_security::{CompanyScope, NewCredential, NewUser, Role, Secret};
+        let password = "Max-long-Passw0rd";
+        let user = self
+            .core
+            .security
+            .create_user(
+                &self.owner,
+                NewUser {
+                    display_name: "Max".into(),
+                    role: Role::Admin,
+                    scope: CompanyScope::All,
+                    credential: NewCredential::password(password),
+                },
+            )
+            .await
+            .unwrap();
+        self.authority
+            .login(user.id, &Secret::new(password.to_string()))
+            .await
+            .unwrap()
+            .0
+            .actor()
+    }
+
     pub async fn company(&self, name: &str) -> CompanyId {
         let company = self
             .core

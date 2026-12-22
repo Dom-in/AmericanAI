@@ -107,8 +107,10 @@ function Plan({ employeeId, view }: { employeeId: string; view: LimitPlanView })
           )}
           {never.length > 0 && (
             <p className="limit-backup-note">
-              {t("limitBackup.neverSame", { app: agentName })}{" "}
-              <Status tone="neutral">{never.map((c) => c.name).join(", ")}</Status>
+              {t("limitBackup.never", { app: agentName })}{" "}
+              {never.map((c) => (
+                <Status key={backupKey(c.backup)} tone="neutral">{`${c.name}: ${unusableText(c, agentName) ?? ""}`}</Status>
+              ))}
             </p>
           )}
         </>

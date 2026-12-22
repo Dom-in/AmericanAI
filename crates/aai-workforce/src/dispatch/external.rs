@@ -62,6 +62,13 @@ impl Dispatcher {
         {
             return self.carry_on_model(task, run, agent, h, false).await;
         }
+        // A stand-in's turn that never ended (the app closed, a panic): the
+        // run is the employee's own again.
+        if let Some(s) = run.state.stand_in.take() {
+            tracing::warn!(run = %run.id, "a backup model's turn had not ended; the run's own model needs are back");
+            run.state.needs = s.own_needs;
+            self.engine.store().save(&mut run).await?;
+        }
         // Still waiting for the owner to approve the launch: nothing to do.
         if run.status == AgentStatus::WaitingForApproval
             && x.launch_wait(&task).await? == LaunchWait::Unanswered
@@ -209,10 +216,19 @@ impl Dispatcher {
         h: Handover,
         fresh: bool,
     ) -> CoreResult<WorkOutcome> {
-        let HandoverTo::Model { policy } = h.to else {
+        let HandoverTo::Model { policy, folder } = h.to else {
             return Err(CoreError::Internal("not a model".into()));
         };
-        let kept = run.state.needs.clone();
+        // Kept on the run itself, so a turn that never ends properly is put
+        // right at the next activation (see `work_external`).
+        let kept = match run.state.stand_in.take() {
+            Some(s) => s.own_needs,
+            None => run.state.needs.clone(),
+        };
+        run.state.stand_in = Some(aai_runtime::StandIn {
+            workspace: folder,
+            own_needs: kept.clone(),
+        });
         run.state.needs.policy = policy;
         run.state.needs.tools = true;
         if fresh {
@@ -263,7 +279,12 @@ impl Dispatcher {
             }
         };
         // The employee's own needs again: the next run may be the agent's.
-        run.state.needs = kept;
+        // Not while the model holds a tool call for a person: it goes on
+        // with it, still confined to the task's folder.
+        if !holds_a_call(&run) {
+            run.state.needs = kept;
+            run.state.stand_in = None;
+        }
         if run.status == AgentStatus::Completed
             && let Some(x) = &self.external
             && let Some(said) = x.backup_finished(&task, &run, agent).await
@@ -283,10 +304,15 @@ impl Dispatcher {
     }
 
     /// Best effort: the run's own model needs back after a failed start.
+    /// Should this fail too, the next activation puts them back.
     async fn put_back(&self, id: aai_core::id::RunId, kept: &aai_runtime::ModelNeeds) {
         let put = async {
             let mut run = self.engine.store().get(id).await?;
+            if holds_a_call(&run) {
+                return Ok(());
+            }
             run.state.needs = kept.clone();
+            run.state.stand_in = None;
             self.engine.store().save(&mut run).await
         };
         if let Err(e) = put.await {
@@ -335,6 +361,11 @@ impl Dispatcher {
             ))),
         }
     }
+}
+
+/// The run waits for a person's answer to a tool call it holds.
+fn holds_a_call(run: &Run) -> bool {
+    run.status == AgentStatus::WaitingForApproval && run.state.awaiting_approval.is_some()
 }
 
 /// At most this many backups are tried for one limit.

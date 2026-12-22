@@ -33,6 +33,16 @@ describe("the ordered list of backups", () => {
     expect(addable(choices, [codex]).map((c) => c.backup)).toEqual([gemini, local]);
     expect(refused(choices)).toEqual([work]);
   });
+
+  it("never offers an app whose company is unknown, nor one on the owner's sign-in to an admin", () => {
+    const wrapped = view({ kind: "app", agent: "wrapped" }, { unusable: "unknown_vendor" });
+    const owners = view({ kind: "app", agent: "copilot-cli" }, { unusable: "owner_only" });
+    const choices = [wrapped, owners, view(local)];
+    expect(addable(choices, []).map((c) => c.backup)).toEqual([local]);
+    expect(refused(choices)).toEqual([wrapped, owners]);
+    expect(unusableText(wrapped, "Claude Code")).toContain("another account of Claude Code");
+    expect(unusableText(owners, "Claude Code")).toContain("only the owner");
+  });
 });
 
 describe("what the screen says", () => {
@@ -43,7 +53,8 @@ describe("what the screen says", () => {
     expect(unusableText(view(codex), "Claude Code")).toBeNull();
     expect(unusableText(view(codex, { unusable: "same_vendor" }), "Claude Code")).toContain("Claude Code");
     expect(unusableText(view(codex, { unusable: "at_limit", resets_at: "2026-12-22T14:00:00Z" }), "Claude Code")).toContain("skipped");
-    expect(unusableText(view(codex, { unusable: "at_limit" }), "Claude Code")).toBe("At its own limit, so it is skipped for now");
+    expect(unusableText(view(codex, { unusable: "at_limit" }), "Claude Code")).toBe("It or another app of the same company is at its limit, so it is skipped for now");
+    expect(unusableText(view(codex, { unusable: "two_of_one_vendor" }), "Claude Code")).toContain("same company");
   });
 
   it("switches the controls off with the reason", () => {

@@ -449,7 +449,18 @@ impl RunPreparer for RegistryTools {
     /// Build the run's grant from current organisation data. Called before
     /// every activation, so a permission removed since the last one is gone.
     async fn prepare(&self, run: &Run) -> CoreResult<()> {
-        let standing = self.standing(run.employee_id, run.company_id).await?;
+        let mut standing = self.standing(run.employee_id, run.company_id).await?;
+        // A model standing in for an agent app works in that task's folder
+        // only, never in the rest of the company's (its main checkout, other
+        // tasks' folders). A folder that is gone refuses the run.
+        if let Some(s) = &run.state.stand_in {
+            standing.workspace = Workspace::new(&s.workspace).map_err(|e| {
+                CoreError::Conflict(format!(
+                    "the task's folder {} cannot be opened: {e}",
+                    s.workspace.display()
+                ))
+            })?;
+        }
         let context = match &self.run_context {
             None => RunGrantContext::default(),
             Some(source) => source.context(run).await.unwrap_or_else(|e| {
