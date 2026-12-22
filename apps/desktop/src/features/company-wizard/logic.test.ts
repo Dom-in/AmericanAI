@@ -9,6 +9,7 @@ import {
   bossMinimumText,
   bossPlaceInChain,
   buildCreateRequest,
+  chainWarnings,
   chooseBoss,
   connectionKindsIn,
   emptyDraft,
@@ -88,6 +89,30 @@ describe("boss candidates", () => {
     ]);
     expect(list.find((c) => c.item.id === LOCAL_SMALL.id)?.reason).toBe("A CEO needs a Frontier model; Small Local is Light.");
     expect(list.find((c) => c.item.id === SIGNED_OUT.id)?.reason).toMatch(/Sign in again/);
+  });
+
+  it("lets the owner choose a boss only advice is against, with the warning, after those that fit", () => {
+    const report = { ...REPORT, steps: { ...REPORT.steps, [LOCAL_SMALL.id]: { eligible: false, reason: "A CEO needs a Frontier model; Small Local is Light.", advice: true } } };
+    const list = bossCandidates(POOL, report);
+    expect(list.map((c) => [c.item.id, c.selectable])).toEqual([
+      [OPUS.id, true],
+      [GEMINI.id, true],
+      [LOCAL_SMALL.id, true],
+      [SIGNED_OUT.id, false],
+    ]);
+    const small = list.find((c) => c.item.id === LOCAL_SMALL.id);
+    expect(small).toMatchObject({ reason: null, warning: "A CEO needs a Frontier model; Small Local is Light." });
+    // A signed-out connection stays off whatever the report says: that is not advice.
+    expect(list.find((c) => c.item.id === SIGNED_OUT.id)?.warning).toBeNull();
+
+    const warnedCtx: WizardContext = { templates: TEMPLATES, candidates: list };
+    const d = chooseBoss(readyDraft(), LOCAL_SMALL);
+    expect(stepProblem("boss", d, warnedCtx)).toBeNull();
+    expect(chainWarnings(d, warnedCtx)).toEqual([{ name: LOCAL_SMALL.display_name, warning: small?.warning }]);
+    expect(buildCreateRequest(d, warnedCtx)?.accept_warnings).toBe(true);
+    expect(summarise(d, warnedCtx).at(-1)).toMatchObject({ label: "Warnings", value: LOCAL_SMALL.display_name });
+    // Nothing to warn about: nothing is confirmed.
+    expect(buildCreateRequest(readyDraft(), ctx)?.accept_warnings).toBe(false);
   });
 
   it("treats only ready items as usable; a reached limit is not", () => {

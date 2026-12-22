@@ -88,8 +88,8 @@ describe("models", () => {
     expect(modelChoice(small!, REVERSE_ENGINEER.spec).selectable).toBe(false);
     expect(modelChoice(small!, REVERSE_ENGINEER.spec).reason).toContain("A Reverse Engineer needs a Frontier model");
     expect(modelChoice(big!, REVERSE_ENGINEER.spec)).toMatchObject({ selectable: true, reason: null });
-    // The backend said eligible, but the model is unrated: still greyed out.
-    expect(modelChoice(tiny!, REVERSE_ENGINEER.spec)).toMatchObject({ selectable: false, reason: "This job needs a Frontier model or better; Tiny is not rated yet." });
+    // The backend said eligible, but the model is unrated: the owner may still take it, warned.
+    expect(modelChoice(tiny!, REVERSE_ENGINEER.spec)).toMatchObject({ selectable: true, warned: true, reason: "This job needs a Frontier model or better; Tiny is not rated yet." });
     expect(modelChoice({ ...big!, vision: false }, { min_tier: "light", needs_vision: true }).reason).toBe("This job needs a model that accepts images.");
   });
 
@@ -101,6 +101,25 @@ describe("models", () => {
     expect(modelChoice({ ...tiny, vision: false }, { min_tier: "light", needs_vision: true }).selectable).toBe(false);
     expect(modelChoice({ ...tiny, tier: "light" }, REVERSE_ENGINEER.spec).selectable).toBe(false);
     expect(modelChoice({ ...tiny, unrated_choice: false }, QA.spec).selectable).toBe(false);
+  });
+
+  it("lets the owner choose any model only advice is against, with a plain warning", () => {
+    const weak = { ...MODELS[0]!, warning_choice: true, reason: "this job needs a frontier model or better; this one is Light" };
+    expect(modelChoice(weak, REVERSE_ENGINEER.spec)).toMatchObject({ selectable: true, warned: true, unrated: false });
+    // No tool support: still selectable, the warning says what may not work, and a check stays on offer.
+    const noTools = { ...MODELS[0]!, can_check_tools: true, warning_choice: true, reason: "backend wording" };
+    expect(modelChoice(noTools, QA.spec)).toMatchObject({ selectable: true, warned: true, check: "unknown", reason: "The AI service doesn't say whether it can use tools, so it may not be able to use tools in work." });
+    // Eligible for the backend, below the job's level here: a warning, not a refusal.
+    expect(modelChoice(MODELS[1]!, { min_tier: "frontier", needs_vision: false }).warned).toBe(false);
+    expect(modelChoice({ ...MODELS[1]!, tier: "light" }, REVERSE_ENGINEER.spec)).toMatchObject({ selectable: true, warned: true });
+    // What cannot work (the backend gives no warning choice) stays off.
+    expect(modelChoice({ ...weak, warning_choice: false }, REVERSE_ENGINEER.spec).selectable).toBe(false);
+    // The request carries the owner's confirmation; a model that fits does not.
+    const draft = (): HireDraft => ({ name: "", department_id: "d-eng", manager_id: null, model: { provider: "anthropic", model_id: "small", account_id: "acc-work" }, purpose: GOOD_PURPOSE });
+    expect(buildHireRequest(draft(), QA, ORG, modelChoice(weak, QA.spec))?.accept_warnings).toBe(true);
+    expect(buildHireRequest(draft(), QA, ORG, modelChoice(MODELS[1]!, QA.spec))?.accept_warnings).toBe(false);
+    // Never chosen for the owner.
+    expect(initialModel(modelChoices([weak], REVERSE_ENGINEER.spec), [weak.model_id])).toBeNull();
   });
 
   it("offers the tool check only where the backend allows it, and never makes such a model choosable", () => {
@@ -137,7 +156,7 @@ describe("models", () => {
 
   it("orders selectable models first and pre-chooses only a preferred selectable one", () => {
     const choices = modelChoices(MODELS, REVERSE_ENGINEER.spec);
-    expect(choices.map((c) => c.model.model_id)).toEqual(["big", "small", "tiny"]);
+    expect(choices.map((c) => c.model.model_id)).toEqual(["big", "tiny", "small"]);
     expect(initialModel(choices, [])).toBeNull();
     expect(initialModel(choices, ["small", "anthropic/big"])).toEqual({ provider: "anthropic", model_id: "big", account_id: "acc-work" });
   });
@@ -198,6 +217,7 @@ describe("hire", () => {
       model: { provider: "anthropic", model_id: "big", account_id: "acc-work" },
       stated_purpose: { purpose: "interoperability", statement: GOOD_PURPOSE.statement, rights_confirmed: true },
       accept_unrated: false,
+      accept_warnings: false,
     });
     expect(buildHireRequest(draft(), QA, ORG, null)?.stated_purpose).toBeNull();
     expect(buildHireRequest(draft(), QA, ORG, null)?.name).toBeNull();

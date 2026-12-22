@@ -56,12 +56,13 @@ pub use chain::{
 };
 pub use chains::ModelOption;
 pub use check::{
-    AccountIndex, AccountInfo, EligibilityReport, SaveResult, SkippedEmployee, StepEligibility,
-    account_index, eligibility_report, resolve, validate_chain,
+    AccountIndex, AccountInfo, ChainCheck, ChainWarning, EligibilityReport, SaveResult,
+    SkippedEmployee, StepEligibility, account_index, check_chain, eligibility_report, resolve,
+    validate_chain,
 };
 pub use eligibility::{
     Eligibility, EligibilityPolicy, IneligibleReason, PolicySnapshot, RouteDecision,
-    StaffingSubject, UnratedOverride, eligible, filter_candidates,
+    StaffingSubject, UnratedOverride, eligible, filter_candidates, only_advice,
 };
 pub use error::{ChainProblem, StaffingError, StaffingResult};
 pub use facts::{

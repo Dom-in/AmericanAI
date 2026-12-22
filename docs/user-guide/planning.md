@@ -12,6 +12,46 @@ created until you approve it.
 - Drafting uses your AI accounts, so you need a working account and the emergency
   stop must be released.
 
+## A boss in Claude Code
+
+The boss does not have to use a model from AI accounts. If you signed in to
+Claude Code with your own account (**AI accounts > Use your own account**), the
+boss can plan and answer in it:
+
+- **New company**: on **Choose the boss**, pick it under **Coding apps with your
+  sign-in**.
+- **Later**: open the boss's page (**Organisation**, then the boss) and choose it
+  under **The boss's AI**. Choose **Agents in AI accounts** to go back.
+
+Only you, the owner, can choose this, because the app runs on your own account.
+The change is recorded in Activity.
+
+How it works:
+
+- Plans are drafted in Claude Code, started with no tools in an empty folder,
+  and checked exactly like a plan from a model. If the answer is not a valid
+  plan, the app asks again, at most three times in all.
+- It uses your Claude plan's limits; the app shows no usage numbers it does not
+  get from Claude Code itself.
+- **No switching.** When Claude Code reaches its limit, planning stops and says
+  so ("Claude Code reached its limit until 14:00"). The same when it is signed
+  out ("Claude Code is not signed in"). The app never moves the work to another
+  model or to another login of the same app.
+- Chat with the boss is answered by Claude Code, which only writes there; work
+  on files goes through tasks.
+- Autopilot works the same way: the boss plans in Claude Code, and the people it
+  hires use the models you rated.
+
+**What does not work in a coding app:** the boss cannot set up the models and
+backups of the people it hires (you set them; on **How the boss runs the team**
+choose **I'll do it myself**), and it uses no tools in chat.
+
+**Which apps can be the boss.** Only an app that can plan and answer by itself:
+today that is Claude Code signed in with your own account. Apps that cannot are
+listed, switched off, with the reason, for example: "Freebuff only opens in a
+terminal you drive, so it cannot plan or answer by itself." Codex, Copilot CLI
+and the others can work on tasks, but not answer by themselves here.
+
 ## Autopilot: one goal, and the boss does the rest
 
 You can skip the review. Write one goal, and the company plans, hires and works

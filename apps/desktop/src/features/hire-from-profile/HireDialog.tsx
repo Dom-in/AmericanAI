@@ -406,7 +406,7 @@ export function HireFlow({ api, org, profiles, initial, initialModels, onClose, 
             <dt>{t("hireFromProfile.tools")}</dt>
             <dd>{profile.spec.tools.map(toolLabel).join(", ")}</dd>
           </dl>
-          {chosen?.unrated && (
+          {(chosen?.unrated || chosen?.warned) && (
             <p className="hfp-model-reason">
               <strong>{offeredModel(chosen.model).name}</strong>: {chosen.reason} {t("hireFromProfile.changeAiLater")}
             </p>
@@ -561,6 +561,7 @@ function ModelPicker({ models, wantKey, choices, chosen, checking, checkNote, on
                     {c.reason && (
                       <span className="hfp-model-reason" id={reasonId}>
                         {!c.selectable && !c.check && <span className="hfp-model-reason-label">{t("hireFromProfile.notAvailable")} </span>}
+                        {c.warned && <span className="hfp-model-reason-label">{t("ownerChoice.warnLabel")} </span>}
                         {c.reason}
                       </span>
                     )}

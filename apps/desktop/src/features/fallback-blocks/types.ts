@@ -130,6 +130,8 @@ export interface StepEligibility {
   eligible: boolean;
   /** Plain-language reason when not eligible, for example "A CEO needs a Strong or Frontier model; this one is Light." */
   reason: string | null;
+  /** Not eligible, but only advice is against it: the owner may keep it, warned with `reason`. Absent from older backends. */
+  advice?: boolean;
 }
 
 export interface EligibilityReport {
@@ -164,8 +166,11 @@ export interface SaveResult {
  */
 export interface FallbackChainApi {
   getChain(employeeId: string): Promise<ChainContext>;
-  /** `expectedVersion` is the version this edit started from (`ChainContext.version`), sent as `expected_version`. */
-  saveChain(employeeId: string, chain: FallbackChain, scope: SaveScope, expectedVersion: number | null): Promise<SaveResult>;
+  /**
+   * `expectedVersion` is the version this edit started from (`ChainContext.version`), sent as `expected_version`.
+   * `acceptWarnings`: the owner saw the warnings about blocks only advice is against and keeps them (employee scope).
+   */
+  saveChain(employeeId: string, chain: FallbackChain, scope: SaveScope, expectedVersion: number | null, acceptWarnings?: boolean): Promise<SaveResult>;
   proposeChain(employeeId: string): Promise<ChainProposal>;
   listModels(): Promise<ModelOption[]>;
   checkEligibility(employeeId: string, chain: FallbackChain): Promise<EligibilityReport>;

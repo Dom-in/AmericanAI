@@ -123,10 +123,10 @@ fn override_lets_one_employee_use_one_unrated_model() {
         )
         .is_eligible()
     );
-    // An override never lifts a model the owner rated too low.
+    // The owner's choice also outweighs a tier below the position's: advice.
     let light = book(&[(&m.facts.key, Tier::Light)]);
     assert!(
-        !eligible(
+        eligible(
             &ceo,
             &m.facts.key,
             Some(&m.facts),
@@ -136,6 +136,17 @@ fn override_lets_one_employee_use_one_unrated_model() {
         )
         .is_eligible()
     );
+    // It never makes a model usable that no connected account offers.
+    let gone = eligible(
+        &ceo,
+        &m.facts.key,
+        None,
+        &tiers,
+        &reqs,
+        std::slice::from_ref(&o),
+    );
+    assert!(!gone.is_eligible());
+    assert!(codes(&gone).contains(&"unknown_model".to_string()));
     // A revoked override counts for nothing.
     let revoked = UnratedOverride {
         revoked_at: Some(Utc::now()),

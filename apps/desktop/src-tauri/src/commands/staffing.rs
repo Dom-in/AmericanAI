@@ -184,7 +184,7 @@ pub async fn staffing_grant_override(
         &actor,
         "staffing.override.grant",
         format!(
-            "An unrated model ({}) was allowed for one employee",
+            "A model staffing warned about ({}) was allowed for one employee",
             key.model_id
         ),
         json!({ "employee_id": employee_id, "model": key, "reason": reason }),

@@ -33,6 +33,7 @@ import {
   removeCondition,
   removeStep,
   saveReadiness,
+  warnedSteps,
   sameTarget,
   targetAccountLabel,
   tierFromRating,
@@ -221,6 +222,18 @@ describe("validateChain", () => {
   it("turns ineligible blocks into errors with the backend's reason", () => {
     expect(messages(CHAIN, T2_INELIGIBLE)).toContain("error:t2:A CEO needs a Strong or Frontier model; Small One is Light.");
     expect(messages(CHAIN, { minimum_tier: null, steps: { t2: { eligible: false, reason: null } } })).toContain("error:t2:Not allowed for this employee's role.");
+  });
+
+  it("turns blocks only advice is against into warnings the owner may keep", () => {
+    const advice = { ...T2_INELIGIBLE, steps: { ...T2_INELIGIBLE.steps, t2: { ...T2_INELIGIBLE.steps.t2!, advice: true } } };
+    const said = messages(CHAIN, advice);
+    expect(said).toContain("warning:t2:May not work well: A CEO needs a Strong or Frontier model; Small One is Light. It is your choice; saving asks you once.");
+    expect(said.some((m) => m.startsWith("error:t2"))).toBe(false);
+    expect(saveReadiness(CHAIN, validateChain(CHAIN, MODELS, advice), advice, true)).toEqual({ ok: true });
+    expect(warnedSteps(CHAIN, advice)).toEqual([{ id: "t2", warning: expect.stringContaining("Small One is Light") }]);
+    // Without advice it stays an error, and nothing asks for confirmation.
+    expect(warnedSteps(CHAIN, T2_INELIGIBLE)).toEqual([]);
+    expect(warnedSteps(CHAIN, null)).toEqual([]);
   });
 
   it("limits the chain length", () => {

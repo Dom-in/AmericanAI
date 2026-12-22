@@ -9,6 +9,8 @@ export default {
   "v0_1_2.marketplace": "Większy Marketplace: więcej gotowych pracowników, umiejętności i aplikacji, teraz z logo.",
   "v0_1_2.discord": "Pisz do pracowników z Discorda przez własnego bota.",
   "v0_1_2.language": "Błędy i komunikaty aplikacji są teraz też w twoim języku.",
+  "v0_1_5.bossApp": "Twój szef może teraz planować i odpowiadać w Claude Code z twoim własnym logowaniem: wybierz to w Nowej firmie albo na stronie szefa. Korzysta z limitów twojego planu Claude i nigdy nie przechodzi na inną AI.",
+  "v0_1_5.anyModel": "Każdy podłączony model może teraz być szefem lub dowolnym pracownikiem: modele, których aplikacja tylko nie poleca, mają jasne ostrzeżenie zamiast wyszarzenia, a twój wybór jest zapisywany.",
   "v0_1_4.autopilot": "Autopilot: daj szefowi jeden cel w Planowaniu. Zaplanuje pracę, zatrudni brakujące osoby i zacznie działać.",
   "v0_1_4.handOver": "Plan czekający na twoją zgodę ma „Przekaż autopilotowi”: zatrudnia brakujące osoby i zaczyna.",
   "v0_1_4.newCompany": "Po „Nowej firmie” aplikacja otwiera pole celu dla nowej firmy.",

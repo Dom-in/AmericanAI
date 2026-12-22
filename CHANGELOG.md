@@ -24,6 +24,40 @@ Words used below:
   limits; the others are paid. No live calls to these services were made in
   testing. Sources: `docs/integrations/providers/more-services-0.1.5.md`.
 
+### The boss in Claude Code
+
+- **In the app.** The boss (CEO) can plan and answer in Claude Code signed in
+  with your own account, instead of a model from AI accounts. Choose it in **New
+  company** (**Coding apps with your sign-in**) or later on the boss's page
+  (**The boss's AI**). Owner only; recorded in Activity.
+- Plans are drafted in Claude Code with no tools in an empty folder and checked
+  like any plan; an invalid answer is asked again, three tries in all. Autopilot
+  plans the same way.
+- It uses your Claude plan's limits. A limit or a lost sign-in stops planning
+  with the reason ("Claude Code reached its limit until 14:00", "Claude Code is
+  not signed in"); it never switches to another model or another login.
+- Apps that cannot plan or answer by themselves are listed switched off with the
+  reason, and refused as boss by the app itself, for example Freebuff ("only
+  opens in a terminal you drive").
+- Not available with a boss in a coding app: setting up hires' models (the
+  boss's staffing tools) and tools in chat.
+
+### Any model for any position, your choice
+
+- Every connected model can be chosen for the boss or any employee in **New
+  company**, the fallback editor and **Hire**. When the app only advises against
+  it (not rated yet, below the tier of the position or job, no tool support, a
+  small context, no image input), it is shown with a plain warning of what may
+  not work instead of being greyed out. One confirmation; the choice and the
+  warning are recorded.
+- Still refused, enforced by the app: connections that are not ready, models no
+  account offers, coding apps that cannot work unattended (Freebuff), others'
+  sign-ins, budgets, the emergency stop and approvals. Automatic choices (the
+  boss's staffing, autopilot, the router's substitutes) still take only models
+  that fit.
+- Codex cannot be the boss yet: `codex exec --json` gives machine-readable
+  output, but its documentation shows no way to turn its tools off for planning.
+
 ## v0.1.4
 
 Hotfix 1 for v0.1.3: give the CEO one goal, and the company plans, hires and

@@ -27,7 +27,10 @@ pub struct StaffingSubject {
     pub needs_vision: bool,
 }
 
-/// The owner let an unrated model fill one employee's boss position.
+/// The owner chose a model for one employee although staffing advised
+/// against it (unrated, below the position's tier, missing a capability).
+/// Only an advice reason can be overridden ([`IneligibleReason::is_advice`]);
+/// the reason records the warnings the owner was shown.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct UnratedOverride {
     pub id: String,
@@ -61,6 +64,12 @@ pub struct IneligibleReason {
 }
 
 impl IneligibleReason {
+    /// A recommendation the owner may knowingly overrule for one employee,
+    /// as opposed to an impossibility (the model or employee does not exist).
+    pub fn is_advice(&self) -> bool {
+        !matches!(self.code.as_str(), "unknown_model" | "unknown_employee")
+    }
+
     fn new(code: &str, message: impl Into<String>) -> Self {
         Self {
             code: code.into(),
@@ -117,22 +126,14 @@ pub fn eligible(
     let tier = tiers.tier_of(key);
     let min = reqs.min_tier(p);
     let mut reasons = Vec::new();
-    let mut via_override = false;
     if tier == Tier::Unrated && p.is_boss() {
-        let overridden = overrides
-            .iter()
-            .any(|o| o.is_active() && o.employee_id == subject.employee_id && o.model == *key);
-        if overridden {
-            via_override = true;
-        } else {
-            reasons.push(IneligibleReason::new(
-                "unrated_boss",
-                format!(
-                    "{key} has no tier yet; a {p} needs a rated model of at least {} (or your explicit override)",
-                    min.label()
-                ),
-            ));
-        }
+        reasons.push(IneligibleReason::new(
+            "unrated_boss",
+            format!(
+                "{key} has no tier yet; a {p} needs a rated model of at least {} (or your explicit choice)",
+                min.label()
+            ),
+        ));
     } else if !tier.at_least(min) {
         reasons.push(IneligibleReason::new(
             "tier_too_low",
@@ -218,10 +219,28 @@ pub fn eligible(
         }
     }
     if reasons.is_empty() {
-        Eligibility::Eligible { tier, via_override }
+        return Eligibility::Eligible {
+            tier,
+            via_override: false,
+        };
+    }
+    // The owner's own choice for this employee outweighs advice, never more.
+    let chosen = overrides
+        .iter()
+        .any(|o| o.is_active() && o.employee_id == subject.employee_id && o.model == *key);
+    if chosen && reasons.iter().all(IneligibleReason::is_advice) {
+        Eligibility::Eligible {
+            tier,
+            via_override: true,
+        }
     } else {
         Eligibility::NotEligible { reasons }
     }
+}
+
+/// Only advice is against it: the owner may choose it, warned.
+pub fn only_advice(reasons: &[IneligibleReason]) -> bool {
+    !reasons.is_empty() && reasons.iter().all(IneligibleReason::is_advice)
 }
 
 /// What the router asks before using a candidate. Implementations must be

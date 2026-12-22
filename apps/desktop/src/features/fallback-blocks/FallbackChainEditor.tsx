@@ -44,6 +44,7 @@ import {
   undo,
   updateStep,
   validateChain,
+  warnedSteps,
   type DiffEntry,
   type History,
 } from "./logic";
@@ -138,6 +139,7 @@ export function ChainEditorBody({ api, employee, models, initialSteps, initialVe
   const [drag, setDrag] = useState<Drag | null>(null);
   const [proposal, setProposal] = useState<Proposal>({ status: "idle" });
   const [confirmCompany, setConfirmCompany] = useState(false);
+  const [confirmWarned, setConfirmWarned] = useState(false);
   const [saving, setSaving] = useState<"employee" | "company" | null>(null);
   const [lastResult, setLastResult] = useState<SaveResult | null>(null);
   const blockRefs = useRef(new Map<string, HTMLDivElement>());
@@ -194,6 +196,7 @@ export function ChainEditorBody({ api, employee, models, initialSteps, initialVe
   const report = useMemo(() => (eligibility == null ? null : fresh ? eligibility.report : carryVerdicts(eligibility.report, eligibility.steps, steps)), [eligibility, fresh, steps]);
   const issues = useMemo(() => validateChain(steps, models, report), [steps, models, report]);
   const readiness = saveReadiness(steps, issues, report, fresh);
+  const warned = useMemo(() => warnedSteps(steps, report), [steps, report]);
   const dirty = key !== savedKey;
   const chainIssues = issues.filter((i) => i.stepId === null);
 
@@ -256,11 +259,14 @@ export function ChainEditorBody({ api, employee, models, initialSteps, initialVe
     announce(t("fallbackBlocks.redone"));
   };
 
-  const save = async (scope: "employee" | "company") => {
+  // Blocks only advice is against need one confirmation, which the save then records with the warnings.
+  const saveEmployee = () => (warned.length > 0 ? setConfirmWarned(true) : void save("employee"));
+
+  const save = async (scope: "employee" | "company", acceptWarnings = false) => {
     if (!readiness.ok) return;
     setSaving(scope);
     try {
-      const result = await api.saveChain(employee.id, { version: 1, employee_id: employee.id, steps }, scope, version);
+      const result = await api.saveChain(employee.id, { version: 1, employee_id: employee.id, steps }, scope, version, acceptWarnings);
       setSavedKey(key);
       if (result.version !== undefined) setVersion(result.version);
       setLastResult(result);
@@ -276,6 +282,7 @@ export function ChainEditorBody({ api, employee, models, initialSteps, initialVe
     } finally {
       setSaving(null);
       setConfirmCompany(false);
+      setConfirmWarned(false);
     }
   };
 
@@ -424,7 +431,7 @@ export function ChainEditorBody({ api, employee, models, initialSteps, initialVe
           <span id={reasonId} className={readiness.ok ? "fb-muted" : "fb-save-reason"}>
             {readiness.ok ? (dirty ? t("fallbackBlocks.unsaved") : t("fallbackBlocks.saved")) : readiness.reason}
           </span>
-          <Button variant="primary" icon={Save} onClick={() => void save("employee")} disabled={!readiness.ok || !dirty} busy={saving === "employee"} aria-describedby={reasonId}>
+          <Button variant="primary" icon={Save} onClick={saveEmployee} disabled={!readiness.ok || !dirty} busy={saving === "employee"} aria-describedby={reasonId}>
             {t("fallbackBlocks.save")}
           </Button>
         </div>
@@ -541,6 +548,21 @@ export function ChainEditorBody({ api, employee, models, initialSteps, initialVe
       >
         <p>{t("fallbackBlocks.confirmBody1", { name: employee.name })}</p>
         <p>{t("fallbackBlocks.confirmBody2")}</p>
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={confirmWarned}
+        onClose={() => setConfirmWarned(false)}
+        onConfirm={() => void save("employee", true)}
+        title={t("ownerChoice.keepTitle")}
+        confirmLabel={t("ownerChoice.keepConfirm")}
+        busy={saving === "employee"}
+      >
+        <p>{t("ownerChoice.keepBody", { name: employee.name })}</p>
+        <ul>
+          {warned.map((w) => (
+            <li key={w.id}>{w.warning}</li>
+          ))}
+        </ul>
       </ConfirmDialog>
     </div>
   );

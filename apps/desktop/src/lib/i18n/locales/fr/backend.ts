@@ -221,4 +221,11 @@ export default {
   "autopilot.unrated": "aucun modèle noté n'est assez bon pour « {job} » ; notez un modèle, ou embauchez vous-même sur un modèle non noté",
   "autopilot.needsPurpose": "« {job} » demande d'indiquer un objectif et de confirmer vos droits ; embauchez vous-même",
   "autopilot.profilesUnreadable": "les profils de poste n'ont pas pu être lus",
+  "bossApp.limitUntil": "{app} a atteint sa limite jusqu'à {at}",
+  "bossApp.limit": "{app} a atteint sa limite",
+  "bossApp.signedOut": "{app} n'est pas connecté",
+  "bossApp.needsApproval": "{app} a d'abord besoin de votre accord pour répondre pour cette entreprise ; autorisez-le dans Approbations",
+  "bossApp.terminalOnly": "{app} s'ouvre seulement dans un terminal que vous pilotez, donc il ne peut ni planifier ni répondre seul ; il ne peut pas être le patron",
+  "bossApp.noChat": "{app} peut travailler sur des tâches, mais ne peut ni planifier ni répondre seul ; il ne peut pas être le patron",
+  "bossApp.cannotPlan": "{app} ne peut pas planifier pour le moment",
 };

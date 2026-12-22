@@ -110,6 +110,14 @@ export function deviceWhy(why: string): string {
 }
 
 const RULES: Rule[] = [
+  // aai-app boss_planner.rs, boss_app.rs: a boss who works in a coding app with the owner's sign-in
+  [/^(.+) reached its limit until (.+)$/, (m) => ({ key: "bossApp.limitUntil", params: { app: m[1] ?? "", at: m[2] ?? "" }, detail: false })],
+  [/^(.+) reached its limit$/, (m) => ({ key: "bossApp.limit", params: { app: m[1] ?? "" }, detail: false })],
+  [/^(.+) is not signed in$/, (m) => ({ key: "bossApp.signedOut", params: { app: m[1] ?? "" }, detail: false })],
+  [/^(.+) needs your permission to answer for this company first; allow it in Approvals$/, (m) => ({ key: "bossApp.needsApproval", params: { app: m[1] ?? "" }, detail: false })],
+  [/^(.+) only opens in a terminal you drive, so it cannot plan or answer by itself; it cannot be the boss$/, (m) => ({ key: "bossApp.terminalOnly", params: { app: m[1] ?? "" }, detail: false })],
+  [/^(.+) can work on tasks but cannot plan or answer by itself; it cannot be the boss$/, (m) => ({ key: "bossApp.noChat", params: { app: m[1] ?? "" }, detail: false })],
+  [/^(.+?) cannot plan now: /, (m) => ({ key: "bossApp.cannotPlan", params: { app: m[1] ?? "" }, detail: true })],
   // aai-app autopilot.rs: why a staffing gap was left for the owner
   [/^the hiring limit for this goal was reached$/, () => ({ key: "autopilot.limit", detail: false })],
   [/^no job profile fits this skill$/, () => ({ key: "autopilot.noProfile", detail: false })],
