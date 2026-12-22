@@ -31,7 +31,7 @@ export default {
   "key.missing": "Cole a chave e escolha o serviço de onde ela veio.",
   "key.service": "Serviço",
   "key.choose": "Escolha um serviço",
-  "key.cost": "Você paga ao serviço, não à RivoBot. Conectar só verifica a chave.",
+  "key.cost": "Você paga ao serviço, não ao RivoBot. Conectar só verifica a chave.",
   "key.connect": "Conectar",
   "key.free": "Conseguir uma chave gratuita",
   "key.other": "Meu serviço não está na lista",

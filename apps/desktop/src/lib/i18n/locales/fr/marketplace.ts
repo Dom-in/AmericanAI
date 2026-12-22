@@ -22,6 +22,6 @@ export default {
   "provenanceHint.official": "Publié par l'entreprise qui fournit le service.",
   "provenanceHint.community": "Fait par quelqu'un d'autre que l'entreprise qui fournit le service. Vérifiez-le avant de l'utiliser.",
   "provenanceHint.unverified": "Référencé par un tiers ; personne n'a vérifié qui l'a publié.",
-  "provenanceHint.builtin": "Fait partie d'RivoBot.",
+  "provenanceHint.builtin": "Fait partie de RivoBot.",
   detailsInEnglish: "Seul le court résumé est traduit. Les détails ci-dessous sont en anglais.",
 };

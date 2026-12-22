@@ -46,7 +46,7 @@ export default {
   "why.other": "L'installateur a signalé une erreur. Les détails en disent plus.",
   lookFailed: "Impossible de chercher les applications d'aide",
   panelTitle: "Programmes utilisés par RivoBot",
-  panelHint: "Programmes d'autres entreprises qu'RivoBot et vos employés utilisent, comme Git. Si la vérification automatique est activée, les nouvelles versions sont aussi cherchées ici. Rien n'est mis à jour sans votre clic.",
+  panelHint: "Programmes d'autres entreprises que RivoBot et vos employés utilisent, comme Git. Si la vérification automatique est activée, les nouvelles versions sont aussi cherchées ici. Rien n'est mis à jour sans votre clic.",
   noneInstalled: "Aucun de ces programmes n'est sur cet ordinateur.",
   check: "Rechercher des mises à jour",
   unknown: "version inconnue",

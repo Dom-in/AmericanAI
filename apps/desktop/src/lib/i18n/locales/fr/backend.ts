@@ -185,7 +185,7 @@ export default {
   "plan.noValidOutput": "L'IA a répondu, mais pas avec un plan utilisable par l'application. Réessayez ou choisissez un modèle plus puissant.",
   "backup.wrong": "Cette phrase secrète n’ouvre pas cette sauvegarde.",
   "backup.needs": "Cette sauvegarde est chiffrée. Saisissez sa phrase secrète.",
-  "backup.newer": "Cette sauvegarde vient d’une version plus récente d’RivoBot. Mettez d’abord l’application à jour, puis restaurez-la.",
+  "backup.newer": "Cette sauvegarde vient d’une version plus récente de RivoBot. Mettez d’abord l’application à jour, puis restaurez-la.",
   "backup.pending": "Une restauration est déjà prête. Redémarrez pour la terminer, ou annulez-la d’abord.",
   "backup.expired": "La confirmation n’est plus valable. Vérifiez à nouveau la sauvegarde.",
   "backup.skipped": "Certains dossiers ne sont pas dans cette sauvegarde et manqueront après la restauration.",

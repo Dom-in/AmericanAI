@@ -24,7 +24,7 @@ export default {
   appSecret: "Sekret aplikacji",
   appSecretHint: "Tylko jeśli usługa go podała. Jest przechowywany w chronionym magazynie Windows.",
   pageTitle: "Wróć do RivoBot",
-  pageText: "RivoBot otrzymało odpowiedź. Możesz zamknąć tę kartę i zobaczyć wynik w aplikacji.",
+  pageText: "RivoBot otrzymał odpowiedź. Możesz zamknąć tę kartę i zobaczyć wynik w aplikacji.",
   done: "Zalogowano do: {name}",
   doneBody: "Teraz odczytaj listę narzędzi.",
   signOutTitle: "Wylogować się z: {name}?",

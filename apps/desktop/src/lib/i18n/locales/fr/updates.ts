@@ -22,6 +22,6 @@ export default {
   downloadInstall: "Télécharger et installer",
   starting: "Démarrage",
   devBuild: "Ceci est une version de développement : les mises à jour peuvent être recherchées et téléchargées ici, mais pas installées.",
-  autoCheck: "Rechercher des mises à jour au démarrage d'RivoBot",
+  autoCheck: "Rechercher des mises à jour au démarrage de RivoBot",
   autoCheckHint: "Recherche seulement une nouvelle version signée. Le téléchargement et l'installation attendent toujours votre accord.",
 };

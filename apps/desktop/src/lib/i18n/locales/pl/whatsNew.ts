@@ -1,6 +1,6 @@
 export default {
   title: "Co nowego w v{version}",
-  lead: "RivoBot zostało zaktualizowane. Najważniejsze zmiany:",
+  lead: "RivoBot został zaktualizowany. Najważniejsze zmiany:",
   fullNotes: "Pełne informacje o wydaniu",
   gotIt: "Rozumiem",
   "v0_1_2.chat": "Wygląd komunikatora: pisz do pracowników AI i patrz, jak pracują, w jednym czacie.",

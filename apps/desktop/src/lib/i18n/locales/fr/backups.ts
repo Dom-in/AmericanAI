@@ -7,7 +7,7 @@ export default {
   endsInAaibak: "Les fichiers de sauvegarde se terminent par .aaibak.",
   "compat.current": "Créée avec le format de base de données de cette version.",
   "compat.older": {"one": "Créée par une version antérieure ; la base restaurée sera mise à jour ({count} étape).", "other": "Créée par une version antérieure ; la base restaurée sera mise à jour ({count} étapes)."},
-  "compat.newer": "Créée par une version plus récente d'RivoBot. Mettez l'application à jour pour la restaurer.",
+  "compat.newer": "Créée par une version plus récente de RivoBot. Mettez l'application à jour pour la restaurer.",
   "compat.incompatible": "Cette version ne peut pas la restaurer : {reason}",
   "replaced.database": "la base de données (entreprises, employés, tâches, conversations, paramètres)",
   "replaced.workspaces": "les espaces de travail des entreprises (fichiers sur lesquels travaillent vos employés)",

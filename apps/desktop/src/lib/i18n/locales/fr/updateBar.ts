@@ -4,7 +4,7 @@ export default {
   updateNow: "Mettre à jour",
   whatsNew: "Nouveautés",
   later: "Plus tard",
-  laterHint: "Masquer cette version jusqu'au prochain démarrage d'RivoBot ou pendant 24 heures",
+  laterHint: "Masquer cette version jusqu'au prochain démarrage de RivoBot ou pendant 24 heures",
   downloadingOf: "Téléchargement de v{version}… {done} sur {total}",
   downloadingBytes: "Téléchargement de v{version}… {done}",
   downloading: "Téléchargement de v{version}…",

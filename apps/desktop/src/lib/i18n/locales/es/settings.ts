@@ -51,7 +51,7 @@ export default {
   signInUnavailable: "El inicio de sesión no está disponible en esta sesión; consulta el registro para ver el motivo.",
   on: "Activado",
   off: "Desactivado",
-  lockOnBody: "RivoBot pide tu frase de contraseña al iniciarse, al bloquearla y tras {idle} sin actividad de teclado o ratón. Mientras está bloqueada no se puede aprobar ni cambiar nada; los empleados siguen trabajando y la parada de emergencia sigue disponible.",
+  lockOnBody: "RivoBot pide tu frase de contraseña al iniciarse, al bloquearlo y tras {idle} sin actividad de teclado o ratón. Mientras está bloqueado no se puede aprobar ni cambiar nada; los empleados siguen trabajando y la parada de emergencia sigue disponible.",
   lockNow: "Bloquear ahora",
   turnOffLock: "Desactivar el bloqueo",
   lockOffBody: "Cualquiera en este equipo puede usar RivoBot como tú, incluso aprobar lo que piden tus empleados. Establece una frase de contraseña para bloquear la aplicación.",

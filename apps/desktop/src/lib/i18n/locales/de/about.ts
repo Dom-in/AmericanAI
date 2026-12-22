@@ -1,5 +1,6 @@
 export default {
   title: "Über RivoBot",
+  formerly: "Vor Version 0.1.5 hieß RivoBot AmericanAI.",
   licence: "Lizenz",
   licenceText: "Open Source unter der {licence}: Sie dürfen es nutzen, untersuchen, ändern und weitergeben.",
   commercialHint: "Ein Unternehmen, das diese Bedingungen nicht einhalten kann, kann eine kommerzielle Lizenz kaufen.",

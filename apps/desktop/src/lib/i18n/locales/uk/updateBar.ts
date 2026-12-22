@@ -1,6 +1,6 @@
 export default {
   region: "Оновлення застосунку",
-  available: "Доступна RivoBot v{version}.",
+  available: "Доступний RivoBot v{version}.",
   updateNow: "Оновити зараз",
   whatsNew: "Що нового",
   later: "Пізніше",

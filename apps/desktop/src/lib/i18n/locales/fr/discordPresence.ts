@@ -26,7 +26,7 @@ export default {
   turnOnHint: "Activez Rich Presence pour choisir ce qu'elle indique.",
   detailLabel: "Ce qu'indique la présence",
   alsoShow: "Afficher aussi",
-  elapsedLabel: "Temps depuis le lancement d'RivoBot",
+  elapsedLabel: "Temps depuis le lancement de RivoBot",
   buttonLabel: "Un bouton Essayer RivoBot menant au projet sur GitHub",
   buttonHint: "Discord ne vous montre pas ce bouton. Les autres le voient sur votre profil.",
   preview: "Aperçu",
