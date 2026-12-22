@@ -398,3 +398,101 @@ async fn autopilot_plans_through_the_bosss_app() {
             .await
     );
 }
+
+/// The boss's app was removed, or no longer answers by itself: planning says
+/// so and never falls back to a model.
+#[tokio::test]
+async fn a_boss_whose_app_cannot_answer_any_more_does_not_plan_on_a_model() {
+    let w = world().await;
+    w.boss_on_claude().await;
+    let mut spec = w
+        .core
+        .ext_agents
+        .store
+        .get_spec("claude-code")
+        .await
+        .unwrap()
+        .unwrap()
+        .spec;
+    spec.output_format = aai_extagent::OutputFormat::PlainText;
+    w.core.ext_agents.store.save_spec(&spec).await.unwrap();
+    let err = w
+        .core
+        .plan_start(&w.owner, w.company, "Document the tool")
+        .await
+        .unwrap_err()
+        .to_string();
+    assert!(err.contains("Claude Code cannot plan"), "{err}");
+    w.core
+        .ext_agents
+        .store
+        .delete_spec("claude-code")
+        .await
+        .unwrap();
+    let err = w
+        .core
+        .plan_start(&w.owner, w.company, "Document the tool")
+        .await
+        .unwrap_err()
+        .to_string();
+    assert!(err.contains("claude-code cannot plan"), "{err}");
+    assert!(w.mock.requests().is_empty(), "no model was asked");
+}
+
+async fn started<T: std::fmt::Debug>(
+    beat: &std::path::Path,
+    running: &mut tokio::task::JoinHandle<T>,
+) {
+    for _ in 0..600 {
+        if beat.exists() {
+            return;
+        }
+        if running.is_finished() {
+            panic!("ended before the app started: {:?}", running.await);
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    panic!("the app was not started");
+}
+
+async fn stays_still(beat: &std::path::Path) {
+    let size = std::fs::metadata(beat).unwrap().len();
+    tokio::time::sleep(std::time::Duration::from_millis(800)).await;
+    assert_eq!(
+        std::fs::metadata(beat).unwrap().len(),
+        size,
+        "it was stopped"
+    );
+}
+
+/// The emergency stop stops the app mid-plan; so does stopping the planning
+/// step itself (its future dropped).
+#[tokio::test]
+async fn stopping_planning_stops_the_app() {
+    let w = world().await;
+    w.boss_on_claude().await;
+    let beat = w._dir.path().join("beat");
+    let objective = format!(
+        "scenario:hang {}",
+        beat.to_string_lossy().replace('\\', "/")
+    );
+    let (core, owner, company) = (w.core.clone(), w.owner.clone(), w.company);
+    let o = objective.clone();
+    let mut running = tokio::spawn(async move { core.plan_start(&owner, company, &o).await });
+    started(&beat, &mut running).await;
+    w.core.set_emergency_stop(true).await.unwrap();
+    let err = running.await.unwrap().unwrap_err().to_string();
+    assert!(err.contains("Claude Code was stopped"), "{err}");
+    stays_still(&beat).await;
+    w.core.set_emergency_stop(false).await.unwrap();
+
+    std::fs::remove_file(&beat).unwrap();
+    let (core, owner, company) = (w.core.clone(), w.owner.clone(), w.company);
+    let mut running =
+        tokio::spawn(async move { core.plan_start(&owner, company, &objective).await });
+    started(&beat, &mut running).await;
+    running.abort();
+    assert!(running.await.unwrap_err().is_cancelled());
+    stays_still(&beat).await;
+    assert!(w.mock.requests().is_empty());
+}

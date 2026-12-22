@@ -152,7 +152,9 @@ pub fn answer(args: &[String]) {
         "hang" => {
             let beat = stdin
                 .rsplit_once("scenario:hang ")
-                .map(|(_, rest)| rest.split('"').next().unwrap_or(""))
+                // Up to the closing quote, or an escape when the text was
+                // JSON-quoted more than once (paths are given with '/').
+                .map(|(_, rest)| rest.split(['"', '\\']).next().unwrap_or(""))
                 .expect("heartbeat path");
             let me = std::env::current_exe().expect("exe");
             // Deliberately left running: the test checks it is killed too.

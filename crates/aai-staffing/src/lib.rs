@@ -61,7 +61,7 @@ pub use check::{
     validate_chain,
 };
 pub use eligibility::{
-    Eligibility, EligibilityPolicy, IneligibleReason, PolicySnapshot, RouteDecision,
+    ADVICE_CODES, Eligibility, EligibilityPolicy, IneligibleReason, PolicySnapshot, RouteDecision,
     StaffingSubject, UnratedOverride, eligible, filter_candidates, only_advice,
 };
 pub use error::{ChainProblem, StaffingError, StaffingResult};

@@ -2,10 +2,12 @@
 //! the organisation's `employees` table.
 
 use crate::chain::{Chain, StoredChain};
-use crate::eligibility::StaffingSubject;
+use crate::eligibility::{StaffingSubject, UnratedOverride};
 use crate::position::Position;
 use crate::sql::*;
-use crate::store::{ActingHuman, StaffingStore, corrupt, employee_col, stored_time};
+use crate::store::{
+    ActingHuman, StaffingStore, corrupt, employee_col, stored_time, write_override,
+};
 use crate::{StaffingError, StaffingResult};
 use aai_core::id::EmployeeId;
 use aai_storage::{parse_ts, ts};
@@ -178,6 +180,48 @@ impl StaffingStore {
             now,
         )
         .await?;
+        tx.commit().await?;
+        Ok(saved)
+    }
+
+    /// [`Self::save_chain`] together with the owner's choices it needs, in
+    /// one transaction: `replace` (ids of active overrides of this employee
+    /// that accepted less) are revoked, `choices` are inserted. Either all of
+    /// it is written or nothing is.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn save_chain_with_choices(
+        &self,
+        chain: &Chain,
+        expected_version: Option<i64>,
+        by: &ActingHuman,
+        note: &str,
+        replace: &[String],
+        choices: &[UnratedOverride],
+        now: DateTime<Utc>,
+    ) -> StaffingResult<StoredChain> {
+        let mut tx = self.pool.begin_with(BEGIN_IMMEDIATE).await?;
+        let saved =
+            insert_chain_version(&mut tx, chain, Some(expected_version), by, note, None, now)
+                .await?;
+        for id in replace {
+            let done = sqlx::query(REVOKE_OVERRIDE)
+                .bind(&by.user_id)
+                .bind(&by.session_id)
+                .bind(ts(now))
+                .bind("replaced by a newer choice that accepts more")
+                .bind(id)
+                .bind(chain.employee_id.to_string())
+                .execute(&mut *tx)
+                .await?;
+            if done.rows_affected() == 0 {
+                return Err(StaffingError::Conflict(
+                    "your earlier choice for this model changed meanwhile; save again".into(),
+                ));
+            }
+        }
+        for o in choices {
+            write_override(&mut tx, o).await?;
+        }
         tx.commit().await?;
         Ok(saved)
     }

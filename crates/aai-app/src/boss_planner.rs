@@ -54,7 +54,6 @@ pub(crate) struct BossCli {
 impl BossCli {
     /// The coding app the boss plans and answers in, if it is one that can:
     /// the app the CEO works through, when that app can answer by itself.
-    /// A boss on an app that cannot (or on none) plans through the router.
     pub(crate) async fn app_of(&self, ceo: EmployeeId) -> CoreResult<Option<String>> {
         let Some(agent) = staffed_on(&self.db, ceo).await? else {
             return Ok(None);
@@ -64,17 +63,36 @@ impl BossCli {
         };
         Ok(can_chat(&stored.spec).then_some(agent))
     }
+
+    /// The app the boss plans in: `None` only for a boss who works in no
+    /// app (and so plans through the router). A boss in an app that is gone
+    /// or cannot answer by itself is a plain error, never another model.
+    pub(crate) async fn planner_app(&self, ceo: EmployeeId) -> CoreResult<Option<String>> {
+        let Some(agent) = staffed_on(&self.db, ceo).await? else {
+            return Ok(None);
+        };
+        match self.ext_agents.store.get_spec(&agent).await? {
+            None => Err(failed(format!(
+                "{agent} cannot plan: it has been removed; choose the boss's AI again"
+            ))),
+            Some(s) if !can_chat(&s.spec) => Err(failed(format!(
+                "{} cannot plan: it cannot answer by itself; choose the boss's AI again",
+                crate::boss_app::app_name(&s.spec)
+            ))),
+            Some(_) => Ok(Some(agent)),
+        }
+    }
 }
 
-/// The model the CEO plans with: its coding app when it works in one that
-/// can answer, otherwise the router.
+/// The model the CEO plans with: its coding app when it works in one,
+/// otherwise the router. Never the router for a boss in an app.
 pub(crate) async fn ceo_planner_model(
     router: &Router,
     cli: Option<&BossCli>,
     ceo: &Employee,
 ) -> CoreResult<Arc<dyn PlannerModel>> {
     if let Some(cli) = cli
-        && let Some(agent) = cli.app_of(ceo.id).await?
+        && let Some(agent) = cli.planner_app(ceo.id).await?
     {
         return Ok(Arc::new(CliPlannerModel {
             cli: cli.clone(),
@@ -95,6 +113,15 @@ pub(crate) struct CliPlannerModel {
 /// A planning step that could not run, in the owner's words.
 fn failed(reason: String) -> CoreError {
     CoreError::Provider(reason)
+}
+
+/// The answer's output limit: under a spending limit never above the counted
+/// ceiling, whatever the planner asks for.
+fn output_ceiling(capped: Option<u32>, want: Option<u32>) -> Option<u32> {
+    match (capped, want) {
+        (Some(cap), Some(want)) => Some(cap.min(want)),
+        (cap, _) => cap,
+    }
 }
 
 /// "14:00" on the owner's clock, with the date when it is not within a day.
@@ -278,31 +305,33 @@ impl PlannerModel for CliPlannerModel {
             }
         };
         let capped = self.may_start(&app).await?;
-        let max_output_tokens = match (capped, request.max_tokens) {
-            (Some(cap), Some(want)) => Some(cap.max(want)),
-            (cap, _) => cap,
-        };
+        let max_output_tokens = output_ceiling(capped, request.max_tokens);
+        let cancel = CancellationToken::new();
+        let _stop_on_drop = cancel.clone().drop_guard();
         let mut instructions = output_rules(&request);
         if let Some(system) = request.system.as_deref().filter(|s| !s.trim().is_empty()) {
             instructions = format!("{system}\n\n{instructions}");
         }
-        let outcome = cli
-            .ext_agents
-            .chat(
-                AppChatRequest {
-                    company: self.ceo.company_id,
-                    employee: self.ceo.id,
-                    spec_id: self.agent.clone(),
-                    folder: cli.folder.clone(),
-                    instructions,
-                    prompt: conversation(&request.messages),
-                    model: None,
-                    max_output_tokens,
-                    cancel: CancellationToken::new(),
-                },
-                Arc::new(|_| {}),
-            )
-            .await;
+        let ext_agents = cli.ext_agents.clone();
+        let chat = AppChatRequest {
+            company: self.ceo.company_id,
+            employee: self.ceo.id,
+            spec_id: self.agent.clone(),
+            folder: cli.folder.clone(),
+            instructions,
+            prompt: conversation(&request.messages),
+            model: None,
+            max_output_tokens,
+            // The emergency stop and a company pause cancel it (the
+            // run is tracked); so does dropping this planning step,
+            // e.g. when the owner stops the planning.
+            cancel: cancel.clone(),
+        };
+        // Its own task, so the program is still stopped and cleaned up
+        // when this step is dropped.
+        let outcome = tokio::spawn(async move { ext_agents.chat(chat, Arc::new(|_| {})).await })
+            .await
+            .map_err(|e| failed(format!("{app} could not answer: {e}")))?;
         let report = match outcome {
             Ok(ChatOutcome::Ended(r)) => r,
             Ok(ChatOutcome::NeedsApproval { .. }) => {
@@ -355,6 +384,15 @@ impl PlannerModel for CliPlannerModel {
 mod tests {
     use super::*;
     use aai_gateway::types::ToolSpec;
+
+    #[test]
+    fn a_spending_limit_is_a_ceiling_the_planner_cannot_raise() {
+        let cap = crate::cli_chat::CAPPED_OUTPUT_TOKENS;
+        assert_eq!(output_ceiling(Some(cap), Some(cap * 4)), Some(cap));
+        assert_eq!(output_ceiling(Some(cap), Some(100)), Some(100));
+        assert_eq!(output_ceiling(Some(cap), None), Some(cap));
+        assert_eq!(output_ceiling(None, Some(100)), None);
+    }
 
     #[test]
     fn the_output_contract_is_said_in_words_and_text_stays_text() {
