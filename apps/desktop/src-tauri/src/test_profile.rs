@@ -309,9 +309,12 @@ mod tests {
     fn the_real_folders_must_be_known() {
         let full = |name: &str| Some(OsString::from(format!("/base/{name}")));
         let real = real_folders("com.example", full).unwrap();
-        assert_eq!(real.len(), 4);
+        assert_eq!(real.len(), 5);
         assert_eq!(real[0], Path::new("/base/APPDATA").join("com.example"));
         assert_eq!(real[1], Path::new("/base/LOCALAPPDATA").join("com.example"));
+        // The install folder under both names: RivoBot was called AmericanAI before 0.1.5.
+        assert_eq!(real[2], Path::new("/base/LOCALAPPDATA").join("RivoBot"));
+        assert_eq!(real[3], Path::new("/base/LOCALAPPDATA").join("AmericanAI")); // rebrand:keep
         for missing in ["APPDATA", "LOCALAPPDATA"] {
             assert!(real_folders("x", |n| full(n).filter(|_| n != missing)).is_err());
         }
