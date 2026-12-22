@@ -5,6 +5,7 @@
  */
 import { localizeFields, localizeTable, plural, t } from "@/lib/i18n";
 import { modelReason } from "@/lib/modelReasons";
+import type { BossAppOption } from "./bossApps";
 import { TIER_LABEL, TIER_RANK, isTry, makeId, sameTarget, tryFromOption, validateChain } from "@/features/fallback-blocks/logic";
 import type { ModelOption, TryTarget } from "@/features/fallback-blocks/types";
 import type {
@@ -71,13 +72,15 @@ export function connectionKindsIn(kinds: readonly ConnectionKind[]): ConnectionK
 export interface WizardDraft {
   basics: CompanyBasics;
   boss_item_id: string | null;
+  /** The coding app the boss works in instead of a model (an external agent id); null for a model. */
+  boss_app_id: string | null;
   /** The boss's chain as last saved in the embedded editor; null until a boss is chosen. */
   boss_chain: ChainStep[] | null;
   boss_staffing_mode: BossStaffingMode;
 }
 
 export function emptyDraft(): WizardDraft {
-  return { basics: { name: "", mission: "", template_id: null }, boss_item_id: null, boss_chain: null, boss_staffing_mode: "ask_me" };
+  return { basics: { name: "", mission: "", template_id: null }, boss_item_id: null, boss_app_id: null, boss_chain: null, boss_staffing_mode: "ask_me" };
 }
 
 // ---- Basics ---------------------------------------------------------------------------
@@ -229,8 +232,17 @@ export function initialBossChain(item: ConnectedPoolItem, newId: () => string = 
  * chain; choosing the same one again keeps the chain as it is.
  */
 export function chooseBoss(draft: WizardDraft, item: ConnectedPoolItem, newId: () => string = makeId): WizardDraft {
-  if (draft.boss_item_id === item.id && draft.boss_chain) return draft;
-  return { ...draft, boss_item_id: item.id, boss_chain: initialBossChain(item, newId) };
+  if (draft.boss_item_id === item.id && draft.boss_chain) return draft.boss_app_id === null ? draft : { ...draft, boss_app_id: null };
+  return { ...draft, boss_item_id: item.id, boss_app_id: null, boss_chain: initialBossChain(item, newId) };
+}
+
+/**
+ * Put the boss in a coding app. It has no fallback chain: it never switches to another AI. It cannot
+ * set up its hires' models there either, so that starts as "I'll do it myself" (the owner may change it).
+ */
+export function chooseBossApp(draft: WizardDraft, agentId: string): WizardDraft {
+  if (draft.boss_app_id === agentId) return draft;
+  return { ...draft, boss_item_id: null, boss_app_id: agentId, boss_chain: null, boss_staffing_mode: "off" };
 }
 
 export type BossPlace = "first" | "later" | "missing";
@@ -257,6 +269,12 @@ export interface WizardContext {
   templates: readonly WizardTemplate[];
   /** Null until the pool and its eligibility have loaded. */
   candidates: readonly BossCandidate[] | null;
+  /** Coding apps with the owner's sign-in; null or absent until loaded (or when they could not be read). */
+  apps?: readonly BossAppOption[] | null;
+}
+
+export function selectedApp(draft: WizardDraft, ctx: WizardContext): BossAppOption | null {
+  return ctx.apps?.find((a) => a.choice.agent_id === draft.boss_app_id) ?? null;
 }
 
 export function selectedCandidate(draft: WizardDraft, ctx: WizardContext): BossCandidate | null {
@@ -270,6 +288,12 @@ export function stepProblem(step: StepId, draft: WizardDraft, ctx: WizardContext
       return firstBasicsError(validateBasics(draft.basics, ctx.templates));
     case "boss": {
       if (!ctx.candidates) return t("companyWizard.waitingAgents");
+      if (draft.boss_app_id) {
+        const app = selectedApp(draft, ctx);
+        if (!app) return t("companyWizard.chosenGone");
+        if (!app.selectable) return t("companyWizard.cannotBeBoss", { name: app.choice.label, reason: app.reason ?? t("companyWizard.notAllowed") });
+        return null;
+      }
       if (!draft.boss_item_id) return t("companyWizard.chooseBoss");
       const chosen = selectedCandidate(draft, ctx);
       if (!chosen) return t("companyWizard.chosenGone");
@@ -277,6 +301,7 @@ export function stepProblem(step: StepId, draft: WizardDraft, ctx: WizardContext
       return null;
     }
     case "chain": {
+      if (draft.boss_app_id) return null;
       if (!draft.boss_chain) return t("companyWizard.chooseBossFirst");
       const models = toModelOptions((ctx.candidates ?? []).map((c) => c.item));
       const error = validateChain(draft.boss_chain, models, null).find((i) => i.severity === "error");
@@ -305,11 +330,17 @@ export function furthestReachable(draft: WizardDraft, ctx: WizardContext): numbe
 
 export function buildCreateRequest(draft: WizardDraft, ctx: WizardContext): CreateCompanyRequest | null {
   if (stepProblem("review", draft, ctx)) return null;
+  const basics = { name: draft.basics.name.trim(), mission: draft.basics.mission.trim(), template_id: draft.basics.template_id };
+  const app = draft.boss_app_id ? selectedApp(draft, ctx) : null;
+  if (app) {
+    return { basics, boss: null, boss_app: app.choice.agent_id, boss_chain: { version: 1, employee_id: DRAFT_BOSS_ID, steps: [] }, boss_staffing_mode: draft.boss_staffing_mode };
+  }
   const chosen = selectedCandidate(draft, ctx);
   if (!chosen || !draft.boss_chain) return null;
   return {
-    basics: { name: draft.basics.name.trim(), mission: draft.basics.mission.trim(), template_id: draft.basics.template_id },
+    basics,
     boss: bossChoice(chosen.item),
+    boss_app: null,
     boss_chain: { version: 1, employee_id: DRAFT_BOSS_ID, steps: draft.boss_chain },
     boss_staffing_mode: draft.boss_staffing_mode,
   };
@@ -388,6 +419,7 @@ function sentence(text: string): string {
 export function summarise(draft: WizardDraft, ctx: WizardContext): SummaryRow[] {
   const template = ctx.templates.find((t) => t.id === draft.basics.template_id) ?? null;
   const chosen = selectedCandidate(draft, ctx);
+  const app = draft.boss_app_id ? selectedApp(draft, ctx) : null;
   const items = (ctx.candidates ?? []).map((c) => c.item);
   const mode = MODE_OPTIONS.find((m) => m.value === draft.boss_staffing_mode);
   const chain = draft.boss_chain ?? [];
@@ -401,13 +433,17 @@ export function summarise(draft: WizardDraft, ctx: WizardContext): SummaryRow[] 
       value: template ? t("companyWizard.templateValue", { name: template.name }) : t("companyWizard.blankCompany"),
       detail: template ? plural("companyWizard.templateHires", Math.max(0, template.headcount - 1)) : t("companyWizard.onlyBoss"),
     },
-    {
+    app
+      ? { step: "boss", label: t("companyWizard.rowBoss"), value: app.choice.label, detail: t("bossApp.reviewDetail", { app: app.choice.app, cost: app.cost }) }
+      : {
       step: "boss",
       label: t("companyWizard.rowBoss"),
       value: chosen ? `${chosen.item.display_name}, ${chosen.item.provider_name}` : t("companyWizard.notChosen"),
       detail: chosen ? t("companyWizard.bossDetail", { connection: CONNECTION_LABEL[chosen.item.connection], account: chosen.item.account_name, tier: TIER_LABEL[chosen.item.tier] }) : null,
     },
-    {
+    app
+      ? { step: "chain", label: t("companyWizard.rowFallbacks"), value: t("companyWizard.noFallbacks"), detail: t("bossApp.noChain", { app: app.choice.app }) }
+      : {
       step: "chain",
       label: t("companyWizard.rowFallbacks"),
       value: draft.boss_chain ? (fallbacks <= 0 ? t("companyWizard.noFallbacks") : plural("companyWizard.fallbackCount", fallbacks)) : t("companyWizard.notSet"),

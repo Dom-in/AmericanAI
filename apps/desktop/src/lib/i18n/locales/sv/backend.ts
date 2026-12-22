@@ -221,4 +221,11 @@ export default {
   "autopilot.unrated": "ingen betygsatt modell är tillräckligt bra för ”{job}”; betygsätt en modell, eller anställ själv på en obetygsatt",
   "autopilot.needsPurpose": "”{job}” kräver att du anger ett syfte och bekräftar dina rättigheter; anställ själv",
   "autopilot.profilesUnreadable": "yrkesprofilerna kunde inte läsas",
+  "bossApp.limitUntil": "{app} har nått sin gräns till {at}",
+  "bossApp.limit": "{app} har nått sin gräns",
+  "bossApp.signedOut": "{app} är inte inloggad",
+  "bossApp.needsApproval": "{app} behöver först ditt tillstånd att svara för det här företaget; tillåt det under Godkännanden",
+  "bossApp.terminalOnly": "{app} öppnas bara i en terminal som du själv styr, så den kan inte planera eller svara på egen hand; den kan inte vara vd",
+  "bossApp.noChat": "{app} kan arbeta med uppgifter men kan inte planera eller svara på egen hand; den kan inte vara vd",
+  "bossApp.cannotPlan": "{app} kan inte planera just nu",
 };

@@ -92,6 +92,15 @@ describe("backend text", () => {
     expect(backendText("all options exhausted: no models are registered (connect an account and discover its models)").key).toBe("router.noModels");
   });
 
+  it("says why a boss in a coding app could not plan", async () => {
+    const limit = "provider error: planner model failed: provider error: Claude Code reached its limit until 14:00";
+    expect(backendText(limit)).toMatchObject({ key: "bossApp.limitUntil", text: "Claude Code reached its limit until 14:00" });
+    expect(backendText("Claude Code is not signed in").key).toBe("bossApp.signedOut");
+    expect(backendText("invalid input: Freebuff only opens in a terminal you drive, so it cannot plan or answer by itself; it cannot be the boss").key).toBe("bossApp.terminalOnly");
+    await setLocale("de");
+    expect(backendLine(limit)).toBe("Claude Code hat sein Limit bis 14:00 erreicht");
+  });
+
   it("translates what the bell says about models, accounts and automations", async () => {
     await setLocale("pl");
     const lines: [string, string][] = [

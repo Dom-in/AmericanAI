@@ -193,3 +193,44 @@ mod tests {
         }
     }
 }
+
+/// The coding apps connected in AI accounts, for the boss pickers: which can
+/// be a company's boss and, for the others, why not.
+#[tauri::command]
+pub async fn boss_app_choices(
+    state: State<'_, AppState>,
+) -> ApiResult<Vec<aai_app::boss_app::BossAppChoice>> {
+    Ok(state
+        .reading(Readable::EveryCompany)
+        .await?
+        .boss_app_choices()
+        .await?)
+}
+
+/// The coding app a boss plans and answers in, if any.
+#[tauri::command]
+pub async fn boss_app_of(
+    state: State<'_, AppState>,
+    employee_id: EmployeeId,
+) -> ApiResult<Option<String>> {
+    Ok(state
+        .reading(Readable::Employee(employee_id))
+        .await?
+        .boss_app_of(employee_id)
+        .await?)
+}
+
+/// Put a company's boss on a coding app (`agent_id`), or back on AI
+/// accounts (`null`). The owner only.
+#[tauri::command]
+pub async fn boss_app_set(
+    state: State<'_, AppState>,
+    company_id: CompanyId,
+    agent_id: Option<String>,
+) -> ApiResult<()> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .boss_app_set(&actor, company_id, agent_id.as_deref())
+        .await?)
+}

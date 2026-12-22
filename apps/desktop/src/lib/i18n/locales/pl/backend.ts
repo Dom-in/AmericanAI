@@ -221,4 +221,11 @@ export default {
   "autopilot.unrated": "żaden oceniony model nie jest dość dobry dla „{job}”; oceń model albo zatrudnij sam na nieocenionym",
   "autopilot.needsPurpose": "„{job}” wymaga podania celu i potwierdzenia praw; zatrudnij sam",
   "autopilot.profilesUnreadable": "nie udało się odczytać profili stanowisk",
+  "bossApp.limitUntil": "{app} wyczerpało limit do {at}",
+  "bossApp.limit": "{app} wyczerpało limit",
+  "bossApp.signedOut": "{app} nie jest zalogowane",
+  "bossApp.needsApproval": "{app} najpierw potrzebuje twojej zgody na odpowiadanie w tej firmie; zezwól na to w sekcji Do zatwierdzenia",
+  "bossApp.terminalOnly": "{app} otwiera się tylko w terminalu, który obsługujesz ty, więc nie może samo planować ani odpowiadać; nie może być szefem",
+  "bossApp.noChat": "{app} może pracować nad zadaniami, ale nie może samo planować ani odpowiadać; nie może być szefem",
+  "bossApp.cannotPlan": "{app} nie może teraz planować",
 };

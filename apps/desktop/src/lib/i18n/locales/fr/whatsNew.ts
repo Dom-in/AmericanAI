@@ -9,6 +9,7 @@ export default {
   "v0_1_2.marketplace": "Un Marketplace plus grand : plus d'employés prêts à l'emploi, de compétences et d'applications, désormais avec logos.",
   "v0_1_2.discord": "Écrivez à vos employés depuis Discord, via votre propre bot.",
   "v0_1_2.language": "Les erreurs et messages de l'application s'affichent aussi dans votre langue.",
+  "v0_1_5.bossApp": "Votre patron peut maintenant planifier et répondre dans Claude Code avec votre propre connexion : choisissez-le dans Nouvelle entreprise ou sur la page du patron. Il utilise les limites de votre abonnement Claude et ne passe jamais à une autre IA.",
   "v0_1_4.autopilot": "Pilote automatique : donnez un objectif à votre patron dans Planification. Il planifie, embauche qui manque et lance le travail.",
   "v0_1_4.handOver": "Un plan qui attend votre accord a « Confier au pilote automatique » : il embauche qui manque et commence.",
   "v0_1_4.newCompany": "Après Nouvelle entreprise, l’application ouvre la zone d’objectif de votre nouvelle entreprise.",

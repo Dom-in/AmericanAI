@@ -85,6 +85,7 @@ const never = <T,>() => new Promise<T>(() => {});
 export const pendingApi: CompanyWizardApi = {
   listTemplates: never,
   listConnectedPool: never,
+  listBossApps: never,
   checkEligibility: never,
   rateModel: never,
   proposeChain: never,

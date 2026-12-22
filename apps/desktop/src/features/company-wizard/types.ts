@@ -113,9 +113,33 @@ export type BossStaffingMode =
   /** The boss does not touch models or fallbacks; the owner sets them. */
   | "off";
 
+/** Why a coding app cannot be the boss (`aai_app::boss_app::BossAppBlock`). */
+export type BossAppBlock = "terminal_only" | "no_chat" | "turned_off" | "not_signed_in" | "not_installed";
+
+/**
+ * A coding app signed in with the owner's own account, as the boss pickers show it
+ * (`aai_app::boss_app::BossAppChoice`). The boss plans and answers in it instead of a model.
+ */
+export interface BossAppChoice {
+  agent_id: string;
+  /** The app, e.g. "Claude Code". */
+  app: string;
+  /** The account as the owner named it. */
+  label: string;
+  /** Whose plan it uses, e.g. "Claude"; null when unknown. */
+  plan_of: string | null;
+  can_be_boss: boolean;
+  block: BossAppBlock | null;
+  /** Why not, in the backend's English, when `block` is set. */
+  reason: string | null;
+}
+
 export interface CreateCompanyRequest {
   basics: CompanyBasics;
-  boss: BossChoice;
+  /** The boss's model; null when the boss works in a coding app. */
+  boss: BossChoice | null;
+  /** The coding app the boss works in instead of a model. */
+  boss_app: string | null;
   /**
    * The boss's chain. Its `employee_id` is DRAFT_BOSS_ID (the nil UUID) because the CEO does not
    * exist yet; the backend swaps in the real CEO id before validating and saving it.
@@ -138,6 +162,8 @@ export interface CreatedCompany {
 export interface CompanyWizardApi {
   listTemplates(): Promise<WizardTemplate[]>;
   listConnectedPool(): Promise<ConnectedPool>;
+  /** Coding apps signed in with the owner's own account, and which can be the boss. */
+  listBossApps(): Promise<BossAppChoice[]>;
   /**
    * May a new employee in `position` use the Try blocks of `chain`? Steps are
    * keyed by step id. The wizard also uses it to rate every pool item for the

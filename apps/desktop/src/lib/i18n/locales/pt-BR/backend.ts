@@ -221,4 +221,11 @@ export default {
   "autopilot.unrated": "nenhum modelo avaliado é bom o bastante para “{job}”; avalie um modelo ou contrate você mesmo em um não avaliado",
   "autopilot.needsPurpose": "“{job}” exige que você informe um propósito e confirme seus direitos; contrate você mesmo",
   "autopilot.profilesUnreadable": "não foi possível ler os perfis de cargo",
+  "bossApp.limitUntil": "O {app} atingiu o limite até {at}",
+  "bossApp.limit": "O {app} atingiu o limite",
+  "bossApp.signedOut": "O {app} não está conectado",
+  "bossApp.needsApproval": "O {app} precisa primeiro da sua permissão para responder nesta empresa; permita em Aprovações",
+  "bossApp.terminalOnly": "O {app} só abre em um terminal que você controla, então não consegue planejar nem responder sozinho; não pode ser o chefe",
+  "bossApp.noChat": "O {app} pode trabalhar em tarefas, mas não consegue planejar nem responder sozinho; não pode ser o chefe",
+  "bossApp.cannotPlan": "O {app} não consegue planejar agora",
 };

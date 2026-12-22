@@ -19,6 +19,8 @@ pub mod audit;
 pub mod automations;
 pub mod autopilot;
 pub mod backups;
+pub mod boss_app;
+mod boss_planner;
 pub mod bridge;
 pub mod chat;
 pub mod checkup;
@@ -925,6 +927,8 @@ impl AppCore {
                 notifications: notifications.clone(),
             }));
         let assistant_owner = Arc::new(std::sync::RwLock::new(None));
+        // Set once the agent apps exist, below.
+        let boss_cli: Arc<std::sync::OnceLock<boss_planner::BossCli>> = Arc::default();
         let assistant = aai_assistant::Assistant::builder(
             db.clone(),
             bus.clone(),
@@ -938,6 +942,7 @@ impl AppCore {
             router: router.clone(),
             emergency_stop: emergency_stop.clone(),
             owner: assistant_owner.clone(),
+            boss_cli: boss_cli.clone(),
         }))
         .build();
 
@@ -1042,6 +1047,8 @@ impl AppCore {
             repos,
             bridge: Arc::default(),
         };
+        // The assistant's planning desk plans with the same parts.
+        let _ = boss_cli.set(core.boss_cli());
         automation_starter.bind(core.clone());
         automation_checks.bind(core.clone());
         ext_work.bind(core.clone());

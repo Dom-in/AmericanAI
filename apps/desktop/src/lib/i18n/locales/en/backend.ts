@@ -221,4 +221,11 @@ export default {
   "autopilot.unrated": "no rated model is good enough for “{job}”; rate a model, or hire it yourself on an unrated one",
   "autopilot.needsPurpose": "“{job}” needs you to state a purpose and confirm your rights; hire it yourself",
   "autopilot.profilesUnreadable": "the job profiles could not be read",
+  "bossApp.limitUntil": "{app} reached its limit until {at}",
+  "bossApp.limit": "{app} reached its limit",
+  "bossApp.signedOut": "{app} is not signed in",
+  "bossApp.needsApproval": "{app} needs your permission to answer for this company first; allow it in Approvals",
+  "bossApp.terminalOnly": "{app} only opens in a terminal you drive, so it cannot plan or answer by itself; it cannot be the boss",
+  "bossApp.noChat": "{app} can work on tasks but cannot plan or answer by itself; it cannot be the boss",
+  "bossApp.cannotPlan": "{app} cannot plan right now",
 };

@@ -1,12 +1,32 @@
 # Changelog
 
-The latest release is **v0.1.4**. Numbers like (#40) are pull requests.
+The latest release is **v0.1.5**. Numbers like (#40) are pull requests.
 
 Words used below:
 - **In the app**: you can use it from the desktop app.
 - **Backend ready, not yet in the app**: the code and its tests exist, but no
   screen uses it, or its app commands still answer "not connected yet".
 - **Engine only** (older entries): committed with tests, no screen.
+
+## v0.1.5
+
+### The boss in Claude Code
+
+- **In the app.** The boss (CEO) can plan and answer in Claude Code signed in
+  with your own account, instead of a model from AI accounts. Choose it in **New
+  company** (**Coding apps with your sign-in**) or later on the boss's page
+  (**The boss's AI**). Owner only; recorded in Activity.
+- Plans are drafted in Claude Code with no tools in an empty folder and checked
+  like any plan; an invalid answer is asked again, three tries in all. Autopilot
+  plans the same way.
+- It uses your Claude plan's limits. A limit or a lost sign-in stops planning
+  with the reason ("Claude Code reached its limit until 14:00", "Claude Code is
+  not signed in"); it never switches to another model or another login.
+- Apps that cannot plan or answer by themselves are listed switched off with the
+  reason, and refused as boss by the app itself, for example Freebuff ("only
+  opens in a terminal you drive").
+- Not available with a boss in a coding app: setting up hires' models (the
+  boss's staffing tools) and tools in chat.
 
 ## v0.1.4
 

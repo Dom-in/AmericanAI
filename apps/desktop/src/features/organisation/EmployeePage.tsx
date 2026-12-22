@@ -24,6 +24,7 @@ import { t as tt } from "@/lib/i18n";
 import { ComebackDialog } from "./ComebackDialog";
 import { EditEmployeeDialog } from "./EditEmployeeDialog";
 import { EmployeeAbilitiesPanel } from "./EmployeeAbilitiesPanel";
+import { BossAppPanel } from "@/features/company-wizard/BossAppPanel";
 import { PlanFirstSetting } from "@/features/plan-first/PlanFirstSetting";
 import { ThinkingControl } from "@/features/thinking/ThinkingControl";
 import { EmployeeDetailsPanel, EmployeeHero, type EmployeeAction } from "./EmployeeDetailsPanel";
@@ -139,6 +140,7 @@ function Profile({ view }: { view: EmployeeProfileView }) {
       <Disclosure title={tt("org.lessons")} summary={tt("companyScreens.lessonsHint")}>
         <LessonsPanel employeeId={e.id} name={e.name} names={names} />
       </Disclosure>
+      {!retired && e.role_kind === "ceo" && <BossAppPanel companyId={e.company_id} employeeId={e.id} name={e.name} />}
       {!retired && (
         <Disclosure title={tt("companies.chainPanelTitle")} summary={tt("companyScreens.modelsHint")}>
           <FallbackChainEditor api={fallbackChainApi} employeeId={e.id} onSaved={() => void client.invalidateQueries({ queryKey: queryKeys.staffing })} />

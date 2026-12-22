@@ -85,11 +85,12 @@ fn request(account: AccountId, mode: BossSetupMode) -> CreateCompanyRequest {
             mission: "Make things".into(),
             template_id: None,
         },
-        boss: BossChoice {
+        boss: Some(BossChoice {
             pool_item_id: String::new(),
             account_id: account,
             model_id: "mock-smart".into(),
-        },
+        }),
+        boss_app: None,
         boss_chain: boss_chain(account),
         boss_staffing_mode: mode,
     }

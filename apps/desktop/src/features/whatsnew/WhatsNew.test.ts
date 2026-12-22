@@ -14,6 +14,16 @@ const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&#x27;/g, 
 
 afterEach(() => setLocale("en"));
 
+/** The app's own version (package.json). */
+const PACKAGE = Object.values(import.meta.glob<string>("../../../package.json", { eager: true, query: "?raw", import: "default" }))[0] ?? "{}";
+const APP_VERSION = (JSON.parse(PACKAGE) as { version: string }).version;
+/** Whether version `a` comes after `b`. */
+const newer = (a: string, b: string) => {
+  const [x, y] = [a, b].map((v) => v.split(".").map(Number));
+  for (let i = 0; i < 3; i++) if ((x![i] ?? 0) !== (y![i] ?? 0)) return (x![i] ?? 0) > (y![i] ?? 0);
+  return false;
+};
+
 describe("WhatsNewView", () => {
   it("shows the version, one line per highlight, the release page and Got it", () => {
     const html = render();
@@ -27,8 +37,10 @@ describe("WhatsNewView", () => {
   });
 
   it("keeps the list short: 4 to 6 highlights per version", () => {
-    for (const keys of Object.values(HIGHLIGHTS)) {
-      expect(keys.length).toBeGreaterThanOrEqual(4);
+    // A version after this one is still being put together, one feature at a time: at least one line.
+    const released = (v: string) => newer(APP_VERSION, v) || v === APP_VERSION;
+    for (const [version, keys] of Object.entries(HIGHLIGHTS)) {
+      expect(keys.length).toBeGreaterThanOrEqual(released(version) ? 4 : 1);
       expect(keys.length).toBeLessThanOrEqual(6);
     }
   });

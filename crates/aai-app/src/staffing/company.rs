@@ -1,10 +1,13 @@
 //! "New company" wizard: create the company, hire its CEO on the boss model
 //! the owner picked, save the boss's fallback chain and the "boss sets up
-//! models and fallbacks" setting.
+//! models and fallbacks" setting. Or put the CEO on a coding app signed in
+//! with the owner's own account (`boss_app`), which has no fallback chain:
+//! it never switches to another model.
 //!
 //! Everything is checked before anything is created: the boss model must be
 //! ready in the connected pool and eligible for a CEO, and the chain must
-//! pass the staffing rules for a new CEO. The steps after the company exists
+//! pass the staffing rules for a new CEO; a coding app must be one that can
+//! plan and answer by itself, and only the owner may choose it. The steps after the company exists
 //! (model preference, chain, setting) are separate writes; if one fails the
 //! error says the company was created and what is left to set.
 
@@ -32,8 +35,15 @@ pub struct CompanyBasics {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CreateCompanyRequest {
     pub basics: CompanyBasics,
-    pub boss: BossChoice,
+    /// The boss's model; `None` when the boss works in a coding app.
+    #[serde(default)]
+    pub boss: Option<BossChoice>,
+    /// The coding app (external agent id) the boss works in, instead of a
+    /// model. Exactly one of `boss` and `boss_app` is set.
+    #[serde(default)]
+    pub boss_app: Option<String>,
     /// Its `employee_id` is the draft id; the new CEO's id replaces it.
+    /// Not used for a boss on a coding app.
     pub boss_chain: Chain,
     #[serde(default)]
     pub boss_staffing_mode: BossSetupMode,
@@ -56,24 +66,37 @@ fn after_create(company: &str, what: &str, e: CoreError) -> CoreError {
 
 impl AppCore {
     /// Everything the wizard collected must pass before a company is created.
-    async fn check_boss_request(&self, req: &CreateCompanyRequest) -> CoreResult<()> {
+    async fn check_boss_request(
+        &self,
+        actor: &Actor,
+        req: &CreateCompanyRequest,
+    ) -> CoreResult<()> {
         if req.basics.name.trim().is_empty() {
             return Err(CoreError::Invalid("the company needs a name".into()));
         }
+        let boss = match (&req.boss, &req.boss_app) {
+            (Some(boss), None) => boss,
+            (None, Some(app)) => return self.check_boss_app(actor, app).await,
+            _ => {
+                return Err(CoreError::Invalid(
+                    "choose one boss: a model or a coding app".into(),
+                ));
+            }
+        };
         let pool = self.connected_pool().await?;
-        let listed = pool.available_models().into_iter().any(|m| {
-            m.account_id == req.boss.account_id && m.facts.key.model_id == req.boss.model_id
-        });
+        let listed = pool
+            .available_models()
+            .into_iter()
+            .any(|m| m.account_id == boss.account_id && m.facts.key.model_id == boss.model_id);
         if !listed {
             return Err(CoreError::Invalid(format!(
                 "{} is not ready on that connection; choose another boss",
-                req.boss.model_id
+                boss.model_id
             )));
         }
         let boss_first = req.boss_chain.steps.first().and_then(ChainStep::as_try);
         if !boss_first.is_some_and(|t| {
-            t.target.account_id() == Some(req.boss.account_id)
-                && t.target.model_id() == req.boss.model_id
+            t.target.account_id() == Some(boss.account_id) && t.target.model_id() == boss.model_id
         }) {
             return Err(CoreError::Invalid(
                 "the boss's chain must start with the boss model".into(),
@@ -127,37 +150,29 @@ impl AppCore {
             )
             .await?;
         let mut ceo = NewEmployee::new(company.id, "CEO", "Chief Executive Officer", RoleKind::Ceo);
-        ceo.profile.model_policy.preferred_models = vec![req.boss.model_id.clone()];
+        if let Some(boss) = &req.boss {
+            ceo.profile.model_policy.preferred_models = vec![boss.model_id.clone()];
+        }
         let ceo = self.admin_hire_employee(actor, ceo).await?;
         Ok((company.id, company.name, vec![ceo]))
     }
 
-    /// The wizard's "Create company". See the module documentation.
-    pub async fn create_company_with_boss(
+    /// The CEO's model and fallback chain, after the company was created.
+    async fn boss_on_model(
         &self,
         actor: &Actor,
+        name: &str,
+        ceo: &Employee,
+        boss: &BossChoice,
         req: &CreateCompanyRequest,
-    ) -> CoreResult<CreatedCompany> {
-        self.check_boss_request(req).await?;
-        let (company_id, name, hired) = self.create_with_ceo(actor, req).await?;
-        let ceo = hired
-            .iter()
-            .find(|e| e.role_kind == RoleKind::Ceo)
-            .cloned()
-            .ok_or_else(|| {
-                after_create(
-                    &name,
-                    "finding its CEO",
-                    CoreError::not_found("CEO", company_id),
-                )
-            })?;
-        if ceo.profile.model_policy.preferred_models != [req.boss.model_id.clone()] {
+    ) -> CoreResult<()> {
+        if ceo.profile.model_policy.preferred_models != [boss.model_id.clone()] {
             let mut profile = ceo.profile.clone();
-            profile.model_policy.preferred_models = vec![req.boss.model_id.clone()];
+            profile.model_policy.preferred_models = vec![boss.model_id.clone()];
             self.org
                 .update_profile(ceo.id, profile)
                 .await
-                .map_err(|e| after_create(&name, "setting the CEO's model", e.into()))?;
+                .map_err(|e| after_create(name, "setting the CEO's model", e.into()))?;
         }
         let chain = Chain {
             employee_id: ceo.id,
@@ -174,9 +189,36 @@ impl AppCore {
                 &pool,
             )
             .await
-            .map_err(|e| {
-                after_create(&name, "saving the boss's fallback chain", staffing_err(e))
+            .map_err(|e| after_create(name, "saving the boss's fallback chain", staffing_err(e)))?;
+        Ok(())
+    }
+
+    /// The wizard's "Create company". See the module documentation.
+    pub async fn create_company_with_boss(
+        &self,
+        actor: &Actor,
+        req: &CreateCompanyRequest,
+    ) -> CoreResult<CreatedCompany> {
+        self.check_boss_request(actor, req).await?;
+        let (company_id, name, hired) = self.create_with_ceo(actor, req).await?;
+        let ceo = hired
+            .iter()
+            .find(|e| e.role_kind == RoleKind::Ceo)
+            .cloned()
+            .ok_or_else(|| {
+                after_create(
+                    &name,
+                    "finding its CEO",
+                    CoreError::not_found("CEO", company_id),
+                )
             })?;
+        match (&req.boss, &req.boss_app) {
+            (Some(boss), _) => self.boss_on_model(actor, &name, &ceo, boss, req).await?,
+            (None, app) => self
+                .put_boss_on_app(actor, &ceo, app.as_deref())
+                .await
+                .map_err(|e| after_create(&name, "putting the boss on its coding app", e))?,
+        }
         self.staffing
             .set_boss_setup_mode(actor, company_id, req.boss_staffing_mode)
             .await
@@ -190,7 +232,8 @@ impl AppCore {
                 .company(company_id)
                 .details(json!({
                     "ceo_id": ceo.id,
-                    "boss": { "account_id": req.boss.account_id, "model_id": req.boss.model_id },
+                    "boss": req.boss.as_ref().map(|b| json!({ "account_id": b.account_id, "model_id": b.model_id })),
+                    "boss_app": req.boss_app,
                     "boss_staffing_mode": req.boss_staffing_mode,
                     "template_id": req.basics.template_id,
                 })),

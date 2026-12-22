@@ -10,6 +10,7 @@ export default {
   "v0_1_2.marketplace": "A bigger Marketplace: more ready-made employees, skills and apps, now with logos.",
   "v0_1_2.discord": "Write to your employees from Discord, through a bot of your own.",
   "v0_1_2.language": "Errors and messages from the app now show in your language too.",
+  "v0_1_5.bossApp": "Your boss can now plan and answer in Claude Code with your own sign-in: choose it in New company or on the boss's page. It uses your Claude plan's limits and never switches to another AI.",
   "v0_1_4.autopilot": "Autopilot: give your boss one goal under Planning. It plans, hires who is missing and starts the work.",
   "v0_1_4.handOver": "A plan waiting for your OK has “Hand to autopilot”: it hires who is missing and starts.",
   "v0_1_4.newCompany": "After New company, the app opens the goal box for your new company.",

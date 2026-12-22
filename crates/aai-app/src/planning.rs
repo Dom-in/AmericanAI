@@ -10,7 +10,6 @@
 //! emergency stop is engaged.
 
 use crate::AppCore;
-use crate::planner_adapters::CeoModel;
 use aai_core::id::CompanyId;
 use aai_core::{CoreError, CoreResult, Refusal, RefusalCode};
 use aai_org::RoleKind;
@@ -21,7 +20,6 @@ use aai_planner::{
 use aai_security::{Action, Actor, AuditEntry, AuditOutcome, Resource};
 use serde::Serialize;
 use serde_json::{Value, json};
-use std::sync::Arc;
 
 /// What approving a plan did: the decided session and what was created.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -237,10 +235,9 @@ impl AppCore {
                 e.role_kind == RoleKind::Ceo && e.status != aai_org::EmploymentStatus::Suspended
             })
             .ok_or_else(|| no_boss(company))?;
-        Ok(self
-            .planner
-            .clone()
-            .with_model(Arc::new(CeoModel::new(self.router.clone(), &ceo))))
+        let cli = self.boss_cli();
+        let model = crate::boss_planner::ceo_planner_model(&self.router, Some(&cli), &ceo).await?;
+        Ok(self.planner.clone().with_model(model))
     }
 
     /// Authorise and record a planning step; returns the owner as the planner names them.
