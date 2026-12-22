@@ -12,6 +12,49 @@ created until you approve it.
 - Drafting uses your AI accounts, so you need a working account and the emergency
   stop must be released.
 
+## Autopilot: one goal, and the boss does the rest
+
+You can skip the review. Write one goal, and the company plans, hires and works
+by itself.
+
+1. Open **More > Planning** and pick the company. After you create a company
+   with **New company**, the app opens this page for you.
+2. Under **Give your boss a goal**, write the goal as you would to a person,
+   for example: "Work on our repository: look at similar projects, make the
+   design better, fix what is broken and write down what changed."
+3. Set **Most new people the boss may hire** (3 unless you change it, at most
+   10; 0 means only the people you already have).
+4. Choose **Start on autopilot**.
+
+What happens next:
+
+- **The CEO plans.** It makes reasonable guesses instead of asking. If it still
+  has a question that blocks the plan, the plan opens for you. Answer it, then
+  choose **Hand to autopilot**.
+- **The boss hires who is missing.** For each skill nobody has, the app picks
+  the job that fits best and hires it on the cheapest model you have rated as
+  good enough for that job. If someone you already have can do it, they get the
+  work instead.
+- **The work starts.** Tasks go to the right people, and tasks that can start
+  begin straight away. When a task is done, the tasks that waited for it start
+  by themselves, also after a restart of the app.
+- **You hear when it is done.** You get a notice when every task is finished.
+
+**What it leaves for you** (listed under **Left for you**):
+
+- a job when no model you have rated is good enough for it;
+- jobs where you must say why you need them and confirm your rights, such as
+  Reverse Engineer;
+- tasks the plan marks as needing your approval.
+
+Everything else stays as it is: budgets, pauses, the emergency stop and the
+questions before risky actions. The projects on autopilot are listed under
+**On autopilot** with their progress. **Stop autopilot** means nothing new starts
+by itself. Work already running goes on, and you can stop it on its task.
+
+You can also hand any plan waiting for your OK to autopilot: open it and choose
+**Hand to autopilot**.
+
 ## Ask for a plan
 
 1. Open **More > Planning** and pick the company with the company picker.

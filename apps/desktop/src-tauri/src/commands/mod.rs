@@ -38,6 +38,7 @@ pub mod models;
 pub mod notifications;
 pub mod outcomes;
 pub mod planning;
+pub mod autopilot;
 pub mod projects;
 pub mod reports;
 pub mod resources;
