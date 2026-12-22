@@ -12,7 +12,8 @@ an Anthropic-compatible Messages API [S1]. It can also proxy "cloud" models
 hosted by ollama.com once the user signs in, through the same local server
 [S2]. AmericanAI already has a dedicated adapter
 (`crates/aai-gateway/src/providers/ollama.rs`): native `/api/tags` and
-`/api/show` for discovery, `/v1/chat/completions` for chat.
+`/api/show` for discovery, native `/api/chat` for chat (since v0.1.5; see
+"Context window").
 
 ## Authentication (none / optional API key)
 
@@ -135,7 +136,7 @@ AmericanAI needs neither: it uses its own Rust adapter.
   URL by hand.
 - **Adapter:** keep `Protocol::Ollama` (existing `OllamaProvider`). Gaps worth
   closing: show loaded state from `/api/ps`; do not price `remote_model`
-  entries as local; consider the 4096-token default context when budgeting.
+  entries as local.
 - **Model loading:** Ollama loads a model on first request and keeps it for
   5 minutes by default (`keep_alive`, `OLLAMA_KEEP_ALIVE`) [S7]. If memory is
   short while other models are loaded, new requests are queued until older
@@ -162,11 +163,33 @@ a model chats normally but fails in work, which always sends tools. The
 messages are not documented, so the adapter matches `tool call`, `failed to
 parse json`, `empty function name` and `xml syntax error` in a 5xx body.
 
-The `/v1` endpoint takes no `num_ctx` [S3], so a work prompt longer than the
-runtime context (4096 tokens by default [S7]) is cut by Ollama without an
-error. `/api/show` reports the trained maximum, which the router uses as the
-context window. Not fixed yet: it needs the native `/api/chat` with
-`options.num_ctx`, or the loaded context from `/api/ps` [S9].
+### Context window
+
+Ollama loads a model with its default runtime context (4096 tokens [S7];
+newer versions pick 4k/32k/256k from the graphics memory, `OLLAMA_CONTEXT_LENGTH`
+in `envconfig/config.go` [S15]) and cuts a longer prompt without an error.
+`/v1` takes no `num_ctx` [S3] (its request builds options only from `stop`,
+`max_tokens`, `temperature`, `seed`, the penalties and `top_p`,
+`openai/openai.go` [S15]), so the adapter uses the native `POST /api/chat`
+[S16] and sends `options.num_ctx` with every request, chat and work alike.
+
+- The window is fixed per model, so Ollama does not reload the model between
+  requests (a different `num_ctx` reloads it [S7]).
+- Default: 16384 tokens (`DEFAULT_CONTEXT`), or the trained maximum from
+  `/api/show` if that is smaller. The router plans with the same number
+  (`Gateway::models` gives every Ollama model the window it is sent in, also
+  models found by an earlier version), so a longer prompt is shortened by our
+  own context manager, not cut by Ollama.
+- The owner can raise or lower it: **AI Models → the model → Edit details →
+  Context window (tokens)**. It is capped by the trained maximum (kept in the model's
+  details as `context_length`). A larger window needs more memory; if the
+  model no longer fits, Ollama answers with a memory error.
+- The native request keeps what `/v1` sent: tools (arguments as an object,
+  tool results with `tool_name`), images (base64), `format` for a JSON schema,
+  `think` for the effort level, `num_predict` and `temperature` in `options`.
+  Thinking text is not part of the answer. Streams are NDJSON; an
+  `{"error": ...}` line is classified like an HTTP error, and a stream that
+  ends before `"done": true` fails.
 
 **Sources**
 
@@ -189,4 +212,7 @@ All checked 2026-12-18.
 - [S15] Ollama source, checked 2026-12-22: `server/routes.go` (`ChatHandler`,
   `scheduleError`), `server/images.go` (`CheckCapabilities`),
   `model/parsers/qwen3.go`, `model/parsers/qwen3coder.go`, `middleware/openai.go`
-  at <https://github.com/ollama/ollama>
+  at <https://github.com/ollama/ollama>; for the context window also
+  `api/types.go` (`ChatRequest`, `Message`, `ToolCall`, `ChatResponse`),
+  `openai/openai.go` and `envconfig/config.go`
+- [S16] <https://docs.ollama.com/api/chat>

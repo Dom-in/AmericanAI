@@ -23,6 +23,7 @@ use std::time::Instant;
 mod build;
 mod chatgpt;
 mod connection;
+mod context;
 mod devices;
 mod effort;
 mod models;

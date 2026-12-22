@@ -2,6 +2,8 @@
 //! answers like Ollama does (see docs/integrations/providers/ollama.md "Tool
 //! use errors"): a chat without tools gets an answer, a request with tools
 //! fails the way a small model makes it fail. No real Ollama is contacted.
+//! Requests go to the native `/api/chat`, the only one that takes
+//! `options.num_ctx` (the context the model is loaded with).
 //!
 //! The owner's report: "all options exhausted: qwen3.5:4b on "Ollama":
 //! already failed for this work", while chatting with the model works.
@@ -24,7 +26,8 @@ const MODEL: &str = "qwen3.5:4b";
 const TAGS: &str = r#"{"models":[{"name":"qwen3.5:4b","model":"qwen3.5:4b","size":3400000000,"details":{"family":"qwen35","parameter_size":"4B"}}]}"#;
 /// `/api/show`: the model says it can use tools (as qwen3.5 does).
 const SHOW: &str = r#"{"capabilities":["completion","tools","thinking"],"model_info":{"qwen35.context_length":262144}}"#;
-const ANSWER: &str = r#"{"model":"qwen3.5:4b","choices":[{"message":{"role":"assistant","content":"Hello! How can I help?"},"finish_reason":"stop"}],"usage":{"prompt_tokens":20,"completion_tokens":7}}"#;
+/// One line of `/api/chat`: a whole answer, and the last line of a stream.
+const ANSWER: &str = r#"{"model":"qwen3.5:4b","message":{"role":"assistant","content":"Hello! How can I help?"},"done":true,"done_reason":"stop","prompt_eval_count":20,"eval_count":7}"#;
 
 /// How the stand-in fails a request that carries tools.
 #[derive(Clone, Copy)]
@@ -33,6 +36,8 @@ enum WithTools {
     UnreadableCall,
     /// A model without the `tools` capability: 400.
     NoTools,
+    /// It answers.
+    Answers,
 }
 
 impl WithTools {
@@ -40,12 +45,13 @@ impl WithTools {
         match self {
             Self::UnreadableCall => (
                 500,
-                r#"{"error":{"message":"XML syntax error on line 1: unexpected EOF","type":"api_error","param":null,"code":null}}"#,
+                r#"{"error":"XML syntax error on line 1: unexpected EOF"}"#,
             ),
             Self::NoTools => (
                 400,
-                r#"{"error":{"message":"registry.ollama.ai/library/qwen3.5:4b does not support tools","type":"invalid_request_error","param":null,"code":null}}"#,
+                r#"{"error":"registry.ollama.ai/library/qwen3.5:4b does not support tools"}"#,
             ),
+            Self::Answers => (200, ANSWER),
         }
     }
 }
@@ -78,11 +84,12 @@ async fn read_request(sock: &mut tokio::net::TcpStream) -> String {
     String::from_utf8_lossy(&buf).into_owned()
 }
 
-/// Requests to `/v1/chat/completions`: (with tools, without tools).
+/// Requests to `/api/chat`: how many with tools, how many without, and their bodies.
 #[derive(Default)]
 struct Counts {
     with_tools: AtomicUsize,
     without: AtomicUsize,
+    bodies: std::sync::Mutex<Vec<serde_json::Value>>,
 }
 
 async fn serve(mode: WithTools, counts: Arc<Counts>) -> String {
@@ -101,7 +108,12 @@ async fn serve(mode: WithTools, counts: Arc<Counts>) -> String {
                     (200, SHOW)
                 } else if line.starts_with("GET /api/version") {
                     (200, r#"{"version":"0.13.0"}"#)
-                } else if line.starts_with("POST /v1/chat/completions") {
+                } else if line.starts_with("POST /api/chat") {
+                    counts
+                        .bodies
+                        .lock()
+                        .unwrap()
+                        .push(serde_json::from_str(body).unwrap_or_default());
                     if body.contains(r#""tools":"#) {
                         counts.with_tools.fetch_add(1, Ordering::SeqCst);
                         mode.response()
@@ -268,4 +280,67 @@ async fn a_model_without_tools_says_it_cannot_use_tools() {
     );
     // Retrying cannot give the model tools: asked once.
     assert_eq!(w.counts.with_tools.load(Ordering::SeqCst), 1);
+}
+
+/// Ollama loads a model with 4096 tokens of context unless told otherwise and
+/// cuts a longer prompt without an error. Work prompts are longer than that, so
+/// every request names the context, the same window the router plans with:
+/// 16384 by default (not the trained 262144, which would not fit in memory),
+/// or what the owner set for the model.
+#[tokio::test]
+async fn a_long_work_prompt_is_sent_with_a_context_it_fits_in() {
+    let w = world(WithTools::Answers).await;
+    // The router plans with the window the model is loaded with.
+    let models = w.core.gateway.models(None).await.unwrap();
+    let model = models.iter().find(|m| m.info.model_id == MODEL).unwrap();
+    assert_eq!(
+        model.info.context_window,
+        Some(aai_gateway::providers::ollama::DEFAULT_CONTEXT)
+    );
+
+    let ada = w.employee().await;
+    // About 9000 tokens: more than Ollama's default 4096, less than 16384.
+    let long = "The login form must keep the user's e-mail after a failed attempt. ".repeat(500);
+    let mut new = NewTask::new(w.company, "Fix the login bug");
+    new.description = long.clone();
+    new.status = Some(TaskStatus::Ready);
+    let t = w.core.owner_tasks().create_task(new).await.unwrap();
+    w.core.owner_tasks().assign(t.id, ada).await.unwrap();
+    w.core.start_task_work(t.id).await.unwrap();
+    assert!(w.core.wait_for_idle(WAIT).await, "work did not settle");
+
+    let work: Vec<_> = w
+        .counts
+        .bodies
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|b| b.get("tools").is_some())
+        .cloned()
+        .collect();
+    assert!(!work.is_empty(), "no work request was sent");
+    for body in &work {
+        assert_eq!(body["options"]["num_ctx"], 16_384, "{}", body["options"]);
+        let sent = body["messages"].to_string();
+        assert!(sent.contains(long.trim_end()), "the whole task is sent");
+        // Our own rough measure (4 characters a token) fits the window.
+        assert!(sent.len() / 4 < 16_384, "{} characters", sent.len());
+    }
+
+    // The owner raises the window for the model: requests use it.
+    w.core
+        .gateway
+        .set_model_overrides(
+            w.account,
+            MODEL,
+            &ModelOverrides {
+                context_window: Some(65_536),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert!(w.chat().await.is_ok());
+    let last = w.counts.bodies.lock().unwrap().last().cloned().unwrap();
+    assert_eq!(last["options"]["num_ctx"], 65_536);
 }
