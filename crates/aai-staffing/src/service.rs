@@ -9,7 +9,7 @@
 
 use crate::eligibility::{Eligibility, PolicySnapshot, StaffingSubject, UnratedOverride};
 use crate::facts::{ModelCatalogue, ModelKey, ReviewStatsSource, facts_by_key};
-use crate::position::{Position, Requirements};
+use crate::position::Requirements;
 use crate::propose::{ChainProposal, ProposalPrefs, propose_chain, propose_for_company};
 use crate::store::{ActingHuman, StaffingStore};
 use crate::suggest::{FamilyHint, SuggestRules, TierSuggestion, suggest_tier, validate_hints};
@@ -234,8 +234,10 @@ impl StaffingService {
             .collect())
     }
 
-    /// Let an unrated model fill `subject`'s boss position. Needs a person
-    /// and a reason; recorded with who and when.
+    /// Let one employee use `model` although staffing advises against it
+    /// (unrated, below the position's tier, a missing capability). Needs a
+    /// person and a reason; recorded with who and when. It never outweighs
+    /// more than advice: a model that is not connected stays unusable.
     pub async fn grant_override(
         &self,
         actor: &Actor,
@@ -249,21 +251,22 @@ impl StaffingService {
         if model.is_blank() {
             return Err(StaffingError::Invalid("name the provider and model".into()));
         }
-        if subject.position == Position::Specialist {
-            return Err(StaffingError::Invalid(
-                "a specialist can already use unrated models; no override is needed".into(),
-            ));
-        }
-        let tier = self.tier_book().await?.tier_of(model);
-        if tier != Tier::Unrated {
-            return Err(StaffingError::Invalid(format!(
-                "{model} is rated {}; an override only applies to unrated models (change its tier instead)",
-                tier.label()
-            )));
-        }
+        self.insert_choice(&by, subject.employee_id, model, reason)
+            .await
+    }
+
+    /// Record `by`'s choice of `model` for `employee`.
+    pub(crate) async fn insert_choice(
+        &self,
+        by: &ActingHuman,
+        employee: EmployeeId,
+        model: &ModelKey,
+        reason: String,
+    ) -> StaffingResult<UnratedOverride> {
+        let by = by.clone();
         let o = UnratedOverride {
             id: uuid::Uuid::now_v7().to_string(),
-            employee_id: subject.employee_id,
+            employee_id: employee,
             model: model.clone(),
             reason,
             granted_by: by.user_id,

@@ -10,6 +10,7 @@ export default {
   "v0_1_2.discord": "Schreiben Sie Ihren Mitarbeitern aus Discord, über einen eigenen Bot.",
   "v0_1_2.language": "Fehler und Meldungen der App erscheinen jetzt auch in Ihrer Sprache.",
   "v0_1_5.bossApp": "Ihr Chef kann jetzt in Claude Code mit Ihrer eigenen Anmeldung planen und antworten: Wählen Sie es unter „Neues Unternehmen“ oder auf der Seite des Chefs. Es nutzt die Limits Ihres Claude-Abos und wechselt nie zu einer anderen KI.",
+  "v0_1_5.anyModel": "Jedes verbundene Modell kann jetzt Chef oder Mitarbeiter sein: Modelle, von denen die App nur abrät, erscheinen mit einer klaren Warnung statt ausgegraut, und Ihre Wahl wird protokolliert.",
   "v0_1_4.autopilot": "Autopilot: Geben Sie Ihrem Chef unter Planung ein Ziel. Er plant, stellt ein, wer fehlt, und startet die Arbeit.",
   "v0_1_4.handOver": "Ein Plan, der auf Ihr OK wartet, hat „An Autopilot übergeben“: Er stellt ein, wer fehlt, und startet.",
   "v0_1_4.newCompany": "Nach „Neue Firma“ öffnet die App das Zielfeld für Ihre neue Firma.",

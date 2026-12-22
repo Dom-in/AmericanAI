@@ -366,6 +366,7 @@ async fn an_employee_hired_for_a_job_that_always_asks_asks_before_a_small_change
         },
         stated_purpose: None,
         accept_unrated: false,
+        accept_warnings: false,
     };
     let outcome = w.core.job_hire_confirm(&w.owner, &hire).await.unwrap();
     let aai_app::jobs::HireOutcome::Hired { employee_id, .. } = outcome else {

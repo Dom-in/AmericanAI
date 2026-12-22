@@ -336,6 +336,7 @@ async fn a_new_company_can_start_with_its_boss_in_claude_code() {
             steps: Vec::new(),
         },
         boss_staffing_mode: BossSetupMode::Off,
+        accept_warnings: true,
     };
     let r = w
         .core

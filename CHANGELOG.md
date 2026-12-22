@@ -28,6 +28,22 @@ Words used below:
 - Not available with a boss in a coding app: setting up hires' models (the
   boss's staffing tools) and tools in chat.
 
+### Any model for any position, your choice
+
+- Every connected model can be chosen for the boss or any employee in **New
+  company**, the fallback editor and **Hire**. When the app only advises against
+  it (not rated yet, below the tier of the position or job, no tool support, a
+  small context, no image input), it is shown with a plain warning of what may
+  not work instead of being greyed out. One confirmation; the choice and the
+  warning are recorded.
+- Still refused, enforced by the app: connections that are not ready, models no
+  account offers, coding apps that cannot work unattended (Freebuff), others'
+  sign-ins, budgets, the emergency stop and approvals. Automatic choices (the
+  boss's staffing, autopilot, the router's substitutes) still take only models
+  that fit.
+- Codex cannot be the boss yet: `codex exec --json` gives machine-readable
+  output, but its documentation shows no way to turn its tools off for planning.
+
 ## v0.1.4
 
 Hotfix 1 for v0.1.3: give the CEO one goal, and the company plans, hires and

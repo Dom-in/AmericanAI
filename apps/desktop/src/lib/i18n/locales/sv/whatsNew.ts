@@ -10,6 +10,7 @@ export default {
   "v0_1_2.discord": "Skriv till dina medarbetare från Discord, via en egen bot.",
   "v0_1_2.language": "Fel och meddelanden från appen visas nu också på ditt språk.",
   "v0_1_5.bossApp": "Din vd kan nu planera och svara i Claude Code med din egen inloggning: välj det under Nytt företag eller på vd:ns sida. Den använder gränserna i ditt Claude-abonnemang och byter aldrig till en annan AI.",
+  "v0_1_5.anyModel": "Alla anslutna modeller kan nu vara vd eller vilken anställd som helst: modeller som appen bara avråder från visas med en tydlig varning i stället för att gråas ut, och ditt val sparas.",
   "v0_1_4.autopilot": "Autopilot: ge chefen ett mål under Planering. Den planerar, anställer de som saknas och sätter igång arbetet.",
   "v0_1_4.handOver": "En plan som väntar på ditt OK har ”Lämna till autopiloten”: den anställer de som saknas och sätter igång.",
   "v0_1_4.newCompany": "Efter Nytt företag öppnar appen målrutan för ditt nya företag.",

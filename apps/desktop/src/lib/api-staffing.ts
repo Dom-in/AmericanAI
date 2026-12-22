@@ -35,8 +35,8 @@ export interface BossProposal {
 /** The block editor's adapter. One object, so the editor does not reload. */
 export const fallbackChainApi: FallbackChainApi = {
   getChain: (employeeId: string) => call<ChainContext>("staffing_get_chain", { employeeId }),
-  saveChain: (employeeId: string, chain: FallbackChain, scope: SaveScope, expectedVersion: number | null) =>
-    call<SaveResult>("staffing_save_chain", { employeeId, chain, scope, expectedVersion }),
+  saveChain: (employeeId: string, chain: FallbackChain, scope: SaveScope, expectedVersion: number | null, acceptWarnings = false) =>
+    call<SaveResult>("staffing_save_chain", { employeeId, chain, scope, expectedVersion, acceptWarnings }),
   proposeChain: (employeeId: string) => call<ChainProposal>("staffing_propose_chain", { employeeId }),
   listModels: () => call<ModelOption[]>("staffing_model_options"),
   checkEligibility: (employeeId: string, chain: FallbackChain) => call<EligibilityReport>("staffing_check_chain", { employeeId, chain }),

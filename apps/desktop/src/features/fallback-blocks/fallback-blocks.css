@@ -279,6 +279,7 @@
 
 .fb-elig-ok { background: var(--ok-soft); color: var(--ok); }
 .fb-elig-no { background: var(--danger-soft); color: var(--danger); }
+.fb-elig-warn { background: var(--warn-soft); color: var(--warn); }
 .fb-elig-pending { background: var(--bg-hover); color: var(--text-faint); }
 
 /* ---- Condition slot: the C-shaped mouth that condition blocks snap into ------ */

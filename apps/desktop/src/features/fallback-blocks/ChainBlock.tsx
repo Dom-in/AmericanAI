@@ -48,6 +48,7 @@ export function EligibilityMark({ verdict, roleLabel }: { verdict: StepEligibili
   const t = useT();
   if (verdict === undefined) return <span className="fb-elig fb-elig-pending">{t("fallbackBlocks.eligChecking")}</span>;
   if (verdict.eligible) return <span className="fb-elig fb-elig-ok">{t("fallbackBlocks.eligAllowed", { role: roleLabel })}</span>;
+  if (verdict.advice === true) return <span className="fb-elig fb-elig-warn">{t("ownerChoice.eligWarned")}</span>;
   return <span className="fb-elig fb-elig-no">{t("fallbackBlocks.eligNotAllowed", { role: roleLabel })}</span>;
 }
 
@@ -85,7 +86,7 @@ export const ChainBlock = forwardRef<HTMLDivElement, ChainBlockProps>(function C
   const Icon = ICON[step.type];
   const errors = p.issues.filter((i) => i.severity === "error");
   const warnings = p.issues.filter((i) => i.severity === "warning");
-  const ineligible = p.verdict !== undefined && !p.verdict.eligible;
+  const ineligible = p.verdict !== undefined && !p.verdict.eligible && p.verdict.advice !== true;
   const end = step.type === "ask_owner" || step.type === "stop";
   const local = step.type === "try" && step.target.kind === "local";
   const issueId = `fb-issues-${step.id}`;

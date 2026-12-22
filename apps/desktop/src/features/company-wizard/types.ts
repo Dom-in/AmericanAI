@@ -146,6 +146,8 @@ export interface CreateCompanyRequest {
    */
   boss_chain: FallbackChain;
   boss_staffing_mode: BossStaffingMode;
+  /** The owner saw the warnings about the boss's models (listed on review) and keeps them. */
+  accept_warnings: boolean;
 }
 
 export interface CreatedCompany {

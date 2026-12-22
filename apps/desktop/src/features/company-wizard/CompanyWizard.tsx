@@ -419,7 +419,7 @@ function BossStep({ pool, candidates, apps, appOptions, draft, onChoose, onChoos
                       <Status tone={status.tone}>{status.label}</Status>
                     </>
                   }
-                  reason={c.reason}
+                  reason={c.reason ?? c.warning}
                 />
                 {status.usable && c.item.provider !== PRACTICE_PROVIDER && <RateModel item={c.item} onRate={onRate} onRated={onRetry} />}
               </div>
@@ -569,7 +569,7 @@ function RadioCard({ name, checked, disabled, onChange, title, icon, meta, body,
         )}
         {reason && (
           <span className="cw-option-reason" id={`${id}-reason`}>
-            {disabled && <span className="cw-option-reason-label">{t("companyWizard.notAvailable")}</span>}
+            <span className="cw-option-reason-label">{t(disabled ? "companyWizard.notAvailable" : "ownerChoice.warnLabel")}</span>{" "}
             {reason}
           </span>
         )}

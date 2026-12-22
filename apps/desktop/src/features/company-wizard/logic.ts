@@ -188,25 +188,45 @@ export interface BossCandidate {
   selectable: boolean;
   /** Why it cannot be the boss, in plain words; null when it can. */
   reason: string | null;
+  /** It can be the boss, but staffing advises against it: what may not work, in plain words. Null otherwise. */
+  warning: string | null;
 }
 
 /**
  * Rate every pool item for the CEO seat. The verdict is the backend's (the
  * report from `checkEligibility("ceo", poolProbeChain(items))`); an item the
  * report does not mention is not selectable. An item that is not ready is not
- * selectable whatever the report says, with its status as the reason. Selectable ones come first,
- * strongest tier first.
+ * selectable whatever the report says, with its status as the reason. One only
+ * advice is against (unrated, a lower tier, a missing capability) is the owner's
+ * choice: selectable, with the warning. Those that fit come first, then those with
+ * a warning, strongest tier first.
  */
 export function bossCandidates(items: readonly ConnectedPoolItem[], report: EligibilityReport): BossCandidate[] {
   const out = items.map((item): BossCandidate => {
     // Status first: the backend rates a non-ready item as not eligible with a reason unrelated to its status.
-    if (!STATUS_INFO[item.status].usable) return { item, selectable: false, reason: item.status_message ? modelReason(item.status_message) : STATUS_REASON[item.status] };
+    if (!STATUS_INFO[item.status].usable) return { item, selectable: false, reason: item.status_message ? modelReason(item.status_message) : STATUS_REASON[item.status], warning: null };
     const verdict = report.steps[item.id];
-    if (!verdict) return { item, selectable: false, reason: t("companyWizard.notChecked") };
-    if (!verdict.eligible) return { item, selectable: false, reason: (verdict.reason && modelReason(verdict.reason)) ?? bossMinimumText(report) ?? t("companyWizard.notAllowedBoss") };
-    return { item, selectable: true, reason: null };
+    if (!verdict) return { item, selectable: false, reason: t("companyWizard.notChecked"), warning: null };
+    const said = (verdict.reason && modelReason(verdict.reason)) ?? bossMinimumText(report) ?? t("companyWizard.notAllowedBoss");
+    if (!verdict.eligible && verdict.advice === true) return { item, selectable: true, reason: null, warning: said };
+    if (!verdict.eligible) return { item, selectable: false, reason: said, warning: null };
+    return { item, selectable: true, reason: null, warning: null };
   });
-  return out.sort((a, b) => Number(b.selectable) - Number(a.selectable) || TIER_RANK[b.item.tier] - TIER_RANK[a.item.tier] || a.item.display_name.localeCompare(b.item.display_name) || a.item.account_name.localeCompare(b.item.account_name));
+  const fit = (c: BossCandidate) => (!c.selectable ? 0 : c.warning ? 1 : 2);
+  return out.sort((a, b) => fit(b) - fit(a) || TIER_RANK[b.item.tier] - TIER_RANK[a.item.tier] || a.item.display_name.localeCompare(b.item.display_name) || a.item.account_name.localeCompare(b.item.account_name));
+}
+
+/** The boss's models the owner was warned about (the boss and its chain), with the warning, in chain order. */
+export function chainWarnings(draft: WizardDraft, ctx: WizardContext): { name: string; warning: string }[] {
+  const out: { name: string; warning: string }[] = [];
+  for (const step of (draft.boss_chain ?? []).filter(isTry)) {
+    const target = step.target;
+    const hit = (ctx.candidates ?? []).find(
+      (c) => c.warning && c.item.model_id === target.model_id && (target.kind === "provider" ? c.item.provider === target.provider && c.item.connection !== "local" : c.item.account_id === target.account_id),
+    );
+    if (hit?.warning && !out.some((w) => w.name === hit.item.display_name)) out.push({ name: hit.item.display_name, warning: hit.warning });
+  }
+  return out;
 }
 
 /** "A boss needs a Frontier model or better." from the report's minimum tier. */
@@ -333,7 +353,7 @@ export function buildCreateRequest(draft: WizardDraft, ctx: WizardContext): Crea
   const basics = { name: draft.basics.name.trim(), mission: draft.basics.mission.trim(), template_id: draft.basics.template_id };
   const app = draft.boss_app_id ? selectedApp(draft, ctx) : null;
   if (app) {
-    return { basics, boss: null, boss_app: app.choice.agent_id, boss_chain: { version: 1, employee_id: DRAFT_BOSS_ID, steps: [] }, boss_staffing_mode: draft.boss_staffing_mode };
+    return { basics, boss: null, boss_app: app.choice.agent_id, boss_chain: { version: 1, employee_id: DRAFT_BOSS_ID, steps: [] }, boss_staffing_mode: draft.boss_staffing_mode, accept_warnings: false };
   }
   const chosen = selectedCandidate(draft, ctx);
   if (!chosen || !draft.boss_chain) return null;
@@ -343,6 +363,8 @@ export function buildCreateRequest(draft: WizardDraft, ctx: WizardContext): Crea
     boss_app: null,
     boss_chain: { version: 1, employee_id: DRAFT_BOSS_ID, steps: draft.boss_chain },
     boss_staffing_mode: draft.boss_staffing_mode,
+    // The review lists every warning; creating the company is the owner's confirmation.
+    accept_warnings: chainWarnings(draft, ctx).length > 0,
   };
 }
 
@@ -450,5 +472,18 @@ export function summarise(draft: WizardDraft, ctx: WizardContext): SummaryRow[] 
       detail: draft.boss_chain ? sentence(describeChain(chain, items).join(t("companyWizard.chainThen"))) : null,
     },
     { step: "team", label: t("companyWizard.rowTeam"), value: mode?.title ?? draft.boss_staffing_mode, detail: mode?.explanation ?? null },
+    ...warningRows(app ? [] : chainWarnings(draft, ctx)),
+  ];
+}
+
+function warningRows(warnings: readonly { name: string; warning: string }[]): SummaryRow[] {
+  if (warnings.length === 0) return [];
+  return [
+    {
+      step: "chain",
+      label: t("ownerChoice.rowWarnings"),
+      value: warnings.map((w) => w.name).join(", "),
+      detail: warnings.map((w) => t("ownerChoice.warningLine", { name: w.name, warning: w.warning })).join(" "),
+    },
   ];
 }

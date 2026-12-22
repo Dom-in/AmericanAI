@@ -77,11 +77,15 @@ pub async fn staffing_save_chain(
     chain: Chain,
     scope: SaveScope,
     expected_version: Option<i64>,
+    // The owner saw the editor's warnings and keeps those models (employee
+    // scope only; a company-wide apply stays strict for everyone else).
+    accept_warnings: Option<bool>,
 ) -> ApiResult<ChainSaved> {
     let actor = state.owner.current().await?.actor();
     let pool = state.core.connected_pool().await?;
     let employee = state.core.org.get_employee(employee_id).await?;
     let note = "saved in the fallback editor";
+    let mut chosen = Vec::new();
     let saved = match scope {
         SaveScope::Employee => {
             let own = Chain {
@@ -91,16 +95,27 @@ pub async fn staffing_save_chain(
             match state
                 .core
                 .staffing
-                .save_chain(&actor, employee_id, &own, expected_version, note, &pool)
+                .save_chain_accepting(
+                    &actor,
+                    employee_id,
+                    &own,
+                    expected_version,
+                    note,
+                    &pool,
+                    accept_warnings.unwrap_or(false),
+                )
                 .await
             {
-                Ok(stored) => ChainSaved {
-                    result: SaveResult {
-                        saved: 1,
-                        skipped: Vec::new(),
-                    },
-                    version: Some(stored.version),
-                },
+                Ok((stored, granted)) => {
+                    chosen = granted;
+                    ChainSaved {
+                        result: SaveResult {
+                            saved: 1,
+                            skipped: Vec::new(),
+                        },
+                        version: Some(stored.version),
+                    }
+                }
                 Err(e @ (StaffingError::ChainRejected(_) | StaffingError::Conflict(_))) => {
                     ChainSaved {
                         result: SaveResult {
@@ -145,7 +160,16 @@ pub async fn staffing_save_chain(
             &actor,
             "staffing.chain.save",
             format!("A fallback chain was saved for {}", employee.name),
-            json!({ "employee_id": employee_id, "scope": format!("{scope:?}"), "saved": saved.result.saved }),
+            json!({
+                "employee_id": employee_id,
+                "scope": format!("{scope:?}"),
+                "saved": saved.result.saved,
+                // Models kept although warned, with the warning shown.
+                "chosen_despite_warnings": chosen
+                    .iter()
+                    .map(|o| json!({ "model": o.model, "reason": o.reason }))
+                    .collect::<Vec<_>>(),
+            }),
         )
         .await;
     }

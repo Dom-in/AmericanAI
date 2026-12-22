@@ -5,8 +5,11 @@
 //! it never switches to another model.
 //!
 //! Everything is checked before anything is created: the boss model must be
-//! ready in the connected pool and eligible for a CEO, and the chain must
-//! pass the staffing rules for a new CEO; a coding app must be one that can
+//! ready in the connected pool, and the chain must pass the staffing rules
+//! for a new CEO. What only advice is against (an unrated model, a tier
+//! below a CEO's, a missing capability) passes when the owner confirmed the
+//! warnings (`accept_warnings`); the save records it as their choice. A
+//! coding app must be one that can
 //! plan and answer by itself, and only the owner may choose it. The steps after the company exists
 //! (model preference, chain, setting) are separate writes; if one fails the
 //! error says the company was created and what is left to set.
@@ -18,7 +21,9 @@ use aai_core::id::{CompanyId, EmployeeId};
 use aai_core::{CoreError, CoreResult};
 use aai_org::{Employee, NewCompany, NewEmployee, RoleKind, TemplateOptions};
 use aai_security::Actor;
-use aai_staffing::{BossSetupMode, Chain, ChainStep, ModelCatalogue, Position, StaffingError};
+use aai_staffing::{
+    BossSetupMode, Chain, ChainStep, ChainWarning, ModelCatalogue, Position, StaffingError,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
@@ -47,6 +52,9 @@ pub struct CreateCompanyRequest {
     pub boss_chain: Chain,
     #[serde(default)]
     pub boss_staffing_mode: BossSetupMode,
+    /// The owner saw the warnings about the boss's models and keeps them.
+    #[serde(default)]
+    pub accept_warnings: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -66,17 +74,18 @@ fn after_create(company: &str, what: &str, e: CoreError) -> CoreError {
 
 impl AppCore {
     /// Everything the wizard collected must pass before a company is created.
+    /// Returns the warnings the owner confirmed.
     async fn check_boss_request(
         &self,
         actor: &Actor,
         req: &CreateCompanyRequest,
-    ) -> CoreResult<()> {
+    ) -> CoreResult<Vec<ChainWarning>> {
         if req.basics.name.trim().is_empty() {
             return Err(CoreError::Invalid("the company needs a name".into()));
         }
         let boss = match (&req.boss, &req.boss_app) {
             (Some(boss), None) => boss,
-            (None, Some(app)) => return self.check_boss_app(actor, app).await,
+            (None, Some(app)) => return self.check_boss_app(actor, app).await.map(|_| Vec::new()),
             _ => {
                 return Err(CoreError::Invalid(
                     "choose one boss: a model or a coding app".into(),
@@ -102,19 +111,28 @@ impl AppCore {
                 "the boss's chain must start with the boss model".into(),
             ));
         }
-        let problems: Vec<String> = self
-            .staffing_draft_problems(Position::Ceo, &req.boss_chain)
-            .await?
-            .iter()
-            .map(ToString::to_string)
-            .collect();
-        if !problems.is_empty() {
+        let found = self
+            .staffing_draft_check(Position::Ceo, &req.boss_chain)
+            .await?;
+        let say = |p: Vec<aai_staffing::ChainProblem>| {
+            p.iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>()
+                .join("; ")
+        };
+        if !found.problems.is_empty() {
             return Err(staffing_err(StaffingError::Invalid(format!(
                 "the boss's chain does not meet the rules for a CEO: {}",
-                problems.join("; ")
+                say(found.problems)
             ))));
         }
-        Ok(())
+        if !found.warnings.is_empty() && !req.accept_warnings {
+            return Err(staffing_err(StaffingError::Invalid(format!(
+                "confirm that you want these models for the boss anyway: {}",
+                say(found.warnings.iter().map(ChainWarning::problem).collect())
+            ))));
+        }
+        Ok(found.warnings)
     }
 
     /// Create the company with its template (or blank with a CEO) and the CEO.
@@ -180,13 +198,14 @@ impl AppCore {
         };
         let pool = self.connected_pool().await?;
         self.staffing
-            .save_chain(
+            .save_chain_accepting(
                 actor,
                 ceo.id,
                 &chain,
                 None,
                 "set up with the new company",
                 &pool,
+                req.accept_warnings,
             )
             .await
             .map_err(|e| after_create(name, "saving the boss's fallback chain", staffing_err(e)))?;
@@ -199,7 +218,7 @@ impl AppCore {
         actor: &Actor,
         req: &CreateCompanyRequest,
     ) -> CoreResult<CreatedCompany> {
-        self.check_boss_request(actor, req).await?;
+        let warnings = self.check_boss_request(actor, req).await?;
         let (company_id, name, hired) = self.create_with_ceo(actor, req).await?;
         let ceo = hired
             .iter()
@@ -235,6 +254,11 @@ impl AppCore {
                     "boss": req.boss.as_ref().map(|b| json!({ "account_id": b.account_id, "model_id": b.model_id })),
                     "boss_app": req.boss_app,
                     "boss_staffing_mode": req.boss_staffing_mode,
+                    // What the owner was warned about and chose anyway.
+                    "warnings": warnings
+                        .iter()
+                        .map(|w| json!({ "model": w.model, "warning": w.message() }))
+                        .collect::<Vec<_>>(),
                     "template_id": req.basics.template_id,
                 })),
         )

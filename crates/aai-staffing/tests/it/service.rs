@@ -169,20 +169,17 @@ async fn an_override_needs_a_human_and_a_reason_and_is_recorded() {
             .is_eligible()
     );
 
-    // Rated models and specialists need no override.
+    // The owner may choose a model rated too low, or one for a specialist:
+    // the warning is advice, the choice is theirs.
     svc.set_tier(&owner, &key("b", "mid"), Tier::Light, "")
         .await
         .unwrap();
-    assert!(
-        svc.grant_override(&owner, ceo.employee_id, &key("b", "mid"), "x")
-            .await
-            .is_err()
-    );
-    let err = svc
-        .grant_override(&owner, spec.employee_id, &k, "x")
+    svc.grant_override(&owner, ceo.employee_id, &key("b", "mid"), "x")
         .await
-        .unwrap_err();
-    assert!(matches!(err, StaffingError::Invalid(_)), "{err}");
+        .unwrap();
+    svc.grant_override(&owner, spec.employee_id, &k, "x")
+        .await
+        .unwrap();
 }
 
 #[tokio::test]

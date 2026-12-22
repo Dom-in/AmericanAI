@@ -72,6 +72,23 @@ built-in list: what a provider does not report is shown as unknown.
 Employees have a **Model policy** (shown on their profile) with a preferred tier
 and needs such as tool use, vision or local models only.
 
+### Any model, your choice
+
+Every connected model appears wherever you choose a model for the boss or an
+employee: **New company**, the fallback editor and **Hire**. When the app only
+advises against one (not rated yet, a tier below the position's or the job's,
+no tool support, a small context, no image input), it is not hidden or greyed
+out: it is marked **May not work well** with what may not work, for example
+"It is not known whether it can use tools". You confirm once (the fallback
+editor asks **Keep models with warnings?**, **Hire** and **New company** show
+the warning before you confirm); your choice is recorded with the warning.
+
+Still switched off, with the reason: a connection that is not ready (signed
+out, limit reached, turned off), a model no connected account offers, and
+coding apps that cannot plan or answer by themselves. Automatic choices (the
+boss setting up hires, autopilot hiring, the router's substitutes) still take
+only models that fit; your choice applies to the one employee you made it for.
+
 ## Fallback order
 
 When the chosen account or model cannot answer, the router tries the next usable
