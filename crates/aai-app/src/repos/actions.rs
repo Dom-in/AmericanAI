@@ -55,6 +55,11 @@ impl AppCore {
                 })),
         )
         .await;
+        if change.after.selected_for_agents
+            && let Err(e) = self.start_waiting_for_repository().await
+        {
+            tracing::warn!(error = %e, "tasks waiting for a repository could not be started");
+        }
         Ok(change)
     }
 

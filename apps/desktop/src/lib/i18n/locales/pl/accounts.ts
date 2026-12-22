@@ -13,7 +13,7 @@ export default {
   noneTitle: "Brak połączonych kont",
   useMock: "Wypróbuj tryb próbny (bez AI)",
   noneBody: "Połącz usługę AI jej kluczem albo model działający na tym komputerze. Klucze są trzymane w chronionym magazynie haseł na twoim komputerze i po zapisaniu nigdy nie są ponownie wyświetlane.",
-  subscriptionNote: "Logowanie przez Claude lub ChatGPT korzysta z Twojego planu i jego limitów. Klucz API to co innego: usługa rozlicza go za użycie.",
+  subscriptionNote: "Logowanie przez Claude lub ChatGPT korzysta z twojego planu i jego limitów. Klucz API to co innego: usługa rozlicza go za użycie.",
   nAccounts: {"one": "{count} konto", "few": "{count} konta", "many": "{count} kont", "other": "{count} konta"},
   tableLabel: "Konta {name}",
   "col.account": "Konto",

@@ -4,7 +4,7 @@ export default {
   connectAnother: "Połącz kolejne",
   connectDesc: "Aby pracownicy mogli skopiować twój kod, pracować nad nim na własnych gałęziach i otwierać pull requesty.",
   about: "Do pracy z kodem: przez to konto pracownicy kopiują repozytoria, wysyłają gałęzie i otwierają pull requesty.",
-  needBody: "Najpierw połącz GitHub. Potem wybierz repozytorium, nad którym mają pracować pracownicy.",
+  needBody: "Pracownicy pracują też bez repozytorium; potrzebne jest tylko do kodu. Najpierw połącz GitHub. Potem wybierz repozytorium, nad którym mają pracować pracownicy.",
   step1: "1. Utwórz token na GitHubie",
   step1Body: "Token to hasło tylko dla tej aplikacji. GitHub otworzy się z wypełnionymi ustawieniami. W „Repository access” wybierz repozytoria, naciśnij „Generate token” i skopiuj token.",
   openNew: "Otwórz GitHub",

@@ -137,7 +137,7 @@ impl AppCore {
                 (Action::TaskView, work(company))
             }
             Readable::Repository(r) => {
-                let company = self.repository_company(r).await?;
+                let company = self.git.get_repository(r).await?.company_id;
                 (
                     Action::CompanyView,
                     company.map_or(Resource::App, Resource::Company),
@@ -229,10 +229,15 @@ impl AppCore {
             return self.work_counts().await;
         }
         let pending = self.tools.approvals().list_pending(None).await?;
+        let launches = self.ext_agents.store.pending_approvals().await?;
         let waiting = self.engine.waiting_for_resources().await?;
         let mut counts = WorkCounts {
             working: self.running_in(&shown).len(),
-            pending_approvals: pending.iter().filter(|r| shown.has(r.company_id)).count(),
+            pending_approvals: pending.iter().filter(|r| shown.has(r.company_id)).count()
+                + launches
+                    .iter()
+                    .filter(|a| shown.has(Some(a.company_id)))
+                    .count(),
             reviewing_tasks: 0,
             blocked_tasks: 0,
             waiting_runs: waiting.iter().filter(|r| shown.has(r.company_id)).count(),

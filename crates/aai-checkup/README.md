@@ -106,7 +106,7 @@ folder containing it. Pure string logic; relative labels such as
 
 | Idea | Why not |
 |---|---|
-| Bridge listening on a non-loopback address without paired-device auth | The listen address is not stored anywhere; the application has no Bridge listener yet. Every Bridge connection is Noise XX with pinned keys, so "without paired-device auth" has no configuration to detect. When a listener setting exists, check it here. |
+| Bridge listening on a non-loopback address without paired-device auth | The application listens only on one private address the owner chose, only while Bridge Network is on, and shows it on that page. Every Bridge connection is Noise XX with pinned keys, so "without paired-device auth" has no configuration to detect. |
 | Skills with unmet requirements (programs, environment variables, OS, MCP servers) | `aai-skills` has no requirements model; `compatibility` is free text. Needs OPENCLAW.md idea 7 first. |
 | Employees with filesystem roots covering a drive or profile | Employees have no configurable roots: file tools are confined to `<data>/workspaces/<company>` by `aai-workforce`. The same check is done for the two places where roots are configurable (Bridge file grants, skill filesystem grants). |
 | Automatic backups switched off | `backup.schedule` exists in `aai-backup`, but the application has no backup scheduler, so the setting describes nothing that runs. Add when the scheduler is wired. |
@@ -149,7 +149,7 @@ Not done by this crate (it does not edit other crates). Suggested steps:
    | `set_employee_decision_authority` | `admin_update_employee` with the profile's `decision_authority` set |
    | `require_mcp_tool_approval` | `mcp_set_tool_approval(actor, server_id, tool, true)` |
    | `disable_skill_package` | `skill_package_set_enabled(actor, package_id, false)` |
-   | `revoke_bridge_peer` | `aai_bridge::peers::PeerRepo::revoke` (no application command exists yet; hide the button until one does) |
+   | `revoke_bridge_peer` | `bridge_remove(actor, peer_id)`, which also cuts a live connection |
 
    Re-run the checkup after applying and show the result; never apply a fix
    without the click, and never apply several at once from one click.

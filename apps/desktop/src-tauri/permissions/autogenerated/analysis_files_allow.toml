@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-analysis-files-allow"
+description = "Enables the analysis_files_allow command without any pre-configured scope."
+commands.allow = ["analysis_files_allow"]
+
+[[permission]]
+identifier = "deny-analysis-files-allow"
+description = "Denies the analysis_files_allow command without any pre-configured scope."
+commands.deny = ["analysis_files_allow"]

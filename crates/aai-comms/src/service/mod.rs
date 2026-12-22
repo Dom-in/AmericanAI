@@ -24,6 +24,7 @@ mod inbox;
 mod messages;
 mod presence;
 mod read_state;
+mod record;
 mod search;
 mod summaries;
 
@@ -34,6 +35,7 @@ pub use inbox::{
 };
 pub use presence::{Presence, PresenceStatus};
 pub use read_state::{ChannelUnread, ReadState};
+pub use record::{RecordEntry, RecordFilter, RecordPage, RecordScope};
 pub use search::{SearchBackend, SearchQuery};
 
 use crate::channel::{Channel, ChannelKind};

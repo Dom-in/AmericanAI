@@ -1,6 +1,6 @@
 export default {
   title: "Podręcznik",
-  lede: "Stałe instrukcje dla wszystkich obecnych i przyszłych pracowników firmy {company}. Dostają je na początku każdej pracy jako Twoje instrukcje.",
+  lede: "Stałe instrukcje dla wszystkich obecnych i przyszłych pracowników firmy {company}. Dostają je na początku każdej pracy jako twoje instrukcje.",
   noPermissions: "Podręcznik kieruje tym, jak pracują pracownicy. Nie może nadawać uprawnień: narzędzia, zatwierdzenia i limity wydatków ustawia się na osobnych ekranach i nic, co tu napiszesz, ich nie zmienia.",
   loadFailed: "Nie udało się wczytać podręcznika",
   emptyTitle: "Brak podręcznika",

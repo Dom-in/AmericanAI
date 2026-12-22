@@ -7,10 +7,10 @@ import { queryKeys } from "@/lib/events";
 import { useAutomations, useCompanies } from "@/lib/queries";
 import { t } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
-import { emptyHookForm, HOOK_ACTIONS, hookProblems, MAX_PER_HOUR, OWNER_EVENTS, toHookSpec, type HookForm } from "./hooks";
+import { emptyHookForm, HOOK_ACTIONS, hookProblems, MAX_PER_HOUR, ownerEvents, toHookSpec, type HookForm } from "./hooks";
 
 /** "On event": the owner picks an event and one action. The hook is created switched off. */
-export function HookDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function HookDialog({ open, code, onClose }: { open: boolean; /** Whether the person works with code: events of pull requests are offered only then. */ code: boolean; onClose: () => void }) {
   const companies = useCompanies();
   const automations = useAutomations();
   const client = useQueryClient();
@@ -44,7 +44,7 @@ export function HookDialog({ open, onClose }: { open: boolean; onClose: () => vo
           <Button variant="ghost" onClick={close}>
             {t("common.close")}
           </Button>
-          <Button variant="primary" busy={create.isPending} disabled={problems.length > 0} onClick={() => create.mutate()}>
+          <Button variant="primary" busy={create.isPending} why={problems.length > 0 && t("whyOff.missing")} onClick={() => create.mutate()}>
             {t("automations.createOff")}
           </Button>
         </>
@@ -68,7 +68,7 @@ export function HookDialog({ open, onClose }: { open: boolean; onClose: () => vo
         <Field label={t("automationHooks.when")}>
           {(p) => (
             <select className="select" value={form.event} onChange={(e) => set("event", e.target.value as HookForm["event"])} {...p}>
-              {OWNER_EVENTS.map((ev) => (
+              {ownerEvents(code).map((ev) => (
                 <option key={ev} value={ev}>
                   {t(`automationHooks.event.${ev}`)}
                 </option>

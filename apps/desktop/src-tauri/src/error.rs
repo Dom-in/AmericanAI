@@ -21,8 +21,17 @@ pub struct ApiError {
     pub key: Option<Cow<'static, str>>,
     /// Values for the translated text: short, user-facing, never secrets,
     /// ids or paths.
-    #[serde(skip_serializing_if = "Map::is_empty")]
-    pub params: Map<String, Value>,
+    #[serde(skip_serializing_if = "no_values")]
+    pub params: Box<Map<String, Value>>,
+    /// Ids of what a refusal is about (`task`, `employee`, `company`), so the
+    /// screen can open the place where it is put right. Never shown.
+    #[serde(skip_serializing_if = "no_values")]
+    pub about: Box<Map<String, Value>>,
+}
+
+// The maps are boxed to keep every `ApiResult` small.
+fn no_values(map: &Map<String, Value>) -> bool {
+    map.is_empty()
 }
 
 pub type ApiResult<T> = Result<T, ApiError>;
@@ -37,7 +46,17 @@ impl std::error::Error for ApiError {}
 
 impl From<CoreError> for ApiError {
     fn from(e: CoreError) -> Self {
-        Self::new(e.code(), e.to_string()).logged()
+        let mut api = Self::new(e.code(), e.to_string());
+        if let Some(r) = e.refusal() {
+            api = api.with_key(format!("refusal.{}", r.code.as_str()));
+            for (name, value) in &r.facts {
+                api = api.param(name, value.clone());
+            }
+            for (what, id) in &r.about {
+                api.about.insert((*what).to_owned(), id.clone().into());
+            }
+        }
+        api.logged()
     }
 }
 
@@ -120,6 +139,7 @@ impl From<aai_undo::UndoError> for ApiError {
                 CoreError::Invalid(message)
             }
             E::NotFound(what) => CoreError::not_found("file snapshot", what),
+            E::FilesChanged => CoreError::Conflict(message),
             E::NotHuman(_) => CoreError::PermissionDenied(message),
             _ => CoreError::Internal(message),
         }
@@ -198,7 +218,8 @@ impl ApiError {
             provider_kind: None,
             retry_after_secs: None,
             key: None,
-            params: Map::new(),
+            params: Box::default(),
+            about: Box::default(),
         }
     }
 
@@ -273,6 +294,25 @@ mod tests {
         assert_eq!(
             serde_json::to_value(&keyed).unwrap()["key"],
             "bundle.human_only"
+        );
+    }
+
+    #[test]
+    fn a_refusal_crosses_with_its_code_facts_and_ids_apart() {
+        let refusal = aai_core::Refusal::new(aai_core::RefusalCode::EmployeeBusy, "busy")
+            .fact("task", "Draft the letter")
+            .about("task", "0198c0de-0000-7000-8000-000000000001");
+        let e: ApiError = CoreError::from(refusal).into();
+        let json = serde_json::to_value(&e).unwrap();
+        assert_eq!(json["code"], "conflict");
+        assert_eq!(json["key"], "refusal.employee_busy");
+        assert_eq!(
+            json["params"],
+            serde_json::json!({ "task": "Draft the letter" })
+        );
+        assert_eq!(
+            json["about"]["task"],
+            "0198c0de-0000-7000-8000-000000000001"
         );
     }
 

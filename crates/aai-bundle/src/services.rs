@@ -6,6 +6,7 @@ use aai_automation::AutomationService;
 use aai_core::CoreResult;
 use aai_core::id::EmployeeId;
 use aai_mcp::McpManager;
+use aai_memory::knowledge::KnowledgeBase;
 use aai_org::OrgService;
 use aai_skills::SkillService;
 use std::sync::Arc;
@@ -39,6 +40,7 @@ pub struct BundleServices {
     pub skills: Option<SkillService>,
     pub automation: Option<AutomationService>,
     pub mcp: Option<McpManager>,
+    pub knowledge: Option<KnowledgeBase>,
     /// Without it an export says nothing about origins, and an import that
     /// would have to limit an employee is refused.
     pub origins: Option<Arc<dyn EmployeeOrigins>>,
@@ -53,6 +55,7 @@ impl BundleServices {
             skills: None,
             automation: None,
             mcp: None,
+            knowledge: None,
             origins: None,
             limits: Limits::default(),
         }
@@ -70,6 +73,11 @@ impl BundleServices {
 
     pub fn with_mcp(mut self, mcp: McpManager) -> Self {
         self.mcp = Some(mcp);
+        self
+    }
+
+    pub fn with_knowledge(mut self, knowledge: KnowledgeBase) -> Self {
+        self.knowledge = Some(knowledge);
         self
     }
 

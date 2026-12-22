@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-chat-lesson-add"
+description = "Enables the chat_lesson_add command without any pre-configured scope."
+commands.allow = ["chat_lesson_add"]
+
+[[permission]]
+identifier = "deny-chat-lesson-add"
+description = "Denies the chat_lesson_add command without any pre-configured scope."
+commands.deny = ["chat_lesson_add"]

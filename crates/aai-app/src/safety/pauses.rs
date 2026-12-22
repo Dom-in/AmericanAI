@@ -17,7 +17,7 @@
 
 use crate::AppCore;
 use aai_core::id::{CompanyId, EmployeeId, RunId, TaskId};
-use aai_core::{CoreError, CoreResult, Event, EventKind};
+use aai_core::{CoreError, CoreResult, Event, EventKind, Refusal, RefusalCode};
 use aai_org::{PauseRecord, PauseScope};
 use aai_security::Actor;
 use aai_tasks::{Task, TaskFilter, TaskStatus};
@@ -51,6 +51,26 @@ pub struct ResumedWork {
     pub error: Option<String>,
 }
 
+/// Why the pause holds the task, with the place where the pause is lifted.
+pub(crate) fn pause_refusal(hold: &PauseHold, task: &Task) -> CoreError {
+    let message = format!("work on \"{}\" is held: {}", task.title, hold.describe());
+    match hold {
+        PauseHold::Paused(why) => {
+            let (code, what, id) = match why.scope {
+                PauseScope::Company(id) => (RefusalCode::CompanyPaused, "company", id.to_string()),
+                PauseScope::Department(id) => {
+                    (RefusalCode::DepartmentPaused, "department", id.to_string())
+                }
+                PauseScope::Employee(id) => {
+                    (RefusalCode::EmployeePaused, "employee", id.to_string())
+                }
+            };
+            Refusal::new(code, message).about(what, id).into()
+        }
+        PauseHold::CheckFailed(_) => CoreError::Conflict(message),
+    }
+}
+
 impl AppCore {
     /// The pick-up check: `Err(Conflict)` with the reason when an owner pause
     /// holds `assignee` (or the check failed). Nothing about the task changes.
@@ -78,10 +98,7 @@ impl AppCore {
                 }),
             ));
         }
-        Err(CoreError::Conflict(format!(
-            "work on \"{}\" is held: {}",
-            task.title, held.reason
-        )))
+        Err(pause_refusal(&hold, task))
     }
 
     /// Work held by a pause right now, oldest first; one company or all.

@@ -6,6 +6,7 @@
  */
 import { formatDate, formatUsd } from "@/lib/format";
 import { localizeFields, plural, t, tr } from "@/lib/i18n";
+import { modelReason } from "@/lib/modelReasons";
 import {
   KNOWN_TOOLS,
   LIMITS,
@@ -197,7 +198,7 @@ export function modelChoice(model: EligibleModel, spec: Pick<JobSpec, "min_tier"
       : { model, selectable: false, unrated: false, check: "unknown", reason: t("hireFromProfile.toolsUnknown") };
   }
   // The backend's refusal is the explanation; the local checks only catch what it let through.
-  if (!model.eligible) return { model, selectable: false, unrated: false, check: null, reason: model.reason ?? t("hireFromProfile.notEligible") };
+  if (!model.eligible) return { model, selectable: false, unrated: false, check: null, reason: model.reason ? modelReason(model.reason) : t("hireFromProfile.notEligible") };
   const reasons: string[] = [];
   if (!tierAtLeast(model.tier, spec.min_tier)) {
     reasons.push(
@@ -398,7 +399,7 @@ export function outcomeText(outcome: HireOutcome): { tone: "ok" | "warn" | "dang
       return {
         tone: "ok",
         title: t("hireFromProfile.hired", { name: outcome.employee_name }),
-        detail: outcome.tools_withheld.length ? t("hireFromProfile.withheld", { tools: outcome.tools_withheld.join(", ") }) : null,
+        detail: outcome.tools_withheld.length ? t("hireFromProfile.withheld", { tools: outcome.tools_withheld.map(toolLabel).join(", ") }) : null,
       };
     case "use_existing":
       return { tone: "warn", title: t("hireFromProfile.alreadyCovers", { name: outcome.employee_name }), detail: outcome.reason };

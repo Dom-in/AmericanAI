@@ -16,8 +16,10 @@ mod cancel;
 mod company_git;
 mod dispatch;
 mod external;
+mod folders;
 mod goals;
 mod handbook;
+mod improve;
 mod learning;
 mod mcp_tools;
 mod models;
@@ -27,6 +29,7 @@ mod pause;
 mod plan_gate;
 mod project_notes;
 mod questions;
+mod role;
 mod run_context;
 mod skill_tools;
 mod tools;
@@ -40,8 +43,8 @@ pub use automation::{
 };
 pub use bridge_backend::GatewayInferenceBackend;
 pub use bridge_models::{
-    BridgeModels, MODEL_ERROR_PREFIX, REMOTE_CHAT_KIND, REMOTE_MODELS_POLICY_KEY, RemoteModel,
-    RemoteModelError, RemoteModelUse, device_account_id, is_device_account,
+    BridgeModels, DeviceModels, MODEL_ERROR_PREFIX, REMOTE_CHAT_KIND, REMOTE_MODELS_POLICY_KEY,
+    RemoteModel, RemoteModelError, RemoteModelUse, device_account_id, is_device_account,
 };
 pub use bridge_stop::{EMERGENCY_STOP_REASON, follow_emergency_stop, sync_bridge_halt};
 pub use bridge_work::{
@@ -56,7 +59,8 @@ pub use company_git::{CompanyGit, WORKTREES_DIR};
 pub use dispatch::{
     Dispatcher, EmployeeDirectory, RunPreparer, WorkOutcome, WorkerProfile, objective,
 };
-pub use external::{ExternalOutcome, ExternalWork};
+pub use external::{ExternalOutcome, ExternalWork, LaunchWait, Notice as ExternalNotice};
+pub use folders::CompanyFolders;
 pub use goals::{
     GOAL_BEGIN, GOAL_END, GOAL_TITLE_MAX_CHARS, GOAL_WHY_MAX_CHARS, Goal, GoalEdit, GoalId,
     GoalPreparer, GoalStatus, GoalStore, GoalTarget, GoalVia, ProjectGoal, TaskGoal, render_goal,
@@ -66,6 +70,13 @@ pub use handbook::{
     HANDBOOK_BEGIN, HANDBOOK_END, HANDBOOK_MAX_CHARS, HANDBOOK_NOTE_MAX_CHARS, HandbookEdit,
     HandbookPreparer, HandbookStore, HandbookVersion, render_handbook, strip_handbook,
     with_handbook,
+};
+pub use improve::{
+    Best, BestFor, CHAT_LESSON_KNOWN, CHAT_LESSON_OFF, CHAT_LESSON_ORDERS, Candidate,
+    ChatCorrection, ChatWork, CompanyLearning, Compared, ENOUGH_TASKS, Effort, FailureFacts,
+    FailureItem, FailureRule, LESSON_MAX_CHARS, LearnedAction, LearnedEvent, LearnedId,
+    LearnedItem, LearnedKind, LearnedState, Measure, NewRepeat, REPEATED_TIMES, RepeatedWork,
+    ShareTarget, Tally, Verdict,
 };
 pub use learning::{
     LESSONS_BEGIN, LESSONS_END, LearningConfig, LearningPreparer, LearningResult, LessonContext,
@@ -99,6 +110,7 @@ pub use questions::{
     QUESTION_PREFIX, QuestionAnswer, QuestionChoice, QuestionStatus, QuestionStore, QuestionTools,
     answer_text, hold_id,
 };
+pub use role::{ROLE_BEGIN, ROLE_END, ROLE_MAX_CHARS, role_block};
 pub use run_context::{RunContextSource, RunGrantContext};
 pub use skill_tools::{
     EmployeePackages, IncludedSkill, RefusedSkill, SKILLS_BEGIN, SKILLS_END, SkillContext,

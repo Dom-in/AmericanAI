@@ -1,6 +1,8 @@
 //! The return address, driven over real connections.
 
 use aai_oauth::{AnswerPage, Callback, LoopbackReturn, OAuthError, State};
+use base64::{Engine, engine::general_purpose::STANDARD};
+use sha2::{Digest, Sha256};
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
@@ -63,6 +65,13 @@ async fn the_right_answer_is_taken_and_the_address_closes() {
     assert!(reply.contains("Wróć &lt;do&gt; aplikacji"));
     assert!(reply.contains("Referrer-Policy: no-referrer"));
     assert!(!reply.contains(state.as_str()) && !reply.contains("a+b"));
+    // The page loads nothing, runs nothing, and its policy names its own style block.
+    assert!(!reply.contains("http://") && !reply.contains("https://"));
+    assert!(!reply.contains("<script") && !reply.contains("'unsafe-inline'"));
+    let style = reply.split("<style>").nth(1).unwrap();
+    let style = style.split("</style>").next().unwrap();
+    let hash = STANDARD.encode(Sha256::digest(style.as_bytes()));
+    assert!(reply.contains(&format!("style-src 'sha256-{hash}'")));
     assert!(TcpStream::connect(&address).await.is_err());
 }
 

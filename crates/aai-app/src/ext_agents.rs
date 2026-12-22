@@ -8,20 +8,28 @@
 //! never reports a quota the CLI does not expose. Every change here needs a
 //! verified human and is audited.
 
+mod accounts;
+mod files;
 mod gate;
+mod launch;
+mod own_folder;
 mod permission;
+mod place;
+mod publish;
 mod service;
 mod sign_in;
 mod staffing;
 mod usage;
 mod work;
 
+pub use own_folder::{FolderState, TaskFolder};
 pub(crate) use permission::{HidePermissionTool, PermissionTool, Waiting};
 pub use permission::{RunPermissions, TOOL_ID as PERMISSION_TOOL};
+pub use place::{PlaceChoice, PlaceRepo, TaskWorkPlace, TrustAsk};
 pub use service::ExtAgents;
 pub use sign_in::{SignInResult, SignInRunning, VendorPage, VendorSignInView};
 pub use staffing::ExtAgentRepo;
-pub(crate) use staffing::{confirm_if_owner, staffed_on};
+pub(crate) use staffing::{confirm_if_owner, forget_agent_app, staffed_on};
 pub use usage::ObservedUsage;
 pub(crate) use usage::{observed, reported_reset, waiting_for_reset};
 pub(crate) use work::ExtWork;
@@ -31,8 +39,8 @@ use aai_core::id::{CompanyId, EmployeeId};
 use aai_core::{CoreError, CoreResult};
 use aai_extagent::{
     API_KEY_EXPOSURE_WARNING, ApprovalRecord, AuthMode, CUSTOM_CLI_WARNING, ConnectionStatus,
-    Detection, ExternalAgentSpec, PERM_EXTERNAL_AGENT, RunOutcome, StoredSpec, Worktree,
-    connection_status, detect, open_login_window, presets,
+    Detection, ExternalAgentSpec, FileWork, OwnFolder, PERM_CHANGE_FILES, PERM_EXTERNAL_AGENT,
+    RunOutcome, StoredSpec, Worktree, connection_status, detect, open_login_window, presets,
 };
 use aai_security::{Action, Actor, Resource, Role};
 use serde::Serialize;
@@ -79,12 +87,17 @@ pub struct ExtAgentView {
     /// A run may use the owner's own sign-in, account and plan (S138): only
     /// the owner sets it up, and the screens say so (S139).
     pub owners_sign_in: bool,
+    /// The owner signs in to it, and its maker documents no way to keep
+    /// several accounts apart: the screen says that there is one.
+    pub one_account: bool,
     pub detection: Detection,
     pub connection: ConnectionStatus,
     /// The usage windows the CLI last reported in a run, and when; null
     /// when it never did (then `quota_note` says so).
     pub usage: Option<ObservedUsage>,
     pub quota_note: &'static str,
+    /// Whether it can change files in a task, and who limits it.
+    pub file_work: FileWork,
     /// Warnings the owner must have read (custom CLI, API-key exposure).
     pub warnings: Vec<&'static str>,
 }
@@ -98,12 +111,14 @@ pub struct LoginWindow {
     pub instructions: String,
 }
 
-/// Whether `new` runs exactly what `old` runs: only the name and the sign-in
-/// mode may differ.
+/// Whether `new` runs exactly what `old` runs: only the name, the sign-in
+/// mode and the time limit may differ. A new time limit starts nothing by
+/// itself: an approval is bound to the whole spec, so the owner is asked again.
 fn runs_the_same(old: &ExternalAgentSpec, new: &ExternalAgentSpec) -> bool {
     let mut same = new.clone();
     same.display_name.clone_from(&old.display_name);
     same.auth.mode = old.auth.mode;
+    same.timeout_secs = old.timeout_secs;
     &same == old
 }
 
@@ -137,6 +152,20 @@ fn require_owner_for(actor: &Actor, spec: &ExternalAgentSpec) -> CoreResult<()> 
         require_owner(actor)?;
     }
     Ok(())
+}
+
+/// The right that allowing a launch of this program needs. Refused at once
+/// for anyone but the owner when it runs on the owner's own sign-in.
+fn right_to_allow(actor: &Actor, saved: Option<&StoredSpec>) -> CoreResult<Action> {
+    let Some(saved) = saved else {
+        return Ok(Action::ApproveCritical);
+    };
+    require_owner_for(actor, &saved.spec)?;
+    let known = aai_extagent::argcheck::is_known_vendor(&saved.spec.executable);
+    Ok(match known {
+        true => Action::ApproveMedium,
+        false => Action::ApproveCritical,
+    })
 }
 
 /// Whether a run of `spec` may end up on the owner's own sign-in. Always on
@@ -187,6 +216,8 @@ pub struct ExtRunInput {
     pub launch_ref: String,
     /// The connected repository (its id in aai-git).
     pub repository: String,
+    /// The worktree is in a folder AmericanAI made, without a repository.
+    pub own_folder: Option<OwnFolder>,
     pub spec_id: String,
     /// Already validated against the company's worktree folder.
     pub worktree: Worktree,
@@ -201,22 +232,26 @@ pub struct ExtRunInput {
 
 impl AppCore {
     /// Stop the external work in `company` whose employee may no longer use
-    /// the agent apps: the permission was taken back, the company stopped
+    /// the agent apps or, for a task, may no longer change files: the
+    /// permission was taken back, the company stopped
     /// allowing it, or the employee was suspended or retired. Call it after
     /// such a change is saved: work is listed before the gate reads the
     /// permission, so work that starts in between is either seen here or
     /// refused there. Work whose permission cannot be read is stopped too.
     pub(crate) async fn stop_ext_work_no_longer_allowed(&self, company: CompanyId) {
-        for (employee, cancel) in self.ext_agents.running_in(company) {
-            let allowed = match self.org.effective_tools(employee).await {
-                Ok(tools) => tools.iter().any(|t| t == PERM_EXTERNAL_AGENT),
+        for r in self.ext_agents.running_in(company) {
+            let allowed = match self.org.effective_tools(r.employee).await {
+                Ok(tools) => {
+                    let has = |p: &str| tools.iter().any(|t| t == p);
+                    has(PERM_EXTERNAL_AGENT) && (!r.task || has(PERM_CHANGE_FILES))
+                }
                 Err(e) => {
                     tracing::warn!(error = %e, "could not read an employee's permissions; stopping their outside-app work");
                     false
                 }
             };
             if !allowed {
-                cancel.cancel();
+                r.cancel.cancel();
             }
         }
     }
@@ -259,6 +294,10 @@ impl AppCore {
             warnings: warnings_of(&spec),
             access: AccessKind::of(spec.auth.mode),
             owners_sign_in: may_use_owners_sign_in(&spec),
+            file_work: aai_extagent::file_work(&spec),
+            one_account: spec.auth.mode == AuthMode::VendorLogin
+                && aai_extagent::accounts::profile_of(&spec)
+                    .is_some_and(|p| p.account_folders.is_none()),
             spec,
             saved,
             enabled,
@@ -314,8 +353,9 @@ impl AppCore {
     ) -> CoreResult<StoredSpec> {
         require_human(actor, "add or change an external agent")?;
         require_owner_for(actor, &spec)?;
-        spec.validate()?;
         let existing = self.ext_agents.store.get_spec(&spec.id).await?;
+        let spec = accounts::with_known_folder(spec, existing.as_ref())?;
+        spec.validate()?;
         let change = match &existing {
             None => "save",
             Some(old) if runs_the_same(&old.spec, &spec) => "save",
@@ -363,6 +403,13 @@ impl AppCore {
     /// Remove a saved agent. Returns whether there was one.
     pub async fn ext_agent_remove(&self, actor: &Actor, id: &str) -> CoreResult<bool> {
         require_human(actor, "remove an external agent")?;
+        if let Some(s) = self.ext_agents.store.get_spec(id).await?
+            && s.spec.account_of.is_some()
+        {
+            return Err(CoreError::Invalid(
+                "remove this account under Connect an AI: it is signed out there first".into(),
+            ));
+        }
         self.ext_agent_audit(actor, json!({ "external_agent": id, "change": "remove" }))
             .await?;
         Ok(self.ext_agents.store.delete_spec(id).await?)
@@ -382,6 +429,14 @@ impl AppCore {
         })?;
         require_owner(actor)?;
         let (spec, _, _) = self.ext_agent_spec(id).await?;
+        // This window is not followed, so an account could be removed while
+        // it is open and get its login afterwards.
+        if spec.account_of.is_some() {
+            return Err(CoreError::Invalid(
+                "sign in to this account under Connect an AI".into(),
+            ));
+        }
+        self.require_no_program_update()?;
         self.ext_agent_audit(
             actor,
             json!({ "external_agent": id, "change": "open_login" }),
@@ -427,6 +482,9 @@ impl AppCore {
             .settings()
             .set(&gate::repo_trusted_key(company, repository), &trusted)
             .await?;
+        if trusted && let Err(e) = self.start_waiting_for_repository().await {
+            tracing::warn!(error = %e, "tasks waiting for a trusted repository could not be started");
+        }
         Ok(())
     }
 
@@ -454,17 +512,8 @@ impl AppCore {
         require_human(actor, "decide an external agent launch")?;
         let request = self.ext_agents.store.get_approval(id).await?;
         let saved = self.ext_agents.store.get_spec(&request.spec_id).await?;
-        if approve && let Some(s) = &saved {
-            require_owner_for(actor, &s.spec)?;
-        }
-        let known = match &saved {
-            Some(s) => aai_extagent::argcheck::is_known_vendor(&s.spec.executable),
-            None => false,
-        };
-        let action = if approve && known {
-            Action::ApproveMedium
-        } else if approve {
-            Action::ApproveCritical
+        let action = if approve {
+            right_to_allow(actor, saved.as_ref())?
         } else {
             Action::ApprovalReject
         };
@@ -480,13 +529,21 @@ impl AppCore {
                         "employee_id": request.employee_id.to_string() }),
             )
             .await?;
-        Ok(self.ext_agents.store.decide(id, approve).await?)
+        let decided = self.ext_agents.store.decide(id, approve).await?;
+        self.go_on_after_launch_answer(&decided).await;
+        Ok(decided)
     }
 
     /// Run an external agent for an employee (for the workforce). The run is
     /// cancelled by the emergency stop. `NeedsApproval` parks the task until
     /// the owner decides; retry with the same `launch_ref`.
     pub async fn ext_agent_run(&self, input: ExtRunInput) -> CoreResult<RunOutcome> {
-        self.ext_agents.run(input, self.is_stopped()).await
+        self.ext_agents
+            .run(
+                input,
+                self.is_stopped(),
+                &aai_extagent::CancellationToken::new(),
+            )
+            .await
     }
 }

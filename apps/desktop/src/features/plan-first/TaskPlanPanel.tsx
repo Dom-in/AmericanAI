@@ -11,10 +11,11 @@ import { api, type ApprovalRequest, type TaskId } from "@/lib/api";
 import { planFirstApi, type TaskPlanFirst } from "@/lib/api-plan-first";
 import { queryKeys } from "@/lib/events";
 import { t } from "@/lib/i18n";
-import { useTask } from "@/lib/queries";
+import { useApprovalsPending, useTask } from "@/lib/queries";
 import { isOpenTask } from "@/lib/work";
 import { OwnerNoteComments } from "@/features/passage-comments/OwnerNoteComments";
 import { PassageComments } from "@/features/passage-comments/PassageComments";
+import { leftDenyOnly } from "@/features/reviews/ApprovalCard";
 import { describeMode, planParts, planText } from "./logic";
 import "./plan-first.css";
 
@@ -24,6 +25,10 @@ export interface TaskPlanBodyProps {
   info: TaskPlanFirst;
   pending: ApprovalRequest | null;
   busy?: boolean;
+  /** Why the plan can only be denied: its employee is retired or suspended. */
+  denyOnly?: string | null;
+  /** Denies the plan without a note. */
+  onDeny?: () => void;
   onApprove: (edited: string | null) => void;
   onRequestChanges: (note: string) => void;
   /** Sends the comments on the waiting plan as its change request; rejects when that failed. */
@@ -32,7 +37,7 @@ export interface TaskPlanBodyProps {
   noteTask: TaskId | null;
 }
 
-export function TaskPlanBody({ info, pending, busy, onApprove, onRequestChanges, onSendComments, noteTask }: TaskPlanBodyProps) {
+export function TaskPlanBody({ info, pending, busy, denyOnly, onDeny, onApprove, onRequestChanges, onSendComments, noteTask }: TaskPlanBodyProps) {
   const [mode, setMode] = useState<Mode>("view");
   const [note, setNote] = useState("");
   const [draft, setDraft] = useState(() => (pending ? planText(pending.arguments) : ""));
@@ -54,7 +59,7 @@ export function TaskPlanBody({ info, pending, busy, onApprove, onRequestChanges,
             passages={[parts.summary, ...parts.steps, parts.files.join(", "), parts.tools.join(", "), parts.risks]}
             onSend={onSendComments}
             hint={t("passageComments.pendingHint")}
-            disabled={busy || mode !== "view"}
+            disabled={busy || Boolean(denyOnly) || mode !== "view"}
           >
             {parts.summary && <p className="prose selectable">{parts.summary}</p>}
             {parts.steps.length > 0 && (
@@ -78,8 +83,14 @@ export function TaskPlanBody({ info, pending, busy, onApprove, onRequestChanges,
               {(p) => <textarea className="textarea" rows={8} value={draft} onChange={(e) => setDraft(e.target.value)} {...p} />}
             </Field>
           )}
+          {denyOnly && <p>{denyOnly}</p>}
           <div className="plan-first-actions">
-            {mode === "view" && (
+            {denyOnly && (
+              <Button busy={busy} onClick={onDeny}>
+                {t("reviews.deny")}
+              </Button>
+            )}
+            {!denyOnly && mode === "view" && (
               <>
                 <Button variant="primary" icon={Check} busy={busy} onClick={() => onApprove(null)}>
                   {t("planFirst.approve")}
@@ -92,17 +103,17 @@ export function TaskPlanBody({ info, pending, busy, onApprove, onRequestChanges,
                 </Button>
               </>
             )}
-            {mode === "changes" && (
-              <Button variant="primary" busy={busy} disabled={!note.trim()} onClick={() => onRequestChanges(note.trim())}>
+            {!denyOnly && mode === "changes" && (
+              <Button variant="primary" busy={busy} why={!note.trim() && t("whyOff.write")} onClick={() => onRequestChanges(note.trim())}>
                 {t("planFirst.sendChanges")}
               </Button>
             )}
-            {mode === "edit" && (
-              <Button variant="primary" icon={Check} busy={busy} disabled={!draft.trim()} onClick={() => onApprove(draft.trim())}>
+            {!denyOnly && mode === "edit" && (
+              <Button variant="primary" icon={Check} busy={busy} why={!draft.trim() && t("whyOff.write")} onClick={() => onApprove(draft.trim())}>
                 {t("planFirst.approveEdited")}
               </Button>
             )}
-            {mode !== "view" && (
+            {!denyOnly && mode !== "view" && (
               <Button variant="ghost" disabled={busy} onClick={() => setMode("view")}>
                 {t("planFirst.cancel")}
               </Button>
@@ -129,6 +140,8 @@ export function TaskPlanBody({ info, pending, busy, onApprove, onRequestChanges,
 export function TaskPlanPanel({ taskId, pending }: { taskId: TaskId; pending: ApprovalRequest | null }) {
   const client = useQueryClient();
   const task = useTask(taskId).data?.detail.task;
+  // With its employee, who may have left meanwhile.
+  const waiting = useApprovalsPending(task?.company ?? null).data?.find((v) => v.request.id === pending?.id);
   const info = useQuery({ queryKey: ["plan-first", "for-task", taskId], queryFn: () => planFirstApi.forTask(taskId) });
   const refresh = () => {
     void client.invalidateQueries({ queryKey: ["plan-first"] });
@@ -142,7 +155,7 @@ export function TaskPlanPanel({ taskId, pending }: { taskId: TaskId; pending: Ap
         if (d.edited !== null) await planFirstApi.edit(pending.id, d.edited);
         await api.approvalApprove(pending.id, null);
       } else {
-        await api.approvalReject(pending.id, d.note);
+        await api.approvalReject(pending.id, d.note || null);
       }
     },
     onSuccess: refresh,
@@ -158,6 +171,8 @@ export function TaskPlanPanel({ taskId, pending }: { taskId: TaskId; pending: Ap
         info={info.data}
         pending={pending}
         busy={decide.isPending}
+        denyOnly={waiting?.left ? leftDenyOnly(waiting.left, waiting.employee_name) : null}
+        onDeny={() => decide.mutate({ approve: false, note: "" })}
         onApprove={(edited) => decide.mutate({ approve: true, edited })}
         onRequestChanges={(note) => decide.mutate({ approve: false, note })}
         // Failures show in this panel (decide.error); the comments are then kept.

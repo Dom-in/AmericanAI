@@ -19,6 +19,8 @@ const WAIT: Duration = Duration::from_secs(30);
 struct Gated {
     inner: MockProvider,
     gate: Arc<tokio::sync::Semaphore>,
+    /// Told when a step asks the model.
+    asked: Arc<tokio::sync::Notify>,
 }
 
 #[async_trait]
@@ -27,6 +29,7 @@ impl ModelProvider for Gated {
         self.inner.list_models().await
     }
     async fn chat(&self, req: &ChatRequest) -> ProviderResult<ChatResponse> {
+        self.asked.notify_one();
         self.gate.acquire().await.expect("the gate").forget();
         self.inner.chat(req).await
     }
@@ -41,6 +44,7 @@ struct World {
     owner: aai_security::Actor,
     mock: MockProvider,
     gate: Arc<tokio::sync::Semaphore>,
+    asked: Arc<tokio::sync::Notify>,
     _dir: tempfile::TempDir,
 }
 
@@ -65,11 +69,13 @@ async fn world() -> World {
         .await
         .unwrap();
     let gate = Arc::new(tokio::sync::Semaphore::new(0));
+    let asked = Arc::new(tokio::sync::Notify::new());
     core.gateway.install_provider(
         acc.id,
         Arc::new(Gated {
             inner: mock.clone(),
             gate: gate.clone(),
+            asked: asked.clone(),
         }),
     );
     core.gateway.discover_models(acc.id).await.unwrap();
@@ -85,6 +91,7 @@ async fn world() -> World {
         owner: session.actor(),
         mock,
         gate,
+        asked,
         _dir: dir,
     }
 }
@@ -176,6 +183,8 @@ async fn a_step_that_takes_too_long_is_reported_and_not_cut_off() {
     let w = world().await;
     w.progress();
     let task = w.working("Ada", "Write the docs").await;
+    // In the middle of a step: before one began, a stop ends the work at once.
+    w.asked.notified().await;
     let report = w
         .core
         .stop_all_work(Duration::from_millis(300))

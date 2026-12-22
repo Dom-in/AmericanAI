@@ -118,6 +118,23 @@ Today all of these become `permission_denied` / `approval_required` / `internal`
 | `policy.device_revoked` | The paired device "{device}" has been revoked. | `device` | `aai-workforce/src/bridge_work.rs:316` |
 | `policy.device_not_allowed` | The paired device "{device}" is not allowed to run tasks. | `device` | `aai-workforce/src/bridge_work.rs:322` |
 
+#### Refusals the owner can put right
+
+`aai-core/src/refusal.rs` lists what can stop a person in ordinary work (stops, pauses, limits, no
+AI, a missing decision). `CoreError::Refused` carries the code; the payload has
+
+- `code`: the general category, as before;
+- `key`: `refusal.<code>`, for example `refusal.employee_busy`;
+- `params`: the facts the sentence names (short names and numbers);
+- `about`: the ids of the task, employee or company it is about, never shown.
+
+The text is `refusals.<code>.why` and `refusals.<code>.do` (`locales/<l>/refusals.ts`), and
+`lib/refusals.ts` gives each code one button to the place where the owner decides. A button never
+allows, spends or releases anything by itself. To add a code: the enum, `lib/refusal-codes.json`
+(with the facts its text uses), the texts in all eight languages and a step. Tests on both sides
+fail until all of them are there. `task_hold` returns the same refusal for a task nobody has
+pressed Start on yet.
+
 Other `PermissionDenied(format!(..))` refusals (about 40, in aai-comms, aai-org, aai-jobs,
 aai-staffing, aai-workforce/learning.rs, aai-toolkit `PolicyDenied`) keep the generic code and
 show their scrubbed English text until each gets its own key.
@@ -129,6 +146,7 @@ show their scrubbed English text until each gets its own key.
 | `backup.no_restore_staged` | No restore is staged, so there is nothing to apply. | – | `commands/backups.rs:105` |
 | `bundle.preview_not_found` | That import preview has expired. Open the file again. | – | `commands/bundle.rs:53` |
 | `bundle.human_only` | An import must be applied by a signed-in person. | – | `commands/bundle.rs:113` |
+| `undo.files_changed` | The files of this work changed after you opened it, so nothing was restored. Look at the list again. | – | `commands/undo.rs` |
 | `digest.bad_date` | "{date}" is not a date (YYYY-MM-DD). | `date` | `commands/digest.rs:43` |
 | `planning.human_only` | Planning decisions are made by a signed-in person. | – | `crates/aai-app/src/planning.rs:237` |
 | `ext_agent.owners_own` | Only the owner can do this. The agent app works on the owner's own account and plan, so ask the owner. | – | `crates/aai-app/src/ext_agents.rs` `OWNERS_OWN_ACCOUNT` |
@@ -148,6 +166,9 @@ show their scrubbed English text until each gets its own key.
 | `update.check_first` | Check for updates first. | – | `:304` |
 | `update.download_first` | Download the update first. | – | `:370` |
 | `update.download_superseded` | Another update check ran during the download. Download again. | – | `:328` |
+| `update.recheck_failed` | The update server could not be asked whether this version is still offered. Nothing was installed. | – | `confirm_offered` |
+| `update.withdrawn` | This version is no longer offered. Nothing was installed. | – | `refusal` |
+| `update.replaced` | Another package is offered now. Nothing was installed. Download it again. | – | `refusal` |
 | `update.dev_build` | This is a development build. Updates can be checked but not installed. | – | `:360` |
 | `update.signature_mismatch` | The downloaded update no longer matches its signature and was discarded. | – | `:378` |
 | `update.installer_failed` | The installer could not be started. | – | `:386` |

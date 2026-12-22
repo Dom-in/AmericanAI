@@ -233,9 +233,11 @@ async fn runs_outlive_their_action_and_old_ones_are_dropped() {
         output_cut: true,
         error: None,
         tree_digest: Some("d".into()),
+        counts: None,
+        code_kept: false,
     };
     let first = run(0);
-    store.start_run(&first).await.unwrap();
+    store.start_run(&first, None).await.unwrap();
     assert_eq!(store.running().await.unwrap(), [first.id]);
     store.finish_run(first.id, &end, start).await.unwrap();
     // Ends once.
@@ -243,11 +245,11 @@ async fn runs_outlive_their_action_and_old_ones_are_dropped() {
     store.mark_proof(first.id, 2, start).await.unwrap();
 
     let second = run(1);
-    store.start_run(&second).await.unwrap();
+    store.start_run(&second, None).await.unwrap();
     store.finish_run(second.id, &end, start).await.unwrap();
     for n in 2..60 {
         let r = run(n);
-        store.start_run(&r).await.unwrap();
+        store.start_run(&r, None).await.unwrap();
         store.finish_run(r.id, &end, start).await.unwrap();
     }
     // The run used as proof stays, the other old one is gone.
@@ -267,12 +269,15 @@ async fn runs_outlive_their_action_and_old_ones_are_dropped() {
     );
     assert!(
         store
-            .runs(repo, 5)
+            .runs(repo, None, 5)
             .await
             .unwrap()
             .iter()
             .all(|r| r.output.is_empty())
     );
+    // One task sees only the runs in its own folder.
+    let other = Some(aai_core::id::TaskId::new());
+    assert!(store.runs(repo, other, 5).await.unwrap().is_empty());
 }
 
 fn git(dir: &Path, args: &[&str]) {

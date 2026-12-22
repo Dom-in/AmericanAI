@@ -19,7 +19,7 @@ export function BossProposalsPanel({ companyId }: { companyId: CompanyId }) {
       void client.invalidateQueries({ queryKey: queryKeys.staffing });
       toast("success", approve ? tt("companies.bossProposalApproved") : tt("companies.bossProposalDeclined"));
     },
-    onError: (e) => toast("error", tt("companies.bossProposalDecideFailed"), e.message),
+    onError: (e) => toast("error", tt("companies.bossProposalDecideFailed"), e),
   });
   if (proposals.error) return <ErrorState error={proposals.error} title={tt("companies.bossProposalsFailed")} onRetry={() => void proposals.refetch()} />;
   const pending = (proposals.data ?? []).filter((p) => p.status === "pending");

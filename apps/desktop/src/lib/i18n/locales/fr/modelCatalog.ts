@@ -1,6 +1,7 @@
 export default {
   "provider.custom": "Adresse personnelle",
   "provider.mock": "Mode d'essai (sans IA)",
+  "provider.paired_device": "Un autre de vos PC",
   unknownProvider: "Service d'IA inconnu",
   "capability.streaming": "Streaming",
   "capability.tools": "Outils",

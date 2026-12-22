@@ -107,7 +107,7 @@ impl TurnRegistry {
         self.inner.lock().unwrap_or_else(|p| p.into_inner())
     }
 
-    fn register(
+    pub(crate) fn register(
         &self,
         request_id: &str,
         conversation: ConversationId,
@@ -984,7 +984,7 @@ mod tests {
         let blocked = core
             .run_turn(turn(c.id, a.id, "mock-fast", Some("more")), |_| {})
             .await;
-        assert!(matches!(blocked, Err(CoreError::PermissionDenied(_))));
+        assert!(blocked.is_err_and(|e| e.is_refused_for(aai_core::RefusalCode::EmergencyStop)));
         assert_eq!(
             core.conversation_thread(c.id).await.unwrap().messages.len(),
             2,

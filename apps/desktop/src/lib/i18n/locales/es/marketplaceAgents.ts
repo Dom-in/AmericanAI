@@ -43,6 +43,7 @@ export default {
   "withheld.not_known": "no es una herramienta de AmericanAI",
   hireNote: "A continuación eliges un nombre y una de tus IA conectadas. No se contrata a nadie antes de que confirmes, y las reglas de la empresa se siguen aplicando.",
   alreadyIn: "Ya añadido a",
+  hireLabel: "Contratar a {name} en {company}",
   remove: "Quitar",
   removeLabel: "Quitar {name} de {company}",
   notFoundTitle: "Este agente no está en la lista",

@@ -40,6 +40,12 @@ Like lesson recording this is a side effect and must not change the review
 outcome: on `Err`, log at `warn` with the task id and continue. Do not
 retry in a loop; the same `source_ref` returns the existing proposal.
 
+**Wired today:** repeated work. `AppCore::offer_repeated_work`
+(`crates/aai-app/src/learning.rs`) calls `propose_from_repeated_work` when a
+company finished the same work three times; the rule for "the same" is in
+`crates/aai-workforce/src/improve/repeat.rs`. A single accepted review does not
+draft a skill.
+
 ## 2. "Save this run as a skill" (`save_run_as_skill`)
 
 **Where:** a new desktop command next to the review actions

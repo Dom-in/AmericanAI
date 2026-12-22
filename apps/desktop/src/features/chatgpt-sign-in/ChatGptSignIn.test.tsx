@@ -4,6 +4,7 @@ import type { ChatGptPlanAccount, ChatGptPlanState } from "@/lib/api-chatgpt";
 import { LOCALES, loadLocale, messagesOf, type Locale } from "@/lib/i18n";
 import { PlanNote } from "./ChatGptPlanNote";
 import { ChatGptCard, type CardProps } from "./ChatGptSignIn";
+import { isLocked } from "./planAccount";
 
 const account = (over: Partial<ChatGptPlanAccount> = {}): ChatGptPlanAccount => ({
   account_id: "a1",
@@ -22,12 +23,12 @@ const card = (props: Partial<CardProps> = {}) => renderToStaticMarkup(<ChatGptCa
 const inState = (state: ChatGptPlanState, active = true) => card({ accounts: [account({ state, active })] });
 
 describe("ChatGptCard", () => {
-  it("offers Continue with ChatGPT, takes no input and promises no plan", () => {
+  it("offers Continue with ChatGPT, takes no input and names the plans OpenAI lists", () => {
     const out = card();
     expect(out).toContain("Continue with ChatGPT");
-    expect(out).toContain("OpenAI decides which plans work");
+    expect(out).toContain("Go, Plus, Pro and Business");
+    expect(out).toContain("A free account usually does not work here; OpenAI decides.");
     expect(out).not.toContain("<input");
-    expect(out).not.toMatch(/\bfree\b/i);
   });
 
   it("shows the plan in use, with employees off by default", () => {
@@ -41,7 +42,27 @@ describe("ChatGptCard", () => {
     const limit = inState("limit_reached");
     expect(limit).toContain("Usage limit reached");
     expect(limit).toContain("does not say when");
-    expect(inState("not_eligible")).toContain("OpenAI does not allow this account");
+  });
+
+  it("never leads a refused account back into the sign-in, and says what works instead", () => {
+    const otherWays = { onFreeKey: nothing, onLocal: nothing };
+    for (const state of ["not_eligible", "refused_here"] as const) {
+      const accounts = [account({ state })];
+      const out = card({ accounts, otherWays });
+      expect(out).toContain("OpenAI does not let");
+      for (const text of ["Get a free key", "Use an AI on this PC", "Use another account", "or Claude"]) expect(out).toContain(text);
+      for (const html of [out, card({ accounts, compact: true })]) {
+        expect(html).toContain("What works instead");
+        expect(html).toContain("Use another account");
+        for (const text of ["Continue with ChatGPT", "Try again", "Let your employees use it", "Manage usage"]) expect(html).not.toContain(text);
+      }
+    }
+  });
+
+  it("says that a free account usually gets no permission for a plan, with other ways", () => {
+    const out = inState("plan_not_allowed", false);
+    expect(out).toContain("With a free account it usually stays this way.");
+    expect(out).toContain("What works instead");
   });
 
   it("asks to sign in again when signed out or not allowed", () => {
@@ -52,6 +73,23 @@ describe("ChatGptCard", () => {
     const out = card({ waiting: true });
     expect(out).toContain("Finish signing in in your browser");
     expect(out).toContain("Cancel");
+  });
+
+  it("offers no other account at a limit, and says why", () => {
+    const accounts = [account({ state: "limit_reached" }), account({ account_id: "a2", email: "two@example.com", active: false }), account({ account_id: "a3", active: false, state: "signed_out" })];
+    const out = card({ accounts });
+    expect(out).toContain("OpenAI does not allow switching accounts to get around a limit.");
+    for (const text of ["Use this account", "Use another account", "Sign in again", "Continue with ChatGPT"]) expect(out).not.toContain(text);
+  });
+
+  it("counts a limit of the account in use, or of any when none is in use", () => {
+    const limited = account({ state: "limit_reached", active: false });
+    const other = account({ account_id: "a2", active: false });
+    // An account that is not in use keeps its last state for good: it must not lock the rest.
+    expect(card({ accounts: [{ ...other, active: true }, limited] })).toContain("Use this account");
+    // Switching the limited one off opens no way to the other; only the limited one can be used again.
+    expect(card({ accounts: [limited, other] }).match(/Use this account/g)).toHaveLength(1);
+    expect([limited, other].map((a) => isLocked(a, [limited, other]))).toEqual([false, true]);
   });
 
   it("uses one account at a time", () => {

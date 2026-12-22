@@ -16,6 +16,8 @@ aai-browser.workspace = true
 aai-memory.workspace = true
 aai-tasks.workspace = true
 aai-comms.workspace = true
+# The recorded test runs shown with a task (read-only here).
+aai-projectkit.workspace = true
 sqlx.workspace = true
 tokio.workspace = true
 serde.workspace = true

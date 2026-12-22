@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-git-repository-download"
+description = "Enables the git_repository_download command without any pre-configured scope."
+commands.allow = ["git_repository_download"]
+
+[[permission]]
+identifier = "deny-git-repository-download"
+description = "Denies the git_repository_download command without any pre-configured scope."
+commands.deny = ["git_repository_download"]

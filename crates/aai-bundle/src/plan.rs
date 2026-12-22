@@ -22,6 +22,7 @@ pub enum ItemKind {
     Skill,
     Automation,
     McpServer,
+    Document,
 }
 
 /// What applying the plan does with one item.
@@ -103,6 +104,9 @@ pub struct ImportPlan {
     pub(crate) bundle: Bundle,
     #[serde(skip)]
     pub(crate) values: BTreeMap<String, String>,
+    /// Name shown as who saved the imported documents.
+    #[serde(skip)]
+    pub(crate) author: Option<String>,
     pub(crate) excluded: BTreeSet<String>,
     #[serde(skip)]
     pub(crate) limits: Limits,
@@ -169,14 +173,15 @@ impl ImportPlan {
         Ok(())
     }
 
-    /// Leave an automation or MCP server out of the import.
+    /// Leave an automation, MCP server or document out of the import.
     pub fn exclude(&mut self, key: &str) -> BundleResult<()> {
         let p = &self.bundle.payload;
         let excludable = p.automations.iter().any(|a| a.key == key)
-            || p.mcp_servers.iter().any(|m| m.key == key);
+            || p.mcp_servers.iter().any(|m| m.key == key)
+            || p.documents.iter().any(|d| d.key == key);
         if !excludable {
             return Err(BundleError::NotApplicable(format!(
-                "{key:?} is not an automation or MCP server of this bundle"
+                "{key:?} is not an automation, MCP server or document of this bundle"
             )));
         }
         self.excluded.insert(key.to_string());
@@ -186,6 +191,12 @@ impl ImportPlan {
             }
         }
         Ok(())
+    }
+
+    /// Who is shown as having saved the imported documents: the name of the
+    /// person who applies the plan.
+    pub fn set_author(&mut self, name: impl Into<String>) {
+        self.author = Some(name.into());
     }
 
     /// Rename the company to be created.

@@ -2,8 +2,11 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, RotateCcw } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Dialog } from "@/components/Dialog";
+import { BackendReason } from "@/components/BackendReason";
+import { failText } from "@/components/LoadProblem";
 import { Button, ErrorState, Field } from "@/components/ui";
 import { backupsApi, type RestorePlan, type StagedRestore } from "@/lib/api-backups";
+import { backendText } from "@/lib/backendText";
 import { BACKUP_KIND, RESTORE_CONFIRM_WORD, describeCompatibility, replacedLabel, restoreConfirmed, restoreConsequences } from "@/lib/backups";
 import { sessionApi } from "@/lib/api-session";
 import { queryKeys } from "@/lib/events";
@@ -67,7 +70,7 @@ export function RestoreDialog({ source, onClose }: { source: RestoreSource | nul
   });
   const restart = useMutation({
     mutationFn: backupsApi.restart,
-    onError: (e) => toast("error", t("backups.restartFailed"), `${e.message} ${t("backups.restartYourself")}`),
+    onError: (e) => toast("error", t("backups.restartFailed"), `${failText(e)} ${t("backups.restartYourself")}`),
   });
 
   const busy = check.isPending || stage.isPending || restart.isPending || reauth.isPending;
@@ -116,7 +119,9 @@ export function RestoreDialog({ source, onClose }: { source: RestoreSource | nul
           {staged.warnings.length > 0 && (
             <ul className="plain-list selectable">
               {staged.warnings.map((w) => (
-                <li key={w}>{w}</li>
+                <li key={w}>
+                  <BackendReason text={w} />
+                </li>
               ))}
             </ul>
           )}
@@ -127,6 +132,8 @@ export function RestoreDialog({ source, onClose }: { source: RestoreSource | nul
   }
 
   if (plan) {
+    // The folders a backup leaves out are already named among the consequences.
+    const warnings = plan.warnings.filter((w) => backendText(w).key !== "backup.skipped");
     const confirmed = restoreConfirmed(typed);
     const submit = (e: FormEvent) => {
       e.preventDefault();
@@ -144,7 +151,7 @@ export function RestoreDialog({ source, onClose }: { source: RestoreSource | nul
             <Button variant="ghost" onClick={close} disabled={stage.isPending}>
               {t("backups.keepCurrent")}
             </Button>
-            <Button variant="danger" type="submit" form="confirm-restore" disabled={!confirmed} busy={stage.isPending}>
+            <Button variant="danger" type="submit" form="confirm-restore" why={!confirmed && t("whyOff.typeWord")} busy={stage.isPending}>
               {stage.isPending ? t("backups.preparing") : t("backups.replaceAndPrepare")}
             </Button>
           </>
@@ -161,19 +168,21 @@ export function RestoreDialog({ source, onClose }: { source: RestoreSource | nul
             ))}
             <li>{describeCompatibility(plan.compatibility)}</li>
           </ul>
-          {plan.warnings.length > 0 && (
+          {warnings.length > 0 && (
             <ul className="plain-list selectable">
-              {plan.warnings.map((w) => (
-                <li key={w}>{w}</li>
+              {warnings.map((w) => (
+                <li key={w}>
+                  <BackendReason text={w} />
+                </li>
               ))}
             </ul>
           )}
           {askIdentity ? (
-            <Field label={t("backups.appPassphrase")} hint={t("backups.appPassphraseHint")} error={reauth.error?.message ?? null}>
+            <Field label={t("backups.appPassphrase")} hint={t("backups.appPassphraseHint")} error={reauth.error ? failText(reauth.error) : null}>
               {(p) => (
                 <div className="toolbar">
                   <input className="input" type="password" autoComplete="current-password" value={appPassphrase} onChange={(e) => setAppPassphrase(e.target.value)} {...p} />
-                  <Button onClick={() => reauth.mutate()} busy={reauth.isPending} disabled={appPassphrase === ""}>
+                  <Button onClick={() => reauth.mutate()} busy={reauth.isPending} why={appPassphrase === "" && t("whyOff.missing")}>
                     {t("backups.confirmContinue")}
                   </Button>
                 </div>

@@ -16,6 +16,8 @@
 //! budgets, pauses and approvals that already apply to every task.
 
 use super::calendar::MONTH_COUNT_CAP;
+use super::checks::CheckSource;
+use super::model::ModelPick;
 use super::{automation_action, automation_resource};
 use crate::AppCore;
 use crate::task_cost::{CostPreview, CostRange, TokenBasis};
@@ -58,6 +60,12 @@ pub struct ScheduledTaskDraft {
     pub spec: ScheduleSpec,
     /// The owner's IANA zone, so "9:00" means nine where they are.
     pub timezone: String,
+    /// Look here first, and give the task only when something changed.
+    #[serde(default)]
+    pub check: Option<CheckSource>,
+    /// The model for this work, instead of the employee's usual one.
+    #[serde(default)]
+    pub model: Option<ModelPick>,
 }
 
 /// What confirming a [`ScheduledTaskDraft`] would mean.
@@ -121,7 +129,9 @@ impl AppCore {
             .new_task_cost_preview(
                 draft.company_id,
                 draft.employee_id,
-                &format!("{title}\n\n{details}"),
+                &title,
+                &details,
+                draft.model.as_ref().map(ModelPick::to_ref).as_ref(),
             )
             .await?;
         let from_history = matches!(cost.basis, TokenBasis::PastTasks { .. });
@@ -167,6 +177,18 @@ impl AppCore {
             )
             .await?;
         let (schedule, _) = self.check_scheduled_task(draft).await?;
+        // Looked at before anything is saved, so a mistyped address shows now.
+        let first = match &draft.check {
+            Some(source) => Some(
+                self.first_look(draft.company_id, draft.employee_id, source)
+                    .await?,
+            ),
+            None => None,
+        };
+        let model = match &draft.model {
+            Some(pick) => Some(self.checked_model(draft.employee_id, pick).await?),
+            None => None,
+        };
         let (title, details) = title_and_details(&draft.task);
         let mut spec = task_workflow(
             &title,
@@ -176,19 +198,35 @@ impl AppCore {
             (&title, &details),
         );
         spec.description = "Written by you in plain words.".into();
-        spec.enabled = enable;
+        // With a model of its own it is switched on once that is saved, so it
+        // can never start with another one.
+        spec.enabled = enable && model.is_none();
+        spec.pre_check = first.as_ref().map(|f| f.source.pre_check());
         self.security
             .require_and_record(
                 actor,
                 automation_action(company),
                 &automation_resource(company),
-                json!({ "automation": "create", "via": "plain_words", "name": title, "enabled": enable }),
+                json!({ "automation": "create", "via": "plain_words", "name": title, "enabled": enable, "check": first.as_ref().map(|f| &f.source), "model": draft.model }),
             )
             .await?;
         let outcome = self.automation.create(spec).await.map_err(CoreError::from);
         self.audit_automation_failure(actor, company, "create", &outcome)
             .await;
-        outcome
+        let wf = outcome?;
+        if let Some(first) = &first
+            && let Err(e) = self.keep_first_look(wf.id, first).await
+        {
+            // It still works: its first check looks again and records that.
+            tracing::error!(workflow = %wf.id, error = %e, "could not keep an automation's first look");
+        }
+        if let Some(model) = &model {
+            self.automation_models().set(wf.id, model).await?;
+            if enable {
+                return Ok(self.automation.enable(wf.id).await?);
+            }
+        }
+        Ok(wf)
     }
 
     /// The company exists, the employee works there, the schedule fires.

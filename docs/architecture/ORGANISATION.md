@@ -33,8 +33,14 @@ outside this crate that reads it is in `aai-workforce` (`OrgStaff`,
 |------|---------|
 | Companies | `create_company`, `update_company`, `delete_company`, `create_company_from_template`, `company_stats` |
 | Departments | create, rename, delete, `set_department_head` |
-| Employees | `hire_employee`, `update_employee`, `update_profile`, `change_manager`, `move_department`, `change_status`, `reinstate_employee`, `retire_employee` |
+| Employees | `hire_employee`, `update_employee`, `update_profile`, `change_manager`, `move_department`, `change_status`, `reinstate_employee`, `retire_employee`, `comeback_preview`, `bring_back_employee` |
 | Queries | `org_chart`, `chain_of_command`, `effective_tools`, listings |
+
+`delete_company` only removes the rows. The owner's "Delete company" is
+`AppCore::company_delete` (aai-app `company_delete`): it stops and waits for
+running work, erases the company in one transaction (migration 0126 lists what
+does not cascade and what stays), keeps its name and recorded AI use in
+`deleted_companies`, and then removes credentials only it used.
 
 `Recruiter::evaluate(request)` returns a decision (approved, needs approval
 from management or the owner, reuse an existing employee, or denied with a

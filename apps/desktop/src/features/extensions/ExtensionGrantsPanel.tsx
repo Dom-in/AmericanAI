@@ -1,12 +1,14 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { Badge, EmptyState, ErrorState, Panel, Skeleton, Switch } from "@/components/ui";
-import { extensionsApi, type ExtensionGrant } from "@/lib/api-extensions";
-import { queryKeys } from "@/lib/events";
+import type { ExtensionGrant } from "@/lib/api-extensions";
+import { useWithoutEffect } from "@/features/permissions/WithoutEffect";
 import { useExtensionGrants } from "@/lib/queries";
 import { toast } from "@/lib/toast";
+import { failText } from "@/components/LoadProblem";
 import { rich } from "@/components/RichText";
 import { useT } from "@/lib/i18n";
+import { grantSwitch } from "./grantSwitch";
 
 /**
  * The agent apps on this PC, MCP servers and skills the company allows, or (with an employee) the
@@ -18,14 +20,13 @@ export function ExtensionGrantsPanel({ companyId, employeeId, name }: { companyI
   const client = useQueryClient();
   const grants = useExtensionGrants(companyId, employeeId ?? null);
   const labelOf = (g: ExtensionGrant) => (g.kind === "agent_apps" ? t("extensions.agentApps") : g.label);
+  const along = useWithoutEffect(employeeId, name);
   const set = useMutation({
-    mutationFn: ({ g, on }: { g: ExtensionGrant; on: boolean }) => extensionsApi.setGrant(companyId, employeeId ?? null, g.tool, on),
+    ...grantSwitch(client, companyId, employeeId ?? null, along.named),
     onSuccess: (_r, { g, on }) => {
-      void client.invalidateQueries({ queryKey: queryKeys.extensions });
-      void client.invalidateQueries({ queryKey: queryKeys.org });
       toast("success", on ? t("extensions.grantedToast", { label: labelOf(g), name }) : t("extensions.withdrawnToast", { label: labelOf(g), name }), !on && g.kind === "agent_apps" ? t("extensions.withdrawnApps") : undefined);
     },
-    onError: (err) => toast("error", t("extensions.grantFailed"), err.message),
+    onError: (err) => toast("error", t("extensions.grantFailed"), failText(err)),
   });
   const mcpLink = (
     <Link to="/mcp" className="link-btn">
@@ -46,6 +47,7 @@ export function ExtensionGrantsPanel({ companyId, employeeId, name }: { companyI
             : t("extensions.grantsCompany", { name })}{" "}
           {rich(t("extensions.manageLinks"), { mcp: mcpLink, skills: skillsLink })}
         </p>
+        {along.note}
       </div>
       {grants.error && <ErrorState compact error={grants.error} title={t("extensions.grantsLoadFailed")} onRetry={() => void grants.refetch()} />}
       {grants.isPending && (
@@ -69,7 +71,7 @@ export function ExtensionGrantsPanel({ companyId, employeeId, name }: { companyI
                   {employeeId && on && !g.company_allows && <span className="tone-warn"> · {t("extensions.companyDisallows")}</span>}
                   {blocked && <span className="faint"> · {t("extensions.allowCompanyFirst")}</span>}
                 </span>
-                <Switch label={t("extensions.switchFor", { label: labelOf(g), name })} compact checked={on} disabled={set.isPending || blocked || (!g.known && !on)} onChange={(v) => set.mutate({ g, on: v })} />
+                <Switch label={t("extensions.switchFor", { label: labelOf(g), name })} compact checked={on} disabled={set.isPending || blocked || (!on && !along.named) || (!g.known && !on)} onChange={(v) => set.mutate({ g, on: v })} />
               </li>
             );
           })}

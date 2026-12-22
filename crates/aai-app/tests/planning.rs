@@ -235,7 +235,7 @@ async fn the_ceo_drafts_the_owner_revises_and_approving_creates_the_work() {
     w.core.set_emergency_stop(true).await.unwrap();
     let stopped = w.core.plan_approve(&w.owner, session.id).await;
     assert!(
-        matches!(stopped, Err(CoreError::PermissionDenied(_))),
+        matches!(&stopped, Err(e) if e.is_refused_for(aai_core::RefusalCode::EmergencyStop)),
         "{stopped:?}"
     );
     w.core.set_emergency_stop(false).await.unwrap();
@@ -368,7 +368,7 @@ async fn only_a_signed_in_human_plans_and_the_emergency_stop_holds_the_ceo() {
         .plan_start(&w.owner, w.company, "Document the tool")
         .await;
     assert!(
-        matches!(stopped, Err(CoreError::PermissionDenied(_))),
+        matches!(&stopped, Err(e) if e.is_refused_for(aai_core::RefusalCode::EmergencyStop)),
         "{stopped:?}"
     );
     assert!(w.mock.requests().is_empty());
@@ -384,7 +384,7 @@ async fn only_a_signed_in_human_plans_and_the_emergency_stop_holds_the_ceo() {
         .id;
     let headless = w.core.plan_start(&w.owner, other, "Anything").await;
     assert!(
-        matches!(headless, Err(CoreError::Conflict(_))),
+        matches!(&headless, Err(e) if e.is_refused_for(aai_core::RefusalCode::NoBoss)),
         "{headless:?}"
     );
 
@@ -454,5 +454,76 @@ async fn a_model_that_never_produces_a_valid_plan_leaves_a_failed_session_that_c
         SessionStatus::AwaitingApproval,
         "{:?}",
         retried.failure_reason
+    );
+}
+
+/// A model that never answers.
+struct Silent(Arc<std::sync::atomic::AtomicUsize>);
+
+#[async_trait::async_trait]
+impl ModelProvider for Silent {
+    async fn list_models(&self) -> ProviderResult<Vec<ModelInfo>> {
+        MockProvider::new(&["m"]).list_models().await
+    }
+    async fn chat(&self, _: &ChatRequest) -> ProviderResult<ChatResponse> {
+        self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        std::future::pending().await
+    }
+    async fn chat_stream(&self, _: &ChatRequest) -> ProviderResult<EventStream> {
+        std::future::pending().await
+    }
+}
+
+#[tokio::test]
+async fn the_emergency_stop_ends_the_request_of_a_plan_being_drafted() {
+    let w = world().await;
+    let account = w.core.gateway.accounts().await.unwrap().remove(0).id;
+    let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    w.core
+        .gateway
+        .install_provider(account, Arc::new(Silent(calls.clone())));
+
+    let limit = std::time::Duration::from_secs(30);
+    let asked = async {
+        while calls.load(std::sync::atomic::Ordering::SeqCst) == 0 {
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        w.core.set_emergency_stop(true).await.unwrap();
+    };
+    let (drafted, ()) = tokio::time::timeout(limit, async {
+        tokio::join!(
+            w.core.plan_start(&w.owner, w.company, "Document the tool"),
+            asked
+        )
+    })
+    .await
+    .expect("the stop must end the request");
+    let said = drafted.unwrap_err().to_string();
+    assert!(said.contains("everything was stopped"), "{said}");
+    let mut kept = w.core.planning_sessions(w.company).await.unwrap();
+    assert_eq!(kept.len(), 1);
+    let session = kept.remove(0);
+    assert_eq!(session.status, SessionStatus::Failed);
+    let reason = session.failure_reason.clone().unwrap_or_default();
+    assert!(reason.contains("everything was stopped"), "{reason}");
+    assert_eq!(
+        calls.load(std::sync::atomic::Ordering::SeqCst),
+        1,
+        "a stopped request is not tried again"
+    );
+
+    // Nothing is lost: after the stop the same plan can be drafted again.
+    w.core.set_emergency_stop(false).await.unwrap();
+    w.core
+        .gateway
+        .install_provider(account, Arc::new(w.mock.clone()));
+    w.mock.push(tool_call("submit_plan", plan(w.writer, false)));
+    w.mock.push(critique());
+    let again = w.core.plan_retry(&w.owner, session.id).await.unwrap();
+    assert_eq!(
+        again.status,
+        SessionStatus::AwaitingApproval,
+        "{:?}",
+        again.failure_reason
     );
 }

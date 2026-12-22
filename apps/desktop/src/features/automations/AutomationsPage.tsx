@@ -1,12 +1,14 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { CalendarClock, GitBranch, History, LayoutTemplate, MessageCircleQuestion, MoreHorizontal, Play, Plus, RefreshCw, Trash2, Zap } from "lucide-react";
+import { CalendarClock, Eye, GitBranch, History, LayoutTemplate, MessageCircleQuestion, MoreHorizontal, Play, Plus, RefreshCw, Trash2, Zap } from "lucide-react";
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/Dialog";
 import { Badge, Button, EmptyState, ErrorState, IconButton, Page, Segmented, Skeleton, Switch } from "@/components/ui";
+import { useUsesCode } from "@/app/navNeeds";
 import { GitHubTriggerDialog } from "@/features/github-triggers/GitHubTriggerDialog";
 import { GitHubTriggerStatus } from "@/features/github-triggers/GitHubTriggerStatus";
 import { automationsApi, type AutomationHealth, type AutomationView } from "@/lib/api-automations";
 import { runCountsText } from "@/lib/automations";
+import { backendText } from "@/lib/backendText";
 import { queryKeys } from "@/lib/events";
 import { formatDateTime, formatRelative } from "@/lib/format";
 import { useAutomationHealth, useAutomations, useEmergencyStop } from "@/lib/queries";
@@ -23,6 +25,8 @@ import { PlainScheduleDialog } from "./PlainScheduleDialog";
 import { RunOptionsDialog } from "./RunOptionsDialog";
 import { StartDialog, type StartWay } from "./StartDialog";
 import { TemplateDialog } from "./TemplateDialog";
+import { checkLines, modelLine } from "./work-options";
+import { WorkOptionsDialog } from "./WorkOptions";
 import "../records/records.css";
 
 export function AutomationsPage() {
@@ -37,6 +41,7 @@ export function AutomationsPage() {
   const [hooking, setHooking] = useState(false);
   const [fromGitHub, setFromGitHub] = useState(false);
   const [history, setHistory] = useState<AutomationView | null>(null);
+  const code = useUsesCode();
   const [tab, setTab] = useState<"list" | "calendar">("list");
 
   // Every way to make an automation is one line here, so the page keeps a single button.
@@ -44,7 +49,8 @@ export function AutomationsPage() {
     { key: "schedule", icon: CalendarClock, title: t("records.auto.start.schedule"), hint: t("records.auto.start.scheduleHint"), open: () => setDescribing(true) },
     { key: "starter", icon: LayoutTemplate, title: t("records.auto.start.starter"), hint: t("records.auto.start.starterHint"), open: () => setCreating(true) },
     { key: "event", icon: Zap, title: t("records.auto.start.event"), hint: t("records.auto.start.eventHint"), open: () => setHooking(true) },
-    { key: "github", icon: GitBranch, title: t("records.auto.start.github"), hint: t("records.auto.start.githubHint"), open: () => setFromGitHub(true) },
+    // GitHub is an app people add when they want it: offered once there is code to watch.
+    ...(code ? [{ key: "github", icon: GitBranch, title: t("records.auto.start.github"), hint: t("records.auto.start.githubHint"), open: () => setFromGitHub(true) }] : []),
   ];
 
   return (
@@ -101,7 +107,7 @@ export function AutomationsPage() {
       <StartDialog open={choosing} ways={ways} onClose={() => setChoosing(false)} />
       <PlainScheduleDialog open={describing} onClose={() => setDescribing(false)} />
       <TemplateDialog open={creating} onClose={() => setCreating(false)} />
-      <HookDialog open={hooking} onClose={() => setHooking(false)} />
+      <HookDialog open={hooking} code={code} onClose={() => setHooking(false)} />
       <GitHubTriggerDialog open={fromGitHub} onClose={() => setFromGitHub(false)} />
     </Page>
   );
@@ -114,6 +120,7 @@ export function AutomationRow({ view, health, onHistory }: { view: AutomationVie
   const [deleting, setDeleting] = useState(false);
   const [timing, setTiming] = useState(false);
   const [asking, setAsking] = useState(false);
+  const [choosing, setChoosing] = useState(false);
   const after = view.run_after;
   const askable = askableSteps(wf);
   const asksBefore = askable.filter((s) => questionBefore(wf, s.id)).map(stepLabel);
@@ -126,7 +133,7 @@ export function AutomationRow({ view, health, onHistory }: { view: AutomationVie
       refresh();
       toast("success", w.enabled ? t("automations.isOn", { name: w.name }) : t("automations.isOff", { name: w.name }));
     },
-    onError: (err) => toast("error", t("automations.notChanged"), err.message),
+    onError: (err) => toast("error", t("automations.notChanged"), err),
   });
   const run = useMutation({
     mutationFn: () => automationsApi.runNow(wf.id),
@@ -135,7 +142,7 @@ export function AutomationRow({ view, health, onHistory }: { view: AutomationVie
       if (outcome.run) toast("success", t("automations.started", { name: wf.name }), t("automations.startedBody"));
       else toast("info", t("automations.noRunStarted"), outcome.skipped ?? undefined);
     },
-    onError: (err) => toast("error", t("automations.didNotRun"), err.message),
+    onError: (err) => toast("error", t("automations.didNotRun"), err),
   });
   const remove = useMutation({
     mutationFn: () => automationsApi.remove(wf.id),
@@ -152,6 +159,9 @@ export function AutomationRow({ view, health, onHistory }: { view: AutomationVie
 
   const counts = runCountsText(view.stats);
   const line = healthLine(health);
+  // The check line above already says it.
+  const saidAbove = view.check?.last?.result === "failed" && !!line?.reason?.startsWith("pre-check failed");
+  const extra = [...(view.check ? checkLines(view.check) : []), ...(view.model ? [modelLine(view.model)] : [])];
   return (
     <li className="rec-row rec-row-plain">
       <div className="rec-text">
@@ -176,12 +186,21 @@ export function AutomationRow({ view, health, onHistory }: { view: AutomationVie
           {!after && view.availability.trigger_note && <span>{view.availability.trigger_note}</span>}
           {asksBefore.length > 0 && <span>{t("automationAsk.asksBefore", { steps: asksBefore.join(", ") })}</span>}
         </span>
+        {extra.length > 0 && (
+          <span className="rec-meta">
+            {extra.map((l) => (
+              <span key={l.text} className={l.warn ? "tone-warn" : undefined} title={l.detail}>
+                {l.text}
+              </span>
+            ))}
+          </span>
+        )}
         {line && (
           <span className="rec-meta">
             {line.lastSuccessAt && <span>{t("automations.lastWorked", { time: formatRelative(line.lastSuccessAt) })}</span>}
-            {line.lastFailureAt && (
+            {line.lastFailureAt && !saidAbove && (
               <span className={line.streak > 0 ? "tone-warn" : undefined}>
-                {line.reason ? t("automations.lastFailed", { time: formatRelative(line.lastFailureAt), reason: line.reason }) : t("automations.lastFailedNoReason", { time: formatRelative(line.lastFailureAt) })}
+                {line.reason ? t("automations.lastFailed", { time: formatRelative(line.lastFailureAt), reason: backendText(line.reason).text }) : t("automations.lastFailedNoReason", { time: formatRelative(line.lastFailureAt) })}
               </span>
             )}
           </span>
@@ -195,7 +214,7 @@ export function AutomationRow({ view, health, onHistory }: { view: AutomationVie
       </div>
       <span className="row-actions">
         <Switch label={t("automations.switchOn", { name: wf.name })} compact checked={wf.enabled} disabled={toggle.isPending || (!wf.enabled && !runnable)} onChange={(on) => toggle.mutate(on)} />
-        <Button icon={Play} busy={run.isPending} disabled={!runnable || !wf.enabled} onClick={() => run.mutate()} title={wf.enabled ? undefined : t("automations.switchOnFirst")}>
+        <Button icon={Play} busy={run.isPending} why={!wf.enabled && t("automations.switchOnFirst")} disabled={!runnable} onClick={() => run.mutate()}>
           {t("automations.runNow")}
         </Button>
         <IconButton icon={MoreHorizontal} label={t("records.auto.more", { name: wf.name })} aria-expanded={more} onClick={() => setMore((m) => !m)} />
@@ -205,6 +224,11 @@ export function AutomationRow({ view, health, onHistory }: { view: AutomationVie
           <Button variant="ghost" icon={CalendarClock} onClick={() => setTiming(true)}>
             {t("automationTiming.open")}
           </Button>
+          {(view.can_check || view.check || view.can_choose_model || view.model) && (
+            <Button variant="ghost" icon={Eye} onClick={() => setChoosing(true)}>
+              {t("automationCheck.open")}
+            </Button>
+          )}
           {askable.length > 0 && (
             <Button variant="ghost" icon={MessageCircleQuestion} onClick={() => setAsking(true)}>
               {t("automationAsk.open")}
@@ -219,6 +243,7 @@ export function AutomationRow({ view, health, onHistory }: { view: AutomationVie
         </span>
       )}
       {timing && <RunOptionsDialog view={view} onClose={() => setTiming(false)} />}
+      {choosing && <WorkOptionsDialog view={view} onClose={() => setChoosing(false)} />}
       {asking && <AskStepDialog workflow={wf} onClose={() => setAsking(false)} />}
       <ConfirmDialog open={deleting} onClose={() => setDeleting(false)} onConfirm={() => remove.mutate()} title={t("automations.deleteTitle", { name: wf.name })} confirmLabel={t("automations.deleteAutomation")} danger busy={remove.isPending}>
         <p>{t("automations.deleteBody")}</p>

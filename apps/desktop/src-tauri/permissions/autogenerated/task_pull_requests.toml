@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-task-pull-requests"
+description = "Enables the task_pull_requests command without any pre-configured scope."
+commands.allow = ["task_pull_requests"]
+
+[[permission]]
+identifier = "deny-task-pull-requests"
+description = "Denies the task_pull_requests command without any pre-configured scope."
+commands.deny = ["task_pull_requests"]

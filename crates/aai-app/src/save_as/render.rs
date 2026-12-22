@@ -320,7 +320,7 @@ fn esc(s: &str) -> String {
 
 /// One line of plain text inside Markdown: on one line, with Markdown and
 /// HTML characters escaped.
-fn md_inline(s: &str) -> String {
+pub(crate) fn md_inline(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for c in s.chars() {
         match c {

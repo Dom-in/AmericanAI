@@ -17,17 +17,28 @@
 //! a budget or a pause. Those have their own commands and checks.
 
 mod archive;
+mod channels;
 mod cli;
 mod context;
+mod lessons;
+mod news;
 mod queue;
+mod record;
 mod replies;
 mod store;
 mod tools;
 mod view;
 
+pub use channels::ChannelDraft;
 pub use cli::ChatDelta;
-pub(crate) use context::ChatPreparer;
+pub(crate) use context::{ChatPreparer, asked_in_chat};
+pub use lessons::ChatLessons;
+pub(crate) use news::NewsPreparer;
 pub use queue::QueuedMessage;
+pub use record::{
+    RecordCompany, RecordConversation, RecordHits, RecordKind, RecordList, RecordPerson,
+    RecordQuery, RecordThread,
+};
 pub use replies::CHAT_REPLY_KIND;
 pub(crate) use replies::ChatState;
 pub use store::{ChatNeed, HoldCause, ReplyPath, ReplyState, ReplyUsage};
@@ -43,8 +54,8 @@ use aai_comms::{
     NotificationKind, Page, Participant, Severity,
 };
 use aai_core::id::{ChannelId, CompanyId, DepartmentId, EmployeeId, MessageId, RunId, TaskId};
-use aai_core::{CoreError, CoreResult, Event, EventKind};
-use aai_org::Employee;
+use aai_core::{CoreError, CoreResult, Event, EventKind, Refusal, RefusalCode};
+use aai_org::{Company, Employee, OrgService};
 use aai_runtime::{AgentStatus, Run};
 use aai_security::{Action, Actor, AuditEntry, AuditOutcome, Decision, Resource, Role};
 use aai_storage::sqlx;
@@ -152,8 +163,14 @@ pub struct ChatPage {
     pub queue: Vec<QueuedMessage>,
 }
 
+/// Whether this employee's runs are offered our tools: the same condition as
+/// `aai_workforce`'s `OrgStaff::profile`.
+pub(crate) async fn runs_with_tools(org: &OrgService, e: &Employee) -> CoreResult<bool> {
+    Ok(e.profile.model_policy.requires_tools && !org.effective_tools(e.id).await?.is_empty())
+}
+
 /// Who `actor` is in a conversation: the owner only with the owner's role.
-fn speaker(actor: &Actor) -> CoreResult<Participant> {
+pub(crate) fn speaker(actor: &Actor) -> CoreResult<Participant> {
     let person = actor.human().ok_or_else(|| {
         CoreError::PermissionDenied("only a signed-in person can use the chat".into())
     })?;
@@ -188,9 +205,9 @@ impl AppCore {
         Ok(employee)
     }
 
-    /// Every conversation `actor` may have, by company. The number of
-    /// queries depends on the number of companies, not of employees.
-    pub async fn team_chat_list(&self, actor: &Actor) -> CoreResult<ChatList> {
+    /// The companies whose employees `actor` may write to. Refused, on
+    /// record, when there are companies and none of them is theirs.
+    async fn chat_companies(&self, actor: &Actor) -> CoreResult<Vec<Company>> {
         let mut allowed = Vec::new();
         let mut refused = None;
         for company in self.org.list_companies().await? {
@@ -212,6 +229,13 @@ impl AppCore {
                 .require(actor, Action::EmployeeMessage, &resource)
                 .await?;
         }
+        Ok(allowed)
+    }
+
+    /// Every conversation `actor` may have, by company. The number of
+    /// queries depends on the number of companies, not of employees.
+    pub async fn team_chat_list(&self, actor: &Actor) -> CoreResult<ChatList> {
+        let allowed = self.chat_companies(actor).await?;
         let mut directs: HashMap<EmployeeId, DirectSummary> = self
             .comms
             .direct_summaries(speaker(actor)?)
@@ -339,6 +363,18 @@ impl AppCore {
         Ok(out)
     }
 
+    /// The conversation with an employee, if anything was written yet.
+    pub(crate) async fn team_chat_channel(
+        &self,
+        actor: &Actor,
+        employee: EmployeeId,
+    ) -> CoreResult<Option<ChannelId>> {
+        self.chat_employee(actor, employee).await?;
+        let me = speaker(actor)?;
+        let channel = self.comms.find_direct_channel(me, employee.into()).await?;
+        Ok(channel.map(|c| c.id))
+    }
+
     /// One page of the conversation with an employee. Reading marks nothing
     /// as read and creates nothing.
     pub async fn team_chat_page(
@@ -347,7 +383,7 @@ impl AppCore {
         employee: EmployeeId,
         page: Page,
     ) -> CoreResult<ChatPage> {
-        self.chat_employee(actor, employee).await?;
+        let company = self.chat_employee(actor, employee).await?.company_id;
         let me = speaker(actor)?;
         let mut out = ChatPage {
             employee_id: employee,
@@ -377,6 +413,7 @@ impl AppCore {
         out.unread = self.comms.unread_count(channel.id, me).await?;
         let ids: Vec<MessageId> = out.messages.iter().map(|m| m.id).collect();
         (out.deliveries, out.replies) = self.chat_outcomes(employee, me, &ids).await?;
+        self.chat_sources(actor, company, &mut out.replies).await?;
         out.queue = self.chat_queue(employee, me).await?;
         Ok(out)
     }
@@ -424,10 +461,16 @@ impl AppCore {
         quoted: Option<MessageId>,
     ) -> CoreResult<Message> {
         if !to.is_employed() {
-            return Err(CoreError::Conflict(format!(
-                "{} no longer works here; the conversation can only be read",
-                to.name
-            )));
+            return Err(Refusal::new(
+                RefusalCode::EmployeeLeft,
+                format!(
+                    "{} no longer works here; the conversation can only be read",
+                    to.name
+                ),
+            )
+            .fact("employee", to.name.clone())
+            .about("employee", to.id)
+            .into());
         }
         if body.trim().is_empty() {
             return Err(CoreError::Invalid("the message is empty".into()));

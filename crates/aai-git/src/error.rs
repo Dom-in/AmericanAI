@@ -20,6 +20,10 @@ pub enum GitError {
     #[error("could not run git: {0}")]
     GitUnavailable(String),
 
+    /// Git's own files are being replaced (see [`crate::local::GitGate`]).
+    #[error("Git is being updated; try again when that has finished")]
+    Updating,
+
     /// A git command exited unsuccessfully.
     #[error("git {command} failed (exit code {}): {stderr}", code.map(|c| c.to_string()).unwrap_or_else(|| "none".into()))]
     Command {
@@ -119,6 +123,7 @@ impl GitError {
     pub fn kind(&self) -> &'static str {
         match self {
             Self::GitUnavailable(_) => "git_unavailable",
+            Self::Updating => "git_updating",
             Self::Command { .. } => "git_command",
             Self::Timeout { .. } => "timeout",
             Self::PushRejected(_) => "push_rejected",
@@ -152,6 +157,7 @@ impl GitError {
                 | Self::Server { .. }
                 | Self::Network(_)
                 | Self::Timeout { .. }
+                | Self::Updating
         )
     }
 }
@@ -180,6 +186,7 @@ impl From<GitError> for CoreError {
             GitError::NotFound { entity, id } => CoreError::NotFound { entity, id },
             GitError::Invalid(m) | GitError::Validation(m) => CoreError::Invalid(m),
             GitError::Conflict(m) | GitError::PushRejected(m) => CoreError::Conflict(m),
+            e @ GitError::Updating => CoreError::Conflict(e.to_string()),
             e @ (GitError::PolicyDenied { .. }
             | GitError::NotReady { .. }
             | GitError::Forbidden(_)) => CoreError::PermissionDenied(e.to_string()),

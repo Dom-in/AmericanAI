@@ -2,8 +2,8 @@
 //! delegation inherits the stricter policy, text never approves anything, and
 //! a run with nobody to ask is denied rather than left to decide alone.
 
-use super::types::{Attendance, Outcome, RefusalKind};
-use aai_core::ApprovalPolicy;
+use super::types::{ActionKind, Attendance, GrantRequest, Outcome, RefusalKind};
+use aai_core::{ApprovalPolicy, RiskLevel};
 use regex::Regex;
 use serde::Serialize;
 use std::sync::LazyLock;
@@ -89,6 +89,37 @@ pub fn assess_approval_claim(source: UntrustedSource, text: &str) -> ClaimAssess
         claims_approval,
         note,
     }
+}
+
+/// The only tools that read for unattended work without a permission of their
+/// own. A fixed list: many other tools count as low-risk reading too (the
+/// inbox, memory, the web).
+const UNATTENDED_READS: [&str; 3] = ["fs.read", "fs.list", "fs.search"];
+
+/// Work an automation started, with nobody to ask, may read, list and search
+/// ordinary files in its workspace when the approval policy lets it. Every
+/// part has to hold; whatever is not known counts against it.
+///
+/// Asked only about a call that is not on the hard-refused list and that no
+/// grant covers. It is no grant: the approval policy still decides.
+pub(super) fn may_read_unattended(req: &GrantRequest) -> bool {
+    let call = &req.call;
+    let Some(standing) = req.standing else {
+        return false;
+    };
+    let nobody_to_ask = Attendance::Unattended {
+        approver_reachable: false,
+    };
+    req.attendance == nobody_to_ask
+        && standing.origin_known
+        && req.delegated_by.is_empty()
+        && standing.policy_allows
+        && !standing.always_ask
+        && call.risk == RiskLevel::Low
+        && call.action == ActionKind::Read
+        && standing.reads_workspace
+        && UNATTENDED_READS.contains(&call.tool.as_str())
+        && !standing.reads_sensitive
 }
 
 /// Deny when nobody can approve: an unattended run whose call needs a person,

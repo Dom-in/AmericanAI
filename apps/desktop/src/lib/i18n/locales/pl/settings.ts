@@ -43,7 +43,6 @@ export default {
   devBuild: "(wersja deweloperska)",
   runtime: "Szczegóły techniczne",
   inThisBuild: "W tej wersji",
-  planned: "Planowane",
   copyPath: "Kopiuj ścieżkę",
   pathCopied: "Skopiowano ścieżkę",
   lockFailed: "Nie udało się zablokować aplikacji",

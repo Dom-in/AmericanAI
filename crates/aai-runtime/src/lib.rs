@@ -23,9 +23,9 @@ mod tools;
 
 pub use context::{ContextBudget, build_request, trailing_progress};
 pub use engine::{
-    CALL_CANCELLED, CompactionReach, DeliveredNote, Engine, EngineConfig, LoopGuardConfig,
-    LoopGuardState, REWOUND_STATUS, RewindTo, RunContext, RunControl, RunReport, StartRun,
-    note_message_text, owner_note_text, rewind_notice,
+    CALL_CANCELLED, CompactionReach, DeliveredNote, EMPTY_ANSWER, Engine, EngineConfig,
+    LoopGuardConfig, LoopGuardState, REQUEST_CUT_OFF, REWOUND_STATUS, RewindTo, RunContext,
+    RunControl, RunReport, StartRun, note_message_text, owner_note_text, rewind_notice,
 };
 pub use handover::{HandoverReason, HandoverReport};
 pub use model::{FailureKind, ModelClient, ModelFailure, ModelNeeds, ModelRef};

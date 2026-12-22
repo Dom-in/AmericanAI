@@ -168,7 +168,7 @@ pub struct GitHubWatchView {
 pub(crate) struct GitHubWatches {
     store: WatchStore,
     repos: RepoStore,
-    clients: Arc<dyn ClientFactory>,
+    pub(super) clients: Arc<dyn ClientFactory>,
     running: Arc<tokio::sync::Mutex<()>>,
 }
 
@@ -334,8 +334,9 @@ async fn resolve_person(api: &dyn GitHubApi, login: &str) -> CoreResult<Person> 
 }
 
 impl AppCore {
-    /// A repository that belongs to a company's project may only start that
-    /// company's automations. Asked on creation and before every check.
+    /// A repository that belongs to a company may only start that company's
+    /// automations, and one nobody was chosen for starts none of a company's.
+    /// Asked on creation and before every check.
     async fn github_repo_for(
         &self,
         repo: RepositoryId,
@@ -348,16 +349,16 @@ impl AppCore {
             .get(repo)
             .await?
             .ok_or_else(|| CoreError::not_found("repository", repo.to_string()))?;
-        if let Some(project) = r.project_id {
-            let owner = self.tasks.get_project(project).await?.company;
-            if company != Some(owner) {
-                return Err(CoreError::Invalid(format!(
-                    "{} belongs to another company's project",
-                    r.full_name()
-                )));
-            }
+        match (r.company_id, company) {
+            (Some(owner), c) if c != Some(owner) && (c.is_some() || r.project_id.is_some()) => Err(
+                CoreError::Invalid(format!("{} belongs to another company", r.full_name())),
+            ),
+            (None, Some(_)) => Err(CoreError::Invalid(format!(
+                "choose which company works on {} first",
+                r.full_name()
+            ))),
+            _ => Ok(r),
         }
-        Ok(r)
     }
 
     /// The other automation or employee must be of the same company.

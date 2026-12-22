@@ -15,7 +15,8 @@ import { useChatList } from "@/features/chat/data";
 import { unreadChats } from "@/features/chat/people";
 import { AreaRow, badgeLabel } from "./AreaRow";
 import { MorePanel } from "./MorePanel";
-import { areaForPath, areasOfHub, hubById, navBadges, railFor, togglePinned, type HubId, type RailItem } from "./nav";
+import { areaForPath, areasOfHub, hubById, listedAreas, navBadges, railFor, togglePinned, type HubId, type RailItem } from "./nav";
+import { useNavNeeds } from "./navNeeds";
 
 interface Props {
   collapsed: boolean;
@@ -36,6 +37,7 @@ export function Sidebar({ collapsed, onToggle, showAll, onShowAllChange, pinned,
   const { pathname } = useLocation();
   const current = areaForPath(pathname);
   const badges = navBadges(useWorkCounts().data, unreadChats(useChatList().data));
+  const has = useNavNeeds();
   const [moreOpen, setMoreOpen] = useState(false);
   const moreRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -47,7 +49,7 @@ export function Sidebar({ collapsed, onToggle, showAll, onShowAllChange, pinned,
   const rail = railFor({ showAll, current, pinned, badges, lastVisited });
   const togglePin = (id: string) => onPinnedChange(togglePinned(pinned, id));
   // The chat has its own column of people, and a group of one needs no list.
-  const listed = showAll && current && current.hub !== "chat" ? areasOfHub(current.hub) : [];
+  const listed = showAll && current && current.hub !== "chat" ? listedAreas(areasOfHub(current.hub), has, current) : [];
   const hasList = listed.length > 1;
   const toggleLabel = collapsed ? t("app.showSectionList") : t("app.hideSectionList");
 
@@ -97,7 +99,7 @@ export function Sidebar({ collapsed, onToggle, showAll, onShowAllChange, pinned,
           ))}
         </ul>
       </nav>
-      {moreOpen && <MorePanel anchor={moreRef} badges={badges} pinned={pinned} onTogglePin={togglePin} showAll={showAll} onShowAllChange={onShowAllChange} onClose={() => setMoreOpen(false)} />}
+      {moreOpen && <MorePanel anchor={moreRef} badges={badges} has={has} current={current} pinned={pinned} onTogglePin={togglePin} showAll={showAll} onShowAllChange={onShowAllChange} onClose={() => setMoreOpen(false)} />}
       {hasList && !collapsed && current && (
         <nav className="context" id="context-nav" aria-label={hubById(current.hub).label}>
           <div className="context-head">{hubById(current.hub).label}</div>

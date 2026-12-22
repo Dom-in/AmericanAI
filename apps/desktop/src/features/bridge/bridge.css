@@ -1,0 +1,170 @@
+/* Bridge Network. Tokens only (pnpm lint:tokens). */
+
+.bridge-bar,
+.bridge-pc {
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  background: var(--bg-surface);
+}
+.bridge-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--s4);
+  padding: var(--s4) var(--s5);
+}
+.bridge-bar p,
+.bridge-pc-note {
+  margin: var(--s1) 0 0;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+.bridge-pc {
+  display: grid;
+  gap: var(--s3);
+  justify-items: start;
+  padding: var(--s5);
+}
+.bridge-pc-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  width: 100%;
+}
+.bridge-pc-head h2 {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--t-16);
+  line-height: var(--lh-24);
+  overflow-wrap: anywhere;
+}
+.bridge-pc .bridge-pc-note {
+  margin: 0;
+  max-width: 68ch;
+}
+.bridge-compare {
+  display: grid;
+  gap: var(--s3);
+  max-width: 68ch;
+}
+.bridge-compare h3 {
+  font-size: var(--t-14);
+}
+.bridge-compare p,
+.bridge-form p {
+  margin: 0;
+}
+.bridge-number {
+  font-size: var(--t-28);
+  line-height: var(--lh-36);
+  font-weight: var(--w-medium);
+}
+.bridge-form {
+  display: grid;
+  gap: var(--s4);
+}
+.bridge-code {
+  padding: var(--s3);
+  border-radius: var(--r-md);
+  background: var(--bg-hover);
+  font-family: var(--font-mono);
+  font-size: var(--t-13);
+  overflow-wrap: anywhere;
+}
+.bridge-paste {
+  width: 100%;
+  height: auto;
+  font-family: var(--font-mono);
+  font-size: var(--t-13);
+  resize: vertical;
+}
+.bridge-ways {
+  display: grid;
+  gap: var(--s3);
+}
+.bridge-way {
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+  padding: var(--s4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--bg-surface);
+  text-align: left;
+}
+.bridge-way:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+.bridge-way:disabled {
+  color: var(--text-muted);
+}
+.bridge-way svg {
+  flex: none;
+}
+.bridge-way span {
+  display: grid;
+  gap: var(--s0);
+}
+.bridge-way small {
+  color: var(--text-muted);
+}
+.bridge-notice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s3);
+  margin: 0;
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r-md);
+  background: var(--warn-soft);
+}
+.bridge-notice p {
+  margin: 0;
+}
+.bridge-safe {
+  display: grid;
+  gap: var(--s2);
+  max-width: 68ch;
+  margin: 0;
+  padding-left: var(--s5);
+}
+.bridge-terms {
+  display: grid;
+  gap: var(--s2);
+  max-width: 68ch;
+}
+.bridge-terms p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.bridge-task {
+  display: grid;
+  gap: var(--s2);
+  max-width: 68ch;
+}
+.bridge-task p {
+  max-height: 16em;
+  margin: 0;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.bridge-hand {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s3);
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--bg-surface);
+}
+.bridge-hand > div {
+  flex: 1;
+  min-width: 0;
+}
+.bridge-hand p {
+  margin: 0;
+}

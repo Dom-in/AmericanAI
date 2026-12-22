@@ -10,6 +10,8 @@ import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { AgentStatusMark, RunRow } from "@/components/work";
 import { Button, EmptyState, ErrorState, Page, Panel, Segmented, Skeleton } from "@/components/ui";
+import { SourceList } from "@/features/knowledge/SourceList";
+import { toolText } from "@/lib/api-knowledge";
 import { AGENT_STATUSES, api, type RunDetail, type RunSummary } from "@/lib/api";
 import { queryKeys } from "@/lib/events";
 import { formatClock, formatDateTime, formatRelative, humanize } from "@/lib/format";
@@ -34,7 +36,7 @@ export function AgentsPage() {
   const stop = useMutation({
     mutationFn: (runId: string) => api.workStop(runId),
     onSuccess: () => void client.invalidateQueries({ queryKey: queryKeys.work }),
-    onError: (e) => toast("error", t("runs.stopFailed"), e.message),
+    onError: (e) => toast("error", t("runs.stopFailed"), e),
   });
   const resume = useMutation({
     mutationFn: api.workResumeWaiting,
@@ -46,7 +48,7 @@ export function AgentsPage() {
       else if (failed.length === 0) toast("success", t("runs.continued", { count: started }));
       else toast("error", t("runs.partlyContinued", { started, failed: failed.length }), failed.map((f) => f.error ?? t("runs.unknownReason")).join(" · "));
     },
-    onError: (e) => toast("error", t("runs.retryFailed"), e.message),
+    onError: (e) => toast("error", t("runs.retryFailed"), e),
   });
 
   const all = runs.data ?? [];
@@ -129,7 +131,7 @@ export function AgentsPage() {
               flush
               actions={
                 waitingForModel.length > 0 ? (
-                  <Button size="sm" icon={RotateCw} onClick={() => resume.mutate()} busy={resume.isPending} disabled={stopState.data?.engaged} title={stopState.data?.engaged ? t("runs.releaseStopFirst") : undefined}>
+                  <Button size="sm" icon={RotateCw} onClick={() => resume.mutate()} busy={resume.isPending} why={stopState.data?.engaged === true && t("runs.releaseStopFirst")}>
                     {t("runs.retryWaiting", { count: waitingForModel.length })}
                   </Button>
                 ) : undefined
@@ -227,7 +229,9 @@ function RunBody({ detail }: { detail: RunDetail }) {
         <Panel title={t("runs.objective")}>
           <p className="prose selectable">{detail.objective}</p>
         </Panel>
-        <Panel title={runFinished(r.status) ? t("runs.result") : t("runs.resultSoFar")}>{detail.result ? <p className="prose selectable">{detail.result}</p> : <p className="muted">{t("runs.nothingHandedIn")}</p>}</Panel>
+        <Panel title={runFinished(r.status) ? t("runs.result") : t("runs.resultSoFar")}>{detail.result ? <p className="prose selectable">{detail.result}</p> : <p className="muted">{t("runs.nothingHandedIn")}</p>}
+          <SourceList sources={detail.sources} text={detail.result ?? ""} name={r.employee_name} companyId={r.company_id} />
+        </Panel>
       </div>
 
       <ContextMeter target={{ run: r.id }} />
@@ -295,7 +299,7 @@ function RunBody({ detail }: { detail: RunDetail }) {
               .map((x) => (
                 <li key={x.call_id}>
                   <span className="truncate">
-                    <span className="mono">{x.tool}</span> <span className="muted selectable">{x.result?.content ?? ""}</span>
+                    <span className="mono">{x.tool}</span> <span className="muted selectable">{toolText(x.result?.content ?? "")}</span>
                   </span>
                   <span className="faint">
                     {humanize(x.status)} · {formatClock(x.started_at)}

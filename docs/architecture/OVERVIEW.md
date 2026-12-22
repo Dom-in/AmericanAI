@@ -40,14 +40,14 @@ Checked against `git ls-files` and the working tree on 2026-12-17.
 | `aai-runtime` | Persistent agent runs, checkpoints, handover reports, model switching, tool execution records | Built, not wired | [AGENT_RUNTIME.md](AGENT_RUNTIME.md), [../agents/HANDOVER.md](../agents/HANDOVER.md) |
 | `aai-tasks` | Projects, tasks, dependency graph, evidence-gated completion, scheduler, progress | Built, not wired; a large extension is in progress in the working tree | [TASKS.md](TASKS.md) |
 | `aai-org` | Companies, departments, employees, hierarchy, templates, recruitment | Built, not wired | [ORGANISATION.md](ORGANISATION.md), [../agents/EMPLOYEES.md](../agents/EMPLOYEES.md) |
-| `aai-memory` | Scoped memories, hybrid search, dedupe, consolidation, context assembly | Built, not wired | [MEMORY.md](MEMORY.md) |
-| `aai-comms` | Channels, messages, task discussion, inbox, owner notifications | Built, not wired | [COMMUNICATION.md](COMMUNICATION.md) |
+| `aai-memory` | Scoped memories, hybrid search, dedupe, consolidation, context assembly, the Knowledge Base | Built, wired | [MEMORY.md](MEMORY.md) |
+| `aai-comms` | Channels, messages, task discussion, inbox, owner notifications | In the app | [COMMUNICATION.md](COMMUNICATION.md) |
 | `aai-workforce` | `RoutedModels` (runtime's model client over router and gateway), `Dispatcher` (task -> run -> review), `OrgStaff` (employee records), `RegistryTools` (tool registry under per-run grants) | Built, not wired | [WORKFORCE.md](WORKFORCE.md), [FAILOVER.md](FAILOVER.md) |
 | `aai-app` | `AppCore`: database, bus, gateway, event persister, emergency stop, chat turns, activity, usage series, local probes, preferences | Built; unit tests inline; used by the desktop | [../user-guide/getting-started.md](../user-guide/getting-started.md) |
 | `apps/desktop` | Tauri 2 + React shell over `AppCore` | Built (committed in `738a415`); the only part a user can run | [../user-guide/getting-started.md](../user-guide/getting-started.md) |
 | `aai-tools` | Tool registry, gatekeeper, approvals, audit, workspace sandbox, built-in tools | Built and tested; reachable from agent runs through `aai-workforce`; not wired into the application | [../agents/TOOLS.md](../agents/TOOLS.md) |
 | `aai-git` | git CLI wrapper, worktrees, repository policy, GitHub provider, PR modes, issue watcher | Built and tested against local git and a loopback GitHub stand-in; not wired | [../integrations/GITHUB.md](../integrations/GITHUB.md) |
-| `aai-bridge` | Device identity, pairing, grants, leases, Noise transport, protocol | In progress | [../bridge/OVERVIEW.md](../bridge/OVERVIEW.md) |
+| `aai-bridge` | Device identity, pairing, grants, leases, Noise transport, protocol | Built; the application uses pairing, inference and leased tasks | [../bridge/OVERVIEW.md](../bridge/OVERVIEW.md) |
 | `aai-mcp` | Model Context Protocol client | In progress | [../integrations/MCP.md](../integrations/MCP.md) |
 | `aai-skills` | Skill packages: parse, scan, review, approve, assign | In progress | [../integrations/SKILLS.md](../integrations/SKILLS.md) |
 | `aai-automation`, `aai-wintest`, `aai-browser`, `aai-analytics`, `aai-security`, `aai-backup` | See [INDEX.md](INDEX.md) | In progress | none yet |
@@ -200,7 +200,7 @@ The data directory is `%APPDATA%\com.americanai.desktop` unless
   `RegistryTools`; today that is one test file
   ([aai-workforce/tests/tools.rs](../../crates/aai-workforce/tests/tools.rs)).
   There is no way to approve a held tool call from the application.
-- Memory and communication are not consulted by the runtime or the dispatcher.
+- Memory is not consulted by the runtime or the dispatcher.
 - Nothing calls `Engine::recover_interrupted` at application start, and
   nothing calls `Router::record_task_outcome`, outside tests.
 - The emergency stop held by `AppCore` gates chat turns only. It is not

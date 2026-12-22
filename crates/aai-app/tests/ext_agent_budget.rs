@@ -8,7 +8,7 @@ use aai_budget::{Limit, Money, Period, Scope};
 use aai_core::id::{CompanyId, EmployeeId};
 use aai_extagent::{
     Allowance, AuthConfig, AuthMode, ExternalAgentSpec, LoginCommand, OutputFormat,
-    PERM_EXTERNAL_AGENT, PromptDelivery, RunOutcome, RunStyle, Worktree,
+    PERM_CHANGE_FILES, PERM_EXTERNAL_AGENT, PromptDelivery, RunOutcome, RunStyle, Worktree,
 };
 use aai_org::{CompanyPatch, NewCompany, NewEmployee, RoleKind};
 use aai_security::Actor;
@@ -33,7 +33,7 @@ fn fake_spec(id: &str) -> ExternalAgentSpec {
         id: id.into(),
         display_name: format!("Fake {id}"),
         executable: FAKE.into(),
-        args: vec!["claude".into(), "{prompt_file}".into()],
+        args: vec!["writes".into(), "{prompt_file}".into()],
         prompt_delivery: PromptDelivery::FileArgument,
         output_format: OutputFormat::ClaudeStreamJson,
         env_passthrough: vec![],
@@ -60,6 +60,8 @@ fn fake_spec(id: &str) -> ExternalAgentSpec {
         custom_cli_acknowledged: true,
         api_key_exposure_acknowledged: false,
         sandbox_notes: String::new(),
+        account_of: None,
+        account_dir: None,
     }
 }
 
@@ -127,7 +129,7 @@ async fn setup() -> Setup {
         .await
         .unwrap();
     let mut hire = NewEmployee::new(company.id, "Ada", "Developer", RoleKind::Specialist);
-    hire.profile.tool_permissions = vec![PERM_EXTERNAL_AGENT.into()];
+    hire.profile.tool_permissions = vec![PERM_EXTERNAL_AGENT.into(), PERM_CHANGE_FILES.into()];
     let ada = core.org.hire_employee(hire).await.unwrap().id;
     core.ext_agent_save(&owner, fake_spec("fake"))
         .await
@@ -156,6 +158,7 @@ impl Setup {
             employee,
             launch_ref: "t1".into(),
             repository: "repo-1".into(),
+            own_folder: None,
             spec_id: "fake".into(),
             worktree: Worktree::open(&self.wt, &self.root).unwrap(),
             prompt: "add hello".into(),

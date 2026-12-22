@@ -275,6 +275,7 @@
   padding-top: var(--s2);
 }
 .rail-btn {
+  text-decoration: none;
   position: relative;
   display: grid;
   place-items: center;
@@ -441,17 +442,6 @@
   text-overflow: ellipsis;
   text-align: left;
 }
-.nav-item.is-planned {
-  color: var(--text-faint);
-}
-.nav-item.is-planned.is-active {
-  color: var(--text-muted);
-}
-@media (hover: hover) and (pointer: fine) {
-  .nav-item.is-planned:hover {
-    color: var(--text-muted);
-  }
-}
 .nav-pin {
   position: absolute;
   right: 3px;
@@ -590,6 +580,21 @@
 .palette-item.is-active {
   background: var(--row-selected);
 }
+/* A sentence as hint: under the title, wrapped instead of cut off. */
+.palette-item.is-long {
+  flex-wrap: wrap;
+  gap: 0 var(--s3);
+  height: auto;
+  padding-block: var(--s1);
+}
+.palette-item.is-long .palette-title {
+  flex: 1;
+}
+.palette-item.is-long .palette-hint {
+  order: 1;
+  flex: 0 0 100%;
+  white-space: normal;
+}
 @media (forced-colors: active) {
   .palette-item.is-active {
     outline: 2px solid Highlight;
@@ -633,39 +638,7 @@
   white-space: nowrap;
 }
 
-/* ---- Planned and no-backend states ---------------------------------------- */
-
-.planned {
-  display: flex;
-  gap: var(--s4);
-  padding: var(--s5);
-  border: 1px dashed var(--border-strong);
-  border-radius: var(--r-lg);
-  max-width: 820px;
-}
-.planned-mark {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  flex: none;
-  border-radius: var(--r-md);
-  background: var(--bg-raised);
-  color: var(--text-muted);
-}
-.planned-body {
-  display: grid;
-  gap: var(--s4);
-  justify-items: start;
-}
-.planned-desc {
-  font-size: var(--t-16);
-  line-height: var(--lh-24);
-  max-width: 62ch;
-}
-.planned-dl {
-  grid-template-columns: 170px 1fr;
-}
+/* ---- No-backend state ---------------------------------------------------- */
 
 .no-backend {
   display: grid;

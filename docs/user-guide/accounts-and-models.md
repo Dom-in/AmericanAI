@@ -1,24 +1,27 @@
 # Accounts and models
 
 AmericanAI reaches AI models only through accounts you connect. Each account is
-one way to reach models: a provider API key, a server on this computer, or a
-custom endpoint. You can add several accounts for the same provider to spread
+one way to reach models: a provider API key, a sign-in with your own plan, a server
+on this computer, or a custom endpoint. You can add several accounts for the same provider to spread
 load or keep a fallback.
 
-## API keys, not chat subscriptions
+## An API key is not a subscription
 
-The app asks cloud providers for an **API key**. A consumer chat subscription
-(Claude.ai, ChatGPT) is not API access, and the app does not use subscription
-logins. Providers issue API keys separately; the note shown for each provider in
-the add dialog says where. API usage is billed to you by the provider, under
-your own agreement with them.
+- An **API key** comes from the provider's developer website. The provider bills you
+  for what you use, under your own agreement with them. The note shown for each
+  provider in the add dialog says where to get one.
+- **Signing in with your account** uses a plan you already have, such as Claude or
+  ChatGPT, within that plan's limits. It works only where the provider allows it. See
+  [Connecting your AI](../user/connecting-ai.md#2-sign-in-with-your-account).
+
+Paying for Claude.ai or ChatGPT does not give you an API key.
 
 Your key is saved to the Windows credential store. It is never written to the
 database and cannot be displayed again in the app.
 
 ## Add a cloud account
 
-1. Open **AI Resources > AI Accounts** and choose **Add account**.
+1. Open **More > AI accounts** and choose **Add account**.
 2. Pick the provider (use **Filter providers** to search).
 3. Fill in:
 
@@ -36,17 +39,17 @@ database and cannot be displayed again in the app.
 ## Add a local model
 
 1. Start the server and load a model in it.
-2. Open **AI Resources > Local AI** and choose **Detect on default ports**.
+2. Open **More > Local AI** and choose **Detect on default ports**.
 3. Choose **Add** next to a server that answered. Its models appear under
    **Local models** with their size on disk.
 
 Requests to a local server never leave this computer and carry no per-token
 charge. A server on another port or machine can be added by hand on
-**AI Accounts** with its Base URL.
+**AI accounts** with its Base URL.
 
 ## Preferred model per account
 
-1. On **AI Accounts**, choose the pencil (**Edit**) next to an account.
+1. On **AI accounts**, choose the pencil (**Edit**) next to an account.
 2. Under **Preferred model**, pick one of the account's models, or keep
    **Automatic** to let the router choose among the account's models.
 3. Choose **Save changes**.
@@ -56,7 +59,7 @@ account's models.
 
 ## Models
 
-**AI Resources > AI Models** lists every model your accounts report. Nothing is a
+**More > AI Models** lists every model your accounts report. Nothing is a
 built-in list: what a provider does not report is shown as unknown.
 
 - **Discover models** asks every enabled account again.
@@ -77,7 +80,7 @@ monthly limit, and ranks the rest using account **Priority** (lower first), each
 account's preferred model, health, and what is known about cost, speed and
 reliability. There is no drag-to-sort list; **Priority** sets the order.
 
-In **AI Workspace** chat, the account and model you picked are tried first. If
+In **Model chat**, the account and model you picked are tried first. If
 another one answers, the reply is marked "fell back from …".
 
 ## When a model hits a limit: work is never lost
@@ -92,13 +95,13 @@ every step, so any model can pick it up.
    handovers**.
 3. If no account or model can serve the work right now, the run shows
    **Waiting for a model**. It continues by itself when an account becomes usable
-   again (the app checks every 30 seconds). On **Agents**, **Retry … waiting for a
+   again (the app checks every 30 seconds). On **Who is working**, **Retry … waiting for a
    model** tries at once, for example after you fixed a key.
 4. If the app closes mid-work, the run is picked up at the next start.
 
 ## Account maintenance
 
-On **AI Accounts**, each row has:
+On **AI accounts**, each row has:
 
 - **Test**: tests the connection and refreshes the account's model list.
 - The **Enabled** switch: a disabled account is kept but not used.
@@ -108,5 +111,5 @@ On **AI Accounts**, each row has:
 - **Remove**: deletes the stored key and model listing. Usage history and
   conversations that used the account are kept.
 
-Usage and cost per account and model are on **Insight > Analytics**. Costs are
+Usage and cost per account and model are on **More > Analytics**. Costs are
 known only when a price is known; unknown cost is shown as unknown, not $0.00.

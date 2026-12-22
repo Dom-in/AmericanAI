@@ -16,7 +16,7 @@ export default {
   approvals: "Godkännanden",
   "policy.always_ask": "Varje åtgärd som ändrar något frågar dig först",
   "policy.ask_for_high_risk": "Åtgärder med hög risk frågar dig först",
-  "policy.allow_within_limits": "Åtgärder inom varje medarbetares befogenheter körs utan att fråga",
+  "policy.allow_within_limits": "Bara kritiska eller förstörande åtgärder frågar dig först",
   overviewFailed: "Översikten kunde inte läsas in",
   atAGlance: "Företaget i korthet",
   employees: "Medarbetare",

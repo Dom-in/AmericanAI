@@ -1,0 +1,91 @@
+/* What your team has learned. Tokens only (pnpm lint:tokens). */
+
+.learned {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+}
+.learned > p {
+  margin: 0;
+}
+.learned-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.learned-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding: var(--s4);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.learned-card:last-child {
+  border-bottom: 0;
+}
+.learned-card p {
+  margin: 0;
+}
+.learned-text {
+  max-width: 70ch;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.learned-meta {
+  font-size: var(--t-12);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+.learned-result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s1) var(--s3);
+  font-size: var(--t-12);
+}
+.learned-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+.learned-history {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  margin: 0;
+  padding-left: var(--s4);
+  font-size: var(--t-12);
+}
+.learned-note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2);
+  margin: 0;
+  font-size: var(--t-12);
+  line-height: var(--lh-18);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+.learned-note svg {
+  flex: none;
+  height: var(--lh-18);
+}
+.learned-people {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* Under the owner's own message in the chat, like the line of a message that waits. */
+.remember-line {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--s1);
+  margin: var(--s1) 0 var(--s2);
+  color: var(--text-muted);
+  font-size: var(--t-12);
+}

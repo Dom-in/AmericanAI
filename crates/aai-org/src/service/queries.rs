@@ -5,6 +5,7 @@ use crate::error::{OrgError, OrgResult};
 use crate::hierarchy::{CompanyStats, OrgChart, build_org_chart, compute_stats};
 use crate::model::{Employee, EmployeeSummary};
 use crate::repo::EmployeeRepo;
+use aai_core::ApprovalPolicy;
 use aai_core::id::{CompanyId, EmployeeId};
 
 impl OrgService {
@@ -76,6 +77,17 @@ impl OrgService {
         let mut conn = self.conn().await?;
         let ctx = load_context(&mut conn, company).await?;
         Ok(compute_stats(&ctx.company, &ctx.departments, &ctx.roster))
+    }
+
+    /// When this employee asks a person right now: the company's policy, or the
+    /// employee's own if that is stricter.
+    pub async fn approval_policy_of(&self, employee: EmployeeId) -> OrgResult<ApprovalPolicy> {
+        let mut conn = self.conn().await?;
+        let (ctx, e) = load_context_of_employee(&mut conn, employee).await?;
+        let company = ctx.company.policy.approval_policy;
+        Ok(e.profile
+            .approval_policy
+            .map_or(company, |own| company.stricter(own)))
     }
 
     /// The tools an employee may actually use right now: their own permissions

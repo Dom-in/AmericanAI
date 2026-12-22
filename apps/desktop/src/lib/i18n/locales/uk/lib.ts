@@ -189,6 +189,8 @@ export default {
   "signal.sent_back": "З повернення на доопрацювання",
   "signal.accepted": "З прийнятої роботи",
   "signal.repeated_failure": "З повторних невдач",
+  "signal.failure": "З роботи, що не вдалася",
+  "signal.corrected": "З вашого повідомлення в чаті",
   "reviewer.you": "ви",
   "reviewer.system": "система",
   "reviewer.manager": "менеджер",

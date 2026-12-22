@@ -76,8 +76,15 @@ async fn notices_survive_a_restart_and_an_ended_task_still_names_its_waiters() {
             .is_empty()
     );
 
-    // A ends: B was held behind it and is named; every notice about A goes.
+    // A ends: B was held behind it and is named. B's wait is kept until B
+    // starts, in case it cannot start now; the other notices about A go.
     assert_eq!(notices.ended(a).await.unwrap(), vec![b]);
+    assert_eq!(
+        notices.for_company(company).await.unwrap(),
+        vec![held.clone()]
+    );
+    assert_eq!(notices.held().await.unwrap(), vec![held]);
+    notices.set_start(b, &[]).await.unwrap();
     assert!(notices.for_company(company).await.unwrap().is_empty());
     assert!(notices.ended(a).await.unwrap().is_empty());
 }
@@ -142,4 +149,41 @@ async fn deleting_a_task_removes_its_notices() {
         .await
         .unwrap();
     assert!(notices.for_company(fx.company).await.unwrap().is_empty());
+}
+
+/// A task ends while others write. Losing the answer ("database is locked",
+/// code 517) would leave the tasks held behind it waiting for good.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_ended_task_names_its_waiters_while_others_write() {
+    let dir = tempfile::tempdir().unwrap();
+    let fx = Fx::on_disk(&dir.path().join("app.db")).await;
+    let b = fx.task("B").await.id;
+    let c = fx.task("C").await.id;
+    let notices = OverlapNotices::new(&fx.db);
+    let (other, company) = (OverlapNotices::new(&fx.db), fx.company);
+    let done = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let stop = done.clone();
+    let writer = tokio::spawn(async move {
+        while !stop.load(std::sync::atomic::Ordering::Relaxed) {
+            other
+                .add(&notice(company, c, b, OverlapKind::WriteWarned))
+                .await
+                .unwrap();
+        }
+    });
+    let mut lost = Vec::new();
+    for i in 0..60 {
+        let a = fx.task(&format!("A{i}")).await.id;
+        notices
+            .set_start(b, &[notice(company, b, a, OverlapKind::Held)])
+            .await
+            .unwrap();
+        match notices.ended(a).await {
+            Ok(waiting) => assert_eq!(waiting, vec![b]),
+            Err(e) => lost.push(e.to_string()),
+        }
+    }
+    done.store(true, std::sync::atomic::Ordering::Relaxed);
+    writer.await.unwrap();
+    assert!(lost.is_empty(), "{} of 60 lost: {}", lost.len(), lost[0]);
 }

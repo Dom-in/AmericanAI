@@ -19,6 +19,8 @@ import { UpdatesPanel } from "@/features/updates/UpdatesPanel";
 import { AboutPanel } from "@/features/about/AboutPanel";
 import { DiscordPresenceSettings } from "@/features/discord-presence/DiscordPresenceSettings";
 import { presenceApi } from "@/lib/api-presence";
+import { SpeakPanel } from "@/features/voice/SpeakPanel";
+import { VoicePanel } from "@/features/voice/VoicePanel";
 import { AppLockPanel } from "./AppLockPanel";
 import { NotificationsPanel } from "./NotificationsPanel";
 import { PhoneLinkPanel } from "./PhoneLinkPanel";
@@ -54,6 +56,7 @@ export function SettingsPage() {
         backend ? { id: "settings-sec-background", label: t("lifecycle.panelTitle") } : null,
         { id: "settings-sec-notify", label: t("notifySettings.title") },
         backend ? { id: "settings-sec-phone", label: t("phoneLink.title") } : null,
+        backend ? { id: "settings-sec-voice", label: t("voice.title") } : null,
         { id: "settings-sec-pins", label: t("settings.pinnedAreas") },
         { id: "settings-sec-keys", label: t("settings.shortcuts") },
         { id: "settings-sec-data", label: t("settings.dataSafety") },
@@ -147,6 +150,12 @@ export function SettingsPage() {
           {backend && (
             <Section id="settings-sec-background">
               <BackgroundPanel />
+            </Section>
+          )}
+          {backend && (
+            <Section id="settings-sec-voice">
+              <VoicePanel />
+              <SpeakPanel />
             </Section>
           )}
           <Section id="settings-sec-notify">

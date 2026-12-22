@@ -15,8 +15,8 @@
 //! A failure before that point leaves the task untouched.
 
 use aai_core::id::{EmployeeId, RunId, TaskId};
-use aai_core::{CoreError, CoreResult};
-use aai_runtime::{AgentIdentity, AgentStatus, Engine, ModelNeeds, Run, StartRun};
+use aai_core::{CoreError, CoreResult, Refusal, RefusalCode};
+use aai_runtime::{AgentIdentity, AgentStatus, Engine, ModelNeeds, Run, StartRun, StopCause};
 use aai_tasks::{
     Actor, FailureCategory, FailureInfo, Origin, Task, TaskError, TaskResult, TaskService,
     TaskStatus, Transition,
@@ -46,6 +46,16 @@ pub struct WorkerProfile {
 #[async_trait]
 pub trait EmployeeDirectory: Send + Sync {
     async fn profile(&self, employee: EmployeeId) -> CoreResult<Option<WorkerProfile>>;
+
+    /// The profile for work on `task`: the employee's own, unless what
+    /// created the task says something about how it is done.
+    async fn profile_for_task(
+        &self,
+        employee: EmployeeId,
+        _task: &Task,
+    ) -> CoreResult<Option<WorkerProfile>> {
+        self.profile(employee).await
+    }
 }
 
 /// Sets up what a run needs before it is activated (for example its tool grant).
@@ -135,10 +145,13 @@ impl Dispatcher {
     pub async fn work_on(&self, task_id: TaskId) -> CoreResult<WorkOutcome> {
         let task = self.tasks.get_task(task_id).await?;
         if task.status.is_terminal() {
-            return Err(CoreError::Conflict(format!(
-                "task \"{}\" is already {}",
-                task.title, task.status
-            )));
+            return Err(Refusal::new(
+                RefusalCode::TaskClosed,
+                format!("task \"{}\" is already {}", task.title, task.status),
+            )
+            .fact("task", task.title)
+            .about("task", task_id)
+            .into());
         }
         let assignee = task.assignee.ok_or_else(|| {
             CoreError::Invalid(format!("task \"{}\" has no assignee", task.title))
@@ -212,7 +225,7 @@ impl Dispatcher {
             Err(e) => {
                 let e = CoreError::from(e);
                 // Another executor got there between the check and the run: it owns the task now.
-                if !matches!(e, CoreError::Conflict(_)) {
+                if e.code() != "conflict" {
                     self.revert(task_id, before, &e).await;
                 }
                 return Err(e);
@@ -244,7 +257,7 @@ impl Dispatcher {
     async fn start_run(&self, task: &Task, assignee: EmployeeId) -> CoreResult<RunId> {
         let profile = self
             .directory
-            .profile(assignee)
+            .profile_for_task(assignee, task)
             .await?
             .ok_or_else(|| CoreError::not_found("employee", assignee))?;
         let run = self
@@ -306,7 +319,11 @@ impl Dispatcher {
             }
             AgentStatus::Failed => {
                 let info = FailureInfo {
-                    category: FailureCategory::Unknown,
+                    category: match run.state.stop_cause {
+                        Some(StopCause::StepLimit) => FailureCategory::Planning,
+                        Some(StopCause::RequestRejected { .. }) => FailureCategory::Model,
+                        _ => FailureCategory::Unknown,
+                    },
                     message: reason.unwrap_or_else(|| "the agent run failed".into()),
                 };
                 Ok(self.tasks.fail(task_id, info).await?.task)

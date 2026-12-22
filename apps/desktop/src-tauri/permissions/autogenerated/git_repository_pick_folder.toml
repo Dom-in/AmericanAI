@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-git-repository-pick-folder"
+description = "Enables the git_repository_pick_folder command without any pre-configured scope."
+commands.allow = ["git_repository_pick_folder"]
+
+[[permission]]
+identifier = "deny-git-repository-pick-folder"
+description = "Denies the git_repository_pick_folder command without any pre-configured scope."
+commands.deny = ["git_repository_pick_folder"]

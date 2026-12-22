@@ -1,0 +1,16 @@
+export default {
+  title: "Zgłoś problem",
+  public: "Zgłoszenie jest publiczne: może je przeczytać każdy w internecie.",
+  filled: "Formularz otworzy się w przeglądarce. Wypełnione będzie tylko to:",
+  version: "Wersja AmericanAI",
+  windows: "Windows",
+  unknown: "Nieznana. Możesz wpisać ją w formularzu.",
+  you: "Opisujesz, co się stało, i wysyłasz zgłoszenie samodzielnie na GitHubie. Potrzebne jest do tego konto GitHub.",
+  keepOut: "Nie podawaj haseł, kluczy ani niczego prywatnego, także na obrazkach.",
+  security: "Problem dotyczy bezpieczeństwa?",
+  securityLink: "Zgłoś go prywatnie",
+  noBrowser: "Przeglądarka się nie otworzyła?",
+  copy: "Kopiuj adres",
+  copied: "Skopiowano adres formularza",
+  open: "Otwórz formularz",
+};

@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight, Network, PenLine, UserPlus, Users } from "lucide-react";
-import { useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { Dialog } from "@/components/Dialog";
 import { Disclosure } from "@/components/Disclosure";
 import { Avatar, CompanyGate, CompanyPicker } from "@/components/work";
@@ -18,12 +18,21 @@ import { PeopleList } from "./PeopleList";
 import { TeamMap } from "./TeamMap";
 import { AGENT_STATUS, EMPLOYMENT, ORG_NODE_H, ORG_NODE_W, ROLE_LABEL, layoutOrgChart, orgEdgePath } from "@/lib/work";
 import { t as tt } from "@/lib/i18n";
+import { templateText } from "@/lib/templateText";
 
 type View = "chart" | "map" | "list";
 
 export function OrgPage() {
+  const [params, setParams] = useSearchParams();
   const [view, setView] = useState<View>("list");
   const [hiring, setHiring] = useState(false);
+  // The button beside a refusal leads to the map, where Start is, or to hiring.
+  useEffect(() => {
+    if (params.get("view") === "map") setView("map");
+    else if (params.get("hire") === "1") setHiring(true);
+    else return;
+    setParams({}, { replace: true });
+  }, [params, setParams]);
   const [describing, setDescribing] = useState(false);
   return (
     <Page
@@ -278,7 +287,7 @@ export function HireDialog({ companyId, org, onClose, then = "profile" }: { comp
                   <option value="">{tt("tasks.none")}</option>
                   {org.departments.map((d: Department) => (
                     <option key={d.id} value={d.id}>
-                      {d.name}
+                      {templateText(d.name)}
                     </option>
                   ))}
                 </select>
@@ -332,7 +341,7 @@ export function DepartmentsPage() {
 function DepartmentsBody({ companyId, creating, onCreatingChange }: { companyId: string; creating: boolean; onCreatingChange: (open: boolean) => void }) {
   const org = useOrgView(companyId, false);
   const names = useMemo(() => new Map((org.data?.employees ?? []).map((r) => [r.employee.id, r.employee.name])), [org.data]);
-  const deptNames = useMemo(() => new Map((org.data?.chart.departments ?? []).map((d) => [d.id, d.name])), [org.data]);
+  const deptNames = useMemo(() => new Map((org.data?.chart.departments ?? []).map((d) => [d.id, templateText(d.name)])), [org.data]);
   const list = org.data?.chart.departments ?? [];
   return (
     <>
@@ -364,7 +373,7 @@ function DepartmentsBody({ companyId, creating, onCreatingChange }: { companyId:
               <tbody>
                 {list.map((d) => (
                   <tr key={d.id}>
-                    <td>{d.name}</td>
+                    <td>{templateText(d.name)}</td>
                     <td>{d.parent_id ? (deptNames.get(d.parent_id) ?? tt("tasks.unknown")) : <span className="muted">{tt("org.topLevel")}</span>}</td>
                     <td>{d.head_id ? <Link to={`/employees/${d.head_id}`} className="link-btn">{names.get(d.head_id) ?? tt("tasks.unknown")}</Link> : <span className="muted">{tt("org.noHead")}</span>}</td>
                     <td className="col-num">{d.headcount}</td>
@@ -404,7 +413,7 @@ function DepartmentDialog({ companyId, departments, onClose }: { companyId: stri
           <Button variant="ghost" onClick={onClose}>
             {tt("common.cancel")}
           </Button>
-          <Button variant="primary" type="submit" form="new-department" busy={create.isPending} disabled={!name.trim()}>
+          <Button variant="primary" type="submit" form="new-department" busy={create.isPending} why={!name.trim() && tt("whyOff.missing")}>
             {tt("org.create")}
           </Button>
         </>
@@ -425,7 +434,7 @@ function DepartmentDialog({ companyId, departments, onClose }: { companyId: stri
               <option value="">{tt("org.topLevel")}</option>
               {departments.map((d) => (
                 <option key={d.id} value={d.id}>
-                  {d.name}
+                  {templateText(d.name)}
                 </option>
               ))}
             </select>

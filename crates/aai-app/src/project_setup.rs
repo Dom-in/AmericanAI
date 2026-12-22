@@ -17,7 +17,7 @@ pub(crate) mod path_refresh;
 use crate::AppCore;
 use aai_core::id::CompanyId;
 use aai_core::{CoreError, CoreResult};
-use aai_git::{ConnectedRepo, GitCli, RepositoryId};
+use aai_git::{ConnectedRepo, RepositoryId};
 use aai_org::OrgService;
 use aai_projectkit::install::{DismissalBook, InstallService};
 use aai_projectkit::rules::DEFAULT_RULES_BUDGET;
@@ -121,18 +121,6 @@ fn checkout(repo: &ConnectedRepo) -> CoreResult<std::path::PathBuf> {
 }
 
 impl AppCore {
-    /// The company that owns a repository: through its project, or the only company.
-    pub(crate) async fn repo_company(&self, repo: &ConnectedRepo) -> CoreResult<Option<CompanyId>> {
-        if let Some(project) = repo.project_id {
-            return Ok(Some(self.tasks.get_project(project).await?.company));
-        }
-        let companies = self.org.list_companies().await?;
-        Ok(match companies.as_slice() {
-            [only] => Some(only.id),
-            _ => None,
-        })
-    }
-
     /// Authorise and record an owner change to a repository's project setup.
     async fn project_change(
         &self,
@@ -141,7 +129,7 @@ impl AppCore {
         details: serde_json::Value,
     ) -> CoreResult<String> {
         let by = by_whom(actor, "change a project's setup")?;
-        let (action, resource) = match self.repo_company(repo).await? {
+        let (action, resource) = match repo.company_id {
             Some(c) => (Action::CompanyUpdate, Resource::Company(c)),
             None => (Action::PolicyChange, Resource::Policy),
         };
@@ -208,7 +196,7 @@ impl AppCore {
     pub async fn project_setup_detect(&self, id: RepositoryId) -> CoreResult<ProjectSetupView> {
         let repo = self.git.get_repository(id).await?;
         let root = checkout(&repo)?;
-        let mut facts = read_git_facts(&GitCli::new(), &root).await?;
+        let mut facts = read_git_facts(self.git.cli(), &root).await?;
         facts
             .remote_default_branch
             .get_or_insert(repo.default_branch.clone());

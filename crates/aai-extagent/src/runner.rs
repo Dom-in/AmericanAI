@@ -6,13 +6,16 @@
 use crate::acp::{self, PermissionBroker};
 use crate::auth::AuthMode;
 use crate::connect::detect;
-use crate::diff::{change_set, changed_since, hidden_repo_config, is_repo_config_path};
+use crate::diff::{
+    agent_files, change_set, changed_since, hidden_repo_config, is_repo_config_path,
+};
 use crate::env::{build_env, process_env};
 use crate::error::{ExtAgentError, ExtResult};
+use crate::files::{Limits, limits, too_old, without_tool_rules};
 use crate::launch::{LaunchPlan, StdinSource, launch_watched};
 use crate::paths::{PromptFile, Worktree, ensure_outside_worktree, locate_cli};
 use crate::policy::{LaunchContext, LaunchDecision, LaunchGate, SpendCheck, check_launch};
-pub use crate::report::{ExternalRunReport, Handover};
+pub use crate::report::{Denial, ExternalRunReport, Handover};
 use crate::report::{STDERR_KEEP, build_report, limit_watch};
 use crate::spec::{ExternalAgentSpec, OutputFormat, PromptDelivery, RunStyle};
 use crate::store::{ApprovalRecord, ExtAgentStore};
@@ -58,6 +61,20 @@ pub enum RunOutcome {
     },
     Denied {
         reason: String,
+    },
+    /// A folder AmericanAI made holds files the CLI would load as its own
+    /// configuration or instructions, written by an earlier run or by hand.
+    /// Nothing was started; a person looks at them first.
+    AgentFiles {
+        files: Vec<String>,
+    },
+    /// The owner has not allowed the employee to change files. Nothing was
+    /// started.
+    FilesNotAllowed,
+    /// The installed CLI is too old to keep its changes inside the work
+    /// folder (or does not say its version). Nothing was started.
+    TooOld {
+        found: String,
     },
     /// The login or key is at its concurrent-run cap. Not queued here.
     Busy {
@@ -139,7 +156,7 @@ impl ExternalAgentRunner {
             return Ok(RunOutcome::Denied {
                 reason: format!(
                     "{} has no headless mode; only \"Open in terminal\" for the owner is offered",
-                    spec.display_name
+                    spec.app_name()
                 ),
             });
         }
@@ -178,42 +195,57 @@ impl ExternalAgentRunner {
                     return Ok(RunOutcome::NeedsApproval { request });
                 }
                 LaunchDecision::Denied { reason } => return Ok(RunOutcome::Denied { reason }),
+                LaunchDecision::FilesNotAllowed => return Ok(RunOutcome::FilesNotAllowed),
             };
         let Some(_slot) = self.take_slot(spec)? else {
             return Ok(RunOutcome::Busy {
                 reason: format!(
-                    "{} is already running {} task(s) on this login; the cap is {}",
-                    spec.display_name, spec.max_concurrent_runs, spec.max_concurrent_runs
+                    "{} is already running {} task(s) (counted over all accounts of the same app); the cap is {}",
+                    spec.app_name(),
+                    spec.max_concurrent_runs,
+                    spec.max_concurrent_runs
                 ),
             });
         };
         if spec.runs_repo_config()
+            && let Some(own) = &req.context.own_folder
+        {
+            let files = agent_files(&req.worktree, own).await?;
+            if !files.is_empty() {
+                return Ok(RunOutcome::AgentFiles { files });
+            }
+        } else if spec.runs_repo_config()
             && let Some(reason) = self.repo_config_changed(spec, &req).await?
         {
             return Ok(RunOutcome::Denied { reason });
         }
         let (effort_args, effort_note) = crate::effort::args(spec, req.effort);
-        let (mut plan, _prompt_guard, key) = self.prepare(spec, &req)?;
+        let limits = limits(spec, req.context.own_folder.is_some());
+        let (mut plan, _prompt_guard, _settings_guard, key) = self.prepare(spec, &req, &limits)?;
         plan.args.extend(effort_args);
         let cli_version = detect(spec).await.version;
+        if let Some(found) = too_old(spec, cli_version.as_deref()) {
+            return Ok(RunOutcome::TooOld { found });
+        }
         if let Some(id) = consume {
             self.store.consume(&id).await?;
         }
-        let (out, mut warnings) = if spec.output_format == OutputFormat::AgentClientProtocol {
-            acp::run(acp::AcpRun {
-                plan: &plan,
-                prompt: &req.prompt,
-                secret: key.as_deref(),
-                broker: req.permissions.clone(),
-                cancel: &req.cancel,
-            })
-            .await?
-        } else {
-            let out = launch_watched(&plan, &req.cancel, limit_watch(spec)).await?;
-            (out, Vec::new())
-        };
+        let (out, mut warnings, declined) =
+            if spec.output_format == OutputFormat::AgentClientProtocol {
+                acp::run(acp::AcpRun {
+                    plan: &plan,
+                    prompt: &req.prompt,
+                    secret: key.as_deref(),
+                    broker: req.permissions.clone(),
+                    cancel: &req.cancel,
+                })
+                .await?
+            } else {
+                let out = launch_watched(&plan, &req.cancel, limit_watch(spec)).await?;
+                (out, Vec::new(), 0)
+            };
         warnings.extend(effort_note);
-        let report = build_report(
+        let mut report = build_report(
             spec,
             &req.worktree,
             out,
@@ -222,6 +254,7 @@ impl ExternalAgentRunner {
             key.as_deref(),
         )
         .await?;
+        report.declined = declined;
         Ok(RunOutcome::Finished(Box::new(report)))
     }
 
@@ -236,7 +269,7 @@ impl ExternalAgentRunner {
         let Some(base) = &req.base_ref else {
             return Ok(Some(format!(
                 "{} loads repository config; the launch needs the branch's base to check it",
-                spec.display_name
+                spec.app_name()
             )));
         };
         let mut touched: Vec<String> = changed_since(&req.worktree, base)
@@ -263,7 +296,7 @@ impl ExternalAgentRunner {
         Ok(Some(format!(
             "this branch changes agent configuration that {} would load ({}); the owner must \
              review and merge or remove it first",
-            spec.display_name,
+            spec.app_name(),
             touched.join(", ")
         )))
     }
@@ -285,12 +318,14 @@ impl ExternalAgentRunner {
         }))
     }
 
-    /// Build the launch plan; the prompt file lives until the guard drops.
+    /// Build the launch plan; the prompt and settings files live until the
+    /// guards drop.
     fn prepare(
         &self,
         spec: &ExternalAgentSpec,
         req: &RunRequest,
-    ) -> ExtResult<(LaunchPlan, PromptFile, Option<String>)> {
+        limits: &Limits,
+    ) -> ExtResult<(LaunchPlan, PromptFile, Option<PromptFile>, Option<String>)> {
         let path_var = (self.env)("PATH");
         let exe = locate_cli(&spec.executable, path_var.as_deref(), &*self.env)?;
         ensure_outside_worktree(&exe, &req.worktree)?;
@@ -308,30 +343,47 @@ impl ExternalAgentRunner {
                     .ok_or_else(|| {
                         ExtAgentError::AuthNotReady(format!(
                             "no API key is stored for {}",
-                            spec.display_name
+                            spec.app_name()
                         ))
                     })?;
                 Some(key)
             }
         };
-        let prompt = PromptFile::write(&req.worktree, &req.prompt)?;
-        let args = spec.render_args(prompt.path(), req.worktree.path(), req.model.as_deref())?;
+        let prompt =
+            PromptFile::write(&req.worktree, &format!("{}{}", req.prompt, limits.briefing))?;
+        let mut args = without_tool_rules(spec).render_args(
+            prompt.path(),
+            req.worktree.path(),
+            req.model.as_deref(),
+        )?;
+        args.extend(limits.args.iter().map(OsString::from));
+        let settings = match &limits.settings {
+            Some(text) => {
+                let file = PromptFile::write_settings(&req.worktree, text)?;
+                args.push("--settings".into());
+                args.push(file.path().into());
+                Some(file)
+            }
+            None => None,
+        };
         let stdin = match spec.prompt_delivery {
             // The protocol client opens its own pipe and sends the task on it.
             PromptDelivery::FileArgument | PromptDelivery::Protocol => StdinSource::Null,
             PromptDelivery::Stdin => StdinSource::File(prompt.path().to_path_buf()),
         };
         let env_source = self.env.clone();
+        let mut env = build_env(spec, &move |n| env_source(n), key.as_deref())?;
+        env.extend(limits.env.iter().map(|(k, v)| (k.into(), v.into())));
         let plan = LaunchPlan {
             program: exe,
             args,
             cwd: req.worktree.path().to_path_buf(),
-            env: build_env(spec, &move |n| env_source(n), key.as_deref()),
+            env,
             stdin,
             timeout: Duration::from_secs(spec.timeout_secs),
             max_stdout_bytes: usize::try_from(spec.max_output_bytes).unwrap_or(usize::MAX),
             max_stderr_bytes: STDERR_KEEP,
         };
-        Ok((plan, prompt, key))
+        Ok((plan, prompt, settings, key))
     }
 }

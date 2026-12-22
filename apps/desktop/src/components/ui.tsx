@@ -3,7 +3,7 @@
  * Screens compose these; they do not style raw elements themselves.
  */
 import { AlertTriangle, ArrowUpRight, Copy, LoaderCircle, type LucideIcon } from "lucide-react";
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import type { ButtonHTMLAttributes, MouseEvent, ReactNode } from "react";
 import { useEffect, useId, useState } from "react";
 import { Link } from "react-router";
 import { AppError } from "@/lib/api";
@@ -11,7 +11,12 @@ import { copyText } from "@/lib/clipboard";
 import { errorReference, errorReport, failureCopy } from "@/lib/failures";
 import { useRoving } from "@/lib/roving";
 import { t } from "@/lib/i18n";
-import { BackendReason } from "./BackendReason";
+import { errorText } from "@/lib/i18n/errors";
+import { backendText } from "@/lib/backendText";
+import { refusedBy } from "@/lib/refusals";
+import { BackendReason, RawDetail } from "./BackendReason";
+import { RefusalStep } from "./Refusal";
+import { Tooltip } from "./Tooltip";
 
 export function cx(...parts: (string | false | null | undefined)[]): string {
   return parts.filter(Boolean).join(" ");
@@ -25,14 +30,43 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   icon?: LucideIcon;
   /** Shows a spinner and blocks clicks while an action is in flight. */
   busy?: boolean;
+  /**
+   * Switches the button off and says why, in the owner's language; false or empty leaves it on.
+   * Such a button keeps the keyboard focus and shows the reason on hover and focus, and screen
+   * readers read it, where `disabled` alone would be silent.
+   */
+  why?: string | false | null;
 }
 
-export function Button({ variant = "secondary", size = "md", icon: Icon, busy = false, className, children, disabled, type = "button", ...rest }: ButtonProps) {
-  return (
-    <button type={type} className={cx("btn", `btn-${variant}`, size === "sm" && "btn-sm", className)} disabled={disabled || busy} aria-busy={busy || undefined} {...rest}>
+export function Button({ variant = "secondary", size = "md", icon: Icon, busy = false, className, children, disabled, type = "button", why, ...rest }: ButtonProps) {
+  const button = (off?: OffProps) => (
+    <button type={type} className={cx("btn", `btn-${variant}`, size === "sm" && "btn-sm", className)} disabled={disabled || busy} aria-busy={busy || undefined} {...rest} {...off}>
       {busy ? <LoaderCircle className="spin" size={14} aria-hidden /> : Icon ? <Icon size={14} aria-hidden /> : null}
       {children != null && <span>{children}</span>}
     </button>
+  );
+  return why === undefined ? button() : <SwitchedOff why={busy || disabled ? null : why}>{button}</SwitchedOff>;
+}
+
+interface OffProps {
+  "aria-disabled": true;
+  "aria-describedby": string;
+  onClick: (e: MouseEvent) => void;
+}
+
+/** Gives a button what `why` promises. The wrapper stays when the reason goes, so focus is not lost. */
+function SwitchedOff({ why, children }: { why: string | false | null; children: (off?: OffProps) => ReactNode }) {
+  const id = useId();
+  return (
+    <Tooltip content={why || ""}>
+      {/* Also stops a form's Enter key, which presses its submit button. */}
+      {children(why ? { "aria-disabled": true, "aria-describedby": id, onClick: (e) => e.preventDefault() } : undefined)}
+      {why && (
+        <span id={id} className="sr-only">
+          {why}
+        </span>
+      )}
+    </Tooltip>
   );
 }
 
@@ -319,19 +353,25 @@ export function KeyHint({ keys, label, className }: { keys: string; label: strin
 /** A failed load or action, explained. Classified provider failures get their specific wording. */
 export function ErrorState({ error, title, onRetry, compact }: { error: unknown; title?: string; onRetry?: () => void; compact?: boolean }) {
   const app = error instanceof AppError ? error : null;
-  const copy = app?.providerKind ? failureCopy(app.providerKind) : null;
+  const copy = app?.providerKind ? failureCopy(app.providerKind, app.message) : null;
   const message = error instanceof Error ? error.message : String(error);
+  const refused = refusedBy(error);
+  const known = !refused && backendText(message).key !== null;
+  const plain = errorText(error, t);
   return (
     <div className={cx("error-state", compact && "error-state-compact")} role="alert">
       <AlertTriangle size={16} aria-hidden />
       <div className="error-state-body">
         <strong>{copy?.title ?? title ?? t("ui.somethingWrong")}</strong>
         <p className="selectable">
-          <BackendReason text={message} />
+          {/* A provider's own words say more than our summary of the kind, which stands beside them. */}
+          {copy || known ? <BackendReason text={message} /> : plain}
+          {!copy && !known && plain !== message && !message.endsWith(plain) && <RawDetail detail={refused?.detail ?? message} />}
         </p>
         {copy && <p className="muted">{copy.advice}</p>}
-        <ErrorReference reference={errorReference(app?.code, app?.providerKind)} message={message} />
+        {!refused && <ErrorReference reference={errorReference(app?.code, app?.providerKind)} message={message} />}
       </div>
+      <RefusalStep error={error} />
       {onRetry && (
         <Button size="sm" onClick={onRetry}>
           {t("ui.tryAgain")}

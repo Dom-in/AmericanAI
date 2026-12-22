@@ -73,9 +73,17 @@ pub struct SignInProfile {
     pub terms_page: &'static str,
     /// Where an API key for this vendor comes from, if it has one.
     pub api_key_page: Option<&'static str>,
+    /// The documented variables that give a further account folders of its
+    /// own, each with the subfolder of the account's folder it gets (empty:
+    /// the folder itself). `None` when the vendor documents no way to keep
+    /// accounts apart: then there is one account.
+    pub account_folders: Option<&'static [(&'static str, &'static str)]>,
 }
 
-/// Every vendor whose terms allow this, checked 2026-12-20.
+/// Every vendor whose terms allow this, checked 2026-12-20. Only Claude Code
+/// documents a way to keep accounts apart: Antigravity keeps one Google login
+/// per computer user, and Copilot CLI switches between its logins itself
+/// (`/user`), one in use at a time (checked 2026-12-21).
 pub const PROFILES: &[SignInProfile] = &[
     SignInProfile {
         agent_id: "claude-code",
@@ -91,6 +99,15 @@ pub const PROFILES: &[SignInProfile] = &[
         install_page: "https://code.claude.com/docs/en/setup",
         terms_page: "https://code.claude.com/docs/en/legal-and-compliance",
         api_key_page: Some("https://platform.claude.com/"),
+        // "To stay signed in to multiple accounts at once, such as work and
+        // personal accounts, give each account its own configuration
+        // directory" (authentication docs, checked 2026-12-21). Claude
+        // Console sign-ins without a key are kept in the Anthropic folder,
+        // which has its own documented variable (env-vars docs).
+        account_folders: Some(&[
+            ("CLAUDE_CONFIG_DIR", ""),
+            ("ANTHROPIC_CONFIG_DIR", "anthropic"),
+        ]),
     },
     SignInProfile {
         agent_id: "antigravity",
@@ -105,6 +122,7 @@ pub const PROFILES: &[SignInProfile] = &[
         install_page: "https://antigravity.google/docs/install/",
         terms_page: "https://antigravity.google/terms/",
         api_key_page: None,
+        account_folders: None,
     },
     SignInProfile {
         agent_id: "copilot-cli",
@@ -122,6 +140,7 @@ pub const PROFILES: &[SignInProfile] = &[
         install_page: "https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/install-copilot-cli",
         terms_page: "https://docs.github.com/en/site-policy/github-terms/github-terms-for-additional-products-and-features",
         api_key_page: None,
+        account_folders: None,
     },
 ];
 
@@ -233,7 +252,7 @@ pub async fn account_state(
         StatusProbe::ClaudeJson(args) | StatusProbe::ExitCode(args) => args,
         StatusProbe::NotDocumented => return Ok(AccountState::Unknown),
     };
-    let plan = probe_plan(spec, exe, &strings(args), STATUS_LIMIT);
+    let plan = probe_plan(spec, exe, &strings(args), STATUS_LIMIT)?;
     let out = launch(&plan, &CancellationToken::new()).await?;
     Ok(match profile.status {
         StatusProbe::ClaudeJson(_) => read_claude_status(&out.exit, &out.stdout),
@@ -323,7 +342,7 @@ fn start_login(
     via: SignInVia,
 ) -> ExtResult<TerminalHandle> {
     let exe = find(spec)?;
-    let env = build_env(spec, &process_env, None);
+    let env = build_env(spec, &process_env, None)?;
     match (via, profile.browser_login) {
         (SignInVia::Browser, Some(args)) => spawn_hidden(&exe, &strings(args), &env, &probe_cwd()),
         _ => spawn_visible(&exe, &strings(profile.window_login), &env, &probe_cwd()),
@@ -343,7 +362,7 @@ pub async fn sign_in(
     ensure_may_open(emergency_stopped)?;
     spec.validate()?;
     spec.auth
-        .ensure_allowed(AuthMode::VendorLogin, &spec.display_name)?;
+        .ensure_allowed(AuthMode::VendorLogin, spec.app_name())?;
     if account_state(spec, profile).await?.on_account() {
         return Ok(SignInEnd::SignedIn);
     }
@@ -414,7 +433,7 @@ pub async fn sign_out(
             profile.app
         ))
     })?;
-    let plan = probe_plan(spec, find(spec)?, &strings(args), SIGN_OUT_LIMIT);
+    let plan = probe_plan(spec, find(spec)?, &strings(args), SIGN_OUT_LIMIT)?;
     let out = launch(&plan, &CancellationToken::new()).await?;
     if !out.success() {
         // Its output may name the account, so only the exit is reported.

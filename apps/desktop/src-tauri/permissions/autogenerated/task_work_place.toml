@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-task-work-place"
+description = "Enables the task_work_place command without any pre-configured scope."
+commands.allow = ["task_work_place"]
+
+[[permission]]
+identifier = "deny-task-work-place"
+description = "Denies the task_work_place command without any pre-configured scope."
+commands.deny = ["task_work_place"]

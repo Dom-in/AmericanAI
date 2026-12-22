@@ -77,6 +77,8 @@ function AppCardView({ card }: { card: AppCard }) {
   const to = marketplacePath("apps", app.id);
   const action = connection ? (
     <Badge tone={connection.needs_review ? "warn" : "ok"}>{connection.needs_review ? t("marketplaceApps.needsReview") : t("marketplaceApps.connected")}</Badge>
+  ) : card.signed_in ? (
+    <Badge tone="ok">{t("marketplaceApps.connected")}</Badge>
   ) : support === "oauth_not_supported" ? (
     <Badge tone="neutral">{t("marketplaceApps.oauthSoon")}</Badge>
   ) : (
@@ -91,7 +93,7 @@ function AppCardView({ card }: { card: AppCard }) {
       publisher={app.publisher}
       provenance={app.provenance}
       summary={localSummary(app)}
-      icon={<AppLogo id={app.id} name={app.name} />}
+      icon={<AppLogo id={app.id} name={app.name} category={app.category} />}
       action={action}
       meta={<span className="muted">{t(`marketplaceApps.needsShort.${needsSummary(app)}`)}</span>}
     />

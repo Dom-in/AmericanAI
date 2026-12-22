@@ -16,6 +16,7 @@ export default {
   "kind.skill": "Skill",
   "kind.automation": "Automation",
   "kind.mcp_server": "MCP server",
+  "kind.document": "Document",
   "action.create": "Created",
   "action.create_offline": "Created offline, with no AI account or file access",
   "action.assign_inactive": "Assigned, switched off",

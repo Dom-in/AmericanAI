@@ -114,7 +114,9 @@ impl CallLimit for JobLimits {
 /// programs and the outside world, so these never ask because of it. Named one
 /// by one: a tool that is not here is asked about. The tests below fail when a
 /// new tool of these families has no decision.
-const OWN_RECORDS: [&str; 28] = [
+const OWN_RECORDS: [&str; 30] = [
+    "knowledge.read",
+    "knowledge.search",
     "memory.remember",
     "memory.search",
     "message.escalate",
@@ -203,14 +205,15 @@ async fn app_goes_online(store: &OutcomeStore, app: &str) -> Result<bool, String
     Ok(marks.is_empty() || marks.contains(&false))
 }
 
-#[async_trait]
-impl GrantCheck for JobGrants {
-    async fn check(&self, call: &GrantCall) -> Result<GrantAnswer, String> {
+impl JobGrants {
+    /// What the job's "ask me first" list says about `call`; `None` leaves it
+    /// to the grants behind it.
+    async fn job_answer(&self, call: &GrantCall) -> Result<Option<GrantAnswer>, String> {
         // Spares the job lookup when no list could hold the call.
         let app = connected_app(&call.tool);
         let may_go_online = call.goes_online || app.is_some();
         if !asks_first(&ANY_KIND, &call.tool, call.action, may_go_online) {
-            return self.inner.check(call).await;
+            return Ok(None);
         }
         let job = self
             .store
@@ -218,26 +221,26 @@ impl GrantCheck for JobGrants {
             .await
             .map_err(|e| e.to_string())?;
         let Some(job) = job else {
-            return self.inner.check(call).await;
+            return Ok(None);
         };
         let goes_online = match app {
             Some(app) if !call.goes_online => app_goes_online(&self.store, app).await?,
             _ => call.goes_online,
         };
         if !asks_first(&job.must_ask, &call.tool, call.action, goes_online) {
-            return self.inner.check(call).await;
+            return Ok(None);
         }
         if let Some(reason) = self.inner.hard_refusal(call) {
-            return Ok(GrantAnswer::Refused {
+            return Ok(Some(GrantAnswer::Refused {
                 kind: GrantRefusal::HardRefused,
                 reason,
-            });
+            }));
         }
         let reason = format!(
             "you asked to be asked first for this in the job \"{}\"",
             job.result
         );
-        Ok(match call.attendance {
+        Ok(Some(match call.attendance {
             Attendance::Unattended {
                 approver_reachable: false,
             } => GrantAnswer::Refused {
@@ -245,7 +248,24 @@ impl GrantCheck for JobGrants {
                 reason,
             },
             _ => GrantAnswer::MustAsk { reason },
-        })
+        }))
+    }
+}
+
+#[async_trait]
+impl GrantCheck for JobGrants {
+    async fn check(&self, call: &GrantCall) -> Result<GrantAnswer, String> {
+        match self.job_answer(call).await? {
+            Some(answer) => Ok(answer),
+            None => self.inner.check(call).await,
+        }
+    }
+
+    async fn look(&self, call: &GrantCall) -> Result<GrantAnswer, String> {
+        match self.job_answer(call).await? {
+            Some(answer) => Ok(answer),
+            None => self.inner.look(call).await,
+        }
     }
 
     fn hard_refusal(&self, call: &GrantCall) -> Option<String> {

@@ -16,11 +16,16 @@
 
 mod actions;
 mod approvals;
+mod company;
 mod connect;
 mod events;
+pub(crate) mod finish;
 mod github_account;
 mod guard;
+mod guide;
 mod pr_comments;
+mod proposals;
+pub(crate) mod publish_grants;
 mod template;
 
 /// The crates' types, for the command layer (which does not depend on them directly).
@@ -28,9 +33,16 @@ pub use aai_ciwatch as ci;
 pub use aai_reposync as sync;
 pub use actions::RepoApprovalOutcome;
 pub use approvals::{RepoApproval, RepoApprovalKind, RepoApprovalStatus};
+pub use company::{RepositoryAssignment, RepositoryForgotten, RepositoryHold};
 pub use connect::{ConnectRepositoryInput, ConnectedRepository};
 pub use events::{ci_failed_event, pr_opened_signal};
+pub use finish::RepoFinishChoice;
 pub use github_account::{GithubConnection, GithubPage, GithubRefusal};
+pub use guide::{
+    GuideBlocker, GuideEmployee, GuideFor, GuidePrState, GuideProblem, GuidePullRequest,
+    GuideRepository, GuideStep, GuideStepId, GuideTask, PullRequestGuide,
+};
+pub use proposals::PullRequestView;
 pub use template::{TemplateExtrasReport, defaults_for_repository, settings_patch};
 
 use crate::AppCore;
@@ -123,7 +135,7 @@ pub fn sync_err(e: SyncError) -> CoreError {
         SyncError::Invalid(m) => CoreError::Invalid(m),
         SyncError::NotFound { entity, id } => CoreError::NotFound { entity, id },
         SyncError::NotAuthorised(m) => CoreError::PermissionDenied(m),
-        SyncError::EmergencyStop => CoreError::PermissionDenied("emergency stop is engaged".into()),
+        SyncError::EmergencyStop => crate::stop_refusal("emergency stop is engaged"),
         SyncError::Busy(m) => CoreError::Conflict(m),
         SyncError::App(m) => CoreError::Internal(m),
     }
@@ -266,6 +278,18 @@ impl AppCore {
         match self.github_watch_tick(now).await {
             Ok(report) => tracing::debug!(?report, "GitHub automations tick"),
             Err(e) => tracing::warn!(error = %e, "GitHub automations tick failed"),
+        }
+        match self.start_waiting_for_repository().await {
+            Ok(started) if !started.is_empty() => {
+                tracing::info!(
+                    count = started.len(),
+                    "tasks that waited for a repository started again"
+                )
+            }
+            Ok(_) => {}
+            Err(e) => {
+                tracing::warn!(error = %e, "tasks waiting for a repository could not be checked")
+            }
         }
         match self.merge_tick(now).await {
             Ok(report) => tracing::debug!(?report, "merge tick"),

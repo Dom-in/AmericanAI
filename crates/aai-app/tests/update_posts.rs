@@ -231,6 +231,7 @@ async fn app() -> App {
     let repo = ConnectedRepo {
         id: RepositoryId::new(),
         account_id: Some(account.id),
+        company_id: None,
         project_id: None,
         owner: "acme".into(),
         name: "widgets".into(),
@@ -589,7 +590,7 @@ async fn the_emergency_stop_ends_requests_and_quiet_hours_hold_posts() {
     let before = count(&a);
     assert!(a.tick(4).await.stopped);
     let denied = a.posts().test(&a.owner, id).await.unwrap_err();
-    assert!(matches!(denied, CoreError::PermissionDenied(_)));
+    assert!(denied.is_refused_for(aai_core::RefusalCode::EmergencyStop));
     assert_eq!(count(&a), before);
     assert_eq!(a.view(id).await.held_by, Some(HeldBy::EmergencyStop));
     a.core.set_emergency_stop(false).await.unwrap();

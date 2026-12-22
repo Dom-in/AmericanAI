@@ -219,7 +219,7 @@ async fn the_emergency_stop_holds_messages_until_the_owner_sends_them() {
     }
     let refused = w.core.team_chat_send_held(&w.owner, ada).await;
     assert!(
-        matches!(&refused, Err(CoreError::Conflict(m)) if m.contains("emergency stop")),
+        matches!(&refused, Err(e) if e.is_refused_for(aai_core::RefusalCode::EmergencyStop)),
         "{refused:?}"
     );
     assert!(w.core.wait_for_idle(WAIT).await);
@@ -262,6 +262,29 @@ async fn a_pause_holds_messages_and_says_so() {
     w.core.resume_work(scope, "back", &w.owner).await.unwrap();
     w.settle().await;
     assert!(w.mock.requests().is_empty(), "resuming sends nothing");
+    w.core.team_chat_send_held(&w.owner, ada).await.unwrap();
+    w.until(ada, |p| p.messages.len() == 2).await;
+}
+
+#[tokio::test]
+async fn messages_to_a_suspended_employee_are_held_until_they_are_back() {
+    let w = world().await;
+    let ada = w.hire("Ada").await;
+    w.core
+        .admin_set_employee_status(&w.owner, ada, aai_org::EmploymentStatus::Suspended)
+        .await
+        .unwrap();
+    let sent = w.say(ada, "Are you there?").await;
+    let page = w
+        .until(ada, |p| p.deliveries[0].state == MessageDelivery::Held)
+        .await;
+    assert_eq!(cause(&page, &sent), Some(HoldCause::Suspended));
+    assert!(w.core.team_chat_send_held(&w.owner, ada).await.is_err());
+    assert!(w.tasks().await.is_empty() && w.mock.requests().is_empty());
+    w.core
+        .admin_reinstate_employee(&w.owner, ada)
+        .await
+        .unwrap();
     w.core.team_chat_send_held(&w.owner, ada).await.unwrap();
     w.until(ada, |p| p.messages.len() == 2).await;
 }
@@ -526,4 +549,33 @@ async fn a_manager_gets_their_own_answer_and_is_not_taken_for_the_owner() {
         !hers.contains("The salaries are secret"),
         "nothing of the owner's conversation reaches the answer to Mia"
     );
+}
+
+/// S217: Stop pressed as soon as the answer is on the way, whether its run
+/// exists by then or not. The model here never answers, so only a real stop
+/// ends it.
+#[tokio::test]
+async fn stop_right_after_a_message_ends_the_answer() {
+    let w = world().await;
+    let ada = w.hire("Ada").await;
+    w.shut.store(true, Ordering::SeqCst);
+    w.say(ada, "Look around").await;
+    let deadline = tokio::time::Instant::now() + WAIT;
+    while w.core.team_chat_stop(&w.owner, ada).await.is_err() {
+        assert!(tokio::time::Instant::now() < deadline, "no answer began");
+        tokio::task::yield_now().await;
+    }
+    // Stopped before the answer had a row of its own, the message is kept
+    // with the reason instead.
+    let page = w
+        .until(ada, |p| {
+            p.replies.iter().any(|r| r.state == ReplyState::Stopped)
+                || p.deliveries
+                    .iter()
+                    .any(|d| d.cause == Some(HoldCause::StoppedByYou))
+        })
+        .await;
+    assert!(page.replies.iter().all(|r| r.reason.is_some()));
+    w.settle().await;
+    assert_eq!(w.page(ada).await.messages.len(), 1, "nothing was answered");
 }

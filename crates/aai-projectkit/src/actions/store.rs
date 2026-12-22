@@ -1,9 +1,11 @@
 //! Approved actions and their runs in the database (migration 0101).
 
 use super::{
-    ActionDraft, ActionKind, ActionRun, MAX_ACTIONS, PinnedFile, RepoAction, RunEnd, RunStatus,
+    ActionDraft, ActionKind, ActionRun, CodeState, MAX_ACTIONS, PinnedFile, RepoAction, RunEnd,
+    RunStatus,
 };
 use crate::error::{KitResult, ProjectKitError};
+use aai_core::id::TaskId;
 use aai_git::RepositoryId;
 use aai_storage::{Db, StorageError, parse_ts, ts};
 use chrono::{DateTime, Utc};
@@ -222,11 +224,12 @@ impl RepoActionStore {
         Ok(())
     }
 
-    /// Record that a run starts, and drop the oldest finished runs.
-    pub async fn start_run(&self, r: &ActionRun) -> KitResult<()> {
+    /// Record that a run starts, and drop the oldest finished runs. `code`:
+    /// what a test runs on.
+    pub async fn start_run(&self, r: &ActionRun, code: Option<&CodeState>) -> KitResult<()> {
         let repo = r.repository_id.to_string();
         let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
-        sqlx::query("INSERT INTO repo_action_runs (id, action_id, repository_id, task_id, kind, name, command, sha256, folder, status, head_commit, uncommitted, started_by, started_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+        sqlx::query("INSERT INTO repo_action_runs (id, action_id, repository_id, task_id, kind, name, command, sha256, folder, status, head_commit, uncommitted, started_by, started_at, code_commit, code_uncommitted, code_digest) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
             .bind(r.id.to_string())
             .bind(r.action_id.map(|i| i.to_string()))
             .bind(&repo)
@@ -241,6 +244,9 @@ impl RepoActionStore {
             .bind(r.uncommitted)
             .bind(&r.started_by)
             .bind(ts(r.started_at))
+            .bind(code.map(|c| &c.commit))
+            .bind(code.map(|c| c.uncommitted))
+            .bind(code.map(|c| &c.digest))
             .execute(&mut *tx)
             .await?;
         sqlx::query("DELETE FROM repo_action_runs WHERE repository_id=?1 AND status<>'running' AND proof_at IS NULL AND id NOT IN (SELECT id FROM repo_action_runs WHERE repository_id=?1 ORDER BY started_at DESC, id DESC LIMIT ?2)")
@@ -258,13 +264,17 @@ impl RepoActionStore {
         end: &RunEnd,
         now: DateTime<Utc>,
     ) -> KitResult<()> {
-        let n = sqlx::query("UPDATE repo_action_runs SET status=?, exit_code=?, output=?, output_cut=?, error=?, tree_digest=?, finished_at=? WHERE id=? AND status='running'")
+        let n = sqlx::query("UPDATE repo_action_runs SET status=?, exit_code=?, output=?, output_cut=?, error=?, tree_digest=?, tests_passed=?, tests_failed=?, tests_skipped=?, code_digest=CASE WHEN ? THEN code_digest END, finished_at=? WHERE id=? AND status='running'")
             .bind(end.status.as_str())
             .bind(end.exit_code)
             .bind(&end.output)
             .bind(end.output_cut)
             .bind(&end.error)
             .bind(&end.tree_digest)
+            .bind(end.counts.map(|c| c.passed))
+            .bind(end.counts.map(|c| c.failed))
+            .bind(end.counts.map(|c| c.skipped))
+            .bind(end.code_kept)
             .bind(ts(now))
             .bind(run_id.to_string())
             .execute(&self.pool)
@@ -287,10 +297,17 @@ impl RepoActionStore {
         run(&row)
     }
 
-    /// Newest first, without their output (it can be long; see [`Self::run`]).
-    pub async fn runs(&self, repo: RepositoryId, limit: u32) -> KitResult<Vec<ActionRun>> {
-        sqlx::query("SELECT id, action_id, repository_id, task_id, kind, name, command, sha256, folder, status, exit_code, '' AS output, output_cut, error, head_commit, tree_digest, uncommitted, started_by, started_at, finished_at, proof_criterion FROM repo_action_runs WHERE repository_id=? ORDER BY started_at DESC, id DESC LIMIT ?")
+    /// Newest first, without their output (it can be long; see [`Self::run`]);
+    /// of one task's folder only when `task` is given.
+    pub async fn runs(
+        &self,
+        repo: RepositoryId,
+        task: Option<TaskId>,
+        limit: u32,
+    ) -> KitResult<Vec<ActionRun>> {
+        sqlx::query("SELECT id, action_id, repository_id, task_id, kind, name, command, sha256, folder, status, exit_code, '' AS output, output_cut, error, head_commit, tree_digest, uncommitted, started_by, started_at, finished_at, proof_criterion FROM repo_action_runs WHERE repository_id=?1 AND (?2 IS NULL OR task_id=?2) ORDER BY started_at DESC, id DESC LIMIT ?3")
             .bind(repo.to_string())
+            .bind(task.map(|t| t.to_string()))
             .bind(limit)
             .fetch_all(&self.pool)
             .await?

@@ -19,7 +19,7 @@ export default {
   unpriced: {"one": "{count} Anfrage ohne erfassten Preis", "other": "{count} Anfragen ohne erfassten Preis"},
   requestFailed: "fehlgeschlagen: {kind}",
   cliTitle: "Starts externer Agenten",
-  cliNote: "So, wie die CLI sie gemeldet hat. Die CLI läuft mit eigener Anmeldung oder eigenem Schlüssel, daher sieht AmericanAI nicht, was dir berechnet wurde.",
+  cliNote: "So, wie die CLI sie gemeldet hat. Die CLI läuft mit eigener Anmeldung oder eigenem Schlüssel, daher sieht AmericanAI nicht, was Ihnen berechnet wurde.",
   cliLaunch: "{agent}, {when}",
   wallTime: "Laufzeit",
   apiPrice: "Zum API-Listenpreis",

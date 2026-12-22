@@ -38,6 +38,10 @@ impl GrantCheck for GrantEverything {
         })
     }
 
+    async fn look(&self, call: &GrantCall) -> Result<GrantAnswer, String> {
+        self.check(call).await
+    }
+
     fn hard_refusal(&self, call: &GrantCall) -> Option<String> {
         call.arguments
             .to_string()
@@ -300,6 +304,10 @@ impl GrantCheck for PreApprovedWinget {
         Ok(GrantAnswer::NeedsHuman {
             reason: "not pre-approved".into(),
         })
+    }
+
+    async fn look(&self, call: &GrantCall) -> Result<GrantAnswer, String> {
+        self.check(call).await
     }
 
     fn hard_refusal(&self, _call: &GrantCall) -> Option<String> {

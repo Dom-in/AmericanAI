@@ -27,6 +27,8 @@ export interface ExtAgentSpec {
   };
   run_style: "headless" | "visible_terminal_only";
   sandbox_notes: string;
+  /** A further account of the app with this id; managed under Connect an AI. */
+  account_of?: string;
   [key: string]: unknown;
 }
 
@@ -59,6 +61,10 @@ export interface ExtAgentView {
   access: "account" | "api_key";
   /** A run may use the owner's own sign-in, account and plan; only the owner sets it up. */
   owners_sign_in: boolean;
+  /** Whether it can change files in a task, and who limits it (aai-extagent `FileWork`). */
+  file_work: "limited" | "own_rules" | "refused" | "unknown";
+  /** You sign in to it, and its maker documents no way to keep several accounts apart. */
+  one_account: boolean;
   detection: Detection;
   connection: ConnectionStatus;
   /** What the CLI last reported about its usage windows; null when it never did. */
@@ -86,6 +92,8 @@ export interface ExtApproval {
   company_id: string;
   spec_id: string;
   scope: "spec" | "launch";
+  /** The task of a single launch; empty for a first use. */
+  launch_ref: string;
   employee_id: string;
   state: "pending" | "approved" | "rejected";
   reason: string;
@@ -111,10 +119,16 @@ export const extAgentsApi = {
   remove: (id: string) => call<boolean>("ext_agent_remove", { id }),
   openLogin: (id: string) => call<LoginWindow>("ext_agent_open_login", { id }),
   approvals: () => call<ExtApproval[]>("ext_agent_approvals"),
+  /** First uses the owner said no to that still hold. */
+  refusals: () => call<ExtApproval[]>("ext_agent_refusals"),
+  /** Asks the refused question again; allows nothing by itself. */
+  askAgain: (id: string) => call<ExtApproval>("ext_agent_ask_again", { id }),
   decide: (id: string, approve: boolean) => call<ExtApproval>("ext_agent_decide", { id, approve }),
   repos: (companyId: string) => call<ExtAgentRepo[]>("ext_agent_repos", { companyId }),
   setRepoTrusted: (companyId: string, repositoryId: string, trusted: boolean) =>
     call<null>("ext_agent_set_repo_trusted", { companyId, repositoryId, trusted }),
   staffing: (employeeId: string) => call<string | null>("ext_agent_staffing", { employeeId }),
+  /** Lets the employee change files; answers how many held tasks went on. */
+  allowFiles: (employeeId: string) => call<number>("ext_agent_allow_files", { employeeId }),
   setStaffing: (employeeId: string, agentId: string | null) => call<null>("ext_agent_set_staffing", { employeeId, agentId }),
 };

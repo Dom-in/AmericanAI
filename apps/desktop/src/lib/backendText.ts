@@ -10,7 +10,8 @@
  * When the backend sends a code for one of these, read the code instead and drop the pattern.
  */
 import type { AppEvent } from "./api";
-import { t } from "@/lib/i18n";
+import type { CheckProblem } from "./api-automation-checks";
+import { formatDate, t } from "@/lib/i18n";
 
 export interface BackendText {
   /** What to show: translated when the text was recognised, otherwise the text itself. */
@@ -21,20 +22,139 @@ export interface BackendText {
   key: string | null;
 }
 
-type Rule = [RegExp, (m: RegExpExecArray) => { key: string; params?: Record<string, string>; detail: boolean }];
+/** `more`: `backend.*` keys of sentences to add after the first one. */
+type Rule = [RegExp, (m: RegExpExecArray) => { key: string; params?: Record<string, string>; detail: boolean; more?: string[] }];
 
 /** Prefixes the backend's error types put before the message. */
-const PREFIX = /^(?:invalid input|conflict|permission denied|provider error|internal error|routing failed): /i;
+const PREFIX = /^(?:invalid input|conflict|permission denied|provider error|internal error|storage error|routing failed|planner model failed): /i;
+
+/**
+ * aai-router selection/types.rs ExclusionReason: why models were left out of a request, with what to
+ * change. Most are the owner's own rules, so none of them may read as a fault or as "wait".
+ */
+const WHY_LEFT_OUT: [RegExp, string][] = [
+  [/^(?:account disabled|model disabled by user|(?:account|model|provider .+) excluded by preferences)$/, "off"],
+  [/^account reached its .+ monthly spend limit$/, "limit"],
+  [/ paused after .+: needs the owner's attention$/, "attention"],
+  [/^account in cooldown until | paused after .+ until /, "paused"],
+  [/^a ChatGPT plan and an OpenAI API key never replace each other/, "choose"],
+  [/^not in the employee's fallback chain$/, "chain"],
+  [/^not eligible for this employee: /, "notAllowed"],
+  [/^(?:estimated cost above the |pricing unknown )/, "cost"],
+  [/^no .+ support$/, "ability"],
+  [/^context window too small /, "size"],
+  [/^already failed for this work$/, "failed"],
+  [/^(?:account no longer exists|model no longer offered by its account)$/, "gone"],
+  [/^(?:not a local model |account not in group |model tier above the allowed maximum )/, "rule"],
+];
+
+/** The reasons in ": 3 models excluded: <reason>; 2 excluded: <reason>", most common first, three at most. */
+function whyNoFit(list: string): string[] {
+  const keys = list
+    .split(/(?:^: |; )\d+ (?:models? )?excluded: /)
+    .map((reason) => WHY_LEFT_OUT.find(([re]) => re.test(reason))?.[1])
+    .filter((k) => k !== undefined);
+  return [...new Set(keys)].slice(0, 3).map((k) => `router.why.${k}`);
+}
+
+/** "22:51" in UTC, as the router writes it, on the owner's clock. */
+function localTime(utc: string): string {
+  const [h, m] = utc.split(":").map(Number);
+  const d = new Date();
+  d.setUTCHours(h ?? 0, m ?? 0, 0, 0);
+  return formatDate(d, { hour: "2-digit", minute: "2-digit" });
+}
+
+/** aai-app automations/checks/source.rs `PROBLEMS`, in its order. */
+const AUTOMATION_CHECK: readonly [string, CheckProblem][] = [
+  ["nobody is assigned", "no_employee"],
+  ["the employee may not read this", "not_allowed"],
+  ["the employee has to ask before reading this", "ask_first"],
+  ["the app's safety rules do not allow this", "refused"],
+  ["it could not be reached", "unreachable"],
+  ["it is not there", "missing"],
+  ["the folder has too many files", "too_large"],
+  ["the repository is not connected to this company", "repository_gone"],
+  ["GitHub did not give the commits", "repository_failed"],
+  ["the emergency stop is on", "stopped"],
+  ["the pre-check timed out", "timed_out"],
+];
+
+/** Why a linked PC did not do a task (aai-app bridge/work, aai-workforce bridge_work/settle.rs). */
+const DEVICE_WHY: [RegExp, string][] = [
+  [/^its owner said no$/, "no"],
+  [/^nobody answered there$/, "noAnswer"],
+  [/^(?:it was taken back|the lease was taken back|taken back by the owner)$/, "taken"],
+  [/^its owner stopped it$/, "ownerStopped"],
+  [/^the time allowed without asking is over$/, "timeOver"],
+  [/^(?:the emergency stop is on there|the owner engaged the emergency stop)$/, "emergency"],
+  [/^the app was closed there$/, "appClosed"],
+  [/^the computers are no longer linked$/, "unlinked"],
+  [/^(?:the owner of that computer does not allow tasks|tasks are not set up on that computer)$/, "notAllowed"],
+  [/^(?:its settings for this work were changed; its owner has to set it up again|its owner changed the settings for this work)$/, "changed"],
+  [/^the folder chosen for this work is not there$/, "folder"],
+  [/^it stopped answering \(disconnected or too slow\)$/, "lost"],
+  [/^it could not be started there\b/, "notStarted"],
+  [/^it declined the task$/, "declined"],
+  [/^it gave the task back$/, "gaveBack"],
+  [/^(?:invalid input: )?.+ cannot use tools, so it cannot work with files; /, "noTools"],
+  [/^(?:invalid input: )?it is not known whether .+ can use tools; /, "toolsUnknown"],
+];
+
+/** "what (reason)": the reason says more, so it is shown when it is known. */
+export function deviceWhy(why: string): string {
+  const known = (s: string | undefined) => (s === undefined ? undefined : DEVICE_WHY.find(([re]) => re.test(s))?.[1]);
+  const [, what, reason] = /^(.+?) \(([^()]+)\)$/s.exec(why) ?? [];
+  const key = known(reason) ?? known(why) ?? known(what);
+  return key ? t(`backend.device.${key}`) : why;
+}
 
 const RULES: Rule[] = [
+  // aai-workforce bridge_work, aai-app bridge/work: a task done on a linked PC
+  [/^Handed to paired device "(.+)"$/, (m) => ({ key: "device.handed", params: { name: m[1] ?? "" }, detail: false })],
+  [/^Returned from paired device "([^"]+)": (.+)$/s, (m) => ({ key: "device.returned", params: { name: m[1] ?? "", why: deviceWhy(m[2] ?? "") }, detail: true })],
+  [/^Taken back from paired device "(.+)"$/, (m) => ({ key: "device.takenBack", params: { name: m[1] ?? "" }, detail: false })],
+  [/^Done on paired device "(.+)"; awaiting review\./, (m) => ({ key: "device.done", params: { name: m[1] ?? "" }, detail: false })],
+  [/^The work failed on paired device "([^"]+)": (.+)$/s, (m) => ({ key: "device.failed", params: { name: m[1] ?? "", why: deviceWhy(m[2] ?? "") }, detail: true })],
+  [/^([^\n]{1,64}) asks this computer to do a task$/, (m) => ({ key: "device.asks", params: { name: m[1] ?? "" }, detail: false })],
+  ...DEVICE_WHY.map(([re, key]): Rule => [re, () => ({ key: `device.${key}`, detail: false })]),
+  // aai-router selection/types.rs CircuitOpen and AccountCoolingDown: what the owner can do comes before the general sentence
+  [new RegExp(`^all options exhausted: (?:.*; )?[^;]*? on "([^"]+)": account paused after rejected credentials: needs the owner's attention`), (m) => ({ key: "router.badKey", params: { name: m[1] ?? "" }, detail: true })],
+  [new RegExp(`^all options exhausted: (?:.*; )?[^;]*? on "([^"]+)": account (?:in cooldown|paused after [a-z ]+) until (\\d\\d:\\d\\d) UTC`), (m) => ({ key: "router.resting", params: { name: m[1] ?? "", time: localTime(m[2] ?? "") }, detail: true })],
+  // aai-app overlap.rs: why a task waits for another one
+  [/^Waits for "(.+?)": .*It starts when that work ends\.$/s, (m) => ({ key: "wait.overlap", params: { name: m[1] ?? "" }, detail: true })],
+  [/^Waited for "(.+?)", which has ended, but cannot start yet: /, (m) => ({ key: "wait.overlapRetry", params: { name: m[1] ?? "" }, detail: true })],
+  [/^Waited for another task when everything was stopped\./, () => ({ key: "wait.overlapOwner", detail: false })],
   // aai-router fallback/plan.rs OptionsExhausted / NoEligibleOption
   [/^all options exhausted: no models are registered/, () => ({ key: "router.noModels", detail: false })],
   [/^all options exhausted\b/, () => ({ key: "router.exhausted", detail: true })],
   [/^no eligible option, waiting for the owner\b/, () => ({ key: "router.notAllowed", detail: true })],
+  // aai-router selection/types.rs: a request that is not work, for example drafting a plan
+  [/^no model can serve this request: no models are registered/, () => ({ key: "router.noModels", detail: false })],
+  [/^no model can serve this request\b(.*)$/s, (m) => ({ key: "router.noFit", detail: true, more: whyNoFit(m[1] ?? "") })],
+  // aai-planner service/draft.rs
+  [/^the model produced no valid output in \d+ attempt/, () => ({ key: "plan.noValidOutput", detail: true })],
+  // aai-app automations/model.rs
+  [/^the model chosen for this automation is not available: /, () => ({ key: "autoCheck.modelWaits", detail: true })],
+  // aai-app automations/checks: the look made while a choice is saved, and the later ones
+  ...AUTOMATION_CHECK.map(([sentence, key]): Rule => [new RegExp(`^(?:the first check did not work|pre-check failed): ${sentence}`), () => ({ key: `autoCheck.${key}`, detail: true })]),
   // aai-workforce dispatch.rs: why a task waits or stopped
   [/^Waiting for a person to approve `([^`]+)`$/, (m) => ({ key: "wait.approve", params: { what: m[1] ?? "" }, detail: false })],
+  // aai-runtime engine/approval.rs: the same wait, as the run says it
+  [/^waiting for a person to approve `([^`]+)` \(approval [\w-]+\)$/, (m) => ({ key: "wait.approve", params: { what: m[1] ?? "" }, detail: false })],
+  [/^Work did not continue: (.+)$/s, (m) => ({ key: "start.notContinued", params: { why: backendLine(m[1]) }, detail: true })],
   [/^Waiting for a person to approve an action$/, () => ({ key: "wait.approveAction", detail: false })],
+  // aai-app ext_agents/work.rs: the start of an AI app waits for the owner
+  [/^Waiting for a person to approve running [\w.-]+: /, () => ({ key: "wait.approveApp", detail: true })],
+  // The same file: work an AI app could not start
+  [/^the owner has not allowed this employee to change files$/, () => ({ key: "perm.files", detail: false })],
+  [/^([\w.-]+) on this computer is too old to keep its changes inside the work folder \(/, (m) => ({ key: "start.appTooOld", params: { app: m[1] ?? "" }, detail: true })],
+  [/^[\w.-]+ finished; its changes await review$/, () => ({ key: "wait.outsideWork", detail: false })],
+  // aai-app work.rs GOES_ROUND
+  [/^it was started again several times and each time came back to wait for an approval without doing anything\b/, () => ({ key: "start.goesRound", detail: false })],
   [/^waiting for your answer$/, () => ({ key: "wait.answer", detail: false })],
+  // aai-runtime engine/run_loop.rs EMPTY_ANSWER
+  [/^the AI answered with nothing, also when asked again$/, () => ({ key: "run.emptyAnswer", detail: false })],
   [/^the agent run failed$/, () => ({ key: "run.failed", detail: false })],
   [/^the agent reported a blocker$/, () => ({ key: "run.blocker", detail: false })],
   [/^Paused: \S/, () => ({ key: "wait.paused", detail: true })],
@@ -43,6 +163,10 @@ const RULES: Rule[] = [
   [/^Work finished; awaiting verification of acceptance criteria$/, () => ({ key: "wait.verify", detail: false })],
   // The rest is the task's own error: kept as the detail.
   [/^Work finished, but \S/, () => ({ key: "wait.finishedBut", detail: true })],
+  // aai-app left_assignee.rs: the task's employee is retired or suspended
+  [/^(.+) is (retired|suspended) and cannot start work; assign someone else or bring them back$/, (m) => ({ key: `start.${m[2]}`, params: { name: m[1] ?? "" }, detail: false })],
+  // The same file: a held action of theirs can only be denied
+  [/^(.+) is (retired|suspended), so this action cannot run; deny it$/, (m) => ({ key: `deny.${m[2]}`, params: { name: m[1] ?? "" }, detail: false })],
   // aai-app team_chat/replies.rs: why an answer stopped or waits, and a reply that never began
   [/^The reply did not start$/, () => ({ key: "reply.notStarted", detail: false })],
   [/^the run failed$/, () => ({ key: "run.failed", detail: false })],
@@ -64,6 +188,26 @@ const RULES: Rule[] = [
   [/^Work resumed after emergency stop$/, () => ({ key: "stop.resumed", detail: false })],
   // aai-app emergency_stop.rs: the resume event's own line
   [/^Emergency stop released$/, () => ({ key: "stop.released", detail: false })],
+  // aai-router error.rs: a request outside a run (a plan, the assistant) cut off by the stop
+  [/^(?:permission denied: )?everything was stopped, so the request to the model was ended$/, () => ({ key: "stop.requestEnded", detail: false })],
+  // aai-gateway error.rs ProviderError::Server
+  [/^provider overloaded or server error \(\d+\): /, () => ({ key: "provider.fault", detail: true })],
+  // aai-app safety/pauses.rs and aai-workforce pause.rs: work held by a pause
+  [/^(?:Work on ".*" is held: |Held by an owner pause: )?(employee|department|company) paused by the owner: (.+)$/is, (m) => ({ key: `pause.${(m[1] ?? "").toLowerCase()}`, params: { reason: m[2] ?? "" }, detail: false })],
+  // aai-app dev_workspaces.rs, aai-git worktree.rs: a task's work folder
+  [/^an employee is working on this task; stop the work first$/, () => ({ key: "folder.working", detail: false })],
+  // aai-app repos/company.rs: a repository is removed from the app
+  [/^"(.+)" is still running in this repository; stop it first$/, (m) => ({ key: "folder.actionRuns", params: { name: m[1] ?? "" }, detail: false })],
+  [/^something is running in this folder; stop it first$/, () => ({ key: "folder.running", detail: false })],
+  [/^the emergency stop is on; nothing is deleted until you release it$/, () => ({ key: "folder.stopped", detail: false })],
+  [/^the folder changed since you looked at it, so nothing was deleted\b/, () => ({ key: "folder.changed", detail: false })],
+  [/^this folder holds commits that are on no branch \(([^)]+)\)/, (m) => ({ key: "folder.looseCommits", params: { commit: m[1] ?? "" }, detail: false })],
+  [/^the workspace's folder is no longer on this computer$/, () => ({ key: "folder.gone", detail: false })],
+  [/ was replaced by a link to another place, so the app does not touch it$/, () => ({ key: "folder.link", detail: true })],
+  // aai-extagent paths.rs: the task's folder is not where this company keeps them, for example after the data was moved
+  [/^path refused: .+: outside the company's worktree folder /s, () => ({ key: "folder.outside", detail: true })],
+  [/^a program still uses this folder, so nothing was deleted\b/, () => ({ key: "folder.inUse", detail: true })],
+  [/^some files of the folder could not be deleted\b/, () => ({ key: "folder.leftOver", detail: true })],
   // aai-comms notification/mapping.rs: titles, "<title>" or "<title>: <name>"
   ...(
     [
@@ -74,49 +218,128 @@ const RULES: Rule[] = [
       ["Agent failed", "notify.agentFailed"],
       ["Agent blocked", "notify.agentBlocked"],
       ["Agent resumed", "notify.agentResumed"],
+      ["Agent switched model", "notify.switched"],
+      ["Account unavailable", "notify.accountDown"],
+      ["Usage limit reached", "notify.accountLimit"],
+      ["Account rate limited", "notify.accountSlow"],
+      ["An agent escalated to you", "notify.asksYou"],
+      ["An agent asked for help", "notify.asksHelp"],
+      ["Automation needs your answer", "notify.automationAsks"],
+      ["Automation still waiting for your answer", "notify.automationWaits"],
+      ["Project completed", "notify.projectDone"],
     ] as const
   ).map(([title, key]): Rule => [new RegExp(`^${title}(?:: ([^\\n]+))?$`), (m) => (m[1] ? { key: "notify.named", params: { title: t(`backend.${key}`), name: taskTitle(m[1]) }, detail: false } : { key, detail: false })]),
+  [/^([^\n]{1,80}) switching model: /, (m) => ({ key: "notify.switching", params: { name: m[1] ?? "" }, detail: true })],
+  [/^([^\n]{1,80}) paused; progress saved$/, (m) => ({ key: "notify.pausedSaved", params: { name: m[1] ?? "" }, detail: false })],
+  [/^([^\n]{1,80}) was interrupted; progress saved$/, (m) => ({ key: "notify.interruptedSaved", params: { name: m[1] ?? "" }, detail: false })],
+  // aai-gateway requests.rs publish_health: the line is written in lower case
+  [/^account "(.+)" is now unavailable$/i, (m) => ({ key: "notify.accountIsDown", params: { name: m[1] ?? "" }, detail: false })],
+  [/^account "(.+)" is now degraded$/i, (m) => ({ key: "notify.accountIsSlow", params: { name: m[1] ?? "" }, detail: false })],
+  // aai-gateway error.rs: why a request to an AI service failed
+  [/^authentication failed: /, () => ({ key: "ai.keyRejected", detail: true })],
+  [/^rate limited(?: \(retry after \d+s\))?$/, () => ({ key: "ai.rateLimited", detail: true })],
+  [/^quota or credit exhausted: /, () => ({ key: "ai.noCredit", detail: true })],
+  [/^network error: /, () => ({ key: "ai.notReached", detail: true })],
+  // aai-backup error.rs, seen when a backup is checked or restored
+  [/^not an AmericanAI backup archive: /, () => ({ key: "backup.notArchive", detail: true })],
+  // aai-app backups/mod.rs and export.rs
+  [/ is not a backup file$/, () => ({ key: "backup.notFound", detail: true })],
+  [/ is not an existing folder$/, () => ({ key: "backup.noFolder", detail: true })],
+  [/ already exists; nothing was overwritten$/, () => ({ key: "backup.exists", detail: true })],
+  [/^(?:the archive is (?:truncated|corrupt|missing)\b|checksum mismatch for |the archive contains an entry|invalid manifest: |unsafe archive entry |database check failed: |the encrypted archive failed authentication)/, () => ({ key: "backup.damaged", detail: true })],
+  [/^wrong passphrase$/, () => ({ key: "backup.wrong", detail: false })],
+  [/^the archive is encrypted; a passphrase is required$/, () => ({ key: "backup.needs", detail: false })],
+  [/^(?:the backup was made by a newer version of AmericanAI|unsupported archive format version )/, () => ({ key: "backup.newer", detail: true })],
+  [/^a staged restore is already pending /, () => ({ key: "backup.pending", detail: true })],
+  [/^restore confirmation rejected: /, () => ({ key: "backup.expired", detail: true })],
+  // aai-backup restore.rs (a warning of the plan) and aai-app backups/startup.rs (notices at the start)
+  [/^data root .+ was backed up without content matching /, () => ({ key: "backup.skipped", detail: true })],
+  [/^The restore you staged was not applied because the staged data could not be trusted /, () => ({ key: "backup.unusable", detail: true })],
+  [/^The restore you staged could not be applied and was undone;/, () => ({ key: "backup.undone", detail: true })],
+  [/^The restore you staged could not be applied; your data was not changed\./, () => ({ key: "backup.failed", detail: true })],
+  // aai-comms notification/mapping.rs: a text an employee read tries to give it orders
+  [/^A text tried to give orders$/, () => ({ key: "orders.title", detail: false })],
+  [/^([^\n]{1,80}?) read something that tries to give AI employees orders \(/, (m) => ({ key: "orders.body", params: { name: m[1] ?? "" }, detail: true })],
+  // aai-runtime run_loop.rs: an agent_resumed summary
+  [/^([^\n:]{1,80}) resumed work: ([^\n]+)/, (m) => ({ key: "notify.resumedTask", params: { name: m[1] ?? "", task: taskTitle(m[2] ?? "") }, detail: true })],
   // aai-workforce: an agent_completed summary, "<name> completed: <task>" (the bell's body)
   [/^([^\n:]{1,80}) completed: ([^\n]+)/, (m) => ({ key: "notify.finished", params: { name: m[1] ?? "", task: taskTitle(m[2] ?? "") }, detail: true })],
+  // aai-security grants/evaluate.rs: why an action was held, as the audit log has it
+  [/^no standing or run permission covers this exact action$/, () => ({ key: "perm.none", detail: false })],
+  [/^this work was delegated by employee \S+, who has no permission for this action;/, () => ({ key: "perm.asker", detail: true })],
+  [/^\S+ actions at \w+ risk need a person's approval every time;/, () => ({ key: "perm.always", detail: true })],
+  // aai-org service/employees.rs
+  [/^Updated details of ([^\n]+) \([^\n]+\)$/, (m) => ({ key: "audit.details", params: { name: m[1] ?? "" }, detail: true })],
+  // aai-app extensions/grants.rs: the list the person saw is no longer true
+  [/^what comes into effect with this has changed; look at the list again$/, () => ({ key: "perm.listChanged", detail: false })],
+  // aai-app jobs/kept_rules.rs: the approval rule of a job counts again after an update
+  [/^the approval rule of the job this employee was hired for counts again$/, () => ({ key: "jobRules.again", detail: false })],
+  [/^Employees ask you first, as their job says$/, () => ({ key: "jobRules.restoredTitle", detail: false })],
+  [/^An earlier version did not keep to it\. Now they do: (.+)$/s, (m) => ({ key: "jobRules.restoredBody", params: { names: m[1] ?? "" }, detail: false })],
+  [/^Decide when these employees ask you$/, () => ({ key: "jobRules.unclearTitle", detail: false })],
+  [/^The job they were hired for is gone, .+ before every change: (.+)$/s, (m) => ({ key: "jobRules.unclearBody", params: { names: m[1] ?? "" }, detail: false })],
 ];
 
 /** "Waiting for an available model: <why>" (aai-workforce dispatch.rs). */
+/**
+ * aai-budget model.rs BlockReason. Not in RULES: an employee can write the same words as the reason
+ * it is blocked or failed, so these are used only where the caller knows that the app wrote the text.
+ */
+const SPENDING: Rule[] = [
+  [/^(?:the employee's|the company's) \w+ cap of .+ is reached: /, () => ({ key: "budget.reached", params: { page: t("nav.area.budgets.label") }, detail: true })],
+  [/^(?:the employee's|the company's) \w+ money cap cannot be checked: /, () => ({ key: "budget.unpriced", params: { page: t("nav.area.budgets.label"), models: t("nav.area.models.label") }, detail: true })],
+  [/^this task has spent .+; you asked to be told at /, () => ({ key: "budget.checkIn", detail: true })],
+];
+
+/**
+ * Who holds the work, when the caller knows it from the state: `"task"` for a task that waits (the
+ * app's reason starts with "Waiting for an available model: "; anything else may be the employee's
+ * question), `"run"` for a run that waits for resources. Leave it out for blocked or failed work.
+ */
+export type Waits = "task" | "run";
+
 const WAITING_FOR_MODEL = /^Waiting for an available model(?::\s*(.*))?$/s;
 
-function translate(text: string): { key: string; params: Record<string, string>; detail: boolean } | null {
-  const body = text.replace(PREFIX, "");
-  for (const [re, pick] of RULES) {
+function translate(text: string, rules: readonly Rule[] = RULES): { key: string; text: string; detail: boolean } | null {
+  let body = text;
+  while (PREFIX.test(body)) body = body.replace(PREFIX, "");
+  for (const [re, pick] of rules) {
     const m = re.exec(body);
     if (m) {
       const r = pick(m);
-      return { key: r.key, params: r.params ?? {}, detail: r.detail };
+      const first = t(`backend.${r.key}`, r.params ?? {});
+      return { key: r.key, text: [first, ...(r.more ?? []).map((k) => t(`backend.${k}`))].join(" "), detail: r.detail };
     }
   }
   return null;
 }
 
 /** The text to show for a reason, error line or status the backend wrote. Never throws. */
-export function backendText(raw: string | null | undefined): BackendText {
+export function backendText(raw: string | null | undefined, waits?: Waits): BackendText {
   const text = (raw ?? "").trim();
   if (!text) return { text: "", detail: null, key: null };
   const waiting = WAITING_FOR_MODEL.exec(text);
   if (waiting) {
     const why = (waiting[1] ?? "").trim();
-    const inner = why ? translate(why) : null;
+    const inner = why ? (waits && translate(why, SPENDING)) || translate(why) : null;
     if (inner) {
-      return { text: t("backend.wait.modelBecause", { reason: t(`backend.${inner.key}`, inner.params) }), detail: text, key: "wait.modelBecause" };
+      return { text: t("backend.wait.modelBecause", { reason: inner.text }), detail: text, key: "wait.modelBecause" };
     }
     return { text: t("backend.wait.model"), detail: why ? text : null, key: "wait.model" };
   }
-  const hit = translate(text);
+  const hit = (waits === "run" && translate(text, SPENDING)) || translate(text);
   if (!hit) return { text, detail: null, key: null };
-  return { text: t(`backend.${hit.key}`, hit.params), detail: hit.detail ? text : null, key: hit.key };
+  return { text: hit.text, detail: hit.detail ? text : null, key: hit.key };
 }
 
 /** Shorthand: only the text to show. */
-export function backendLine(raw: string | null | undefined): string {
-  return backendText(raw).text;
+export function backendLine(raw: string | null | undefined, waits?: Waits): string {
+  return backendText(raw, waits).text;
 }
+
+/** The `waits` of a task or a run, from its status. */
+export const taskWaits = (status: string): Waits | undefined => (status === "waiting" ? "task" : undefined);
+export const runWaits = (status: string): Waits | undefined => (status === "waiting_for_resources" ? "run" : undefined);
 
 /** Titles of tasks the app creates itself (aai-app team_chat/replies.rs), by their stored English. */
 const TASK_TITLES: Record<string, string> = {
@@ -128,7 +351,7 @@ export function taskTitle(title: string): string;
 export function taskTitle(title: string | null | undefined): string | null | undefined;
 export function taskTitle(title: string | null | undefined): string | null | undefined {
   if (!title) return title;
-  const key = TASK_TITLES[title];
+  const key = Object.hasOwn(TASK_TITLES, title) ? TASK_TITLES[title] : undefined;
   return key ? t(`backend.${key}`) : title;
 }
 

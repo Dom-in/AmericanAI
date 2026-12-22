@@ -27,7 +27,9 @@ mod crypto;
 pub mod error;
 pub mod grants;
 pub mod ids;
+pub mod injection;
 pub mod keys;
+pub mod outgoing;
 pub mod password;
 pub mod policy;
 pub mod redact;
@@ -59,6 +61,7 @@ pub use keys::MemoryKeyProvider;
 pub use keys::{
     AUDIT_ANCHOR_NAME, AUDIT_KEY_NAME, KEY_NAMESPACE, KeyError, KeyProvider, SecretStoreKeyProvider,
 };
+pub use outgoing::{KnownSecrets, find_outgoing_secrets};
 pub use password::{CredentialKind, NewCredential, PasswordParams};
 pub use policy::{
     AgentAutonomy, EgressDefault, EgressPolicy, LockoutPolicy, PackageInstallPolicy, PolicyChange,

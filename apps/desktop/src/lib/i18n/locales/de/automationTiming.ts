@@ -18,7 +18,7 @@ export default {
   notSaved: "Die Änderung wurde nicht gespeichert",
   runsAfter: "Läuft, nachdem „{name}“ erfolgreich war",
   sourceOff: "die andere ist ausgeschaltet, daher startet diese nicht",
-  sourceDeleted: "Die Automation, nach der sie lief, wurde gelöscht, daher startet sie nicht. Wähle, wann sie laufen soll.",
+  sourceDeleted: "Die Automation, nach der sie lief, wurde gelöscht, daher startet sie nicht. Wählen Sie, wann sie laufen soll.",
   retry: {"one": "Einmal neu versuchen", "other": "Bis zu {count}-mal neu versuchen"},
   waitSeconds: {"one": "{count} Sekunde", "other": "{count} Sekunden"},
   waitMinutes: {"one": "{count} Minute", "other": "{count} Minuten"},

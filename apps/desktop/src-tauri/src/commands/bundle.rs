@@ -4,6 +4,7 @@
 //! recorded in the audit trail.
 
 use crate::error::{ApiError, ApiResult};
+use crate::save_dialog;
 use crate::state::AppState;
 use aai_app::change_audit::ChangeRecord;
 use aai_bundle::{ImportPlan, ImportReport, InputRequest};
@@ -12,12 +13,14 @@ use aai_core::id::CompanyId;
 use aai_security::Action;
 use serde::Serialize;
 use serde_json::json;
-use tauri::State;
+use tauri::{State, Window};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct ExportedSetup {
     pub json: String,
     pub notes: Vec<String>,
+    /// The Knowledge Base documents: how many, and which are not in it.
+    pub documents: aai_bundle::ExportedDocuments,
 }
 
 #[tauri::command]
@@ -26,12 +29,12 @@ pub async fn bundle_export(
     company_id: CompanyId,
 ) -> ApiResult<ExportedSetup> {
     let actor = state.owner.current().await?.actor();
-    let outcome = state
+    let core = state
         .reading(aai_app::Readable::Company(company_id))
-        .await?
-        .bundle
-        .export_company(company_id)
         .await?;
+    // Only the documents this person may open.
+    let shown = core.knowledge_shown(&actor, company_id).await?;
+    let outcome = core.bundle.export_company_shown(company_id, shown).await?;
     let json = aai_bundle::to_json(&outcome.bundle)?;
     state
         .core
@@ -39,13 +42,54 @@ pub async fn bundle_export(
             &actor,
             ChangeRecord::new("bundle_exported", "company")
                 .id(company_id)
-                .company(company_id),
+                .company(company_id)
+                .details(json!({ "documents": outcome.documents.included })),
         )
         .await;
     Ok(ExportedSetup {
         json,
         notes: outcome.notes,
+        documents: outcome.documents,
     })
+}
+
+/// A saved setup file, and what it does not hold as the company has it.
+#[derive(Debug, Clone, Serialize)]
+pub struct SavedSetup {
+    pub name: String,
+    pub notes: Vec<String>,
+}
+
+/// Export a company's setup and save it where the person says, in the system
+/// dialog. `None` when they cancel.
+#[tauri::command]
+pub async fn bundle_export_file(
+    window: Window,
+    state: State<'_, AppState>,
+    company_id: CompanyId,
+) -> ApiResult<Option<SavedSetup>> {
+    let core = state
+        .reading(aai_app::Readable::Company(company_id))
+        .await?;
+    let name = core.org.get_company(company_id).await?.name;
+    let setup = bundle_export(state.clone(), company_id).await?;
+    let suggested = format!("{}.json", file_stem(&name));
+    let saved = save_dialog::save(&window, &suggested, ("JSON", "json"), setup.json).await?;
+    Ok(saved.map(|file| SavedSetup {
+        name: file.name,
+        notes: setup.notes,
+    }))
+}
+
+/// The company's name as a file name every system takes.
+fn file_stem(name: &str) -> String {
+    let plain: String = name
+        .chars()
+        .map(|c| if c.is_alphanumeric() { c } else { '-' })
+        .take(60)
+        .collect();
+    let plain = plain.trim_matches('-');
+    if plain.is_empty() { "company" } else { plain }.to_string()
 }
 
 /// A previewed import, waiting to be adjusted and applied.
@@ -157,19 +201,26 @@ pub async fn bundle_apply(state: State<'_, AppState>, plan_id: u64) -> ApiResult
             "bundle.human_only",
         ));
     };
-    let plan = state
+    let mut plan = state
         .bundle_plans
         .lock()
         .await
         .take(plan_id)
         .ok_or_else(|| not_found(plan_id))?;
+    plan.set_author(state.core.knowledge_author(&actor, human).await);
     let report = state.core.bundle.apply(&plan, human).await?;
+    // A file from before job rules were kept does not carry them.
+    if let Err(e) = state.core.keep_job_rules().await {
+        tracing::error!(error = %e, "could not give imported employees the approval rule of their job");
+    }
     state
         .core
         .record_change(
             &actor,
-            ChangeRecord::new("bundle_imported", "company")
-                .details(json!({ "company_name": plan.company_name })),
+            ChangeRecord::new("bundle_imported", "company").details(json!({
+                "company_name": plan.company_name,
+                "documents": report.documents.len(),
+            })),
         )
         .await;
     Ok(report)

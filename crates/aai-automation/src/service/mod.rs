@@ -14,9 +14,11 @@
 //! * `after.rs` — starting an automation after another one succeeded;
 //! * `options.rs` — the owner's missed-run, retry and run-after choices;
 //! * `gate.rs` — holds, pre-checks, daily model-run caps, health bookkeeping;
+//! * `check.rs` — choosing a pre-check and reading what checks came to;
 //! * `health.rs` — the health API (summary, incidents, acknowledgement).
 
 mod after;
+mod check;
 mod cost;
 mod engine;
 mod gate;
@@ -274,7 +276,8 @@ impl AutomationService {
         &self.inner.catalog
     }
 
-    pub(crate) fn now(&self) -> DateTime<Utc> {
+    /// The time as the engine sees it.
+    pub fn now(&self) -> DateTime<Utc> {
         self.inner.clock.now()
     }
 

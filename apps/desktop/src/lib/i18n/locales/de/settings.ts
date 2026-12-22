@@ -43,7 +43,6 @@ export default {
   devBuild: "(Entwicklungs-Build)",
   runtime: "Technische Details",
   inThisBuild: "In diesem Build",
-  planned: "Geplant",
   copyPath: "Pfad kopieren",
   pathCopied: "Pfad kopiert",
   lockFailed: "Die App konnte nicht gesperrt werden",

@@ -144,8 +144,13 @@ pub enum ExclusionReason {
     /// An OpenAI API key and a ChatGPT plan are paid for differently, so one
     /// never replaces the other unless the owner listed both.
     NeedsOwnerChoice,
+    /// Practice mode answers nothing real, so it never replaces a real AI.
+    PracticeMode,
     /// The owner allows only the models in the employee's fallback chain.
     NotInFallbackChain,
+    /// It costs more than the model the owner chose for this work, or its
+    /// price is not known.
+    CostsMoreThanChosen,
     /// The employee's candidate filter refused this model (e.g. too weak for the position).
     NotEligible {
         reasons: Vec<String>,
@@ -211,8 +216,15 @@ impl fmt::Display for ExclusionReason {
                 f,
                 "a ChatGPT plan and an OpenAI API key never replace each other by themselves; choose this account to use it"
             ),
+            Self::PracticeMode => write!(
+                f,
+                "practice mode is not a real AI and never takes over from one"
+            ),
             Self::AlreadyFailed => write!(f, "already failed for this work"),
             Self::NotInFallbackChain => write!(f, "not in the employee's fallback chain"),
+            Self::CostsMoreThanChosen => {
+                write!(f, "it may cost more than the model chosen for this work")
+            }
             Self::NotEligible { reasons } => {
                 write!(f, "not eligible for this employee: {}", reasons.join("; "))
             }

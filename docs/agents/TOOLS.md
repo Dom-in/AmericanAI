@@ -177,8 +177,10 @@ Adapter tests: `an_employee_with_write_permission_writes_a_real_file_in_the_comp
 5. **Emergency stop.** The adapter takes an `Arc<AtomicBool>`; nothing passes
    it the flag `AppCore` owns.
 6. **Shared workspace.** One folder per company, shared by all its employees
-   and runs. There is no per-task isolation, and the folder is not a git
-   worktree; `aai-git`'s worktree manager is not involved.
+   and runs: file tools are confined to it, not to one task. Work on a
+   connected repository happens in a git worktree per task inside that folder
+   (`aai-git`'s worktree manager; listed by `aai-app` `dev_workspaces.rs`).
+   This separates the work of tasks; it is not a sandbox.
 7. **Notification.** The `agent_blocked` payload sent for a held call is not
    recognised as an approval request by the notification mapper
    ([../architecture/EVENTS.md](../architecture/EVENTS.md)).

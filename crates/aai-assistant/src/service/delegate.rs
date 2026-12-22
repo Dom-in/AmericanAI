@@ -242,7 +242,7 @@ fn task_for(d: &Delegate, lead: Option<&Employee>) -> NewTask {
                 "The owner asks:\n\n{}\n\nWrite the answer in the completion report's summary; the assistant passes it on to the owner.\n\n{footer}",
                 d.title
             );
-            t.category = TaskCategory::Research;
+            t.category = Some(TaskCategory::Research);
             t.spec.kind = Some("owner_question".into());
             t
         }

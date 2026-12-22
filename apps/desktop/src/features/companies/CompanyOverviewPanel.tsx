@@ -5,9 +5,10 @@ import { CompanyPauseButton, CompanyPauseSection } from "@/features/pauses/Compa
 import { PlanFirstSetting } from "@/features/plan-first/PlanFirstSetting";
 import { SuggestedWorkPanel } from "@/features/suggested-work/SuggestedWorkPanel";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Pencil, Users } from "lucide-react";
+import { Pencil, Trash2, Users } from "lucide-react";
 import { Link } from "react-router";
 import { Disclosure } from "@/components/Disclosure";
+import { Spot } from "@/components/Spot";
 import { Avatar, RunRow } from "@/components/work";
 import { Button, EmptyState, ErrorState, Panel, Skeleton, StatTile } from "@/components/ui";
 import { api, type Company } from "@/lib/api";
@@ -17,6 +18,7 @@ import { useCompanyOverview } from "@/lib/queries";
 import { splitWork } from "@/lib/work";
 import { toast } from "@/lib/toast";
 import { t as tt } from "@/lib/i18n";
+import { templateText } from "@/lib/templateText";
 import { BossProposalsPanel } from "./BossProposalsPanel";
 import { HandbookPanel } from "./HandbookPanel";
 import { TaskBriefRow } from "./TaskBriefRow";
@@ -25,13 +27,13 @@ import { TaskBriefRow } from "./TaskBriefRow";
  * One company. What is happening and what waits for the owner stay in view; set-up most people
  * touch once or never is closed below it.
  */
-export function CompanyOverviewPanel({ company, onEdit }: { company: Company; onEdit: () => void }) {
+export function CompanyOverviewPanel({ company, onEdit, onDelete }: { company: Company; onEdit: () => void; onDelete: () => void }) {
   const overview = useCompanyOverview(company.id);
   const client = useQueryClient();
   const stop = useMutation({
     mutationFn: (runId: string) => api.workStop(runId),
     onSuccess: () => void client.invalidateQueries({ queryKey: queryKeys.work }),
-    onError: (e) => toast("error", tt("companies.stopFailed"), e.message),
+    onError: (e) => toast("error", tt("companies.stopFailed"), e),
   });
   const o = overview.data;
   const counts = o?.task_stats.counts;
@@ -47,8 +49,8 @@ export function CompanyOverviewPanel({ company, onEdit }: { company: Company; on
         <Avatar id={company.id} name={company.name} size="lg" square />
         <div className="company-hero-text">
           <h2 className="truncate">{company.name}</h2>
-          {company.mission ? <p className="selectable">{company.mission}</p> : <p>{tt("companyScreens.noMission")}</p>}
-          {company.description && <p className="selectable">{company.description}</p>}
+          {company.mission ? <p className="selectable">{templateText(company.mission)}</p> : <p>{tt("companyScreens.noMission")}</p>}
+          {company.description && <p className="selectable">{templateText(company.description)}</p>}
           <div className="company-rules muted">
             <span>{tt(`companies.policy.${company.policy.approval_policy}`)}</span>
             <span>{company.monthly_budget_usd != null ? `${tt("companies.monthlyBudget")}: ${formatUsd(company.monthly_budget_usd)}` : tt("companies.noBudget")}</span>
@@ -64,6 +66,9 @@ export function CompanyOverviewPanel({ company, onEdit }: { company: Company; on
             <Users size={14} aria-hidden />
             <span>{tt("org.employees")}</span>
           </Link>
+          <Button variant="ghost" icon={Trash2} onClick={onDelete}>
+            {tt("companyDelete.open")}
+          </Button>
         </div>
       </section>
 
@@ -168,7 +173,9 @@ export function CompanyOverviewPanel({ company, onEdit }: { company: Company; on
       <Disclosure title={tt("companyScreens.extensionsTitle")} summary={tt("companyScreens.extensionsHint")}>
         <ExtensionGrantsPanel companyId={company.id} name={company.name} />
       </Disclosure>
-      <CompanyPauseSection company={company} />
+      <Spot id="pauses">
+        <CompanyPauseSection company={company} />
+      </Spot>
     </div>
   );
 }

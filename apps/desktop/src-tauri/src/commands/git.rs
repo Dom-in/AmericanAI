@@ -2,9 +2,14 @@
 
 use crate::error::ApiResult;
 use crate::state::AppState;
-use aai_app::repos::{ConnectRepositoryInput, ConnectedRepository, GithubConnection, GithubPage};
+use aai_app::Readable;
+use aai_app::repos::{
+    ConnectRepositoryInput, ConnectedRepository, GithubConnection, GithubPage, GuideFor,
+    PullRequestGuide, PullRequestView, RepoFinishChoice, RepositoryAssignment, RepositoryForgotten,
+};
+use aai_core::id::{CompanyId, ProjectId, TaskId};
 use aai_git::service::AccountAccess;
-use aai_git::{GitAccount, GitAccountId};
+use aai_git::{GitAccount, GitAccountId, ProposalId, RepositoryId};
 use aai_security::Action;
 use tauri::State;
 
@@ -88,4 +93,139 @@ pub async fn git_connect_repository(
 ) -> ApiResult<ConnectedRepository> {
     let actor = state.owner.current().await?.actor();
     Ok(state.core.connect_repository(&actor, input).await?)
+}
+
+/// Download a connected repository that has no copy on this computer.
+#[tauri::command]
+pub async fn git_repository_download(
+    state: State<'_, AppState>,
+    repository_id: RepositoryId,
+    folder: std::path::PathBuf,
+) -> ApiResult<ConnectedRepository> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .repository_download(&actor, repository_id, folder)
+        .await?)
+}
+
+/// What happens with finished work, per repository the person may see.
+#[tauri::command]
+pub async fn repo_finish_choices(state: State<'_, AppState>) -> ApiResult<Vec<RepoFinishChoice>> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.repo_finish_choices(&actor).await?)
+}
+
+/// Whether AmericanAI opens a repository's pull requests by itself: the
+/// owner's standing permission, given and taken back here. Audited.
+#[tauri::command]
+pub async fn repo_finish_choice_set(
+    state: State<'_, AppState>,
+    repository_id: String,
+    opens_itself: bool,
+) -> ApiResult<RepoFinishChoice> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .repo_set_finish_choice(&actor, &repository_id, opens_itself)
+        .await?)
+}
+
+/// The checklist from "connect GitHub" to the first pull request, read from
+/// the app each time. Without a repository it follows the newest one that
+/// has no pull request yet; `another` starts at connecting one more.
+#[tauri::command]
+pub async fn pull_request_guide(
+    state: State<'_, AppState>,
+    repository_id: Option<RepositoryId>,
+    another: Option<bool>,
+) -> ApiResult<PullRequestGuide> {
+    let actor = state.owner.current().await?.actor();
+    let about = match repository_id {
+        _ if another == Some(true) => GuideFor::Another,
+        Some(id) => GuideFor::Repository(id),
+        None => GuideFor::Latest,
+    };
+    Ok(state.core.pull_request_guide(&actor, about).await?)
+}
+
+/// Pull requests prepared for a task.
+#[tauri::command]
+pub async fn task_pull_requests(
+    state: State<'_, AppState>,
+    task_id: TaskId,
+) -> ApiResult<Vec<PullRequestView>> {
+    Ok(state
+        .reading(Readable::Task(task_id))
+        .await?
+        .task_pull_requests(task_id)
+        .await?)
+}
+
+/// Pull requests prepared in a repository, newest first.
+#[tauri::command]
+pub async fn repo_pull_requests(
+    state: State<'_, AppState>,
+    repository_id: String,
+) -> ApiResult<Vec<PullRequestView>> {
+    Ok(state
+        .reading(Readable::repository(&repository_id)?)
+        .await?
+        .repo_pull_requests(&repository_id)
+        .await?)
+}
+
+/// "Open pull request": pushes the task's branch and opens (or updates) it.
+/// `commit` is the one on the screen; newer work is refused.
+#[tauri::command]
+pub async fn pull_request_open(
+    state: State<'_, AppState>,
+    proposal_id: ProposalId,
+    commit: String,
+) -> ApiResult<PullRequestView> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .pull_request_open(&actor, proposal_id, &commit)
+        .await?)
+}
+
+/// Remove a repository from the app; its folder and its host are not touched.
+/// Nothing changes while work in it is unfinished; the answer names that work.
+#[tauri::command]
+pub async fn git_repository_forget(
+    state: State<'_, AppState>,
+    repository_id: RepositoryId,
+) -> ApiResult<RepositoryForgotten> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.repository_forget(&actor, repository_id).await?)
+}
+
+/// The system's folder dialog, for where a repository is downloaded to. The
+/// choice is only checked and used once it comes back with
+/// [`git_connect_repository`] or [`git_repository_download`].
+#[tauri::command]
+pub async fn git_repository_pick_folder(
+    state: State<'_, AppState>,
+    window: tauri::Window,
+) -> ApiResult<Option<std::path::PathBuf>> {
+    state.app_action(Action::SettingsChange).await?;
+    crate::save_dialog::pick_folder(&window).await
+}
+
+/// Give a repository to a company and, optionally, one of its projects.
+/// Nothing changes while another company's work in it is unfinished; the
+/// answer names that work.
+#[tauri::command]
+pub async fn git_repository_assign(
+    state: State<'_, AppState>,
+    repository_id: RepositoryId,
+    company_id: CompanyId,
+    project_id: Option<ProjectId>,
+) -> ApiResult<RepositoryAssignment> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .repository_assign(&actor, repository_id, company_id, project_id)
+        .await?)
 }

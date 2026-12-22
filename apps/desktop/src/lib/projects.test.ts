@@ -1,9 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { PROJECT_STATUSES } from "./api-projects";
 import { invalidationsFor, queryKeys } from "./events";
-import { MILESTONE_STATUS, PROJECT_NEXT, PROJECT_STATUS, describeCompletion, parseObjectives } from "./projects";
+import { MILESTONE_STATUS, PROJECT_NEXT, PROJECT_STATUS, describeCompletion, inProgressSplit, parseObjectives } from "./projects";
 
 describe("project presentation", () => {
+  it("counts as in progress only tasks someone works on, and the assigned ones that wait apart", () => {
+    expect(inProgressSplit({ by_status: { assigned: 3, in_progress: 1, reviewing: 1, testing: 1, ready: 4, blocked: 2 } })).toEqual({ working: 3, waiting: 3 });
+    expect(inProgressSplit({ by_status: { assigned: 2 } })).toEqual({ working: 0, waiting: 2 });
+    expect(inProgressSplit({ by_status: {} })).toEqual({ working: 0, waiting: 0 });
+  });
+
   it("labels every project status and mirrors the allowed moves", () => {
     for (const s of PROJECT_STATUSES) expect(PROJECT_STATUS[s].label.length).toBeGreaterThan(0);
     expect(PROJECT_NEXT.cancelled).toEqual([]);

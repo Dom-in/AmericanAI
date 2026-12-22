@@ -5,6 +5,7 @@
  * Rust field names; enums are serde `snake_case`). The Rust source of each type
  * is named beside it. Nothing else in the app calls `invoke` directly.
  */
+import type { AnswerSources } from "./api-knowledge";
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import type { ActivityNames } from "./activity";
 
@@ -56,6 +57,8 @@ interface ApiErrorPayload {
   key?: string;
   /** Values for the translated text. */
   params?: Record<string, string | number>;
+  /** Ids of what a refusal is about, for its button (lib/refusals.ts). Never shown. */
+  about?: Record<string, string>;
 }
 
 export class AppError extends Error {
@@ -64,6 +67,7 @@ export class AppError extends Error {
   readonly retryAfterSecs: number | null;
   readonly key: string | null;
   readonly params: Record<string, string | number>;
+  readonly about: Record<string, string>;
 
   constructor(payload: ApiErrorPayload) {
     super(payload.message);
@@ -73,6 +77,7 @@ export class AppError extends Error {
     this.retryAfterSecs = payload.retry_after_secs;
     this.key = payload.key ?? null;
     this.params = payload.params ?? {};
+    this.about = payload.about ?? {};
   }
 }
 
@@ -96,6 +101,7 @@ export function toAppError(value: unknown): AppError {
       retry_after_secs: value.retry_after_secs ?? null,
       key: typeof value.key === "string" ? value.key : undefined,
       params: typeof value.params === "object" && value.params !== null ? value.params : undefined,
+      about: typeof value.about === "object" && value.about !== null ? value.about : undefined,
     });
   }
   // Tauri itself rejected the call (bad arguments, missing permission, no backend).
@@ -118,7 +124,7 @@ export async function call<T>(command: string, args?: Record<string, unknown>): 
 // ---- provider catalogue (aai-gateway/src/catalog.rs) -----------------------
 
 /**
- * aai-gateway `ProviderKind` serde names, in `ProviderKind::ALL` order (46 kinds).
+ * aai-gateway `ProviderKind` serde names, in `ProviderKind::ALL` order (47 kinds).
  * The type stays open: a newer backend may send a kind this build does not list.
  */
 export const KNOWN_PROVIDER_KINDS = [
@@ -168,10 +174,14 @@ export const KNOWN_PROVIDER_KINDS = [
   "jan",
   "gpt4all",
   "chat_gpt_plan",
+  "paired_device",
 ] as const;
 
 export type KnownProviderKind = (typeof KNOWN_PROVIDER_KINDS)[number];
 export type ProviderKind = KnownProviderKind | (string & {});
+
+/** Another computer of the owner's. It is linked on the Bridge Network page, never added by hand. */
+export const PAIRED_DEVICE = "paired_device" satisfies KnownProviderKind;
 
 /** aai-gateway `Protocol`; open for the same reason. */
 export type Protocol = "open_ai_chat" | "anthropic_messages" | "ollama" | "bedrock" | "watsonx" | "mock" | (string & {});
@@ -499,6 +509,7 @@ export const EVENT_KINDS = [
   "agent_model_switched",
   "agent_recovered",
   "agent_loop_detected",
+  "orders_in_content",
   "manager_reassigned",
   "task_updated",
   "task_commented",
@@ -624,7 +635,7 @@ export interface ReviewWait {
 
 export type OverlapMode = "serialize" | "warn";
 
-export type OverlapKind = "held" | "warned" | "running_together" | "write_held" | "write_warned" | "delete_refused";
+export type OverlapKind = "held" | "owner_start" | "warned" | "running_together" | "write_held" | "write_warned" | "delete_refused";
 
 /** Two tasks expected (or found) to change the same files or modules. */
 export interface OverlapNotice {
@@ -755,6 +766,17 @@ export interface EmployeePatch {
   name?: string;
   title?: string;
   description?: string;
+  /** When they ask the owner; never looser than the company. */
+  approval_policy?: ApprovalPolicy;
+}
+
+/** An employee whose job is gone: the owner decides when they ask (aai-app jobs/kept_rules.rs). */
+export interface UnclearJobRule {
+  employee_id: EmployeeId;
+  employee_name: string;
+  company_name: string;
+  job: string;
+  company_approval_policy: ApprovalPolicy;
 }
 
 export interface EmployeeSummary {
@@ -859,8 +881,13 @@ export const TASK_STATUSES = ["backlog", "planned", "ready", "assigned", "in_pro
 export type TaskStatus = (typeof TASK_STATUSES)[number];
 export const PRIORITIES = ["low", "normal", "high", "critical"] as const;
 export type Priority = (typeof PRIORITIES)[number];
-export const TASK_CATEGORIES = ["feature", "bug", "improvement", "research", "tech_debt", "infrastructure", "documentation", "testing", "release", "other"] as const;
+export const TASK_CATEGORIES = ["feature", "bug", "improvement", "research", "tech_debt", "infrastructure", "documentation", "testing", "release", "writing", "design", "communication", "analysis", "other"] as const;
 export type TaskCategory = (typeof TASK_CATEGORIES)[number];
+/** aai-tasks `KindSuggestion`: fixed rules over the words of the title, or else of the job title. */
+export interface KindSuggestion {
+  category: TaskCategory;
+  from: "title" | "job";
+}
 
 /** `Actor` (tagged `kind`, content `id`). */
 export type Actor = { kind: "owner" } | { kind: "system" } | { kind: "employee"; id: EmployeeId };
@@ -1222,6 +1249,14 @@ export interface ToolExecution {
 
 export type ApprovalStatus = "pending" | "approved" | "rejected" | "executed";
 
+/** Why a call is held by the check for secrets in what employees send out. Never the secret. */
+export interface OutgoingHold {
+  /** e.g. `github_token`, `stored_credential`. */
+  kinds: string[];
+  /** Where it was going; null when that is not known. */
+  destination: string | null;
+}
+
 export interface ApprovalRequest {
   id: ApprovalId;
   tool: string;
@@ -1244,6 +1279,8 @@ export interface ApprovalRequest {
   created_at: IsoDateTime;
   decided_at: IsoDateTime | null;
   executed_at: IsoDateTime | null;
+  /** Set when the call would send out a secret; `arguments` then lack it. */
+  outgoing?: OutgoingHold | null;
 }
 
 export interface ToolResult {
@@ -1390,6 +1427,8 @@ export interface ApprovalView {
   task_title: string | null;
   company_name: string | null;
   policy: ApprovalPolicy | null;
+  /** Set when the employee is retired or suspended: it can only be denied. */
+  left?: "task_employee_retired" | "task_employee_suspended" | null;
 }
 
 export interface CompanyOverview {
@@ -1453,6 +1492,9 @@ export interface EmployeeProfileView {
   chain_of_command: EmployeeSummary[];
   direct_reports: EmployeeSummary[];
   effective_tools: string[];
+  /** When this employee asks the owner: the company's policy, or their own if stricter. */
+  approval_policy: ApprovalPolicy;
+  company_approval_policy: ApprovalPolicy;
   permissions: string[];
   /** Grants with no tool behind them in this build. */
   unbacked_tools: string[];
@@ -1474,6 +1516,8 @@ export interface TaskView {
   approvals: ApprovalRequest[];
   executing: boolean;
   last_error: WorkError | null;
+  /** aai-app `LeftAssignee`: its employee is retired or suspended, so the task does not start. */
+  left_assignee?: "task_employee_retired" | "task_employee_suspended" | null;
 }
 
 export interface RunDetail {
@@ -1491,6 +1535,8 @@ export interface RunDetail {
   trace: RunTrace;
   /** Steps whose answer stopped at its output limit (aai-runtime RunState.cut_offs). */
   cut_offs: CutOff[];
+  /** Knowledge Base documents the app gave the employee for this work. */
+  sources: AnswerSources;
 }
 
 /** A step whose answer was cut off at its output limit. `output_tokens`: as the provider reported, `null` if it did not. */
@@ -1709,6 +1755,7 @@ export const api = {
   departmentCreate: (department: NewDepartment) => call<Department>("department_create", { department }),
   employeeProfile: (id: EmployeeId) => call<EmployeeProfileView>("employee_profile", { id }),
   employeeHire: (employee: NewEmployee) => call<Employee>("employee_hire", { employee }),
+  jobRulesUnclear: () => call<UnclearJobRule[]>("job_rules_unclear"),
   employeeUpdate: (id: EmployeeId, patch: EmployeePatch) => call<Employee>("employee_update", { id, patch }),
   employeeSetStatus: (id: EmployeeId, status: EmploymentStatus) => call<Employee>("employee_set_status", { id, status }),
   employeeReinstate: (id: EmployeeId) => call<Employee>("employee_reinstate", { id }),
@@ -1721,6 +1768,7 @@ export const api = {
   taskBoard: (companyId: CompanyId) => call<Board>("task_board", { companyId, projectId: null }),
   taskGet: (id: TaskId) => call<TaskView>("task_get", { id }),
   taskCreate: (task: NewTask) => call<Task>("task_create", { task }),
+  taskKindSuggest: (title: string, job: string | null) => call<KindSuggestion | null>("task_kind_suggest", { title, job }),
   taskUpdate: (id: TaskId, patch: TaskPatch) => call<Task>("task_update", { id, patch }),
   taskTransition: (id: TaskId, transition: Transition) => call<TransitionOutcome>("task_transition", { id, transition }),
   taskAssign: (id: TaskId, employeeId: EmployeeId | null) => call<Task>("task_assign", { id, employeeId }),

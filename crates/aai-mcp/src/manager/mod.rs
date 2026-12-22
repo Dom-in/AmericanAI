@@ -13,11 +13,13 @@
 
 mod calls;
 mod connections;
+mod gate;
 mod tools;
 mod workforce;
 
 pub use calls::{CallApproval, CallPreview, CallRequest};
 pub use connections::{ConnectionState, LaunchStatus, ServerStatus};
+pub use gate::CallGate;
 pub use tools::{McpToolInfo, ToolSyncReport};
 pub use workforce::{WorkforceApproval, WorkforceServer, WorkforceState, WorkforceTool};
 
@@ -122,6 +124,8 @@ pub(crate) struct Inner {
     pub(crate) reaper_started: AtomicBool,
     /// Set by [`McpManager::with_token_store`].
     pub(crate) sign_ins: OnceLock<Arc<SignIns>>,
+    /// Set by [`McpManager::with_call_gate`].
+    pub(crate) gate: OnceLock<Arc<dyn CallGate>>,
 }
 
 /// Cloneable handle to the MCP subsystem.
@@ -141,6 +145,7 @@ impl McpManager {
                 slots: Mutex::new(HashMap::new()),
                 reaper_started: AtomicBool::new(false),
                 sign_ins: OnceLock::new(),
+                gate: OnceLock::new(),
             }),
         }
     }

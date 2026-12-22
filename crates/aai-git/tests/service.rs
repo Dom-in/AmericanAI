@@ -6,7 +6,7 @@ mod support;
 use aai_core::id::{EmployeeId, ProjectId, TaskId};
 use aai_git::local::{PushOptions, Repo};
 use aai_git::policy::{KeywordRule, RepoPolicy, Rule};
-use aai_git::pr::{PrMode, TemplateVars, Templates, TracePrState};
+use aai_git::pr::{PrMode, ProposalState, TemplateVars, Templates, TracePrState};
 use aai_git::provider::{MergeStrategy, NewRelease, ProviderKind, RepoQuery};
 use aai_git::service::*;
 use aai_git::{
@@ -86,6 +86,7 @@ impl Fixture {
         self.service
             .connect_repository(NewConnectedRepo {
                 account_id: Some(account.id),
+                company_id: None,
                 project_id: Some(ProjectId::new()),
                 owner: "Acme".into(),
                 name: "Widgets".into(),
@@ -203,6 +204,7 @@ async fn tokens_live_in_the_token_store_never_in_the_database() {
         .service
         .connect_repository(NewConnectedRepo {
             account_id: repo.account_id,
+            company_id: None,
             project_id: None,
             owner: "acme".into(),
             name: "widgets".into(),
@@ -581,6 +583,21 @@ async fn manual_mode_prepares_and_waits_auto_pr_opens() {
         ),
         (Some(TracePrState::DraftPrepared), None, Some(task), Some(7))
     );
+    // It is kept with its commit and files, so a person can open it.
+    let prepared = f
+        .service
+        .proposals()
+        .for_branch(repo.id, "aai/ada/fix-crash")
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        (prepared.state, prepared.task_id, prepared.pr_number),
+        (ProposalState::Ready, Some(task), None)
+    );
+    assert_eq!(prepared.head_commit, commit);
+    assert_eq!(prepared.files.len(), 1);
+    assert_eq!(prepared.files[0].path, "src/fix.rs");
 
     // AutoPr: the pull request is created from the templates.
     repo.pr_mode = PrMode::AutoPr;
@@ -594,6 +611,17 @@ async fn manual_mode_prepares_and_waits_auto_pr_opens() {
         panic!("auto_pr must open a PR")
     };
     assert_eq!(pull_request.number, 100);
+    let prepared = f
+        .service
+        .proposals()
+        .for_branch(repo.id, "aai/ada/fix-crash")
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        (prepared.state, prepared.pr_number),
+        (ProposalState::Open, Some(100))
+    );
     let notice = opened.try_recv().expect("an opened PR is announced");
     assert_eq!(
         (
@@ -1028,4 +1056,68 @@ async fn a_provider_refusal_at_merge_time_is_an_error_not_a_success() {
         "a refused merge is not recorded as merged"
     );
     let _ = &f.tmp;
+}
+
+// ---- what the app publishes itself -----------------------------------------------------
+
+struct Stored(Result<&'static str, String>);
+
+#[async_trait::async_trait]
+impl aai_git::StoredCredentials for Stored {
+    async fn stored(&self) -> Result<Arc<aai_security::KnownSecrets>, String> {
+        let secret = self.0.clone()?;
+        Ok(Arc::new(aai_security::KnownSecrets::new([secret])))
+    }
+}
+
+#[tokio::test]
+async fn what_the_app_publishes_itself_must_not_hold_a_secret() {
+    let f = fixture().await;
+    let repo = f.connect(PrMode::Manual, RepoPolicy::permissive()).await;
+    let base = f.local.head_commit().await.unwrap();
+    // Assembled at run time: no scanner should flag this file.
+    let key = ["ghp_", "aB3dE5gH7jK9mN1pQ2rS4tU6vW8xY0zC1dEf"].concat();
+    let odd = "plum7Harbour2Violet9Ostrich4Kettle";
+    let clean = f.work_branch(&repo, "work", "a.txt", "fine\n").await;
+    let with = |answer| {
+        f.service
+            .clone()
+            .with_stored_credentials(Arc::new(Stored(answer)))
+    };
+    let service = with(Ok(odd));
+    let check = async |commit: &str, texts: &[&str]| {
+        service
+            .check_leaving(&repo, &f.local, &base, commit, texts)
+            .await
+    };
+    check(&clean, &["Add a", "Adds a."]).await.unwrap();
+    for body in [format!("Test with {key}"), format!("Test with {odd}")] {
+        let e = check(&clean, &["Add a", &body]).await.unwrap_err();
+        let said = e.to_string();
+        assert!(matches!(e, GitError::Forbidden(_)), "{said}");
+        assert!(!said.contains(&body[10..22]), "{said}");
+    }
+    // Without the stored credentials the answer would be a guess.
+    let blind = with(Err("locked".into()));
+    let e = blind
+        .check_leaving(&repo, &f.local, &base, &clean, &[])
+        .await;
+    assert!(e.is_err());
+
+    // In a file, although this repository has no rule against it, and also
+    // after a later commit took it out.
+    write(&f.dir, "a.txt", &format!("{odd}\n"));
+    f.local.add_all().await.unwrap();
+    let held = f.local.commit("Add it", &ident("Ada")).await.unwrap();
+    write(&f.dir, "a.txt", "fine\n");
+    f.local.add_all().await.unwrap();
+    f.local.commit("Remove it", &ident("Ada")).await.unwrap();
+    let now = f.local.head_commit().await.unwrap();
+    assert!(check(&now, &[]).await.is_err());
+    // What the host already has is not published again.
+    let held = f.local.rev_parse(&held).await.unwrap();
+    service
+        .check_leaving(&repo, &f.local, &held, &now, &[])
+        .await
+        .unwrap();
 }

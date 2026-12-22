@@ -1,14 +1,17 @@
-/** An app's official logo where its owner allows that, or else a tile with its first letter. */
+/** An app's official logo where its owner allows that, or else a tile with an icon of what it does. */
 import { cx } from "@/components/ui";
+import type { AppCategory } from "@/lib/api-apps";
 import "../art.css";
+import { appGlyph } from "./glyphs";
 import { logoOf, tileHue } from "./logos";
 
-export function AppLogo({ id, name }: { id: string; name: string }) {
+export function AppLogo({ id, name, category }: { id: string; name: string; category: AppCategory }) {
   const logo = logoOf(id);
   if (!logo) {
+    const Glyph = appGlyph(id, category);
     return (
       <span className={cx("market-art", "market-tile", `market-hue-${tileHue(id)}`)} aria-hidden>
-        {name.trim().charAt(0).toUpperCase()}
+        <Glyph strokeWidth={1.7} />
       </span>
     );
   }

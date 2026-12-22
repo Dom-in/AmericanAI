@@ -1,11 +1,11 @@
 export default {
   "state.ok": "gotowe",
   "state.error": "błąd",
-  "state.held": "czeka na Ciebie",
+  "state.held": "czeka na ciebie",
   "state.running": "trwa",
   "state.cancelled": "anulowane",
   "state.unknown": "wynik nieznany",
-  heldBody: "Nic nie uruchomiono: to wywołanie czeka na Twoją decyzję.",
+  heldBody: "Nic nie uruchomiono: to wywołanie czeka na twoją decyzję.",
   openInbox: "Otwórz skrzynkę przeglądów",
   input: "Wejście",
   output: "Wyjście",

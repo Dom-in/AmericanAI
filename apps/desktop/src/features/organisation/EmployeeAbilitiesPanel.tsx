@@ -1,9 +1,11 @@
-import { RiskMark } from "@/components/work";
 import { TIER_LABEL, tierFromRating } from "@/features/fallback-blocks/logic";
+import { toolLabel } from "@/features/hire-from-profile/logic";
+import { RulesLink } from "@/features/permissions/RulesLink";
 import type { EmployeeProfileView } from "@/lib/api";
 import { t as tt } from "@/lib/i18n";
 import { modelName } from "@/lib/modelName";
 import { useModels } from "@/lib/queries";
+import { AskRuleSelect } from "./AskRule";
 
 /** Skills, responsibilities, authority, tools, model policy and workload. */
 export function EmployeeAbilitiesPanel({ view }: { view: EmployeeProfileView }) {
@@ -42,7 +44,7 @@ export function EmployeeAbilitiesPanel({ view }: { view: EmployeeProfileView }) 
           </dd>
           <dt>{tt("org.mayDecide")}</dt>
           <dd>
-            <RiskMark risk={e.profile.decision_authority} /> <span className="muted">{tt("org.andBelow")}</span>
+            {e.status === "retired" ? tt(`companies.policy.${view.approval_policy}`) : <AskRuleSelect id={e.id} name={e.name} company={view.company_approval_policy} rule={view.approval_policy} />}
           </dd>
           <dt>{tt("org.tools")}</dt>
           <dd className="chip-row">
@@ -50,8 +52,8 @@ export function EmployeeAbilitiesPanel({ view }: { view: EmployeeProfileView }) 
               <span className="muted">{tt("org.noTools")}</span>
             ) : (
               view.effective_tools.map((t) => (
-                <span key={t} className="tag mono">
-                  {t}
+                <span key={t} className={toolLabel(t) === t ? "tag mono" : "tag"} title={t}>
+                  {toolLabel(t)}
                 </span>
               ))
             )}
@@ -60,6 +62,7 @@ export function EmployeeAbilitiesPanel({ view }: { view: EmployeeProfileView }) 
                 {tt("org.notInVersion")} <span className="mono">{view.unbacked_tools.join(", ")}</span>
               </span>
             )}
+            {e.status !== "retired" && <RulesLink companyId={e.company_id} person={e} />}
           </dd>
           <dt>{tt("org.modelPolicy")}</dt>
           <dd>

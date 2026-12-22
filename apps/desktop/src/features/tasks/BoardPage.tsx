@@ -3,7 +3,6 @@ import { AlertTriangle, ClipboardCheck, Plus, Search, X } from "lucide-react";
 import { useCallback, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { Link } from "react-router";
 import { ConfirmDialog } from "@/components/Dialog";
-import { failText } from "@/components/LoadProblem";
 import { Avatar, CompanyGate, CompanyPicker, PriorityMark } from "@/components/work";
 import { ApplySelect, Button, EmptyState, ErrorState, IconButton, Skeleton, Switch, cx } from "@/components/ui";
 import { api, type BoardLane, type ColumnKey, type MoveOutcome, type OverlapNotice, type ReviewWait, type Task } from "@/lib/api";
@@ -19,7 +18,10 @@ import { SpendChip } from "./TaskCost";
 import { DueMark } from "./DueMark";
 import { isChatAnswer, matchesAssignee, matchesText } from "./due";
 import { t as tt } from "@/lib/i18n";
-import { taskTitle } from "@/lib/backendText";
+import { backendLine, taskTitle } from "@/lib/backendText";
+import { failText } from "@/components/LoadProblem";
+import { RefusalStep } from "@/components/Refusal";
+import { fromBackend } from "@/lib/refusals";
 
 export function BoardPage() {
   const [creating, setCreating] = useState(false);
@@ -55,6 +57,16 @@ interface Refusal {
   title: string;
   message: string;
   details: string[];
+  /** What was refused, for the button that helps. */
+  error: Error | null;
+}
+
+/** aai-tasks `MoveRefusalKind`: the ones the task page puts right. */
+function moveRefused(task: Task, outcome: Extract<MoveOutcome, { outcome: "refused" }>): Error | null {
+  const code = ({ terminal: "task_closed", dependencies_incomplete: "task_waits", unverified_criteria: "task_unproven", open_subtasks: "subtasks_open", pull_request_not_merged: "pull_request_open", needs_assignee: "task_unassigned" } as const)[outcome.kind];
+  if (!code) return null;
+  const count = { task_waits: outcome.blocking_tasks.length, task_unproven: outcome.unverified_criteria.length, subtasks_open: outcome.open_subtasks.length }[code as string] ?? 0;
+  return fromBackend({ code, message: outcome.message, facts: { task: taskTitle(task.title), count }, about: { task: task.id, company: task.company } });
 }
 
 interface DragState {
@@ -77,20 +89,22 @@ function refusalOf(task: Task, outcome: Extract<MoveOutcome, { outcome: "refused
   if (outcome.open_subtasks.length > 0) details.push(tt("tasks.openSubtasks", { list: outcome.open_subtasks.map((s) => s.title).join(", ") }));
   // The message already names the allowed moves when the transition itself is the problem.
   if (outcome.kind !== "invalid_transition" && outcome.allowed.length > 0) details.push(tt("tasks.canGoTo", { from: TASK_STATUS[outcome.from].label, list: outcome.allowed.map((s) => TASK_STATUS[s].label).join(", ") }));
-  return { title: tt("tasks.notMoved", { title: task.title }), message: outcome.message, details };
+  const error = moveRefused(task, outcome);
+  return { title: tt("tasks.notMoved", { title: task.title }), message: error ? failText(error) : outcome.message, details, error };
 }
 
 /** Overlap kinds that mean the task (or one of its writes) is waiting. */
-const WAITING_OVERLAPS = new Set<OverlapNotice["kind"]>(["held", "write_held", "delete_refused"]);
+const WAITING_OVERLAPS = new Set<OverlapNotice["kind"]>(["held", "owner_start", "write_held", "delete_refused"]);
 
 function OverlapMark({ notices }: { notices: OverlapNotice[] }) {
   const waiting = notices.some((n) => WAITING_OVERLAPS.has(n.kind));
-  const reasons = notices.map((n) => n.reason).join("\n");
+  const label = notices.some((n) => n.kind === "owner_start") ? tt("tasks.heldForYou") : waiting ? tt("tasks.overlapHeld") : tt("tasks.overlapWarn");
+  const reasons = notices.map((n) => backendLine(n.reason)).join("\n");
   return (
     <span className="agent-status agent-status-warn" title={reasons}>
-      <span aria-hidden>{waiting ? tt("tasks.overlapHeld") : tt("tasks.overlapWarn")}</span>
+      <span aria-hidden>{label}</span>
       <span className="sr-only">
-        {waiting ? tt("tasks.overlapHeld") : tt("tasks.overlapWarn")}: {reasons}
+        {label}: {reasons}
       </span>
     </span>
   );
@@ -120,7 +134,7 @@ function HeldAfterStop({ companyId, count }: { companyId: string; count: number 
   const start = useMutation({
     mutationFn: () => api.workStartHeld(companyId),
     onSuccess: (r) => toast("success", tt("tasks.startHeldDone", { started: r.started, waiting: r.still_held })),
-    onError: (e) => toast("error", tt("tasks.startHeldFailed"), failText(e)),
+    onError: (e) => toast("error", tt("tasks.startHeldFailed"), e),
     onSettled: () => void client.invalidateQueries({ queryKey: queryKeys.tasks }),
   });
   if (count === 0) return null;
@@ -184,7 +198,7 @@ function Board({ companyId, creating, onCreatingChange }: { companyId: string; c
     },
     onError: (e, { task }) => {
       setInterrupt(null);
-      setRefusal({ title: tt("tasks.notMoved", { title: task.title }), message: e.message, details: [] });
+      setRefusal({ title: tt("tasks.notMoved", { title: task.title }), message: failText(e), details: [], error: e });
     },
   });
 
@@ -241,6 +255,7 @@ function Board({ companyId, creating, onCreatingChange }: { companyId: string; c
               </p>
             ))}
           </div>
+          <RefusalStep error={refusal.error} />
           <IconButton icon={X} label={tt("ui.dismiss")} onClick={() => setRefusal(null)} />
         </div>
       )}

@@ -3,8 +3,8 @@
 
 use aai_app::AppCore;
 use aai_core::ApprovalPolicy;
+use aai_core::EventKind;
 use aai_core::id::{CompanyId, EmployeeId, TaskId};
-use aai_core::{CoreError, EventKind};
 use aai_gateway::*;
 use aai_org::{NewCompany, NewEmployee, PauseScope, RoleKind};
 use aai_tasks::{NewTask, TaskStatus};
@@ -94,7 +94,8 @@ async fn a_paused_employee_is_not_started_and_resuming_picks_the_work_up() {
 
     let refused = w.core.start_task_work(task).await;
     match refused {
-        Err(CoreError::Conflict(m)) => {
+        Err(e) if e.is_refused_for(aai_core::RefusalCode::EmployeePaused) => {
+            let m = e.to_string();
             assert!(m.contains("held") && m.contains("On holiday"), "{m}")
         }
         other => panic!("a paused employee was started: {other:?}"),
@@ -152,7 +153,7 @@ async fn a_company_pause_holds_every_employee_and_only_a_person_can_pause() {
         .unwrap();
     assert!(matches!(
         w.core.start_task_work(task).await,
-        Err(CoreError::Conflict(_))
+        Err(e) if e.is_refused_for(aai_core::RefusalCode::CompanyPaused)
     ));
     assert!(w.core.work_held(None)[0].reason.contains("company paused"));
 }

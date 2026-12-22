@@ -189,6 +189,8 @@ export default {
   "signal.sent_back": "From a send-back",
   "signal.accepted": "From accepted work",
   "signal.repeated_failure": "From repeated failures",
+  "signal.failure": "From work that went wrong",
+  "signal.corrected": "From your message in the chat",
   "reviewer.you": "you",
   "reviewer.system": "the system",
   "reviewer.manager": "a manager",

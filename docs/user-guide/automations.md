@@ -1,11 +1,16 @@
 # Automations
 
 Automations are work that starts on a schedule, on an event, or when you choose
-**Run now**. Open **Work > Automations**.
+**Run now**. Open **More > Automations**. There are three ways to make one: from a
+ready-made starter, from a sentence with a schedule, or from an event on GitHub.
 
 Automations act as the system, never as you. Risky steps wait for your decision,
 and the emergency stop halts them: while it is engaged, no automation runs or
 takes its next step.
+
+Work that an automation started is stricter than work you start. Its tools are
+refused unless a lasting permission covers the exact call, even for reading a file.
+Try an automation with **Run now** before you rely on it.
 
 ## Create one from a starter
 
@@ -16,7 +21,7 @@ takes its next step.
    company.
 4. Choose **Create, switched off**. Nothing happens until you switch it on.
 
-Starters in this build include:
+Starters include:
 
 | Starter | What it does |
 |---|---|
@@ -31,6 +36,72 @@ Starters in this build include:
 
 Which of these show **Use** depends on what this version can run; trust the
 dialog.
+
+## Describe a schedule in one sentence
+
+1. Choose **New automation**, then **On a schedule**.
+2. Write what should happen and when, for example "Every Monday at 9, summarise
+   open pull requests". The sentence is read on this computer, without AI.
+3. Check the next times, the cost and what the employee may use. Then choose
+   **Confirm and switch on**, or save it switched off.
+
+**More choices** in the last step holds the two options below. For an automation
+you already have, open the three dots in its row and choose **Checks and AI
+model**.
+
+## Work only when something changed
+
+Under **Do the work**, instead of **Every time**, choose what to watch. At each
+scheduled time the app looks first, without using AI. Only when something changed
+does the employee get the task, together with what changed.
+
+| Watch | What counts as a change |
+|---|---|
+| A web page | Its text is different. The employee gets the new and the removed lines |
+| A feed (RSS or Atom) | An entry that was not there before. An entry that disappears does not count |
+| A file in the company's work folder | Its text is different; for other files, its size or time |
+| A folder in the company's work folder | A file was added, removed or changed, in subfolders too |
+| A connected repository | New commits on the main branch |
+
+Good to know:
+
+- The app looks for the first time when you save. What is there at that moment
+  counts as already seen. If that look does not work, nothing is saved and you see
+  why.
+- The history shows **Checked, nothing new** with the time, so you can see that it
+  looked. A look that did not work shows as **Failed** with the reason, never as
+  nothing new. It is tried again at the next scheduled time, but not sooner than
+  the time shown in the row; after several failures in a row that takes up to four
+  hours. A change in the meantime is not lost.
+- The app looks with the employee's own permissions: **Fetch web pages** for pages and
+  feeds, **Read workspace files** for files and folders, **Use git** for repositories. What the employee
+  may not read, or would have to ask you for, is a failed check.
+- Addresses inside your own network stay blocked, as for employees, and so do pages
+  behind a sign-in.
+- Only the first 60,000 characters of a page are compared. A page that shows the
+  current time, a counter or changing ads looks changed every time.
+- What the employee saves in a watched folder counts as a change too. Watch a
+  folder the employee does not write to.
+- **Run now** always starts the work, without looking.
+- The app keeps the last thing it saw on this computer, without anything that looks
+  like a password or key, to compare with it next time.
+
+## Choose an AI model for one automation
+
+**AI model** is **The employee's usual model** unless you pick one of your
+connected models. Your choice applies only to the tasks this automation creates.
+
+If the chosen model cannot be used, for example because its account was removed or
+signed out:
+
+- The row says why, and the app tells you once.
+- Another of the employee's models takes over, in the employee's usual backup order,
+  but only if it is known to cost no more than the one you chose.
+- If there is none, the task waits. It goes on when the model works again or when you
+  choose another one.
+
+Company budgets and account limits apply as always. If you delete the automation,
+tasks it already created use the employee's usual model.
 
 ## Start one from GitHub
 
@@ -97,7 +168,7 @@ Choose the bin icon (**Delete automation**) and confirm. It stops running and it
 definition is removed. Its past runs stay in the history, and the tasks and
 messages it created are kept. This cannot be undone.
 
-## Coming soon
+## What is not there
 
-Building your own automation from scratch is not in this version; automations are
-created from starters.
+Automations with several steps come only from the starters. You cannot put your own
+steps together.

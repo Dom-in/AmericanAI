@@ -145,7 +145,10 @@ pub(super) fn hiring_human(actor: &Actor, company: CompanyId) -> CoreResult<()> 
 fn to_recruitment(proposal: &HireProposal) -> CoreResult<RecruitmentRequest> {
     let json = serde_json::to_value(&proposal.request)
         .map_err(|e| CoreError::Internal(format!("hire request: {e}")))?;
-    serde_json::from_value(json).map_err(|e| CoreError::Internal(format!("hire request: {e}")))
+    let mut request: RecruitmentRequest = serde_json::from_value(json)
+        .map_err(|e| CoreError::Internal(format!("hire request: {e}")))?;
+    request.approval_policy = Some(proposal.approval_policy);
+    Ok(request)
 }
 
 fn check_purpose(profile: &JobProfile, purpose: Option<&StatedPurpose>) -> CoreResult<()> {
@@ -306,6 +309,25 @@ impl AppCore {
                 return Err(e);
             }
         }
+        if let Some(p) = hire
+            .stated_purpose
+            .as_ref()
+            .filter(|_| profile.spec.requires_authorisation)
+        {
+            self.record_change(
+                actor,
+                ChangeRecord::new("job.hire.stated_purpose", "employee")
+                    .id(employee.id)
+                    .company(hire.company_id)
+                    .details(serde_json::json!({
+                        "job": profile.title(),
+                        "purpose": p.purpose,
+                        "statement": p.statement.trim(),
+                        "rights_confirmed": p.rights_confirmed,
+                    })),
+            )
+            .await;
+        }
         if unrated {
             self.record_change(
                 actor,
@@ -459,6 +481,9 @@ pub(super) async fn hire_models(
             let unrated_choice = reasons.is_empty() && unrated;
             match (min.and_then(Tier::rank), tier.rank()) {
                 (Some(need), Some(have)) if have >= need => {}
+                // A model nobody has rated may still be chosen; only what else is
+                // against it is worth saying.
+                (Some(_), _) if unrated && !reasons.is_empty() => {}
                 (Some(_), _) => {
                     tools_open &= unrated;
                     reasons.push(format!(

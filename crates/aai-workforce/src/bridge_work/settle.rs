@@ -12,7 +12,10 @@ use tokio::sync::broadcast::error::RecvError;
 
 impl RemoteWork {
     async fn settle_outcome(&self, offload: &Offload, outcome: &TaskOutcome) -> CoreResult<()> {
-        let name = &offload.device_name;
+        let _moving = self.moving.lock().await;
+        if !self.is_open(offload).await? {
+            return Ok(());
+        }
         let error = outcome
             .error
             .as_deref()
@@ -30,14 +33,24 @@ impl RemoteWork {
                 } else {
                     error.clone()
                 };
-                return self.settle_returned(offload, &why).await;
+                return self.bring_back(offload, &why).await;
             }
         };
-        if !self.claim(offload.bridge_task_id, state, &detail).await? {
-            return Ok(());
-        }
+        let applied = self.apply_outcome(offload, outcome, &error).await;
+        self.claim(offload.bridge_task_id, state, &detail).await?;
+        applied
+    }
+
+    /// Put the device's result or failure on the task.
+    async fn apply_outcome(
+        &self,
+        offload: &Offload,
+        outcome: &TaskOutcome,
+        error: &str,
+    ) -> CoreResult<()> {
+        let name = &offload.device_name;
         let task = self.tasks.get_task(offload.task_id).await?;
-        if task.status != TaskStatus::InProgress {
+        if !self.is_still_away(offload).await? {
             // The owner moved the task meanwhile; the device's word does not override that.
             tracing::info!(task = %offload.task_id, status = %task.status, "a paired device's result arrived for a task that changed meanwhile; not applied");
             return Ok(());

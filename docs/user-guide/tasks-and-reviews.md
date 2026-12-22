@@ -5,7 +5,7 @@ an employee, start work, and check the result.
 
 ## Create a task
 
-1. Open **Work > Tasks** (pick the company with the company picker) and choose
+1. Open **More > Tasks** (pick the company with the company picker) and choose
    **New task**.
 2. Fill in:
 
@@ -73,7 +73,7 @@ last attempt to work failed, a box says why; choose **Dismiss** once handled.
 ## Review finished work
 
 When an employee hands in a task that has acceptance criteria, it stops on
-**Work > Reviews** under **Work to review** until you have checked each one.
+**More > Approvals** under **Work to review** until you have checked each one.
 
 1. Read the employee's summary. **Read the full run** opens the transcript.
 2. For each criterion, the card says either "Already has passing evidence",
@@ -85,9 +85,30 @@ When an employee hands in a task that has acceptance criteria, it stops on
    - **Send back**: write **What needs to change**. Keep **Start work again
      straight away** on to have the employee work on it again immediately.
 
+## See the tests
+
+**More > Testing** lists every test run of a company, newest first: the command,
+who ran it, the project and task, how it ended and when. Filter by project or
+result, and open a run to read what it printed (secrets removed).
+
+- **Where results come from.** The app starts the test command itself and records
+  its exit code. Employees have no way to write a result. "Passed" needs exit code
+  0 from the test tool itself; a script that ends without an error is shown as
+  **Unclear**, and a command that ran nothing as **No tests ran**.
+- **Out of date** means files in the task's folder changed after the run.
+  Committing the same files does not count as a change. Files git ignores, such as
+  build output, are not compared.
+- **Run tests** runs a test command you approved for a repository, in its own
+  folder or a task's. **Run again** on a run opens the same choice.
+- **As proof.** A task's page and its card on Approvals show its recorded runs. Open
+  one that passed and choose **Use as proof** for a criterion. A run never proves
+  anything by itself, because the employee may have changed the tests too.
+- **Not listed:** tests an employee runs inside another app, such as Claude Code.
+  That app does not report exit codes to this one.
+
 ## Own this result
 
-**Work > Results** gives one employee a result to reach instead of a list of
+**More > Results** gives one employee a result to reach instead of a list of
 tasks. You write the result, how you will know it is done, the deadline and the
 spending limit. Saving starts nothing: work and spending begin when you choose
 **Start**.
@@ -106,7 +127,7 @@ spending limit. Saving starts nothing: work and spending begin when you choose
   not hold them), failed calls a provider still charges for, and paid web
   search.
 - **Ask me first** holds the kinds of action you tick until you answer on
-  **Reviews**, even when the company's policy would allow them. A job never gives
+  **Approvals**, even when the company's policy would allow them. A job never gives
   an employee a new permission. What each kind covers:
   - "goes online" covers web search, reading web pages, every connected app
     (MCP server), also one that runs on this PC, and everything under "sends or
@@ -130,20 +151,72 @@ spending limit. Saving starts nothing: work and spending begin when you choose
 
 ## Lessons
 
-Employees learn from your reviews. When you send work back with feedback, or
-accept work with every criterion checked, the employee keeps a lesson that is
-given to its later tasks.
+Employees learn from their work. A short lesson is kept, and given to the same
+employee's later tasks, when:
+
+- you send work back with feedback;
+- you accept work with every criterion checked;
+- you correct finished work in the chat and press **Remember this as a lesson?**
+  at your message. You see the words first and can change them; without that
+  press nothing is learned from the chat;
+- work goes wrong. AmericanAI looks at what was recorded (steps used, tool
+  errors, answers cut off, a refused request) and picks the likely reason by
+  fixed rules. No AI model is asked, so this costs nothing.
+
+Employees who work through a coding app (such as Claude Code) get their
+lessons too, together with their job title and what they are responsible for.
+
+**More > What your team has learned** shows every lesson, the task it came
+from and whether it helped. AmericanAI compares similar tasks of that employee
+before and after the lesson. With too few of them it says "Not enough data
+yet". A lesson that clearly helped stays. One that did not help is no longer
+used. You can:
+
+- **Keep** a lesson, so AmericanAI does not put it away;
+- **Change** its words;
+- **Forget** it;
+- **Undo** your last decision, or use a lesson again that was put away;
+- **Pass on** a lesson that is kept to colleagues with the same job title or work
+  in the same project. Nobody gets it before you choose them, and each of them
+  tries it on their own work.
+
+When the same work was finished three times (the same words in the title,
+numbers and names of
+months left out), AmericanAI drafts a skill from the latest run and shows it
+under **For you to do**. You read it and approve or reject it on the **Skills**
+page; nobody can use it before that.
+
+**For you to do** also lists things only you can change, such as choosing another AI
+model. AmericanAI never changes a model, a permission, a budget or an account
+because of a lesson. **What went wrong** lists the latest failed work with the
+likely reason, or says that the reason is not known.
+
+**Who does what best** puts employees, and AI models, side by side for the same
+kind of work: how many finished tasks had no problems. Someone is named only
+when each has done at least 10 such tasks and the difference is clear; before
+that it says "Not enough data yet". Tasks of the kind "Other" are left out,
+because they cannot be compared. Who gets the work stays your choice.
+Under each name you also see what a usual task took: time (without waiting and
+review), tokens and cost. A figure that was not recorded for every task is "not
+known"; work through a coding app never has a known cost. These figures do not
+decide who is named.
+
+The **Kind of work** of a new task is suggested by fixed rules from the words of
+its title or, when the title says nothing, from the job title of the person it is
+assigned to. You see it in the task form and can choose another kind there, or
+later with **Edit**. Tasks made in other ways get theirs from the title only.
 
 On an employee's profile, the **Lessons** panel shows:
 
 - the acceptance rate and number of send-backs;
-- each lesson, with a delete button (deleting cannot be undone; the review it
-  came from stays in the task history);
-- the **Learn from reviews** switch. With it off, nothing new is learned and
-  lessons are not given to runs. Existing lessons are kept.
+- each lesson, with a delete button. Deleting removes the lesson and its history
+  for good; the review it came from stays in the task history;
+- the **Learn from reviews** switch. With it off, nothing new is learned from
+  reviews or failures and lessons are not given to runs. Existing lessons are
+  kept.
 
 ## Projects
 
-**Work > Projects** groups tasks under objectives, with milestones. Progress is
+**More > Projects** groups tasks under objectives, with milestones. Progress is
 counted from the tasks themselves. You can also have the CEO draft a project:
 see [Planning](planning.md).

@@ -8,7 +8,7 @@ import { Badge, Button, EmptyState, ErrorState, Metric, Page, Panel, Skeleton, S
 import { projectsApi, type ProjectStatus, type ProjectView } from "@/lib/api-projects";
 import { queryKeys } from "@/lib/events";
 import { formatDateTime, formatRelative } from "@/lib/format";
-import { MILESTONE_STATUS, PROJECT_NEXT, PROJECT_STATUS, describeCompletion } from "@/lib/projects";
+import { MILESTONE_STATUS, PROJECT_NEXT, PROJECT_STATUS, describeCompletion, inProgressSplit } from "@/lib/projects";
 import { useOrgView, useProject } from "@/lib/queries";
 import { TASK_STATUS } from "@/lib/work";
 import { TaskDialog } from "@/features/tasks/TaskDialog";
@@ -68,6 +68,7 @@ function ProjectBody({ view }: { view: ProjectView }) {
   const changeStatus = (status: ProjectStatus) => (status === "cancelled" ? setConfirmCancel(true) : setStatus.mutate(status));
   const next = PROJECT_NEXT[project.status];
   const c = progress.counts;
+  const split = inProgressSplit(c);
 
   return (
     <>
@@ -99,7 +100,7 @@ function ProjectBody({ view }: { view: ProjectView }) {
                 ))}
               </select>
             )}
-            <Button icon={Pencil} onClick={() => setEditing(true)} disabled={project.status === "cancelled"}>
+            <Button icon={Pencil} onClick={() => setEditing(true)} why={project.status === "cancelled" && tt("whyOff.projectOver")}>
               {tt("common.edit")}
             </Button>
           </div>
@@ -125,7 +126,7 @@ function ProjectBody({ view }: { view: ProjectView }) {
         <div className="metric-strip" aria-label={tt("projects.progress")}>
           <Metric label={tt("projects.progress")} value={describeCompletion(progress.completion)} note={progress.completion?.basis === "effort" ? tt("projects.weightedByEffort") : tt("projects.countedInTasks")} />
           <Metric label={tt("companies.openTasks")} value={String(c.remaining)} note={view.dashboard.unassigned_open > 0 ? tt("projects.nUnassigned", { count: view.dashboard.unassigned_open }) : tt("projects.allAssigned")} tone={view.dashboard.unassigned_open > 0 ? "warn" : undefined} />
-          <Metric label={tt("projects.inFlight")} value={String(c.in_flight)} />
+          <Metric label={tt("projects.inFlight")} value={String(split.working)} note={split.waiting > 0 ? tt("projects.waitingToStart", { count: split.waiting }) : undefined} />
           <Metric label={tt("projects.blockedOrFailed")} value={String(c.blocked + c.failed)} tone={c.blocked + c.failed > 0 ? "danger" : undefined} />
           <Metric label={tt("projects.overdue")} value={String(c.overdue)} tone={c.overdue > 0 ? "warn" : undefined} />
         </div>
@@ -154,7 +155,7 @@ function ProjectBody({ view }: { view: ProjectView }) {
         title={tt("projects.tasksCount", { count: view.tasks.length })}
         flush
         actions={
-          <Button size="sm" variant="primary" icon={Plus} onClick={() => setAddingTask(true)} disabled={project.status === "cancelled" || project.status === "completed"}>
+          <Button size="sm" variant="primary" icon={Plus} onClick={() => setAddingTask(true)} why={(project.status === "cancelled" || project.status === "completed") && tt("whyOff.projectOver")}>
             {tt("projects.newTask")}
           </Button>
         }
@@ -205,7 +206,7 @@ function ProjectBody({ view }: { view: ProjectView }) {
         title={tt("projects.milestones")}
         flush
         actions={
-          <Button size="sm" icon={Plus} onClick={() => setAddingMilestone(true)} disabled={project.status === "cancelled"}>
+          <Button size="sm" icon={Plus} onClick={() => setAddingMilestone(true)} why={project.status === "cancelled" && tt("whyOff.projectOver")}>
             {tt("projects.addMilestone")}
           </Button>
         }

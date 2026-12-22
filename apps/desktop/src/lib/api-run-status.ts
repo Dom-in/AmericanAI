@@ -4,6 +4,7 @@
  * employee's words. Same mirroring rules as `api.ts`.
  */
 import { call, type ActiveWork, type EmployeeId, type IsoDateTime, type RunId, type TaskId } from "./api";
+import type { BackendRefusal } from "./refusals";
 
 /** aai-app `RunPhase`. */
 export type RunPhase = "working" | "done" | "waiting" | "stopped";
@@ -16,6 +17,7 @@ export const RUN_REASONS = [
   "in_review",
   "approval",
   "decided",
+  "ask_again",
   "model_limit",
   "no_model",
   "model_sign_in",
@@ -31,6 +33,19 @@ export const RUN_REASONS = [
   "blocker",
   "launch_refused",
   "no_run_limit",
+  "repository_company",
+  "choose_repository",
+  "download_repository",
+  "repository_closed",
+  "repository_not_trusted",
+  "agent_files",
+  "files_not_allowed",
+  "files_not_allowed_company",
+  "agent_too_old",
+  "changes_denied",
+  "some_changes_denied",
+  "nothing_changed",
+  "git_missing",
   "no_token_limit_sent",
   "rewound",
   "work_error",
@@ -86,5 +101,7 @@ export const runStatusKey = (of: { runId: RunId } | { employeeId: EmployeeId }) 
 export const runStatusApi = {
   run: (runId: RunId) => call<RunStatusLine>("run_status", { runId }),
   employee: (employeeId: EmployeeId) => call<RunStatusLine | null>("employee_run_status", { employeeId }),
+  /** The first thing that still keeps a task from being worked on; null when nothing does. */
+  taskHold: (taskId: TaskId) => call<BackendRefusal | null>("task_hold", { taskId }),
   keepGoing: (runId: RunId) => call<ActiveWork>("run_keep_going", { runId }),
 };

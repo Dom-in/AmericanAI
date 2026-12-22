@@ -5,13 +5,15 @@
 //! work layer's live state. A value that is not known is `None`.
 
 use crate::AppCore;
+use crate::left_assignee::LeftAssignee;
 use crate::work::{ActiveWork, RecoveryReport, WorkError};
 use aai_core::id::{CompanyId, EmployeeId, RunId, TaskId};
 use aai_core::{ApprovalPolicy, CoreError, CoreResult};
 use aai_gateway::Message;
+use aai_memory::knowledge::{Sources, Work};
 use aai_org::{Company, CompanyStats, Department, Employee, EmployeeSummary, OrgChart};
 use aai_runtime::{AgentStatus, HandoverReport, ModelRef, ProgressNotes, Run, ToolExecution};
-use aai_security::Actor;
+use aai_security::{Action, Actor};
 use aai_tasks::{
     CompanyTaskStats, EmployeeWorkload, Priority, StatusReason, Task, TaskDetail, TaskFilter,
     TaskStatus, TimelineEntry,
@@ -81,6 +83,8 @@ pub struct ApprovalView {
     pub company_name: Option<String>,
     /// The company's approval policy at the time of reading: the rule that held the call.
     pub policy: Option<ApprovalPolicy>,
+    /// Set when the employee is retired or suspended: it can only be denied.
+    pub left: Option<LeftAssignee>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -160,6 +164,10 @@ pub struct EmployeeProfileView {
     pub direct_reports: Vec<EmployeeSummary>,
     /// Tool grants in force now: the employee's own, limited by company policy.
     pub effective_tools: Vec<String>,
+    /// When this employee asks the owner: the company's policy, or the
+    /// employee's own if that is stricter.
+    pub approval_policy: ApprovalPolicy,
+    pub company_approval_policy: ApprovalPolicy,
     /// The exact registry permissions those grants translate to.
     pub permissions: Vec<String>,
     /// Grants with no registered tool behind them: they change nothing yet.
@@ -186,6 +194,9 @@ pub struct TaskView {
     pub approvals: Vec<ApprovalRequest>,
     pub executing: bool,
     pub last_error: Option<WorkError>,
+    /// The open task's employee is retired or suspended: it does not start
+    /// until someone else has it or they are brought back.
+    pub left_assignee: Option<LeftAssignee>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -205,6 +216,8 @@ pub struct RunDetail {
     pub trace: crate::run_trace::RunTrace,
     /// Steps whose answer stopped at its output limit.
     pub cut_offs: Vec<aai_runtime::CutOff>,
+    /// Knowledge Base documents the app gave the employee for this work.
+    pub sources: Sources,
 }
 
 const WORKING: &[AgentStatus] = &[
@@ -320,9 +333,15 @@ impl Lookup {
         ApprovalView {
             employee_name: employee.map(|e| e.name.clone()),
             employee_title: employee.map(|e| e.title.clone()),
+            left: employee.and_then(LeftAssignee::of),
             task_title: request.task_id.and_then(|t| self.titles.get(&t).cloned()),
             company_name: company.map(|c| c.name.clone()),
-            policy: company.map(|c| c.policy.approval_policy),
+            policy: company.map(|c| {
+                let own = employee.and_then(|e| e.profile.approval_policy);
+                own.map_or(c.policy.approval_policy, |own| {
+                    c.policy.approval_policy.stricter(own)
+                })
+            }),
             request,
         }
     }
@@ -446,7 +465,8 @@ impl AppCore {
                 .approvals()
                 .list_pending(Some(company))
                 .await?
-                .len(),
+                .len()
+                + self.launch_questions(Some(company)).await?,
             blocked_tasks: look.briefs(TaskStatus::Blocked, Some(company)),
             reviewing_tasks: self.reviewing_briefs(&look, Some(company)).await?,
             company: record,
@@ -505,7 +525,8 @@ impl AppCore {
         let accepted = self.accepted_awaiting_merge(None).await?.len();
         Ok(WorkCounts {
             working: self.running_map().len(),
-            pending_approvals: self.tools.approvals().list_pending(None).await?.len(),
+            pending_approvals: self.tools.approvals().list_pending(None).await?.len()
+                + self.launch_questions(None).await?,
             // Accepted work that only waits for its merge needs no review.
             reviewing_tasks: count(TaskStatus::Reviewing).saturating_sub(accepted),
             blocked_tasks: count(TaskStatus::Blocked),
@@ -723,6 +744,8 @@ impl AppCore {
                 .map(summary_of)
                 .collect(),
             effective_tools,
+            approval_policy: self.org.approval_policy_of(id).await?,
+            company_approval_policy: company.policy.approval_policy,
             permissions,
             unbacked_tools,
             workload: self
@@ -747,15 +770,15 @@ impl AppCore {
     pub async fn task_view(&self, id: TaskId) -> CoreResult<TaskView> {
         let detail = self.tasks.task_detail(id).await?;
         let company = self.org.get_company(detail.task.company).await?;
-        let assignee = match detail.task.assignee {
-            Some(e) => self
-                .org
-                .get_employee(e)
-                .await
-                .ok()
-                .map(|e| EmployeeSummary::of(&e, None)),
+        let employee = match detail.task.assignee {
+            Some(e) => self.org.get_employee(e).await.ok(),
             None => None,
         };
+        let left_assignee = employee
+            .as_ref()
+            .filter(|_| !detail.task.status.is_terminal())
+            .and_then(LeftAssignee::of);
+        let assignee = employee.map(|e| EmployeeSummary::of(&e, None));
         let running = self.running_map();
         let titles = HashMap::from([(id, detail.task.title.clone())]);
         let runs = self.engine.store().list_for_task(id).await?;
@@ -784,14 +807,32 @@ impl AppCore {
             approvals,
             executing: running.contains_key(&id),
             last_error: self.work_error(id),
+            left_assignee,
             detail,
         })
     }
 
     pub async fn run_detail(&self, actor: &Actor, id: RunId) -> CoreResult<RunDetail> {
-        self.require_run_view(actor, id).await?;
         let store = self.engine.store();
         let run = store.get(id).await?;
+        let company = self
+            .require_run(actor, Action::RunView, run.id, run.employee_id)
+            .await?;
+        let mut transcript = store.messages(id).await?;
+        let mut executions = store.executions(id).await?;
+        let mut sources = Sources::default();
+        if let Some(c) = company {
+            let work = Work::Run(id);
+            sources = self
+                .knowledge_sources(actor, c, std::slice::from_ref(&work))
+                .await?
+                .remove(&work)
+                .unwrap_or_default();
+        }
+        if let Some(concealed) = self.concealed_for(actor, id, company).await? {
+            concealed.conceal(&mut transcript);
+            concealed.conceal_executions(&mut executions);
+        }
         let mut titles = HashMap::new();
         if let Some(task) = run.task_id
             && let Ok(t) = self.tasks.get_task(task).await
@@ -804,8 +845,9 @@ impl AppCore {
             notes: run.state.notes.clone(),
             result: run.state.result.clone(),
             cut_offs: run.state.cut_offs.clone(),
-            transcript: store.messages(id).await?,
-            executions: store.executions(id).await?,
+            transcript,
+            executions,
+            sources,
             handovers: store.handovers(id).await?,
             tool_calls: self.tools.audit().for_run(id).await?,
             project_notes: aai_workforce::ProjectNotesStore::new(self.db.pool().clone())

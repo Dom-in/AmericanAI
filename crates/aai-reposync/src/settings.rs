@@ -27,6 +27,47 @@ fn valid_remote_name(name: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
 }
 
+/// The owner's settings on their own, for what is built before [`RepoSync`].
+#[derive(Clone)]
+pub struct SettingsReader {
+    store: crate::store::Store,
+}
+
+impl SettingsReader {
+    pub fn new(db: &aai_storage::Db) -> Self {
+        Self {
+            store: crate::store::Store::new(db.pool().clone()),
+        }
+    }
+
+    pub async fn get(&self, repo: RepositoryId) -> SyncResult<RepoSyncSettings> {
+        self.store.settings(repo).await
+    }
+}
+
+#[async_trait::async_trait]
+impl aai_git::service::WorkBranches for SettingsReader {
+    async fn work_branch(&self, repo: &ConnectedRepo) -> aai_git::GitResult<String> {
+        let settings = self.get(repo.id).await.map_err(git_error)?;
+        Ok(settings.effective_work_branch(repo))
+    }
+
+    async fn open_to_employees(&self, repo: &ConnectedRepo) -> aai_git::GitResult<bool> {
+        Ok(self
+            .get(repo.id)
+            .await
+            .map_err(git_error)?
+            .selected_for_agents)
+    }
+}
+
+fn git_error(e: SyncError) -> aai_git::GitError {
+    match e {
+        SyncError::Git(e) => e,
+        e => aai_git::GitError::invalid(e.to_string()),
+    }
+}
+
 impl RepoSync {
     /// Every agent branch/PR of the repository, on any base. The screen
     /// marks those whose `base_branch` is not the current work branch.

@@ -28,11 +28,16 @@ pub const PROTOCOL_MIN: u16 = 1;
 ///
 /// Version 3 adds [`Message::HaltAck`]: the node confirms the stop. Without
 /// it the hub can only say that it sent one.
-pub const PROTOCOL_MAX: u16 = 3;
+///
+/// Version 4 adds [`Message::ModelsRequest`]: the hub asks for the model list
+/// when its owner has just allowed the node to serve models.
+pub const PROTOCOL_MAX: u16 = 4;
 /// First protocol version with [`Message::Halt`].
 pub const HALT_VERSION: u16 = 2;
 /// First protocol version with [`Message::HaltAck`].
 pub const HALT_ACK_VERSION: u16 = 3;
+/// First protocol version with [`Message::ModelsRequest`].
+pub const MODELS_REQUEST_VERSION: u16 = 4;
 /// Largest frame either side accepts. Larger payloads must be chunked.
 pub const MAX_FRAME_BYTES: usize = 1024 * 1024;
 /// Raw bytes per file chunk (before base64).
@@ -143,7 +148,11 @@ pub enum RejectReason {
 pub enum CloseReason {
     Revoked,
     Replaced,
+    /// The other end goes away and may be back: leases go on until they run
+    /// out.
     Shutdown,
+    /// The owner switched the Bridge off there. Nothing may go on for it.
+    SwitchedOff,
     Timeout,
     ProtocolError,
 }
@@ -356,6 +365,9 @@ pub enum Message {
     ModelsAdvertise {
         models: Vec<Value>,
     },
+    /// Hub -> node (version 4 and later): send your model list now. A node
+    /// that does not grant `serve_inference` does not answer.
+    ModelsRequest,
 
     // --- resources and logs ---
     ResourceReport {
@@ -449,6 +461,7 @@ impl Message {
             Self::InferenceEnd { .. } => "inference_end",
             Self::InferenceCancel { .. } => "inference_cancel",
             Self::ModelsAdvertise { .. } => "models_advertise",
+            Self::ModelsRequest => "models_request",
             Self::ResourceReport { .. } => "resource_report",
             Self::LogRequest { .. } => "log_request",
             Self::LogResponse { .. } => "log_response",

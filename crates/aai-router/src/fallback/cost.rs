@@ -7,7 +7,7 @@
 //! or the catalogue saying so. Unknown is never treated as free or cheap.
 
 use crate::selection::Candidate;
-use aai_gateway::ProviderKind;
+use aai_gateway::{ModelInfo, Pricing, ProviderKind};
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
 
@@ -61,11 +61,37 @@ pub fn cost_class(candidate: &Candidate, catalog: Option<&dyn CostCatalog>) -> C
     if candidate.local {
         return CostClass::Local;
     }
-    let facts = catalog.and_then(|c| c.facts(candidate.provider, &candidate.model_id));
+    remote_cost_class(
+        candidate.provider,
+        &candidate.model_id,
+        candidate.pricing.as_ref(),
+        catalog,
+    )
+}
+
+/// [`cost_class`] of a model on an account, outside any choice.
+pub(crate) fn registered_cost_class(
+    provider: ProviderKind,
+    model: &ModelInfo,
+    catalog: Option<&dyn CostCatalog>,
+) -> CostClass {
+    if provider.descriptor().local {
+        return CostClass::Local;
+    }
+    remote_cost_class(provider, &model.model_id, model.pricing.as_ref(), catalog)
+}
+
+fn remote_cost_class(
+    provider: ProviderKind,
+    model_id: &str,
+    pricing: Option<&Pricing>,
+    catalog: Option<&dyn CostCatalog>,
+) -> CostClass {
+    let facts = catalog.and_then(|c| c.facts(provider, model_id));
     if facts.and_then(|f| f.free_tier) == Some(true) {
         return CostClass::Free;
     }
-    let (input, output) = match &candidate.pricing {
+    let (input, output) = match pricing {
         Some(p) => (Some(p.input_per_mtok), Some(p.output_per_mtok)),
         None => (
             facts.and_then(|f| f.input_per_mtok),
@@ -121,7 +147,7 @@ mod tests {
     use super::*;
     use crate::fallback::test_db::candidate;
     use aai_core::id::AccountId;
-    use aai_gateway::{InfoSource, Pricing};
+    use aai_gateway::InfoSource;
 
     struct Catalog;
     impl CostCatalog for Catalog {

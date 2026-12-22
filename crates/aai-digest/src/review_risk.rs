@@ -18,13 +18,15 @@
 //! | Files changed and no test was recorded | 10 |
 //! | A claim the record contradicts | 15 |
 //! | A side-effecting call whose outcome is not known | 10 |
+//! | Files changed by an outside agent, whose work the app did not do itself | 15 |
+//! | An outside agent worked and its files could not be read | 15 |
 //!
 //! Size that could not be measured (binary or oversized files) adds nothing
 //! and is listed as a reason so the owner knows the size is a floor.
 //!
 //! The level is the band of the score (below 15 low, below 35 medium, below
 //! 60 high, else critical), and never below the held action's own risk
-//! class. The inbox sorts by score, highest first.
+//! class. An outside agent's changes, read or not, are therefore never low. The inbox sorts by score, highest first.
 
 use aai_core::RiskLevel;
 use serde::Serialize;
@@ -77,6 +79,10 @@ pub struct ReviewFacts {
     pub tests: TestEvidence,
     pub contradicted_claims: usize,
     pub unconfirmed_calls: usize,
+    /// Files an outside agent changed (from git).
+    pub outside_agent_files: usize,
+    /// An outside agent worked, and what it changed could not all be read.
+    pub files_unknown: bool,
 }
 
 /// One reason an item got its rank, with the points it added.
@@ -95,6 +101,8 @@ pub enum RiskFactor {
     NoTests,
     ContradictedClaims { count: usize },
     UnconfirmedCalls { count: usize },
+    OutsideAgent { count: usize },
+    FilesUnknown,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -204,6 +212,17 @@ pub fn rank(facts: &ReviewFacts) -> RiskRank {
             },
             10,
         );
+    }
+    if facts.outside_agent_files > 0 {
+        add(
+            RiskFactor::OutsideAgent {
+                count: facts.outside_agent_files,
+            },
+            15,
+        );
+    }
+    if facts.files_unknown {
+        add(RiskFactor::FilesUnknown, 15);
     }
 
     let score = reasons.iter().map(|r| r.points).sum();

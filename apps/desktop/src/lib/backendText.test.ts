@@ -2,13 +2,70 @@ import { afterEach, describe, expect, it } from "vitest";
 import { backendLine, backendText, eventText, taskTitle } from "./backendText";
 import { integrityProblems } from "./audit";
 import type { AuditIntegrity } from "./api-audit";
-import { LOCALES, loadLocale, messagesOf, setLocale } from "@/lib/i18n";
+import { LOCALES, loadLocale, messagesOf, setLocale, t } from "@/lib/i18n";
 
 afterEach(() => setLocale("en"));
 
 const EXHAUSTED = 'all options exhausted: mock-fast on "Practice": account disabled; mock-smart on "Practice": account disabled';
 
+describe("a task's work folder", () => {
+  // The sentences of aai-app dev_workspaces and aai-git worktree.rs, as they arrive.
+  it.each([
+    ["an employee is working on this task; stop the work first", "folder.working"],
+    ['conflict: "Preview" is still running in this repository; stop it first', "folder.actionRuns"],
+    ["something is running in this folder; stop it first", "folder.running"],
+    ["conflict: the emergency stop is on; nothing is deleted until you release it", "folder.stopped"],
+    ["conflict: the folder changed since you looked at it, so nothing was deleted; look at it again", "folder.changed"],
+    ["conflict: this folder holds commits that are on no branch (0123456789); put them on a branch first", "folder.looseCommits"],
+    ["conflict: the workspace's folder is no longer on this computer", "folder.gone"],
+    ["conflict: D:\\w\\a was replaced by a link to another place, so the app does not touch it", "folder.link"],
+    ["conflict: a program still uses this folder, so nothing was deleted (x); close it and clean up again", "folder.inUse"],
+    ["conflict: some files of the folder could not be deleted (x); clean up again", "folder.leftOver"],
+  ])("knows %s", (text, key) => {
+    expect(backendText(text).key).toBe(key);
+  });
+
+  it("names the loose commit", () => {
+    expect(backendLine("this folder holds commits that are on no branch (0123456789); put them on a branch first")).toContain("0123456789");
+  });
+});
+
 describe("backend text", () => {
+  // As aai-runtime, aai-security, aai-org, aai-workforce and aai-extagent write them.
+  it.each([
+    ["waiting for a person to approve `fs_write` (approval 01a299c5-2389-758c-85bd-fcf63a152d63)", "wait.approve"],
+    ["no standing or run permission covers this exact action", "perm.none"],
+    ["the owner has not allowed this employee to change files", "perm.files"],
+    ["claude-code finished; its changes await review", "wait.outsideWork"],
+    ["claude-code on this computer is too old to keep its changes inside the work folder (version: 1.2.3)", "start.appTooOld"],
+    ["this work was delegated by employee 01a299c5, who has no permission for this action; delegated work never gets more autonomy than whoever asked", "perm.asker"],
+    ["delete actions at critical risk need a person's approval every time; they can never be allowed permanently", "perm.always"],
+    ["the approval rule of the job this employee was hired for counts again", "jobRules.again"],
+    ["Updated details of Elena (Editor)", "audit.details"],
+    ["invalid input: path refused: D:\\old\\w: outside the company's worktree folder D:\\new\\w", "folder.outside"],
+  ])("knows %s", async (text, key) => {
+    await setLocale("pl");
+    const shown = backendText(text);
+    expect(shown.key).toBe(key);
+    expect(shown.text).not.toMatch(/approv|permission|employee|folder D:/);
+  });
+
+  it("says why work did not go on, and keeps the English behind it", async () => {
+    await setLocale("pl");
+    const raw = "Work did not continue: invalid input: path refused: D:\\old\\w: outside the company's worktree folder D:\\new\\w";
+    const shown = backendText(raw);
+    expect(shown.text).toBe("Praca nie ruszyła dalej: Pliki tego zadania są poza folderem tej firmy, więc aplikacja ich nie rusza.");
+    expect(shown.detail).toBe(raw);
+    expect(backendLine("Work did not continue: something new")).toBe("Praca nie ruszyła dalej: something new");
+  });
+
+  it("says why a linked PC did not do a task", () => {
+    expect(backendLine('Returned from paired device "DESKTOP": it declined the task (its owner said no)')).toBe("Came back from DESKTOP: its owner said no");
+    expect(backendLine('Returned from paired device "DESKTOP": it stopped answering (disconnected or too slow)')).toBe("Came back from DESKTOP: it stopped answering");
+    expect(backendLine('The work failed on paired device "DESKTOP": something new')).toBe("It did not work on DESKTOP: something new");
+    expect(backendLine("the time allowed without asking is over")).toBe("the time without asking ended there");
+  });
+
   it("translates the router's 'all options exhausted' and keeps the English as detail", async () => {
     await setLocale("pl");
     const shown = backendText(EXHAUSTED);
@@ -27,6 +84,44 @@ describe("backend text", () => {
     expect(backendLine("Waiting for an available model: ")).toBe("Czeka na wolny model AI.");
     expect(backendText("no eligible option, waiting for the owner: x on \"y\": too slow").key).toBe("router.notAllowed");
     expect(backendText("all options exhausted: no models are registered (connect an account and discover its models)").key).toBe("router.noModels");
+  });
+
+  it("translates what the bell says about models, accounts and automations", async () => {
+    await setLocale("pl");
+    const lines: [string, string][] = [
+      ["Ola switching model: provider unavailable", "Ola potrzebuje innego modelu AI"],
+      ["Ola resumed work: Raport", "Ola wraca do pracy: Raport"],
+      ["Account unavailable", "Konto AI nie działa"],
+      ['account "atrapa" is now unavailable', "Konta „atrapa” nie można teraz używać."],
+      ["Usage limit reached: Praca", "Konto AI osiągnęło limit: Praca"],
+      ["Automation needs your answer: Faktury", "Automatyzacja czeka na twoją odpowiedź: Faktury"],
+      ["Ola was interrupted; progress saved", "Ola: praca przerwana, postęp zapisany"],
+      ['authentication failed: {"error":{"message":"Incorrect API key"}}', "Usługa AI odrzuciła klucz."],
+      ["rate limited (retry after 120s)", "Usługa AI prosi, aby poczekać: za dużo żądań."],
+      ["network error: local server is not running", "Nie udało się połączyć z usługą AI."],
+    ];
+    for (const [raw, shown] of lines) expect(backendLine(raw)).toBe(shown);
+  });
+
+  it("says which account blocks the work and what the owner can do", async () => {
+    await setLocale("pl");
+    const key = backendText('Waiting for an available model: all options exhausted: a on "Lokalny": account disabled; b on "Praca": account paused after rejected credentials: needs the owner\'s attention');
+    expect(key.text).toContain("Klucz konta „Praca” został odrzucony");
+    expect(key.text).toContain("Konta AI");
+    const local = new Date();
+    local.setUTCHours(22, 51, 0, 0);
+    const time = `${String(local.getHours()).padStart(2, "0")}:${String(local.getMinutes()).padStart(2, "0")}`;
+    for (const why of ["in cooldown until 22:51 UTC", "paused after credits or usage limit until 22:51 UTC"]) {
+      const rest = backendText(`Waiting for an available model: all options exhausted: b on "Praca": account ${why}`);
+      expect(rest.text).toContain(`„Praca” po błędzie odpoczywa do ${time}`);
+    }
+  });
+
+  it("says why a task waits for another one, and when the owner has to start it", async () => {
+    await setLocale("pl");
+    expect(backendLine('Waits for "Fix the pool": both change src/db.rs. It starts when that work ends.')).toMatch(/„Fix the pool”.*ruszy samo/);
+    expect(backendLine('Waited for "Fix the pool", which has ended, but cannot start yet: conflict: busy. It is tried again by itself.')).toContain("spróbuje ponownie");
+    expect(backendLine("Waited for another task when everything was stopped. It does not start by itself any more: start it when you are ready.")).toContain("Rozpocznij pracę");
   });
 
   it("translates fixed reasons and stop sources, with parameters", async () => {
@@ -73,7 +168,10 @@ describe("notifications in the bell", () => {
     expect(backendLine("Task completed")).toBe("Zadanie ukończone");
     expect(backendLine("Task completed: Answer a message in the chat")).toBe("Zadanie ukończone: Odpowiedz na wiadomość na czacie");
     expect(backendLine("Approval needed: Alex")).toBe("Potrzebna zgoda: Alex");
+    expect(backendText('provider overloaded or server error (500): {"error":"x"}')).toMatchObject({ text: expect.stringContaining("ma awarię"), detail: expect.stringContaining("500") });
+    expect(backendLine("the AI answered with nothing, also when asked again")).toMatch(/pustą wiadomością/);
     expect(backendLine("Emergency stop released")).toBe("Wyłączono zatrzymanie awaryjne");
+    expect(backendLine("permission denied: everything was stopped, so the request to the model was ended")).toContain("Włączono zatrzymanie awaryjne");
     expect(backendText("Alex completed: Napisz odpowiedź\n\nThe owner is talking with you")).toMatchObject({ text: "Alex ma gotowe: Napisz odpowiedź", key: "notify.finished" });
   });
 
@@ -190,6 +288,15 @@ describe("audit trail problems", () => {
   });
 });
 
+describe("the notice about planted orders", () => {
+  it("is in plain words and keeps the name", () => {
+    expect(backendText("A text tried to give orders").key).toBe("orders.title");
+    const body = backendText("Ada read something that tries to give AI employees orders (read file NOTES.md). Ada was told not to follow it.");
+    expect(body.key).toBe("orders.body");
+    expect(body.text).toContain("Ada read a text");
+  });
+});
+
 describe("backend messages", () => {
   it("has every key in every language", async () => {
     await Promise.all(LOCALES.map((l) => loadLocale(l.code)));
@@ -199,5 +306,59 @@ describe("backend messages", () => {
       const keys = new Set([...messagesOf(code).keys()].filter((k) => k.startsWith("backend.")));
       expect(english.filter((k) => !keys.has(k)), code).toEqual([]);
     }
+  });
+});
+
+describe("why a backup could not be copied or read", () => {
+  it("says what is wrong with the path", () => {
+    expect(backendText("invalid input: D:\\none is not an existing folder").key).toBe("backup.noFolder");
+    expect(backendText("conflict: D:\\x\\a.aaibak already exists; nothing was overwritten").key).toBe("backup.exists");
+    expect(backendText("invalid input: D:\\x\\a.aaibak is not a backup file").key).toBe("backup.notFound");
+  });
+});
+
+describe("why a plan could not be drafted", () => {
+  afterEach(() => setLocale("en"));
+  it("is translated through every prefix, with the AI's own words kept as the detail", async () => {
+    await setLocale("pl");
+    expect(backendLine("planner model failed: provider error: no model can serve this request: no models are registered (connect an account and discover its models)")).toContain("Nie ma jeszcze żadnych modeli AI");
+    const bad = "the model produced no valid output in 3 attempt(s); errors of the last attempt: missing field `tasks`";
+    expect(backendText(bad)).toMatchObject({ key: "plan.noValidOutput", detail: bad });
+  });
+
+  it("names the owner's own rules as the reason, not a fault, and says what to change", () => {
+    const none = (list: string) => backendText(`planner model failed: provider error: no model can serve this request: ${list}`);
+    const rules = none("2 models excluded: not in the employee's fallback chain; 1 excluded: a ChatGPT plan and an OpenAI API key never replace each other by themselves; choose this account to use it; 1 excluded: estimated cost above the $0.5 per-request cap; 1 excluded: account disabled");
+    expect(rules.key).toBe("router.noFit");
+    expect(rules.text).toBe([t("backend.router.noFit"), t("backend.router.why.chain"), t("backend.router.why.choose"), t("backend.router.why.cost")].join(" "));
+    expect(rules.text).not.toMatch(/failed|over its limit/);
+    expect(rules.detail).toContain("account disabled");
+    const why = (reason: string) => none(`1 model excluded: ${reason}`).text.replace(`${t("backend.router.noFit")} `, "");
+    for (const [reason, key] of [
+      ["account excluded by preferences", "off"],
+      ["provider OpenAI excluded by preferences", "off"],
+      ["account reached its $20 monthly spend limit", "limit"],
+      ["account in cooldown until 14:32 UTC", "paused"],
+      ["account paused after rate limit until 14:32 UTC", "paused"],
+      ["account paused after sign-in failure: needs the owner's attention", "attention"],
+      ["not eligible for this employee: too weak; too slow", "notAllowed"],
+      ["pricing unknown (known pricing required)", "cost"],
+      ["no vision support", "ability"],
+      ["context window too small (about 9000 tokens needed)", "size"],
+      ["already failed for this work", "failed"],
+      ["model no longer offered by its account", "gone"],
+      ["not a local model (local only requested)", "rule"],
+    ] as const)
+      expect(why(reason), reason).toBe(t(`backend.router.why.${key}`));
+    // A reason this version does not know: nothing is guessed, the English stays behind Details.
+    expect(none("1 model excluded: something new")).toMatchObject({ text: t("backend.router.noFit"), key: "router.noFit" });
+  });
+});
+
+describe("a list of permissions that has changed", () => {
+  it("is said in the app's language, as the backend writes it", () => {
+    const said = backendText("conflict: what comes into effect with this has changed; look at the list again");
+    expect(said).toEqual({ text: t("backend.perm.listChanged"), detail: null, key: "perm.listChanged" });
+    expect(said.text).toContain("Nothing was changed");
   });
 });

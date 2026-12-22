@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { ConfirmDialog } from "@/components/Dialog";
 import { Disclosure } from "@/components/Disclosure";
+import { Spot } from "@/components/Spot";
 import { TaskBriefRow } from "@/features/companies/TaskBriefRow";
 import { RunRow } from "@/components/work";
 import { Button, EmptyState, ErrorState, Page, Panel, Skeleton } from "@/components/ui";
@@ -20,6 +21,7 @@ import { WakeRulesPanel } from "@/features/pauses/WakeRulesPanel";
 import { FallbackChainEditor } from "@/features/fallback-blocks/FallbackChainEditor";
 import { fallbackChainApi } from "@/lib/api-staffing";
 import { t as tt } from "@/lib/i18n";
+import { ComebackDialog } from "./ComebackDialog";
 import { EditEmployeeDialog } from "./EditEmployeeDialog";
 import { EmployeeAbilitiesPanel } from "./EmployeeAbilitiesPanel";
 import { PlanFirstSetting } from "@/features/plan-first/PlanFirstSetting";
@@ -68,6 +70,7 @@ function Profile({ view }: { view: EmployeeProfileView }) {
   const client = useQueryClient();
   const [editing, setEditing] = useState(false);
   const [retiring, setRetiring] = useState(false);
+  const [returning, setReturning] = useState(false);
   const [failure, setFailure] = useState<{ what: string; error: Error } | null>(null);
   const org = useOrgView(e.company_id, false);
   const retired = e.status === "retired";
@@ -96,7 +99,7 @@ function Profile({ view }: { view: EmployeeProfileView }) {
 
   return (
     <>
-      <EmployeeHero view={view} org={org.data} busy={act.isPending} onAct={(action) => act.mutate(action)} onEdit={() => setEditing(true)} />
+      <EmployeeHero view={view} org={org.data} busy={act.isPending} onAct={(action) => act.mutate(action)} onEdit={() => setEditing(true)} onBringBack={() => setReturning(true)} />
       {!retired && <EmployeePlanNote employeeId={e.id} name={e.name} profile={view} />}
       {failure && <ErrorState error={failure.error} title={failure.what} />}
 
@@ -151,9 +154,11 @@ function Profile({ view }: { view: EmployeeProfileView }) {
         </Disclosure>
       )}
       {!retired && (
-        <Disclosure title={tt("pauses.wakeTitle")} summary={tt("companyScreens.wakeHint")}>
-          <WakeRulesPanel employeeId={e.id} />
-        </Disclosure>
+        <Spot id="wake-rules">
+          <Disclosure title={tt("pauses.wakeTitle")} summary={tt("companyScreens.wakeHint")}>
+            <WakeRulesPanel employeeId={e.id} />
+          </Disclosure>
+        </Spot>
       )}
       {(view.handovers.length > 0 || view.recent_tool_calls.length > 0) && (
         <Disclosure title={tt("companyScreens.historyTitle")} summary={tt("companyScreens.historyHint")}>
@@ -176,6 +181,7 @@ function Profile({ view }: { view: EmployeeProfileView }) {
       )}
 
       {editing && <EditEmployeeDialog employee={e} onClose={() => setEditing(false)} />}
+      {returning && <ComebackDialog employee={e} org={org.data} onClose={() => setReturning(false)} />}
       <ConfirmDialog
         open={retiring}
         onClose={() => setRetiring(false)}

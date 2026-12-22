@@ -189,6 +189,8 @@ export default {
   "signal.sent_back": "Z odesłania do poprawy",
   "signal.accepted": "Z zaakceptowanej pracy",
   "signal.repeated_failure": "Z powtarzających się błędów",
+  "signal.failure": "Z pracy, która się nie udała",
+  "signal.corrected": "Z twojej wiadomości na czacie",
   "reviewer.you": "ty",
   "reviewer.system": "system",
   "reviewer.manager": "kierownik",
@@ -207,7 +209,7 @@ export default {
   "ask.task": "{name} chce zmienić zadania",
   "ask.message": "{name} chce wysłać wiadomość",
   "ask.memory": "{name} chce coś zapamiętać",
-  "ask.note": "{name} chce pokazać Ci plan lub raport",
+  "ask.note": "{name} chce pokazać ci plan lub raport",
   "ask.connection": "{name} chce użyć: {what}",
-  "ask.other": "{name} chce zrobić coś, co wymaga Twojej zgody",
+  "ask.other": "{name} chce zrobić coś, co wymaga twojej zgody",
 };

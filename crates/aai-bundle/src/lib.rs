@@ -3,8 +3,9 @@
 //! * **Export** ([`BundleServices::export_company`]) writes a versioned JSON
 //!   [`Bundle`]: company profile and policy, departments, employee
 //!   definitions (instructions, role, proficiencies, model ids as hints),
-//!   skill assignments (references only), automations and MCP server
-//!   definitions (command or URL). It never reads memory, lessons,
+//!   skill assignments (references only), automations, MCP server
+//!   definitions (command or URL) and Knowledge Base documents. It never
+//!   reads what employees remember, lessons,
 //!   transcripts, task history, audit records, accounts, keys, secret
 //!   references or Bridge devices; local paths and secret-looking values
 //!   become placeholders the importer fills in.
@@ -40,7 +41,8 @@ mod services;
 
 pub use error::{BundleError, BundleResult};
 pub use export::{
-    EmployeeTemplate, ExportOutcome, FoundPiece, KnownNames, Piece, PieceKind, Place,
+    EmployeeTemplate, ExportOutcome, ExportedDocuments, FoundPiece, KnownNames, Piece, PieceKind,
+    Place,
 };
 pub use import::ImportReport;
 pub use limits::Limits;

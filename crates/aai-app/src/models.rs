@@ -1,10 +1,15 @@
 //! The model registry joined with the account each model belongs to.
 
 use crate::AppCore;
+use crate::change_audit::ChangeRecord;
+use crate::staffing::staffing_err;
 use aai_core::CoreResult;
 use aai_core::id::AccountId;
-use aai_gateway::{ProviderKind, RegisteredModel};
+use aai_gateway::{ModelOverrides, ProviderKind, RegisteredModel};
+use aai_security::Actor;
+use aai_staffing::{ModelKey, Tier};
 use serde::Serialize;
+use serde_json::json;
 use std::collections::HashMap;
 
 #[derive(Debug, Clone, Serialize)]
@@ -61,6 +66,56 @@ impl AppCore {
                 ))
         });
         Ok(entries)
+    }
+
+    /// Save a person's corrections to a model. Their judgement of its
+    /// strength (1 light to 5 frontier) is also its rating for staffing:
+    /// without one, a model can never lead a company.
+    pub async fn correct_model(
+        &self,
+        actor: &Actor,
+        account: AccountId,
+        model_id: &str,
+        overrides: &ModelOverrides,
+    ) -> CoreResult<()> {
+        let before = self
+            .gateway
+            .models(Some(account))
+            .await?
+            .into_iter()
+            .find(|m| m.info.model_id == model_id)
+            .and_then(|m| m.overrides.tier);
+        self.gateway
+            .set_model_overrides(account, model_id, overrides)
+            .await?;
+        if overrides.tier == before {
+            return Ok(());
+        }
+        let provider = self.gateway.account(account).await?.provider;
+        let key = ModelKey::new(crate::staffing::provider_key(provider), model_id);
+        let tier = staffing_tier(overrides.tier);
+        self.staffing
+            .set_tier(actor, &key, tier, "")
+            .await
+            .map_err(staffing_err)?;
+        // The same entry as a rating given under Staffing.
+        self.record_change(
+            actor,
+            ChangeRecord::new("staffing.tier.set", "staffing")
+                .details(json!({ "model": key, "tier": tier, "note": "" })),
+        )
+        .await;
+        Ok(())
+    }
+}
+
+fn staffing_tier(judged: Option<u8>) -> Tier {
+    match judged {
+        None => Tier::Unrated,
+        Some(0..=2) => Tier::Light,
+        Some(3) => Tier::Standard,
+        Some(4) => Tier::Strong,
+        Some(_) => Tier::Frontier,
     }
 }
 

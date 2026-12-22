@@ -26,14 +26,14 @@
 //! What a command starts in turn runs as the person using the computer; the
 //! approval says what is started, not what it does.
 
-mod proof;
+pub(crate) mod proof;
 pub mod run;
 
 use crate::AppCore;
 use aai_core::id::{CompanyId, EmployeeId, RunId, TaskId};
 use aai_core::{CoreError, CoreResult, RiskLevel};
 use aai_git::worktree::WorktreeStatus;
-use aai_git::{ConnectedRepo, GitCli, ManagedWorktree, RepositoryId, StartPoint, WorktreeManager};
+use aai_git::{ConnectedRepo, ManagedWorktree, RepositoryId, StartPoint, WorktreeManager};
 use aai_projectkit::actions::{
     ActionDraft, ActionKind, ActionRun, ChangedFile, MAX_ACTIONS, PinnedFile, RepoAction,
     RepoActionStore, SERVER_LIMIT_SECS, SealKey, changed_pins, commit_of, folder_changes,
@@ -142,7 +142,7 @@ struct Guarded {
 }
 
 impl AppCore {
-    fn repo_action_store(&self) -> RepoActionStore {
+    pub(crate) fn repo_action_store(&self) -> RepoActionStore {
         RepoActionStore::new(&self.db)
     }
 
@@ -256,7 +256,7 @@ impl AppCore {
         repo: &ConnectedRepo,
         task: Option<TaskId>,
     ) -> CoreResult<(PathBuf, Option<CompanyId>, String)> {
-        let company = self.repo_company(repo).await?;
+        let company = repo.company_id;
         let clone = clone_of(repo)?;
         let Some(t) = task else {
             let head = commit_of(&clone, "HEAD").await?;
@@ -304,7 +304,7 @@ impl AppCore {
     ) -> CoreResult<Vec<ChangedFile>> {
         let repo = self.git.get_repository(id).await?;
         // Allowed first: a refusal must not tell whether the task exists.
-        self.repo_action_require_view(actor, self.repo_company(&repo).await?)
+        self.repo_action_require_view(actor, repo.company_id)
             .await?;
         let (folder, _, base) = self.repo_action_folder(actor, &repo, Some(task)).await?;
         Ok(folder_changes(&clone_of(&repo)?, &folder, &base).await?)
@@ -327,12 +327,12 @@ impl AppCore {
             .emergency_stop_flag()
             .load(std::sync::atomic::Ordering::SeqCst)
         {
-            return Err(CoreError::PermissionDenied(
-                "the emergency stop is on; nothing is fetched".into(),
+            return Err(crate::stop_refusal(
+                "the emergency stop is on; nothing is fetched",
             ));
         }
         let repo = self.git.get_repository(id).await?;
-        let company = self.repo_company(&repo).await?;
+        let company = repo.company_id;
         let clone = clone_of(&repo)?;
         let approval = Uuid::new_v4();
         self.repo_action_authorise(
@@ -456,6 +456,7 @@ impl AppCore {
             summary: draft.name.clone(),
             delegated_by: Vec::new(),
             attendance: aai_tools::Attendance::Attended,
+            standing: None,
         });
         if refused.is_none() {
             match tool.assess(&ctx, &args) {
@@ -513,8 +514,18 @@ impl AppCore {
         actor: &Actor,
         id: RepositoryId,
     ) -> CoreResult<RepoActionsView> {
+        self.repo_actions_for(actor, id, None).await
+    }
+
+    /// [`Self::repo_actions`]; with `task`, only the runs in its folder.
+    pub async fn repo_actions_for(
+        &self,
+        actor: &Actor,
+        id: RepositoryId,
+        task: Option<TaskId>,
+    ) -> CoreResult<RepoActionsView> {
         let repo = self.git.get_repository(id).await?;
-        let company = self.repo_company(&repo).await?;
+        let company = repo.company_id;
         self.repo_action_require_view(actor, company).await?;
         self.settle_interrupted_actions().await?;
         let store = self.repo_action_store();
@@ -554,7 +565,7 @@ impl AppCore {
                     action,
                 })
                 .collect(),
-            runs: store.runs(id, RECENT_RUNS).await?,
+            runs: store.runs(id, task, RECENT_RUNS).await?,
             work_folders: match (&root, company) {
                 (Some(_), Some(c)) => self.repo_action_work_folders(&repo, c).await?,
                 _ => Vec::new(),
@@ -605,7 +616,7 @@ impl AppCore {
         let git = CompanyGit::new(
             self.db.clone(),
             self.git.clone(),
-            GitCli::new(),
+            self.git.cli().clone(),
             self.workspaces_dir(),
         );
         let managed_root = git.worktree_root(company)?;
@@ -671,7 +682,7 @@ impl AppCore {
         draft: ActionDraft,
     ) -> CoreResult<RepoActionCheck> {
         let repo = self.git.get_repository(id).await?;
-        let company = self.repo_company(&repo).await?;
+        let company = repo.company_id;
         self.repo_action_require_view(actor, company).await?;
         self.repo_action_checked(&repo, company, draft)
     }
@@ -687,7 +698,7 @@ impl AppCore {
         replaces: Option<Uuid>,
     ) -> CoreResult<RepoAction> {
         let repo = self.git.get_repository(id).await?;
-        let company = self.repo_company(&repo).await?;
+        let company = repo.company_id;
         owner_or_admin(actor)?;
         let store = self.repo_action_store();
         let old = match replaces {
@@ -750,7 +761,7 @@ impl AppCore {
         let store = self.repo_action_store();
         let action = store.get(action_id).await?;
         let repo = self.git.get_repository(action.repository_id).await?;
-        let company = self.repo_company(&repo).await?;
+        let company = repo.company_id;
         self.repo_action_authorise(
             actor,
             company,
@@ -768,7 +779,7 @@ impl AppCore {
     }
 }
 
-fn clone_of(repo: &ConnectedRepo) -> CoreResult<PathBuf> {
+pub(crate) fn clone_of(repo: &ConnectedRepo) -> CoreResult<PathBuf> {
     repo.local_path
         .clone()
         .filter(|p| p.is_dir())

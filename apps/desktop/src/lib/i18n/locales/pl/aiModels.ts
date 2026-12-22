@@ -4,7 +4,7 @@ export default {
   refresh: "Odśwież listę",
   addByHand: "Dodaj ręcznie",
   connect: "Podłącz AI",
-  emptyBody: "Odśwież listę, aby zobaczyć modele dostępne na Twoich kontach.",
+  emptyBody: "Odśwież listę, aby zobaczyć modele dostępne na twoich kontach.",
   emptyNoAccount: "Najpierw podłącz AI. Jej modele pojawią się tutaj.",
   moreFilters: "Więcej filtrów",
   details: "Szczegóły",

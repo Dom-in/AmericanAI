@@ -49,6 +49,10 @@ impl HelperHost for Fake {
     }
 
     async fn refresh_path(&self) {}
+
+    fn elevated(&self) -> bool {
+        false
+    }
 }
 
 async fn ended(core: &AppCore) -> HelperJob {
@@ -89,7 +93,7 @@ async fn the_owners_click_is_audited_and_the_emergency_stop_wins() {
     let refused = core
         .helper_app_start(&owner, "git", offer.action, &offer.consent)
         .await;
-    assert!(matches!(refused, Err(CoreError::Conflict(_))));
+    assert!(matches!(&refused, Err(e) if e.is_refused_for(aai_core::RefusalCode::EmergencyStop)));
     assert!(!pc.installed.load(Ordering::SeqCst));
 
     core.set_emergency_stop(false).await.unwrap();

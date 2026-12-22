@@ -11,7 +11,7 @@ use aai_core::CoreError;
 use aai_core::id::CompanyId;
 use aai_extagent::{
     Allowance, ApiKeyConfig, AuthConfig, AuthMode, ExternalAgentSpec, OutputFormat,
-    PERM_EXTERNAL_AGENT, PromptDelivery, RunOutcome, RunStyle, Worktree,
+    PERM_CHANGE_FILES, PERM_EXTERNAL_AGENT, PromptDelivery, RunOutcome, RunStyle, Worktree,
 };
 use aai_org::{CompanyPatch, NewCompany, NewEmployee, RoleKind};
 use aai_security::{Actor, CompanyScope, NewCredential, NewUser, Role, Secret, SessionAuthority};
@@ -29,7 +29,7 @@ fn spec(id: &str) -> ExternalAgentSpec {
         id: id.into(),
         display_name: format!("Fake {id}"),
         executable: FAKE.into(),
-        args: vec!["claude".into(), "{prompt_file}".into()],
+        args: vec!["writes".into(), "{prompt_file}".into()],
         prompt_delivery: PromptDelivery::FileArgument,
         output_format: OutputFormat::ClaudeStreamJson,
         env_passthrough: vec![],
@@ -53,6 +53,8 @@ fn spec(id: &str) -> ExternalAgentSpec {
         custom_cli_acknowledged: true,
         api_key_exposure_acknowledged: false,
         sandbox_notes: String::new(),
+        account_of: None,
+        account_dir: None,
     }
 }
 
@@ -165,7 +167,7 @@ impl World {
             .await
             .unwrap();
         let mut hire = NewEmployee::new(self.company, "Ada", "Developer", RoleKind::Specialist);
-        hire.profile.tool_permissions = vec![PERM_EXTERNAL_AGENT.into()];
+        hire.profile.tool_permissions = vec![PERM_EXTERNAL_AGENT.into(), PERM_CHANGE_FILES.into()];
         let ada = self.core.org.hire_employee(hire).await.unwrap().id;
         self.core
             .ext_agent_set_repo_trusted(&self.owner, self.company, "repo-1", true)
@@ -184,6 +186,7 @@ impl World {
             employee: ada,
             launch_ref: "t1".into(),
             repository: "repo-1".into(),
+            own_folder: None,
             spec_id: id.into(),
             worktree: Worktree::open(&wt, &root).unwrap(),
             prompt: "add hello".into(),
@@ -387,7 +390,7 @@ async fn only_the_owner_lets_their_own_claude_account_answer_in_the_chat() {
     };
     w.core.org.update_company(w.company, patch).await.unwrap();
     let mut hire = NewEmployee::new(w.company, "Ada", "Writer", RoleKind::Specialist);
-    hire.profile.tool_permissions = vec![PERM_EXTERNAL_AGENT.into()];
+    hire.profile.tool_permissions = vec![PERM_EXTERNAL_AGENT.into(), PERM_CHANGE_FILES.into()];
     let ada = w.core.org.hire_employee(hire).await.unwrap().id;
     w.core
         .ext_agent_set_staffing(&w.owner, ada, Some("claude-code"))

@@ -138,6 +138,7 @@ async fn a_person_is_shown_the_action_and_yes_means_once() {
         "the one-time option, though a lasting one was listed first"
     );
     assert!(w.has("deployed.txt"));
+    assert!(!report.refused_a_request());
     let asked = person.questions();
     assert_eq!(asked.len(), 1);
     // The request named only the call's id; the details came before it.
@@ -156,6 +157,7 @@ async fn no_and_nobody_to_ask_both_mean_no() {
             Some("answer was selected:opt-no")
         );
         assert!(!w.has("deployed.txt"));
+        assert!(report.refused_a_request());
         assert!(
             report.warnings.iter().any(|n| n.contains("not allowed")),
             "{:?}",

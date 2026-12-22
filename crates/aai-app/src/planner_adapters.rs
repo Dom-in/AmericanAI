@@ -303,7 +303,9 @@ impl PlanSink for TaskPlanSink {
             .transpose()?;
         new.description = description;
         new.priority = same_name("priority", draft.priority)?;
-        new.category = same_name::<_, TaskCategory>("category", draft.kind)?;
+        // "Other" is a plan that did not say: the title may.
+        new.category = Some(same_name::<_, TaskCategory>("category", draft.kind)?)
+            .filter(|c| *c != TaskCategory::Other);
         // Nothing runs before the plan is released.
         new.status = Some(TaskStatus::Planned);
         new.dependencies = draft.dependencies.clone();
@@ -498,8 +500,8 @@ impl aai_assistant::PlanningDesk for AssistantPlanningDesk {
             .emergency_stop
             .load(std::sync::atomic::Ordering::SeqCst)
         {
-            return Err(CoreError::PermissionDenied(
-                "the emergency stop is engaged; no plan is drafted until it is released".into(),
+            return Err(crate::stop_refusal(
+                "the emergency stop is engaged; no plan is drafted until it is released",
             ));
         }
         let ceo = self
@@ -510,11 +512,7 @@ impl aai_assistant::PlanningDesk for AssistantPlanningDesk {
             .find(|e| {
                 e.role_kind == RoleKind::Ceo && e.status != aai_org::EmploymentStatus::Suspended
             })
-            .ok_or_else(|| {
-                CoreError::Conflict(
-                    "the company has no CEO to draft a plan; hire or reinstate one first".into(),
-                )
-            })?;
+            .ok_or_else(|| crate::planning::no_boss(company))?;
         let planner = self
             .planner
             .clone()

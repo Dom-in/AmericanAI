@@ -3,6 +3,7 @@
 
 use aai_core::id::{CompanyId, EmployeeId};
 use aai_core::{CoreError, CoreResult};
+use aai_git::GitAccountId;
 use aai_mcp::{
     AccessScope, HttpAuth, HttpConfig, LaunchStatus, McpServerId, McpTransport, SecretRef,
     SecretTemplate, StdioConfig, WorkforceState,
@@ -49,6 +50,9 @@ impl AppScope {
 pub struct ConnectAppInput {
     pub app_id: String,
     pub scope: AppScope,
+    /// GitHub only: use the token of this connected account instead of `values`.
+    #[serde(default)]
+    pub git_account: Option<GitAccountId>,
     /// Need id -> what the owner typed.
     #[serde(default)]
     pub values: BTreeMap<String, String>,
@@ -59,6 +63,7 @@ impl fmt::Debug for ConnectAppInput {
         f.debug_struct("ConnectAppInput")
             .field("app_id", &self.app_id)
             .field("scope", &self.scope)
+            .field("git_account", &self.git_account)
             .field("values", &self.values.keys().collect::<Vec<_>>())
             .finish()
     }
@@ -70,6 +75,9 @@ pub struct AppConnection {
     pub app_id: String,
     pub server_id: McpServerId,
     pub scope: AppScope,
+    /// The GitHub account whose token the tools use. `None`: a token of their own.
+    #[serde(default)]
+    pub git_account: Option<GitAccountId>,
     /// Credential-store names this connection owns; deleted on disconnect.
     pub secret_refs: Vec<String>,
     /// The tool list the owner last looked at. Empty until the first test.
@@ -87,6 +95,7 @@ pub struct AppConnectionView {
     pub app_id: String,
     pub server_id: McpServerId,
     pub scope: AppScope,
+    pub git_account: Option<GitAccountId>,
     pub connected_at: DateTime<Utc>,
     /// False when the server was removed on the MCP page; disconnect to clean up.
     pub server_present: bool,
@@ -110,6 +119,8 @@ pub struct AppConnectionView {
 pub struct AppCard {
     pub app: AppEntry,
     pub support: Support,
+    /// The app's account is connected (GitHub), with or without tools for employees.
+    pub signed_in: bool,
     pub connection: Option<AppConnectionView>,
 }
 

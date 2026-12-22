@@ -9,6 +9,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::Row;
 use sqlx::sqlite::SqliteRow;
+use std::path::PathBuf;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StoredSpec {
@@ -70,6 +71,8 @@ macro_rules! approval_columns {
 #[derive(Clone)]
 pub struct ExtAgentStore {
     db: Db,
+    /// Where further accounts keep their folders ([`crate::accounts`]).
+    accounts_dir: Option<PathBuf>,
 }
 
 fn ts(t: DateTime<Utc>) -> String {
@@ -82,7 +85,22 @@ fn corrupt(msg: String) -> ExtAgentError {
 
 impl ExtAgentStore {
     pub fn new(db: Db) -> Self {
-        Self { db }
+        Self {
+            db,
+            accounts_dir: None,
+        }
+    }
+
+    /// Where the folders of further accounts are. Without it a further
+    /// account is refused everywhere.
+    pub fn with_accounts_dir(mut self, dir: PathBuf) -> Self {
+        self.accounts_dir = Some(dir);
+        self
+    }
+
+    /// The folder of the further account `id`: always named after the id.
+    pub fn account_dir(&self, id: &str) -> Option<PathBuf> {
+        self.accounts_dir.as_ref().map(|d| d.join(id))
     }
 
     /// Validate and insert or replace a spec. A changed spec has a new
@@ -119,7 +137,7 @@ impl ExtAgentStore {
         .bind(id)
         .fetch_optional(self.db.pool())
         .await?;
-        row.map(|r| spec_from_row(&r)).transpose()
+        row.map(|r| self.spec_from_row(&r)).transpose()
     }
 
     pub async fn list_specs(&self) -> ExtResult<Vec<StoredSpec>> {
@@ -128,7 +146,7 @@ impl ExtAgentStore {
         )
         .fetch_all(self.db.pool())
         .await?;
-        rows.iter().map(spec_from_row).collect()
+        rows.iter().map(|r| self.spec_from_row(r)).collect()
     }
 
     pub async fn set_enabled(&self, id: &str, enabled: bool) -> ExtResult<()> {
@@ -156,7 +174,9 @@ impl ExtAgentStore {
         Ok(done.rows_affected() > 0)
     }
 
-    /// The most recent approval for exactly this spec version, scope and launch.
+    /// The most recent approval for exactly this spec version, scope and
+    /// launch. One for a launch belongs to the employee it was asked for;
+    /// one for a spec to the whole company.
     pub async fn find_approval(
         &self,
         company: CompanyId,
@@ -164,12 +184,13 @@ impl ExtAgentStore {
         digest: &str,
         scope: ApprovalScope,
         launch_ref: &str,
+        employee: EmployeeId,
     ) -> ExtResult<Option<ApprovalRecord>> {
         const SQL: &str = concat!(
             "SELECT ",
             approval_columns!(),
             " FROM external_agent_approvals WHERE company_id = ? AND spec_id = ? AND spec_digest = ? \
-             AND scope = ? AND launch_ref = ? ORDER BY created_at DESC, id DESC LIMIT 1"
+             AND scope = ? AND launch_ref = ? AND (scope <> 'launch' OR employee_id = ?) ORDER BY created_at DESC, id DESC LIMIT 1"
         );
         let row = sqlx::query(SQL)
             .bind(company.to_string())
@@ -177,6 +198,7 @@ impl ExtAgentStore {
             .bind(digest)
             .bind(scope.as_str())
             .bind(launch_ref)
+            .bind(employee.to_string())
             .fetch_optional(self.db.pool())
             .await?;
         row.map(|r| approval_from_row(&r)).transpose()
@@ -209,7 +231,7 @@ impl ExtAgentStore {
         reason: &str,
     ) -> ExtResult<ApprovalRecord> {
         if let Some(existing) = self
-            .find_approval(company, spec_id, digest, scope, launch_ref)
+            .find_approval(company, spec_id, digest, scope, launch_ref, employee)
             .await?
             && existing.state == ApprovalState::Pending
         {
@@ -262,6 +284,21 @@ impl ExtAgentStore {
         rows.iter().map(approval_from_row).collect()
     }
 
+    /// First uses whose last answer was no.
+    pub async fn refused_first_uses(&self) -> ExtResult<Vec<ApprovalRecord>> {
+        const SQL: &str = concat!(
+            "SELECT ",
+            approval_columns!(),
+            " FROM external_agent_approvals a WHERE scope = 'spec' AND status = 'rejected' \
+             AND NOT EXISTS (SELECT 1 FROM external_agent_approvals b \
+             WHERE b.company_id = a.company_id AND b.spec_id = a.spec_id \
+             AND b.spec_digest = a.spec_digest AND b.scope = 'spec' AND b.launch_ref = a.launch_ref \
+             AND (b.created_at, b.id) > (a.created_at, a.id)) ORDER BY created_at"
+        );
+        let rows = sqlx::query(SQL).fetch_all(self.db.pool()).await?;
+        rows.iter().map(approval_from_row).collect()
+    }
+
     /// The owner's decision. Only a pending request can be decided.
     pub async fn decide(&self, id: &str, approve: bool) -> ExtResult<ApprovalRecord> {
         let done = sqlx::query(
@@ -299,18 +336,21 @@ impl ExtAgentStore {
         }
         Ok(())
     }
-}
 
-fn spec_from_row(r: &SqliteRow) -> ExtResult<StoredSpec> {
-    let json: String = r.try_get("spec_json")?;
-    let spec: ExternalAgentSpec = serde_json::from_str(&json)?;
-    let updated: String = r.try_get("updated_at")?;
-    Ok(StoredSpec {
-        spec,
-        digest: r.try_get("spec_digest")?,
-        enabled: r.try_get("enabled")?,
-        updated_at: parse_ts(&updated)?,
-    })
+    fn spec_from_row(&self, r: &SqliteRow) -> ExtResult<StoredSpec> {
+        let json: String = r.try_get("spec_json")?;
+        let mut spec: ExternalAgentSpec = serde_json::from_str(&json)?;
+        if spec.account_of.is_some() {
+            spec.account_dir = self.account_dir(&spec.id);
+        }
+        let updated: String = r.try_get("updated_at")?;
+        Ok(StoredSpec {
+            spec,
+            digest: r.try_get("spec_digest")?,
+            enabled: r.try_get("enabled")?,
+            updated_at: parse_ts(&updated)?,
+        })
+    }
 }
 
 fn approval_from_row(r: &SqliteRow) -> ExtResult<ApprovalRecord> {

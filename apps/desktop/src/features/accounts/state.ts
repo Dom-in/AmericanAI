@@ -1,6 +1,7 @@
 /** Plain-language state of a connected account. No JSX; unit tested in `accounts.test.ts`. */
 import type { Tone } from "@/components/ui";
-import type { FailureKind, ProviderAccount, ProviderDescriptor } from "@/lib/api";
+import { isLoopbackUrl } from "@/features/local/probe";
+import { PAIRED_DEVICE, type FailureKind, type ProviderAccount, type ProviderDescriptor } from "@/lib/api";
 
 export type AccountState = "ready" | "trouble" | "down" | "unchecked" | "off" | "needsKey";
 
@@ -34,8 +35,12 @@ export function nextStep(state: AccountState, lastError: FailureKind | null): "t
   return state === "ready" || state === "off" ? null : "test";
 }
 
-/** Where the AI runs, which also decides who bills for it. */
-export function placeOf(provider: Pick<ProviderDescriptor, "kind" | "local">): "practice" | "thisPc" | "online" {
+/**
+ * Where the AI runs, which also decides who bills for it. A server at this
+ * computer's own address (such as a custom one at 127.0.0.1) is on this PC, not online.
+ */
+export function placeOf(provider: Pick<ProviderDescriptor, "kind" | "local">, endpoint?: string | null): "practice" | "thisPc" | "otherPc" | "online" {
   if (provider.kind === "mock") return "practice";
-  return provider.local ? "thisPc" : "online";
+  if (provider.kind === PAIRED_DEVICE) return "otherPc";
+  return provider.local || isLoopbackUrl(endpoint) ? "thisPc" : "online";
 }

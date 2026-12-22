@@ -18,6 +18,7 @@ mod patterns;
 mod secrets;
 
 pub use evaluate::{check_push, evaluate_change};
+pub(crate) use secrets::SecretExemptions;
 pub use secrets::{SecretFinding, shannon_entropy};
 
 use crate::error::{GitError, GitResult};

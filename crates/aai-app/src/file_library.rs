@@ -12,8 +12,9 @@
 //! disk is touched, so a link that leads out of it is refused, and files on
 //! the sensitive list (keys, `.env`, credentials) are never opened.
 //!
-//! Not in the list: files made by commands an employee ran and files written
-//! by vendor apps (external agents). Neither goes through the file tools.
+//! Files an outside agent app left in a folder of the app's own are listed too
+//! (recorded when its run ends). Not in the list: files made by commands an
+//! employee ran, and what an outside agent changed in a connected repository.
 
 use crate::AppCore;
 use aai_core::id::{CompanyId, EmployeeId, RunId, TaskId};
@@ -340,7 +341,7 @@ fn as_text(mut bytes: Vec<u8>, truncated: bool) -> Option<String> {
     })
 }
 
-fn read_preview(root: &Path, path: &str) -> FilePreview {
+pub(crate) fn read_preview(root: &Path, path: &str) -> FilePreview {
     let unreadable = |reason: String| FilePreview::Unreadable { reason };
     let workspace = match open_folder(root) {
         Ok(Some(ws)) => ws,
@@ -378,22 +379,25 @@ fn read_preview(root: &Path, path: &str) -> FilePreview {
 }
 
 /// File system work off the async threads.
-async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> CoreResult<T> {
+pub(crate) async fn blocking<T: Send + 'static>(
+    f: impl FnOnce() -> T + Send + 'static,
+) -> CoreResult<T> {
     tokio::task::spawn_blocking(f)
         .await
         .map_err(|e| CoreError::Internal(format!("file library: {e}")))
 }
 
 impl AppCore {
-    async fn may_see_files(&self, actor: &Actor, company: CompanyId) -> CoreResult<PathBuf> {
+    pub(crate) async fn may_see_files(
+        &self,
+        actor: &Actor,
+        company: CompanyId,
+    ) -> CoreResult<PathBuf> {
         self.security
             .require(actor, Action::RunView, &Resource::Company(company))
             .await?;
         self.org.get_company(company).await?;
-        Ok(aai_workforce::company_workspace(
-            self.workspaces_dir(),
-            Some(company),
-        ))
+        Ok(self.folders.of(Some(company)))
     }
 
     /// One page of the files the company's employees made or changed.

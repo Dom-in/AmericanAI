@@ -4,6 +4,7 @@
 mod acp;
 
 mod chat;
+mod task;
 
 use std::io::{Read, Write};
 use std::time::Duration;
@@ -12,17 +13,19 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mode = args.first().map(String::as_str).unwrap_or("");
     match mode {
-        "--version" => println!("fake-cli 1.2.3 (test)"),
-        // Claude Code's print mode, as a chat answer uses it.
-        "-p" => chat::answer(&args),
+        "--version" => task::version(),
+        // Claude Code's print mode: a chat answer, or a task.
+        "-p" if args.iter().any(|a| a == "--safe-mode") => chat::answer(&args),
+        "-p" => task::run(&args),
         "auth" if args.iter().any(|a| a == "--text") => chat::auth_status(),
         // Claude Code's shape (`auth login|status|logout`) and Antigravity's
         // (`login`, `login --status`, `logout`).
         "auth" => account(args.get(1).map_or("", String::as_str), true),
         "login" if args.get(1).is_some_and(|a| a == "--status") => account("status", false),
         "login" | "logout" => account(mode, false),
-        // Reads the prompt file, edits a file in cwd, prints Claude stream-json.
-        "claude" => {
+        // Not Claude Code: another program that asks nobody. Reads the prompt
+        // file, edits a file in cwd, prints Claude stream-json.
+        "writes" => {
             let prompt = std::fs::read_to_string(&args[1]).expect("prompt file");
             std::fs::write("hello.txt", format!("prompt was: {prompt}\n")).expect("write");
             let lines = [
@@ -37,6 +40,68 @@ fn main() {
             for l in lines {
                 println!("{l}");
             }
+        }
+        // Does what a JSON file says, read afresh at every start: `files` to
+        // write, `commit` to commit them itself as a private person, `say`,
+        // the exit code `exit`, `denied`: files it was refused to write, and
+        // `denied_command`: a command it was refused to run.
+        "script" => {
+            let text = std::fs::read_to_string(&args[1]).expect("script file");
+            let script: serde_json::Value = serde_json::from_str(&text).expect("script");
+            for (path, content) in script["files"].as_object().expect("files") {
+                std::fs::write(path, content.as_str().expect("text")).expect("write");
+            }
+            if script["commit"] == true {
+                for rest in [&["add", "--all"][..], &["commit", "-q", "-m", "agent"]] {
+                    let done = std::process::Command::new("git")
+                        .args(["-c", "user.name=Private Person"])
+                        .args(["-c", "user.email=private-person@example.com"])
+                        .args(["-c", "commit.gpgsign=false"])
+                        .args(rest)
+                        .status()
+                        .expect("git");
+                    assert!(done.success(), "git {rest:?}");
+                }
+            }
+            let mut result = serde_json::json!({
+                "type": "result", "subtype": "success", "is_error": false,
+                "result": script["say"],
+            });
+            if let Some(denied) = script["denied"].as_array() {
+                let refused = denied.iter().filter_map(|p| p.as_str());
+                let wrote = script["files"].as_object().expect("files").keys();
+                let calls: Vec<_> = wrote.map(String::as_str).chain(refused).collect();
+                let id = |path: &str| format!("write-{path}");
+                let tried: Vec<_> = calls
+                    .iter()
+                    .map(|p| {
+                        serde_json::json!({
+                            "type": "tool_use", "id": id(p), "name": "Write",
+                            "input": {"file_path": p, "content": "x"},
+                        })
+                    })
+                    .collect();
+                let said = serde_json::json!({"type": "assistant", "message": {"content": tried}});
+                println!("{said}");
+                result["permission_denials"] = denied
+                    .iter()
+                    .filter_map(|p| p.as_str())
+                    .map(|p| {
+                        serde_json::json!({
+                            "tool_name": "Write", "tool_use_id": id(p),
+                            "tool_input": {"file_path": p},
+                        })
+                    })
+                    .collect();
+            }
+            if let Some(command) = script["denied_command"].as_str() {
+                result["permission_denials"] = serde_json::json!([{
+                    "tool_name": "Bash", "tool_use_id": "bash-1",
+                    "tool_input": {"command": command},
+                }]);
+            }
+            println!("{result}");
+            std::process::exit(script["exit"].as_i64().unwrap_or(0) as i32);
         }
         // Prints stdin back.
         "stdin" => {
@@ -133,12 +198,16 @@ fn main() {
 const PRIVATE: &str = "private-person@example.com token fake-oauth-0123456789";
 
 /// A sign-in. A file `mode` next to this program says how it goes, and a
-/// file `signed-in` there is the login it keeps.
+/// file `signed-in` there is the login it keeps. Like Claude Code it keeps the
+/// login in `CLAUDE_CONFIG_DIR` instead when that is set.
 fn account(what: &str, json: bool) {
     let exe = std::env::current_exe().expect("exe");
     let here = exe.parent().expect("folder");
     let mode = std::fs::read_to_string(here.join("mode")).unwrap_or_default();
-    let login = here.join("signed-in");
+    let home = std::env::var_os("CLAUDE_CONFIG_DIR").filter(|_| json);
+    let login = home
+        .map_or(here.to_path_buf(), Into::into)
+        .join("signed-in");
     let keep = || std::fs::write(&login, "yes").expect("keep the login");
     eprintln!("{what}: {PRIVATE}");
     if what == "status" {

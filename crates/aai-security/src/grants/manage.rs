@@ -8,8 +8,8 @@ use super::hard_refused::hard_refusal;
 use super::scope::{fingerprint, normalize_folder};
 use super::store::{self, NewRow};
 use super::types::{
-    ArgScope, CallScope, DEFAULT_EXPIRY_DAYS, Grant, GrantId, GrantKind, MAX_EXPIRY_DAYS,
-    RUN_GRANT_MAX_HOURS,
+    ArgScope, CallScope, DAY_GRANT_HOURS, DEFAULT_EXPIRY_DAYS, Grant, GrantId, GrantKind,
+    MAX_EXPIRY_DAYS, RUN_GRANT_MAX_HOURS,
 };
 use crate::actor::Actor;
 use crate::audit::{AuditEntry, AuditOutcome, risk_str};
@@ -21,6 +21,15 @@ use aai_core::id::{CompanyId, RunId};
 use serde_json::{Value, json};
 
 const DAY_SECS: u64 = 24 * 60 * 60;
+
+/// How long the person chose to allow a call for.
+#[derive(Clone, Copy)]
+enum Lasts {
+    /// "Always allow", for so many days.
+    Days(Option<u32>),
+    Run(RunId),
+    Day,
+}
 
 impl GrantPolicy {
     /// "Always allow": a standing grant for this call's scope. Only a person
@@ -35,7 +44,7 @@ impl GrantPolicy {
         expires_in_days: Option<u32>,
         reason: &str,
     ) -> SecurityResult<Grant> {
-        self.create(actor, call, arg_scope, None, expires_in_days, reason)
+        self.create(actor, call, arg_scope, Lasts::Days(expires_in_days), reason)
             .await
     }
 
@@ -49,7 +58,23 @@ impl GrantPolicy {
         arg_scope: ArgScope,
         reason: &str,
     ) -> SecurityResult<Grant> {
-        self.create(actor, call, arg_scope, Some(run), None, reason)
+        self.create(actor, call, arg_scope, Lasts::Run(run), reason)
+            .await
+    }
+
+    /// "Allow for 24 hours": covers the call in any run of the employee and
+    /// ends [`DAY_GRANT_HOURS`] from now, or at once when the computer's clock
+    /// is set back. It outlasts the run, so it needs the same rights as
+    /// [`Self::create_standing`], and a company that forbids standing grants
+    /// forbids it too. It cannot be extended; a person makes a new one.
+    pub async fn allow_for_day(
+        &self,
+        actor: &Actor,
+        call: &CallScope,
+        arg_scope: ArgScope,
+        reason: &str,
+    ) -> SecurityResult<Grant> {
+        self.create(actor, call, arg_scope, Lasts::Day, reason)
             .await
     }
 
@@ -58,17 +83,16 @@ impl GrantPolicy {
         actor: &Actor,
         call: &CallScope,
         arg_scope: ArgScope,
-        run: Option<RunId>,
-        expires_in_days: Option<u32>,
+        lasts: Lasts,
         reason: &str,
     ) -> SecurityResult<Grant> {
-        let kind = if run.is_some() {
-            GrantKind::Run
-        } else {
-            GrantKind::Standing
+        let (kind, run, expires_in_days) = match lasts {
+            Lasts::Days(days) => (GrantKind::Standing, None, days),
+            Lasts::Run(run) => (GrantKind::Run, Some(run), None),
+            Lasts::Day => (GrantKind::Day, None, None),
         };
         let fp = fingerprint(&call.arguments);
-        let details = json!({
+        let mut details = json!({
             "grant_kind": kind.as_str(),
             "employee": call.employee,
             "run": run,
@@ -137,8 +161,7 @@ impl GrantPolicy {
             Ok(v) => v,
             Err((m, e)) => return self.refuse_create(actor, call, details, m, e).await,
         };
-        if kind == GrantKind::Standing && store::forbids_standing(self.pool(), call.company).await?
-        {
+        if kind != GrantKind::Run && store::forbids_standing(self.pool(), call.company).await? {
             let (m, e) = denied("this company does not allow permanent permissions".into());
             return self.refuse_create(actor, call, details, m, e).await;
         }
@@ -155,7 +178,7 @@ impl GrantPolicy {
         self.svc
             .require(actor, Action::approve(call.risk), &approval)
             .await?;
-        if kind == GrantKind::Standing {
+        if kind != GrantKind::Run {
             let employee = Resource::Employee {
                 company: call.company,
                 employee: Some(call.employee),
@@ -165,14 +188,16 @@ impl GrantPolicy {
                 .await?;
         }
 
-        let now = self.now();
+        let now = self.time().await?;
         let expires_at = match kind {
             GrantKind::Standing => add_secs(
                 now,
                 u64::from(expires_in_days.unwrap_or(DEFAULT_EXPIRY_DAYS)) * DAY_SECS,
             ),
             GrantKind::Run => add_secs(now, RUN_GRANT_MAX_HOURS * 60 * 60),
+            GrantKind::Day => add_secs(now, u64::from(DAY_GRANT_HOURS) * 60 * 60),
         };
+        details["expires_at"] = json!(expires_at);
         let id = GrantId::new();
         let record = self
             .svc
@@ -228,7 +253,7 @@ impl GrantPolicy {
     async fn insert_rechecked(&self, row: NewRow<'_>) -> SecurityResult<()> {
         let g = row.grant;
         let mut tx = self.pool().begin_with("BEGIN IMMEDIATE").await?;
-        if g.kind == GrantKind::Standing && store::forbids_standing(&mut *tx, g.company).await? {
+        if g.kind != GrantKind::Run && store::forbids_standing(&mut *tx, g.company).await? {
             return Err(SecurityError::Denied(
                 "this company does not allow permanent permissions".into(),
             ));

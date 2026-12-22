@@ -9,7 +9,8 @@ use aai_core::CoreError;
 use aai_core::id::EmployeeId;
 use aai_extagent::{
     Allowance, AuthConfig, AuthMode, ConnectionStatus, ExternalAgentSpec, LoginCommand,
-    OutputFormat, PERM_EXTERNAL_AGENT, PromptDelivery, RunOutcome, RunStyle, Worktree,
+    OutputFormat, PERM_CHANGE_FILES, PERM_EXTERNAL_AGENT, PromptDelivery, RunOutcome, RunStyle,
+    Worktree,
 };
 use aai_org::{CompanyPatch, NewCompany, NewEmployee, RoleKind};
 use aai_security::{Actor, AuditQuery};
@@ -35,7 +36,7 @@ fn fake_spec(id: &str) -> ExternalAgentSpec {
         id: id.into(),
         display_name: format!("Fake {id}"),
         executable: FAKE.into(),
-        args: vec!["claude".into(), "{prompt_file}".into()],
+        args: vec!["writes".into(), "{prompt_file}".into()],
         prompt_delivery: PromptDelivery::FileArgument,
         output_format: OutputFormat::ClaudeStreamJson,
         env_passthrough: vec![],
@@ -62,6 +63,8 @@ fn fake_spec(id: &str) -> ExternalAgentSpec {
         custom_cli_acknowledged: true,
         api_key_exposure_acknowledged: false,
         sandbox_notes: String::new(),
+        account_of: None,
+        account_dir: None,
     }
 }
 
@@ -210,7 +213,7 @@ async fn a_run_goes_through_the_gate_the_owner_and_the_fake_cli() {
         .await
         .unwrap();
     let mut hire = NewEmployee::new(company.id, "Ada", "Developer", RoleKind::Specialist);
-    hire.profile.tool_permissions = vec![PERM_EXTERNAL_AGENT.into()];
+    hire.profile.tool_permissions = vec![PERM_EXTERNAL_AGENT.into(), PERM_CHANGE_FILES.into()];
     let ada = core.org.hire_employee(hire).await.unwrap().id;
     let bob = core
         .org
@@ -234,6 +237,7 @@ async fn a_run_goes_through_the_gate_the_owner_and_the_fake_cli() {
         employee,
         launch_ref: launch.into(),
         repository: "repo-1".into(),
+        own_folder: None,
         spec_id: "fake".into(),
         worktree: Worktree::open(&wt_path, &root).unwrap(),
         prompt: "add hello".into(),
@@ -287,7 +291,7 @@ async fn a_run_goes_through_the_gate_the_owner_and_the_fake_cli() {
     core.set_emergency_stop(true).await.unwrap();
     assert!(matches!(
         core.ext_agent_decide(&owner, &request.id, true).await,
-        Err(CoreError::PermissionDenied(_))
+        Err(e) if e.is_refused_for(aai_core::RefusalCode::EmergencyStop)
     ));
     core.set_emergency_stop(false).await.unwrap();
     assert_eq!(core.ext_agent_approvals().await.unwrap().len(), 1);
@@ -398,7 +402,7 @@ async fn every_way_of_removing_the_permission_stops_running_work() {
         .unwrap();
     let hire = |name: &str| {
         let mut e = NewEmployee::new(company.id, name, "Developer", RoleKind::Specialist);
-        e.profile.tool_permissions = vec![PERM_EXTERNAL_AGENT.into()];
+        e.profile.tool_permissions = vec![PERM_EXTERNAL_AGENT.into(), PERM_CHANGE_FILES.into()];
         e
     };
     let ada = core.org.hire_employee(hire("Ada")).await.unwrap().id;
@@ -414,6 +418,7 @@ async fn every_way_of_removing_the_permission_stops_running_work() {
         employee,
         launch_ref: launch.into(),
         repository: "repo-1".into(),
+        own_folder: None,
         spec_id: format!("slow-{launch}"),
         worktree: Worktree::open(&wt_path, &root).unwrap(),
         prompt: "add hello".into(),

@@ -57,7 +57,7 @@ export default {
   "storage.deleteNow": "Usuń teraz",
   "storage.nothingOld": "Nic nie jest jeszcze starsze.",
   "storage.auditNever": "Dziennik audytu nigdy nie jest skracany. Zamiast tego można go zarchiwizować.",
-  "storage.auditLink": "Otwórz dziennik audytu",
+  "storage.auditLink": "Otwórz dziennik bezpieczeństwa",
   "storage.deleteTitle": "Usunąć stare wpisy?",
   "storage.deleteBody": "{what}: zostanie usuniętych {rows} wpis(ów) z {runs} zakończonych prac. Tego nie da się cofnąć, chyba że przywrócisz wcześniejszą kopię zapasową.",
   "storage.retentionSaved": "Zapisano. Nic nie usunięto.",

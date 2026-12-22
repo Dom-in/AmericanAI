@@ -1,5 +1,4 @@
 export default {
-  installFailed: "Nie udało się zainstalować aktualizacji",
   title: "Aktualizacje",
   statusFailed: "Nie udało się odczytać stanu aktualizacji",
   installedVersion: "Zainstalowana wersja",
@@ -7,10 +6,7 @@ export default {
   source: "Źródło aktualizacji",
   sourceHint: "Każda aktualizacja jest sprawdzana kluczem podpisu wbudowanym w tę wersję, zanim zostanie zachowana. Aktualizacja, która się nie zgadza, jest odrzucana.",
   check: "Sprawdź aktualizacje",
-  checkFailed: "Sprawdzanie aktualizacji nie powiodło się",
-  upToDate: "Aktualna",
   newest: "{version} to najnowsza oferowana wersja.",
-  downloadFailed: "Nie udało się pobrać aktualizacji",
   signatureFailed: "Weryfikacja podpisu nie powiodła się",
   signatureBody: "Pobrany plik wersji {version} nie pasuje do klucza podpisu wbudowanego w aplikację. Został odrzucony i nic nie zainstalowano.",
   signatureWhy: "Dzieje się tak, gdy plik został zmieniony lub uszkodzony po drodze albo wydanie podpisano innym kluczem. Nie instaluj go ręcznie.",
@@ -27,5 +23,5 @@ export default {
   starting: "Rozpoczynanie",
   devBuild: "To wersja deweloperska: aktualizacje można tu sprawdzić i pobrać, ale nie zainstalować.",
   autoCheck: "Sprawdzaj aktualizacje przy uruchamianiu AmericanAI",
-  autoCheckHint: "Tylko szuka nowego podpisanego wydania. Pobieranie i instalacja zawsze czekają na Ciebie.",
+  autoCheckHint: "Tylko szuka nowego podpisanego wydania. Pobieranie i instalacja zawsze czekają na ciebie.",
 };

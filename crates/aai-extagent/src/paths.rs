@@ -210,14 +210,30 @@ pub struct PromptFile {
 
 impl PromptFile {
     pub fn write(worktree: &Worktree, prompt: &str) -> ExtResult<Self> {
-        let dir = worktree.private_dir()?;
-        let path = dir.join(format!("prompt-{}.md", uuid::Uuid::now_v7()));
+        Self::create(
+            worktree,
+            &format!("prompt-{}.md", uuid::Uuid::now_v7()),
+            prompt,
+        )
+    }
+
+    /// The settings a CLI is started with, kept and removed the same way.
+    pub(crate) fn write_settings(worktree: &Worktree, settings: &str) -> ExtResult<Self> {
+        Self::create(
+            worktree,
+            &format!("settings-{}.json", uuid::Uuid::now_v7()),
+            settings,
+        )
+    }
+
+    fn create(worktree: &Worktree, name: &str, text: &str) -> ExtResult<Self> {
+        let path = worktree.private_dir()?.join(name);
         let mut f = std::fs::OpenOptions::new()
             .write(true)
             .create_new(true)
             .open(&path)
             .map_err(|e| ExtAgentError::io("creating the prompt file", e))?;
-        std::io::Write::write_all(&mut f, prompt.as_bytes())
+        std::io::Write::write_all(&mut f, text.as_bytes())
             .map_err(|e| ExtAgentError::io("writing the prompt file", e))?;
         Ok(Self { path })
     }

@@ -8,6 +8,7 @@
 
 use crate::descriptor::Effect;
 use crate::error::ToolError;
+use crate::outgoing::{CredentialVault, MemoryVault, OutgoingHold};
 use aai_core::RiskLevel;
 use aai_core::id::{CompanyId, EmployeeId, RunId, TaskId};
 use aai_storage::{StorageError, parse_ts, ts};
@@ -17,6 +18,7 @@ use sha2::{Digest, Sha256};
 use sqlx::{Row, SqlitePool};
 use std::fmt;
 use std::str::FromStr;
+use std::sync::Arc;
 use uuid::Uuid;
 
 mod edits;
@@ -69,7 +71,8 @@ pub struct ApprovalRequest {
     pub id: ApprovalId,
     pub tool: String,
     pub tool_version: String,
-    /// The exact arguments that will run if approved.
+    /// The exact arguments that will run if approved. When [`Self::outgoing`]
+    /// is set, the secrets are cut out here and kept by the vault.
     pub arguments: serde_json::Value,
     pub args_digest: String,
     /// Human-readable description of the action.
@@ -90,6 +93,9 @@ pub struct ApprovalRequest {
     pub created_at: DateTime<Utc>,
     pub decided_at: Option<DateTime<Utc>>,
     pub executed_at: Option<DateTime<Utc>>,
+    /// Set when the call was held because it would send out a secret.
+    #[serde(default)]
+    pub outgoing: Option<OutgoingHold>,
 }
 
 /// SHA-256 over a canonical (key-sorted) rendering of the arguments.
@@ -138,19 +144,41 @@ fn write_canonical(v: &serde_json::Value, out: &mut String) {
 #[derive(Clone)]
 pub struct ApprovalStore {
     pool: SqlitePool,
+    vault: Arc<dyn CredentialVault>,
 }
 
 const COLS: &str = "id, tool, tool_version, arguments, args_digest, summary, risk, effect, run_id, employee_id, task_id, company_id, \
-                    workspace_root, status, decided_by, decision_note, outcome, created_at, decided_at, executed_at";
+                    workspace_root, status, decided_by, decision_note, outcome, created_at, decided_at, executed_at, outgoing";
 
 impl ApprovalStore {
     pub fn new(pool: SqlitePool) -> Self {
-        Self { pool }
+        Self {
+            pool,
+            vault: Arc::new(MemoryVault::default()),
+        }
+    }
+
+    pub(crate) fn set_vault(&mut self, vault: Arc<dyn CredentialVault>) {
+        self.vault = vault;
+    }
+
+    pub(crate) fn vault(&self) -> &dyn CredentialVault {
+        self.vault.as_ref()
+    }
+
+    /// Forget what was cut out of a request that is decided, or that is about
+    /// to be deleted.
+    pub async fn discard_hidden(&self, request: &ApprovalRequest) {
+        if request.outgoing.is_some()
+            && let Err(e) = self.vault.discard(request.id).await
+        {
+            tracing::error!(approval = %request.id, error = %e, "the hidden part of a held call could not be deleted from the credential store");
+        }
     }
 
     pub(crate) async fn insert(&self, r: &ApprovalRequest) -> Result<(), ToolError> {
         sqlx::query(sqlx::AssertSqlSafe(format!(
-            "INSERT INTO tool_approvals ({COLS}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+            "INSERT INTO tool_approvals ({COLS}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
         )))
         .bind(r.id.to_string())
         .bind(&r.tool)
@@ -172,6 +200,7 @@ impl ApprovalStore {
         .bind(ts(r.created_at))
         .bind(r.decided_at.map(ts))
         .bind(r.executed_at.map(ts))
+        .bind(r.outgoing.as_ref().map(serde_json::to_string).transpose()?)
         .execute(&self.pool)
         .await?;
         Ok(())
@@ -285,7 +314,32 @@ impl ApprovalStore {
                 enum_str(&current.status)?
             )));
         }
+        if to == ApprovalStatus::Rejected {
+            self.discard_hidden(&current).await;
+        }
         Ok(current)
+    }
+
+    /// Take back an approval whose call never ran, so that it never will.
+    /// `why` is added to the decision's note. False when it was not (or no
+    /// longer) approved and unrun; whoever claims it first wins.
+    pub async fn withdraw_unrun(&self, id: ApprovalId, why: &str) -> Result<bool, ToolError> {
+        let changed = sqlx::query(
+            "UPDATE tool_approvals SET status='rejected', \
+             decision_note=CASE WHEN COALESCE(decision_note,'')='' THEN ?1 ELSE decision_note || '; ' || ?1 END \
+             WHERE id=?2 AND status='approved'",
+        )
+        .bind(why)
+        .bind(id.to_string())
+        .execute(&self.pool)
+        .await?
+        .rows_affected();
+        if changed == 1
+            && let Some(request) = self.get(id).await?
+        {
+            self.discard_hidden(&request).await;
+        }
+        Ok(changed == 1)
     }
 
     /// Atomically move `approved -> executed`. Returns false if the request is
@@ -365,6 +419,10 @@ fn from_row(r: &sqlx::sqlite::SqliteRow) -> Result<ApprovalRequest, StorageError
         created_at: parse_ts(r.get("created_at"))?,
         decided_at: opt_ts("decided_at")?,
         executed_at: opt_ts("executed_at")?,
+        outgoing: r
+            .get::<Option<String>, _>("outgoing")
+            .map(|s| serde_json::from_str(&s))
+            .transpose()?,
     })
 }
 

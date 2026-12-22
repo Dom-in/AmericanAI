@@ -89,6 +89,13 @@ impl CliReplies {
         found.is_some()
     }
 
+    /// Ask the answer in progress to stop, whoever it is for.
+    fn stop_any(&self, employee: EmployeeId) {
+        if let Some(a) = self.lock().get(&employee) {
+            a.cancel.cancel();
+        }
+    }
+
     fn add_text(&self, employee: EmployeeId, reply: &str, text: &str) {
         if let Some(a) = self.lock().get_mut(&employee).filter(|a| a.reply == reply) {
             a.text.push_str(text);
@@ -158,6 +165,17 @@ impl AppCore {
         self.chat_store().mark_launched(reply, agent).await
     }
 
+    /// Employees with an answer being written right now.
+    pub(crate) fn chat_writing(&self) -> Vec<EmployeeId> {
+        self.chat.cli.employees()
+    }
+
+    /// Stop the answer an employee is writing, if any (their company is
+    /// being stopped).
+    pub(crate) fn chat_stop_writing(&self, employee: EmployeeId) {
+        self.chat.cli.stop_any(employee);
+    }
+
     /// Start one answer for `waiting`. The caller holds the employee's turn.
     pub(super) async fn start_cli_reply(
         &self,
@@ -165,6 +183,10 @@ impl AppCore {
         with: Participant,
         waiting: Vec<Pending>,
     ) -> CoreResult<()> {
+        // The gate work starts pass through too. The employee may have gone
+        // with their company while this waited for it.
+        let _starting = self.work.starts.read().await;
+        self.org.get_employee(e.id).await?;
         let store = self.chat_store();
         if let Some(why) = self.cli_must_wait(e).await? {
             return store

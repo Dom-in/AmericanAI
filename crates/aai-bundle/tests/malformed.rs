@@ -30,6 +30,7 @@ fn employee(key: &str, manager: Option<&str>) -> EmployeeDef {
         responsibilities: vec![],
         tool_permissions: vec![],
         decision_authority: RiskLevel::Low,
+        approval_policy: None,
         dotted_line_departments: vec![],
         model_hints: ModelHintsDef {
             preferred_tier: 3,
@@ -71,6 +72,7 @@ fn valid() -> Bundle {
         skills: vec![],
         automations: vec![],
         mcp_servers: vec![],
+        documents: vec![],
         placeholders: vec![],
     };
     Bundle {

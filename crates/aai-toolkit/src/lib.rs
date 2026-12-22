@@ -27,6 +27,7 @@
 
 mod common;
 pub mod git;
+mod knowledge;
 mod memory;
 mod messages;
 pub mod perm;
@@ -40,6 +41,7 @@ pub use tasks::{MAX_PROPOSALS_PER_RUN, PROPOSAL_STATUS};
 use aai_browser::BrowserService;
 use aai_comms::CommsService;
 use aai_memory::MemoryService;
+use aai_memory::knowledge::KnowledgeBase;
 use aai_storage::Db;
 use aai_tasks::TaskService;
 use aai_tools::{Tool, ToolError, ToolRegistry};
@@ -55,8 +57,11 @@ pub struct ToolkitServices {
     pub git: Option<GitTools>,
     pub browser: Option<BrowserService>,
     pub memory: Option<MemoryService>,
+    pub knowledge: Option<KnowledgeBase>,
     pub tasks: Option<TaskService>,
     pub comms: Option<CommsService>,
+    /// The test runs the app recorded, shown by `task.get`.
+    pub test_runs: Option<aai_projectkit::testruns::TestRunStore>,
 }
 
 impl ToolkitServices {
@@ -67,8 +72,10 @@ impl ToolkitServices {
             git: None,
             browser: None,
             memory: None,
+            knowledge: None,
             tasks: None,
             comms: None,
+            test_runs: None,
         }
     }
 }
@@ -82,6 +89,7 @@ impl ToolkitServices {
 /// | git | `git` | git.status, git.diff, git.log, git.branch, git.commit, git.push, git.open_pull_request |
 /// | web | `browser` | web.search, web.fetch, research.start, research.search, research.fetch, research.cite, research.citations, research.finish |
 /// | memory | `memory` | memory.remember, memory.search |
+/// | knowledge | `knowledge` | knowledge.search, knowledge.read |
 /// | tasks | `tasks` | task.get, task.list, task.search, task.update_progress, task.add_link, task.record_result, task.propose |
 /// | task discussion | `comms` | task.comment |
 /// | messages | `comms` | message.send, message.read_inbox, message.read_channel, message.mark_handled, message.escalate |
@@ -120,10 +128,18 @@ pub fn register_toolkit(
         )));
         tools.push(Arc::new(memory::MemorySearch::new(memory, org.clone())));
     }
+    if let Some(kb) = services.knowledge {
+        tools.push(Arc::new(knowledge::KnowledgeSearch::new(
+            kb.clone(),
+            org.clone(),
+        )));
+        tools.push(Arc::new(knowledge::KnowledgeRead::new(kb, org.clone())));
+    }
     if let Some(task_service) = services.tasks {
         let s = tasks::TaskTools {
             tasks: task_service,
             comms: services.comms.clone(),
+            test_runs: services.test_runs,
             org: org.clone(),
         };
         tools.push(Arc::new(tasks::TaskGet::new(s.clone())));

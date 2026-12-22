@@ -2,6 +2,7 @@
  * The messenger: people on the left, the open conversation on the right.
  * `/chat/<employee id>` opens the conversation with that employee, ready to type.
  */
+import { ConverseButton } from "@/features/voice/ConverseButton";
 import { Plug, UserPlus } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
@@ -85,6 +86,7 @@ export function ChatPage() {
   const detail = person ? (
     <>
       <ChatTabs tabs={open} activeId={person.employee_id} onClose={close} onNew={findSomeone} peopleHidden={hidden} onShowPeople={() => setHidden(false)}>
+        {!person.retired && <ConverseButton key={`voice-${person.employee_id}`} conversationId={person.employee_id} />}
         <HeaderModel key={person.employee_id} person={person} />
         <SaveAsButton key={`save-${person.employee_id}`} target={{ kind: "conversation", employeeId: person.employee_id }} name={person.name} compact />
       </ChatTabs>

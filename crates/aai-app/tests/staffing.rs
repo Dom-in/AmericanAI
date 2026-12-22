@@ -135,6 +135,58 @@ async fn an_unrated_boss_is_refused_before_anything_is_created() {
     assert!(core.org.list_companies().await.unwrap().is_empty());
 }
 
+/// Only what the app's screens can do: correct the model under AI Models, then
+/// use the wizard.
+#[tokio::test]
+async fn a_model_the_owner_judged_strong_enough_can_be_the_boss() {
+    let core = AppCore::open_in_memory().await.unwrap();
+    let owner = owner(&core).await;
+    let account = connected(&core).await;
+    let refused = core
+        .create_company_with_boss(&owner, &request(account, BossSetupMode::AskMe))
+        .await;
+    assert!(refused.is_err(), "nobody rated the model yet");
+
+    let mut corrected = core
+        .gateway
+        .models(Some(account))
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|m| m.info.model_id == "mock-smart")
+        .unwrap()
+        .overrides;
+    corrected.tier = Some(5);
+    core.correct_model(&owner, account, "mock-smart", &corrected)
+        .await
+        .unwrap();
+    core.create_company_with_boss(&owner, &request(account, BossSetupMode::AskMe))
+        .await
+        .unwrap();
+
+    // Another correction leaves the rating alone; taking the judgement back clears it.
+    let key = ModelKey::new("mock", "mock-smart");
+    let tier = async || core.staffing.tier_book().await.unwrap().tier_of(&key);
+    corrected.strengths = vec!["plans".into()];
+    core.correct_model(&owner, account, "mock-smart", &corrected)
+        .await
+        .unwrap();
+    assert_eq!(tier().await, Tier::Frontier);
+    corrected.tier = None;
+    core.correct_model(&owner, account, "mock-smart", &corrected)
+        .await
+        .unwrap();
+    assert_eq!(tier().await, Tier::Unrated);
+
+    // Both ratings are in the audit log, the correction without one is not.
+    let query = aai_security::AuditQuery {
+        action: Some("staffing.tier.set".into()),
+        ..Default::default()
+    };
+    let log = core.security.query_audit(&owner, &query).await.unwrap();
+    assert_eq!(log.entries.len(), 2);
+}
+
 #[tokio::test]
 async fn the_wizard_creates_the_company_and_the_boss_sets_up_a_hire() {
     let core = AppCore::open_in_memory().await.unwrap();

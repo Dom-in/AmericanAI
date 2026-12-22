@@ -6,6 +6,7 @@ import type { ChatActivity, ChatCompany, ChatList, ChatLastMessage, ChatRow } fr
 import { formatClock } from "@/lib/format";
 import { splitPinned } from "@/features/chat-tools/pins";
 import { formatDate, formatRelativeDay, t } from "@/lib/i18n";
+import { templateText } from "@/lib/templateText";
 
 /** A row with the company and team it belongs to. */
 export interface Person extends ChatRow {
@@ -40,7 +41,7 @@ export interface PeopleGroup {
 
 export function peopleOf(list: ChatList): Person[] {
   return list.companies.flatMap((c) => {
-    const teams = new Map(c.departments.map((d) => [d.id, d.name]));
+    const teams = new Map(c.departments.map((d) => [d.id, templateText(d.name)]));
     return c.employees.map((e) => ({ ...e, companyId: c.id, companyName: c.name, teamName: e.department_id ? (teams.get(e.department_id) ?? null) : null }));
   });
 }
@@ -96,7 +97,7 @@ export function groupPeople(list: ChatList, filter: PeopleFilter, pins: readonly
     const mine = inCompany(c);
     const known = new Set(c.departments.map((d) => d.id));
     add(`${c.id}:none`, c.name, null, mine.filter((p) => !p.department_id || !known.has(p.department_id)));
-    for (const d of c.departments) add(`${c.id}:${d.id}`, d.name, many ? c.name : null, mine.filter((p) => p.department_id === d.id));
+    for (const d of c.departments) add(`${c.id}:${d.id}`, templateText(d.name), many ? c.name : null, mine.filter((p) => p.department_id === d.id));
   }
   add("former", t("chat.formerEmployees"), null, people.filter((p) => p.retired));
   return groups;
@@ -132,6 +133,8 @@ export function rowTime(iso: string, now: Date = new Date()): string {
 /** Message text on one line, without Markdown marks. Shown as plain text, never as markup. */
 export function plainPreview(text: string): string {
   return text
+    // A web page or a picture is shown as a preview in the message; its code says nothing on one line.
+    .replace(/```(html|svg)\b[^\n]*\n[\s\S]*?(?:```|$)/gi, (_, kind: string) => ` ${kind.toUpperCase()} `)
     .replace(/```[^\n]*\n?/g, " ")
     .replace(/^\s{0,3}(?:#{1,6}|>|[-*+]|\d+[.)])\s+/gm, "")
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")

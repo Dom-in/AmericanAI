@@ -8,7 +8,7 @@ import { Copy, Pencil, Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { useAnnounce } from "@/components/Announcer";
 import { ConfirmDialog, Dialog } from "@/components/Dialog";
-import { Badge, Button, ErrorState, Field, IconButton, Panel, Skeleton, cx } from "@/components/ui";
+import { Badge, Button, ErrorState, Field, IconButton, Skeleton, cx } from "@/components/ui";
 import { plural, useT } from "@/lib/i18n";
 import { APPROVAL_LABEL, TIER_LABEL, canEdit, cloneTitle, emptyDraft, normalizeTools, orderProfiles, problemsAnnouncement, specToDraft, titleTaken, toolLabel, unknownTools, validateDraft, type SpecDraft, type SpecErrors } from "./logic";
 import { ProfilePreview, TierBadge } from "./ProfileViews";
@@ -18,7 +18,7 @@ import "./hire-from-profile.css";
 export interface JobProfilesManagerProps {
   api: HireApi;
   /** Called after a profile is created, changed or deleted. */
-  onChanged?: () => void;
+  onChanged?: (() => void) | undefined;
 }
 
 type Load = { status: "loading" } | { status: "error"; error: unknown } | { status: "ready"; profiles: JobProfile[] };
@@ -65,6 +65,16 @@ export interface ProfilesListProps {
   initialEditor?: EditorMode | null;
 }
 
+/** The manager in a dialog of its own, over the hire dialog that opened it. */
+export function JobProfilesDialog({ api, onChanged, onClose }: JobProfilesManagerProps & { onClose: () => void }) {
+  const t = useT();
+  return (
+    <Dialog open size="lg" title={t("hireFromProfile.jobProfiles")} description={t("hireFromProfile.manageLead")} onClose={onClose}>
+      <JobProfilesManager api={api} {...(onChanged ? { onChanged } : {})} />
+    </Dialog>
+  );
+}
+
 /** The manager once profiles have arrived. Exported for tests. */
 export function ProfilesList({ api, profiles, onChanged, initialEditor = null }: ProfilesListProps) {
   const t = useT();
@@ -89,15 +99,12 @@ export function ProfilesList({ api, profiles, onChanged, initialEditor = null }:
   }
 
   return (
-    <Panel
-      title={t("hireFromProfile.jobProfiles")}
-      flush
-      actions={
-        <Button size="sm" variant="primary" icon={Plus} onClick={() => setEditor({ kind: "create" })}>
+    <div className="hfp-manager">
+      <div>
+        <Button variant="primary" icon={Plus} onClick={() => setEditor({ kind: "create" })}>
           {t("hireFromProfile.newProfile")}
         </Button>
-      }
-    >
+      </div>
       <div className="table-wrap">
         <table className="table hfp-table">
           <thead>
@@ -159,7 +166,7 @@ export function ProfilesList({ api, profiles, onChanged, initialEditor = null }:
           {deleteError != null && <ErrorState compact error={deleteError} title={t("hireFromProfile.deleteError")} />}
         </ConfirmDialog>
       )}
-    </Panel>
+    </div>
   );
 }
 

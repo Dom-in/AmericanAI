@@ -17,6 +17,8 @@ export interface TaskName {
 /** aai-app `ActivityNames`: names of what a page of events refers to. Missing ids were deleted. */
 export interface ActivityNames {
   companies: Record<string, string>;
+  /** Companies the owner deleted, under the name they had. */
+  deleted_companies?: Record<string, string>;
   employees: Record<string, EmployeeName>;
   tasks: Record<string, TaskName>;
 }
@@ -27,6 +29,8 @@ export function mergeNames(pages: readonly { names?: ActivityNames }[]): Activit
   const out: ActivityNames = { companies: {}, employees: {}, tasks: {} };
   for (const p of pages) {
     if (!p.names) continue;
+    // A deleted company is named too, and always as deleted.
+    for (const [id, name] of Object.entries(p.names.deleted_companies ?? {})) out.companies[id] = t("companyDelete.deletedName", { name });
     Object.assign(out.companies, p.names.companies);
     Object.assign(out.employees, p.names.employees);
     Object.assign(out.tasks, p.names.tasks);

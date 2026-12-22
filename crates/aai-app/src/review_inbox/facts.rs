@@ -2,6 +2,7 @@
 //! snapshots, the run report's checks and claims, the paths a held call
 //! targets, and the fingerprint that tells whether an item changed.
 
+use super::outside::Outside;
 use super::{DiffFile, DiffSummary, ReportSummary};
 use aai_core::id::RunId;
 use aai_digest::review_risk::{TestEvidence, classify_path, unified_lines_changed};
@@ -48,8 +49,9 @@ pub(super) fn argument_paths(arguments: &Value) -> Vec<String> {
 }
 
 /// Every file the runs changed, in run order; a file changed by several
-/// runs is listed once per run, so the line counts add up.
-pub(super) fn diff_summary(changes: &[RunChanges]) -> DiffSummary {
+/// runs is listed once per run, so the line counts add up. Then what an
+/// outside agent changed, each file once.
+pub(super) fn diff_summary(changes: &[RunChanges], outside: &Outside) -> DiffSummary {
     let mut files = Vec::new();
     let mut measured = false;
     let mut lines = 0;
@@ -76,13 +78,33 @@ pub(super) fn diff_summary(changes: &[RunChanges]) -> DiffSummary {
                 kind: change.kind,
                 lines_changed,
                 sensitive: classify_path(&change.file.rel_path),
+                diff: None,
             });
         }
+    }
+    for f in &outside.files {
+        match f.lines_changed {
+            Some(n) => {
+                measured = true;
+                lines += n;
+            }
+            None => unmeasured += 1,
+        }
+        files.push(DiffFile {
+            run_id: f.run_id,
+            path: f.path.clone(),
+            kind: f.kind,
+            lines_changed: f.lines_changed,
+            sensitive: classify_path(&f.path),
+            diff: Some(f.diff.clone()),
+        });
     }
     DiffSummary {
         files,
         lines_changed: measured.then_some(lines),
         unmeasured_files: unmeasured,
+        files_unknown: outside.unknown,
+        files_by_size: outside.by_size,
     }
 }
 
@@ -133,7 +155,12 @@ pub(super) fn test_evidence(report: Option<&ReportSummary>, diff: &DiffSummary) 
 
 /// A stable hash of what the owner is asked to judge. Any change to the
 /// held call, the runs, the hand-in or a file's diff gives a new value.
-pub(super) fn fingerprint(subject: Value, runs: &[RunId], changes: &[RunChanges]) -> String {
+pub(super) fn fingerprint(
+    subject: Value,
+    runs: &[RunId],
+    changes: &[RunChanges],
+    outside: &Outside,
+) -> String {
     let files: Vec<Value> = changes
         .iter()
         .flat_map(|run| {
@@ -162,10 +189,22 @@ pub(super) fn fingerprint(subject: Value, runs: &[RunId], changes: &[RunChanges]
             })
         })
         .collect();
-    aai_tools::args_digest(&json!({
+    let mut all = json!({
         "v": 1,
         "subject": subject,
         "runs": runs,
         "files": files,
-    }))
+    });
+    // Only then, so that other items keep the value they were seen with.
+    if outside.unknown || !outside.files.is_empty() {
+        let files = outside
+            .files
+            .iter()
+            .map(|f| json!({ "path": f.path, "from": f.old_path, "kind": f.kind, "mark": f.mark }));
+        all["outside"] = json!({
+            "unknown": outside.unknown,
+            "files": files.collect::<Vec<_>>(),
+        });
+    }
+    aai_tools::args_digest(&all)
 }

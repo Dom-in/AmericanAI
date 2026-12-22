@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, type ReactNode, type SyntheticEvent } from "react";
 import { captureFocus } from "@/lib/focusReturn";
 import { Announcer } from "./Announcer";
 import { Button, IconButton, cx } from "./ui";
@@ -17,6 +17,16 @@ interface DialogProps {
 
 /** Where focus starts in a dialog: an element marked data-autofocus, else the first field. */
 export const DIALOG_INITIAL_FOCUS = "[data-autofocus], .dialog-body :is(input, select, textarea):not([disabled]):not([type=hidden])";
+
+/**
+ * Escape. React also hands a dialog the `cancel` of a dialog opened inside it, and of a file picker:
+ * those must not close this one and lose what was filled in.
+ */
+export function cancelDialog(e: Pick<SyntheticEvent, "target" | "currentTarget" | "preventDefault">, onClose: () => void): void {
+  if (e.target !== e.currentTarget) return;
+  e.preventDefault();
+  onClose();
+}
 
 /**
  * Modal dialog on the native <dialog> element: the browser provides the focus
@@ -41,6 +51,14 @@ export function Dialog({ open, onClose, title, description, children, footer, si
     };
   }, [open]);
 
+  // A dialog with steps swaps its content: the button that was pressed is gone and focus with it.
+  // Bring it back inside, so the keyboard and a screen reader go on from the new step.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!open || !el?.open || el.contains(document.activeElement)) return;
+    (el.querySelector<HTMLElement>(DIALOG_INITIAL_FOCUS) ?? el.querySelector<HTMLElement>(".dialog-foot button:not([disabled])"))?.focus();
+  }, [open, title]);
+
   if (!open) return null;
   return (
     <dialog
@@ -48,9 +66,13 @@ export function Dialog({ open, onClose, title, description, children, footer, si
       className={cx("dialog", `dialog-${size}`)}
       aria-labelledby={titleId}
       aria-describedby={description ? descId : undefined}
-      onCancel={(e) => {
-        e.preventDefault();
-        onClose();
+      onCancel={(e) => cancelDialog(e, onClose)}
+      onClose={(e) => {
+        // A second Escape in a row closes a native dialog even when `cancel` was refused (while it
+        // is busy, for example). It is still open for its owner, so put it back; otherwise it is
+        // lost, and the button that opens it does nothing.
+        const el = e.currentTarget;
+        if (e.target === el && el.isConnected && !el.open) el.showModal();
       }}
       onMouseDown={(e) => {
         // A press on the backdrop (the dialog element itself) dismisses.

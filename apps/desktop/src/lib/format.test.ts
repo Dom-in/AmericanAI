@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { setLocale } from "./i18n";
-import { formatBytes, formatCompact, formatCost, formatDate, formatLatency, formatPricing, formatRelative, formatSentAt, formatTokens, formatUntil, formatUsd, humanize, share } from "./format";
+import { formatBytes, formatCompact, formatCost, formatDate, formatLatency, formatPricing, formatRelative, formatSentAt, formatTokens, formatUntil, formatUsd, humanize, share, shownPath } from "./format";
 
 describe("formatCompact", () => {
   it("keeps small numbers exact and abbreviates large ones", () => {
@@ -108,5 +108,31 @@ describe("formatSentAt", () => {
     await setLocale("de");
     expect(formatSentAt(at(new Date(2026, 11, 21, 14, 5)), now)).toBe("14:05");
     expect(formatSentAt(at(new Date(2026, 11, 19, 14, 5)), now)).toBe(new Intl.DateTimeFormat("de", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(2026, 11, 19, 14, 5)));
+  });
+});
+
+describe("numbers in the app language", () => {
+  afterEach(() => setLocale("en"));
+  const plain = (s: string) => s.replace(/[\u00a0\u202f]/g, " ");
+  it("writes sizes, tokens, seconds and money the Polish way", async () => {
+    await setLocale("pl");
+    expect(formatBytes(2_019_393_189)).toBe("1,88 GB");
+    expect(formatCompact(12_340)).toBe("12,3K");
+    expect(formatCompact(999_950)).toBe("1M");
+    expect(formatLatency(2340)).toBe("2,3 s");
+    expect(plain(formatUsd(0))).toBe("0,00 USD");
+    expect(plain(formatUsd(12.5))).toBe("12,50 USD");
+    expect(plain(formatUsd(0.0421))).toBe("0,0421 USD");
+  });
+});
+
+describe("shownPath", () => {
+  it("shows a Windows path with backslashes only", () => {
+    expect(shownPath("D:/AmericanAI/data\\workspaces\\c1")).toBe("D:\\AmericanAI\\data\\workspaces\\c1");
+    expect(shownPath("C:\\Users\\a")).toBe("C:\\Users\\a");
+  });
+
+  it("leaves other paths as they are", () => {
+    expect(shownPath("/home/a/data/workspaces")).toBe("/home/a/data/workspaces");
   });
 });

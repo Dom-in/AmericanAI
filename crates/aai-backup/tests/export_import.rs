@@ -148,6 +148,12 @@ async fn a_company_is_exported_and_imported_as_a_new_company_with_fresh_ids() {
             .as_array()
             .is_some_and(|s| !s.is_empty())
     );
+    assert!(
+        bundle["not_included"]
+            .to_string()
+            .contains("knowledge_documents"),
+        "documents are not in this format, and it says so"
+    );
     assert_eq!(
         bundle["tables"]["companies"][0]["monthly_budget_usd"],
         json!(12.5)

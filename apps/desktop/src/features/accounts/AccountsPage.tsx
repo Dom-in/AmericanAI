@@ -1,24 +1,35 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router";
 import { useAppActions } from "@/app/actions";
 import { ConfirmDialog } from "@/components/Dialog";
 import { Button, ErrorState, Page, Section, Skeleton } from "@/components/ui";
 import { ChatGptSignIn } from "@/features/chatgpt-sign-in";
+import { atLimit, isLocked, isUsable } from "@/features/chatgpt-sign-in/planAccount";
+import { useChatGptAccounts } from "@/features/chatgpt-sign-in/useChatGptAccounts";
+import { isListed, stageOf } from "@/features/external-agents/vendorSignInLogic";
 import { api, toAppError, type AccountPatch, type ModelEntry, type ProviderAccount } from "@/lib/api";
 import { connectionApi, needsPaidConsent, testBillingText } from "@/lib/api-connection";
 import { queryKeys } from "@/lib/events";
 import { failureCopy } from "@/lib/failures";
 import { useAccounts, useCatalog, useModels } from "@/lib/queries";
 import { toast } from "@/lib/toast";
-import { GitHubAccounts } from "@/features/github-account/GitHubAccounts";
+import { GitHubMoved } from "@/features/github-account/GitHubMoved";
 import { AccountDialog } from "./AccountDialog";
 import { AccountItem } from "./AccountItem";
 import { ConnectWays } from "./ConnectWays";
 import { FreeKeyDialog } from "./FreeKeyDialog";
+import { testThenList } from "./testFlow";
+import { ConnectedSignIns, useClaudeAccounts } from "./SignInCards";
 import { t as tt } from "@/lib/i18n";
 import "./accounts.css";
+
+/** Bring the ways to connect into view, and the keyboard with them. */
+function showWays(el: HTMLElement | null) {
+  el?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+  el?.focus({ preventScroll: true });
+}
 
 /** "Connect an AI": what is connected and whether it works, then the ways to connect another. */
 export function AccountsPage() {
@@ -26,6 +37,7 @@ export function AccountsPage() {
   const accounts = useAccounts();
   const models = useModels();
   const actions = useAppActions();
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [adding, setAdding] = useState(false);
   const [freeKey, setFreeKey] = useState(false);
@@ -49,7 +61,7 @@ export function AccountsPage() {
       await work();
     } catch (e) {
       const err = toAppError(e);
-      const copy = failureCopy(err.providerKind);
+      const copy = failureCopy(err.providerKind, err.message);
       toast("error", `"${account.display_name}": ${copy.title}`, `${err.message} ${copy.advice}`);
     } finally {
       setTesting((s) => {
@@ -72,7 +84,11 @@ export function AccountsPage() {
   /** The gateway's connection test. A billed chat test waits for the owner's confirmation. */
   const runTest = (account: ProviderAccount, allowPaidChat: boolean) =>
     busy(account, async () => {
-      const report = await connectionApi.test(account.id, { allow_paid_chat: allowPaidChat });
+      const report = await testThenList({
+        test: () => connectionApi.test(account.id, { allow_paid_chat: allowPaidChat }),
+        list: () => api.modelsDiscover(account.id),
+        refresh: () => client.invalidateQueries({ queryKey: queryKeys.models }),
+      });
       toast("success", tt("accounts.reachable", { name: account.display_name }), tt("accounts.testPassedBody", { latency: report.latency_ms, billing: testBillingText(report.billing) }));
     });
 
@@ -113,6 +129,19 @@ export function AccountsPage() {
     return (catalog.data ?? []).flatMap((descriptor) => list.filter((a) => a.provider === descriptor.kind).map((account) => ({ account, descriptor })));
   }, [catalog.data, accounts.data]);
 
+  // The owner's own Claude accounts count as connected, like keys do. ChatGPT accounts are among the rows.
+  const claude = useClaudeAccounts();
+  const claudeListed = (claude.data ?? []).filter(isListed);
+  const plans = useChatGptAccounts();
+  const chatgpt = (plans.data?.length ?? 0) > 0;
+  const listed = rows.length > 0 || claudeListed.length > 0 || chatgpt;
+  // An account that waits for its sign-in, that OpenAI does not let us use, or whose state is not known is listed but not counted.
+  const usablePlans = new Set((plans.data ?? []).filter(isUsable).map((a) => a.account_id));
+  const isPlan = (a: ProviderAccount) => a.provider === "chat_gpt_plan";
+  const planLimited = atLimit(plans.data ?? []);
+  const connected = rows.filter((r) => !isPlan(r.account) || usablePlans.has(r.account.id)).length + claudeListed.filter((v) => stageOf(v) === "connected").length;
+  const ways = useRef<HTMLDivElement>(null);
+
   const loading = accounts.isPending || catalog.isPending;
   const error = accounts.error ?? catalog.error;
 
@@ -121,8 +150,8 @@ export function AccountsPage() {
       title={tt("connectAi.title")}
       description={tt("connectAi.description")}
       actions={
-        rows.length > 0 && (
-          <Button variant="primary" icon={Plus} onClick={() => setAdding(true)}>
+        listed && (
+          <Button variant="primary" icon={Plus} onClick={() => showWays(ways.current)}>
             {tt("accounts.addAccount")}
           </Button>
         )
@@ -140,32 +169,48 @@ export function AccountsPage() {
       )}
       {loading && !error && <Skeleton lines={4} />}
 
-      {!loading && !error && rows.length > 0 && (
-        <Section title={tt("connectAi.connected")} count={rows.length}>
-          <ul className="account-list">
-            {rows.map(({ account: a, descriptor }) => (
-              <AccountItem
-                key={a.id}
-                account={a}
-                descriptor={descriptor}
-                modelCount={modelCounts.get(a.id) ?? 0}
-                testing={testing.has(a.id)}
-                onTest={() => void test(a)}
-                onEdit={() => setEditing(a)}
-                onRemove={() => setRemoving(a)}
-                onReset={() => resetHealth.mutate(a.id)}
-                onToggle={(enabled) => update.mutate({ id: a.id, patch: { enabled } })}
-              />
-            ))}
-          </ul>
+      {!loading && !error && listed && (
+        <Section title={tt("connectAi.connected")} count={connected}>
+          <ConnectedSignIns claude={claudeListed} chatgpt={chatgpt} otherWays={{ onFreeKey: () => setFreeKey(true), onLocal: () => navigate("/local") }} />
+          {rows.length > 0 && (
+            <ul className="account-list">
+              {rows.map(({ account: a, descriptor }) => (
+                <AccountItem
+                  key={a.id}
+                  account={a}
+                  descriptor={descriptor}
+                  modelCount={modelCounts.get(a.id) ?? 0}
+                  testing={testing.has(a.id)}
+                  onTest={() => void test(a)}
+                  onEdit={() => setEditing(a)}
+                  onRemove={() => setRemoving(a)}
+                  onReset={() => resetHealth.mutate(a.id)}
+                  // Switching one ChatGPT account on switches the other off: not a way around a limit.
+                  locked={(plans.data ?? []).some((p) => p.account_id === a.id && isLocked(p, plans.data ?? []))}
+                  onToggle={(enabled) => update.mutate({ id: a.id, patch: { enabled } })}
+                />
+              ))}
+            </ul>
+          )}
         </Section>
       )}
 
       {!loading && !error && (
-        <ConnectWays connected={rows.length > 0} onEnterKey={() => setAdding(true)} onFreeKey={() => setFreeKey(true)} onPractice={() => void actions.addMockAccount()} />
+        <div ref={ways} tabIndex={-1} className="connect-ways-anchor">
+          <ConnectWays
+            connected={connected > 0}
+            claude={claudeListed.some((v) => v.account_of === null)}
+            anotherClaude={claudeListed.length > 0}
+            chatgpt={chatgpt}
+            anotherChatgpt={chatgpt && !planLimited}
+            onEnterKey={() => setAdding(true)}
+            onFreeKey={() => setFreeKey(true)}
+            onPractice={() => void actions.addMockAccount()}
+          />
+        </div>
       )}
 
-      <GitHubAccounts />
+      <GitHubMoved />
 
       {(adding || editing) && catalog.data && (
         <AccountDialog

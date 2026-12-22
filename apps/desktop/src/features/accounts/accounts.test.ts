@@ -73,9 +73,23 @@ describe("accountState", () => {
     expect(placeOf(LOCAL)).toBe("thisPc");
     expect(placeOf(CLOUD)).toBe("online");
   });
+
+  it("puts a server at this computer's address on this PC, not online", () => {
+    expect(placeOf(CLOUD, "http://127.0.0.1:8080/v1")).toBe("thisPc");
+    expect(placeOf(CLOUD, "http://localhost:1234/v1")).toBe("thisPc");
+    expect(placeOf(CLOUD, "https://api.example.com/v1")).toBe("online");
+    expect(placeOf(CLOUD, "http://192.168.1.5:8080/v1")).toBe("online");
+    expect(placeOf(CLOUD, null)).toBe("online");
+  });
 });
 
 describe("AccountItem", () => {
+  it("badges an account at 127.0.0.1 as on this PC, not online", () => {
+    const html = item(account("healthy", { base_url: "http://127.0.0.1:8080/v1" }));
+    expect(html).toContain("On this PC");
+    expect(html).not.toContain(">Online<");
+  });
+
   it("shows a working account as one line, with the rest closed", () => {
     const html = item(account());
     expect(html).toContain("Ready");

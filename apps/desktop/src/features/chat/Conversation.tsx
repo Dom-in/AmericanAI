@@ -1,29 +1,36 @@
 /** One conversation: messages, the way back to the end, and the message box. */
 import { ArrowDown, MessageCircle } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQueryClient, type InfiniteData } from "@tanstack/react-query";
 import { Button, EmptyState, Skeleton, Spinner, cx } from "@/components/ui";
-import { LoadProblem, failText } from "@/components/LoadProblem";
+import { LoadProblem } from "@/components/LoadProblem";
 import { useAnnounce } from "@/components/Announcer";
 import { api } from "@/lib/api";
-import { chatApi, type ChatPage } from "@/lib/api-chat";
+import { chatApi, type ChatMessage, type ChatPage } from "@/lib/api-chat";
 import { queryKeys } from "@/lib/events";
 import { useT } from "@/lib/i18n";
 import { useEmergencyStop, useEmployeeProfile, useRun } from "@/lib/queries";
 import { runFinished } from "@/lib/work";
 import { toast } from "@/lib/toast";
+import { recordings, useVoiceMessages } from "@/features/voice/recordings";
+import type { Attachment } from "@/lib/api-attachments";
+import { useSpeakNew } from "@/features/voice/useSpeech";
 import { DraftBubble, EndedSilently, HeldNotice, ReplyLine } from "./Answers";
 import { EmployeePlanNote } from "@/features/chatgpt-sign-in";
 import { FirstJobs } from "@/features/first-run/FirstJobs";
 import { clearStarter, starterFor } from "@/lib/starter";
+import { RememberDialog, RememberLine, useChatLessons } from "@/features/learned/RememberMessage";
+import { rememberable, workBefore } from "@/lib/remember";
 import { RunStatus } from "@/features/run-status/RunStatus";
 import { SpendCheckIns, useSpendCheckIns } from "@/features/spend-check-in/SpendCheckIns";
 import { QuoteDraft, QuoteSelection, heldUnread, useQuote } from "@/features/chat-tools";
 import type { ChatQuote } from "@/lib/api-chat-tools";
 import { ChatComposer } from "./ChatComposer";
+import { FirstMessages } from "./FirstMessages";
+import { withChoice } from "./openers";
 import { useChatPages, useSendMessage } from "./data";
 import { MessageBubble, OutgoingBubble } from "./MessageBubble";
-import { plainPreview, type Person } from "./people";
+import { plainPreview, shownBody, type Person } from "./people";
 import { PersonAvatar } from "./PersonAvatar";
 import { QueuedLine } from "./Queued";
 import { deliveriesOf, endedSilently, heldOf, queuedOf, repliesOf, underWay, withoutPlainAnswers } from "./replies";
@@ -42,6 +49,11 @@ export function Conversation({ person: p, people }: { person: Person; people: re
   const [draft, setDraft] = useDraft(p.employee_id);
   const { outgoing, send, drop } = useSendMessage(p.employee_id);
   const messages = useMemo(() => messagesOf(pages.data?.pages), [pages.data]);
+  const voices = useVoiceMessages(p.employee_id);
+  useSpeakNew(
+    p.employee_id,
+    useMemo(() => messages.filter((m) => m.author.type === "employee").map((m) => ({ id: m.id, at: m.created_at, text: shownBody(m.body, false) })), [messages]),
+  );
 
   // Where the "new" line goes is decided when the conversation opens and stays put after that.
   const opened = useRef<string | null | undefined>(undefined);
@@ -135,7 +147,7 @@ export function Conversation({ person: p, people }: { person: Person; people: re
       else if (runId) await api.workStop(runId);
     },
     onSuccess: () => toast("success", t("chat.stopping", { name: p.name }), t("chat.stoppingDetail")),
-    onError: (e) => toast("error", t("chat.stopFailed", { name: p.name }), failText(e)),
+    onError: (e) => toast("error", t("chat.stopFailed", { name: p.name }), e),
   });
   const working = p.activity.presence === "working";
   const runId = p.activity.run_id;
@@ -160,17 +172,26 @@ export function Conversation({ person: p, people }: { person: Person; people: re
     [scroller, t],
   );
   const quoted = quote ? messages.find((m) => m.id === quote.message_id) : undefined;
+  // The owner's own messages about finished work can become a lesson, only by pressing the button.
+  const lessons = useChatLessons(p.employee_id, !p.retired).data;
+  const remember = useMemo(() => rememberable(lessons, messages), [lessons, messages]);
+  const [remembering, setRemembering] = useState<ChatMessage | null>(null);
   // Set by the guided start: a welcome from the app and three first jobs.
   const starter = useMemo(() => starterFor(p.employee_id), [p.employee_id]);
+  // Everyone else gets three first messages that suit their job, while they can work.
+  const status = profile.data?.employee.status;
+  const suggests = !p.retired && status !== undefined && status !== "retired" && status !== "suspended";
+  const chosen = useRef<string | null>(null);
   const choose = (text: string) => {
-    setDraft(text);
+    setDraft(withChoice(draft, text, chosen.current));
+    chosen.current = text;
     box.current?.focus();
   };
 
-  const submit = (text: string, withQuote: ChatQuote | null) => {
+  const submit = (text: string, withQuote: ChatQuote | null, recording: Attachment | null) => {
     clearStarter(p.employee_id);
     scroll.toEnd();
-    void send(text, withQuote);
+    void send(text, withQuote, recording);
   };
 
   return (
@@ -191,7 +212,7 @@ export function Conversation({ person: p, people }: { person: Person; people: re
               )}
             </div>
           )}
-          {pages.isSuccess && items.length === 0 && outgoing.length === 0 && p.activity.presence === "idle" && (starter ? <FirstJobs starter={starter} onChoose={choose} /> : <Opening person={p} />)}
+          {pages.isSuccess && items.length === 0 && outgoing.length === 0 && p.activity.presence === "idle" && (starter ? <FirstJobs starter={starter} onChoose={choose} /> : <Opening person={p} onChoose={suggests ? choose : null} />)}
 
           {items.map((item) => (
             <div key={item.key} className={cx("thread-item", `thread-${item.type}`)} data-key={item.type === "message" ? item.key : undefined}>
@@ -205,7 +226,8 @@ export function Conversation({ person: p, people }: { person: Person; people: re
                 <p className="thread-mark">{t("chat.newMessages")}</p>
               ) : (
                 <>
-                  <MessageBubble message={item.message} name={p.name} first={item.first} last={item.last} question={questionState(item.message, messages)} onAnswer={answer} employeeId={p.employee_id} onQuote={p.retired ? null : quoteThis} onOpenQuoted={openQuoted} reply={answers.get(item.message.id) ?? null} />
+                  <MessageBubble message={item.message} name={p.name} first={item.first} last={item.last} question={questionState(item.message, messages)} onAnswer={answer} employeeId={p.employee_id} onQuote={p.retired ? null : quoteThis} onOpenQuoted={openQuoted} reply={answers.get(item.message.id) ?? null} recording={voices.get(item.message.id) ?? null} companyId={p.companyId} onRemember={!p.retired && remember.get(item.message.id) === "offer" ? setRemembering : null} />
+                  {!p.retired && (remember.get(item.message.id) === "ask" || remember.get(item.message.id) === "done") && !queued.has(item.message.id) && <RememberLine done={remember.get(item.message.id) === "done"} onRemember={() => setRemembering(item.message)} />}
                   {!p.retired && queued.has(item.message.id) && <QueuedLine employeeId={p.employee_id} name={p.name} item={queued.get(item.message.id)!} />}
                 </>
               )}
@@ -218,12 +240,13 @@ export function Conversation({ person: p, people }: { person: Person; people: re
               message={m}
               onRetry={() => {
                 drop(m.key);
-                submit(m.text, m.quote);
+                submit(m.text, m.quote, m.recording);
               }}
               onPutBack={() => {
                 drop(m.key);
                 setDraft([m.text, draft].filter(Boolean).join("\n\n"));
                 if (m.quote) setQuote(m.quote);
+                if (m.recording) recordings.set(p.employee_id, m.recording);
               }}
             />
           ))}
@@ -232,13 +255,14 @@ export function Conversation({ person: p, people }: { person: Person; people: re
           {silent && <EndedSilently name={p.name} reply={silent} />}
           {answering?.path === "cli" && <DraftBubble key={answering.id} employeeId={p.employee_id} reply={answering} fresh={pages.isFetchedAfterMount} />}
           {/* While they work, the line below already says so; a waiting answer says what for. */}
-          {reply && !held && (reply.state === "waiting" || p.activity.presence === "idle") && <ReplyLine name={p.name} reply={reply} />}
+          {reply && !held && (reply.state === "waiting" || p.activity.presence === "idle") && <ReplyLine employeeId={p.employee_id} name={p.name} reply={reply} />}
           <LiveWork person={p} detail={live.data} explained={asksAboutMoney || (showStatus && p.activity.run_id !== null)} />
           {showStatus && <RunStatus employeeId={p.employee_id} showWorking={false} showFinished={false} />}
           {taskId && !p.retired && <SpendCheckIns companyId={p.companyId} taskId={taskId} />}
         </div>
       </div>
 
+      {remembering && <RememberDialog key={remembering.id} message={remembering} work={workBefore(lessons, remembering)} employeeId={p.employee_id} name={p.name} onClose={() => setRemembering(null)} />}
       {!p.retired && <QuoteSelection container={scroller} onQuote={quoteThis} />}
 
       <div className="conversation-foot">
@@ -250,13 +274,14 @@ export function Conversation({ person: p, people }: { person: Person; people: re
         <WaitingForReplies person={p} people={people} />
         {quote && !p.retired && <QuoteDraft quote={quote} author={quoted?.author.type === "owner" ? t("chatTools.you") : p.name} onRemove={() => setQuote(null)} />}
         <ChatComposer
+          conversationId={p.employee_id}
           boxRef={box}
           name={p.name}
           draft={draft}
           onDraft={setDraft}
           onSend={(text) => {
             // Sent at once also while they work: they read it at their next step or when free, and until then it can be changed.
-            submit(text, quote);
+            submit(text, quote, recordings.take(p.employee_id));
             setQuote(null);
           }}
           sendLabel={t("chat.send")}
@@ -279,8 +304,8 @@ export function Conversation({ person: p, people }: { person: Person; people: re
   );
 }
 
-/** Before the first message: who this is, in one line, and what to do. */
-function Opening({ person: p }: { person: Person }) {
+/** Before the first message: who this is, in one line, and three messages to begin with. */
+function Opening({ person: p, onChoose }: { person: Person; onChoose: ((text: string) => void) | null }) {
   const t = useT();
   return (
     <div className="conversation-opening">
@@ -288,6 +313,7 @@ function Opening({ person: p }: { person: Person }) {
       <EmptyState title={t("chat.openingTitle", { name: p.name })}>
         <p>{t("chat.openingBody", { title: p.title, company: p.companyName })}</p>
       </EmptyState>
+      {onChoose && <FirstMessages title={p.title} onChoose={onChoose} />}
     </div>
   );
 }

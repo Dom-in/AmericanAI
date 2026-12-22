@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::Row;
 
 /// Longest preview taken from a message, in characters.
-const PREVIEW_CHARS: i64 = 200;
+pub(super) const PREVIEW_CHARS: i64 = 200;
 
 /// The newest live message of a conversation.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
