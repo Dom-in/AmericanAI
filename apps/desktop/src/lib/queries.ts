@@ -16,6 +16,7 @@ import { learningApi } from "./api-learning";
 import { reviewInboxApi } from "./api-review-inbox";
 import { SESSION_LOCKED_EVENT, sessionApi } from "./api-session";
 import { planningApi } from "./api-planning";
+import { autopilotApi } from "./api-autopilot";
 import { projectsApi } from "./api-projects";
 import { teamApi } from "./api-team";
 import { AUDIT_PAGE_SIZE, auditQuery, type AuditFilters } from "./audit";
@@ -270,4 +271,9 @@ export function usePlanningSessions(companyId: string) {
 
 export function usePlanningSession(id: string | null) {
   return useQuery({ queryKey: queryKeys.planningSession(id ?? ""), queryFn: () => planningApi.session(id ?? ""), enabled: id !== null });
+}
+
+/** The company's goals on autopilot. Work moves on its own, so it is looked at again every 15 s. */
+export function useAutopilots(companyId: string) {
+  return useQuery({ queryKey: queryKeys.autopilot(companyId), queryFn: () => autopilotApi.list(companyId), refetchInterval: 15_000 });
 }

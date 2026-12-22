@@ -107,7 +107,17 @@ impl TestHub {
         Self::build(ManualClock::default(), true).await
     }
 
+    /// The hub reads `hub_clock`; nodes made with `&hub.clock` still share `clock`.
+    pub async fn with_hub_clock(clock: ManualClock, hub_clock: Arc<dyn Clock>) -> Self {
+        Self::build_with(clock, hub_clock, false).await
+    }
+
     async fn build(clock: ManualClock, confirm: bool) -> Self {
+        let hub_clock = Arc::new(clock.clone());
+        Self::build_with(clock, hub_clock, confirm).await
+    }
+
+    async fn build_with(clock: ManualClock, hub_clock: Arc<dyn Clock>, confirm: bool) -> Self {
         let dir = tempfile::tempdir().unwrap();
         let db = Db::open(&dir.path().join("hub.db")).await.unwrap();
         let identity = DeviceIdentity::load_or_create(&db, &MemoryKeyStore::new(), "hub")
@@ -115,7 +125,7 @@ impl TestHub {
             .unwrap();
         let bus = EventBus::new(256);
         let backend = Arc::new(TestBackend::new("hub-model"));
-        let hub = build_hub(&db, &identity, &clock, &bus, &backend, confirm).await;
+        let hub = build_hub(&db, &identity, hub_clock, &bus, &backend, confirm).await;
         Self {
             hub,
             db,
@@ -133,7 +143,7 @@ impl TestHub {
         self.hub = build_hub(
             &self.db,
             &self.identity,
-            &self.clock,
+            Arc::new(self.clock.clone()),
             &self.bus,
             &self.backend,
             false,
@@ -156,13 +166,13 @@ impl TestHub {
 async fn build_hub(
     db: &Db,
     identity: &DeviceIdentity,
-    clock: &ManualClock,
+    clock: Arc<dyn Clock>,
     bus: &EventBus,
     backend: &Arc<TestBackend>,
     confirm_pairing: bool,
 ) -> BridgeHub {
     BridgeHub::builder(db.clone(), identity.clone())
-        .clock(Arc::new(clock.clone()))
+        .clock(clock)
         .config(HubConfig {
             heartbeat_interval: Duration::from_secs(10),
             heartbeat_timeout: Duration::from_secs(30),

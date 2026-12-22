@@ -249,6 +249,10 @@ plan_revise
 plan_retry
 plan_approve
 plan_reject
+autopilot_start
+autopilot_session
+autopilot_list
+autopilot_stop
 audit_list
 audit_integrity
 audit_verify

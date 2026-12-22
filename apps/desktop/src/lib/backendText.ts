@@ -110,6 +110,13 @@ export function deviceWhy(why: string): string {
 }
 
 const RULES: Rule[] = [
+  // aai-app autopilot.rs: why a staffing gap was left for the owner
+  [/^the hiring limit for this goal was reached$/, () => ({ key: "autopilot.limit", detail: false })],
+  [/^no job profile fits this skill$/, () => ({ key: "autopilot.noProfile", detail: false })],
+  [/^no connected model can run "(.+)"$/, (m) => ({ key: "autopilot.noModel", params: { job: m[1] ?? "" }, detail: false })],
+  [/^no rated model is good enough for "(.+)"; rate a model, or hire it yourself on an unrated one$/, (m) => ({ key: "autopilot.unrated", params: { job: m[1] ?? "" }, detail: false })],
+  [/^"(.+)" needs you to state a purpose and confirm your rights; hire it yourself$/, (m) => ({ key: "autopilot.needsPurpose", params: { job: m[1] ?? "" }, detail: false })],
+  [/^the job profiles could not be read: /, () => ({ key: "autopilot.profilesUnreadable", detail: true })],
   // aai-workforce bridge_work, aai-app bridge/work: a task done on a linked PC
   [/^Handed to paired device "(.+)"$/, (m) => ({ key: "device.handed", params: { name: m[1] ?? "" }, detail: false })],
   [/^Returned from paired device "([^"]+)": (.+)$/s, (m) => ({ key: "device.returned", params: { name: m[1] ?? "", why: deviceWhy(m[2] ?? "") }, detail: true })],

@@ -24,6 +24,7 @@ mod ask_once;
 mod authorisation;
 mod describe;
 mod hire;
+pub(crate) use hire::hiring_human;
 mod kept_rules;
 pub mod market;
 mod proposals;

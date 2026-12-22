@@ -215,4 +215,10 @@ export default {
   "autoCheck.timed_out": "It took too long.",
   "autoCheck.other": "Something went wrong while looking.",
   "autoCheck.modelWaits": "The AI model chosen for this automation cannot be used, and no other one that costs no more is free. Make it work again, or choose another model for the automation.",
+  "autopilot.limit": "the hiring limit for this goal was reached",
+  "autopilot.noProfile": "no job profile fits this skill",
+  "autopilot.noModel": "no connected model can do the work of “{job}”",
+  "autopilot.unrated": "no rated model is good enough for “{job}”; rate a model, or hire it yourself on an unrated one",
+  "autopilot.needsPurpose": "“{job}” needs you to state a purpose and confirm your rights; hire it yourself",
+  "autopilot.profilesUnreadable": "the job profiles could not be read",
 };

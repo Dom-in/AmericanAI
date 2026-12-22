@@ -71,6 +71,8 @@ export const queryKeys = {
   // Planning sessions turn into projects and tasks; they refresh with them.
   planningSessions: (companyId: string) => ["tasks", "planning", companyId] as const,
   planningSession: (id: string) => ["tasks", "planning-session", id] as const,
+  // Autopilot progress counts tasks and runs: it refreshes with both.
+  autopilot: (companyId: string) => ["tasks", "autopilot", companyId] as const,
   work: ["work"] as const,
   workCounts: ["work", "counts"] as const,
   briefing: ["work", "briefing"] as const,

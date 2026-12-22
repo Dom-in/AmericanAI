@@ -24,7 +24,7 @@ export default {
   nMilestones: {"one":"{count} stage","other":"{count} stages"},
   nAnswers: {"one": "{count} answer", "other": "{count} answers"},
   title: "Planning",
-  description: "Describe a goal. Your CEO turns it into a plan, and nothing is created until you approve it.",
+  description: "Describe a goal. Give it to autopilot to start right away, or review the plan your CEO makes before anything is created.",
   sessionsLoadFailed: "Planning sessions could not be loaded",
   plans: "Plans",
   "col.objective": "Goal",

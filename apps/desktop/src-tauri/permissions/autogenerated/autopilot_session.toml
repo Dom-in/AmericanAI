@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-autopilot-session"
+description = "Enables the autopilot_session command without any pre-configured scope."
+commands.allow = ["autopilot_session"]
+
+[[permission]]
+identifier = "deny-autopilot-session"
+description = "Denies the autopilot_session command without any pre-configured scope."
+commands.deny = ["autopilot_session"]

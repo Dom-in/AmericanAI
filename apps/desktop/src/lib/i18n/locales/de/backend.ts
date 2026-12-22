@@ -215,4 +215,10 @@ export default {
   "autoCheck.timed_out": "Es hat zu lange gedauert.",
   "autoCheck.other": "Beim Nachsehen ist etwas schiefgegangen.",
   "autoCheck.modelWaits": "Das für diese Automatisierung gewählte KI-Modell ist nicht nutzbar, und kein anderes, das nicht mehr kostet, ist frei. Machen Sie es wieder nutzbar oder wählen Sie ein anderes Modell für die Automatisierung.",
+  "autopilot.limit": "die Einstellungsgrenze für dieses Ziel ist erreicht",
+  "autopilot.noProfile": "kein Stellenprofil passt zu dieser Fähigkeit",
+  "autopilot.noModel": "kein verbundenes Modell kann die Arbeit von „{job}“ machen",
+  "autopilot.unrated": "kein bewertetes Modell ist gut genug für „{job}“; bewerten Sie ein Modell oder stellen Sie selbst auf einem unbewerteten ein",
+  "autopilot.needsPurpose": "„{job}“ braucht einen genannten Zweck und Ihre bestätigten Rechte; stellen Sie selbst ein",
+  "autopilot.profilesUnreadable": "die Stellenprofile konnten nicht gelesen werden",
 };

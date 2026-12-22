@@ -24,7 +24,7 @@ export default {
   nMilestones: {"one":"{count} etap","few":"{count} etapy","many":"{count} etapów","other":"{count} etapu"},
   nAnswers: {"one": "{count} odpowiedź", "few": "{count} odpowiedzi", "many": "{count} odpowiedzi", "other": "{count} odpowiedzi"},
   title: "Planowanie",
-  description: "Opisz cel. Prezes ułoży z niego plan, a nic nie powstanie bez twojej zgody.",
+  description: "Opisz cel. Daj go autopilotowi, żeby od razu zaczął, albo przejrzyj plan prezesa, zanim cokolwiek powstanie.",
   sessionsLoadFailed: "Nie udało się wczytać sesji planowania",
   plans: "Plany",
   "col.objective": "Cel",

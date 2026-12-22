@@ -1013,6 +1013,101 @@ async fn revoking_a_device_or_its_grant_takes_its_leases_back() {
     );
 }
 
+tokio::task_local! {
+    /// Set around the one call whose clock read [`TrapClock`] may hold up.
+    static TRAPPED: ();
+}
+
+/// A hub clock that, inside [`TRAPPED`], holds up one read: the one after
+/// `skip` others. Lets a test stop an offer between its checks and the lease
+/// it writes, where `offer` reads the time.
+struct TrapClock {
+    clock: ManualClock,
+    skip: std::sync::atomic::AtomicUsize,
+    trapped: parking_lot::Mutex<Option<tokio::sync::oneshot::Sender<()>>>,
+    release: parking_lot::Mutex<Option<std::sync::mpsc::Receiver<()>>>,
+}
+
+impl aai_bridge::clock::Clock for TrapClock {
+    fn now(&self) -> chrono::DateTime<chrono::Utc> {
+        if TRAPPED.try_with(|_| ()).is_ok()
+            && self.skip.fetch_sub(1, std::sync::atomic::Ordering::SeqCst) == 0
+        {
+            if let Some(trapped) = self.trapped.lock().take() {
+                let _ = trapped.send(());
+            }
+            // Blocks this worker thread; the test runs on the others.
+            if let Some(release) = self.release.lock().take() {
+                let _ = release.recv_timeout(Duration::from_secs(30));
+            }
+        }
+        self.clock.now()
+    }
+}
+
+/// An offer that passed its checks just before the device was revoked must
+/// not leave a lease behind: a revoked device never holds work.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_offer_already_past_its_checks_cannot_outlive_a_revocation() {
+    let (trapped_tx, trapped_rx) = tokio::sync::oneshot::channel();
+    let (release_tx, release_rx) = std::sync::mpsc::channel();
+    let clock = ManualClock::default();
+    let trap = std::sync::Arc::new(TrapClock {
+        clock: clock.clone(),
+        // `offer` reads the time first right after its checks.
+        skip: std::sync::atomic::AtomicUsize::new(0),
+        trapped: parking_lot::Mutex::new(Some(trapped_tx)),
+        release: parking_lot::Mutex::new(Some(release_rx)),
+    });
+    let hub = TestHub::with_hub_clock(clock, trap).await;
+    let b = TestNode::new("b", &hub.clock).await;
+    pair_fully(&hub, &b).await;
+
+    // Assigned by hand, so no dispatch of the hub's own offers it meanwhile.
+    let task = TaskSpec {
+        auto_assign: false,
+        ..spec()
+    };
+    hub.hub.submit_task(task.clone()).await.unwrap();
+
+    // The offer to B is past its checks and about to write the lease.
+    let assigning = {
+        let (h, t, id) = (hub.hub.clone(), task.task_id, b.id());
+        tokio::spawn(TRAPPED.scope((), async move { h.assign_task(t, id).await }))
+    };
+    tokio::time::timeout(Duration::from_secs(10), trapped_rx)
+        .await
+        .expect("the offer never got past its checks")
+        .unwrap();
+
+    let mut revoking = {
+        let (h, id) = (hub.hub.clone(), b.id());
+        tokio::spawn(async move { h.revoke_device(id).await })
+    };
+    // A revocation that does not wait for the offer gets the time to finish first.
+    let early = tokio::time::timeout(Duration::from_millis(500), &mut revoking)
+        .await
+        .ok();
+    release_tx.send(()).unwrap();
+    assigning.await.unwrap().unwrap();
+    match early {
+        Some(done) => done,
+        None => revoking.await,
+    }
+    .unwrap()
+    .unwrap();
+
+    assert_eq!(
+        hub.hub.task(task.task_id).await.unwrap().unwrap().state,
+        BridgeTaskState::Pending
+    );
+    assert!(hub.hub.live_lease(task.task_id).await.unwrap().is_none());
+    for lease in hub.hub.leases_for_task(task.task_id).await.unwrap() {
+        assert_eq!(lease.device_id, b.id());
+        assert_eq!(lease.state, LeaseState::Revoked);
+    }
+}
+
 #[tokio::test]
 async fn reconciliation_repairs_lost_offers_and_lost_leases() {
     let hub = TestHub::new().await;

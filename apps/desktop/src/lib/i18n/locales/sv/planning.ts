@@ -24,7 +24,7 @@ export default {
   nMilestones: {"one":"{count} etapp","other":"{count} etapper"},
   nAnswers: {"one": "{count} svar", "other": "{count} svar"},
   title: "Planering",
-  description: "Beskriv ett mål. Din vd gör en plan av det, och inget skapas förrän du godkänner.",
+  description: "Beskriv ett mål. Ge det till autopiloten så börjar den direkt, eller granska din vd:s plan innan något skapas.",
   sessionsLoadFailed: "Planeringssessionerna kunde inte läsas in",
   plans: "Planer",
   "col.objective": "Mål",
