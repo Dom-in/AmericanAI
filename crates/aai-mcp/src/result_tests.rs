@@ -37,7 +37,7 @@ fn oversized_text_is_cut_with_a_visible_marker() {
         panic!("expected text")
     };
     assert!(*truncated);
-    assert!(text.contains("truncated by AmericanAI: 1000 of 10000 bytes shown"));
+    assert!(text.contains("truncated by RivoBot: 1000 of 10000 bytes shown"));
     assert!(text.starts_with("éé"));
     // The budget is shared: nothing is left for the second item.
     let UntrustedContent::Text { text, truncated } = &result.content[1] else {
@@ -65,7 +65,7 @@ fn cuts_keep_head_and_tail_on_utf8_boundaries() {
             panic!("expected text")
         };
         assert!(result.truncated);
-        let (head, rest) = kept.split_once("\n[... truncated by AmericanAI: ").unwrap();
+        let (head, rest) = kept.split_once("\n[... truncated by RivoBot: ").unwrap();
         let (_, tail) = rest.split_once("...]\n").unwrap();
         assert!(head.len() + tail.len() <= budget, "{budget}");
         assert!(rest.contains(&format!("of {} bytes shown", text.len())));

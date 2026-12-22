@@ -1,4 +1,4 @@
-//! AmericanAI code navigation for large, multi-language worktrees.
+//! RivoBot code navigation for large, multi-language worktrees.
 //!
 //! AI employees working on a repository such as a Rust workspace with Lua
 //! game scripts, C# services and web front-ends should not spend tokens

@@ -1,6 +1,6 @@
 [package]
 name = "aai-mcp"
-description = "AmericanAI MCP client: connect external tool servers under AmericanAI's own permission rules."
+description = "RivoBot MCP client: connect external tool servers under RivoBot's own permission rules."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

@@ -8,7 +8,7 @@ came from a `Session`; never a string, an id from the UI, or model output.
 
 ```rust
 // `secrets` is the app's existing Arc<dyn aai_gateway::secrets::SecretStore>
-// (KeyringStore::new("AmericanAI") = Windows Credential Manager; the
+// (KeyringStore::new("RivoBot") = Windows Credential Manager; the
 // in-memory app instance passes its MemorySecretStore here).
 let (g, s) = (secrets.clone(), secrets.clone());
 let keys: Arc<dyn aai_security::KeyProvider> = Arc::new(aai_security::SecretStoreKeyProvider::new(

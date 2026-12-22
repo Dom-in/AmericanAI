@@ -20,7 +20,7 @@ use serde_json::json;
 fn require_human(actor: &Actor, what: &str) -> SkillResult<String> {
     if !actor.is_human() {
         return Err(SkillError::NotPermitted(format!(
-            "{what} is a decision for a person signed in to AmericanAI, not {}",
+            "{what} is a decision for a person signed in to RivoBot, not {}",
             actor_label(actor)
         )));
     }

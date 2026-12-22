@@ -1,4 +1,4 @@
-//! AmericanAI project kit: making work on a large, real repository easy and
+//! RivoBot project kit: making work on a large, real repository easy and
 //! correct for AI employees.
 //!
 //! - [`detect`]: a [`ProjectProfile`] of a checkout (languages and

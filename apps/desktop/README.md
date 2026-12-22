@@ -1,4 +1,4 @@
-# AmericanAI desktop
+# RivoBot desktop
 
 The Windows desktop application: Tauri 2 (stable 2.x) + React + TypeScript + Vite.
 The Rust side is a thin command layer over `aai-app`'s `AppCore`; all behaviour
@@ -25,7 +25,7 @@ pnpm tauri build      # release exe + NSIS installer
 | `cargo test -p aai-app` (repo root) | conversations, routed chat turns, activity paging, usage buckets, local probe, preferences; `tests/work.rs`: task work end to end (start, approvals, emergency stop, recovery, reviews) |
 
 Build output: `src-tauri/target/release/americanai.exe` and
-`src-tauri/target/release/bundle/nsis/AmericanAI_<version>_x64-setup.exe`.
+`src-tauri/target/release/bundle/nsis/RivoBot_<version>_x64-setup.exe`.
 
 `src-tauri` is excluded from the root Cargo workspace: it has its own
 `Cargo.lock` and `target/`.

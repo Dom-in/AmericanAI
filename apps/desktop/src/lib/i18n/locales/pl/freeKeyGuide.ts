@@ -16,7 +16,7 @@ export default {
   chooseLead: "Masz konto, ale nie masz klucza API? Te usługi AI pozwalają utworzyć klucz bez opłat. Darmowe użycie ma limity, a każda usługa ustala własne.",
   noVendors: "Nie ma jeszcze żadnej usługi AI z darmowym kluczem.",
   vendor: "Usługa AI",
-  createLead: "Utwórz klucz na stronie {name} po zalogowaniu na swoje konto. AmericanAI nigdy nie widzi twojego hasła.",
+  createLead: "Utwórz klucz na stronie {name} po zalogowaniu na swoje konto. RivoBot nigdy nie widzi twojego hasła.",
   open: "Otwórz {name}",
   freeTier: "Darmowy plan",
   yourData: "Twoje dane",

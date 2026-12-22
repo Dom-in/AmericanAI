@@ -120,7 +120,7 @@ fn cut_tail(text: &str, max: usize) -> &str {
 
 fn marker(shown: usize, total: usize) -> String {
     format!(
-        "\n[... truncated by AmericanAI: {shown} of {total} bytes shown (start and end kept, middle left out); call the tool again with narrower arguments to see more ...]\n"
+        "\n[... truncated by RivoBot: {shown} of {total} bytes shown (start and end kept, middle left out); call the tool again with narrower arguments to see more ...]\n"
     )
 }
 

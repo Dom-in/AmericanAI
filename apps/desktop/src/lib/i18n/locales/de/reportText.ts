@@ -194,7 +194,7 @@ export default {
   "reason.no model usage is recorded against the completed tasks": "für die erledigten Aufgaben keine KI-Nutzung erfasst ist",
   "reason.no request made for the completed tasks has a recorded cost": "keine Anfrage für die erledigten Aufgaben erfasste Kosten hat",
   "reason.no task completed in this selection went through reviewing or testing": "keine erledigte Aufgabe durch Prüfung oder Test ging",
-  "reason.limits": "die verbleibenden Limits des KI-Dienstes nicht erfasst werden, weil AmericanAI sie nicht aus seinen Antworten speichert",
+  "reason.limits": "die verbleibenden Limits des KI-Dienstes nicht erfasst werden, weil RivoBot sie nicht aus seinen Antworten speichert",
   "reason.notEnoughData": "zu wenige Daten: eine Schätzung braucht mindestens {days} volle Tage in diesem Monat und {requests} Anfragen mit erfassten Kosten; bisher volle Tage: {haveDays}, solche Anfragen: {haveRequests}",
   "reason.noUnit": "hier nichts erfasst ({unit})",
   "reason.allFailed": "nicht erfasst: {what}; alle Anfragen hier ({n}) sind fehlgeschlagen",

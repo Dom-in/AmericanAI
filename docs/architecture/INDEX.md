@@ -138,7 +138,7 @@ when the event catalogue was compiled.
 | [DISCORD_PRESENCE.md](../integrations/DISCORD_PRESENCE.md) | Discord presence: what is shared and how to turn it off |
 | [RELEASE.md](../development/RELEASE.md) | Building the installer, WebView2, updates, code signing |
 | [INTEGRATION_PLAN.md](../development/INTEGRATION_PLAN.md) | Plan for wiring crates and screens into the app |
-| [TOKEN_AUDIT.md](../development/TOKEN_AUDIT.md) | Where AmericanAI's own prompts spend tokens |
+| [TOKEN_AUDIT.md](../development/TOKEN_AUDIT.md) | Where RivoBot's own prompts spend tokens |
 | [docs/i18n/README.md](../i18n/README.md) | Translation guide; also [GLOSSARY.md](../i18n/GLOSSARY.md) and [ERROR_CODES.md](../i18n/ERROR_CODES.md) |
 | [UI_DIRECTION.md](../design/UI_DIRECTION.md) | UI direction brief |
 

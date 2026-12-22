@@ -29,7 +29,7 @@ export function SkillsPage() {
   const [installing, setInstalling] = useState(false);
   const [review, setReview] = useState<SkillReview | null>(null);
   const names = new Map((companies.data ?? []).map((c) => [c.id, c.name] as const));
-  // AmericanAI's own skills have their one-line summary in every language; the Marketplace list has them.
+  // RivoBot's own skills have their one-line summary in every language; the Marketplace list has them.
   const locale = useLocale();
   const market = useQuery({ queryKey: marketKeys.marketplace, queryFn: skillMarketApi.marketplace, enabled: detailsAreForeign(locale) && hasBackend() });
   const translated = ownSkillSummaries(market.data?.items ?? [], locale);

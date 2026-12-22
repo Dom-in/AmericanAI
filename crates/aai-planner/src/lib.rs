@@ -1,4 +1,4 @@
-//! AmericanAI planning loop.
+//! RivoBot planning loop.
 //!
 //! The owner states an objective; the company's CEO turns it into a plan the
 //! owner can review - a project, ordered milestones, and tasks with acceptance

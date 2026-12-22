@@ -2,7 +2,7 @@ export default {
   title: "Twój bot Discord",
   loadFailed: "Nie udało się wczytać bota Discord",
   actionFailed: "Bot Discord nie mógł tego wykonać",
-  lead: "Pisz do pracowników z Discorda przez bota, który należy do ciebie. Słuchane są tylko osoby z twojej listy. AmericanAI musi działać na tym komputerze.",
+  lead: "Pisz do pracowników z Discorda przez bota, który należy do ciebie. Słuchane są tylko osoby z twojej listy. RivoBot musi działać na tym komputerze.",
   untested: "Nowość: sprawdzono to na zastępczym serwerze, jeszcze nie na prawdziwym Discordzie. Jeśli jakiś krok wygląda tam inaczej, daj nam znać.",
   ownerOnly: "Tylko właściciel może skonfigurować bota, zmienić, kto może do niego pisać i dokąd trafiają odpowiedzi, albo go wyłączyć. Możesz go wstrzymać i wyłączyć odpowiedzi na kanale.",
   setUpTitle: "Skonfiguruj bota Discord",

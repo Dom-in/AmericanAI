@@ -25,7 +25,7 @@ These appear in chat, on runs and on **AI accounts**.
 | Timed out | Retry, or switch to another account or model. |
 | Unexpected response | Retry; if it persists, the endpoint may not be compatible. |
 | No usable account for this model | Every account that offers this model is cooling down, disabled or over its monthly limit. Wait for the cooldown, choose **Clear error and cooldown** on AI accounts, or pick another model. |
-| Internal error | Something failed inside AmericanAI. The log file has the details. |
+| Internal error | Something failed inside RivoBot. The log file has the details. |
 
 After fixing an account, choose **Clear error and cooldown**, then **Test**.
 
@@ -51,7 +51,7 @@ message and code shown, fix the cause, choose **Dismiss**, then **Continue work*
 ticked.
 
 **Home lists "Interrupted when the app closed".** The run was mid-step when the app
-stopped. AmericanAI picks interrupted runs up at the next start unless the
+stopped. RivoBot picks interrupted runs up at the next start unless the
 emergency stop is engaged.
 
 **A board move snaps back.** The move was refused; the reason is shown above the
@@ -88,7 +88,7 @@ opening the model on **AI Models**.
 no enabled tool is usable. Set **Trust** to Standard or Trusted and enable tools.
 
 **An employee cannot use an approved server.** Check that the company and the
-employee both hold the grant, then restart AmericanAI.
+employee both hold the grant, then restart RivoBot.
 
 **"Tool list changed: approval withdrawn".** The server changed its tools. Review
 them and approve it for employees again.

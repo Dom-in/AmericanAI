@@ -1,9 +1,9 @@
 # Discord Rich Presence
 
-While AmericanAI runs, it can show what it is doing on your Discord profile,
-the way games do: "Playing AmericanAI", with the AmericanAI logo, a line or two
-about the work, how long it has been open and a **Try AmericanAI** button
-that opens <https://github.com/Dom-in/AmericanAI>.
+While RivoBot runs, it can show what it is doing on your Discord profile,
+the way games do: "Playing RivoBot", with the RivoBot logo, a line or two
+about the work, how long it has been open and a **Try RivoBot** button
+that opens <https://github.com/Dom-in/RivoBot>.
 
 Status: **in the app.** The desktop app starts the service when it opens. It is on by
 default, set to **Basic**, and can be turned off in **Settings**. The service is
@@ -12,18 +12,18 @@ default, set to **Basic**, and can be turned off in **Settings**. The service is
 
 ## How it works
 
-AmericanAI talks to the Discord app on the same computer through Discord's
+RivoBot talks to the Discord app on the same computer through Discord's
 local RPC channel (a named pipe, `\\.\pipe\discord-ipc-0` to `-9`; a Unix
-socket elsewhere). Nothing goes over the network from AmericanAI, and no
+socket elsewhere). Nothing goes over the network from RivoBot, and no
 Discord login or token is involved: the Discord app shows the presence for
 whoever is signed in to it. The application id is `1577250438200434739`.
 
-- Discord not running is normal. AmericanAI retries quietly in the background
+- Discord not running is normal. RivoBot retries quietly in the background
   (2 s, 4 s, 8 s ... then every 30 s) and connects when Discord starts.
 - Updates are sent at most once every 15 seconds; quick changes in between
   are combined and only the latest is sent. Discord allows 5 updates per
   20 seconds.
-- Turning it off, or closing AmericanAI, clears the presence and closes the
+- Turning it off, or closing RivoBot, clears the presence and closes the
   connection.
 
 ## What is shared
@@ -37,11 +37,11 @@ share. You choose how much it says in **Settings > Discord**.
 | Working, no focus known | as Basic | "Running Acme Robotics" / "3 employees working" |
 | Nobody working | "Running an AI company" / "Idle" | "Running Acme Robotics" / "Idle" |
 | Emergency stop engaged | "Running an AI company" / "Work paused" | "Running Acme Robotics" / "Work paused" |
-| No company yet | "Using AmericanAI" | "Using AmericanAI" |
-| **App locked** | "Using AmericanAI", nothing else | "Using AmericanAI", nothing else |
+| No company yet | "Using RivoBot" | "Using RivoBot" |
+| **App locked** | "Using RivoBot", nothing else | "Using RivoBot", nothing else |
 
-Always, unless you turn them off: the AmericanAI logo, the elapsed time since
-AmericanAI started, and the Try AmericanAI button. The small badge on the logo
+Always, unless you turn them off: the RivoBot logo, the elapsed time since
+RivoBot started, and the Try RivoBot button. The small badge on the logo
 shows "working" or "idle" (hover text: "3 employees working", "Idle",
 "Paused").
 
@@ -62,13 +62,13 @@ address or contains spaces is dropped). Tests in
 `crates/aai-presence/tests/builder.rs` check every combination of settings
 and state against these rules.
 
-When the app lock engages, the presence switches to "Using AmericanAI" at
+When the app lock engages, the presence switches to "Using RivoBot" at
 once, without waiting for the 15 second limit.
 
 ## Turning it off
 
 **Settings > Discord**, switch off **Rich Presence**. The presence disappears
-from Discord immediately and AmericanAI stops connecting to Discord. You can
+from Discord immediately and RivoBot stops connecting to Discord. You can
 also keep it on but switch off the elapsed time or the button separately.
 
 Discord also has its own switch: Discord **User Settings > Activity Privacy >
@@ -79,9 +79,9 @@ Share my activity**.
 The images are referenced by key; Discord only shows them once they are
 uploaded to the application.
 
-1. Open <https://discord.com/developers/applications>, choose the AmericanAI
+1. Open <https://discord.com/developers/applications>, choose the RivoBot
    application (id `1577250438200434739`).
-2. Check the application's name is **AmericanAI**: it is what Discord shows
+2. Check the application's name is **RivoBot**: it is what Discord shows
    after "Playing".
 3. Go to **Rich Presence > Art Assets** and upload, with exactly these keys:
 
@@ -105,7 +105,7 @@ The PNGs are rendered from the monogram in
 | Status in Settings | Meaning |
 |---|---|
 | Connected to Discord | Shown on your profile (if Discord's Activity Privacy allows it). |
-| Discord not running | The Discord desktop app is closed, or is the browser version (which has no local RPC). AmericanAI connects within 30 s of it starting. |
+| Discord not running | The Discord desktop app is closed, or is the browser version (which has no local RPC). RivoBot connects within 30 s of it starting. |
 | Discord refused the connection | Discord answered but rejected the application, usually a wrong application id. |
 | Off | Turned off in Settings. |
 

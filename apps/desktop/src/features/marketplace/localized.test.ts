@@ -17,7 +17,7 @@ describe("marketplace text in the chosen language", () => {
     expect(detailsAreForeign("uk")).toBe(true);
   });
 
-  it("maps AmericanAI's own skills to their translated summary", () => {
+  it("maps RivoBot's own skills to their translated summary", () => {
     const items = [
       { package_id: "americanai.builtin", skill: "email-draft", summary: "Use when…", summaries: { pl: "Gdy trzeba napisać e-mail." } },
       { package_id: "someone.pack", skill: "other", summary: "Use when…" },

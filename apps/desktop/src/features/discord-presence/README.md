@@ -1,6 +1,6 @@
 # Discord presence settings
 
-A section for Settings: whether AmericanAI shows a Rich Presence on the
+A section for Settings: whether RivoBot shows a Rich Presence on the
 owner's Discord profile, how much it says, and a live preview of the card
 their friends see. The backend is `crates/aai-presence`.
 
@@ -24,12 +24,12 @@ the `DiscordPresenceApi` prop.
   backend clears the presence on Discord and closes the connection. The other
   controls are disabled and the preview says "Nothing is shown on Discord."
 - **Status line** under the switch: "Connected to Discord", "Discord not
-  running. AmericanAI will connect when it starts.", "Connecting to Discord",
+  running. RivoBot will connect when it starts.", "Connecting to Discord",
   "Discord refused the connection: ..." or "Off". It is a polite live region.
 - **Detail**: Basic ("Running an AI company" / "3 employees working", no names)
   or Detailed (company name and focus, e.g. "Fixing CI on AmericasM"). A hint
   under the choice says exactly what is shared.
-- **Also show**: elapsed time, and the "Try AmericanAI" button.
+- **Also show**: elapsed time, and the "Try RivoBot" button.
 - **Preview**: built by the backend with the same function that builds what
   is sent (`presence_preview`), so it cannot drift from the real thing. The
   card uses the app's monogram and tokens, not Discord's artwork. Its button

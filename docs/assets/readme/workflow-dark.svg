@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="880" height="500" viewBox="0 0 880 500" role="img" aria-labelledby="title desc">
-<title id="title">How work flows in AmericanAI</title>
+<title id="title">How work flows in RivoBot</title>
 <desc id="desc">You state an objective; the main assistant routes it; the company CEO drafts a plan you approve; tasks are assigned to employees; each run uses a model chosen by the router and hands over on a limit; tools are permission-checked and risky actions wait for your approval; you review each acceptance criterion; the task is done and lessons are kept, or it is sent back.</desc>
 <defs>
 <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#3a414d"/></marker>

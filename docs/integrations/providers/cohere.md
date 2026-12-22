@@ -2,10 +2,10 @@
 
 ## Summary
 
-Cohere's API (Command chat models, Embed, Rerank). AmericanAI supports it as
+Cohere's API (Command chat models, Embed, Rerank). RivoBot supports it as
 `ProviderKind::Cohere` through Cohere's OpenAI **Compatibility API** at
 `https://api.cohere.ai/compatibility/v1`, which is documented. The native API
-is v2 at `https://api.cohere.com/v2/...`. Two things matter for AmericanAI:
+is v2 at `https://api.cohere.com/v2/...`. Two things matter for RivoBot:
 the Compatibility API documents **no models endpoint**, and Cohere has an
 official free **trial key** with tight limits that "are not permitted to be
 used for production or commercial purposes".
@@ -144,7 +144,7 @@ Python `cohere`, TypeScript `cohere-ai`, Go `github.com/cohere-ai/cohere-go/v2`,
 Java (`com.cohere.api` namespace)
 (https://docs.cohere.com/docs/cohere-works-everywhere, checked 2026-12-18).
 
-## Integration notes for AmericanAI
+## Integration notes for RivoBot
 
 - Chat through `openai_compat`: yes, but:
   - **Discovery will not work** against the compat base URL (no `/models`
@@ -155,10 +155,10 @@ Java (`com.cohere.api` namespace)
   - Do not send `n`, `parallel_tool_calls`, or `reasoning_effort` values
     other than `none`/`high`.
   - Streaming usage may be absent; record tokens as unknown if so.
-- Rerank and native embeddings need a native adapter (AmericanAI has neither
+- Rerank and native embeddings need a native adapter (RivoBot has neither
   today).
 - Warn users with trial keys: free but 1,000 calls/month and not for
-  commercial use. AmericanAI cannot tell trial from production by key
+  commercial use. RivoBot cannot tell trial from production by key
   (unconfirmed); 401 "expired ... create a production key" hints at trial
   expiry.
 - Recommended FailureClass mapping:

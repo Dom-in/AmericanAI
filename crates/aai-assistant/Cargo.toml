@@ -1,6 +1,6 @@
 [package]
 name = "aai-assistant"
-description = "AmericanAI main assistant: understands the owner's request, delegates it to the right company and reports back."
+description = "RivoBot main assistant: understands the owner's request, delegates it to the right company and reports back."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

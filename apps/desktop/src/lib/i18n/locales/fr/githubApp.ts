@@ -37,7 +37,7 @@ export default {
   moved: "GitHub est maintenant une application de la Place de marché.",
   movedLink: "Ouvrir GitHub",
   stopsTitle: "Ceci ne fonctionnera plus",
-  stopsRepos: "Ces dépôts sont retirés d'AmericanAI, avec leurs réglages et leur historique ici : {names}",
+  stopsRepos: "Ces dépôts sont retirés de RivoBot, avec leurs réglages et leur historique ici : {names}",
   stopsAutomations: "Ces automatisations ne se lancent plus : {names}",
   stopsChannels: "Ces salons ne reçoivent plus de nouvelles à leur sujet : {names}",
   stopsTools: "Les employés perdent les outils GitHub.",

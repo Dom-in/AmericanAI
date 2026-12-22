@@ -143,7 +143,7 @@ describe("settings", () => {
     expect(validateMode({ mode: "fork", upstream_remote: "upstream", upstream_url: "https://github.com/a/b.git\n" })).toMatch(/https/);
     for (const url of ["git@github.com:a/b.git", "ssh://git@github.com/a/b.git", "git+ssh://host/a/b"]) {
       expect(validateMode({ mode: "fork", upstream_remote: "upstream", upstream_url: url })).toBe(
-        "AmericanAI cannot use ssh addresses. Use the https address (like https://github.com/owner/name.git) and connect a git account with a token.",
+        "RivoBot cannot use ssh addresses. Use the https address (like https://github.com/owner/name.git) and connect a git account with a token.",
       );
     }
   });
@@ -267,7 +267,7 @@ describe("sync plans and runs", () => {
   });
 
   it("explains failures of an ssh remote in plain words", () => {
-    const plain = "Last check failed: this copy uses an ssh address, which AmericanAI cannot use. Use the https address and a git account with a token.";
+    const plain = "Last check failed: this copy uses an ssh address, which RivoBot cannot use. Use the https address and a git account with a token.";
     for (const error of ["git@github.com: Permission denied (publickey).\r\nfatal: Could not read from remote repository.", "Host key verification failed.", "ssh: connect to host github.com port 22: Connection refused"]) {
       const failing = syncHealth(view({ state: { ...view().state, consecutive_failures: 2, last_error: error } }));
       expect(failing).toEqual({ label: plain, tone: "warn" });

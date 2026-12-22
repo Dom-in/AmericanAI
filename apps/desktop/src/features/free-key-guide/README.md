@@ -13,7 +13,7 @@ For vendors whose keys cost nothing to create, it walks them through it:
    key goes to `adapter.onKeyReady(kind, key)` and is never kept in React state,
    logged or shown again.
 
-The owner signs in on the vendor's own site. AmericanAI never sees a password.
+The owner signs in on the vendor's own site. RivoBot never sees a password.
 
 ## Files
 

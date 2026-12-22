@@ -28,7 +28,7 @@ pub struct PermissionAsk {
 }
 
 /// There is no "always": a lasting permission would be kept and interpreted
-/// by the agent, outside AmericanAI's control.
+/// by the agent, outside RivoBot's control.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PermissionAnswer {
     AllowOnce,
@@ -43,7 +43,7 @@ pub trait PermissionBroker: Send + Sync {
     async fn ask(&self, ask: PermissionAsk) -> PermissionAnswer;
 }
 
-/// The ids of the options AmericanAI ever picks.
+/// The ids of the options RivoBot ever picks.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(super) struct Choices {
     pub allow_once: Option<String>,

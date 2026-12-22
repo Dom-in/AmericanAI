@@ -16,7 +16,7 @@ export default {
   chooseLead: "You have an account but no API key? These AI services let you create a key at no cost. Free use comes with limits, and each service sets its own.",
   noVendors: "No AI service with a free key is listed yet.",
   vendor: "AI service",
-  createLead: "Create the key on {name}'s own site, signed in with your account. AmericanAI never sees your password.",
+  createLead: "Create the key on {name}'s own site, signed in with your account. RivoBot never sees your password.",
   open: "Open {name}",
   freeTier: "Free tier",
   yourData: "Your data",

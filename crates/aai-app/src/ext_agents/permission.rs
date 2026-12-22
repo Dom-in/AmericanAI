@@ -428,7 +428,7 @@ impl AppCore {
                 withdraw(
                     &self.tools,
                     r.id,
-                    "AmericanAI was closed while the agent waited for this answer.",
+                    "RivoBot was closed while the agent waited for this answer.",
                 )
                 .await;
             }

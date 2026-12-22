@@ -41,10 +41,10 @@ export default {
   removeBody: "Everybody who has it loses it and the downloaded files are deleted. You can download it again at any time.",
   removed: "{name} was removed",
   notRemoved: "{name} could not be removed",
-  howItWorks: "Written by AmericanAI. It is not part of the app: Download gets it from this project's page on GitHub, checks that it is exactly the listed version and shows it to you before anyone can use it.",
+  howItWorks: "Written by RivoBot. It is not part of the app: Download gets it from this project's page on GitHub, checks that it is exactly the listed version and shows it to you before anyone can use it.",
   trust: "Official: matches the list in this app",
   source: "Files on GitHub",
   hosts: "Websites it expects to use",
   hostsNote: "For information. What each employee may open is decided by that employee's and the company's own rules.",
-  reviewDescription: "Written by AmericanAI and checked against the list in this app. After you approve it, you choose who gets it.",
+  reviewDescription: "Written by RivoBot and checked against the list in this app. After you approve it, you choose who gets it.",
 };

@@ -46,7 +46,7 @@ Params are filled as `{name}` in the message. "Generic" is the `code` the backen
 | `error.approval_required` | This needs approval before it can go ahead. | – | `CoreError::ApprovalRequired` `:19` |
 | `error.storage` | Reading or saving data failed. The log file ... has the details. | – | `CoreError::Storage` `:22` (message never shown) |
 | `error.provider` | The AI provider returned an error. | – | `CoreError::Provider` `:25` |
-| `error.internal` | Something failed inside AmericanAI. The log file ... has the details. | – | `CoreError::Internal` `:28` (message never shown) |
+| `error.internal` | Something failed inside RivoBot. The log file ... has the details. | – | `CoreError::Internal` `:28` (message never shown) |
 | `error.not_connected` | This feature is not connected yet. | – | `ApiError::not_connected` `src-tauri/src/error.rs:191` |
 | `error.not_connected_feature` | {feature} is not connected yet. | `feature` (a `feature.*` key) | same, with a known feature name |
 | `error.unknown` | Something went wrong. | – | anything unrecognised (Tauri rejection, junk) |
@@ -78,7 +78,7 @@ from `crates/aai-app/src/chat.rs` (`credential_store` :193, `no_route` :481, `in
 | `gateway.decode` | The provider's answer could not be understood. ... | – | `Decode` `:38` |
 | `gateway.credential_store` | The system credential store could not be read. ... | – | `SecretError` `aai-gateway/src/secrets.rs:14`, `aai-app/src/chat.rs:193` |
 | `gateway.no_route` | No account that offers this model is usable right now ... | – | `RouterError::NoRoute` `aai-app/src/chat.rs:481` |
-| `gateway.internal` | Something failed inside AmericanAI while calling the provider. ... | – | `aai-app/src/chat.rs:205` |
+| `gateway.internal` | Something failed inside RivoBot while calling the provider. ... | – | `aai-app/src/chat.rs:205` |
 
 ### 2.3 Security and sign-in (`SecurityError`, `crates/aai-security/src/error.rs`)
 
@@ -101,8 +101,8 @@ Today all of these become `permission_denied` / `approval_required` / `internal`
 
 | Code | English | Params | Rust |
 |---|---|---|---|
-| `session.locked` | AmericanAI is locked. Enter your passphrase to continue. | – | `locked_error()` `state.rs:525` |
-| `session.unavailable` | No one is signed in in this window. Restart AmericanAI. | – | `authority()` `state.rs:282` |
+| `session.locked` | RivoBot is locked. Enter your passphrase to continue. | – | `locked_error()` `state.rs:525` |
+| `session.unavailable` | No one is signed in in this window. Restart RivoBot. | – | `authority()` `state.rs:282` |
 | `session.no_passphrase` | Set a passphrase in Settings first; ... | – | `lock()` `state.rs:386` |
 | `session.no_passphrase_user` | Nobody can sign in with a passphrase yet. | – | `single_candidate` `state.rs:518` |
 | `session.choose_user` | Choose who is signing in. | – | `single_candidate` `state.rs:519` |

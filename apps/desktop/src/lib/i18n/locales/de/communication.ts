@@ -27,7 +27,7 @@ export default {
   personLeft: "{name} (nicht mehr dabei)",
   you: "Sie",
   owner: "Inhaber",
-  app: "AmericanAI",
+  app: "RivoBot",
   otherUser: "Eine andere Person, die diese App nutzt",
   unknownPerson: "Unbekannte Person",
   announcements: "Ankündigungen",

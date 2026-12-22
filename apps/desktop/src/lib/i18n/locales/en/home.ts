@@ -5,7 +5,7 @@ export default {
   connectFirst: "Connect an AI account to begin",
   addAccount: "Add an account",
   useMock: "Try practice mode (no AI)",
-  connectBody1: "To work, AmericanAI needs an AI: an account with an AI service, or a model that runs on this computer. None is connected yet.",
+  connectBody1: "To work, RivoBot needs an AI: an account with an AI service, or a model that runs on this computer. None is connected yet.",
   connectBody2: "No key yet? Practice mode works without the internet and lets you try every step. Its replies are prepared in advance and clearly marked; they are not written by an AI.",
   atAGlance: "Today at a glance",
   accounts: "Accounts",

@@ -16,7 +16,7 @@ export default {
   chooseLead: "Har du ett konto men ingen API-nyckel? Hos de här AI-tjänsterna kan du skapa en nyckel kostnadsfritt. Gratisanvändning har gränser, och varje tjänst sätter sina egna.",
   noVendors: "Ingen AI-tjänst med gratis nyckel finns listad än.",
   vendor: "AI-tjänst",
-  createLead: "Skapa nyckeln på webbplatsen för {name}, inloggad med ditt konto. AmericanAI ser aldrig ditt lösenord.",
+  createLead: "Skapa nyckeln på webbplatsen för {name}, inloggad med ditt konto. RivoBot ser aldrig ditt lösenord.",
   open: "Öppna {name}",
   freeTier: "Gratisnivå",
   yourData: "Dina data",

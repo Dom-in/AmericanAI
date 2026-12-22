@@ -1,4 +1,4 @@
-//! AmericanAI main assistant.
+//! RivoBot main assistant.
 //!
 //! The owner talks to one assistant. It works out what the owner wants and
 //! routes it: a task for a company's lead, a question to a company, or a

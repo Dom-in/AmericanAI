@@ -312,7 +312,7 @@ async fn skills_need_a_grant_and_an_assignment_and_fit_a_budget() {
         .await
         .unwrap();
     assert!(small.included[0].truncated);
-    assert!(small.block.contains("cut by AmericanAI"));
+    assert!(small.block.contains("cut by RivoBot"));
     assert!(small.estimated_tokens <= 900, "{}", small.estimated_tokens);
     let tiny = w
         .preparer(runs)

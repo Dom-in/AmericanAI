@@ -1,4 +1,4 @@
-//! AmericanAI staffing: the right model for the right position.
+//! RivoBot staffing: the right model for the right position.
 //!
 //! * [`Tier`]: the owner rates each model Frontier, Strong, Standard or
 //!   Light; everything else is Unrated. [`suggest_tier`] proposes a tier from

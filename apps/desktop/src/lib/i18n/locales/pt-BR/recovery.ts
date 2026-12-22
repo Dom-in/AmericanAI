@@ -1,5 +1,5 @@
 export default {
-  titleFailed: "O AmericanAI não iniciou direito",
+  titleFailed: "O RivoBot não iniciou direito",
   introFailed: { one: "A última inicialização não terminou. Nada foi apagado.", other: "As últimas {count} inicializações não terminaram. Nada foi apagado." },
   titleOpened: "Recuperação",
   introOpened: "Você abriu a janela de recuperação. Nada muda até você escolher algo.",

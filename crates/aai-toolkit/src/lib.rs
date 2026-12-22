@@ -1,4 +1,4 @@
-//! AmericanAI agent toolkit: the tools that give AI employees git, web
+//! RivoBot agent toolkit: the tools that give AI employees git, web
 //! research, long-term memory, the task engine and messaging.
 //!
 //! Each tool is an [`aai_tools::Tool`] over a service that already enforces

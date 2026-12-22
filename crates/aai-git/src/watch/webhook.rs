@@ -1,6 +1,6 @@
 //! Webhook-style ingestion: the push alternative to polling.
 //!
-//! AmericanAI runs on the desktop and cannot receive webhooks directly; a
+//! RivoBot runs on the desktop and cannot receive webhooks directly; a
 //! future relay will forward deliveries. The relay (or any caller) must verify
 //! the delivery signature with [`verify_webhook_signature`] against the raw
 //! request body BEFORE calling [`IssueWatcher::ingest_webhook`]. Ingestion

@@ -3,7 +3,7 @@
 ## Summary
 
 Mistral AI's API (La Plateforme / Mistral Studio), at `https://api.mistral.ai/v1`.
-AmericanAI supports it as `ProviderKind::Mistral` through `openai_compat`. The
+RivoBot supports it as `ProviderKind::Mistral` through `openai_compat`. The
 request and response shapes follow OpenAI Chat Completions closely, with
 Mistral-specific extras; Mistral does not itself publish an "OpenAI
 compatibility" guarantee on the pages checked. Its models list is rich
@@ -11,7 +11,7 @@ compatibility" guarantee on the pages checked. Its models list is rich
 can be created, but requests fail with 402 until pay-as-you-go is enabled.
 **Pro and Team plans include a monthly API allowance** for "your own
 applications and third-party tools", so an owner on Pro or Team can use an API
-key in AmericanAI without pay-as-you-go (see Pricing below).
+key in RivoBot without pay-as-you-go (see Pricing below).
 
 Every fact below was checked 2026-12-18 against the linked page unless marked
 "unconfirmed".
@@ -26,7 +26,7 @@ Every fact below was checked 2026-12-18 against the linked page unless marked
   is not an API key. A Pro or Team plan's API allowance is used through an API
   key. Which key type draws on that allowance (a Studio key or the Vibe "plan
   key") is not stated on the pages checked (unconfirmed). Driving the Vibe CLI
-  signed in with a browser session from AmericanAI: **Unclear (ask vendor)**
+  signed in with a browser session from RivoBot: **Unclear (ask vendor)**
   (see [MUST_SUPPORT.md](../MUST_SUPPORT.md#mistral)).
 
 ## Base URL and endpoints
@@ -152,7 +152,7 @@ Python `mistralai`, TypeScript `@mistralai/mistralai`
 (https://docs.mistral.ai/getting-started/clients/, checked 2026-12-18). No
 statement on OpenAI SDK compatibility there.
 
-## Integration notes for AmericanAI
+## Integration notes for RivoBot
 
 - Reuse `openai_compat`: yes for chat. Send `stream_options.include_usage`.
 - Map discovery: `max_context_length` -> context window (ignore if exactly

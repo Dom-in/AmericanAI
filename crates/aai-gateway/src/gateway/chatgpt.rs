@@ -192,7 +192,7 @@ impl Gateway {
             let allowed = self.plan_record(a.id).await?.plan_allowed();
             if !allowed || !self.plans().signed_in(a.id).await? {
                 return Err(GatewayError::Invalid(
-                    "sign in to this ChatGPT account first, and allow AmericanAI to use your plan"
+                    "sign in to this ChatGPT account first, and allow RivoBot to use your plan"
                         .into(),
                 ));
             }
@@ -299,7 +299,7 @@ impl Gateway {
         let r = self.plan_record(a.id).await?;
         if !a.enabled || !r.plan_allowed() {
             return Err(GatewayError::Invalid(
-                "this ChatGPT account is not the one in use, or you did not allow AmericanAI to use its plan"
+                "this ChatGPT account is not the one in use, or you did not allow RivoBot to use its plan"
                     .into(),
             ));
         }

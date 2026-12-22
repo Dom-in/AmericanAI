@@ -165,11 +165,11 @@ pub fn notice_text(n: &Notice) -> String {
             clean(title, MAX_FIELD_CHARS),
             clean(detail, MAX_ACTION_CHARS),
         )),
-        Notice::Test => "AmericanAI test message. The owner link works.".to_string(),
+        Notice::Test => "RivoBot test message. The owner link works.".to_string(),
     }
 }
 
-pub const PAIRED_TEXT: &str = "Paired with AmericanAI. You will get approvals and notices here. Send /stop for the emergency stop.";
+pub const PAIRED_TEXT: &str = "Paired with RivoBot. You will get approvals and notices here. Send /stop for the emergency stop.";
 pub const STOPPED_TEXT: &str =
     "Emergency stop engaged. All work is halted. Release it at your desk.";
 /// Said instead of [`STOPPED_TEXT`] when the app could not save the stop.

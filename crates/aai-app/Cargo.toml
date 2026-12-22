@@ -1,6 +1,6 @@
 [package]
 name = "aai-app"
-description = "AmericanAI composition root: wires subsystems into one AppCore used by desktop, bridge and tests."
+description = "RivoBot composition root: wires subsystems into one AppCore used by desktop, bridge and tests."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

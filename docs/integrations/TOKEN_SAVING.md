@@ -1,8 +1,8 @@
 # Token saving: caching, counting, output caps, CLIs and local runtimes
 
 The owner's main goal is to **keep token usage low for every provider and
-vendor agent AmericanAI supports, free ones included**. This page collects the
-official levers each vendor offers, then ranks the techniques AmericanAI itself
+vendor agent RivoBot supports, free ones included**. This page collects the
+official levers each vendor offers, then ranks the techniques RivoBot itself
 should apply in every provider adapter and agent runtime.
 
 Research date: 2026-12-18. Facts come from official vendor docs, all **checked
@@ -193,7 +193,7 @@ the runtime launcher should pass the narrowest set for each task.
 ### Freebuff
 
 No headless mode and its terms forbid unattended use (MUST_SUPPORT.md), so
-AmericanAI has no token controls to apply.
+RivoBot has no token controls to apply.
 
 ---
 
@@ -209,7 +209,7 @@ and prompt-cache reuse avoids re-processing the shared prefix.
 | **llama.cpp server** | `-c/--ctx-size`, default 0 = from model [Y1] | `cache_prompt` on by default; `--cache-reuse N` off by default (chunk reuse via KV shifting); `--cache-ram` 8192 MiB; `--slot-save-path` to save/restore slots [Y1] | `-ctk`/`-ctv` default f16; q8_0, q4_0, etc. [Y1] | `POST /tokenize`; also `/v1/messages/count_tokens` (see providers/llama-cpp.md) [Y1] | `timings.cache_n` [Y1] |
 | **vLLM** | `--max-model-len` from model config; `auto`/-1 = largest that fits [Z1] | Automatic prefix caching on by default in current versions (off in V0); `--no-enable-prefix-caching` [Z2][Z3] | `--kv-cache-dtype` auto, fp8 variants, nvfp4 [Z1] | `/tokenize`, `/detokenize` [Z4] | `usage.prompt_tokens_details.cached_tokens` with `--enable-prompt-tokens-details` (off by default); Responses reports it without the flag [Z5] (flag details from search summaries, partly **unconfirmed**) |
 
-Practical defaults for AmericanAI's local adapters: set the context size
+Practical defaults for RivoBot's local adapters: set the context size
 explicitly per model (Ollama's small default silently truncates long agent
 prompts), keep the model loaded between agent turns (`keep_alive`, LM Studio
 TTL) so the KV cache survives, and keep the prompt prefix stable so
@@ -219,7 +219,7 @@ TTL) so the KV cache survives, and keep the prompt prefix stable so
 
 ## 4. App-wide techniques, ranked by expected saving
 
-Savings are AmericanAI's own estimates for agent workloads, not vendor
+Savings are RivoBot's own estimates for agent workloads, not vendor
 figures, and are **unconfirmed** until measured with the usage fields above.
 
 1. **Stable prompt prefix ordering for cache hits** (largest: input is most of

@@ -44,20 +44,20 @@ describe("DiscordPresenceView", () => {
     const html = view();
     const t = text(html);
     expect(html).toMatch(/role="switch" aria-checked="true"/);
-    expect(t).toContain("Show what AmericanAI is doing on my Discord profile");
+    expect(t).toContain("Show what RivoBot is doing on my Discord profile");
     expect(t).toContain("Connected to Discord");
     expect(html).toContain('role="radiogroup" aria-label="How much the presence says"');
     expect(t).toContain("Basic");
     expect(t).toContain("Detailed");
-    expect(t).toContain("Time since AmericanAI started");
-    expect(t).toContain("A Try AmericanAI button linking to the project on GitHub");
+    expect(t).toContain("Time since RivoBot started");
+    expect(t).toContain("A Try RivoBot button linking to the project on GitHub");
   });
 
   it("renders the preview card like Discord's activity", () => {
     const t = text(view());
     expect(t).toContain("Playing a game");
-    expect(t).toContain("AmericanAI Running an AI company 3 employees working 1:02:03 elapsed");
-    expect(t).toContain("Try AmericanAI");
+    expect(t).toContain("RivoBot Running an AI company 3 employees working 1:02:03 elapsed");
+    expect(t).toContain("Try RivoBot");
     expect(t).toContain("Badge: 3 employees working");
   });
 
@@ -94,7 +94,7 @@ describe("PresenceCard", () => {
     const t = text(renderToStaticMarkup(createElement(PresenceCard, { activity: IDLE, nowMs: NOW_MS })));
     expect(t).toContain("Idle");
     expect(t).not.toContain("elapsed");
-    expect(t).not.toContain("Try AmericanAI");
+    expect(t).not.toContain("Try RivoBot");
   });
 
   it("is never a link, so a click cannot move the app's webview", () => {

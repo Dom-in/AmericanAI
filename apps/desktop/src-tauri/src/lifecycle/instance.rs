@@ -31,7 +31,8 @@ pub fn event_name(data: &str) -> String {
         .fold(0xcbf2_9ce4_8422_2325_u64, |h, b| {
             (h ^ u64::from(b)).wrapping_mul(0x0000_0100_0000_01b3)
         });
-    format!("Local\\AmericanAI.show.{hash:016x}")
+    // The old name stays so a copy from before the rename to RivoBot is found too.
+    format!("Local\\AmericanAI.show.{hash:016x}") // rebrand:keep: same name across versions
 }
 
 /// The event the running app sets to say "I am here and will show myself".
@@ -143,7 +144,7 @@ impl InstanceGuard {
                     continue;
                 }
                 Err(e) => {
-                    eprintln!("AmericanAI could not check for another running copy: {e}");
+                    eprintln!("RivoBot could not check for another running copy: {e}");
                     None
                 }
             };

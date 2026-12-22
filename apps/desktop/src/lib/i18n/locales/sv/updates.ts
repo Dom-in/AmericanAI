@@ -13,7 +13,7 @@ export default {
   details: "Detaljer:",
   restartTitle: "Starta om för att installera uppdateringen?",
   restartInstall: "Starta om och installera",
-  restartBody: "AmericanAI stängs, installerar version {version} och startar igen. Pågående automatiseringar och anslutna verktygsservrar stoppas först; arbete som pågick återupptas efter omstarten, som efter varje omstart.",
+  restartBody: "RivoBot stängs, installerar version {version} och startar igen. Pågående automatiseringar och anslutna verktygsservrar stoppas först; arbete som pågick återupptas efter omstarten, som efter varje omstart.",
   dataUntouched: "Installationsprogrammet rör inte din datamapp.",
   available: "Version {version} är tillgänglig",
   released: "Släppt {date}.",
@@ -22,6 +22,6 @@ export default {
   downloadInstall: "Ladda ned och installera",
   starting: "Startar",
   devBuild: "Det här är en utvecklingsversion: uppdateringar kan sökas och laddas ned här men inte installeras.",
-  autoCheck: "Sök efter uppdateringar när AmericanAI startar",
+  autoCheck: "Sök efter uppdateringar när RivoBot startar",
   autoCheckHint: "Letar bara efter en ny signerad version. Nedladdning och installation väntar alltid på dig.",
 };

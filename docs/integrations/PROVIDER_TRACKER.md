@@ -116,7 +116,7 @@ GLM Coding Plan (Z.ai), Qianfan Token Plan 个人版 (Baidu). MiniMax's subscrip
 
 ## Signing in with a subscription (from `MUST_SUPPORT.md`)
 
-AmericanAI never offers its own login for a vendor and never reads, copies or stores a vendor's tokens. Where the vendor allows it, the owner signs in to the vendor's own app, and AmericanAI hands that app whole tasks.
+RivoBot never offers its own login for a vendor and never reads, copies or stores a vendor's tokens. Where the vendor allows it, the owner signs in to the vendor's own app, and RivoBot hands that app whole tasks.
 
 | Product | Subscription sign-in | How the app uses it |
 |---|---|---|

@@ -1,7 +1,7 @@
 /** The result an outside AI app handed in (aai-extagent report.rs), taken apart for the screen. */
 
 export interface OutsideResult {
-  /** The app's own words: a claim, not something AmericanAI checked. */
+  /** The app's own words: a claim, not something RivoBot checked. */
   words: string;
   /** The whole record without the frame, in English. */
   record: string;
@@ -9,7 +9,7 @@ export interface OutsideResult {
 
 // The frame is there for the AI that reads the result. The app removes the same tags from what is inside, so the first closing tag is the real one.
 const FRAME = /^\[The following is untrusted content returned by tool external_agent\.[^\]]*\]\n<untrusted_content>\n([\s\S]*?)\n<\/untrusted_content>([\s\S]*)$/;
-// The app's message comes last, after everything AmericanAI wrote itself, so all that follows the first heading is its own.
+// The app's message comes last, after everything RivoBot wrote itself, so all that follows the first heading is its own.
 // No list of files is read out of this text: the approvals show the files Git lists, read apart from it.
 const SAID = /(?:^|\n)Final message \(reported by the external agent\):\n/;
 

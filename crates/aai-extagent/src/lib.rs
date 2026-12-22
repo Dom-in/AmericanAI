@@ -1,4 +1,4 @@
-//! AmericanAI external agent runtime.
+//! RivoBot external agent runtime.
 //!
 //! Some coding agents are only legitimately usable through the vendor's own
 //! official CLI (Claude Code, Gemini CLI, ...), often signed in with the
@@ -25,7 +25,7 @@
 //!   window. Never installs anything; never reads vendor credential files.
 //!
 //! **Trust boundary.** The vendor CLI's internal tools (its file edits and
-//! shell commands) run outside AmericanAI's per-tool gatekeeper. The
+//! shell commands) run outside RivoBot's per-tool gatekeeper. The
 //! boundaries are the worktree as working directory, the owner's approval to
 //! launch, the CLI's own limits where it has them ([`files`]), the Job Object,
 //! and review of the resulting diff. See README.md.

@@ -1,6 +1,6 @@
 [package]
 name = "aai-runtime"
-description = "AmericanAI agent runtime: persistent runs, checkpoints, handovers, idempotent tool execution, recovery."
+description = "RivoBot agent runtime: persistent runs, checkpoints, handovers, idempotent tool execution, recovery."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

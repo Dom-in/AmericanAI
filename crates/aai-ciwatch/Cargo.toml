@@ -1,6 +1,6 @@
 [package]
 name = "aai-ciwatch"
-description = "AmericanAI CI watch: notices when GitHub Actions fails on an agent's pull request and hands the owning employee one bounded, fenced fix task."
+description = "RivoBot CI watch: notices when GitHub Actions fails on an agent's pull request and hands the owning employee one bounded, fenced fix task."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

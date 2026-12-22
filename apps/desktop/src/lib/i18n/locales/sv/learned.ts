@@ -23,7 +23,7 @@ export default {
   useAgain: "Använd igen",
   history: "Historik",
   byYou: "du",
-  byApp: "AmericanAI",
+  byApp: "RivoBot",
   changeTitle: "Ändra lärdomen",
   changeLabel: "Vad ska {name} komma ihåg?",
   changeHint: "Den ges som råd till senare uppgifter. Den kan inte ändra vad någon får göra.",

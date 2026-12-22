@@ -1,4 +1,4 @@
-//! AmericanAI backup, restore, export/import and data-integrity checking.
+//! RivoBot backup, restore, export/import and data-integrity checking.
 //!
 //! # What is here
 //!

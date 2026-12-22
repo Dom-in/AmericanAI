@@ -2,7 +2,7 @@ export default {
   title: "Ihr Discord-Bot",
   loadFailed: "Der Discord-Bot konnte nicht geladen werden",
   actionFailed: "Der Discord-Bot konnte das nicht ausführen",
-  lead: "Schreiben Sie Ihren Mitarbeitern aus Discord über einen Bot, der Ihnen gehört. Nur Personen auf Ihrer Liste werden gehört. AmericanAI muss auf diesem Computer laufen.",
+  lead: "Schreiben Sie Ihren Mitarbeitern aus Discord über einen Bot, der Ihnen gehört. Nur Personen auf Ihrer Liste werden gehört. RivoBot muss auf diesem Computer laufen.",
   untested: "Neu: Dies wurde mit einem Ersatz für Discord getestet, noch nicht mit dem echten Discord. Falls dort ein Schritt anders aussieht, sagen Sie uns bitte Bescheid.",
   ownerOnly: "Nur der Inhaber kann den Bot einrichten, ändern, wer ihm schreiben darf oder wohin Antworten gehen, oder ihn ausschalten. Sie können ihn pausieren und Antworten aus einem Kanal heraushalten.",
   setUpTitle: "Discord-Bot einrichten",

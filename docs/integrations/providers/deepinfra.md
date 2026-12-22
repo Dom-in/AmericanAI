@@ -92,7 +92,7 @@ https://status.deepinfra.com ("DeepInfra Status": API, website and per-model com
 
 No DeepInfra-branded SDK is documented. The docs use the OpenAI SDKs with the base URL above, and integration guides cover the Vercel AI SDK and LangChain. Source: https://docs.deepinfra.com/chat/overview, https://docs.deepinfra.com/llms.txt (checked 2026-12-18)
 
-## Integration notes for AmericanAI
+## Integration notes for RivoBot
 
 - **Adapter:** reuse `openai_compat`. Add `ProviderKind::DeepInfra` with base URL `https://api.deepinfra.com/v1/openai`. Verify that `{base}/models` resolves; otherwise point discovery at `https://api.deepinfra.com/v1/models`.
 - **Parser:** extend it to read `metadata.context_length`, `metadata.max_tokens`, `metadata.tags` (for `vision` and `reasoning`) and `metadata.pricing.input_tokens`/`output_tokens`. Confirm the units first: the native list uses cents, the OpenAI list is unconfirmed.

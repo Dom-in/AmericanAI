@@ -3,7 +3,7 @@ name: accessibility-review
 description: Review a screen, component or page for accessibility problems — keyboard use, focus, names and roles, contrast, motion, forms and errors — and report each with its impact and a fix. Use when asked for an accessibility check, a WCAG review, keyboard or screen-reader testing notes, or before shipping a new screen.
 license: AGPL-3.0-only
 metadata:
-  author: AmericanAI
+  author: RivoBot
   version: "1.0.0"
   category: design
   never: "Never claims a screen is compliant or certified. It reports what it checked and found; a full audit needs testing with assistive technology and real users."

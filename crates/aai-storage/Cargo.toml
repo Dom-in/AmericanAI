@@ -1,6 +1,6 @@
 [package]
 name = "aai-storage"
-description = "AmericanAI persistence: SQLite pool, migrations, event log, settings."
+description = "RivoBot persistence: SQLite pool, migrations, event log, settings."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

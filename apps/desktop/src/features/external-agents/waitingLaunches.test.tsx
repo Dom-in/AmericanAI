@@ -47,7 +47,7 @@ describe("the question before an AI app starts", () => {
   });
 
   it("shows the warnings in the question itself, in every language", async () => {
-    const reason = `First use of external agent "Mine" (mine.exe). It runs the vendor's own CLI. The CLI's own tools (file edits, commands) run outside AmericanAI's per-tool approvals. WARNING: This is not a known vendor CLI: its arguments are checked. WARNING: In API-key mode the key is in the CLI's environment. The CLI's own shell tools inherit it.`;
+    const reason = `First use of external agent "Mine" (mine.exe). It runs the vendor's own CLI. The CLI's own tools (file edits, commands) run outside RivoBot's per-tool approvals. WARNING: This is not a known vendor CLI: its arguments are checked. WARNING: In API-key mode the key is in the CLI's environment. The CLI's own shell tools inherit it.`;
     expect(launchWarnings(question({ reason }))).toEqual(["launchOutside", "launchUnknown", "keyExposure"]);
     const limited = "First use. It may read and change files in the task's folder only. Commands are switched off.";
     expect(launchWarnings(question({ reason: limited }))).toEqual(["launchLimited"]);

@@ -5,7 +5,7 @@ use crate::provenance::{CacheStatus, Provenance, RedirectHop, RobotsOutcome};
 use crate::robots::{ParsedRobots, RobotsRules};
 use crate::rules::DomainRuleSet;
 use crate::ssrf::{PinnedTarget, check_url, resolve_and_check};
-use crate::{BrowserError, BrowserResult};
+use crate::{BrowserError, BrowserResult, DEFAULT_ROBOTS_TOKEN, LEGACY_ROBOTS_TOKEN};
 use reqwest::header::LOCATION;
 use url::Url;
 
@@ -122,18 +122,26 @@ impl Fetcher {
         } else {
             "robots.txt fetched"
         };
-        if rules.is_allowed(&self.cfg.robots_token, &path) {
+        let own_allowed = rules.is_allowed(&self.cfg.robots_token, &path);
+        let blocking_token = if !own_allowed {
+            Some(self.cfg.robots_token.as_str())
+        } else if self.cfg.robots_token == DEFAULT_ROBOTS_TOKEN
+            && rules.names(LEGACY_ROBOTS_TOKEN)
+            && !rules.is_allowed(LEGACY_ROBOTS_TOKEN, &path)
+        {
+            Some(LEGACY_ROBOTS_TOKEN)
+        } else {
+            None
+        };
+        let Some(blocking_token) = blocking_token else {
             trace.note("robots", "allowed", format!("{source} for {origin}"));
             return Ok(());
-        }
+        };
         let detail = match rules.as_ref() {
             RobotsRules::DisallowAll(why) => {
                 format!("robots.txt unavailable, assuming disallow: {why}")
             }
-            _ => format!(
-                "disallowed for user agent token {:?}",
-                self.cfg.robots_token
-            ),
+            _ => format!("disallowed for user agent token {blocking_token:?}"),
         };
         trace.note(
             "robots",

@@ -1,6 +1,6 @@
-# AmericanAI token audit (read-only)
+# RivoBot token audit (read-only)
 
-Repo: c:\Users\domin\Desktop\AmericanAI, working tree as of 2026-12-18. No repo files were edited.
+Repo: c:\Users\domin\Desktop\RivoBot, working tree as of 2026-12-18. No repo files were edited.
 All token numbers are **estimates** (about 4 characters per token, from source string lengths). Nothing was measured with a real tokenizer.
 "Per step" means one model call in an employee run. Runs allow up to 60 steps (`aai-runtime/src/engine.rs:47`).
 

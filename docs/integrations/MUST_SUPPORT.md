@@ -1,13 +1,13 @@
 # The seven products the owner requires
 
-The owner says AmericanAI must support **Claude, Gemini, Freebuff, DeepSeek,
+The owner says RivoBot must support **Claude, Gemini, Freebuff, DeepSeek,
 Mistral, Muse Spark and Antigravity**. They also want to **sign in with the
 subscription they already pay for**, on the vendor's own website, because they
 have no API key. API keys must still work for anyone who has one.
 
 This page says, for each product, what it is, which official routes a
-third-party Windows app may use, what is free, and what AmericanAI may and may
-not build. The last part is a plan for an **external agent runtime**: AmericanAI
+third-party Windows app may use, what is free, and what RivoBot may and may
+not build. The last part is a plan for an **external agent runtime**: RivoBot
 launches the vendor's own CLI for an employee and never touches the vendor's
 credentials.
 
@@ -20,23 +20,23 @@ them.
 Rules from the owner's brief, applied throughout:
 
 - A consumer subscription is not API access unless the vendor says so in writing.
-- AmericanAI never extracts session cookies or tokens, never impersonates an
+- RivoBot never extracts session cookies or tokens, never impersonates an
   official client, and never bypasses subscription or usage limits.
 - Account-based access (signing in through the vendor's own app or CLI) is kept
-  separate from API access (an API key used by AmericanAI's gateway).
+  separate from API access (an API key used by RivoBot's gateway).
 - A paid service is never called free.
 - Provider terms are followed even when doing so is less convenient.
 
 ## Summary
 
 "Subscription sign-in" means: can the owner use a paid (or free) consumer plan,
-signed in on the vendor's own site, through AmericanAI?
+signed in on the vendor's own site, through RivoBot?
 
 | Product | What it is | API? | Official CLI/SDK usable by another app? | Free? | Subscription sign-in | Recommended integration | Blockers |
 |---|---|---|---|---|---|---|---|
-| **Claude** | Anthropic's models; Claude Code is Anthropic's coding agent CLI | Yes: Messages API, key from Claude Console (native adapter exists) | Yes. Claude Code `claude -p` (Agent SDK CLI form), JSON/stream-JSON output. Running it inside another product is allowed if the binary is unmodified and each user signs in with their own credentials | API: no free tier ($5 minimum credit). Claude Free plan exists but is a consumer plan | **Allowed via official CLI** (conditions below). AmericanAI must not offer Claude.ai login itself | 1) API key in the gateway (exists). 2) External runtime: launch the owner's own unmodified `claude` signed in with their Pro/Max/Ultra plan | Owner must install Claude Code and sign in once in a terminal. Plan limits "assume ordinary, individual usage". Repo hooks run in `-p` unless `--bare`, and `--bare` cannot use a subscription |
+| **Claude** | Anthropic's models; Claude Code is Anthropic's coding agent CLI | Yes: Messages API, key from Claude Console (native adapter exists) | Yes. Claude Code `claude -p` (Agent SDK CLI form), JSON/stream-JSON output. Running it inside another product is allowed if the binary is unmodified and each user signs in with their own credentials | API: no free tier ($5 minimum credit). Claude Free plan exists but is a consumer plan | **Allowed via official CLI** (conditions below). RivoBot must not offer Claude.ai login itself | 1) API key in the gateway (exists). 2) External runtime: launch the owner's own unmodified `claude` signed in with their Pro/Max/Ultra plan | Owner must install Claude Code and sign in once in a terminal. Plan limits "assume ordinary, individual usage". Repo hooks run in `-p` unless `--bare`, and `--bare` cannot use a subscription |
 | **Gemini** | Google's models. Gemini API (AI Studio keys); Gemini CLI (open source) | Yes: OpenAI-compatible endpoint (already in app) | Gemini CLI `-p` with JSON output, but only with a **paid** Gemini API key, Vertex, or an organisation's Code Assist licence | Gemini API has a free tier for some models; free-tier content is used to improve Google products | **Not allowed / no longer available** for Gemini CLI: "Login with Google" for free, AI Pro and AI Ultra ended 2026-06-18. Use Antigravity for the subscription | 1) Gemini API key in the gateway (exists). 2) Subscription users go through Antigravity | Free API tier has low limits and data use. Gemini CLI is now for paid keys and organisations only |
-| **Antigravity** | Google's agent-first development platform: desktop app, IDE, `agy` CLI, Python SDK | No API of its own. Gemini models are reached through the Gemini API | Yes. Terms explicitly allow the unmodified CLI in headless mode (`agy -p`) and wrapping it over ACP (`agy acp`) | Free personal plan with a weekly quota, "subject to modification"; interactions may be used to improve Google products (opt-out in settings) | **Allowed via official CLI**. Not allowed as a "raw model proxy for an external agent loop" | External runtime: `agy -p --output-format stream-json`, or `agy acp` | Owner installs `agy` and signs in once interactively. AmericanAI must hand over whole tasks, not single model calls |
+| **Antigravity** | Google's agent-first development platform: desktop app, IDE, `agy` CLI, Python SDK | No API of its own. Gemini models are reached through the Gemini API | Yes. Terms explicitly allow the unmodified CLI in headless mode (`agy -p`) and wrapping it over ACP (`agy acp`) | Free personal plan with a weekly quota, "subject to modification"; interactions may be used to improve Google products (opt-out in settings) | **Allowed via official CLI**. Not allowed as a "raw model proxy for an external agent loop" | External runtime: `agy -p --output-format stream-json`, or `agy acp` | Owner installs `agy` and signs in once interactively. RivoBot must hand over whole tasks, not single model calls |
 | **Freebuff** | Free, ad-funded coding agent from the Codebuff team (codebuff.com now redirects to freebuff.com) | No public API for the free models | The CLI is interactive only (no documented headless mode). `@codebuff/sdk` exists but needs a Codebuff API key (paid credits, current status unconfirmed) | Free models, paid for by ads and data use (training data may be sold). Can be changed or ended "at any time without notice" | **Not allowed** for AI employees: terms require a human to start each session and "remain actively present", and forbid free inference except "through normal use of an official Company product" | Only an "Open in Freebuff" button that opens the owner's own interactive terminal in a worktree. No automation | Terms forbid unattended use; no headless mode; heavy data use |
 | **DeepSeek** | DeepSeek's models (V4.1 Flash, V4 Pro) | Yes: OpenAI and Anthropic formats (already in app) | No DeepSeek-made CLI. DeepSeek documents running Claude Code against its Anthropic endpoint with a DeepSeek key. "DeepSeek Harness" is a developer preview | No free tier listed | **Not allowed / none**: the chat-app login is not an API key | 1) API key in the gateway (exists). 2) Optional: the Claude Code runtime pointed at DeepSeek with the owner's DeepSeek key | Prepaid balance needed. Fix gateway bug GW-26 (base URL) |
 | **Mistral** | Mistral's models; **Mistral Vibe** (formerly Le Chat) app and Vibe CLI coding agent | Yes: `api.mistral.ai/v1` (already in app) | Vibe CLI `vibe -p` with JSON output (Apache-2.0); Mistral steers automation to API keys | Free mode: Vibe only, **no API** (402). **Pro/Team plans include a monthly API allowance** for "your own applications and third-party tools" | **Allowed through an API key from the plan**: Mistral documents that Pro/Team include API usage. Driving the Vibe CLI with a browser sign-in: **Unclear (ask vendor)** | 1) API key in the gateway (exists); with Pro/Team this uses the plan's API allowance. 2) Later: Vibe CLI runtime with an API key | Free mode cannot use the API. Vibe on Windows is "not primary" |
@@ -46,7 +46,7 @@ signed in on the vendor's own site, through AmericanAI?
 
 The `VendorSignIn` card starts the vendor's own, unmodified CLI with its
 documented login command. The CLI opens the vendor's website in the owner's
-normal browser and keeps the login. AmericanAI waits (10 minutes at most) and
+normal browser and keeps the login. RivoBot waits (10 minutes at most) and
 asks the CLI's documented status command how it went. It never sees a password
 or a code, reads no credential file, throws the login's output away and keeps
 only the status fields named below. If the vendor's page shows a code, the owner
@@ -54,7 +54,7 @@ pastes it into the CLI's own window.
 
 The button says "Use your Claude account", with "You sign in on Anthropic's
 website, through Anthropic's Claude Code app" under it. It must never say
-"Sign in with Claude" or suggest that the vendor endorses AmericanAI.
+"Sign in with Claude" or suggest that the vendor endorses RivoBot.
 
 Checked again on 2026-12-20:
 
@@ -100,7 +100,7 @@ It is never a way around a plan's limits, and nothing switches by itself.
   work and personal accounts, give each account its own configuration
   directory", with `CLAUDE_CONFIG_DIR`
   ([Authentication](https://code.claude.com/docs/en/authentication)). Each
-  directory has its own settings, history and login. AmericanAI also sets
+  directory has its own settings, history and login. RivoBot also sets
   `ANTHROPIC_CONFIG_DIR`
   ([environment variables](https://code.claude.com/docs/en/env-vars)) to a
   folder inside it. The same page warns that this does not keep two Claude
@@ -122,7 +122,7 @@ How it works for Claude Code:
   The folder name comes from the id, never from the name the owner types. A
   run stops with an error if its folder is not known, so it can never fall
   back to the default account.
-- AmericanAI never opens the files in these folders, and backups leave them
+- RivoBot never opens the files in these folders, and backups leave them
   out. An account that comes back with an older backup may need a new sign-in,
   and a folder whose account is gone after a restore stays on the disk.
 - Sign-in, status, sign-out, approvals and reported limits are kept per
@@ -131,7 +131,7 @@ How it works for Claude Code:
 - All accounts of one app share the one "tasks at the same time" cap, so a
   second account does not add capacity.
 - Removing an account asks first, is refused while employees use it, runs the
-  vendor's own sign-out, and only then deletes the folder AmericanAI made.
+  vendor's own sign-out, and only then deletes the folder RivoBot made.
 
 ## Claude (Anthropic)
 
@@ -181,7 +181,7 @@ That is the subscription-funded way to get a real API key.
 - Sign-in: run `claude` (or `claude auth login`); a browser opens on
   claude.ai. Pro, Max, Ultra, Team and Enterprise accounts can sign in.
 - On Windows the login is stored in `%USERPROFILE%\.claude\.credentials.json`.
-  **AmericanAI must never read, copy or move this file.**
+  **RivoBot must never read, copy or move this file.**
 - Precedence: cloud provider variables, `ANTHROPIC_AUTH_TOKEN`,
   `ANTHROPIC_API_KEY` ("In non-interactive mode (`-p`), the key is always used
   when present"), `apiKeyHelper`, `CLAUDE_CODE_OAUTH_TOKEN`, profiles, then
@@ -216,7 +216,7 @@ for, resell, or intermediate Claude usage on their end users' behalf. Each end
 user must authenticate with their own Anthropic API key, Claude subscription
 plan credentials, or 3P inference provider credential". Also: "Advertised
 usage limits for Pro, Max, and Ultra plans assume ordinary, individual usage of
-Claude Code and the Agent SDK." Naming: AmericanAI may say in plain text that
+Claude Code and the Agent SDK." Naming: RivoBot may say in plain text that
 it "runs Claude Code", but may not use Claude Code or Anthropic names or logos
 in its own product or feature names.
 
@@ -233,15 +233,15 @@ Anthropic documents and supports `claude -p` with a subscription login (the
 headless page and the `claude auth status` warnings for `claude -p` runs), which
 reads as explicit permission for the owner's own scripted use of Claude Code.
 
-**Reading for AmericanAI (one owner, own machine, own work):** the owner
+**Reading for RivoBot (one owner, own machine, own work):** the owner
 installs the unmodified Claude Code, signs in themselves through Anthropic's
-flow in a normal terminal, and AmericanAI launches that `claude` binary for the
+flow in a normal terminal, and RivoBot launches that `claude` binary for the
 owner's own tasks. That is the case the legal page carves out. It does **not**
-cover AmericanAI showing a "Sign in with Claude" button, embedding the login
+cover RivoBot showing a "Sign in with Claude" button, embedding the login
 page, handling the callback, storing a `claude setup-token` token, or using the
 Agent SDK library with a subscription. Running several AI employees around the
 clock may go beyond "ordinary, individual usage"; this is a judgement call, so
-AmericanAI should cap concurrent Claude Code runs (default 1) and say so. Ask
+RivoBot should cap concurrent Claude Code runs (default 1) and say so. Ask
 Anthropic sales if the owner wants more.
 
 ### Free usage
@@ -249,13 +249,13 @@ Anthropic sales if the owner wants more.
 None for the API. The Claude Free plan is a consumer plan; whether it includes
 Claude Code use is not stated on the pages checked (unconfirmed).
 
-### Owner does / AmericanAI never does
+### Owner does / RivoBot never does
 
 - **Owner:** either create an API key in Claude Console (or claim the plan's
-  monthly API credits on Max/Ultra/Team) and paste it into AmericanAI; or install
+  monthly API credits on Max/Ultra/Team) and paste it into RivoBot; or install
   Claude Code from Anthropic and run `claude` once in their own terminal to
   sign in.
-- **AmericanAI never:** offers Claude.ai login in its own UI; reads or copies
+- **RivoBot never:** offers Claude.ai login in its own UI; reads or copies
   `.credentials.json`, `CLAUDE_CODE_OAUTH_TOKEN` or keychain entries; asks the
   owner to paste a `setup-token` token; modifies or wraps the binary; calls the
   subscription as a plain model endpoint for its own agent loop; brands
@@ -299,11 +299,11 @@ access ended:
 through **Antigravity** (next section). The Gemini API never accepts a consumer
 subscription; it needs an AI Studio key.
 
-### Owner does / AmericanAI never does
+### Owner does / RivoBot never does
 
-- **Owner:** create a key in Google AI Studio and paste it into AmericanAI.
+- **Owner:** create a key in Google AI Studio and paste it into RivoBot.
   Free-tier keys work for some models with low limits and data use.
-- **AmericanAI never:** uses Google account cookies or OAuth tokens for the
+- **RivoBot never:** uses Google account cookies or OAuth tokens for the
   Gemini API; tells the owner the free tier is permanent; launches Gemini CLI
   for a consumer account (it no longer works).
 - Gemini CLI as a runtime is low priority: it only adds value for owners with
@@ -373,9 +373,9 @@ shows no last-updated date):
   "sharing, pooling, or reselling individual entitlements across multiple users".
 - "Violations may result in suspension of your Antigravity access".
 
-**Reading for AmericanAI:** launching the owner's signed-in, unmodified `agy`
-in headless or ACP mode is explicitly allowed. AmericanAI must give `agy` a
-whole task and let Antigravity run its own loop; it must not send AmericanAI's
+**Reading for RivoBot:** launching the owner's signed-in, unmodified `agy`
+in headless or ACP mode is explicitly allowed. RivoBot must give `agy` a
+whole task and let Antigravity run its own loop; it must not send RivoBot's
 own turn-by-turn prompts through `agy` as if it were a model API.
 
 ### Free usage
@@ -388,11 +388,11 @@ Interactions on the consumer version may be used "to evaluate, develop, and
 improve Google and Alphabet research" and reviewed by people; opt-out in
 settings ([terms](https://antigravity.google/terms/), checked 2026-12-18).
 
-### Owner does / AmericanAI never does
+### Owner does / RivoBot never does
 
 - **Owner:** install `agy` from Google, run `agy` once and sign in with their
   Google account; optionally set the data-use preference.
-- **AmericanAI never:** reads Credential Manager entries written by `agy`;
+- **RivoBot never:** reads Credential Manager entries written by `agy`;
   passes `--dangerously-skip-permissions`; uses `agy` as a model endpoint for
   its own loop; turns on AI-credit overages for the owner.
 
@@ -438,11 +438,11 @@ official Company product that offers it"; "Resell, rent, proxy, relay, or
 otherwise provide access to Service"; circumventing "payment or eligibility
 requirements". Free access is for "individual, human-directed use".
 
-**Reading for AmericanAI:** an AI employee working unattended through Freebuff
+**Reading for RivoBot:** an AI employee working unattended through Freebuff
 breaks "remain actively present", and there is no headless mode to launch
 anyway. **Not allowed.** The one compliant feature is an **"Open in Freebuff"**
 button that opens a normal, visible terminal in the employee's worktree running
-`freebuff`, which the owner then drives themselves. AmericanAI does not type
+`freebuff`, which the owner then drives themselves. RivoBot does not type
 into it, read its output or count it as an employee's work.
 
 ### Free usage
@@ -459,10 +459,10 @@ AI training"; no training opt-out is described
 ([privacy policy](https://freebuff.com/privacy-policy), checked 2026-12-18).
 The owner should not point Freebuff at code they cannot share.
 
-### Owner does / AmericanAI never does
+### Owner does / RivoBot never does
 
 - **Owner:** install Freebuff and use it by hand if they want it.
-- **AmericanAI never:** runs Freebuff unattended, scripts its terminal, calls
+- **RivoBot never:** runs Freebuff unattended, scripts its terminal, calls
   its endpoints, blocks or hides its ads, or routes the owner's Claude or
   ChatGPT subscription through Freebuff's "bring your own" feature on the
   owner's behalf.
@@ -486,9 +486,9 @@ catalogue's `/v1` base) still applies.
   `ANTHROPIC_BASE_URL=https://api.deepseek.com/anthropic`,
   `ANTHROPIC_AUTH_TOKEN=<DeepSeek key>` and model mappings
   ([Claude Code guide](https://api-docs.deepseek.com/quick_start/agent_integrations/claude_code/), checked 2026-12-18).
-  AmericanAI's Claude Code runtime could therefore run on a DeepSeek key, with
-  the key injected into the child process by AmericanAI from its own secret
-  store (it is AmericanAI's key to handle, unlike a vendor login).
+  RivoBot's Claude Code runtime could therefore run on a DeepSeek key, with
+  the key injected into the child process by RivoBot from its own secret
+  store (it is RivoBot's key to handle, unlike a vendor login).
 - **DeepSeek Harness**: a workspace agent with web UI and Python SDK, labelled
   "Preview" ([quickstart](https://deepseek-harness.github.io/deepseek-harness/en/guide/quickstart), checked 2026-12-18).
   Install, licence, headless mode and Windows support are unconfirmed. Not
@@ -523,7 +523,7 @@ plans now include API usage.
 
 A Mistral subscription is the one case where a consumer plan comes **with
 written API access**: the owner on Pro or Team creates an API key and uses it
-in AmericanAI's existing Mistral provider. Which key type draws on the plan's
+in RivoBot's existing Mistral provider. Which key type draws on the plan's
 API allowance (a Studio key versus the "plan key" from Code > Vibe Code CLI) is
 not stated on the pages fetched; a search summary of Mistral's docs says to use
 a pay-as-you-go console key for automation, not the Vibe plan key (unconfirmed;
@@ -547,11 +547,11 @@ for "automation"; keys are kept in the OS keyring or `~/.vibe/.env`
 ### Subscription sign-in
 
 - **Through an API key:** allowed and documented (Pro/Team API allowance).
-- **Driving the Vibe CLI signed in with a browser session from AmericanAI:
+- **Driving the Vibe CLI signed in with a browser session from RivoBot:
   Unclear (ask vendor).** Mistral's docs direct automation to API keys, and no
   page found says whether a third-party app may launch the browser-signed-in
   CLI. Until Mistral confirms, the Vibe runtime runs only with an API key, which
-  AmericanAI passes as `MISTRAL_API_KEY` to the child process.
+  RivoBot passes as `MISTRAL_API_KEY` to the child process.
 
 ## Muse Spark (Meta)
 
@@ -606,13 +606,13 @@ Plan prices are not on that page (press reports of $5-$50/month are unconfirmed)
 **Unclear (ask vendor).** Using the subscription through the Muse Code CLI
 itself is what Meta describes, and headless `muse exec` honours the saved
 setting, but no page says whether another app may launch the signed-in CLI.
-Until Meta confirms, AmericanAI supports Muse Spark with an API key only.
+Until Meta confirms, RivoBot supports Muse Spark with an API key only.
 
-## What AmericanAI may build, per vendor
+## What RivoBot may build, per vendor
 
 | Vendor | Build now | Build later / conditional | Never |
 |---|---|---|---|
-| Claude | Keep the API-key provider; fix GW-22/GW-23. External runtime "Claude Code (your subscription)" that launches the owner's own unmodified `claude`, signed in by the owner in their own terminal | Same runtime in API-key mode (`--bare`, key injected by AmericanAI) and DeepSeek mode | Claude.ai login button or webview; reading `.credentials.json`; storing `setup-token` tokens; Agent SDK with subscription; using `claude -p` as a model endpoint for AmericanAI's own loop |
+| Claude | Keep the API-key provider; fix GW-22/GW-23. External runtime "Claude Code (your subscription)" that launches the owner's own unmodified `claude`, signed in by the owner in their own terminal | Same runtime in API-key mode (`--bare`, key injected by RivoBot) and DeepSeek mode | Claude.ai login button or webview; reading `.credentials.json`; storing `setup-token` tokens; Agent SDK with subscription; using `claude -p` as a model endpoint for RivoBot's own loop |
 | Gemini | Keep the API-key provider; fix GW-24/GW-25; show the free-tier data notice | Gemini CLI runtime for paid keys (low priority) | Google login for Gemini CLI; Google cookies or tokens |
 | Antigravity | External runtime "Antigravity (your Google account)" via `agy -p --output-format stream-json`, then via `agy acp` | Antigravity with the owner's Gemini API key (`modelProvider: gemini`) | Reading Credential Manager entries; `--dangerously-skip-permissions`; per-turn model proxying |
 | Freebuff | "Open in Freebuff" button: a visible terminal in the worktree for the owner | Revisit if Freebuff publishes a headless mode and terms that allow unattended use | Any unattended or scripted Freebuff use; calling its endpoints; ad blocking |
@@ -629,9 +629,9 @@ Gemini's free API tier (a key from AI Studio is free to create).
 
 ### Idea
 
-Today an employee's run is driven by AmericanAI's own loop in `aai-runtime`,
+Today an employee's run is driven by RivoBot's own loop in `aai-runtime`,
 which calls a model through `ModelClient` and tools through `ToolExecutor`. An
-**external agent runtime** is a second kind of worker: AmericanAI gives a whole
+**external agent runtime** is a second kind of worker: RivoBot gives a whole
 task to a vendor's own agent CLI, launched headless in the employee's git
 worktree, and records what it did. The vendor's CLI runs its own loop with its
 own login. This is the only form Antigravity's terms allow ("not a raw model
@@ -640,14 +640,14 @@ binary.
 
 ### Rules
 
-1. **Credentials stay with the CLI.** For subscription mode, AmericanAI stores
+1. **Credentials stay with the CLI.** For subscription mode, RivoBot stores
    no secret. It never opens, reads, copies, hashes or backs up vendor
    credential files, keyrings or Credential Manager entries (including in
    `aai-backup` and diagnostics bundles). For API-key mode, the key comes from
-   AmericanAI's own Windows Credential Manager store and is passed only as an
+   RivoBot's own Windows Credential Manager store and is passed only as an
    environment variable to that one child process.
-2. **Sign-in happens outside AmericanAI.** The owner signs in through the
-   vendor's own flow in their own terminal. AmericanAI may show the official
+2. **Sign-in happens outside RivoBot.** The owner signs in through the
+   vendor's own flow in their own terminal. RivoBot may show the official
    command to run (`claude`, `agy`) and a button that opens a normal terminal
    window with it; it never embeds the login page or handles the callback.
 3. **Login state via official commands only.** `claude auth status --text`
@@ -666,7 +666,7 @@ binary.
    the CLI's own controls, and default to deny:
    - Claude: `--permission-mode dontAsk` plus `--allowedTools` built from the
      employee's grants; approvals through `--permission-prompt-tool` pointing
-     to an MCP tool that AmericanAI serves (via `aai-mcp`) and that asks the
+     to an MCP tool that RivoBot serves (via `aai-mcp`) and that asks the
      owner through the existing approval queue. Never `bypassPermissions`.
    - Antigravity: `permissions.allow` rules; never
      `--dangerously-skip-permissions`; under ACP, answer permission requests
@@ -674,13 +674,13 @@ binary.
    - Vibe: `--approval-policy accept-edits` or `ask` with
      `--enabled-tools`; never `--auto-approve`.
    - Muse Code: default approvals with sandbox; never `--yolo`.
-   - Anything the CLI does is also checked afterwards: AmericanAI diffs the
+   - Anything the CLI does is also checked afterwards: RivoBot diffs the
      worktree, runs its own tests, and the change goes through the normal
      review and PR gates. No CLI can push, merge or touch other worktrees
      (`aai-git` keeps credentials for pushing; the child gets none).
 8. **Output is untrusted.** Parse JSON lines with size and depth limits; unknown
    event types are kept as opaque text. Text from the CLI is data, never
-   instructions to AmericanAI. Results are summarised for the employee's
+   instructions to RivoBot. Results are summarised for the employee's
    transcript with clear provenance ("reported by Claude Code").
 9. **Repository-supplied config.** Claude Code in `-p` without `--bare` runs
    the repo's `.claude/settings.json` hooks and `.mcp.json` servers. Only launch
@@ -766,7 +766,7 @@ terms note per vendor).
 4. **Antigravity adapter.** `agy -p --output-format stream-json`, scoped
    `permissions.allow`, schema passed as a file on Windows. Then an ACP client
    for `agy acp` if permission requests are forwarded.
-5. **API-key modes.** Claude Code with `--bare` and an AmericanAI-held key; the
+5. **API-key modes.** Claude Code with `--bare` and a RivoBot-held key; the
    DeepSeek backend mapping; Vibe with `MISTRAL_API_KEY`; Muse Code with
    `META_API_KEY`.
 6. **Freebuff button.** Opens a visible terminal in the worktree; nothing else.
@@ -790,12 +790,12 @@ terms note per vendor).
 The owner asked for more ways to work **with an account instead of an API
 key**. This section checks other vendors whose own CLI or agent app takes a
 normal account sign-in and can run whole tasks headless. Same rules as above:
-only official, documented, terms-permitted routes; AmericanAI never extracts
+only official, documented, terms-permitted routes; RivoBot never extracts
 cookies, tokens or credential files and never impersonates a client. Research
 date 2026-12-18; every source **checked 2026-12-18**; anything not confirmed on
 an official page is marked "unconfirmed".
 
-Note: AmericanAI is **open source** (AGPL-3.0-only since 2026-12-20, with a
+Note: RivoBot is **open source** (AGPL-3.0-only since 2026-12-20, with a
 commercial licence as an alternative; see [LICENSING.md](../../LICENSING.md)).
 That matters for OpenAI's programme below, which is open to open-source apps by
 default and to private apps only by selection.
@@ -804,7 +804,7 @@ default and to private apps only by selection.
 
 | App (vendor) | Sign-in | Plans that work (free or paid) | Headless | Verdict |
 |---|---|---|---|---|
-| **Sign in with ChatGPT + Codex app-server** (OpenAI) | OpenAI's own OAuth flow, started by AmericanAI | Plus and Pro per the developer docs; Go, Plus, Pro, Business per the Help Center (all paid) | `codex app-server --listen stdio://` | **Allowed, after OpenAI accepts AmericanAI** (open to "all open-source partners and selected private clients") |
+| **Sign in with ChatGPT + Codex app-server** (OpenAI) | OpenAI's own OAuth flow, started by RivoBot | Plus and Pro per the developer docs; Go, Plus, Pro, Business per the Help Center (all paid) | `codex app-server --listen stdio://` | **Allowed, after OpenAI accepts RivoBot** (open to "all open-source partners and selected private clients") |
 | **Codex CLI** with the owner's own ChatGPT login (OpenAI) | `codex login` in the owner's terminal | Codex CLI on Free and Go too; usage limits per plan | `codex exec --json` | **Unclear (ask vendor)**: documented for the owner's own automation, but OpenAI steers automation to API keys |
 | **GitHub Copilot CLI** (GitHub) | `copilot login` (OAuth device or browser) | All plans incl. **Copilot Free** (free) and Student (free); Pro $10, Pro+ $39, Max $100 | `copilot -p`, `--allow-tool`, `--deny-tool` | **Allowed**: GitHub's own Copilot SDK drives the signed-in CLI from apps |
 | **Qwen Code** (Alibaba/Qwen) | Qwen OAuth ("Qwen Account with Subscription") | Qwen **Plus or Pro** subscription (paid). The free OAuth tier ended 2026-04-15 | `qwen -p --output-format stream-json` | **Unclear (ask vendor)**. Alibaba Coding Plan: **Not allowed** for automated runs |
@@ -813,7 +813,7 @@ default and to private apps only by selection.
 | **Kiro CLI**, formerly Amazon Q Developer CLI (AWS) | GitHub/Google social login or AWS Builder ID | **Free** (50 credits/month) and paid Pro $20, Pro+ $40, Power $200 | `kiro-cli chat --no-interactive` | **Unclear (ask vendor)**: headless with a stored login is documented; no wording on other apps launching it |
 | **OpenCode** (open-source agent) | Per provider: ChatGPT, Copilot, Claude Code, Google AI Ultra pilot, OpenCode Go | Depends on the provider | `opencode run` | **Unclear**: each provider's terms decide; OpenCode itself is an eligible app for ChatGPT and Google AI Ultra |
 | **GLM Coding Plan / ZCode** (Z.ai) | Browser login or plan key | Paid plan; ZCode lists a 5-day free "Start Plan" | ZCode: none documented | **Not allowed** (re-checked) |
-| **Google AI Ultra in third-party coding agents** (Google pilot) | OAuth in a listed app | Personal Google AI Ultra only (paid) | n/a | **Not allowed** for AmericanAI: only listed apps |
+| **Google AI Ultra in third-party coding agents** (Google pilot) | OAuth in a listed app | Personal Google AI Ultra only (paid) | n/a | **Not allowed** for RivoBot: only listed apps |
 | **Jules** (Google, cloud agent) | Google account; API key from Jules settings | Base Jules plan, Jules in Pro, Jules in Ultra (whether base is free: unconfirmed) | REST API `v1alpha` | **Allowed** (official API), but runs on Google VMs, not locally |
 
 ### OpenAI: Sign in with ChatGPT (SIWC) and Codex
@@ -831,7 +831,7 @@ to all open-source partners and selected private clients" ([quickstart](https://
 The plan-usage docs cover "open-source and locally hosted apps"; for paid or
 remotely hosted apps, "complete the interest form"
 ([token sharing overview](https://developers.openai.com/siwc/token-sharing-open-source); form: <https://openai.com/form/sign-in-with-chatgpt-interest/>).
-AmericanAI is now open source and runs locally, which is the case these pages
+RivoBot is now open source and runs locally, which is the case these pages
 describe. Not confirmed: whether also selling commercial licences of the code
 makes it a "paid app" that needs the interest form.
 
@@ -889,14 +889,14 @@ is told so, with other ways to connect: "do not repeat the same request or loop
 through OAuth"
 ([errors](https://developers.openai.com/siwc/token-sharing-open-source/errors-and-recovery)).
 
-**Reading for AmericanAI.** If OpenAI accepts AmericanAI, this is the cleanest
+**Reading for RivoBot.** If OpenAI accepts RivoBot, this is the cleanest
 "no key" route found: the owner clicks "Continue with ChatGPT", signs in on
-OpenAI's page, and AmericanAI's own employees run on the owner's plan. It
-**changes rule 1** of the external runtime design: here AmericanAI itself holds
+OpenAI's page, and RivoBot's own employees run on the owner's plan. It
+**changes rule 1** of the external runtime design: here RivoBot itself holds
 OAuth tokens. That is what OpenAI's flow is built for (not extraction), but the
-tokens must go in AmericanAI's Windows Credential Manager store, never in logs,
+tokens must go in RivoBot's Windows Credential Manager store, never in logs,
 backups or diagnostics, and the owner must give express consent for background
-runs. Verdict: **Allowed, once OpenAI approves AmericanAI as a private client.**
+runs. Verdict: **Allowed, once OpenAI approves RivoBot as a private client.**
 
 **Codex CLI with the owner's own login (the other route).** `codex login`
 signs in with ChatGPT; `codex login status` shows the method; `codex logout`
@@ -933,13 +933,13 @@ No page says whether another app may launch the signed-in CLI. Verdict:
     authentication, you can continue using it, though we recommend migrating to
     Sign in with ChatGPT"; "App-server authentication has never been permitted
     for commercial or hosted services"
-    ([app-server](https://learn.chatgpt.com/docs/app-server)). AmericanAI also
+    ([app-server](https://learn.chatgpt.com/docs/app-server)). RivoBot also
     has a paid commercial licence, so this needs a clear answer.
   - No page found says whether another app may start the owner's signed-in
     `codex exec`.
 - **Never:** `--sandbox danger-full-access` ("only in a controlled
   environment"); `--approve-for-me` (an automatic model review of approvals);
-  copying `auth.json` (OpenAI's CI guide does this for CI runners; AmericanAI
+  copying `auth.json` (OpenAI's CI guide does this for CI runners; RivoBot
   must not); setting `OPENAI_API_KEY`/`CODEX_API_KEY` in subscription mode.
   Whether `--dangerously-bypass-approvals-and-sandbox` still exists is
   unconfirmed; never pass it.
@@ -1036,8 +1036,8 @@ No page says whether another app may launch the signed-in CLI. Verdict:
   (User-Agent) will be considered a violation and may result in suspension of
   membership benefits." No rule on automation found; the full Terms of Service
   and data use were not read (unconfirmed).
-- **Verdict: Unclear (ask vendor)** for AmericanAI launching the signed-in CLI;
-  AmericanAI must never change the CLI's User-Agent.
+- **Verdict: Unclear (ask vendor)** for RivoBot launching the signed-in CLI;
+  RivoBot must never change the CLI's User-Agent.
 
 ### Grok Build CLI (formerly Cursor CLI)
 
@@ -1090,7 +1090,7 @@ No page says whether another app may launch the signed-in CLI. Verdict:
   ([data protection](https://kiro.dev/docs/privacy-and-security/data-protection/), checked 2026-12-18 via search summary).
 - Login-status command and terms for third-party launching: unconfirmed.
 - **Verdict: Unclear (ask vendor).** Headless with a stored login is documented
-  for the user's own programmatic use; ask AWS before AmericanAI launches it.
+  for the user's own programmatic use; ask AWS before RivoBot launches it.
 
 ### OpenCode
 
@@ -1110,13 +1110,13 @@ No page says whether another app may launch the signed-in CLI. Verdict:
   (unconfirmed).
 - **Permissions:** rules with effect `allow|deny|ask`; "If no rule matches,
   OpenCode uses `ask`", but every agent's base policy allows `*` on `*`, so
-  AmericanAI must pass explicit deny-by-default rules (for example via
+  RivoBot must pass explicit deny-by-default rules (for example via
   `OPENCODE_PERMISSION`); "Non-interactive clients must decide how to handle
   approval requests" ([permissions](https://opencode.ai/docs/permissions/), checked 2026-12-18).
 - **Never:** `--auto`; OpenCode's default permissive policy.
 - **Verdict: Unclear.** Each provider's terms decide. SIWC forbids
   "general-purpose API access for other tools", so OpenCode must get whole
-  tasks, never act as AmericanAI's model proxy.
+  tasks, never act as RivoBot's model proxy.
 
 ### Z.ai GLM Coding Plan (re-checked) and ZCode
 
@@ -1142,7 +1142,7 @@ No page says whether another app may launch the signed-in CLI. Verdict:
   ([Google blog](https://blog.google/innovation-and-ai/technology/developers-tools/google-ai-ultra-eligible-coding-agents/), checked 2026-12-18).
 - How a developer applies for a later cohort is not on Google's pages (a forum
   thread mentions `ai.dev/connect`; unconfirmed).
-- **Verdict: Not allowed** for AmericanAI today. Recheck after 2027-01-09.
+- **Verdict: Not allowed** for RivoBot today. Recheck after 2027-01-09.
 
 ### Jules (Google)
 
@@ -1154,9 +1154,9 @@ No page says whether another app may launch the signed-in CLI. Verdict:
   Whether the base plan is free, whether API use counts, and data use:
   unconfirmed.
 - **Verdict: Allowed** (official API with an account key). Low priority: work
-  runs in Google's cloud, not in AmericanAI's worktrees.
+  runs in Google's cloud, not in RivoBot's worktrees.
 
-### What changes for AmericanAI
+### What changes for RivoBot
 
 - **Build now:** Copilot CLI as an external runtime (subscription mode,
   `--deny-tool` defaults, approvals from the owner queue). Apply to OpenAI as a
@@ -1166,8 +1166,8 @@ No page says whether another app may launch the signed-in CLI. Verdict:
   consent for background runs.
 - **Ask vendors in writing:** OpenAI (launching a signed-in `codex exec`), Qwen,
   Moonshot (Kimi), AWS (Kiro), xAI (confirm terms).
-- **Never:** Z.ai Coding Plan or Alibaba Coding Plan in AmericanAI's own
-  employees; Google AI Ultra until AmericanAI is listed; any `--yolo`-style flag
+- **Never:** Z.ai Coding Plan or Alibaba Coding Plan in RivoBot's own
+  employees; Google AI Ultra until RivoBot is listed; any `--yolo`-style flag
   listed above.
 
 ## Free keys
@@ -1197,7 +1197,7 @@ Recommendations for the guided flow:
 - Show the data notice next to each: Google free tier and OpenRouter free models
   may train on prompts; Cloudflare says it does not.
 - Open the vendor's own create-key page in the owner's browser; the owner pastes
-  the key into AmericanAI (stored in Credential Manager). AmericanAI never
+  the key into RivoBot (stored in Credential Manager). RivoBot never
   signs up or creates keys for the owner.
 - Free tiers change without notice; treat every free limit as "subject to
   change" and handle 429s as limits, not errors to retry around.

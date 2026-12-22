@@ -272,7 +272,8 @@ const RULES: Rule[] = [
   [/^quota or credit exhausted: /, () => ({ key: "ai.noCredit", detail: true })],
   [/^network error: /, () => ({ key: "ai.notReached", detail: true })],
   // aai-backup error.rs, seen when a backup is checked or restored
-  [/^not an AmericanAI backup archive: /, () => ({ key: "backup.notArchive", detail: true })],
+  // Messages saved before 0.1.5 say AmericanAI where they now say RivoBot.
+  [/^not (?:a RivoBot|an AmericanAI) backup archive: /, () => ({ key: "backup.notArchive", detail: true })],
   // aai-app backups/mod.rs and export.rs
   [/ is not a backup file$/, () => ({ key: "backup.notFound", detail: true })],
   [/ is not an existing folder$/, () => ({ key: "backup.noFolder", detail: true })],
@@ -280,7 +281,7 @@ const RULES: Rule[] = [
   [/^(?:the archive is (?:truncated|corrupt|missing)\b|checksum mismatch for |the archive contains an entry|invalid manifest: |unsafe archive entry |database check failed: |the encrypted archive failed authentication)/, () => ({ key: "backup.damaged", detail: true })],
   [/^wrong passphrase$/, () => ({ key: "backup.wrong", detail: false })],
   [/^the archive is encrypted; a passphrase is required$/, () => ({ key: "backup.needs", detail: false })],
-  [/^(?:the backup was made by a newer version of AmericanAI|unsupported archive format version )/, () => ({ key: "backup.newer", detail: true })],
+  [/^(?:the backup was made by a newer version of (?:RivoBot|AmericanAI)|unsupported archive format version )/, () => ({ key: "backup.newer", detail: true })],
   [/^a staged restore is already pending /, () => ({ key: "backup.pending", detail: true })],
   [/^restore confirmation rejected: /, () => ({ key: "backup.expired", detail: true })],
   // aai-backup restore.rs (a warning of the plan) and aai-app backups/startup.rs (notices at the start)

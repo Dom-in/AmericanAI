@@ -15,7 +15,7 @@ export function planAccountOf(chain: Pick<FallbackChain, "steps"> | null, profil
   return profile?.recent_runs[0]?.current_model?.account_id ?? null;
 }
 
-/** OpenAI lets AmericanAI use this account, as far as it has told us. */
+/** OpenAI lets RivoBot use this account, as far as it has told us. */
 export const isUsable = (a: ChatGptPlanAccount) => a.state === "ready" || a.state === "limit_reached" || a.state === "problem";
 
 /**

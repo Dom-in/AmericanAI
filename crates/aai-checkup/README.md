@@ -1,6 +1,6 @@
 # aai-checkup
 
-"Check my setup" for AmericanAI: model-free, read-only checks that turn
+"Check my setup" for RivoBot: model-free, read-only checks that turn
 scattered safety settings and recorded activity into a list of findings.
 Idea sources: the "Safety check (doctor)" item in
 [docs/research/OPENCLAW.md](../../docs/research/OPENCLAW.md) and the

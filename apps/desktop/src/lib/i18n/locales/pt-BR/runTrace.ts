@@ -19,7 +19,7 @@ export default {
   unpriced: {"one": "{count} solicitação sem preço registrado", "other": "{count} solicitações sem preço registrado"},
   requestFailed: "falhou: {kind}",
   cliTitle: "Execuções de agentes externos",
-  cliNote: "Como a CLI informou. A CLI usa o próprio login ou chave, então o AmericanAI não vê o que foi cobrado de você.",
+  cliNote: "Como a CLI informou. A CLI usa o próprio login ou chave, então o RivoBot não vê o que foi cobrado de você.",
   cliLaunch: "{agent}, {when}",
   wallTime: "Tempo total",
   apiPrice: "Pelo preço de tabela da API",

@@ -1,6 +1,6 @@
 # Model Gateway
 
-Crate: `crates/aai-gateway`. Every model request in AmericanAI goes through
+Crate: `crates/aai-gateway`. Every model request in RivoBot goes through
 `Gateway`. Nothing else holds credentials or speaks a provider protocol.
 
 ## Layers
@@ -54,7 +54,7 @@ fragments. Usage is recorded when the stream completes or fails.
 ## Credentials
 
 `SecretStore` has two implementations: `KeyringStore` (Windows Credential
-Manager, service name `AmericanAI`) and `MemorySecretStore` for tests. An
+Manager, service name `RivoBot`) and `MemorySecretStore` for tests. An
 account row stores only `secret_ref`. Removing an account deletes its secret.
 
 ## Tests

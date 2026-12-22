@@ -1,4 +1,4 @@
-//! AmericanAI universal model catalogue.
+//! RivoBot universal model catalogue.
 //!
 //! A provider-independent record of every model the owner can use: one entry
 //! per (provider account, model id), or per (provider kind, model id) for

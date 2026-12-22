@@ -63,7 +63,7 @@ export default {
   replaceTitle: "Nowy token dla {name}",
   disconnect: "Odłącz",
   disconnectTitle: "Odłączyć {name}?",
-  disconnectBody: "Token zostanie usunięty z tego komputera. Połączone przez niego repozytoria, wraz z ustawieniami i historią w aplikacji, znikną z AmericanAI. Ich foldery zostaną.",
+  disconnectBody: "Token zostanie usunięty z tego komputera. Połączone przez niego repozytoria, wraz z ustawieniami i historią w aplikacji, znikną z RivoBot. Ich foldery zostaną.",
   disconnected: "Odłączono",
   disconnectFailed: "Nie udało się odłączyć",
   revokeLater: "Sam token działa dalej, dopóki nie usuniesz go na GitHubie. Za chwilę pokażemy link.",

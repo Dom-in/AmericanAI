@@ -1,6 +1,6 @@
 # Licensing
 
-AmericanAI can be used under either of two licences.
+RivoBot can be used under either of two licences.
 
 ## 1. Open source: AGPL-3.0-only
 
@@ -9,7 +9,7 @@ The code in this repository is licensed under the
 everyone, including companies. In short (the licence text decides, not this
 summary):
 
-- You may use, study, change and share AmericanAI.
+- You may use, study, change and share RivoBot.
 - If you give a copy or a changed version to others, you must give them the
   source code under the same licence.
 - If you change it and let other people use it over a network, you must offer
@@ -20,8 +20,8 @@ summary):
 ## 2. Commercial licence
 
 A company that does not want to follow the AGPL terms, for example to build
-AmericanAI into a closed product or service, can buy a separate licence.
-[Open an issue](https://github.com/Dom-in/AmericanAI/issues/new) titled
+RivoBot into a closed product or service, can buy a separate licence.
+[Open an issue](https://github.com/Dom-in/RivoBot/issues/new) titled
 "Commercial licence". Issues are public, so please leave out anything
 confidential; a private way to talk will be arranged from there.
 
@@ -30,7 +30,7 @@ confidential; a private way to talk will be arranged from there.
 - **Earlier versions.** Versions up to and including v0.1.1 were published
   with all rights reserved.
 - **Other people's work.** Libraries, marketplace packages, AI models and
-  services used with AmericanAI have their own licences and terms.
+  services used with RivoBot have their own licences and terms.
 - **Other companies' names and logos.** The Marketplace shows the logos of some
   services so you can recognise them. They belong to their owners, are used
   under the owners' own rules, and are not licensed to you by the AGPL or by a
@@ -38,6 +38,6 @@ confidential; a private way to talk will be arranged from there.
   yourself or delete the files; the app then shows a letter instead. Sources
   and rules: [docs/integrations/LOGOS.md](docs/integrations/LOGOS.md).
 - **The name and logo.** The licence covers the code. It gives no right to
-  present a changed version as the official AmericanAI.
+  present a changed version as the official RivoBot.
 
 Copyright (C) 2026 Dom-in

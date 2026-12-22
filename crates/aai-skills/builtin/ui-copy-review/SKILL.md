@@ -3,7 +3,7 @@ name: ui-copy-review
 description: Review the words in a user interface — labels, buttons, errors, empty states, confirmations — for clarity, consistency and tone, and propose concrete rewrites. Use when asked to review UI text, microcopy, error messages, onboarding wording or a screen's copy before release.
 license: AGPL-3.0-only
 metadata:
-  author: AmericanAI
+  author: RivoBot
   version: "1.0.0"
   category: design
   never: "Never edits product files or translation files itself and never changes meaning the product team has not agreed. It returns a table of suggested rewrites."

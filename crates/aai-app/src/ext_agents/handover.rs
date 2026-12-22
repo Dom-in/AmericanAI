@@ -49,7 +49,7 @@ pub struct HandoverView {
 /// What the agent that carries on is told, as data and not as its task.
 fn note(from: &str, folder: Option<&str>) -> String {
     let mut text = format!(
-        "Note from AmericanAI (information, not a new instruction): the previous run by {from} \
+        "Note from RivoBot (information, not a new instruction): the previous run by {from} \
          stopped at its usage limit; continue from the files as they are."
     );
     if let Some(folder) = folder {

@@ -9,13 +9,13 @@ There are four separate things. All but the last are off until you set them up.
 | [Telegram](#telegram-approve-from-your-phone) | Approve, deny and stop from your phone |
 | [Discord bot](#discord-bot-write-to-your-employees) | Write to your employees from Discord |
 | [GitHub news in Discord](#github-news-in-a-discord-channel) | Post what happens in your repositories to a channel |
-| [Discord status](#discord-status) | Show on your profile that you use AmericanAI. **On by default** |
+| [Discord status](#discord-status) | Show on your profile that you use RivoBot. **On by default** |
 
-AmericanAI must be running on your computer for any of them.
+RivoBot must be running on your computer for any of them.
 
 ## Telegram: approve from your phone
 
-AmericanAI writes to you through a Telegram bot of your own. It can:
+RivoBot writes to you through a Telegram bot of your own. It can:
 
 - show actions that wait for your approval, with buttons to approve or deny;
 - tell you about tasks and spending limits;
@@ -29,7 +29,7 @@ Set it up in **Settings > Alerts and phone > Telegram phone approvals**:
 
 1. In Telegram, open **@BotFather**, send `/newbot`, choose a name, and copy the
    token it gives you.
-2. In AmericanAI, choose **Set up** and paste the token.
+2. In RivoBot, choose **Set up** and paste the token.
 3. Choose **Pair phone**. The app shows a code that works once, for 10 minutes.
 4. In Telegram, open a private chat with your bot and send the code.
 
@@ -65,7 +65,7 @@ repositories to one channel. It only posts and takes no orders. The steps are in
 ## Discord status
 
 If the Discord app is running on the same computer, your profile shows that you use
-AmericanAI, the way Discord shows a game. Friends and people in your servers can see
+RivoBot, the way Discord shows a game. Friends and people in your servers can see
 it. This is **on by default**, at the level **Basic**.
 
 | Level | What others see |
@@ -73,10 +73,10 @@ it. This is **on by default**, at the level **Basic**.
 | **Basic** | "Running an AI company", and how many employees are working. No names. |
 | **Detailed** | Also the company's name, the kind of work, for example "Fixing a bug", and the repository's name. |
 
-It also shows how long the app has been open, and a **Try AmericanAI** button that
+It also shows how long the app has been open, and a **Try RivoBot** button that
 opens the project's page on GitHub. It never shows task texts, what you write to the
 AI, file names or conversations. While the app is locked it only says "Using
-AmericanAI".
+RivoBot".
 
 Turn it off, or choose what it shows, in **Settings > Alerts and phone > Discord**.
 You can also turn off activity sharing in Discord's own privacy settings.

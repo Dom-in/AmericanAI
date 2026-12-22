@@ -2,7 +2,7 @@
 
 ## Summary
 
-GroqCloud serves open-weight models (Llama, GPT-OSS, Qwen, MiniMax, Whisper, Orpheus) through an OpenAI-compatible REST API at `https://api.groq.com/openai/v1`. AmericanAI already lists it as `ProviderKind::Groq` with that base URL. The model list returns `context_window`, which our parser already reads. Two things need handling in code: a spend-limit block comes back as HTTP 400 rather than 402 or 429, and Groq uses the custom status code 498.
+GroqCloud serves open-weight models (Llama, GPT-OSS, Qwen, MiniMax, Whisper, Orpheus) through an OpenAI-compatible REST API at `https://api.groq.com/openai/v1`. RivoBot already lists it as `ProviderKind::Groq` with that base URL. The model list returns `context_window`, which our parser already reads. Two things need handling in code: a spend-limit block comes back as HTTP 400 rather than 402 or 429, and Groq uses the custom status code 498.
 
 Every fact below was checked on 2026-12-18 against the URL given next to it.
 
@@ -80,7 +80,7 @@ https://groqstatus.com. Components are listed per model. Checked 2026-12-18.
 
 Official SDKs are Python `groq` (`pip install groq`) and JS/TS `groq-sdk` (`npm install groq-sdk`). Source: https://console.groq.com/docs/libraries (checked 2026-12-18)
 
-## Integration notes for AmericanAI
+## Integration notes for RivoBot
 
 - **Adapter:** keep the existing `openai_compat` adapter. The current default base URL is correct.
 - **Model parsing:** `parse_model` already reads `context_window`. No pricing comes from discovery, so cost stays "unknown" unless the owner enters prices.

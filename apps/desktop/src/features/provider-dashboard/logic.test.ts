@@ -137,7 +137,7 @@ describe("connection kinds", () => {
   });
 
   it("promises the vendor's own sign-in", () => {
-    expect(vendorLoginText(ANTHROPIC)).toBe("Uses Anthropic's own app (Claude Code); you sign in on Anthropic's website; AmericanAI never sees your password or login token.");
+    expect(vendorLoginText(ANTHROPIC)).toBe("Uses Anthropic's own app (Claude Code); you sign in on Anthropic's website; RivoBot never sees your password or login token.");
   });
 
   it("needs no key, address or cap for a sign-in connection", () => {

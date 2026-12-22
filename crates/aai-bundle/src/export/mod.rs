@@ -166,7 +166,7 @@ impl BundleServices {
             format: BUNDLE_FORMAT.to_string(),
             schema_version: BUNDLE_SCHEMA_VERSION,
             exported_at: aai_core::now(),
-            generator: format!("AmericanAI aai-bundle {}", env!("CARGO_PKG_VERSION")),
+            generator: format!("RivoBot aai-bundle {}", env!("CARGO_PKG_VERSION")),
             integrity: Some(integrity_for(&payload)?),
             payload,
         };

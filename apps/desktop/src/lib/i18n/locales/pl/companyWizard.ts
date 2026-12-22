@@ -104,7 +104,7 @@ export default {
   noneSelectable: "Żaden z twoich połączonych agentów nie może jeszcze być szefem. Połącz mocniejszego w sekcji Konta AI albo wystaw któremuś własną ocenę poniżej. Jeśli nadal brakuje informacji o modelu, uzupełnij je w sekcji Modele AI.",
   yourRating: "Twoja ocena",
   yourRatingOf: "Twoja ocena: {name}",
-  ratingNote: "Tylko ty możesz ocenić, jak dobry jest model: AmericanAI nigdy nie zgaduje. Frontier oznacza, że to jeden z najlepszych, jakie masz. Ocena dotyczy wszystkich twoich pracowników.",
+  ratingNote: "Tylko ty możesz ocenić, jak dobry jest model: RivoBot nigdy nie zgaduje. Frontier oznacza, że to jeden z najlepszych, jakie masz. Ocena dotyczy wszystkich twoich pracowników.",
   ratingFailed: "Nie udało się zapisać oceny",
   bossLegend: "Szef",
   recommended: "Zalecane",

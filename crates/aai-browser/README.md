@@ -1,6 +1,6 @@
 # aai-browser
 
-Web research for AmericanAI employees: guarded fetching, search through
+Web research for RivoBot employees: guarded fetching, search through
 provider APIs, extraction into readable documents, and persisted research
 sessions with citable sources.
 
@@ -155,9 +155,9 @@ becomes the fetch timeout). Fetches within one session run one at a time.
 
 ## Configuration defaults
 
-User agent `AmericanAI-Research/<version> (automated research agent)`;
+User agent `RivoBot-Research/<version> (automated research agent)`;
 configurable, but values that imitate a browser or contain an `@` are
-rejected. robots.txt token `AmericanAI-Research`. Total timeout 30 s, body cap
+rejected. robots.txt token `RivoBot-Research`. Total timeout 30 s, body cap
 2 MiB (oversize is an error unless `truncate_oversize`), 5 redirects, 1 request
 per second per host, 2 concurrent per host, 8 in total, cache TTL 15 minutes,
 robots.txt cache 1 hour.

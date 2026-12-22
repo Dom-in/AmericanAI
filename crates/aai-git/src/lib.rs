@@ -1,4 +1,4 @@
-//! AmericanAI repository integration.
+//! RivoBot repository integration.
 //!
 //! AI employees develop real software, so they need real version control with
 //! real guard rails. This crate provides:

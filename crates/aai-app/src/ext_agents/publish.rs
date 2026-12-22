@@ -1,4 +1,4 @@
-//! After an outside agent finished: AmericanAI, not the agent, commits what
+//! After an outside agent finished: RivoBot, not the agent, commits what
 //! it changed, runs the project's checks and prepares the pull request, or
 //! opens it where the owner allowed that.
 //!

@@ -2,7 +2,7 @@
 //!
 //! A fine-grained token only reaches the repositories and rights its owner
 //! picked on GitHub, and nothing in GitHub's API lists those rights. So each
-//! right AmericanAI needs is tried on one repository with a request that
+//! right RivoBot needs is tried on one repository with a request that
 //! cannot change anything (see [`GitProvider::probe_right`]). What could not
 //! be established is reported as unknown, never as granted.
 
@@ -21,7 +21,7 @@ const MAX_TRIED: usize = 8;
 /// Where to create a fine-grained token with exactly the rights in
 /// [`NEEDED_RIGHTS`] filled in (GitHub, "Pre-filling fine-grained personal
 /// access token details using URL parameters"). Metadata is added by GitHub.
-pub const NEW_TOKEN_PAGE: &str = "https://github.com/settings/personal-access-tokens/new?name=AmericanAI&description=Lets+AmericanAI+copy+code%2C+push+branches%2C+open+pull+requests+and+read+test+results&expires_in=90&contents=write&pull_requests=write&actions=read&issues=read&statuses=read";
+pub const NEW_TOKEN_PAGE: &str = "https://github.com/settings/personal-access-tokens/new?name=RivoBot&description=Lets+RivoBot+copy+code%2C+push+branches%2C+open+pull+requests+and+read+test+results&expires_in=90&contents=write&pull_requests=write&actions=read&issues=read&statuses=read";
 /// Where fine-grained tokens are changed and revoked.
 pub const TOKENS_PAGE: &str = "https://github.com/settings/personal-access-tokens";
 /// Where classic tokens are changed and revoked.

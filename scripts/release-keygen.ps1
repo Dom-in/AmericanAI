@@ -18,7 +18,7 @@ $keyDir = Join-Path $env:USERPROFILE '.tauri'
 $keyPath = Join-Path $keyDir 'americanai-updater.key'
 
 @"
-AmericanAI update signing key: what to do
+RivoBot update signing key: what to do
 
 1. Create the key pair OUTSIDE the repository (you will be asked for a password;
    use a strong one and store it in your password manager):

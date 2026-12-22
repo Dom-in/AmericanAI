@@ -6,7 +6,7 @@ If you have two PCs at home, one can help the other. Your companies can use the 
 models that run on the other PC, or give it single tasks. You find it under
 **More > Bridge Network**. It is off until you turn it on.
 
-Both PCs need AmericanAI and the same home network. It cannot be reached over the
+Both PCs need RivoBot and the same home network. It cannot be reached over the
 internet.
 
 ## Link two PCs
@@ -17,8 +17,8 @@ internet.
    on this one**, and paste the code. It works once, for 10 minutes.
 3. Both PCs show a number. If it is the same, confirm it on both.
 
-Windows may ask whether AmericanAI may use the network. Allow it for private
-networks only. AmericanAI never changes the Windows firewall.
+Windows may ask whether RivoBot may use the network. Allow it for private
+networks only. RivoBot never changes the Windows firewall.
 
 If you use the app lock, linking asks for your passphrase again.
 
@@ -31,7 +31,7 @@ running on that PC.
 - Only models that run on the other PC itself are shared. Its keys and online AI
   services are not.
 - What your companies write to these models is sent to that PC.
-- They work only while that PC is on and AmericanAI is open there.
+- They work only while that PC is on and RivoBot is open there.
 
 ## Let the other PC do a task
 

@@ -118,12 +118,12 @@ pub fn claude_code_subscription() -> ExternalAgentSpec {
     // agents have it. The file rules are added to each launch (`files`).
     s.sandbox_notes = "--permission-mode dontAsk: anything not pre-allowed is denied, never \
                        auto-approved. Add --allowedTools from the employee's grants and \
-                       --permission-prompt-tool once AmericanAI serves the approval MCP tool."
+                       --permission-prompt-tool once RivoBot serves the approval MCP tool."
         .into();
     s
 }
 
-/// Claude Code with an AmericanAI-held key: `--bare` (no claude.ai login,
+/// Claude Code with a RivoBot-held key: `--bare` (no claude.ai login,
 /// no repository hooks), key via ANTHROPIC_API_KEY.
 pub fn claude_code_api_key() -> ExternalAgentSpec {
     let mut s = claude_code_subscription();
@@ -180,7 +180,7 @@ pub fn antigravity() -> ExternalAgentSpec {
             vendor_login: Allowance::Allowed,
             api_key: not_allowed(
                 "Antigravity takes a Gemini key in its own settings (modelProvider: gemini); \
-                 AmericanAI does not inject it",
+                 RivoBot does not inject it",
             ),
             terms_source: format!("{TERMS} (Antigravity)"),
             login: Some(LoginCommand {
@@ -295,7 +295,7 @@ pub fn muse_code() -> ExternalAgentSpec {
 
 /// GitHub Copilot CLI with the owner's own GitHub Copilot account (Copilot
 /// Free included). This is account (subscription) access: requests count
-/// against the owner's Copilot plan, not an API key AmericanAI holds.
+/// against the owner's Copilot plan, not an API key RivoBot holds.
 ///
 /// Flags from docs.github.com ("GitHub Copilot CLI command reference",
 /// "Running GitHub Copilot CLI programmatically", checked 2026-12-18). The
@@ -309,7 +309,7 @@ pub fn muse_code() -> ExternalAgentSpec {
 ///
 /// Sign-in is the vendor's own `copilot login` (browser or device code).
 /// Copilot keeps its token in the OS credential store (or a file under its
-/// own config folder); AmericanAI never reads either, and the GitHub token
+/// own config folder); RivoBot never reads either, and the GitHub token
 /// variables (`COPILOT_GITHUB_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN`) are never
 /// passed through. No sign-in status command is documented, so the
 /// connection state is "unknown" until a run reports a sign-in problem.
@@ -326,7 +326,7 @@ pub fn copilot_cli() -> ExternalAgentSpec {
             vendor_login: Allowance::Allowed,
             api_key: not_allowed(
                 "GitHub Copilot CLI has no API-key mode: a GitHub token is still your Copilot \
-                 account's access, and AmericanAI does not hold or inject GitHub tokens; sign \
+                 account's access, and RivoBot does not hold or inject GitHub tokens; sign \
                  in with copilot login",
             ),
             terms_source: format!("{TERMS} (GitHub Copilot)"),

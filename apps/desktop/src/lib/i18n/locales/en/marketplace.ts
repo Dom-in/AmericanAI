@@ -22,6 +22,6 @@ export default {
   "provenanceHint.official": "Published by the company behind the service.",
   "provenanceHint.community": "Made by someone other than the company behind the service. Check it before you use it.",
   "provenanceHint.unverified": "Listed by a third party; nobody has checked who published it.",
-  "provenanceHint.builtin": "Part of AmericanAI.",
+  "provenanceHint.builtin": "Part of RivoBot.",
   detailsInEnglish: "Only the short summary is translated. The details below are in English.",
 };

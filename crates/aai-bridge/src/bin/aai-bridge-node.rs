@@ -33,8 +33,9 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
 
-/// Name under which the device key is filed in the OS credential store.
-const KEYSTORE_SERVICE: &str = "AmericanAI Bridge Node";
+/// Name under which the device key is filed in the OS credential store. It keeps the old
+/// product name so that nodes paired before the rename to RivoBot keep their key.
+const KEYSTORE_SERVICE: &str = "AmericanAI Bridge Node"; // rebrand:keep: stored key
 
 /// Contents of the `--config` file.
 #[derive(Debug, Deserialize)]

@@ -179,7 +179,7 @@ export const NAV_AREAS: readonly NavArea[] = [
 
   // The Marketplace: one page with a tab per kind (features/marketplace).
   { id: "marketplaceAgents", path: "/marketplace/agents", label: "Agents", icon: Bot, hub: "marketplace",
-    description: "Ready-made agent profiles to add to a company's hiring options: official ones from AmericanAI and reviewed packages from your sources.", keywords: "marketplace store agents employee templates profiles roles hire hiring" },
+    description: "Ready-made agent profiles to add to a company's hiring options: official ones from RivoBot and reviewed packages from your sources.", keywords: "marketplace store agents employee templates profiles roles hire hiring" },
   { id: "marketplaceSkills", path: "/marketplace/skills", label: "Skills", icon: Sparkles, hub: "marketplace",
     description: "Skills published by others: what each one does, who made it and what it may use, before you install it.", keywords: "marketplace store skills plugins browse install" },
   { id: "marketplaceApps", path: "/marketplace/apps", label: "Apps", icon: Plug, hub: "marketplace",

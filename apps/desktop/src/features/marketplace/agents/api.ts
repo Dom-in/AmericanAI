@@ -1,7 +1,7 @@
 /**
  * The Agents marketplace (aai-app agents market, backend PR on branch
  * v0.1.2/market-agents). Official agents are the job profiles built into
- * AmericanAI (aai-jobs). Agent packages are third-party skills packages that
+ * RivoBot (aai-jobs). Agent packages are third-party skills packages that
  * carry agent profiles: they go through the same fetch, scan and review as
  * skills, and only what the owner granted there reaches a hire.
  *
@@ -123,7 +123,7 @@ export interface EmployeeTemplatePreview {
   kept: FoundPiece[];
   /** What else the files leave out. English, from the backend. */
   notes: string[];
-  /** Set when the job uses AmericanAI's own text; the files state it. */
+  /** Set when the job uses RivoBot's own text; the files state it. */
   license: string | null;
 }
 

@@ -1,6 +1,6 @@
 [package]
 name = "aai-staffing"
-description = "AmericanAI staffing: model tiers, position requirements, eligibility, fallback chain proposals and per-employee chain storage."
+description = "RivoBot staffing: model tiers, position requirements, eligibility, fallback chain proposals and per-employee chain storage."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

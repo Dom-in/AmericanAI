@@ -1,6 +1,6 @@
 [package]
 name = "aai-presence"
-description = "AmericanAI OS Discord Rich Presence: a privacy-first PresenceState -> Activity builder, the owner's sharing settings, and a small client for Discord's local IPC protocol (named pipe / Unix socket) with reconnect back-off and update throttling."
+description = "RivoBot OS Discord Rich Presence: a privacy-first PresenceState -> Activity builder, the owner's sharing settings, and a small client for Discord's local IPC protocol (named pipe / Unix socket) with reconnect back-off and update throttling."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

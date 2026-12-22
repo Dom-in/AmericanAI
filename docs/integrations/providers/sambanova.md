@@ -145,7 +145,7 @@ The official `sambanova` package (`pip install sambanova`,
 `npm install sambanova`); the OpenAI SDK also works. Source:
 https://docs.sambanova.ai/docs/en/build/sn-sdk (checked 2026-12-18)
 
-## Integration notes for AmericanAI
+## Integration notes for RivoBot
 
 - **Adapter:** `openai_compat` with base `https://api.sambanova.ai/v1` works
   for chat, streaming and discovery. `parse_model` already reads

@@ -49,7 +49,7 @@ describe("VendorSignInCard", () => {
   it("says whose website and whose app do the sign-in, and takes no input", () => {
     const out = html();
     expect(out).toContain("Use your Claude account");
-    expect(out).toContain("You sign in on Anthropic's website. AmericanAI never sees your password.");
+    expect(out).toContain("You sign in on Anthropic's website. RivoBot never sees your password.");
     expect(out).toContain("Works through Anthropic's Claude Code app on this PC.");
     expect(out).toContain("Continue with Claude</span></button>");
     expect(out).not.toMatch(/sign in with/i);

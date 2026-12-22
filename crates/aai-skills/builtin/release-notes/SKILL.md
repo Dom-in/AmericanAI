@@ -3,7 +3,7 @@ name: release-notes
 description: Write release notes for users from the merged changes between two versions, grouped into new, improved, fixed and breaking, with upgrade steps. Use when preparing a release, a changelog entry, a "what's new" page or an announcement draft for a version.
 license: AGPL-3.0-only
 metadata:
-  author: AmericanAI
+  author: RivoBot
   version: "1.0.0"
   category: documents
   requires-apps: github

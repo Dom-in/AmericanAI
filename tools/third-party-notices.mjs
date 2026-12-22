@@ -1,4 +1,4 @@
-// Collects the licences of all software inside the AmericanAI installer.
+// Collects the licences of all software inside the RivoBot installer.
 //
 //   node tools/third-party-notices.mjs                      writes the file the app shows
 //   node tools/third-party-notices.mjs --check [part ...]   checks the licences, writes nothing

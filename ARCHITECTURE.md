@@ -1,8 +1,8 @@
-# AmericanAI Architecture
+# RivoBot Architecture
 
-AmericanAI is an AI operating system: models supply intelligence, agents are
+RivoBot is an AI operating system: models supply intelligence, agents are
 persistent employees, companies are organisations, projects are objectives,
-tasks are the unit of work, and AmericanAI is the infrastructure connecting
+tasks are the unit of work, and RivoBot is the infrastructure connecting
 them.
 
 This document is the short map. Each subsystem has its own document under
@@ -13,7 +13,7 @@ Status as of the working tree on 2026-12-18. Crates added in December 2026
 ## Principles that shape the code
 
 1. **Provider independence.** Conversations, runs and memory are stored in a
-   provider-neutral format owned by AmericanAI. A provider is a wire adapter.
+   provider-neutral format owned by RivoBot. A provider is a wire adapter.
    Moving a run from one vendor to another is a re-encode, not a restart.
 2. **Employees are records, not processes.** An employee is a row plus memory.
    Nothing runs while an employee has no work.
@@ -52,7 +52,7 @@ commands answer "not connected yet"), **Built, not wired** (has tests;
 | `aai-git` | Domain | git CLI wrapper with hardened config, worktrees, repository policy, GitHub REST, PR modes, issue watcher | Used by employee tools; no screen | [GITHUB.md](docs/integrations/GITHUB.md) |
 | `aai-browser` | Domain | Guarded web fetching, search, extraction, research sessions with citations | Used by employee tools; no screen | [README](crates/aai-browser/README.md) |
 | `aai-wintest` | Domain | Testing a running Windows app through UI Automation, capture, evidence store | Built, not wired | [lib.rs](crates/aai-wintest/src/lib.rs) |
-| `aai-mcp` | Domain | Model Context Protocol client under AmericanAI's permission rules | In the app (uncommitted screen) | [MCP.md](docs/integrations/MCP.md) |
+| `aai-mcp` | Domain | Model Context Protocol client under RivoBot's permission rules | In the app (uncommitted screen) | [MCP.md](docs/integrations/MCP.md) |
 | `aai-automation` | Domain | Schedules, triggers, conditional workflows, run history, health | In the app (uncommitted screen) | [HEALTH_WIRING.md](crates/aai-automation/HEALTH_WIRING.md) |
 | `aai-analytics` | Domain | Reports computed from recorded data | In the app (uncommitted Reports screen) | [README](crates/aai-analytics/README.md) |
 | `aai-backup` | Domain | Backup, restore and company export archives | In the app (uncommitted Backups screen) | none |

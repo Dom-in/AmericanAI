@@ -264,7 +264,7 @@ impl AppCore {
         Ok(())
     }
 
-    /// Switch every built-in skill on for everyone: the "AmericanAI Essentials"
+    /// Switch every built-in skill on for everyone: the "RivoBot Essentials"
     /// pack. Each one is its own authorised, audited assignment. Returns the
     /// skills that were switched on.
     pub async fn skill_essentials_add(&self, actor: &Actor) -> CoreResult<Vec<String>> {

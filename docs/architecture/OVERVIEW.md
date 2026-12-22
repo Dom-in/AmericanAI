@@ -1,6 +1,6 @@
 # Architecture overview
 
-AmericanAI is a Rust workspace of small crates plus a Tauri desktop shell. The
+RivoBot is a Rust workspace of small crates plus a Tauri desktop shell. The
 domain crates (gateway, router, runtime, tasks, organisation, memory,
 communication) each own their rules and their tables and are tested alone;
 `aai-workforce` is the one crate where they are joined into "an employee works
@@ -179,7 +179,7 @@ sequenceDiagram
 | State | Location | Owner |
 |-------|----------|-------|
 | Everything durable | One SQLite file, `americanai.db`, in the data directory | `aai_storage::Db`; see [STORAGE.md](STORAGE.md) |
-| API keys | OS credential store (Windows Credential Manager), service `AmericanAI`, entry `account:<account id>` | `aai_gateway::KeyringStore` |
+| API keys | OS credential store (Windows Credential Manager), service `RivoBot`, entry `account:<account id>` | `aai_gateway::KeyringStore` |
 | Activity history | `events` table | One persister task started by `AppCore` |
 | Live events | In-process `EventBus` (tokio broadcast, default capacity 1024) | `aai-core`; see [EVENTS.md](EVENTS.md) |
 | Emergency stop | `settings` key `emergency_stop`, mirrored in memory | `AppCore` |

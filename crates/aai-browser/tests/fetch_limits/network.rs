@@ -378,7 +378,7 @@ async fn requests_identify_honestly_and_carry_no_cookies_or_credentials() {
             .unwrap();
         let (ua, names) = doc.text.split_once('\n').unwrap();
         assert_eq!(ua, aai_browser::DEFAULT_USER_AGENT);
-        assert!(ua.starts_with("AmericanAI-Research/") && ua.contains("automated"));
+        assert!(ua.starts_with("RivoBot-Research/") && ua.contains("automated"));
         assert_eq!(names, "accept,accept-encoding,host,user-agent");
     }
 

@@ -3,7 +3,7 @@ name: weekly-report
 description: Write a short weekly status report from finished, ongoing and blocked work, with what changed since last week, risks and what needs a decision. Use when asked for a weekly update, a status report, a progress summary for a manager or client, or a "what happened this week" note.
 license: AGPL-3.0-only
 metadata:
-  author: AmericanAI
+  author: RivoBot
   version: "1.0.0"
   category: productivity
   never: "Never invents progress, percentages or dates, and never sends or publishes the report. It drafts from the records it was given."

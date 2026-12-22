@@ -3,7 +3,7 @@ name: ci-failure-triage
 description: Work out why a CI run failed - find the first real error in the log, reproduce it locally with the project's own CI-mirror checks, fix the cause, re-run, and report what happened. Use when a pipeline, GitHub Actions job, build or test run is red, or when someone pastes a failing CI log and asks what broke.
 license: AGPL-3.0-only
 metadata:
-  author: AmericanAI
+  author: RivoBot
   version: "1.0.0"
   category: coding
 ---

@@ -153,7 +153,7 @@ The docs show the OpenAI SDKs (Python, Node) with `base_url` set to the
 compatible-mode URL; the native DashScope SDK also exists (name `dashscope`,
 unconfirmed on the pages checked).
 
-## Integration notes for AmericanAI
+## Integration notes for RivoBot
 
 - **Adapter:** reuse `openai_compat`. The base URL needs the user's
   **workspace ID and region**, so a fixed `default_base_url` does not fit.

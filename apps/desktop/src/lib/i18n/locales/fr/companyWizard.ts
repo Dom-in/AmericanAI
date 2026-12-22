@@ -104,7 +104,7 @@ export default {
   noneSelectable: "Aucun de vos agents connectés ne peut encore être patron. Connectez-en un plus puissant dans Comptes IA, ou donnez votre propre note à l'un d'eux ci-dessous. S'il manque encore une information sur un modèle, ajoutez-la dans Modèles IA.",
   yourRating: "Votre note",
   yourRatingOf: "Votre note pour {name}",
-  ratingNote: "Vous seul pouvez dire ce que vaut un modèle : AmericanAI ne devine jamais. Frontier veut dire qu'il fait partie de vos meilleurs. Votre note compte pour tous vos employés.",
+  ratingNote: "Vous seul pouvez dire ce que vaut un modèle : RivoBot ne devine jamais. Frontier veut dire qu'il fait partie de vos meilleurs. Votre note compte pour tous vos employés.",
   ratingFailed: "La note n'a pas pu être enregistrée",
   bossLegend: "Patron",
   recommended: "Recommandé",

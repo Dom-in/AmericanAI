@@ -146,7 +146,7 @@ pub async fn repo_finish_choices(state: State<'_, AppState>) -> ApiResult<Vec<Re
     Ok(state.core.repo_finish_choices(&actor).await?)
 }
 
-/// Whether AmericanAI opens a repository's pull requests by itself: the
+/// Whether RivoBot opens a repository's pull requests by itself: the
 /// owner's standing permission, given and taken back here. Audited.
 #[tauri::command]
 pub async fn repo_finish_choice_set(

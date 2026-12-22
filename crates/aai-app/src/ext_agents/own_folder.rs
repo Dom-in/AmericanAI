@@ -1,4 +1,4 @@
-//! A plain working folder for tasks without a repository. AmericanAI makes
+//! A plain working folder for tasks without a repository. RivoBot makes
 //! one folder per project (or one for the company), keeps its history with a
 //! local git repository that has no remote, and never publishes it.
 //!
@@ -80,7 +80,7 @@ fn folder_key(company: CompanyId, project: Option<ProjectId>) -> String {
 }
 
 fn identity() -> Identity {
-    Identity::new("AmericanAI", "app@americanai.invalid")
+    Identity::new("RivoBot", "app@americanai.invalid")
 }
 
 /// What a commit holds: path to object id; links and submodules are left out.

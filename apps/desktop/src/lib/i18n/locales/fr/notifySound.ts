@@ -5,7 +5,7 @@ export default {
   saveFirst: "Enregistrez d’abord vos modifications.",
   turnOnFirst: "Activez d’abord les notifications Windows.",
   testTitle: "Notification de test",
-  testBody: "Voici comment AmericanAI vous dit que quelqu’un a besoin de vous.",
+  testBody: "Voici comment RivoBot vous dit que quelqu’un a besoin de vous.",
   sent: "Notification de test envoyée",
   sentWithSound: "Elle a été envoyée avec le son de notification de Windows. Si vous n’avez rien entendu, vérifiez le volume et les réglages de notification de Windows.",
   sentSoundOff: "Sans son, car le son est désactivé.",

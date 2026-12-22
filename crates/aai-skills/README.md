@@ -1,6 +1,6 @@
 # aai-skills
 
-Skills and marketplace packages for AmericanAI.
+Skills and marketplace packages for RivoBot.
 
 A **skill** is packaged expertise in the open Agent Skills format: a folder with a `SKILL.md`
 (YAML frontmatter and Markdown instructions) and optional reference files, assets and scripts.
@@ -369,14 +369,14 @@ reported. What the downloaded package declares is what counts, and review shows 
 ## Marketplace
 
 `marketplace()` returns what the desktop Marketplace's Skills tab shows. It lists built-in skills
-and the latest version of each package from enabled sources, plus the "AmericanAI Essentials" pack
+and the latest version of each package from enabled sources, plus the "RivoBot Essentials" pack
 (all built-ins). Each item has a category, a "Use when..." summary, what it never does, the apps it
 needs, permissions and network hosts, version, source, trust state and whether it is available, in
 review or added. Skills describe themselves with `metadata` keys in `SKILL.md`: `category`, `never`,
 `requires-apps`, `network-hosts` and `display-name`.
 
 - Only built-in skills and official downloads (below) are `official` and shown with the publisher
-  "AmericanAI". A third-party package whose publisher, name or skill author claims to be AmericanAI is flagged as impersonation.
+  "RivoBot". A third-party package whose publisher, name or skill author claims to be RivoBot is flagged as impersonation.
   The scan reports it as a high-severity provenance finding.
 - Featured items are a fixed list of built-ins (`BUILTIN_FEATURED`). There are no popularity counts
   or ratings.
@@ -391,10 +391,10 @@ review or added. Skills describe themselves with `metadata` keys in `SKILL.md`: 
 
 ## Built-in starter skills
 
-`install_builtin_skills()` installs package `americanai.starter-skills` ("AmericanAI Essentials",
-version 1.2.0) from data embedded in the binary (`builtin/`). Its 31 skills cover productivity,
+`install_builtin_skills()` installs package `americanai.starter-skills` ("RivoBot Essentials",
+version 1.3.0) from data embedded in the binary (`builtin/`). Its 31 skills cover productivity,
 documents, design, research, data and analytics, automation and coding, including "Working in
-AmericanAI". Each says what it never does. They are written for AmericanAI, contain instructions
+RivoBot". Each says what it never does. They are written for RivoBot, contain instructions
 only, request no permissions and are granted none. They go through the same copy,
 inventory, scan and hash steps as any package and are then approved as first-party.
 

@@ -104,7 +104,7 @@ export default {
   noneSelectable: "Ingen av dina anslutna agenter kan vara vd än. Anslut en starkare under AI-konton, eller ge någon ditt eget betyg nedan. Saknas det fortfarande uppgifter om en modell fyller du i dem under AI-modeller.",
   yourRating: "Ditt betyg",
   yourRatingOf: "Ditt betyg på {name}",
-  ratingNote: "Bara du kan säga hur bra en modell är: AmericanAI gissar aldrig. Frontier betyder att den är bland de bästa du har. Ditt betyg gäller för alla dina anställda.",
+  ratingNote: "Bara du kan säga hur bra en modell är: RivoBot gissar aldrig. Frontier betyder att den är bland de bästa du har. Ditt betyg gäller för alla dina anställda.",
   ratingFailed: "Betyget kunde inte sparas",
   bossLegend: "Vd",
   recommended: "Rekommenderas",

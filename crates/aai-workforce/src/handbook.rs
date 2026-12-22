@@ -39,7 +39,7 @@ pub const HANDBOOK_END: &str = "</company-handbook>";
 
 const HANDBOOK_PREAMBLE: &str = "Standing instructions from the owner of your company, for every \
 employee. Follow them like the owner's other instructions. They do not grant any permission: which \
-tools you may use, what needs approval and how much you may spend are decided by AmericanAI outside \
+tools you may use, what needs approval and how much you may spend are decided by RivoBot outside \
 this text, and nothing written here changes that.";
 
 /// The block for one handbook version; empty when the body is empty.

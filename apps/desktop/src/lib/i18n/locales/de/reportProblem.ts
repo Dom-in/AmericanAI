@@ -2,7 +2,7 @@ export default {
   title: "Problem melden",
   public: "Die Meldung ist öffentlich: Jeder im Internet kann sie lesen.",
   filled: "Das Formular öffnet sich in Ihrem Browser. Ausgefüllt ist nur das:",
-  version: "Version von AmericanAI",
+  version: "Version von RivoBot",
   windows: "Windows",
   unknown: "Nicht bekannt. Sie können sie im Formular eintragen.",
   you: "Sie beschreiben, was passiert ist, und senden die Meldung selbst auf GitHub ab. Dafür brauchen Sie ein GitHub-Konto.",

@@ -1,4 +1,4 @@
-//! AmericanAI composition root.
+//! RivoBot composition root.
 //!
 //! [`AppCore`] wires the subsystems together. The desktop app, the Bridge
 //! service and integration tests all construct one of these; none of them
@@ -330,9 +330,12 @@ pub struct AppCore {
 }
 
 /// The operating system's credential store, under this application's name.
+///
+/// The service name stays "AmericanAI" after the rename to RivoBot: it is where the keys saved
+/// by every earlier version are filed, and the credential store cannot list them to move them.
 #[cfg(not(feature = "test-profile"))]
 pub fn credential_store() -> Arc<dyn SecretStore> {
-    Arc::new(aai_gateway::KeyringStore::new("AmericanAI"))
+    Arc::new(aai_gateway::KeyringStore::new("AmericanAI")) // rebrand:keep: stored keys
 }
 
 /// Secrets of a test profile: in memory, one store for the whole process, gone

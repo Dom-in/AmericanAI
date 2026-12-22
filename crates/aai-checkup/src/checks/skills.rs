@@ -45,7 +45,7 @@ pub(crate) async fn run(cx: &Ctx<'_>) -> CheckResult<Vec<Finding>> {
             format!("{name} {version} was changed on disk after you approved it"),
         )
         .explain(
-            "The files of this skill package no longer match what you reviewed, so AmericanAI \
+            "The files of this skill package no longer match what you reviewed, so RivoBot \
              quarantined it and will not give it to employees. Something modified the skills \
              folder. Uninstall the package or reinstall it from a source you trust.",
         )

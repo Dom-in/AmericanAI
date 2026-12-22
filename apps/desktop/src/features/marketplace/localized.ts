@@ -1,5 +1,5 @@
 /**
- * The marketplace's own text in the chosen language. AmericanAI's catalogue of apps and its own
+ * The marketplace's own text in the chosen language. RivoBot's catalogue of apps and its own
  * skills carry a translated one-line summary per language (`summaries`); everything else a card or
  * page shows from the catalogue (descriptions, rules, capabilities) stays in English.
  */
@@ -21,7 +21,7 @@ export function detailsAreForeign(locale: Locale = getLocale()): boolean {
   return locale !== ENGLISH;
 }
 
-/** `<package id>/<skill>` -> translated summary, for AmericanAI's own skills that have one in `locale`. */
+/** `<package id>/<skill>` -> translated summary, for RivoBot's own skills that have one in `locale`. */
 export function ownSkillSummaries(items: readonly { package_id: string; skill: string | null; summary: string; summaries?: Summaries | null }[], locale: Locale = getLocale()): Map<string, string> {
   const out = new Map<string, string>();
   if (!detailsAreForeign(locale)) return out;

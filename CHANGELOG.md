@@ -10,6 +10,12 @@ Words used below:
 
 ## v0.1.5
 
+**AmericanAI is now RivoBot.** Same app, new name and icon. Updating from 0.1.4
+installs RivoBot in place of AmericanAI and removes the old program files,
+shortcuts and Settings > Apps entry; the data folder, saved keys and settings
+are the same ones as before. The repository moved to github.com/Dom-in/RivoBot
+(old links are forwarded).
+
 ### More AI services
 
 - **In the app**: 20 more online AI services, each with your own key, and 6

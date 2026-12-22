@@ -150,7 +150,7 @@ pub enum AgentEvent {
         text: String,
     },
     /// The CLI reports that its own internal tool ran. Informational only:
-    /// these tools run outside AmericanAI's gatekeeper.
+    /// these tools run outside RivoBot's gatekeeper.
     ToolCall {
         name: String,
         detail: String,

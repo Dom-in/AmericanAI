@@ -11,7 +11,7 @@ llama.cpp (and MLX on Apple Silicon) with a built-in **Local API Server**
 that exposes OpenAI-compatible endpoints at `http://127.0.0.1:1337/v1`
 [S1], [S2], [S4]. The server is started from Jan's settings and serves a
 model the user has downloaded or imported into Jan [S1]. Jan is **not** in
-AmericanAI's catalogue today; it would be added as an OpenAI-compatible local
+RivoBot's catalogue today; it would be added as an OpenAI-compatible local
 kind.
 
 ## Authentication (none / optional API key)
@@ -93,7 +93,7 @@ None documented. Detect with `GET /v1/models`.
 No dedicated SDK; the API reference uses OpenAI SDK examples with base URL
 `http://127.0.0.1:1337/v1` [S2].
 
-## Integration notes for AmericanAI (auto-detection on default ports without scanning the network; only loopback by default; which adapter to use; the FailureClass mapping for "not running", "model not loaded" and "out of memory")
+## Integration notes for RivoBot (auto-detection on default ports without scanning the network; only loopback by default; which adapter to use; the FailureClass mapping for "not running", "model not loaded" and "out of memory")
 
 - **Catalogue:** add a `Jan` kind: `OpenAiChat`, default
   `http://127.0.0.1:1337/v1`, `requires_api_key: false` (the key is optional),

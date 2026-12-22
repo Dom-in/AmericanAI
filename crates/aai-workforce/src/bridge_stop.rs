@@ -50,7 +50,7 @@ fn owner_notice(report: &HaltReport) -> Option<String> {
                     WhyUnconfirmed::NotReached => "could not be reached",
                     WhyUnconfirmed::NoAnswer => "was told to stop but did not answer",
                     WhyUnconfirmed::OldVersion => {
-                        "was told to stop; its version cannot confirm, update AmericanAI there"
+                        "was told to stop; its version cannot confirm, update RivoBot there"
                     }
                 };
                 format!("{} ({why})", d.name)

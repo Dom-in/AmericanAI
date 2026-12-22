@@ -1,4 +1,4 @@
-//! AmericanAI desktop shell.
+//! RivoBot desktop shell.
 //!
 //! Composition only: open [`aai_app::AppCore`] in the app data directory, start
 //! logging, forward bus events to the webview and register the command set.
@@ -54,7 +54,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     }
     let log_dir = data_dir.join("logs");
     let log_guard = logging::init(&log_dir)?;
-    tracing::info!(version = env!("CARGO_PKG_VERSION"), data_dir = %data_dir.display(), "starting AmericanAI");
+    tracing::info!(version = env!("CARGO_PKG_VERSION"), data_dir = %data_dir.display(), "starting RivoBot");
 
     // Counted before anything that can fail; repeated failures open the
     // recovery window and nothing else.
@@ -224,7 +224,7 @@ pub fn run() {
     let Some(instance) =
         lifecycle::instance::InstanceGuard::acquire(&name, lifecycle::instance::PATIENCE)
     else {
-        eprintln!("AmericanAI is already running; its window was brought to the front.");
+        eprintln!("RivoBot is already running; its window was brought to the front.");
         return;
     };
     let handler: Box<dyn Fn(tauri::ipc::Invoke) -> bool + Send + Sync> =
@@ -997,8 +997,8 @@ pub fn run() {
     let app = match result {
         Ok(app) => app,
         Err(e) => {
-            tracing::error!(error = %e, "AmericanAI stopped with an error");
-            eprintln!("AmericanAI could not start: {e}");
+            tracing::error!(error = %e, "RivoBot stopped with an error");
+            eprintln!("RivoBot could not start: {e}");
             std::process::exit(1);
         }
     };

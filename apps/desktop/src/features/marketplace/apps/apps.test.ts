@@ -55,7 +55,7 @@ function app(over: Partial<AppEntry>): AppEntry {
       { group: "Create issues", access: "write" },
     ],
     example_prompts: ["List the open issues."],
-    price_note: "AmericanAI does not charge for it.",
+    price_note: "RivoBot does not charge for it.",
     subscription_note: null,
     ...over,
   };

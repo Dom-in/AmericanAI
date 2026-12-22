@@ -2,7 +2,7 @@ export default {
   title: "Your Discord bot",
   loadFailed: "Could not load the Discord bot",
   actionFailed: "The Discord bot could not do that",
-  lead: "Write to your employees from Discord, through a bot that belongs to you. Only people you put on the list are heard. AmericanAI must be running on this computer.",
+  lead: "Write to your employees from Discord, through a bot that belongs to you. Only people you put on the list are heard. RivoBot must be running on this computer.",
   untested: "New: this was tested with a stand-in for Discord, not yet with the real Discord. If a step looks different there, please tell us.",
   ownerOnly: "Only the owner can set up the bot, change who may write to it or where answers go, or turn it off. You can pause it, and keep answers out of a channel.",
   setUpTitle: "Set up your Discord bot",

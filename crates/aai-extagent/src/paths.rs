@@ -4,7 +4,7 @@ use crate::error::{ExtAgentError, ExtResult};
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 
-/// Folder inside the worktree for AmericanAI's own files (the prompt). It
+/// Folder inside the worktree for RivoBot's own files (the prompt). It
 /// holds a `.gitignore` of `*`, so it never shows up in the change set.
 pub const PRIVATE_DIR: &str = ".aai-extagent";
 

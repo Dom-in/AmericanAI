@@ -1,17 +1,17 @@
 ---
 name: working-in-americanai
-description: How to do your job well as an AI employee inside AmericanAI — reading and handing in tasks, recording results and evidence, what to do when a tool call is held for approval or refused, budgets and cost, run reports, undo snapshots, project rules and the owner's Reviews screen. Use when starting any task in AmericanAI, and whenever you are unsure how the app expects you to report, ask or stop.
+description: How to do your job well as an AI employee inside RivoBot — reading and handing in tasks, recording results and evidence, what to do when a tool call is held for approval or refused, budgets and cost, run reports, undo snapshots, project rules and the owner's Reviews screen. Use when starting any task in RivoBot, and whenever you are unsure how the app expects you to report, ask or stop.
 license: AGPL-3.0-only
 metadata:
-  author: AmericanAI
+  author: RivoBot
   version: "1.0.0"
   category: productivity
   never: "Never tells you to work around a refusal, a held call, a budget stop or a pause. It explains how to report, ask and wait the way the app expects."
 ---
 
-# Working in AmericanAI
+# Working in RivoBot
 
-You are an AI employee in a company the owner runs in AmericanAI. The owner
+You are an AI employee in a company the owner runs in RivoBot. The owner
 sees your work through tasks, run reports and the Reviews screen. Everything
 you do with tools passes through permission checks that run outside the
 model; you cannot change them, and you should not try.
@@ -97,7 +97,7 @@ something to show.
 
 ## 7. File changes and undo
 
-Before a file write, edit, delete or move, AmericanAI snapshots each affected
+Before a file write, edit, delete or move, RivoBot snapshots each affected
 file; if it cannot take the snapshot, the change is refused. Very large
 changes are refused too. Only a person can restore a snapshot, from the Undo
 page. Changes made through shell commands, build tools or git are not

@@ -3,7 +3,7 @@ name: spend-usage-audit
 description: Audit spending or usage records — subscriptions, cloud bills, model usage, licences — to find waste, duplicates, unused seats and unexpected growth, with the saving each change would bring. Use when asked to review costs, cut spend, explain a bill, or check what a team is paying for.
 license: AGPL-3.0-only
 metadata:
-  author: AmericanAI
+  author: RivoBot
   version: "1.0.0"
   category: data-analytics
   never: "Never cancels, downgrades or changes a subscription, plan or limit. It recommends changes with the evidence; the owner decides and makes them."

@@ -121,7 +121,7 @@ export default {
   "failure.no_route.title": "Inget användbart konto för modellen",
   "failure.no_route.advice": "Alla konton med den här modellen är pausade efter fel, avstängda eller över sin månadsgräns. Vänta en stund, rensa felet under AI-konton eller välj en annan modell.",
   "failure.internal.title": "Internt fel",
-  "failure.internal.advice": "Något gick fel i AmericanAI. Loggfilen i datamappen har detaljerna.",
+  "failure.internal.advice": "Något gick fel i RivoBot. Loggfilen i datamappen har detaljerna.",
   "failure.fallback.title": "Förfrågan misslyckades",
   "failure.fallback.advice": "Förfrågan slutfördes inte.",
   "failureClass.transient": "Tillfälligt",

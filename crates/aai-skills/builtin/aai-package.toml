@@ -1,10 +1,10 @@
 format = 1
 id = "americanai.starter-skills"
-name = "AmericanAI Essentials"
-version = "1.2.0"
-publisher = "AmericanAI"
+name = "RivoBot Essentials"
+version = "1.3.0"
+publisher = "RivoBot"
 license = "AGPL-3.0-only"
-description = "First-party working practices for AI employees, across productivity, documents, design, research, data and analytics, automation and coding: from meeting actions, weekly reports and project plans to release notes, postmortems, accessibility reviews, spend audits, test and refactor plans, code review and working inside AmericanAI itself. Instructions only; the package requests no tools, network access or scripts."
+description = "First-party working practices for AI employees, across productivity, documents, design, research, data and analytics, automation and coding: from meeting actions, weekly reports and project plans to release notes, postmortems, accessibility reviews, spend audits, test and refactor plans, code review and working inside RivoBot itself. Instructions only; the package requests no tools, network access or scripts."
 
 [contents]
 skills = [

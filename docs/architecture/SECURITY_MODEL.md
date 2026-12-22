@@ -28,7 +28,7 @@ user-reachable feature. Nothing here has had an external security review.
 ### 1. Credentials are never stored in the database, config files or logs
 
 - `SecretStore` ([crates/aai-gateway/src/secrets.rs](../../crates/aai-gateway/src/secrets.rs));
-  `KeyringStore` writes to the OS credential store under service `AmericanAI`,
+  `KeyringStore` writes to the OS credential store under service `RivoBot`,
   entry `account:<id>`. `provider_accounts` holds only `has_secret`.
 - Test: `secrets_never_reach_the_database_and_are_removed_with_the_account` in
   [crates/aai-gateway/tests/contract.rs](../../crates/aai-gateway/tests/contract.rs),
@@ -312,9 +312,9 @@ Not blocked:
   `build.rs`, Makefiles, test files, MSBuild targets), so the guard never sees
   the commands inside them;
 - the network: commands can reach any address, upload what they read and
-  download and run tools (`network_scope` limits AmericanAI's own network
+  download and run tools (`network_scope` limits RivoBot's own network
   tools, not processes a command starts);
-- AmericanAI's own data folder (`%APPDATA%\com.americanai.desktop`: the
+- RivoBot's own data folder (`%APPDATA%\com.americanai.desktop`: the
   database, logs, backups, and the sign-ins agent apps keep for further
   accounts in `agent-accounts`) and the home folders of other employees, all
   owned by the same user.
@@ -322,7 +322,7 @@ Not blocked:
 On Linux and macOS the same holds: commands run as the owner's account, so
 `~/.ssh`, `ssh-agent` (`SSH_AUTH_SOCK` is dropped, but the socket can be
 found), the keyring (GNOME Keyring, KWallet, macOS Keychain), `~/.config`
-logins (for example `gh`, `gcloud`), AmericanAI's data folder and other
+logins (for example `gh`, `gcloud`), RivoBot's data folder and other
 employees' homes stay reachable.
 
 Only running employees' commands under a separate Windows account or in an

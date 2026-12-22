@@ -1,24 +1,24 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/banner-dark.svg">
-  <img alt="AmericanAI" src="docs/assets/readme/banner-light.svg" width="100%">
+  <img alt="RivoBot" src="docs/assets/readme/banner-light.svg" width="100%">
 </picture>
 
-[![CI](https://github.com/Dom-in/AmericanAI/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/Dom-in/AmericanAI/actions/workflows/ci.yml)
-[![Latest release](https://img.shields.io/github/v/release/Dom-in/AmericanAI)](https://github.com/Dom-in/AmericanAI/releases/latest)
+[![CI](https://github.com/Dom-in/RivoBot/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/Dom-in/RivoBot/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/Dom-in/RivoBot)](https://github.com/Dom-in/RivoBot/releases/latest)
 
-# AmericanAI
+# RivoBot
 
-**AmericanAI is a Windows app where you run a small company of AI employees.**
+**RivoBot is a Windows app where you run a small company of AI employees.**
 You write to them like in a messenger, or talk to them. They do the work, show
 you what they did, and ask you before anything risky. They think with an AI that
 you connect: your own Claude or ChatGPT plan, a key from an AI service, or an AI
 that runs on your computer.
 
-![The chat screen: your employees on the left, the conversation with Nora on the right, with a question from her, her plan and a Stop button](https://raw.githubusercontent.com/Dom-in/AmericanAI/screenshots/chat-avatars/after.png)
+![The chat screen: your employees on the left, the conversation with Nora on the right, with a question from her, her plan and a Stop button](https://raw.githubusercontent.com/Dom-in/RivoBot/screenshots/chat-avatars/after.png)
 
 *All pictures on this page show sample data, not real people or real work.*
 
-This page describes **v0.1.3**. AmericanAI is in early development, so expect
+This page describes **v0.1.3**. RivoBot is in early development, so expect
 rough edges. What changed: [CHANGELOG.md](CHANGELOG.md).
 
 **On this page:** [Start in 3 steps](#start-in-3-steps) ·
@@ -32,10 +32,10 @@ rough edges. What changed: [CHANGELOG.md](CHANGELOG.md).
 ## Start in 3 steps
 
 You need Windows 10 or 11 (64-bit). You need no code, no GitHub account and no
-AmericanAI account.
+RivoBot account.
 
 **1. Install.** Open the
-[latest release](https://github.com/Dom-in/AmericanAI/releases/latest) and
+[latest release](https://github.com/Dom-in/RivoBot/releases/latest) and
 download the file that ends in `_x64-setup.exe`. Run it. It installs for your
 Windows user only and needs no administrator rights. The installer is **not
 code-signed**, so Windows may show "Windows protected your PC". If you trust the
@@ -44,19 +44,19 @@ release page lets you check the file first.
 
 **2. Connect an AI.** The app asks you to pick one way. You can add more later.
 
-![The first step of the guided start: "Connect an AI", with cards for your Claude account, your ChatGPT plan and an API key](https://raw.githubusercontent.com/Dom-in/AmericanAI/screenshots/newcomer-walk/after-welcomesmall-light.png)
+![The first step of the guided start: "Connect an AI", with cards for your Claude account, your ChatGPT plan and an API key](https://raw.githubusercontent.com/Dom-in/RivoBot/screenshots/newcomer-walk/after-welcomesmall-light.png)
 
 | Way | What happens | What it costs |
 |---|---|---|
-| **Use your Claude account** | You sign in on Anthropic's website, through Anthropic's own Claude Code app. If that app is missing, the card offers to install it. | Your own Claude plan, within its limits. AmericanAI adds no charge. |
-| **Use your ChatGPT plan** | You sign in on OpenAI's website. OpenAI lists the Go, Plus, Pro and Business plans; a free account usually does not work here. If OpenAI refuses yours, the app says so and shows other ways. | Your own ChatGPT plan, within its limits. AmericanAI adds no charge. |
+| **Use your Claude account** | You sign in on Anthropic's website, through Anthropic's own Claude Code app. If that app is missing, the card offers to install it. | Your own Claude plan, within its limits. RivoBot adds no charge. |
+| **Use your ChatGPT plan** | You sign in on OpenAI's website. OpenAI lists the Go, Plus, Pro and Business plans; a free account usually does not work here. If OpenAI refuses yours, the app says so and shows other ways. | Your own ChatGPT plan, within its limits. RivoBot adds no charge. |
 | **An AI on this PC** | The app finds programs such as Ollama or LM Studio that are already running. | No charge per message, unless the server passes requests on to a paid AI service. It uses your computer. |
 | **A key from an AI service** | You paste an API key from a service such as OpenAI, Anthropic or Google. | Most services charge for each use. |
 | **Just look around** | Practice mode. The replies are made up, not written by an AI. Later, **Connect a real AI** in the chat switches over in one click. | Nothing. |
 
 A Claude or ChatGPT **plan** is not the same as **API access**. A plan is your
 personal subscription, and you sign in to it on the vendor's own app or website.
-AmericanAI never sees your password. An API key is a separate thing that you get
+RivoBot never sees your password. An API key is a separate thing that you get
 from the service's developer pages, and it is usually billed for each use.
 
 No key yet? The app can show you services where you can make a key and try it
@@ -108,7 +108,7 @@ Swedish, German, Spanish, French, Ukrainian and Portuguese (Brazil).
 
 ### Use your voice
 
-![The chat with Felix while a voice message is being recorded, with a Done button](https://raw.githubusercontent.com/Dom-in/AmericanAI/screenshots/voice-messages/rec-emp-dark.png)
+![The chat with Felix while a voice message is being recorded, with a Done button](https://raw.githubusercontent.com/Dom-in/RivoBot/screenshots/voice-messages/rec-emp-dark.png)
 
 - **Talk instead of typing.** Hold the microphone in the message box, or
   Ctrl+Space, speak, and let go.
@@ -169,7 +169,7 @@ Nothing is downloaded before you agree. More:
 
 ### Add people, skills and apps
 
-![The Marketplace with ready-made agents such as Researcher, QA Tester and Technical Writer, each with an Add to company button](https://raw.githubusercontent.com/Dom-in/AmericanAI/screenshots/market-calm/calm-agents-dark.png)
+![The Marketplace with ready-made agents such as Researcher, QA Tester and Technical Writer, each with an Add to company button](https://raw.githubusercontent.com/Dom-in/RivoBot/screenshots/market-calm/calm-agents-dark.png)
 
 The Marketplace has one search and three tabs.
 
@@ -279,7 +279,7 @@ All of this is optional.
 - **Only you can put your own plan to work.** Your Claude sign-ins and your
   ChatGPT plan work only when you, the owner, set them up and allow them. A
   linked device can never use your ChatGPT plan. You can save several accounts to
-  keep, say, work and private apart. AmericanAI never moves work to another
+  keep, say, work and private apart. RivoBot never moves work to another
   account because one has reached its limit.
 - **A plan is not an API key.** A Claude or ChatGPT plan does not give you one.
   The vendor decides what your plan allows.
@@ -309,11 +309,11 @@ All of this is optional.
 ## Privacy and safety
 
 - **Your data stays on your computer**, in one data folder that Settings shows
-  you. There is no AmericanAI account and no AmericanAI server.
+  you. There is no RivoBot account and no RivoBot server.
 - **What leaves your computer:** what you and your employees send to the AI and
   apps you connected, web pages employees open or automations watch, downloads
   you start, and update checks if you turn them on. If the Discord app is running,
-  your Discord profile shows that you use AmericanAI and how many employees are
+  your Discord profile shows that you use RivoBot and how many employees are
   working, without names; you can switch that off under **Settings > Discord**.
   Telegram and the Discord bot are used only if you set them up. With an AI on
   your own computer, the conversation stays there.
@@ -369,7 +369,7 @@ can read. The guard checks names and settings. It is not a wall. It does
   Manager's entries, and browser cookies;
 - the network: commands have full network access. The app cannot limit which
   websites a command, a tool server or Claude Code reaches;
-- AmericanAI's own data folder, and other employees' folders;
+- RivoBot's own data folder, and other employees' folders;
 - what allowed build and test commands (such as `npm test`, `cargo build`,
   `make`, `pytest` or `dotnet build`) run: they run project files that the
   employee can edit.
@@ -389,11 +389,11 @@ Nobody outside the project has reviewed its security. Details for developers:
 
 ## What it costs
 
-AmericanAI itself costs nothing under its open-source licence. The AI you
+RivoBot itself costs nothing under its open-source licence. The AI you
 connect is separate:
 
 - **Your Claude or ChatGPT plan:** you pay the vendor for the plan, and its
-  limits apply. AmericanAI adds no charge.
+  limits apply. RivoBot adds no charge.
 - **An API key:** you pay the service under your own agreement with it. Most
   charge for each use.
 - **An AI on your computer, and voice:** no charge per use. They use your
@@ -404,7 +404,7 @@ not.
 
 ## Licence
 
-AmericanAI is open source under the [GNU AGPL v3](LICENSE) (`AGPL-3.0-only`).
+RivoBot is open source under the [GNU AGPL v3](LICENSE) (`AGPL-3.0-only`).
 Everyone may use, change and share it, companies included. If you give out a
 changed version, or let others use one over a network, you must share its source
 code under the same licence.
@@ -414,7 +414,7 @@ A company that does not want those terms can buy a commercial licence. See
 reserved. **Settings > About** shows the licence, a link to the source code and
 the licences of the other software inside the app.
 
-AmericanAI is not affiliated with the AI services and apps named here. Their names
+RivoBot is not affiliated with the AI services and apps named here. Their names
 and logos belong to them.
 
 ## Build from source
@@ -424,8 +424,8 @@ You need Windows, [Rust](https://rustup.rs) (the version in
 Build Tools, Node.js, pnpm, WebView2 and git. You need no API key.
 
 ```powershell
-git clone https://github.com/Dom-in/AmericanAI.git
-cd AmericanAI\apps\desktop
+git clone https://github.com/Dom-in/RivoBot.git
+cd RivoBot\apps\desktop
 pnpm install
 pnpm tauri dev      # run the app
 pnpm tauri build    # make the installer
@@ -467,5 +467,5 @@ front end. Start with [ARCHITECTURE.md](ARCHITECTURE.md),
 - [User guide](docs/user-guide/index.md): every screen in more detail.
 - [Roadmap](ROADMAP.md): what is there now and what is wished for later
 - [Marketplace apps and where each entry comes from](docs/integrations/APPS.md)
-- [Report a problem or ask for something](https://github.com/Dom-in/AmericanAI/issues),
+- [Report a problem or ask for something](https://github.com/Dom-in/RivoBot/issues),
   or use **Settings > About > Report a problem** in the app

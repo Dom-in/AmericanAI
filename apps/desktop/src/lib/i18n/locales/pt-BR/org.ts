@@ -94,7 +94,7 @@ export default {
   askFailed: "Não foi possível salvar",
   askChoose: "Escolha…",
   unclearTitle: "Quando estes funcionários devem perguntar a você?",
-  unclearBody: "O cargo para o qual foram contratados não existe mais, então o AmericanAI não conhece a regra dele. Até você decidir, eles perguntam antes de cada alteração.",
+  unclearBody: "O cargo para o qual foram contratados não existe mais, então o RivoBot não conhece a regra dele. Até você decidir, eles perguntam antes de cada alteração.",
   unclearHiredAs: "Cargo: {job}, {company}",
   tools: "Ferramentas",
   noTools: "Nenhuma ferramenta concedida",

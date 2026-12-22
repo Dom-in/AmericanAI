@@ -83,7 +83,7 @@ impl Focus {
     }
 }
 
-/// A snapshot of what AmericanAI is doing, for the presence.
+/// A snapshot of what RivoBot is doing, for the presence.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct PresenceState {
@@ -101,7 +101,7 @@ pub struct PresenceState {
     /// `owner/AmericasM`. Anything that is not a plain repository name is
     /// dropped by the builder.
     pub repository: Option<String>,
-    /// When this AmericanAI session started, Unix seconds.
+    /// When this RivoBot session started, Unix seconds.
     pub session_started: Option<i64>,
 }
 

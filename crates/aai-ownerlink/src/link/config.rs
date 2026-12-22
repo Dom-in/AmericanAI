@@ -48,8 +48,8 @@ pub fn integration_info(kind: ChannelKind) -> (&'static str, &'static str) {
             "Approve or deny held actions, get task and budget notices, and send /stop from your phone through your own Telegram bot. Off until you set it up.",
         ),
         ChannelKind::PhoneApp => (
-            "AmericanAI phone app",
-            "The upcoming AmericanAI phone app. Not available yet.",
+            "RivoBot phone app",
+            "The upcoming RivoBot phone app. Not available yet.",
         ),
         ChannelKind::Discord => (
             "Discord bot",

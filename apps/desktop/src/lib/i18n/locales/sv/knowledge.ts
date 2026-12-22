@@ -60,7 +60,7 @@ export default {
   "how.leaves": "Det en medarbetare läser skickas till den AI-tjänst som medarbetaren arbetar med.",
   "how.repeat": "En medarbetare som har läst ett dokument kan berätta för andra vad som står där. Ge känsliga dokument till få medarbetare.",
   "sources.given": "Det här fick {name} från kunskapsbasen:",
-  "sources.explain": "AmericanAI antecknar vad som lämnas över. Om {name} använde det, och vilka källor texten nämner, är medarbetarens egna ord.",
+  "sources.explain": "RivoBot antecknar vad som lämnas över. Om {name} använde det, och vilka källor texten nämner, är medarbetarens egna ord.",
   "sources.hidden": { one: "{count} dokument som du inte får se", other: "{count} dokument som du inte får se" },
   "sources.claimed": "Texten anger ”{title}” som källa, men inget dokument med det namnet lämnades över för det här arbetet.",
   "sources.savedAt": "sparat {when}",

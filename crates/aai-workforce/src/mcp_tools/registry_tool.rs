@@ -238,7 +238,7 @@ impl Tool for McpRegistryTool {
         // The registry's gatekeeper has already decided this call: allowed by
         // the company's policy at this tool's risk, or approved by a person.
         request.approval = Some(CallApproval {
-            approved_by: format!("AmericanAI tool gatekeeper (run {})", ctx.run_id),
+            approved_by: format!("RivoBot tool gatekeeper (run {})", ctx.run_id),
             args_digest: digest,
         });
         request.timeout = Some(limit.saturating_sub(margin).max(Duration::from_millis(100)));

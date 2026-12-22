@@ -4,7 +4,7 @@ use aai_core::RiskLevel;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
-/// Which owner channel. Telegram for approvals; the AmericanAI phone app
+/// Which owner channel. Telegram for approvals; the RivoBot phone app
 /// later plugs in as another kind with the same security rules. Discord is a
 /// chat with the employees ([`crate::discord`]) and decides approvals only
 /// for the one account the owner chose for them.
@@ -27,7 +27,7 @@ impl ChannelKind {
     pub fn display_name(self) -> &'static str {
         match self {
             ChannelKind::Telegram => "Telegram",
-            ChannelKind::PhoneApp => "AmericanAI phone app",
+            ChannelKind::PhoneApp => "RivoBot phone app",
             ChannelKind::Discord => "Discord",
         }
     }

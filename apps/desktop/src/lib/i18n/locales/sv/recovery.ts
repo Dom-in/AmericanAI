@@ -1,5 +1,5 @@
 export default {
-  titleFailed: "AmericanAI startade inte som det skulle",
+  titleFailed: "RivoBot startade inte som det skulle",
   introFailed: { one: "Den senaste starten blev inte klar. Inget har tagits bort.", other: "De senaste {count} starterna blev inte klara. Inget har tagits bort." },
   titleOpened: "Återställning",
   introOpened: "Du öppnade återställningsfönstret. Inget ändras förrän du väljer något.",

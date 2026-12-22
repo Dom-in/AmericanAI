@@ -1,6 +1,6 @@
 # Accounts and models
 
-AmericanAI reaches AI models only through accounts you connect. Each account is
+RivoBot reaches AI models only through accounts you connect. Each account is
 one way to reach models: a provider API key, a sign-in with your own plan, a server
 on this computer, or a custom endpoint. You can add several accounts for the same provider to spread
 load or keep a fallback.
@@ -102,7 +102,7 @@ another one answers, the reply is marked "fell back from …".
 
 ## When a model hits a limit: work is never lost
 
-AmericanAI keeps each employee's work (transcript, notes, tool calls) saved after
+RivoBot keeps each employee's work (transcript, notes, tool calls) saved after
 every step, so any model can pick it up.
 
 1. If a provider reports a rate limit or exhausted quota, the account is marked

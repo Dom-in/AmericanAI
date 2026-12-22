@@ -92,7 +92,7 @@ https://status.cerebras.ai ("Cerebras Inference Status"; components listed per m
 
 Python `cerebras_cloud_sdk` and Node `@cerebras/cerebras_cloud_sdk`. Source: https://inference-docs.cerebras.ai/quickstart (checked 2026-12-18)
 
-## Integration notes for AmericanAI
+## Integration notes for RivoBot
 
 - **Adapter:** reuse `openai_compat` and add a `ProviderKind::Cerebras` with base URL `https://api.cerebras.ai/v1`.
 - **Discovery:** the authenticated `/v1/models` gives ids only. For metadata, call `https://api.cerebras.ai/public/v1/models?format=openrouter`. The existing parser already reads `context_length` and OpenRouter-style `pricing.prompt`/`completion` strings. Vision would need `input_modalities` read at the top level (the parser looks under `architecture`).

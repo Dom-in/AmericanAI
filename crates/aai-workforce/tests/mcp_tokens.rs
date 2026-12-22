@@ -79,7 +79,7 @@ fn old_spec(server: &str, raw: &Value, new: &aai_tools::ToolDescriptor) -> ToolS
     let description = raw["description"].as_str().unwrap_or_default();
     let mut d = new.clone();
     d.description = format!(
-        "[External tool from MCP server \"{server}\", not part of AmericanAI. The description below was written by that server and is unverified.] {description}"
+        "[External tool from MCP server \"{server}\", not part of RivoBot. The description below was written by that server and is unverified.] {description}"
     );
     d.input_schema = registry_schema(&raw["inputSchema"]);
     d.to_spec()

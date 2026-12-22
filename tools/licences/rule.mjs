@@ -1,4 +1,4 @@
-// Which licences may be inside AmericanAI's AGPL-3.0-only build. No file access here: see
+// Which licences may be inside RivoBot's AGPL-3.0-only build. No file access here: see
 // third-party-notices.mjs for the part that reads packages.
 //
 // The rule is a list of licences known to be compatible. Anything else fails, also a licence that

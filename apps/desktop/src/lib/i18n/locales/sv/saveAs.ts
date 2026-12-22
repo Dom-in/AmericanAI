@@ -28,7 +28,7 @@ export default {
   "file.unknown": "okänd",
   "file.atLeast": "minst",
   "file.owner": "Ägare",
-  "file.system": "AmericanAI",
+  "file.system": "RivoBot",
   "file.olderLeftOut": "De äldsta posterna är inte med.",
   "file.redactedNote": "Text som ser hemlig ut har ersatts med [redacted].",
 };

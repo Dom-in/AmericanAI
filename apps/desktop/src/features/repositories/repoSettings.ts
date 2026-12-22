@@ -35,7 +35,7 @@ export function validateUpstreamRemote(name: string): string | null {
  * An ssh address by git's own rule, exactly as aai-git's `is_ssh_remote`
  * (both are tested against crates/aai-git/src/local/ssh_addresses.json), for
  * the exact string: a URL with an ssh scheme, or anything with a colon before
- * the first '/' ('\\' does not count) that does not start with a drive letter. AmericanAI reaches repositories over https with a token
+ * the first '/' ('\\' does not count) that does not start with a drive letter. RivoBot reaches repositories over https with a token
  * and refuses these.
  */
 export function isSshRemote(url: string): boolean {

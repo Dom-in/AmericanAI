@@ -1,7 +1,7 @@
 //! Subscription headroom (FG-07), only as the vendor's CLI itself reported
 //! it in its documented output during a run: Claude Code's rate-limit
 //! events, Codex's `rate_limits` windows, or a reported "limit reached
-//! until ...". AmericanAI never reads the CLI's token files, never calls a
+//! until ...". RivoBot never reads the CLI's token files, never calls a
 //! private endpoint and never estimates: with no report, headroom is "not
 //! available".
 //!

@@ -194,7 +194,7 @@ export default {
   "reason.no model usage is recorded against the completed tasks": "nenhum uso de IA foi registrado para as tarefas concluídas",
   "reason.no request made for the completed tasks has a recorded cost": "nenhuma solicitação das tarefas concluídas tem custo registrado",
   "reason.no task completed in this selection went through reviewing or testing": "nenhuma tarefa concluída passou por revisão ou teste",
-  "reason.limits": "os limites restantes do serviço de IA não são registrados, porque o AmericanAI não os guarda das respostas dele",
+  "reason.limits": "os limites restantes do serviço de IA não são registrados, porque o RivoBot não os guarda das respostas dele",
   "reason.notEnoughData": "dados insuficientes: uma previsão precisa de pelo menos {days} dias completos neste mês e {requests} solicitações com custo registrado; até agora dias completos: {haveDays}, solicitações assim: {haveRequests}",
   "reason.noUnit": "nada foi registrado aqui ({unit})",
   "reason.allFailed": "não registrado: {what}; todas as solicitações daqui ({n}) falharam",

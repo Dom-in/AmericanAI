@@ -35,7 +35,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::path::Path;
 
-/// The employee may change files. The same permission as for AmericanAI's own
+/// The employee may change files. The same permission as for RivoBot's own
 /// tools, limited by the company's allowed tools.
 pub const PERM_CHANGE_FILES: &str = aai_tools::perm::FS_WRITE;
 

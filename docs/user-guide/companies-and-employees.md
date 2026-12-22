@@ -133,7 +133,7 @@ employee hold the grant.
 2. On the employee's profile, in the same panel, switch on what this employee may
    use. A grant the company does not allow gives nothing.
 3. MCP tools also need the server **Approved for employees**, and reach the
-   employee after AmericanAI restarts. See [Extensions](extensions.md).
+   employee after RivoBot restarts. See [Extensions](extensions.md).
 
 ## Delete a company
 

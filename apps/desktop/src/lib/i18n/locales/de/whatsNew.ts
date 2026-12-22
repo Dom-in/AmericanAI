@@ -1,6 +1,6 @@
 export default {
   title: "Neu in v{version}",
-  lead: "AmericanAI wurde aktualisiert. Die wichtigsten Änderungen:",
+  lead: "RivoBot wurde aktualisiert. Die wichtigsten Änderungen:",
   fullNotes: "Alle Versionshinweise",
   gotIt: "Verstanden",
   "v0_1_2.chat": "Aussehen wie ein Messenger: Schreiben Sie Ihren KI-Mitarbeitern und sehen Sie ihnen in einem Chat bei der Arbeit zu.",

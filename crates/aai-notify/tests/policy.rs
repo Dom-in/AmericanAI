@@ -62,7 +62,7 @@ fn first_item_toasts_then_coalesces() {
     let out = p.flush(at_secs(120), &BG);
     assert_eq!(out.len(), 1);
     assert_eq!(out[0].title, "3 approvals waiting");
-    assert_eq!(out[0].body, "Open AmericanAI to decide.");
+    assert_eq!(out[0].body, "Open RivoBot to decide.");
     assert_eq!(out[0].link, DeepLink::screen(Screen::Reviews));
     assert_eq!(out[0].count, 3);
 }

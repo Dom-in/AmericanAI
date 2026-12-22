@@ -16,7 +16,7 @@ export default {
   chooseLead: "Tem uma conta, mas não tem chave de API? Estes serviços de IA permitem criar uma chave sem custo. O uso gratuito tem limites, e cada serviço define os seus.",
   noVendors: "Ainda não há nenhum serviço de IA com chave grátis.",
   vendor: "Serviço de IA",
-  createLead: "Crie a chave no site de {name}, conectado à sua conta. O AmericanAI nunca vê sua senha.",
+  createLead: "Crie a chave no site de {name}, conectado à sua conta. O RivoBot nunca vê sua senha.",
   open: "Abrir {name}",
   freeTier: "Plano gratuito",
   yourData: "Seus dados",

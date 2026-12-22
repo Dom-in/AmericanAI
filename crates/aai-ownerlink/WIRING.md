@@ -13,7 +13,7 @@
 
 `aai-ownerlink` is the owner channel: approvals, notices and the emergency stop
 from a phone. It is an **optional integration, off by default**. Telegram is the
-first channel. The AmericanAI phone app is planned (not built yet) and will plug
+first channel. The RivoBot phone app is planned (not built yet) and will plug
 in as a second `OwnerChannel` under the same security rules.
 
 Research basis: docs/research/OPENCLAW.md #6, APPU.md and HERMES.md (one owner
@@ -28,21 +28,21 @@ returns the name and description, and `OwnerLink::status()` returns the rest.
 | Name | Description | Status |
 |---|---|---|
 | Telegram phone approvals | Approve or deny held actions, get task and budget notices, and send /stop from your phone through your own Telegram bot. Off until you set it up. | `Not set up` / `Paired` / `Paused` / `Error` |
-| AmericanAI phone app | The upcoming AmericanAI phone app. Not available yet. | `Not set up` (greyed out) |
+| RivoBot phone app | The upcoming RivoBot phone app. Not available yet. | `Not set up` (greyed out) |
 
 `StatusView.status` maps to those labels (`status_label`):
 
 - **Not set up**: never enabled, or enabled but not paired yet. `pairing_active` and `pairing_expires_at` say whether a code is live.
 - **Paired**: one sender is paired. `sender_fingerprint` (12 hex characters of the salted digest) tells pairings apart. The raw chat id is never shown.
 - **Paused**: the owner paused it. No polling and no sending; notices are not queued.
-- **Error**: Telegram refused the token (401), or another consumer holds the update stream (409, for example a webhook or a second AmericanAI). `last_error` holds a plain message. Polling stops until the owner presses Resume.
+- **Error**: Telegram refused the token (401), or another consumer holds the update stream (409, for example a webhook or a second RivoBot). `last_error` holds a plain message. Polling stops until the owner presses Resume.
 
 ## Setup steps shown in the app (Telegram)
 
 1. In Telegram, open **@BotFather**, send `/newbot`, choose a name, and copy the token it gives you.
-2. In AmericanAI open **Settings > Integrations > Telegram phone approvals > Set up**, paste the token and press **Connect**.
-   AmericanAI checks the token once (`getMe`) and stores it only in the OS credential store.
-3. Press **Pair phone**. AmericanAI shows an 8-character code that is valid for 10 minutes.
+2. In RivoBot open **Settings > Integrations > Telegram phone approvals > Set up**, paste the token and press **Connect**.
+   RivoBot checks the token once (`getMe`) and stores it only in the OS credential store.
+3. Press **Pair phone**. RivoBot shows an 8-character code that is valid for 10 minutes.
 4. In Telegram, open a **private** chat with your new bot and send the code. The status changes to **Paired** and the bot confirms.
 5. Optional: press **Send test message**.
 
@@ -75,7 +75,7 @@ phone. Pause takes no actor: stopping must always be possible.
 
 ```rust
 let factory = Arc::new(aai_ownerlink::TelegramFactory::new()?);          // https://api.telegram.org
-let secrets: Arc<dyn SecretStore> = Arc::new(KeyringStore::new("AmericanAI"));
+let secrets: Arc<dyn SecretStore> = Arc::new(KeyringStore::new("RivoBot"));
 let hooks = aai_ownerlink::Hooks { decisions, stop, audit };              // see below
 let link = Arc::new(OwnerLink::new(db.pool().clone(), secrets, factory,
                                    hooks, Arc::new(SystemClock), LinkConfig::default()));

@@ -13,7 +13,7 @@ optional **Local API Server** with a small OpenAI-compatible surface on
 tools, no `response_format`** (each is rejected with HTTP 400 by the server
 code [S2]). Project activity has slowed: the latest GitHub release is
 v3.10.0, published 2025-02-25, and the last push to the repository was
-2025-05-27 [S4]. GPT4All is not in AmericanAI's catalogue today.
+2025-05-27 [S4]. GPT4All is not in RivoBot's catalogue today.
 
 ## Authentication (none / optional API key)
 
@@ -91,7 +91,7 @@ None. Detect with `GET /v1/models`.
 No client SDK for the server. The `gpt4all` Python package runs models
 in-process and is unrelated to this HTTP integration [S3].
 
-## Integration notes for AmericanAI (auto-detection on default ports without scanning the network; only loopback by default; which adapter to use; the FailureClass mapping for "not running", "model not loaded" and "out of memory")
+## Integration notes for RivoBot (auto-detection on default ports without scanning the network; only loopback by default; which adapter to use; the FailureClass mapping for "not running", "model not loaded" and "out of memory")
 
 - **Detection:** `GET http://127.0.0.1:4891/v1/models`. Entries with
   `owned_by: "humanity"` fingerprint GPT4All [S2].

@@ -368,7 +368,7 @@ grants. No commands and no ticks. The registry gatekeeper applies the stop.
   - `link.notify(Notice::Approval)` where approvals are held (the tool registry approval event);
   - `approval_closed` on decide;
   - `Notice::TaskFinished` and `Notice::Budget`.
-- **UI:** Settings > Integrations ("Telegram phone approvals"; "AmericanAI phone app": not available, greyed out). This is an integration the owner sets up; no phone app now.
+- **UI:** Settings > Integrations ("Telegram phone approvals"; "RivoBot phone app": not available, greyed out). This is an integration the owner sets up; no phone app now.
 - **Event:** `OwnerLinkStatusChanged`.
 - **Stop:** `/stop` engages the stop; release is desk-only.
 

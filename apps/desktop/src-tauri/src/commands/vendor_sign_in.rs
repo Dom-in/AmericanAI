@@ -85,7 +85,7 @@ pub async fn vendor_account_remove(state: State<'_, AppState>, id: String) -> Ap
     Ok(state.core.vendor_account_remove(&actor, &id).await?)
 }
 
-/// New employees work through this app; `null` puts them on AmericanAI's own
+/// New employees work through this app; `null` puts them on RivoBot's own
 /// engine again.
 #[tauri::command]
 pub async fn vendor_set_default(state: State<'_, AppState>, id: Option<String>) -> ApiResult<()> {

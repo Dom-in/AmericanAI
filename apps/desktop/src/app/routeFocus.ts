@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { useLocation } from "react-router";
 import { focusProgrammatically } from "@/lib/focusReturn";
 
-const APP_NAME = "AmericanAI";
+const APP_NAME = "RivoBot";
 /** How long to wait for a page that renders its heading after its data arrives. */
 const HEADING_WAIT_MS = 1500;
 

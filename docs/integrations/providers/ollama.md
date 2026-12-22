@@ -10,7 +10,7 @@ Ollama is a local model server (MIT licence [S12]) that runs GGUF models and
 exposes a native API under `/api`, an OpenAI-compatible API under `/v1`, and
 an Anthropic-compatible Messages API [S1]. It can also proxy "cloud" models
 hosted by ollama.com once the user signs in, through the same local server
-[S2]. AmericanAI already has a dedicated adapter
+[S2]. RivoBot already has a dedicated adapter
 (`crates/aai-gateway/src/providers/ollama.rs`): native `/api/tags` and
 `/api/show` for discovery, native `/api/chat` for chat (since v0.1.5; see
 "Context window").
@@ -98,7 +98,7 @@ hosted by ollama.com once the user signs in, through the same local server
 - **Cloud models through the local server are not free:** the error list
   includes `402 Payment Required` ("model requires paid usage, required usage
   credits are depleted") [S4], and `/api/tags` can list remote models
-  (`remote_model`, `remote_host`) [S8]. AmericanAI's adapter currently prices
+  (`remote_model`, `remote_host`) [S8]. RivoBot's adapter currently prices
   every `/api/tags` entry at zero; entries with `remote_model` set should not
   be priced as local.
 - Ollama itself is MIT-licensed [S12]. Each model has its own licence,
@@ -124,9 +124,9 @@ No hosted status page applies to a local server. Detection endpoint:
 Official Python and JavaScript libraries are linked from the API
 introduction [S1]: <https://github.com/ollama/ollama-python>,
 <https://github.com/ollama/ollama-js>. Any OpenAI SDK works against `/v1` [S3].
-AmericanAI needs neither: it uses its own Rust adapter.
+RivoBot needs neither: it uses its own Rust adapter.
 
-## Integration notes for AmericanAI (auto-detection on default ports without scanning the network; only loopback by default; which adapter to use; the FailureClass mapping for "not running", "model not loaded" and "out of memory")
+## Integration notes for RivoBot (auto-detection on default ports without scanning the network; only loopback by default; which adapter to use; the FailureClass mapping for "not running", "model not loaded" and "out of memory")
 
 - **Detection:** `GET http://127.0.0.1:11434/api/version`; a JSON body with a
   `version` string identifies Ollama. Then `GET /api/tags` for models and

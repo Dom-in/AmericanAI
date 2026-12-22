@@ -1,6 +1,6 @@
 //! Signing in to a vendor's own app with one click.
 //!
-//! AmericanAI offers no sign-in of its own. It starts the vendor's unmodified
+//! RivoBot offers no sign-in of its own. It starts the vendor's unmodified
 //! program with that program's documented login command; the program opens the
 //! vendor's website in the owner's normal browser and keeps the login itself.
 //! Afterwards the program's documented status command says whether it worked.
@@ -10,7 +10,7 @@
 //! * Of the status output only the documented fields in [`AccountState`] are
 //!   kept; the rest is dropped before this module returns.
 //! * If the vendor's page shows a code to paste back, the owner pastes it into
-//!   the vendor's own window ([`SignInVia::Window`]), never into AmericanAI.
+//!   the vendor's own window ([`SignInVia::Window`]), never into RivoBot.
 //! * Waiting is bounded, and Cancel ends only the program: the browser the
 //!   owner signed in with stays open.
 //!

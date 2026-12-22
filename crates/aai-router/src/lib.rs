@@ -1,4 +1,4 @@
-//! AmericanAI Intelligent Model Router.
+//! RivoBot Intelligent Model Router.
 //!
 //! The gateway sends one request through one account. This crate decides
 //! *which* account and model should serve a request, and keeps the task moving

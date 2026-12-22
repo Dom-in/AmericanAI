@@ -12,7 +12,7 @@ export default {
   knownCostToday: "Known cost today",
   plusUnknown: {"one": "plus {count} request of unknown cost", "other": "plus {count} requests of unknown cost"},
   noUnknown: "no request of unknown cost",
-  notice: "Limit bars appear only where a limit is really known: today that is a monthly budget you set on an account. AI services do not tell AmericanAI their speed limits or how much you have left{headers}, so none is shown or guessed. Online accounts here use API keys, and the AI service charges for each request; signing in with a subscription is not supported.",
+  notice: "Limit bars appear only where a limit is really known: today that is a monthly budget you set on an account. AI services do not tell RivoBot their speed limits or how much you have left{headers}, so none is shown or guessed. Online accounts here use API keys, and the AI service charges for each request; signing in with a subscription is not supported.",
   noticeHeaders: "(their rate-limit headers are not recorded)",
   foot: "Today counts from {dayStart}. This month is the calendar month in UTC (from {monthStart}), the window monthly budgets use. Failures cover the last 24 hours.",
   defaultModelFailed: "Default model could not be changed",

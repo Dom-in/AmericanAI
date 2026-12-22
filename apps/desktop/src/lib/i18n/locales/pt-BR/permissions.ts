@@ -43,7 +43,7 @@ export default {
   hardRefusedBody: "Estas ações são sempre recusadas, não importa a liberdade do funcionário. Nenhuma permissão ou aprovação pode liberá-las.",
   noneListed: "Nenhuma na lista",
   "refused.format_disk": "Formatar, apagar ou reparticionar um disco",
-  "refused.delete_app_data": "Excluir ou sobrescrever a pasta de dados do AmericanAI ou o banco de dados dela",
+  "refused.delete_app_data": "Excluir ou sobrescrever a pasta de dados do RivoBot ou o banco de dados dele",
   "refused.disable_audit_log": "Desativar, limpar ou editar o log de auditoria",
   "refused.change_security_policy": "Alterar a política de segurança, os usuários ou o bloqueio do app",
   "refused.grant_permissions": "Um funcionário de IA conceder permissões ou aprovações, a si mesmo ou a qualquer um",

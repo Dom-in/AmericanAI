@@ -1,6 +1,6 @@
 [package]
 name = "aai-voice"
-description = "AmericanAI voice: speech to text and text to speech on this computer, and the downloads they need."
+description = "RivoBot voice: speech to text and text to speech on this computer, and the downloads they need."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

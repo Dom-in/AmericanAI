@@ -70,7 +70,7 @@ repeats the removed value, and a `required` flag.
   "format": "americanai.company-bundle",
   "schema_version": 1,
   "exported_at": "...",
-  "generator": "AmericanAI aai-bundle 0.1.0",
+  "generator": "RivoBot aai-bundle 0.1.0",
   "integrity": { "algorithm": "sha256", "payload_sha256": "...", "note": "..." },
   "payload": {
     "company": {...}, "departments": [...], "employees": [...],

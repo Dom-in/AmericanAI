@@ -1,5 +1,5 @@
 //! What happens with finished work, per repository: a pull request is
-//! prepared for a person to open, or AmericanAI opens it by itself.
+//! prepared for a person to open, or RivoBot opens it by itself.
 //!
 //! "By itself" is the owner's standing permission for exactly two things:
 //! pushing a task's own branch and opening its pull request into the work
@@ -29,7 +29,7 @@ const PREPARES: &str = "manual";
 pub struct RepoFinishChoice {
     pub repository_id: RepositoryId,
     pub repository: String,
-    /// AmericanAI opens the pull request by itself.
+    /// RivoBot opens the pull request by itself.
     pub opens_itself: bool,
     /// False until a person chose; then pull requests are only prepared.
     pub chosen: bool,

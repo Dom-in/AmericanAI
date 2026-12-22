@@ -2,7 +2,7 @@
 
 ## Summary
 
-OpenAI Platform API (GPT and o-series models). AmericanAI already supports it
+OpenAI Platform API (GPT and o-series models). RivoBot already supports it
 through the `OpenAiChat` protocol (`ProviderKind::OpenAi`, default base URL
 `https://api.openai.com/v1`). The API is the reference that the
 "OpenAI-compatible" ecosystem copies. OpenAI now recommends the Responses API
@@ -58,7 +58,7 @@ if the stream is interrupted"
 
 It does **not** return context window, pricing, modalities or tool support.
 The list also includes non-chat models (embeddings, image, audio, moderation),
-so AmericanAI must filter or let the owner mark capabilities with overrides.
+so RivoBot must filter or let the owner mark capabilities with overrides.
 
 ## Capabilities
 
@@ -135,9 +135,9 @@ page) (checked 2026-12-18).
 Official (https://developers.openai.com/api/docs/libraries, checked 2026-12-18):
 Python `openai`, TypeScript/JavaScript `openai`, .NET `OpenAI`, Java
 `com.openai:openai-java`, Go `github.com/openai/openai-go/v3`, Ruby `openai`.
-No official Rust SDK; AmericanAI uses raw HTTP, which is fine.
+No official Rust SDK; RivoBot uses raw HTTP, which is fine.
 
-## Integration notes for AmericanAI
+## Integration notes for RivoBot
 
 - Reuse `openai_compat`: yes, it is the reference. No native adapter needed
   for chat. A Responses API adapter is optional future work (newer features,
