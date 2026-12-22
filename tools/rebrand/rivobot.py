@@ -161,6 +161,8 @@ def main() -> int:
     parser.add_argument("--check", action="store_true", help="change nothing; exit 1 if something would change")
     parser.add_argument("--quiet", action="store_true", help="summarise what stays instead of listing every line")
     args = parser.parse_args()
+    # The report quotes lines in every language; a Windows console code page cannot show all.
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
     root = repo_root()
     changed: list[tuple[str, int]] = []
