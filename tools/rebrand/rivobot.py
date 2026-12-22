@@ -104,7 +104,7 @@ def keep_reason(rel: str, line: str, in_history: bool) -> str | None:
     if KEEP_MARK in line:
         after = line.split(KEEP_MARK, 1)[1].strip(" :-—*/#>")
         return f"marked {KEEP_MARK}" + (f": {after}" if after else "")
-    if NEW in line:
+    if NEW in line and OLD.search(line):
         return "names both: a deliberate mention of the old name"
     return None
 
