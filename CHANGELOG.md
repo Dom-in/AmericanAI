@@ -92,7 +92,7 @@ are the same ones as before. The repository moved to github.com/Dom-in/RivoBot
 ### Local models (Ollama)
 
 - **Work on one local Ollama model says why it waits.** When the only model fails, the reason names it and says what went wrong (it cannot use tools; it kept writing tool calls that could not be read; it did not answer) instead of "all options exhausted: ... already failed for this work". A tool call Ollama cannot read no longer puts the Ollama account on a cooldown or opens its breakers, and the same model is asked again up to 3 times. A model without tools now waits with that reason instead of failing as an "invalid request". The AI Models page marks models Ollama reports as unable to use tools as **Chat only**.
-- **Long work prompts on Ollama are no longer cut.** Ollama loaded models with 4096 tokens of context and silently cut longer prompts. AmericanAI now talks to Ollama's own chat API and loads each model with 16384 tokens (or less if the model is smaller); the router plans with that same size. To give a model more room, set **Context window** in AI Models → the model → Edit details (more room needs more memory).
+- **Long work prompts on Ollama are no longer cut.** Ollama loaded models with 4096 tokens of context and silently cut longer prompts. RivoBot now talks to Ollama's own chat API and loads each model with 16384 tokens (or less if the model is smaller); the router plans with that same size. To give a model more room, set **Context window** in AI Models → the model → Edit details (more room needs more memory).
 
 ### Forgejo
 

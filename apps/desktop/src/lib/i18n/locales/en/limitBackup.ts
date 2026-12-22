@@ -36,7 +36,7 @@ export default {
   "unusable.files_not_allowed": "This employee may not change files yet",
   "unusable.at_limit": "It or another app of the same company is at its limit until {time}, so it is skipped until then",
   "unusable.at_limit_unknown": "It or another app of the same company is at its limit, so it is skipped for now",
-  "unusable.unknown_vendor": "AmericanAI cannot tell which company makes it, so it is never used: it could be another account of {app}",
+  "unusable.unknown_vendor": "RivoBot cannot tell which company makes it, so it is never used: it could be another account of {app}",
   "unusable.two_of_one_vendor": "Another backup in the list is from the same company, so this one is never used",
   "unusable.owner_only": "Runs on the owner's own sign-in, so only the owner can choose it",
 };

@@ -36,7 +36,7 @@ export default {
   "unusable.files_not_allowed": "Diese Person darf noch keine Dateien ändern",
   "unusable.at_limit": "Es oder eine andere App derselben Firma ist bis {time} am Limit und wird bis dahin übersprungen",
   "unusable.at_limit_unknown": "Es oder eine andere App derselben Firma ist am Limit und wird vorerst übersprungen",
-  "unusable.unknown_vendor": "AmericanAI kann nicht erkennen, welche Firma es herstellt, daher wird es nie verwendet: Es könnte ein anderes Konto von {app} sein",
+  "unusable.unknown_vendor": "RivoBot kann nicht erkennen, welche Firma es herstellt, daher wird es nie verwendet: Es könnte ein anderes Konto von {app} sein",
   "unusable.two_of_one_vendor": "Eine andere Vertretung in der Liste ist von derselben Firma, daher wird diese nie verwendet",
   "unusable.owner_only": "Läuft mit der eigenen Anmeldung des Inhabers, daher kann nur der Inhaber es wählen",
 };

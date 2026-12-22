@@ -1,6 +1,6 @@
 # Forgejo
 
-AmericanAI works with repositories on any Forgejo server: Codeberg or one you run
+RivoBot works with repositories on any Forgejo server: Codeberg or one you run
 yourself. It uses the same parts as GitHub (`aai-git`'s `GitProvider`). Only the
 provider that talks to the server is different:
 [forgejo.rs](../../crates/aai-git/src/provider/forgejo.rs).

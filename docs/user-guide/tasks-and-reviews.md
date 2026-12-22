@@ -159,7 +159,7 @@ employee's later tasks, when:
 - you correct finished work in the chat and press **Remember this as a lesson?**
   at your message. You see the words first and can change them; without that
   press nothing is learned from the chat;
-- work goes wrong. AmericanAI looks at what was recorded (steps used, tool
+- work goes wrong. RivoBot looks at what was recorded (steps used, tool
   errors, answers cut off, a refused request) and picks the likely reason by
   fixed rules. No AI model is asked, so this costs nothing.
 
@@ -167,12 +167,12 @@ Employees who work through a coding app (such as Claude Code) get their
 lessons too, together with their job title and what they are responsible for.
 
 **More > What your team has learned** shows every lesson, the task it came
-from and whether it helped. AmericanAI compares similar tasks of that employee
+from and whether it helped. RivoBot compares similar tasks of that employee
 before and after the lesson. With too few of them it says "Not enough data
 yet". A lesson that clearly helped stays. One that did not help is no longer
 used. You can:
 
-- **Keep** a lesson, so AmericanAI does not put it away;
+- **Keep** a lesson, so RivoBot does not put it away;
 - **Change** its words;
 - **Forget** it;
 - **Undo** your last decision, or use a lesson again that was put away;
@@ -182,12 +182,12 @@ used. You can:
 
 When the same work was finished three times (the same words in the title,
 numbers and names of
-months left out), AmericanAI drafts a skill from the latest run and shows it
+months left out), RivoBot drafts a skill from the latest run and shows it
 under **For you to do**. You read it and approve or reject it on the **Skills**
 page; nobody can use it before that.
 
 **For you to do** also lists things only you can change, such as choosing another AI
-model. AmericanAI never changes a model, a permission, a budget or an account
+model. RivoBot never changes a model, a permission, a budget or an account
 because of a lesson. **What went wrong** lists the latest failed work with the
 likely reason, or says that the reason is not known.
 
@@ -233,15 +233,15 @@ A backup is either **another company's coding app** (for example Codex when the
 employee works through Claude Code), or **an AI model the app runs itself**: one
 on an API key, or one on this computer. Each backup says what it costs: a coding
 app uses its own plan and limits, an API key costs money for every message, and
-only a model on this computer is free. AmericanAI shows only the reset time the
+only a model on this computer is free. RivoBot shows only the reset time the
 app reported, or that it is not known; it never guesses how much is left.
 
 Never a backup: **another account or login of the same app**, or of the same
 company. Moving work to your second Claude account when the first one is used
-up would get around the limit the vendor sets for each account, so AmericanAI
+up would get around the limit the vendor sets for each account, so RivoBot
 refuses it when you save the list and again before every handover. For the same
 reason the list holds at most one app per company, and an app whose company
-AmericanAI cannot tell for sure (one started through another program such as
+RivoBot cannot tell for sure (one started through another program such as
 `npx`, `node`, `cmd` or `wsl`, a renamed copy, or your own program) is never a
 backup.
 
