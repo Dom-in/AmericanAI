@@ -8,7 +8,7 @@ export default {
   goalRequired: "Diga o que a empresa deve fazer.",
   hiresLabel: "Máximo de pessoas novas que o chefe pode contratar",
   hiresHint: "0 significa só as pessoas que você já tem. No máximo {max}.",
-  safety: "Orçamentos, pausas, a parada de emergência e as perguntas antes de ações arriscadas continuam valendo. Você pode desligar o piloto automático a qualquer momento.",
+  safety: "Orçamentos, pausas, a parada de emergência e as perguntas antes de ações arriscadas continuam valendo. A contratação usa o modelo avaliado mais barato que você conectou; o trabalho em um modelo pago custa dinheiro como sempre. Você pode desligar o piloto automático a qualquer momento.",
   start: "Começar no piloto automático",
   workingNote: "O chefe está planejando e contratando. Pode levar um minuto.",
   startFailed: "O piloto automático não conseguiu começar",

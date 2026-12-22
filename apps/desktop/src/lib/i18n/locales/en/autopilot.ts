@@ -8,7 +8,7 @@ export default {
   goalRequired: "Say what the company should do.",
   hiresLabel: "Most new people the boss may hire",
   hiresHint: "0 means only the people you already have. At most {max}.",
-  safety: "Budgets, pauses, the emergency stop and the questions before risky actions still apply. You can stop autopilot at any time.",
+  safety: "Budgets, pauses, the emergency stop and the questions before risky actions still apply. Hiring uses the cheapest rated model you have connected; work on a paid model costs money as usual. You can stop autopilot at any time.",
   start: "Start on autopilot",
   workingNote: "The boss is planning and hiring. This can take a minute.",
   startFailed: "Autopilot could not start",

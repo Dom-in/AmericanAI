@@ -8,7 +8,7 @@ export default {
   goalRequired: "Dites ce que l'entreprise doit faire.",
   hiresLabel: "Nombre maximal de nouvelles personnes que le patron peut embaucher",
   hiresHint: "0 veut dire seulement les personnes que vous avez déjà. Au plus {max}.",
-  safety: "Les budgets, les pauses, l'arrêt d'urgence et les questions avant les actions risquées s'appliquent toujours. Vous pouvez arrêter le pilote automatique à tout moment.",
+  safety: "Les budgets, les pauses, l'arrêt d'urgence et les questions avant les actions risquées s'appliquent toujours. L'embauche utilise le modèle noté le moins cher que vous avez connecté ; le travail sur un modèle payant coûte de l'argent comme d'habitude. Vous pouvez arrêter le pilote automatique à tout moment.",
   start: "Démarrer en pilote automatique",
   workingNote: "Le patron planifie et embauche. Cela peut prendre une minute.",
   startFailed: "Le pilote automatique n'a pas pu démarrer",

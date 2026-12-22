@@ -39,7 +39,7 @@ aai-security = { path = "../../../crates/aai-security" }
 aai-planner = { path = "../../../crates/aai-planner" }
 aai-assistant = { path = "../../../crates/aai-assistant" }
 aai-backup = { path = "../../../crates/aai-backup" }
-# Integration Batch A (docs/development/INTEGRATION_PLAN.md Â§8): crates whose
+# Integration Batch A (docs/development/INTEGRATION_PLAN.md §8): crates whose
 # types appear in command signatures. Unconnected crates (aai-projectkit,
 # aai-extagent, aai-ownerlink, aai-notify) are added when they are wired.
 aai-router = { path = "../../../crates/aai-router" }

@@ -39,7 +39,15 @@ works by itself.
 - **What it leaves for you:** the CEO's blocking questions, jobs with no rated
   model good enough, jobs that need a stated purpose (such as Reverse Engineer),
   and tasks that need your approval. Budgets, pauses, the emergency stop and tool
-  approvals apply as to any work.
+  approvals apply as to any work. Work on a paid model costs money as usual; the
+  goal box says so.
+- **German texts** of autopilot use the formal "Sie", like the rest of the app.
+
+### Releasing
+
+- The release build may take up to 3 hours (was 2). The v0.1.3 build used the
+  full 2 hours and was stopped while saving its cache, after the release was
+  already made.
 
 ## v0.1.3
 

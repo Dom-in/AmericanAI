@@ -8,7 +8,7 @@ export default {
   goalRequired: "Säg vad företaget ska göra.",
   hiresLabel: "Högst så många nya personer får chefen anställa",
   hiresHint: "0 betyder bara de personer du redan har. Högst {max}.",
-  safety: "Budgetar, pauser, nödstoppet och frågorna före riskfyllda åtgärder gäller fortfarande. Du kan stänga av autopiloten när som helst.",
+  safety: "Budgetar, pauser, nödstoppet och frågorna före riskfyllda åtgärder gäller fortfarande. Anställningar använder den billigaste betygsatta modellen du har anslutit; arbete på en betald modell kostar pengar som vanligt. Du kan stänga av autopiloten när som helst.",
   start: "Starta med autopilot",
   workingNote: "Chefen planerar och anställer. Det kan ta en minut.",
   startFailed: "Autopiloten kunde inte starta",

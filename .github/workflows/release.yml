@@ -41,7 +41,7 @@ concurrency:
 jobs:
   windows:
     runs-on: windows-latest
-    timeout-minutes: 120
+    timeout-minutes: 180
     env:
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
       CARGO_TARGET_DIR: ${{ github.workspace }}\target-release

@@ -8,7 +8,7 @@ export default {
   goalRequired: "Napisz, co firma ma zrobić.",
   hiresLabel: "Najwięcej nowych osób, które szef może zatrudnić",
   hiresHint: "0 oznacza tylko osoby, które już masz. Najwyżej {max}.",
-  safety: "Budżety, wstrzymania, zatrzymanie awaryjne i pytania przed ryzykownymi działaniami nadal obowiązują. Autopilota możesz wyłączyć w każdej chwili.",
+  safety: "Budżety, wstrzymania, zatrzymanie awaryjne i pytania przed ryzykownymi działaniami nadal obowiązują. Zatrudnianie używa najtańszego ocenionego modelu, który masz podłączony; praca na płatnym modelu kosztuje jak zwykle. Autopilota możesz wyłączyć w każdej chwili.",
   start: "Uruchom autopilota",
   workingNote: "Szef planuje i zatrudnia. To może potrwać minutę.",
   startFailed: "Nie udało się uruchomić autopilota",
