@@ -5,7 +5,7 @@ use sha2::{Digest, Sha256};
 
 const STYLE: &str = include_str!("answer_page.css");
 /// The app's own mark, the same drawing as apps/desktop/public/favicon.svg.
-const MARK: &str = r##"<svg viewBox="64 64 896 896" aria-hidden="true"><rect x="64" y="64" width="896" height="896" rx="200" fill="#11254d"/><path d="M250 742 L512 250 L774 742" fill="none" stroke="#fff" stroke-width="92" stroke-miterlimit="8"/><path d="M402 742 L512 536 L622 742" fill="none" stroke="#e5484d" stroke-width="76" stroke-miterlimit="8"/></svg>"##;
+const MARK: &str = r##"<svg viewBox="64 64 896 896" aria-hidden="true"><rect x="64" y="64" width="896" height="896" rx="200" fill="#12324a"/><rect x="482" y="236" width="60" height="120" rx="30" fill="#fff"/><circle cx="512" cy="220" r="62" fill="#ff8a3d"/><rect x="212" y="336" width="600" height="440" rx="150" fill="#fff"/><circle cx="398" cy="548" r="84" fill="#12324a"/><circle cx="626" cy="548" r="84" fill="#12324a"/></svg>"##;
 
 /// The words on that page, in the person's language. Shown as text, never as
 /// HTML. They must not say that the sign-in worked: at this point the code has
@@ -20,7 +20,9 @@ impl Default for AnswerPage {
     fn default() -> Self {
         Self {
             title: "Go back to RivoBot".into(),
-            text: "RivoBot received the answer. You can close this tab and see the result in the app.".into(),
+            text:
+                "RivoBot received the answer. You can close this tab and see the result in the app."
+                    .into(),
         }
     }
 }
