@@ -31,17 +31,18 @@ pub(crate) const UPSERT_SETTING: &str = "INSERT INTO staffing_settings
 
 pub(crate) const SELECT_ACTIVE_OVERRIDES: &str =
     "SELECT id, employee_id, provider, model_id, reason, granted_by_user, granted_by_session,
-            granted_at, revoked_by_user, revoked_at, revoke_reason
+            granted_at, revoked_by_user, revoked_at, revoke_reason, accepts
      FROM staffing_overrides WHERE revoked_at IS NULL ORDER BY granted_at, id";
 pub(crate) const SELECT_EMPLOYEE_OVERRIDES: &str =
     "SELECT id, employee_id, provider, model_id, reason, granted_by_user, granted_by_session,
-            granted_at, revoked_by_user, revoked_at, revoke_reason
+            granted_at, revoked_by_user, revoked_at, revoke_reason, accepts
      FROM staffing_overrides WHERE employee_id = ? ORDER BY granted_at, id";
 pub(crate) const SELECT_ACTIVE_OVERRIDE_FOR: &str = "SELECT id FROM staffing_overrides
      WHERE employee_id = ? AND provider = ? AND model_id = ? AND revoked_at IS NULL";
 pub(crate) const INSERT_OVERRIDE: &str = "INSERT INTO staffing_overrides
-       (id, employee_id, provider, model_id, reason, granted_by_user, granted_by_session, granted_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+       (id, employee_id, provider, model_id, reason, granted_by_user, granted_by_session, granted_at,
+        accepts)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
 pub(crate) const REVOKE_OVERRIDE: &str = "UPDATE staffing_overrides
      SET revoked_by_user = ?, revoked_by_session = ?, revoked_at = ?, revoke_reason = ?
      WHERE id = ? AND employee_id = ? AND revoked_at IS NULL";

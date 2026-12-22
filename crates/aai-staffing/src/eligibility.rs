@@ -29,8 +29,8 @@ pub struct StaffingSubject {
 
 /// The owner chose a model for one employee although staffing advised
 /// against it (unrated, below the position's tier, missing a capability).
-/// Only an advice reason can be overridden ([`IneligibleReason::is_advice`]);
-/// the reason records the warnings the owner was shown.
+/// It covers exactly the warnings the owner accepted (`accepts`), and only
+/// advice ([`IneligibleReason::is_advice`]); `reason` says them in words.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct UnratedOverride {
     pub id: String,
@@ -44,13 +44,40 @@ pub struct UnratedOverride {
     pub revoked_at: Option<DateTime<Utc>>,
     pub revoked_by: Option<String>,
     pub revoke_reason: Option<String>,
+    /// The warning codes it accepted. Empty: an override from before these
+    /// were recorded, which covers only `unrated_boss`.
+    #[serde(default)]
+    pub accepts: Vec<String>,
 }
 
 impl UnratedOverride {
     pub fn is_active(&self) -> bool {
         self.revoked_at.is_none()
     }
+
+    /// Whether it accepted `reason`: advice the owner was shown, never more.
+    pub fn covers(&self, reason: &IneligibleReason) -> bool {
+        reason.is_advice()
+            && if self.accepts.is_empty() {
+                reason.code == "unrated_boss"
+            } else {
+                self.accepts.contains(&reason.code)
+            }
+    }
 }
+
+/// The reason codes that are advice: what the owner may knowingly overrule.
+/// An allow-list, so a new kind of reason is never overridable by default.
+pub const ADVICE_CODES: [&str; 8] = [
+    "unrated_boss",
+    "tier_too_low",
+    "no_tools",
+    "failed_tool_probe",
+    "no_structured_output",
+    "failed_json_probe",
+    "no_vision",
+    "context_too_small",
+];
 
 /// Why a model may not be used.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -67,7 +94,7 @@ impl IneligibleReason {
     /// A recommendation the owner may knowingly overrule for one employee,
     /// as opposed to an impossibility (the model or employee does not exist).
     pub fn is_advice(&self) -> bool {
-        !matches!(self.code.as_str(), "unknown_model" | "unknown_employee")
+        ADVICE_CODES.contains(&self.code.as_str())
     }
 
     fn new(code: &str, message: impl Into<String>) -> Self {
@@ -224,11 +251,15 @@ pub fn eligible(
             via_override: false,
         };
     }
-    // The owner's own choice for this employee outweighs advice, never more.
-    let chosen = overrides
-        .iter()
-        .any(|o| o.is_active() && o.employee_id == subject.employee_id && o.model == *key);
-    if chosen && reasons.iter().all(IneligibleReason::is_advice) {
+    // The owner's own choice for this employee outweighs the advice they
+    // accepted, never more.
+    let chosen = overrides.iter().any(|o| {
+        o.is_active()
+            && o.employee_id == subject.employee_id
+            && o.model == *key
+            && reasons.iter().all(|r| o.covers(r))
+    });
+    if chosen {
         Eligibility::Eligible {
             tier,
             via_override: true,

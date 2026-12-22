@@ -114,9 +114,9 @@ impl StaffingService {
 
     /// [`Self::save_chain`]; with `accept_warnings` the person keeps blocks
     /// only advice is against (they were shown the warnings). Each such
-    /// model is recorded as their choice for this employee, with the
-    /// warnings, and returned. The chain is saved first: if recording a
-    /// choice fails, the router refuses that model (fails closed).
+    /// model is recorded as their choice for this employee, covering exactly
+    /// the warnings shown, and returned. The chain and the choices are
+    /// written in one transaction: all of it or nothing.
     #[allow(clippy::too_many_arguments)]
     pub async fn save_chain_accepting(
         &self,
@@ -135,45 +135,27 @@ impl StaffingService {
         if !found.problems.is_empty() || (!accept_warnings && !found.warnings.is_empty()) {
             return Err(StaffingError::ChainRejected(found.all_problems()));
         }
+        let active: Vec<UnratedOverride> = self
+            .store
+            .overrides_of(subject.employee_id)
+            .await?
+            .into_iter()
+            .filter(UnratedOverride::is_active)
+            .collect();
+        let (replace, chosen) = choices(&by, subject, &found.warnings, &active, &note);
         let stored = self
             .store
-            .save_chain(chain, expected_version, &by, &note, None, Utc::now())
-            .await?;
-        let chosen = self
-            .record_choices(&by, subject, &found.warnings, &note)
+            .save_chain_with_choices(
+                chain,
+                expected_version,
+                &by,
+                &note,
+                &replace,
+                &chosen,
+                Utc::now(),
+            )
             .await?;
         Ok((stored, chosen))
-    }
-
-    /// Record each warned block's model as `by`'s choice for `subject`.
-    async fn record_choices(
-        &self,
-        by: &ActingHuman,
-        subject: &StaffingSubject,
-        warnings: &[ChainWarning],
-        note: &str,
-    ) -> StaffingResult<Vec<UnratedOverride>> {
-        let mut out = Vec::new();
-        for w in warnings {
-            if out.iter().any(|o: &UnratedOverride| o.model == w.model) {
-                continue;
-            }
-            let mut reason = format!("chosen although warned: {}", w.message());
-            if !note.is_empty() {
-                reason = format!("{note}; {reason}");
-            }
-            let reason: String = reason.chars().take(crate::service::MAX_TEXT).collect();
-            match self
-                .insert_choice(by, subject.employee_id, &w.model, reason)
-                .await
-            {
-                Ok(o) => out.push(o),
-                // Chosen before and still in force.
-                Err(StaffingError::Conflict(_)) => {}
-                Err(e) => return Err(e),
-            }
-        }
-        Ok(out)
     }
 
     /// Apply one chain to several employees (the editor's "company" scope).
@@ -294,4 +276,54 @@ impl StaffingService {
         let (snap, accounts) = self.context(subject, catalogue).await?;
         Ok(check_chain(chain, subject, &snap, &accounts))
     }
+}
+
+/// The owner's choices a save records: one per warned model, accepting
+/// exactly the warnings shown (and what an earlier choice for it accepted,
+/// which it replaces: the ids returned first).
+fn choices(
+    by: &ActingHuman,
+    subject: &StaffingSubject,
+    warnings: &[ChainWarning],
+    active: &[UnratedOverride],
+    note: &str,
+) -> (Vec<String>, Vec<UnratedOverride>) {
+    let now = crate::store::stored_time(Utc::now());
+    let mut replace = Vec::new();
+    let mut out: Vec<UnratedOverride> = Vec::new();
+    for w in warnings {
+        if out.iter().any(|o| o.model == w.model) {
+            continue;
+        }
+        let mut accepts: Vec<String> = w.reasons.iter().map(|r| r.code.clone()).collect();
+        if let Some(old) = active.iter().find(|o| o.model == w.model) {
+            replace.push(old.id.clone());
+            let earlier = if old.accepts.is_empty() {
+                vec!["unrated_boss".to_string()]
+            } else {
+                old.accepts.clone()
+            };
+            accepts.extend(earlier);
+        }
+        accepts.sort();
+        accepts.dedup();
+        let mut reason = format!("chosen although warned: {}", w.message());
+        if !note.is_empty() {
+            reason = format!("{note}; {reason}");
+        }
+        out.push(UnratedOverride {
+            id: uuid::Uuid::now_v7().to_string(),
+            employee_id: subject.employee_id,
+            model: w.model.clone(),
+            reason: reason.chars().take(crate::service::MAX_TEXT).collect(),
+            granted_by: by.user_id.clone(),
+            session_id: by.session_id.clone(),
+            granted_at: now,
+            revoked_at: None,
+            revoked_by: None,
+            revoke_reason: None,
+            accepts,
+        });
+    }
+    (replace, out)
 }

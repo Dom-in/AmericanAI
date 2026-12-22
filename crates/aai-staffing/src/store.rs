@@ -62,7 +62,47 @@ fn override_from_row(r: &SqliteRow) -> StaffingResult<UnratedOverride> {
         revoked_at: opt_ts(r.try_get("revoked_at")?)?,
         revoked_by: r.try_get("revoked_by_user")?,
         revoke_reason: r.try_get("revoke_reason")?,
+        accepts: match r.try_get::<Option<String>, _>("accepts")? {
+            Some(json) => serde_json::from_str(&json)?,
+            None => Vec::new(),
+        },
     })
+}
+
+/// Insert `o` on `conn`; `Conflict` when an active one already exists.
+pub(crate) async fn write_override(
+    conn: &mut sqlx::SqliteConnection,
+    o: &UnratedOverride,
+) -> StaffingResult<()> {
+    let existing = sqlx::query(SELECT_ACTIVE_OVERRIDE_FOR)
+        .bind(o.employee_id.to_string())
+        .bind(&o.model.provider)
+        .bind(&o.model.model_id)
+        .fetch_optional(&mut *conn)
+        .await?;
+    if existing.is_some() {
+        return Err(StaffingError::Conflict(format!(
+            "an override for {} is already active",
+            o.model
+        )));
+    }
+    sqlx::query(INSERT_OVERRIDE)
+        .bind(&o.id)
+        .bind(o.employee_id.to_string())
+        .bind(&o.model.provider)
+        .bind(&o.model.model_id)
+        .bind(&o.reason)
+        .bind(&o.granted_by)
+        .bind(&o.session_id)
+        .bind(ts(o.granted_at))
+        .bind(
+            (!o.accepts.is_empty())
+                .then(|| serde_json::to_string(&o.accepts))
+                .transpose()?,
+        )
+        .execute(&mut *conn)
+        .await?;
+    Ok(())
 }
 
 /// Table access for staffing. Cheap to clone.
@@ -225,29 +265,7 @@ impl StaffingStore {
     /// Insert an override; `Conflict` when an active one already exists.
     pub async fn insert_override(&self, o: &UnratedOverride) -> StaffingResult<()> {
         let mut tx = self.pool.begin_with(BEGIN_IMMEDIATE).await?;
-        let existing = sqlx::query(SELECT_ACTIVE_OVERRIDE_FOR)
-            .bind(o.employee_id.to_string())
-            .bind(&o.model.provider)
-            .bind(&o.model.model_id)
-            .fetch_optional(&mut *tx)
-            .await?;
-        if existing.is_some() {
-            return Err(StaffingError::Conflict(format!(
-                "an override for {} is already active",
-                o.model
-            )));
-        }
-        sqlx::query(INSERT_OVERRIDE)
-            .bind(&o.id)
-            .bind(o.employee_id.to_string())
-            .bind(&o.model.provider)
-            .bind(&o.model.model_id)
-            .bind(&o.reason)
-            .bind(&o.granted_by)
-            .bind(&o.session_id)
-            .bind(ts(o.granted_at))
-            .execute(&mut *tx)
-            .await?;
+        write_override(&mut tx, o).await?;
         tx.commit().await?;
         Ok(())
     }
