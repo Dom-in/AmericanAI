@@ -253,8 +253,8 @@ pub fn display_name(name: &str, metadata: &BTreeMap<String, String>) -> String {
     }
 }
 
-/// Whether a name presents itself as RivoBot (any spacing, case,
-/// punctuation or common look-alike letters). Only built-in content may.
+/// Whether a name presents itself as RivoBot, or as AmericanAI as the app was called before
+/// 0.1.5 (any spacing, case, punctuation or common look-alike letters). Only built-in content may.
 pub fn claims_first_party(name: &str) -> bool {
     let folded: String = name
         .chars()

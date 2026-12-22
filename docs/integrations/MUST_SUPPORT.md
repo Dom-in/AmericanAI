@@ -766,7 +766,7 @@ terms note per vendor).
 4. **Antigravity adapter.** `agy -p --output-format stream-json`, scoped
    `permissions.allow`, schema passed as a file on Windows. Then an ACP client
    for `agy acp` if permission requests are forwarded.
-5. **API-key modes.** Claude Code with `--bare` and an RivoBot-held key; the
+5. **API-key modes.** Claude Code with `--bare` and a RivoBot-held key; the
    DeepSeek backend mapping; Vibe with `MISTRAL_API_KEY`; Muse Code with
    `META_API_KEY`.
 6. **Freebuff button.** Opens a visible terminal in the worktree; nothing else.

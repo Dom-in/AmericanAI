@@ -210,6 +210,15 @@ its own releases:
 a draft is invisible to users until it is published: publishing is the
 rollout switch.
 
+Before 0.1.5 RivoBot's repository was `Dom-in/AmericanAI`, and installs of
+0.1.4 and older ask its address (`https://github.com/Dom-in/AmericanAI/releases/latest/download/latest.json`, now RivoBot's).
+GitHub forwards it to `Dom-in/RivoBot` (checked 2026-12-22, a 301 to the
+renamed repository), so they update without a change. That lasts only while no
+other repository takes the old name: never create a new `Dom-in/AmericanAI` (RivoBot's old name).
+The update installer is now `RivoBot_<version>_x64-setup.exe`; its hook
+`apps/desktop/src-tauri/windows/installer-hooks.nsh` removes the old AmericanAI program after installing RivoBot
+(test: `tools/rebrand/test-installer-hooks.ps1`).
+
 Other options, if the source repository is ever made private again:
 
 | Option | Endpoint | Notes |

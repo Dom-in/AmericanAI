@@ -319,7 +319,7 @@ pub enum WithheldReason {
     /// `web.search`, `web.fetch` and `browser` are never given to a package
     /// agent directly.
     Network,
-    /// Not an RivoBot tool id.
+    /// Not a RivoBot tool id.
     NotKnown,
 }
 

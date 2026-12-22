@@ -123,7 +123,7 @@ pub fn claude_code_subscription() -> ExternalAgentSpec {
     s
 }
 
-/// Claude Code with an RivoBot-held key: `--bare` (no claude.ai login,
+/// Claude Code with a RivoBot-held key: `--bare` (no claude.ai login,
 /// no repository hooks), key via ANTHROPIC_API_KEY.
 pub fn claude_code_api_key() -> ExternalAgentSpec {
     let mut s = claude_code_subscription();

@@ -180,7 +180,7 @@ export default {
   "folder.inUse": "A program still uses this folder, so nothing was deleted. Close the program and clean up again.",
   "folder.actionRuns": "{name} is still running in this repository. Stop it first.",
   "folder.leftOver": "Some files of the folder could not be deleted. Clean up again.",
-  "backup.notArchive": "This file is not an RivoBot backup.",
+  "backup.notArchive": "This file is not a RivoBot backup.",
   "backup.damaged": "This backup file is damaged, incomplete or changed by someone. Use another copy.",
   "plan.noValidOutput": "The AI answered, but not with a plan the app can use. Try again, or choose a stronger model.",
   "backup.wrong": "That passphrase does not open this backup.",

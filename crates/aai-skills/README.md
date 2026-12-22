@@ -392,7 +392,7 @@ review or added. Skills describe themselves with `metadata` keys in `SKILL.md`: 
 ## Built-in starter skills
 
 `install_builtin_skills()` installs package `americanai.starter-skills` ("RivoBot Essentials",
-version 1.2.0) from data embedded in the binary (`builtin/`). Its 31 skills cover productivity,
+version 1.3.0) from data embedded in the binary (`builtin/`). Its 31 skills cover productivity,
 documents, design, research, data and analytics, automation and coding, including "Working in
 RivoBot". Each says what it never does. They are written for RivoBot, contain instructions
 only, request no permissions and are granted none. They go through the same copy,

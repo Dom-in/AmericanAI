@@ -91,7 +91,7 @@ impl RemoteTaskExecutor {
 
     fn parse(payload: &Value) -> Result<RemoteTaskPayload, String> {
         let parsed: RemoteTaskPayload = serde_json::from_value(payload.clone())
-            .map_err(|e| format!("not an RivoBot task: {e}"))?;
+            .map_err(|e| format!("not a RivoBot task: {e}"))?;
         if parsed.kind != REMOTE_TASK_KIND {
             return Err(format!("unsupported task kind {:?}", parsed.kind));
         }

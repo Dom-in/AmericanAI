@@ -18,7 +18,7 @@ use serde_json::json;
 /// Package id of the built-in starter skills.
 pub const BUILTIN_PACKAGE_ID: &str = "americanai.starter-skills";
 /// Version of the starter skills embedded in this build. Must match `builtin/aai-package.toml`.
-pub const BUILTIN_VERSION: &str = "1.2.0";
+pub const BUILTIN_VERSION: &str = "1.3.0";
 /// Built-in skills every employee gets on first start (a global "enabled"
 /// assignment). The other built-ins are installed and approved too, but reach
 /// nobody until the owner adds them from the marketplace.

@@ -37,7 +37,7 @@ pub fn parse_bundle(text: &str, limits: &Limits) -> BundleResult<Bundle> {
         Some(BUNDLE_FORMAT) => {}
         other => {
             return Err(BundleError::rejected(format!(
-                "not an RivoBot company bundle (format {other:?}, expected {BUNDLE_FORMAT:?})"
+                "not a RivoBot company bundle (format {other:?}, expected {BUNDLE_FORMAT:?})"
             )));
         }
     }

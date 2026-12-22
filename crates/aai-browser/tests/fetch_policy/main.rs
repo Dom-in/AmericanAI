@@ -8,8 +8,8 @@ mod robots;
 
 use aai_browser::{
     AuditOutcome, BlockReason, BrowserError, BrowserService, CacheStatus, FetchRequest,
-    LEGACY_ROBOTS_TOKEN,
-    RequestContext, RobotsMode, RobotsOutcome, RobotsOverride, RuleAction, RuleScope, Scope,
+    LEGACY_ROBOTS_TOKEN, RequestContext, RobotsMode, RobotsOutcome, RobotsOverride, RuleAction,
+    RuleScope, Scope,
 };
 use aai_core::EventBus;
 use aai_storage::Db;

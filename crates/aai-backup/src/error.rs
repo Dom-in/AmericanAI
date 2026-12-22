@@ -45,7 +45,7 @@ pub enum BackupError {
     SourceChanged { path: PathBuf },
 
     /// The file is not a backup archive of this application at all.
-    #[error("not an RivoBot backup archive: {0}")]
+    #[error("not a RivoBot backup archive: {0}")]
     NotAnArchive(String),
 
     /// The archive ends before its end marker.

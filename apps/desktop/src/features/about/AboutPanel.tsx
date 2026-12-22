@@ -32,6 +32,7 @@ export function AboutPanel({ system }: { system: SystemInfo | undefined }) {
             </p>
           )}
           <p className="muted">{COPYRIGHT}</p>
+          <p className="muted">{t("about.formerly")}</p>
         </div>
         <dl className="dl settings-dl">
           <dt>{t("about.licence")}</dt>

@@ -40,7 +40,7 @@ export default {
   withheldIntro: "A hire from this agent will not get these tools:",
   "withheld.not_granted": "not in what you approved for the package",
   "withheld.network": "package agents never get network tools directly; the package's skills reach only the hosts you approved",
-  "withheld.not_known": "not an RivoBot tool",
+  "withheld.not_known": "not a RivoBot tool",
   hireNote: "Next you choose a name and an AI from your connected ones. Nobody is hired before you confirm, and the company's own rules still apply.",
   alreadyIn: "Already added to",
   hireLabel: "Hire {name} in {company}",

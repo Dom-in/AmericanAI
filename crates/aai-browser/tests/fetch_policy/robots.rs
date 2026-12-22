@@ -44,11 +44,12 @@ async fn rules_for_the_token_before_the_rename_still_apply() {
     let mut cfg = test_config();
     cfg.cache.enabled = false;
     let svc = service(cfg).await;
-    let get = |path: &str| svc.fetch(&ctx(), &FetchRequest::new(format!("{base}{path}")));
-    assert!(get("/public/a").await.is_ok());
+    let ctx = ctx();
+    let url = |path: &str| FetchRequest::new(format!("{base}{path}"));
+    assert!(svc.fetch(&ctx, &url("/public/a")).await.is_ok());
     // The * group applies to the current token, so /private/ is closed to it.
-    assert!(get("/private/a").await.is_err());
-    let err = get("/old-name/a").await.unwrap_err();
+    assert!(svc.fetch(&ctx, &url("/private/a")).await.is_err());
+    let err = svc.fetch(&ctx, &url("/old-name/a")).await.unwrap_err();
     assert!(
         matches!(&err, BrowserError::RobotsDisallowed { detail, .. } if detail.contains(LEGACY_ROBOTS_TOKEN)),
         "{err:?}"
