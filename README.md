@@ -18,10 +18,19 @@ that runs on your computer.
 
 *All pictures on this page show sample data, not real people or real work.*
 
-This page describes **v0.1.3**. RivoBot is in early development, so expect
+> **AmericanAI is now RivoBot.** It is the same app with a new name and icon.
+> Updating from 0.1.4 installs RivoBot in place of AmericanAI and removes the
+> old program files, shortcuts and the entry in **Settings > Apps**. Your data
+> folder, saved keys and settings stay as they were. The repository moved to
+> [github.com/Dom-in/RivoBot](https://github.com/Dom-in/RivoBot); old links
+> are forwarded.
+
+This page describes **v0.1.5**. RivoBot is in early development, so expect
 rough edges. What changed: [CHANGELOG.md](CHANGELOG.md).
 
 **On this page:** [Start in 3 steps](#start-in-3-steps) ·
+[Your first goal](#your-first-goal) ·
+[New in 0.1.4 and 0.1.5](#new-in-014-and-015) ·
 [What you can do](#what-you-can-do) ·
 [What it cannot do yet](#what-it-cannot-do-yet) ·
 [Privacy and safety](#privacy-and-safety) ·
@@ -36,11 +45,12 @@ RivoBot account.
 
 **1. Install.** Open the
 [latest release](https://github.com/Dom-in/RivoBot/releases/latest) and
-download the file that ends in `_x64-setup.exe`. Run it. It installs for your
-Windows user only and needs no administrator rights. The installer is **not
-code-signed**, so Windows may show "Windows protected your PC". If you trust the
-download, choose **More info**, then **Run anyway**. `SHA256SUMS.txt` on the
-release page lets you check the file first.
+download `RivoBot_<version>_x64-setup.exe`, for example
+`RivoBot_0.1.5_x64-setup.exe`. Run it. It installs for your Windows user only
+and needs no administrator rights. The installer is **not code-signed**, so
+Windows may show "Windows protected your PC". If you trust the download, choose
+**More info**, then **Run anyway**. `SHA256SUMS.txt` on the release page lets
+you check the file first.
 
 **2. Connect an AI.** The app asks you to pick one way. You can add more later.
 
@@ -81,12 +91,67 @@ After an update, a short **What's new** window shows once.
 You get a one-sentence answer and the right screen. The
 [owner's guide](docs/user/GETTING_STARTED.md) explains the rest.
 
+## Your first goal
+
+Once you have a company, you can give its boss (the CEO) one goal and let the
+company plan, hire and work by itself. This is called **autopilot**.
+
+1. Open **More > Planning** and pick the company. After **New company**, the app
+   opens this page for you.
+2. Under **Give your boss a goal**, write the goal as you would to a person, for
+   example "Work on our repository: look at similar projects, make the design
+   better and write down what changed."
+3. Set **Most new people the boss may hire**: 3 unless you change it, at most 10.
+   0 means only the people you already have.
+4. Choose **Start on autopilot**.
+
+The boss drafts a plan and makes reasonable guesses instead of asking. For each
+skill nobody has, the app hires the best-fitting job on the cheapest model you
+rated as good enough for it; someone you already have gets the work if they
+can do it. Tasks that can start begin straight away, and tasks that waited for
+them start when they are done, also after a restart. You get a notice in the
+bell when the goal is finished.
+
+Autopilot leaves some things for you: the boss's questions that block the plan,
+jobs no rated model is good enough for, jobs that need a stated purpose (such as
+Reverse Engineer), and tasks that need your approval. Budgets, pauses, the
+emergency stop and approvals apply as to any work. Work on a paid model costs
+money as usual, so set budgets before you start. **Stop autopilot** switches it
+off; work already running goes on until you stop it on its task. More:
+[Planning](docs/user-guide/planning.md).
+
+If you prefer to check first, **Ask for a plan** on the same page lets you read
+the boss's draft, ask for changes and approve it. A plan waiting for your OK
+also has **Hand to autopilot**.
+
+## New in 0.1.4 and 0.1.5
+
+- **Autopilot** (0.1.4): one goal to the boss, as described
+  [above](#your-first-goal).
+- **The boss in Claude Code** (0.1.5): the boss can plan and answer through
+  Claude Code signed in with your own account, instead of a model from AI
+  accounts.
+- **Any model for any position, your choice** (0.1.5): pick any connected model
+  for the boss or an employee. Where the app would advise against it, you see a
+  plain warning instead of a greyed-out choice.
+- **When a coding app reaches its limit** (0.1.5): wait for the reset, or hand
+  the task to a backup you chose until then.
+- **Forgejo** (0.1.5): repositories on Codeberg or your own Forgejo server.
+- **More AI services** (0.1.5): 20 more online services with your own key, and
+  6 more programs for models on your computer.
+- **Ollama** (0.1.5): long prompts are no longer cut, and work on a single local
+  model says why it waits.
+- **Bridge Network fix** (0.1.4): a PC you removed no longer keeps work.
+
+Neither version changes the database. Details of each are below and in the
+[changelog](CHANGELOG.md).
+
 ## What you can do
 
 The app opens in the chat. The bar on the left has five buttons: Chat, Tasks,
 Marketplace, Activity and Settings. Everything else is under **More**. The
 screens for code (Repositories, Development, Testing) are listed only once you
-connect a repository or a GitHub account. The app speaks English, Polish,
+connect a repository or a git account. The app speaks English, Polish,
 Swedish, German, Spanish, French, Ukrainian and Portuguese (Brazil).
 
 ### Talk to your employees
@@ -135,6 +200,9 @@ Nothing is downloaded before you agree. More:
   online shop, a content creator or a study helper.
 - Hire by describing the job in a sentence, or from a ready-made profile. A
   retired employee can come back.
+- **Give the boss a goal** and let autopilot plan, hire and start the work (see
+  [Your first goal](#your-first-goal)), or ask for a plan and approve it
+  yourself.
 - Write a **handbook**: rules every employee in the company gets.
 - **Knowledge Base**: documents your employees look things up in, such as prices
   and rules. You choose who may read each one. Under an answer you see which
@@ -149,6 +217,61 @@ Nothing is downloaded before you agree. More:
   tokens and cost a usual task took. A cost that was not recorded stays "not known".
 - Share an employee as a template, save a company's setup to a file, or delete a
   company for good.
+
+### Choose the AI for each position
+
+- **Any connected model for any position.** In **New company**, the fallback
+  editor and **Hire**, every connected model can be chosen for the boss or an
+  employee. When the app only advises against one (not rated yet, below the
+  level of the position or job, no tool support, a small context, no image
+  input), it says in plain words what may not work and asks you to confirm
+  once. The choice and the warning are recorded.
+- **What stays refused**, enforced by the app: connections that are not ready,
+  models no account offers, coding apps that cannot work unattended (such as
+  Freebuff), other people's sign-ins, budgets, the emergency stop and
+  approvals. Choices the app makes by itself (the boss's hiring, autopilot,
+  substitute models) still take only models that fit.
+- **The boss in Claude Code.** In **New company** (**Coding apps with your
+  sign-in**) or later on the boss's page (**The boss's AI**), the boss can plan
+  and answer through Claude Code signed in with your own account. Plans are
+  drafted with no tools in an empty folder and checked like any plan; an invalid
+  answer is asked again, three tries in all. It uses your Claude plan's limits.
+  When Claude Code reaches its limit or is signed out, planning stops and says
+  why; it never switches to another model or another login. Only the owner can
+  choose this, and Activity records it.
+- **Backup models.** An employee can have backup models that take over if the
+  first one fails.
+
+### When a coding app reaches its limit
+
+An employee who works through a coding app on your plan, such as Claude Code or
+Codex, can reach that app's usage limit in the middle of a task. On the
+employee's page, under their coding app, **When the limit is reached** sets what
+happens:
+
+- **Wait for the reset** (the default). The task goes on by itself at the reset
+  time the app reported.
+- **Hand the task to a backup until the reset.** You choose the backups and
+  their order. A backup is **another company's coding app** (for example Codex
+  when the employee works through Claude Code), or **an AI model the app runs
+  itself**, on an API key or on this computer. It carries on in the same folder
+  with the work so far and is told why. The task's page says who works now, for
+  example "Codex carries on until Claude Code's limit resets at 14:00". After
+  the reset the next run goes back to the employee's own app.
+
+**A backup is never another account or login of the same app, or of the same
+company.** Moving work to your second Claude account when the first one is used
+up would get around the limit the vendor sets for each account. RivoBot refuses
+it when you save the list and checks again before every handover. An app whose
+company it cannot tell for sure is never a backup.
+
+Each backup says what it costs: a coding app uses its own plan and limits, an
+API key costs money for every message, and only a model on this computer is
+free. The app shows only the reset time the coding app reported, or "not
+known". A backup at its own limit is skipped. Budgets, pauses, the emergency
+stop and approvals apply to backups. Only the owner or an admin can change this
+setting. More:
+[Tasks and reviews](docs/user-guide/tasks-and-reviews.md#when-a-coding-app-reaches-its-usage-limit).
 
 ### Give work and check it
 
@@ -182,6 +305,7 @@ The Marketplace has one search and three tabs.
   Notion and Stripe, plus the built-in Telegram and Discord links. The other 39
   only sign in through the browser. The app can do that kind of sign-in now, but
   these 39 were not tried yet, so the Marketplace does not connect them.
+  Forgejo is connected from here too.
 
 No employee can use an app until you allow it. The list comes from each
 service's own pages. Most apps were not tried with real accounts, so use
@@ -223,8 +347,10 @@ can then use the AI models running on the other PC, and you can let it do single
 tasks. It is off until you turn it on, and you confirm the link on both PCs. A
 task runs there only if that PC's owner agrees, in one folder they chose, without
 programs and without internet. Switching it off stops the other PC's work for you
-at once. People who may not see a company do not see its tasks' titles there. It
-was tested with two copies of the app on one PC, not yet with two real PCs. More: [Bridge Network](docs/user/bridge-network.md).
+at once. Removing a PC, or one of its rights, waits for offers already under
+way and then takes everything back. People who may not see a company do not see
+its tasks' titles there. It was tested with two copies of the app on one PC, not
+yet with two real PCs. More: [Bridge Network](docs/user/bridge-network.md).
 
 ### For developers
 
@@ -233,12 +359,20 @@ All of this is optional.
 - **Connect GitHub** with an access token under **Marketplace > Apps > GitHub**.
   [One page](docs/user/repositories.md#step-by-step-to-your-first-pull-request)
   leads you step by step to the first pull request.
+- **Connect Forgejo** under **Marketplace > Apps > Forgejo**: an account on
+  Codeberg or your own Forgejo server, with a token. The address must use https
+  (http only for a server on this computer). The app checks each permission and
+  says which one is missing. Employees clone, push branches and open pull
+  requests there as with GitHub. Test results, merge readiness with reviews and
+  branch protection, merging, labels, comments, releases and Actions runs work
+  too. See [what Forgejo cannot do yet](#what-it-cannot-do-yet) and
+  [Forgejo](docs/integrations/FORGEJO.md).
 - A repository belongs to one company, and to one of its projects if you like.
   Employees work only in a repository you opened to them, on their own branch,
   starting from the branch you chose. They use the repository's https address and
   your token; ssh addresses are refused.
 - You choose the folder for the copy with a folder picker. **Remove from the app**
-  forgets a repository; its folder, branches and everything on GitHub stay.
+  forgets a repository; its folder, branches and everything on the server stay.
 - For each repository you choose: prepare the pull request and let me open it, or
   open it by itself. Until you choose, it is only prepared.
 - **Development** shows the work folder of every task, what changed in it and what
@@ -247,12 +381,13 @@ All of this is optional.
 - **Repository actions**: save named commands such as "run tests". Before you
   approve one, you see exactly what will run. If a file it uses changes, it asks
   you again.
-- Failed checks and comments from reviewers you trust can become tasks.
-  Automations can start from a GitHub issue, label or review comment.
+- On GitHub, failed checks and comments from reviewers you trust can become
+  tasks, and automations can start from an issue, label or review comment.
 - **Employees can work through Claude Code**, with or without a repository. After
   you allow it, Claude Code may read and change files in the task's own folder. It
   cannot run commands or use the web. It needs Claude Code 2.1.314 or newer. This
-  was tested against a stand-in program only, not the real Claude Code.
+  was tested against a stand-in program only, not the real Claude Code. Other
+  coding apps, such as Codex, can work on tasks too.
 - A coding app is told the employee's job and what they are responsible for, with
   their lessons. Questions it needs, such as its first use or whether you trust a
   repository it loads settings from, appear on the task's page.
@@ -260,27 +395,54 @@ All of this is optional.
   from git. Its risk is never shown as low, and a file that cannot be read makes it
   "unknown". If anything the app asked for was refused, the project's checks are
   skipped and the task says so.
-- 45 kinds of AI connection, including any OpenAI-compatible address, with backup
-  models if the first one fails.
+- **73 kinds of AI connection** (one of them, IBM watsonx.ai, cannot be
+  connected yet), including any OpenAI-compatible address. New in 0.1.5 online:
+  Meta Model API, Nebius Token Factory, Scaleway, OVHcloud AI Endpoints, IONOS
+  AI Model Hub, Upstage, Reka, Featherless, Chutes, FriendliAI, Nscale,
+  Venice.ai, Requesty, StepFun, Pollinations, Parasail, Inference.net, NanoGPT,
+  GMI Cloud and Volcengine Ark / BytePlus ModelArk. New on your computer:
+  llamafile, KoboldCpp, text-generation-webui, Docker Model Runner, Lemonade
+  Server and Foundry Local. Models are read from the service's own list, or
+  typed in where it has none. Sources:
+  [services added in 0.1.5](docs/integrations/providers/more-services-0.1.5.md)
+  and [all providers](docs/integrations/PROVIDERS.md).
+- **Ollama** now loads each model with 16,384 tokens of context (or less if the
+  model is smaller) instead of 4,096, so long prompts are no longer cut. To give
+  a model more room, set **Context window** in **AI Models > the model > Edit
+  details**; more room needs more memory. Models Ollama reports as unable to use
+  tools are marked **Chat only**, and work on a single local model that fails
+  says why it waits.
 - Outside tools through MCP, and outside agents through the Agent Client
   Protocol (ACP).
 - The app can update Git, Node.js, rustup, PowerShell 7, the .NET 8 SDK, Claude
-  Code and the Codex CLI when you click. (It only updates the Codex CLI:
-  employees cannot work through it.)
+  Code and the Codex CLI when you click.
 
 ## What it cannot do yet
 
 - **It runs on Windows only.** There is no Mac or Linux version.
 - **Plan sign-in is new.** Signing in with Claude or ChatGPT was not tried with
   a real account yet. In the chat, an answer through Claude Code uses no tools.
+- **A boss in Claude Code does less.** It cannot set up the models and backups
+  of the people it hires (you set them), and it uses no tools in chat. Only
+  Claude Code can be the boss today. Codex cannot yet: its documentation shows
+  no way to turn its tools off for planning.
+- **Forgejo does less than GitHub.** Automations started by events, fix tasks
+  when tests fail, tasks from review comments, updates in a channel and separate
+  tools for employees work with GitHub repositories only for now. For a Forgejo
+  repository they are greyed out, with the reason. Forgejo was tested against a
+  stand-in server only, not against Codeberg or another real server.
+  **Gitea is not supported.**
+- **The services added in 0.1.5 were not tried live.** No key was used and no
+  chat request was made to them in testing.
 - **Voice is new.** We measured it with recordings and did not try it with a real
   microphone. Ctrl+Space works only while the app is in front. Hands-free hears
   everyone in the room, and a television too.
 - **Only you can put your own plan to work.** Your Claude sign-ins and your
   ChatGPT plan work only when you, the owner, set them up and allow them. A
   linked device can never use your ChatGPT plan. You can save several accounts to
-  keep, say, work and private apart. RivoBot never moves work to another
-  account because one has reached its limit.
+  keep, say, work and private apart. RivoBot never moves work to another account
+  of the same vendor because one has reached its limit, and the limit backup
+  never does either.
 - **A plan is not an API key.** A Claude or ChatGPT plan does not give you one.
   The vendor decides what your plan allows.
 - **Spending limits and AI apps on this PC.** Task runs and chat answers through
@@ -322,7 +484,8 @@ All of this is optional.
   again, and the app never gives them to the AI (see
   [what the command guard does not stop](#what-the-command-guard-does-not-stop)).
   Passwords and keys in log lines and employee memories are hidden when they
-  match known patterns.
+  match known patterns. A Forgejo token is sent only to the server it was
+  connected for, and a token that looks like a GitHub token is refused there.
 - **A secret on its way out is held** until you decide. The check covers tool
   calls such as web requests, connected apps, commits and pull requests. It does
   not see what a started program sends, what Claude Code does with its own tools,
@@ -338,7 +501,8 @@ All of this is optional.
 - **The emergency stop** (the red **Stop** button, or Ctrl+Shift+E) halts all AI
   work, on this PC and on linked devices, and drops requests that are already
   running. The AI service may still charge for those. Nothing can be approved
-  while the stop is on. It stays on until you release it, also after a restart.
+  while the stop is on, and nothing is handed to a backup. It stays on until you
+  release it, also after a restart.
 - **A security log** records who allowed what, and shows if someone changed it.
 - **Restores are checked.** A backup is put back only if it is the restore you
   asked for.
@@ -393,11 +557,16 @@ RivoBot itself costs nothing under its open-source licence. The AI you
 connect is separate:
 
 - **Your Claude or ChatGPT plan:** you pay the vendor for the plan, and its
-  limits apply. RivoBot adds no charge.
+  limits apply. RivoBot adds no charge. This also holds for a boss in Claude
+  Code and for a coding app used as a backup: each uses its own plan's limits.
 - **An API key:** you pay the service under your own agreement with it. Most
-  charge for each use.
+  charge for each use. Of the services added in 0.1.5, only Scaleway and
+  Pollinations state a free tier, and both have limits; the others are paid.
+  The service sets its prices and limits and can change them.
 - **An AI on your computer, and voice:** no charge per use. They use your
   computer.
+- **Autopilot** hires on the cheapest model you rated as good enough, but work
+  on a paid model still costs money. Set budgets first.
 
 The app shows a price only when it knows one, and says "unknown" when it does
 not.
@@ -431,11 +600,11 @@ pnpm tauri dev      # run the app
 pnpm tauri build    # make the installer
 ```
 
-Set `AMERICANAI_DATA_DIR=<folder>` to keep experiments away from your real data.
-That folder still shares the Windows password store and the browser profile with
-an installed copy. To try the app next to an installed one, make a **test
-profile** build. It exists only as a debug build: a release build with it does
-not compile.
+Set `AMERICANAI_DATA_DIR=<folder>` to keep experiments away from your real data
+(the environment variables keep the old name). That folder still shares the
+Windows password store and the browser profile with an installed copy. To try
+the app next to an installed one, make a **test profile** build. It exists only
+as a debug build: a release build with it does not compile.
 
 ```powershell
 pnpm tauri build --debug --no-bundle --features test-profile
@@ -464,7 +633,9 @@ front end. Start with [ARCHITECTURE.md](ARCHITECTURE.md),
 
 - [Owner's guide](docs/user/GETTING_STARTED.md): short pages without technical
   words
-- [User guide](docs/user-guide/index.md): every screen in more detail.
+- [User guide](docs/user-guide/index.md): every screen in more detail
+- [Working on a repository](docs/user/repositories.md): GitHub and Forgejo, up
+  to the first pull request
 - [Roadmap](ROADMAP.md): what is there now and what is wished for later
 - [Marketplace apps and where each entry comes from](docs/integrations/APPS.md)
 - [Report a problem or ask for something](https://github.com/Dom-in/RivoBot/issues),
