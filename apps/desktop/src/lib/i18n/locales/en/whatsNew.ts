@@ -14,6 +14,7 @@ export default {
   "v0_1_4.handOver": "A plan waiting for your OK has “Hand to autopilot”: it hires who is missing and starts.",
   "v0_1_4.newCompany": "After New company, the app opens the goal box for your new company.",
   "v0_1_4.cost": "Work on a paid model costs money as usual. Stop autopilot at any time.",
+  "v0_1_5.moreServices": "More AI services: 20 new online services (paid, some with a limited free tier) and 6 more programs for models on your own computer.",
   "v0_1_3.voice": "Voice: speak, hear answers, or talk hands-free. After one download it all happens on your PC.",
   "v0_1_3.knowledge": "Knowledge Base: write down what your employees should know, and choose who may read it.",
   "v0_1_3.learned": "“What your team has learned” shows each lesson and whether it helped. Channels are under Communication.",

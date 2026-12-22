@@ -13,6 +13,7 @@ export default {
   "v0_1_4.handOver": "Plan czekający na twoją zgodę ma „Przekaż autopilotowi”: zatrudnia brakujące osoby i zaczyna.",
   "v0_1_4.newCompany": "Po „Nowej firmie” aplikacja otwiera pole celu dla nowej firmy.",
   "v0_1_4.cost": "Praca na płatnym modelu kosztuje jak zwykle. Autopilota możesz wyłączyć w każdej chwili.",
+  "v0_1_5.moreServices": "Więcej usług AI: 20 nowych usług online (płatnych, niektóre z ograniczonym darmowym pakietem) i 6 kolejnych programów do modeli na twoim komputerze.",
   "v0_1_3.voice": "Głos: mów, słuchaj odpowiedzi albo rozmawiaj bez użycia rąk. Po jednym pobraniu wszystko dzieje się na twoim komputerze.",
   "v0_1_3.knowledge": "Baza wiedzy: zapisz, co pracownicy powinni wiedzieć, i wybierz, kto może to czytać.",
   "v0_1_3.learned": "„Czego nauczył się twój zespół” pokazuje każdą lekcję i to, czy pomogła. Kanały są w sekcji Komunikacja.",

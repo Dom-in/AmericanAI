@@ -13,6 +13,7 @@ export default {
   "v0_1_4.handOver": "Um plano esperando seu OK tem “Passar ao piloto automático”: contrata quem falta e começa.",
   "v0_1_4.newCompany": "Depois de Nova empresa, o app abre a caixa de objetivo da sua nova empresa.",
   "v0_1_4.cost": "O trabalho em um modelo pago custa dinheiro como sempre. Você pode desligar o piloto automático a qualquer momento.",
+  "v0_1_5.moreServices": "Mais serviços de IA: 20 novos serviços online (pagos, alguns com nível gratuito limitado) e mais 6 programas para modelos no seu próprio computador.",
   "v0_1_3.voice": "Voz: fale, ouça as respostas ou converse com mãos livres. Depois de um download, tudo acontece no seu PC.",
   "v0_1_3.knowledge": "Base de conhecimento: escreva o que seus funcionários devem saber e escolha quem pode ler.",
   "v0_1_3.learned": "“O que sua equipe aprendeu” mostra cada lição e se ela ajudou. Os canais ficam em Comunicação.",

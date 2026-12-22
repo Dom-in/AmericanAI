@@ -79,7 +79,17 @@ pub fn profile_for(kind: ProviderKind) -> Option<&'static Profile> {
         Jan => profile!(jan),
         Gpt4All => profile!(gpt4all),
         ChatGptPlan => profile!(chatgpt_plan),
-        Bedrock | Custom | Mock | PairedDevice => return None,
+        Venice => profile!(venice),
+        FoundryLocal => profile!(foundry_local),
+        // Lists without prices, or with prices in an undocumented unit.
+        MetaModelApi | Nebius | Scaleway | OvhCloud | Ionos | Upstage | Featherless | Chutes
+        | Friendli | Requesty | StepFun | Pollinations | Parasail | NanoGpt | GmiCloud
+        | VolcengineArk => profile!(price_unknown),
+        // Reka, Inference.net and Nscale document their list prices in the
+        // generic parser's units (USD per token in `pricing.prompt/completion`,
+        // USD per million in `pricing.input/output`); local servers are unpriced.
+        Bedrock | Custom | Mock | PairedDevice | Reka | InferenceNet | Nscale | Llamafile
+        | KoboldCpp | TextGenWebUi | DockerModelRunner | Lemonade => return None,
     })
 }
 

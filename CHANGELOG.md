@@ -1,12 +1,28 @@
 # Changelog
 
-The latest release is **v0.1.4**. Numbers like (#40) are pull requests.
+The latest release is **v0.1.5**. Numbers like (#40) are pull requests.
 
 Words used below:
 - **In the app**: you can use it from the desktop app.
 - **Backend ready, not yet in the app**: the code and its tests exist, but no
   screen uses it, or its app commands still answer "not connected yet".
 - **Engine only** (older entries): committed with tests, no screen.
+
+## v0.1.5
+
+### More AI services
+
+- **In the app**: 20 more online AI services, each with your own key, and 6
+  more programs for models on your own computer. Models are always read from
+  the service's own list (or typed in where it has none). Online: Meta Model
+  API, Nebius Token Factory, Scaleway, OVHcloud AI Endpoints, IONOS AI Model
+  Hub, Upstage, Reka, Featherless, Chutes, FriendliAI, Nscale, Venice.ai,
+  Requesty, StepFun, Pollinations, Parasail, Inference.net, NanoGPT, GMI
+  Cloud, Volcengine Ark / BytePlus ModelArk. On your computer: llamafile,
+  KoboldCpp, text-generation-webui, Docker Model Runner, Lemonade Server,
+  Foundry Local. Only Scaleway and Pollinations state a free tier, with
+  limits; the others are paid. No live calls to these services were made in
+  testing. Sources: `docs/integrations/providers/more-services-0.1.5.md`.
 
 ## v0.1.4
 

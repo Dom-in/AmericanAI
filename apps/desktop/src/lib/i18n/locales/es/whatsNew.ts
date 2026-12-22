@@ -13,6 +13,7 @@ export default {
   "v0_1_4.handOver": "Un plan que espera tu visto bueno tiene «Pasar al piloto automático»: contrata a quien falta y empieza.",
   "v0_1_4.newCompany": "Después de Nueva empresa, la aplicación abre el cuadro del objetivo para tu nueva empresa.",
   "v0_1_4.cost": "El trabajo con un modelo de pago cuesta dinero como siempre. Puedes apagar el piloto automático cuando quieras.",
+  "v0_1_5.moreServices": "Más servicios de IA: 20 nuevos servicios en línea (de pago, algunos con un nivel gratuito limitado) y 6 programas más para modelos en tu propio ordenador.",
   "v0_1_3.voice": "Voz: habla, escucha las respuestas o conversa con manos libres. Tras una descarga, todo ocurre en tu PC.",
   "v0_1_3.knowledge": "Base de conocimiento: escribe lo que tus empleados deben saber y elige quién puede leerlo.",
   "v0_1_3.learned": "«Lo que ha aprendido tu equipo» muestra cada lección y si ayudó. Los canales están en Comunicación.",

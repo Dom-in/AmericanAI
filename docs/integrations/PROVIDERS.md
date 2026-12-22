@@ -18,8 +18,9 @@ key was used to write this document. Internals are in
 
 `ProviderKind::ALL` in
 [crates/aai-gateway/src/catalog.rs](../../crates/aai-gateway/src/catalog.rs)
-has 45 entries; their descriptors are in `catalog/cloud.rs`, `catalog/hosts.rs`
-and `catalog/local.rs`. Default base URLs can be overridden per account.
+has 73 entries; their descriptors are in `catalog/cloud.rs`, `catalog/hosts.rs`,
+`catalog/local.rs` and (added in 0.1.5) `catalog/more_hosts.rs` and
+`catalog/more_local.rs`. Default base URLs can be overridden per account.
 "Key test" is what **Test connection** does (see below).
 
 | Kind | Default base URL (or how it is chosen) | Key | Key test | Models |
@@ -59,6 +60,26 @@ and `catalog/local.rs`. Default base URLs can be overridden per account.
 | LiteLLM proxy | `http://localhost:4000/v1` (your proxy) | optional | model list | list |
 | Cloudflare Workers AI | `https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1` | required | `GET …/ai/models/search` | manual |
 | Baseten | `https://inference.baseten.co/v1` | required | model list | list |
+| Meta Model API | `https://api.meta.ai/v1` | required | model list | list |
+| Nebius Token Factory | `https://api.tokenfactory.nebius.com/v1` | required | model list | list |
+| Scaleway Generative APIs | `https://api.scaleway.ai/v1` | required | **1-token chat (billed)** | manual |
+| OVHcloud AI Endpoints | `https://oai.endpoints.kepler.ai.cloud.ovh.net/v1` | required | **1-token chat (billed)** | manual |
+| IONOS AI Model Hub | `https://openai.inference.de-txl.ionos.com/v1` (token expires) | required | model list | `models?type=llm` |
+| Upstage | `https://api.upstage.ai/v1` | required | **1-token chat (billed)** | manual |
+| Reka | `https://api.reka.ai/v1` | required | model list | list (USD per token) |
+| Featherless | `https://api.featherless.ai/v1` | required | **1-token chat (billed)** | list (public) |
+| Chutes | `https://llm.chutes.ai/v1` | required | **1-token chat (billed)** | list (public) |
+| FriendliAI | `https://api.friendli.ai/serverless/v1` | required | **1-token chat (billed)** | manual |
+| Nscale | `https://inference.api.nscale.com/v1` | required | model list | list (USD per million) |
+| Venice.ai | `https://api.venice.ai/api/v1` | required | `GET api_keys/rate_limits` | list (public) |
+| Requesty | regions: Global `router.requesty.ai/v1`, EU `router.eu.requesty.ai/v1` | required | model list (bad key: 403) | list |
+| StepFun | `https://api.stepfun.ai/v1` | required | model list | list |
+| Pollinations | `https://gen.pollinations.ai/v1` | required | `GET /account/balance` | list (public) |
+| Parasail | `https://api.parasail.io/v1` | required | model list | list |
+| Inference.net | regions: Global `api.inference.net/v1`, US `us.api.inference.net/v1` | required | **1-token chat (billed)** | list (public, USD per token) |
+| NanoGPT | `https://api.nano-gpt.com/api/v1` | required | **1-token chat (billed)** | list (public) |
+| GMI Cloud | `https://api.gmi-serving.com/v1` | required | model list | list |
+| Volcengine Ark / BytePlus ModelArk | regions: BytePlus `ark.ap-southeast.bytepluses.com/api/v3`, Volcengine `ark.cn-beijing.volces.com/api/v3` | required | **1-token chat (billed)** | manual |
 | Ollama | `http://localhost:11434` (native API) | none | model list | native list |
 | LM Studio | `http://localhost:1234/v1` | none | model list | list |
 | llama.cpp | `http://localhost:8080/v1` | none | model list | list |
@@ -67,6 +88,12 @@ and `catalog/local.rs`. Default base URLs can be overridden per account.
 | NVIDIA NIM (self-hosted) | `http://localhost:8000/v1` | none | model list | list |
 | Jan | `http://127.0.0.1:1337/v1` | optional | model list | list |
 | GPT4All | `http://localhost:4891/v1` (text only, no streaming) | none | model list | list |
+| llamafile | `http://127.0.0.1:8080/v1` | optional | model list | list |
+| KoboldCpp | `http://localhost:5001/v1` | optional | `GET /api/v1/model` | manual |
+| text-generation-webui | `http://127.0.0.1:5000/v1` | optional | model list | list |
+| Docker Model Runner | `http://localhost:12434/engines/v1` | none | model list | list |
+| Lemonade Server | `http://localhost:13305/v1` | optional | model list | list |
+| Foundry Local | `http://localhost:{port}/v1` (port changes on each start) | none | model list | `/openai/models` (array of ids) |
 | Custom | none; must be supplied | optional | model list | list |
 | Mock | in-process | none | model list | fixed |
 

@@ -13,6 +13,7 @@ export default {
   "v0_1_4.handOver": "Ein Plan, der auf Ihr OK wartet, hat „An Autopilot übergeben“: Er stellt ein, wer fehlt, und startet.",
   "v0_1_4.newCompany": "Nach „Neue Firma“ öffnet die App das Zielfeld für Ihre neue Firma.",
   "v0_1_4.cost": "Arbeit auf einem kostenpflichtigen Modell kostet wie sonst auch Geld. Sie können den Autopiloten jederzeit ausschalten.",
+  "v0_1_5.moreServices": "Mehr KI-Dienste: 20 neue Online-Dienste (kostenpflichtig, einige mit begrenzter kostenloser Stufe) und 6 weitere Programme für Modelle auf Ihrem eigenen Computer.",
   "v0_1_3.voice": "Sprache: sprechen, Antworten hören oder freihändig reden. Nach einem Download läuft alles auf Ihrem PC.",
   "v0_1_3.knowledge": "Wissensdatenbank: Schreiben Sie auf, was Ihre Mitarbeiter wissen sollen, und legen Sie fest, wer es lesen darf.",
   "v0_1_3.learned": "„Was Ihr Team gelernt hat“ zeigt jede Lektion und ob sie geholfen hat. Kanäle finden Sie unter Kommunikation.",

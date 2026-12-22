@@ -89,7 +89,7 @@ type DescriptorWire = ProviderDescriptor & {
 };
 
 /** Aggregators (README "Backend fields still missing"); everything else not local is "cloud". */
-const AGGREGATORS = new Set(["open_router", "hugging_face", "vercel_ai_gateway", "litellm", "cloudflare_workers_ai", "baseten"]);
+const AGGREGATORS = new Set(["open_router", "hugging_face", "vercel_ai_gateway", "litellm", "cloudflare_workers_ai", "baseten", "requesty", "nano_gpt", "pollinations"]);
 
 /** Vendor-app spec id -> provider kind. The spec itself has no provider. */
 const SPEC_PROVIDER: Record<string, string> = {

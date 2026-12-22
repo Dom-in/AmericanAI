@@ -13,6 +13,7 @@ export default {
   "v0_1_4.handOver": "Un plan qui attend votre accord a « Confier au pilote automatique » : il embauche qui manque et commence.",
   "v0_1_4.newCompany": "Après Nouvelle entreprise, l’application ouvre la zone d’objectif de votre nouvelle entreprise.",
   "v0_1_4.cost": "Le travail sur un modèle payant coûte de l'argent comme d'habitude. Vous pouvez arrêter le pilote automatique à tout moment.",
+  "v0_1_5.moreServices": "Plus de services d’IA : 20 nouveaux services en ligne (payants, certains avec une offre gratuite limitée) et 6 programmes de plus pour les modèles sur votre propre ordinateur.",
   "v0_1_3.voice": "Voix : parlez, écoutez les réponses ou discutez en mains libres. Après un téléchargement, tout se passe sur votre PC.",
   "v0_1_3.knowledge": "Base de connaissances : notez ce que vos employés doivent savoir et choisissez qui peut le lire.",
   "v0_1_3.learned": "« Ce que votre équipe a appris » montre chaque leçon et si elle a aidé. Les canaux sont dans Communication.",
