@@ -3,9 +3,10 @@ import { LOCALES, loadLocale, messagesOf, type Message } from "@/lib/i18n";
 
 /**
  * The app was called AmericanAI before 0.1.5 and is RivoBot now. Texts written on older branches
- * may bring the old name back; tools/rebrand/rivobot.py renames them. Only these keys may name it.
+ * may bring the old name back; tools/rebrand/rivobot.py renames them. Only these keys may name it:
+ * About, and the 0.1.5 "What's new" line that announces the rename.
  */
-const MAY_NAME_THE_OLD_NAME = new Set(["about.formerly"]);
+const MAY_NAME_THE_OLD_NAME = new Set(["about.formerly", "whatsNew.v0_1_5.rename"]);
 const OLD_NAME = /american[\s._-]?ai/i;
 
 await Promise.all(LOCALES.map((l) => loadLocale(l.code)));

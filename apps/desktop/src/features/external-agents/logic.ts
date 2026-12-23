@@ -43,13 +43,19 @@ export function canSignIn(a: ExtAgentView): boolean {
  * The agents an employee can be staffed on: those added and enabled. The current choice stays
  * listed even when it was disabled or removed since, so the select shows the truth.
  */
-export function staffingOptions(agents: ExtAgentView[], current: string): { id: string; label: string }[] {
+export function staffingOptions(agents: ExtAgentView[], current: string, forBoss = false): { id: string; label: string }[] {
   const out = agents.filter((a) => a.saved && a.enabled).map((a) => ({ id: a.spec.id, label: appName(a.spec.display_name) }));
+  // For the boss, Claude Code leads: it is the app the boss works in best.
+  if (forBoss) out.sort((a, b) => Number(isClaudeCode(b.id)) - Number(isClaudeCode(a.id)));
   if (current !== "" && !out.some((o) => o.id === current)) {
     const known = agents.find((a) => a.spec.id === current);
     out.push({ id: current, label: t("externalAgents.notEnabled", { name: known ? appName(known.spec.display_name) : current }) });
   }
   return out;
+}
+
+function isClaudeCode(id: string): boolean {
+  return id === "claude-code" || id.startsWith("claude-code-");
 }
 
 /**

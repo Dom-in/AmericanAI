@@ -120,4 +120,8 @@ export default {
   disconnectConfirm: "Rozłącz i usuń klucz",
   disconnectedToast: "{name}: rozłączono",
   disconnectedToastBody: "Jej serwer został usunięty, a zapisane klucze skasowane.",
+  versionHosted: "Usługa hostowana",
+  licencePartOf: "Część RivoBota ({licence})",
+  licenceHosted: "Usługa hostowana na warunkach firmy {owner}",
+  licenceInEnglish: "Licencja jest podana po angielsku.",
 };

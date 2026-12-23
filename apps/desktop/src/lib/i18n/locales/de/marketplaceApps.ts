@@ -120,4 +120,8 @@ export default {
   disconnectConfirm: "Trennen und Schlüssel löschen",
   disconnectedToast: "{name} getrennt",
   disconnectedToastBody: "Ihr Server wurde entfernt und ihre gespeicherten Schlüssel gelöscht.",
+  versionHosted: "Gehosteter Dienst",
+  licencePartOf: "Teil von RivoBot ({licence})",
+  licenceHosted: "Gehosteter Dienst nach den Bedingungen von {owner}",
+  licenceInEnglish: "Die Lizenz ist auf Englisch angegeben.",
 };

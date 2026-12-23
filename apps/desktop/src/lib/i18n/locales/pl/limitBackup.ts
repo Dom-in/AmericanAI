@@ -4,7 +4,7 @@ export default {
   summaryHandOver: "Zastępca pracuje dalej, aż limit {app} się odnowi",
   choice: "Gdy limit {app} zostanie osiągnięty",
   wait: "Czekaj na odnowienie",
-  handOver: "Przekaż zadanie zastępcy do odnowienia",
+  handOver: "Przekaż zadanie zastępcy do czasu odnowienia",
   waitHint: "Gdy {app} zgłosi, że limit użycia został osiągnięty, zadanie czeka i po odnowieniu samo idzie dalej.",
   handOverHint: "Pierwszy zastępca, który może pracować, kontynuuje w tym samym folderze, z dotychczasową pracą. Po odnowieniu {app} znowu przejmuje pracę. Inne konto {app} nigdy nie jest używane.",
   none: "Nie wybrano jeszcze zastępcy, więc zadanie czeka na odnowienie.",

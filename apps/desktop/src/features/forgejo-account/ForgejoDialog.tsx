@@ -22,7 +22,7 @@ import { addressProblem } from "./logic";
 
 const FORM_ID = "forgejo-token-form";
 /** Shown as an example in every language: a server name. */
-const EXAMPLE_SERVER = "codeberg.org";
+const EXAMPLE_SERVER = "https://codeberg.org";
 
 export function openForgejoTokens(of: ForgejoTokensFor, failed: string) {
   forgejoApi.openTokens(of).catch((e: unknown) => toast("error", failed, e instanceof Error ? e.message : String(e)));

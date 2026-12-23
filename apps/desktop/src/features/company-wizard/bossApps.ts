@@ -38,9 +38,13 @@ export function bossAppReason(choice: BossAppChoice): string | null {
   return choice.reason ? backendText(choice.reason).text : t("bossApp.block.unknown", { app: choice.app });
 }
 
-/** Every connected coding app, those that can be the boss first; the others stay listed, switched off. */
+/** Claude Code leads the app choices: it is the app the boss works in best. */
+const FIRST_APP = "claude-code";
+const isFirstApp = (c: BossAppChoice) => c.agent_id === FIRST_APP || c.agent_id.startsWith(`${FIRST_APP}-`) || c.app === "Claude Code";
+
+/** Every connected coding app, those that can be the boss first, Claude Code first within each; the others stay listed, switched off. */
 export function bossAppOptions(choices: readonly BossAppChoice[]): BossAppOption[] {
   return [...choices]
-    .sort((a, b) => Number(b.can_be_boss) - Number(a.can_be_boss))
+    .sort((a, b) => Number(b.can_be_boss) - Number(a.can_be_boss) || Number(isFirstApp(b)) - Number(isFirstApp(a)))
     .map((choice) => ({ choice, selectable: choice.can_be_boss, cost: bossAppCost(choice), reason: bossAppReason(choice) }));
 }

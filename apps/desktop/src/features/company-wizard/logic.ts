@@ -348,7 +348,11 @@ export function furthestReachable(draft: WizardDraft, ctx: WizardContext): numbe
   return STEPS.length - 1;
 }
 
-export function buildCreateRequest(draft: WizardDraft, ctx: WizardContext): CreateCompanyRequest | null {
+/**
+ * `acceptWarnings`: the owner answered "Keep models with warnings?" for the boss's models.
+ * Without it a draft with warnings builds nothing: the wizard asks first, as the employee-page editor does.
+ */
+export function buildCreateRequest(draft: WizardDraft, ctx: WizardContext, acceptWarnings = false): CreateCompanyRequest | null {
   if (stepProblem("review", draft, ctx)) return null;
   const basics = { name: draft.basics.name.trim(), mission: draft.basics.mission.trim(), template_id: draft.basics.template_id };
   const app = draft.boss_app_id ? selectedApp(draft, ctx) : null;
@@ -357,14 +361,16 @@ export function buildCreateRequest(draft: WizardDraft, ctx: WizardContext): Crea
   }
   const chosen = selectedCandidate(draft, ctx);
   if (!chosen || !draft.boss_chain) return null;
+  const warned = chainWarnings(draft, ctx).length > 0;
+  if (warned && !acceptWarnings) return null;
   return {
     basics,
     boss: bossChoice(chosen.item),
     boss_app: null,
     boss_chain: { version: 1, employee_id: DRAFT_BOSS_ID, steps: draft.boss_chain },
     boss_staffing_mode: draft.boss_staffing_mode,
-    // The review lists every warning; creating the company is the owner's confirmation.
-    accept_warnings: chainWarnings(draft, ctx).length > 0,
+    // Only the warnings the owner just confirmed are accepted.
+    accept_warnings: warned,
   };
 }
 

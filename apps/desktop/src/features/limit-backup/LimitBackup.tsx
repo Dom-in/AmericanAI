@@ -21,9 +21,11 @@ function Row({ view, agentName, index, count, why, onMove, onRemove }: { view: B
   const problem = unusableText(view, agentName);
   return (
     <li className="limit-backup-row">
-      <span className="limit-backup-order">{index + 1}</span>
       <div className="limit-backup-what">
-        <strong>{view.name}</strong>
+        <span className="limit-backup-name">
+          <span className="limit-backup-order num">{index + 1}.</span>
+          <strong>{view.name}</strong>
+        </span>
         <span className="limit-backup-note">{costText(view.cost)}</span>
         {problem && <span className="limit-backup-note limit-backup-problem">{problem}</span>}
       </div>
@@ -106,12 +108,16 @@ function Plan({ employeeId, view }: { employeeId: string; view: LimitPlanView })
             </div>
           )}
           {never.length > 0 && (
-            <p className="limit-backup-note">
-              {t("limitBackup.never", { app: agentName })}{" "}
-              {never.map((c) => (
-                <Status key={backupKey(c.backup)} tone="neutral">{`${c.name}: ${unusableText(c, agentName) ?? ""}`}</Status>
-              ))}
-            </p>
+            <div className="limit-backup-never">
+              <p className="limit-backup-note">{t("limitBackup.never", { app: agentName })}</p>
+              <ul className="limit-backup-chips">
+                {never.map((c) => (
+                  <li key={backupKey(c.backup)}>
+                    <Status tone="neutral">{`${c.name}: ${unusableText(c, agentName) ?? ""}`}</Status>
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
         </>
       )}

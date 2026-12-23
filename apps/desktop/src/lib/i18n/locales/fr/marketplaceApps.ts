@@ -120,4 +120,8 @@ export default {
   disconnectConfirm: "Déconnecter et supprimer la clé",
   disconnectedToast: "{name} déconnectée",
   disconnectedToastBody: "Son serveur a été retiré et ses clés stockées supprimées.",
+  versionHosted: "Service hébergé",
+  licencePartOf: "Fait partie de RivoBot ({licence})",
+  licenceHosted: "Service hébergé, aux conditions de {owner}",
+  licenceInEnglish: "La licence est indiquée en anglais.",
 };

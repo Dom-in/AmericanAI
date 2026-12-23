@@ -41,7 +41,7 @@ export default {
   about: "Sobre",
   version: "Versão {version}",
   devBuild: "(versão de desenvolvimento)",
-  runtime: "Detalhes técnicos",
+  runtime: "App e sistema",
   inThisBuild: "Nesta versão",
   copyPath: "Copiar caminho",
   pathCopied: "Caminho copiado",

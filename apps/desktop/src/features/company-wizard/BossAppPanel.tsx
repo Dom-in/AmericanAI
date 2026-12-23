@@ -49,12 +49,10 @@ export function BossAppPanel({ companyId, employeeId, name }: { companyId: strin
       </ApplySelect>
       {off.length > 0 && (
         <>
-          <p className="muted">{t("bossApp.whyOff")}</p>
-          <ul>
+          <p className="muted boss-why-off-title">{t("bossApp.whyOff")}</p>
+          <ul className="boss-why-off">
             {off.map((o) => (
-              <li key={o.choice.agent_id} className="muted">
-                {o.reason}
-              </li>
+              <li key={o.choice.agent_id}>{o.reason}</li>
             ))}
           </ul>
         </>

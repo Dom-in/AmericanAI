@@ -43,7 +43,7 @@ export default {
   infoPublisher: "Publisher",
   infoWebsite: "Website",
   infoPrivacy: "Privacy policy",
-  infoLicense: "License",
+  infoLicense: "Licence",
   infoSource: "Source",
   infoDocs: "Documentation",
   infoConnects: "Connects to",
@@ -120,4 +120,8 @@ export default {
   disconnectConfirm: "Disconnect and delete the key",
   disconnectedToast: "{name} disconnected",
   disconnectedToastBody: "Its server was removed and its stored keys deleted.",
+  versionHosted: "Hosted service",
+  licencePartOf: "Part of RivoBot ({licence})",
+  licenceHosted: "Hosted service under {owner}'s terms",
+  licenceInEnglish: "The licence is given in English.",
 };

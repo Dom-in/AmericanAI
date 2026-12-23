@@ -95,9 +95,9 @@
   font-size: var(--t-20);
   font-weight: var(--w-strong);
 }
+/* Like a page title: it takes the focus on a step change only so a screen reader says it, so no ring. */
 .cw-title:focus-visible {
-  box-shadow: var(--focus-ring);
-  border-radius: var(--r-sm);
+  box-shadow: none;
 }
 .cw-intro {
   margin: 0;

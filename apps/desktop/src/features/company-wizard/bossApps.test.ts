@@ -25,8 +25,9 @@ const ctx: WizardContext = { templates: TEMPLATES, candidates: bossCandidates(PO
 const named = { ...emptyDraft(), basics: { name: "Acme", mission: "", template_id: null } };
 
 describe("coding apps in the boss picker", () => {
-  it("lists every connected app, the usable ones first, each signed-in account by its name", () => {
-    expect(apps.map((a) => a.choice.label)).toEqual(["Claude Code (your subscription)", "Claude Code – Work", "Freebuff (open in terminal)", "Claude Code – Home"]);
+  it("lists every connected app, the usable ones first and Claude Code first within each, each signed-in account by its name", () => {
+    expect(apps.map((a) => a.choice.label)).toEqual(["Claude Code (your subscription)", "Claude Code – Work", "Claude Code – Home", "Freebuff (open in terminal)"]);
+    expect(bossAppOptions([{ ...FREEBUFF, can_be_boss: true, block: null }, CLAUDE]).map((a) => a.choice.app)).toEqual(["Claude Code", "Freebuff"]);
     expect(apps.map((a) => a.selectable)).toEqual([true, true, false, false]);
   });
 

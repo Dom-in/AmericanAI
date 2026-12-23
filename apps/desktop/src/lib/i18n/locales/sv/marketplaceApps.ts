@@ -120,4 +120,8 @@ export default {
   disconnectConfirm: "Koppla från och radera nyckeln",
   disconnectedToast: "{name} frånkopplad",
   disconnectedToastBody: "Dess server togs bort och dess lagrade nycklar raderades.",
+  versionHosted: "Värdtjänst",
+  licencePartOf: "Del av RivoBot ({licence})",
+  licenceHosted: "Värdtjänst med villkor från {owner}",
+  licenceInEnglish: "Licensen anges på engelska.",
 };

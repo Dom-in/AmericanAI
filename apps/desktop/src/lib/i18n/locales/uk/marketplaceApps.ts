@@ -120,4 +120,8 @@ export default {
   disconnectConfirm: "Відключити й видалити ключ",
   disconnectedToast: "{name}: відключено",
   disconnectedToastBody: "Його сервер видалено, а збережені ключі стерто.",
+  versionHosted: "Хмарний сервіс",
+  licencePartOf: "Частина RivoBot ({licence})",
+  licenceHosted: "Хмарний сервіс за умовами {owner}",
+  licenceInEnglish: "Ліцензію вказано англійською.",
 };

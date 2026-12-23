@@ -109,10 +109,13 @@ describe("boss candidates", () => {
     const d = chooseBoss(readyDraft(), LOCAL_SMALL);
     expect(stepProblem("boss", d, warnedCtx)).toBeNull();
     expect(chainWarnings(d, warnedCtx)).toEqual([{ name: LOCAL_SMALL.display_name, warning: small?.warning }]);
-    expect(buildCreateRequest(d, warnedCtx)?.accept_warnings).toBe(true);
+    // Warnings need the owner's answer first; with it, the acceptance is passed on.
+    expect(buildCreateRequest(d, warnedCtx)).toBeNull();
+    expect(buildCreateRequest(d, warnedCtx, true)?.accept_warnings).toBe(true);
     expect(summarise(d, warnedCtx).at(-1)).toMatchObject({ label: "Warnings", value: LOCAL_SMALL.display_name });
     // Nothing to warn about: nothing is confirmed.
     expect(buildCreateRequest(readyDraft(), ctx)?.accept_warnings).toBe(false);
+    expect(buildCreateRequest(readyDraft(), ctx, true)?.accept_warnings).toBe(false);
   });
 
   it("treats only ready items as usable; a reached limit is not", () => {
