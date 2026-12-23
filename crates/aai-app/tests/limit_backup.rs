@@ -662,3 +662,115 @@ async fn an_unreadable_handover_record_is_cleared_when_the_app_works_again() {
     let left: Option<serde_json::Value> = settings.get(&key).await.unwrap();
     assert!(left.as_ref().is_none_or(|v| v.is_null()), "{left:?}");
 }
+
+async fn ended_audits(w: &World, task: TaskId) -> usize {
+    let q = AuditQuery {
+        action: Some("task.update".into()),
+        task_id: Some(task),
+        ..Default::default()
+    };
+    let found = w.core.security.audit().query(&q).await.unwrap().entries;
+    found
+        .iter()
+        .filter(|e| e.details.get("limit_handover_ended").is_some())
+        .count()
+}
+
+#[tokio::test]
+async fn a_backup_that_reaches_its_own_limit_is_no_longer_named_when_none_is_left() {
+    let Some(w) = world().await else { return };
+    // Reports a limit as soon as it starts.
+    let tired = vendor_app(&w, "tired", "Tired agent", "copilot").await;
+    let past = Utc::now() - Duration::hours(1);
+    std::fs::write(tired.join("limit"), past.to_rfc3339()).unwrap();
+    let (_, ada, task) = stopped_at_the_limit(&w).await;
+    plan(&w, ada, AtLimit::HandOver, vec![app("tired")])
+        .await
+        .unwrap();
+    w.core.start_task_work(task).await.unwrap();
+    // The tired agent's first use is the owner's to allow.
+    assert_eq!(w.settled(task).await, TaskStatus::Waiting);
+    assert_eq!(w.approve_launch(task).await, TaskStatus::Waiting);
+
+    // Nobody works on it: the page does not say the tired agent carries on.
+    assert_eq!(handover(&w, task).await, None);
+    // Each handover and its end are in the record (the owner's answer may
+    // start the work twice: each time the tired agent is asked again).
+    let handed = handover_audits(&w, task).await;
+    assert!(handed >= 1);
+    assert_eq!(ended_audits(&w, task).await, handed);
+    // The task waits, and says why.
+    let runs = w.core.engine.store().list_for_task(task).await.unwrap();
+    let reason = runs.last().unwrap().state.status_reason.clone();
+    let reason = reason.unwrap_or_default();
+    assert!(reason.contains("Tired agent does not carry on"), "{reason}");
+    assert!(!folder(&w, task).await.join("hello.txt").exists());
+}
+
+#[tokio::test]
+async fn the_next_backup_replaces_one_that_reached_its_own_limit() {
+    let Some(w) = world().await else { return };
+    let tired = vendor_app(&w, "tired", "Tired agent", "copilot").await;
+    let past = Utc::now() - Duration::hours(1);
+    std::fs::write(tired.join("limit"), past.to_rfc3339()).unwrap();
+    let (_, ada, task) = stopped_at_the_limit(&w).await;
+    let here = folder(&w, task).await;
+    let target = here.join("hello.txt").to_string_lossy().into_owned();
+    w.mock
+        .push(call(
+            "fs_write",
+            json!({ "path": target, "content": "by the model" }),
+        ))
+        .push(MockStep::Text("Done.".into()));
+    plan(
+        &w,
+        ada,
+        AtLimit::HandOver,
+        vec![app("tired"), model(&w).await],
+    )
+    .await
+    .unwrap();
+    w.core.start_task_work(task).await.unwrap();
+    assert_eq!(w.settled(task).await, TaskStatus::Waiting);
+    assert_eq!(w.approve_launch(task).await, TaskStatus::Reviewing);
+    assert!(matches!(
+        handover(&w, task).await.unwrap().to,
+        Backup::Model { .. }
+    ));
+    assert_eq!(handover_audits(&w, task).await, 2);
+    assert_eq!(
+        ended_audits(&w, task).await,
+        1,
+        "the tired agent's turn ended"
+    );
+}
+
+#[tokio::test]
+async fn a_run_held_by_a_backup_model_is_the_employees_own_again_off_the_agent_app() {
+    let Some(w) = world().await else { return };
+    let (_, ada, task) = stopped_at_the_limit(&w).await;
+    let here = folder(&w, task).await;
+    let store = w.core.engine.store();
+    // As a backup model left it: pinned to one model, confined to the folder.
+    let mut run = store.list_for_task(task).await.unwrap().pop().unwrap();
+    let own = run.state.needs.clone();
+    run.state.stand_in = Some(StandIn {
+        workspace: here,
+        own_needs: own.clone(),
+    });
+    run.state.needs.policy = json!({ "only_listed": true });
+    run.state.needs.tools = true;
+    store.save(&mut run).await.unwrap();
+
+    // The owner moves Ada back onto RivoBot's own engine.
+    w.core
+        .ext_agent_set_staffing(&w.owner, ada, None)
+        .await
+        .unwrap();
+    w.mock.push(MockStep::Text("Done.".into()));
+    let _ = w.core.start_task_work(task).await;
+    w.settled(task).await;
+    let run = store.get(run.id).await.unwrap();
+    assert!(run.state.stand_in.is_none());
+    assert_eq!(run.state.needs, own);
+}

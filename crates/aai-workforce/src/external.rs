@@ -113,6 +113,15 @@ pub trait ExternalWork: Send + Sync {
         Ok(None)
     }
 
+    /// The backup recorded as carrying `run` on does not do the work after
+    /// all (it reached its own limit, could not be started, or the employee
+    /// left the agent app): the record of it ends, audited and told, so the
+    /// task does not name someone who is not working. `why`: in a sentence.
+    /// Returns what the task's record says about it, when there was one.
+    async fn backup_ended(&self, _task: &Task, _run: &Run, _why: &str) -> Option<String> {
+        None
+    }
+
     /// An AI model carried `run` on for `agent` and finished: what became of
     /// the changes in the task's folder, in a sentence for the task.
     async fn backup_finished(&self, _task: &Task, _run: &Run, _agent: &str) -> Option<String> {

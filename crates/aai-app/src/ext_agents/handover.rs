@@ -258,6 +258,56 @@ impl AppCore {
         Ok(())
     }
 
+    /// The backup recorded as carrying `run` on does not do the work after
+    /// all: the record goes, so the task's page no longer names it, and the
+    /// end is audited and told. History is kept: the audit entry of the
+    /// handover stays. What the task's record says, when there was one.
+    pub(super) async fn backup_ended(
+        &self,
+        task: &Task,
+        run: &Run,
+        why: &str,
+    ) -> CoreResult<Option<String>> {
+        let Some(record) = self.handover_record(task.id).await? else {
+            return Ok(None);
+        };
+        if record.run != run.id {
+            return Ok(None);
+        }
+        self.db
+            .settings()
+            .set(&record_key(task.id), &None::<HandoverView>)
+            .await?;
+        let why = why.trim().trim_end_matches('.');
+        let said = format!(
+            "{} does not carry on for {}: {why}",
+            record.to_name, record.from_name
+        );
+        let entry = AuditEntry::new(
+            &Actor::System,
+            Action::TaskUpdate,
+            &Resource::Task {
+                company: task.company,
+                task: Some(task.id),
+            },
+            AuditOutcome::Allowed,
+        )
+        .with_reason(said.clone())
+        .with_details(json!({
+            "limit_handover_ended": record,
+            "task_id": task.id,
+        }));
+        self.security.audit().record(entry).await.map_err(|e| {
+            CoreError::Internal(format!("the end of a handover could not be audited: {e}"))
+        })?;
+        self.bus.publish(Event::new(
+            EventKind::AgentHandover,
+            said.clone(),
+            json!({ "run_id": run.id, "task_id": task.id, "limit_handover_ended": record }),
+        ));
+        Ok(Some(said))
+    }
+
     /// The agent app works on `task` again: the backup's turn is over.
     pub(super) async fn handed_back(&self, task: &Task, run: &Run, agent: &str) {
         let record = match self.handover_record(task.id).await {
