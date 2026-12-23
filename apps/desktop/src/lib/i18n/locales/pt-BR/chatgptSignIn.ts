@@ -26,7 +26,7 @@ export default {
   backgroundHint: "O trabalho deles conta no seu plano, mesmo quando você não está. Desligado: eles não podem usar seu plano, nem para responder a você. Enquanto estiver ligado, qualquer pessoa que possa mudar a IA de um funcionário (administradores, e gerentes nas empresas deles) pode colocar qualquer funcionário no seu plano.",
   signOut: "Sair",
   signOutTitle: "Sair do ChatGPT?",
-  signOutBody: "O RivoBot esquece esta entrada e para de usar seu plano. O ChatGPT continua aberto no seu navegador.",
+  signOutBody: "O RivoBot esquece esta entrada e para de usar seu plano. O ChatGPT continua conectado no seu navegador.",
   signOutUnconfirmed: "Você saiu aqui, mas a OpenAI não confirmou. Desconecte o RivoBot também nas configurações do ChatGPT.",
   signOutFailed: "Não foi possível sair do ChatGPT",
   signInAgain: "Entrar de novo",

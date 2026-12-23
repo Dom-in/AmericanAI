@@ -51,7 +51,7 @@ export default {
   signInUnavailable: "Inloggning är inte tillgänglig i den här sessionen; se loggen för orsaken.",
   on: "På",
   off: "Av",
-  lockOnBody: "RivoBot ber om din lösenfras vid start, när du låser den och efter {idle} utan tangentbords- eller musaktivitet. Medan den är låst kan inget godkännas eller ändras; medarbetare fortsätter arbeta och nödstoppet finns kvar.",
+  lockOnBody: "RivoBot ber om din lösenfras vid start, när du låser det och efter {idle} utan tangentbords- eller musaktivitet. Medan det är låst kan inget godkännas eller ändras; medarbetare fortsätter arbeta och nödstoppet finns kvar.",
   lockNow: "Lås nu",
   turnOffLock: "Stäng av applåset",
   lockOffBody: "Vem som helst vid den här datorn kan använda RivoBot som du, inklusive att godkänna det dina medarbetare ber om. Ange en lösenfras för att låsa appen.",

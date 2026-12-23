@@ -225,7 +225,7 @@ export default {
   "autopilot.unrated": "жодна оцінена модель не достатня для «{job}»; оцініть модель або найміть самі на неоціненій",
   "autopilot.needsPurpose": "«{job}» потребує вказати мету й підтвердити ваші права; найміть самі",
   "autopilot.profilesUnreadable": "не вдалося прочитати профілі посад",
-  "bossApp.limitUntil": "{app} вичерпав ліміт до {at}",
+  "bossApp.limitUntil": "Ліміт {app} вичерпано до {at}",
   "bossApp.limit": "{app} вичерпав ліміт",
   "bossApp.signedOut": "У {app} не виконано вхід",
   "bossApp.needsApproval": "{app} спершу потрібен ваш дозвіл відповідати для цієї компанії; дозвольте це в розділі «На схвалення»",
@@ -234,6 +234,6 @@ export default {
   "bossApp.cannotPlan": "{app} зараз не може планувати",
   "limit.handover": "{to} продовжує, доки ліміт {from} не оновиться о {time}",
   "limit.handoverUnknown": "{to} продовжує, доки ліміт {from} не оновиться; {from} не повідомив коли",
-  "limit.back": "Ліміт {from} оновився: він продовжує роботу, яку зробив {to}",
+  "limit.back": "Ліміт {from} оновився: {from} продовжує роботу, яку зробив {to}",
   "limit.refused": "{name} не може бути заступником: {why}",
 };

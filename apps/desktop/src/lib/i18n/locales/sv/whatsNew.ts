@@ -15,7 +15,7 @@ export default {
   "v0_1_4.handOver": "En plan som väntar på ditt OK har ”Lämna till autopiloten”: den anställer de som saknas och sätter igång.",
   "v0_1_4.newCompany": "Efter Nytt företag öppnar appen målrutan för ditt nya företag.",
   "v0_1_4.cost": "Arbete på en betald modell kostar pengar som vanligt. Du kan stänga av autopiloten när som helst.",
-  "v0_1_5.moreServices": "Fler AI-tjänster: 20 nya onlinetjänster (betalda, några med en begränsad gratisnivå) och 6 fler program för modeller på din egen dator.",
+  "v0_1_5.moreServices": "Fler AI-tjänster: 20 nya onlinetjänster (betalda, några med en begränsad gratisnivå) och ytterligare 6 program för modeller på din egen dator.",
   "v0_1_3.voice": "Röst: prata, lyssna på svaren eller samtala handsfree. Efter en nedladdning sker allt på din dator.",
   "v0_1_3.knowledge": "Kunskapsbas: skriv ner vad dina medarbetare ska veta och välj vem som får läsa det.",
   "v0_1_3.learned": "”Vad ditt team har lärt sig” visar varje lärdom och om den hjälpte. Kanaler finns under Kommunikation.",

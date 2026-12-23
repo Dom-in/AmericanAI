@@ -5,7 +5,7 @@ export default {
   hintDetailed: "Außerdem der Unternehmensname und worum es bei der Arbeit geht, z. B. „Repariert CI in AmericasM“. Nie Aufgabentexte, Prompts, Dateipfade oder Unterhaltungen.",
   off: "Aus",
   connected: "Mit Discord verbunden",
-  notRunning: "Discord läuft nicht. RivoBot verbindet sich, sobald es startet.",
+  notRunning: "Discord läuft nicht. RivoBot verbindet sich, sobald Discord startet.",
   refused: "Discord hat die Verbindung abgelehnt: {message}",
   connecting: "Verbindung mit Discord wird hergestellt",
   checking: "Discord wird geprüft",

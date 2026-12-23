@@ -41,7 +41,7 @@ export default {
   claudeAgainTitle: "Ett till Claude-konto",
   claudeAgainBody: "Till exempel ett för jobbet och ett privat. Vart och ett har egen inloggning, plan och egna gränser.",
   chatgptAgainTitle: "Ett till ChatGPT-konto",
-  chatgptAgainBody: "RivoBot använder ett i taget. De är till för olika ändamål, till exempel arbete och privat.",
+  chatgptAgainBody: "RivoBot använder ett i taget. Använd dem till olika saker, till exempel arbete och privat.",
   anotherAction: "Lägg till konto",
   addAndSignIn: "Lägg till och logga in",
   accountName: "Namn",

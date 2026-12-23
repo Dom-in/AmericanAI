@@ -13,7 +13,7 @@ export default {
   details: "Details:",
   restartTitle: "Neu starten, um das Update zu installieren?",
   restartInstall: "Neu starten und installieren",
-  restartBody: "RivoBot wird geschlossen, installiert Version {version} und startet neu. Laufende Automatisierungen und verbundene Tool-Server werden zuerst gestoppt; laufende Arbeit wird nach dem Neustart wieder aufgenommen, wie nach jedem Neustart.",
+  restartBody: "RivoBot schließt sich, installiert Version {version} und startet neu. Laufende Automatisierungen und verbundene Tool-Server werden zuerst gestoppt; laufende Arbeit wird nach dem Neustart wieder aufgenommen, wie nach jedem Neustart.",
   dataUntouched: "Ihr Datenordner wird vom Installationsprogramm nicht verändert.",
   available: "Version {version} ist verfügbar",
   released: "Veröffentlicht am {date}.",

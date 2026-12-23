@@ -37,7 +37,7 @@ export default {
   moved: "GitHub jest teraz aplikacją w Marketplace.",
   movedLink: "Otwórz GitHub",
   stopsTitle: "To przestanie działać",
-  stopsRepos: "Te repozytoria znikną z RivoBot, wraz z ustawieniami i historią w aplikacji: {names}",
+  stopsRepos: "Te repozytoria znikną z RivoBota, wraz z ustawieniami i historią w aplikacji: {names}",
   stopsAutomations: "Te automatyzacje nie będą się już uruchamiać: {names}",
   stopsChannels: "Te kanały nie dostaną już o nich nowości: {names}",
   stopsTools: "Pracownicy stracą narzędzia GitHuba.",

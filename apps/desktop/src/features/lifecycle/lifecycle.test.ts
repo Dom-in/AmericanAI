@@ -87,6 +87,6 @@ describe("tray texts", () => {
       for (const text of Object.values(texts)) expect(text.trim().length > 0 && [...text].length <= 120, `${locale}: ${text}`).toBe(true);
     }
     await setLocale("pl");
-    expect(trayTexts().open).toBe("Otwórz RivoBot");
+    expect(trayTexts().open).toBe("Otwórz RivoBota");
   }, 30_000);
 });

@@ -1,7 +1,7 @@
 /** Connecting Forgejo with a token (features/forgejo-account). */
 export default {
   title: "Forgejo-Konto",
-  optional: "Freiwillig. Für Code auf Codeberg oder Ihrem eigenen Forgejo-Server.",
+  optional: "Optional. Für Code auf Codeberg oder Ihrem eigenen Forgejo-Server.",
   about: "Mitarbeitende kopieren Ihre Repositorys, laden Branches hoch und öffnen Pull Requests über dieses Konto.",
   connect: "Forgejo verbinden",
   connectAnother: "Weiteres verbinden",
@@ -49,7 +49,7 @@ export default {
   openTokens: "Meine Tokens auf dem Server öffnen",
   revokeLater: "Das Token selbst funktioniert weiter, bis Sie es auf Ihrem Forgejo-Server löschen. Der Link folgt im nächsten Schritt.",
   revokeNow: "Das Token ist von diesem Computer entfernt. Anderswo funktioniert es weiter, bis Sie es auf Ihrem Forgejo-Server löschen. Tun Sie das jetzt.",
-  staysWork: "Ihre Firmen, Mitarbeitenden, Chats und Aufgaben. Mitarbeitende arbeiten an allem weiter, was dieses Forgejo-Konto nicht braucht.",
+  staysWork: "Ihre Unternehmen, Mitarbeitenden, Chats und Aufgaben. Mitarbeitende arbeiten an allem weiter, was dieses Forgejo-Konto nicht braucht.",
   loadFailed: "Ihre Forgejo-Konten konnten nicht geladen werden",
   addsTitle: "Was Forgejo hinzufügt",
   reposTitle: "Repositorys",

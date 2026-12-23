@@ -53,7 +53,7 @@ describe("what the screen says", () => {
     expect(unusableText(view(codex), "Claude Code")).toBeNull();
     expect(unusableText(view(codex, { unusable: "same_vendor" }), "Claude Code")).toContain("Claude Code");
     expect(unusableText(view(codex, { unusable: "at_limit", resets_at: "2026-12-22T14:00:00Z" }), "Claude Code")).toContain("skipped");
-    expect(unusableText(view(codex, { unusable: "at_limit" }), "Claude Code")).toBe("It or another app of the same company is at its limit, so it is skipped for now");
+    expect(unusableText(view(codex, { unusable: "at_limit" }), "Claude Code")).toBe("It or another app from the same company is at its limit, so it is skipped for now");
     expect(unusableText(view(codex, { unusable: "two_of_one_vendor" }), "Claude Code")).toContain("same company");
   });
 

@@ -36,7 +36,7 @@ export default {
   withdrawn: "v{version} erbjuds inte längre. Nedladdningen togs bort och inget installerades. Du behåller den version du har.",
   replaced: "Din nedladdning ersattes av v{version} och inget installerades. Uppdatera igen för att få den.",
   unconfirmedTitle: "Den här versionen kunde inte kontrolleras igen",
-  unconfirmedBody: "RivoBot kunde inte fråga uppdateringsservern om v{version} fortfarande erbjuds. Kontrollera internetanslutningen. Nedladdningen finns kvar och dess signatur är kontrollerad, men versionen kan ha dragits tillbaka sedan dess. Du kan installera den nu eller försöka igen senare.",
+  unconfirmedBody: "RivoBot kunde inte fråga uppdateringsservern om v{version} fortfarande erbjuds. Kontrollera internetanslutningen. Nedladdningen är säker och dess signatur har kontrollerats, men versionen kan ha dragits tillbaka sedan dess. Du kan installera den nu eller försöka igen senare.",
   checkAgain: "Kontrollera igen",
   installAnyway: "Installera ändå",
   connectionFailed: "uppdateringsservern gick inte att nå. Kontrollera anslutningen och försök igen.",

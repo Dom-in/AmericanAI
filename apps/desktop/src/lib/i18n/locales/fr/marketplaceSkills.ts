@@ -32,7 +32,7 @@ export default {
   notFoundTitle: "Cette compétence n'est pas listée",
   notFoundBody: "Elle venait peut-être d'une source supprimée ou désactivée.",
   unknownPublisher: "éditeur inconnu",
-  impersonation: "Pas de RivoBot",
+  impersonation: "Ne vient pas de RivoBot",
   impersonationHint: "Ce paquet utilise le nom RivoBot mais ne vient pas de RivoBot.",
   updateBadge: "Mise à jour {version}",
   needsApp: "Nécessite l'app {app}",
