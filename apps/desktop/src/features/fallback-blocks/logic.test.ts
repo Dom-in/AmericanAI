@@ -221,7 +221,7 @@ describe("validateChain", () => {
 
   it("turns ineligible blocks into errors with the backend's reason", () => {
     expect(messages(CHAIN, T2_INELIGIBLE)).toContain("error:t2:A CEO needs a Strong or Frontier model; Small One is Light.");
-    expect(messages(CHAIN, { minimum_tier: null, steps: { t2: { eligible: false, reason: null } } })).toContain("error:t2:Not allowed for this employee's role.");
+    expect(messages(CHAIN, { minimum_tier: null, steps: { t2: { owner_choice: false, eligible: false, reason: null } } })).toContain("error:t2:Not allowed for this employee's role.");
   });
 
   it("turns blocks only advice is against into warnings the owner may keep", () => {
@@ -264,7 +264,7 @@ describe("saveReadiness", () => {
   it("blocks while the report is missing, stale or incomplete", () => {
     expect(saveReadiness(CHAIN, issues(), null, false).ok).toBe(false);
     expect(saveReadiness(CHAIN, issues(), ELIGIBLE, false).ok).toBe(false);
-    const partial = { minimum_tier: null, steps: { t1: { eligible: true, reason: null } } };
+    const partial = { minimum_tier: null, steps: { t1: { owner_choice: false, eligible: true, reason: null } } };
     expect(saveReadiness(CHAIN, validateChain(CHAIN, MODELS, partial), partial, true)).toEqual({ ok: false, reason: "Some blocks could not be checked for this role." });
   });
 });

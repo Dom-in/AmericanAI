@@ -27,12 +27,18 @@ export const CHAIN: ChainStep[] = [
 
 export const ELIGIBLE: EligibilityReport = {
   minimum_tier: "strong",
-  steps: { t1: { eligible: true, reason: null }, t2: { eligible: true, reason: null } },
+  steps: { t1: { owner_choice: false, eligible: true, reason: null }, t2: { owner_choice: false, eligible: true, reason: null } },
 };
 
 export const T2_INELIGIBLE: EligibilityReport = {
   minimum_tier: "strong",
-  steps: { t1: { eligible: true, reason: null }, t2: { eligible: false, reason: "A CEO needs a Strong or Frontier model; Small One is Light." } },
+  steps: { t1: { owner_choice: false, eligible: true, reason: null }, t2: { owner_choice: false, eligible: false, reason: "A CEO needs a Strong or Frontier model; Small One is Light." } },
+};
+
+/** As the backend reports t2 after a reload, once the owner kept it with its warning: allowed by their choice. */
+export const T2_CHOSEN: EligibilityReport = {
+  minimum_tier: "strong",
+  steps: { t1: { owner_choice: false, eligible: true, reason: null }, t2: { owner_choice: true, eligible: true, reason: "A CEO needs a Strong or Frontier model; Small One is Light." } },
 };
 
 /** An adapter whose calls never settle, for rendering tests. */

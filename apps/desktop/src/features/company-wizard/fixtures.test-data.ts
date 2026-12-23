@@ -68,10 +68,10 @@ export const POOL: ConnectedPoolItem[] = [LOCAL_SMALL, GEMINI, OPUS, SIGNED_OUT]
 export const REPORT: EligibilityReport = {
   minimum_tier: "frontier",
   steps: {
-    [OPUS.id]: { eligible: true, reason: null },
-    [GEMINI.id]: { eligible: true, reason: null },
-    [LOCAL_SMALL.id]: { eligible: false, reason: "A CEO needs a Frontier model; Small Local is Light." },
-    [SIGNED_OUT.id]: { eligible: true, reason: null },
+    [OPUS.id]: { owner_choice: false, eligible: true, reason: null },
+    [GEMINI.id]: { owner_choice: false, eligible: true, reason: null },
+    [LOCAL_SMALL.id]: { owner_choice: false, eligible: false, reason: "A CEO needs a Frontier model; Small Local is Light." },
+    [SIGNED_OUT.id]: { owner_choice: false, eligible: true, reason: null },
   },
 };
 

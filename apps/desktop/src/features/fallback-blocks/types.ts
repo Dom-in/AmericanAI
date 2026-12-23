@@ -133,10 +133,11 @@ export interface StepEligibility {
   /** Not eligible, but only advice is against it: the owner may keep it, warned with `reason`. Absent from older backends. */
   advice?: boolean;
   /**
-   * Eligible only because the owner chose it for this employee despite advice against it; `reason` still holds
-   * the warnings they accepted. Absent from backends that do not report it (the block then looks plainly allowed).
+   * Eligible only because the owner chose it for this employee despite advice against it (an earlier save with
+   * the warnings accepted); `reason` still holds the warnings they accepted. Always sent by the backend
+   * (aai-staffing `StepEligibility`).
    */
-  owner_choice?: boolean;
+  owner_choice: boolean;
 }
 
 export interface EligibilityReport {

@@ -278,6 +278,13 @@ pub fn only_advice(reasons: &[IneligibleReason]) -> bool {
 /// deterministic and must fail closed (unknown employee or model: not eligible).
 pub trait EligibilityPolicy: Send + Sync {
     fn check(&self, employee: EmployeeId, model: &ModelKey) -> Eligibility;
+
+    /// The advice the owner accepted for `employee` and `model`: what
+    /// [`check`](Self::check) would say without the owner's choice. Empty
+    /// when the model is allowed without one (or the policy keeps no choices).
+    fn accepted_warnings(&self, _employee: EmployeeId, _model: &ModelKey) -> Vec<IneligibleReason> {
+        Vec::new()
+    }
 }
 
 /// Everything [`eligible`] needs, loaded once (see
@@ -314,6 +321,30 @@ impl EligibilityPolicy for PolicySnapshot {
                     format!("employee {employee} is not known to staffing"),
                 )],
             },
+        }
+    }
+
+    fn accepted_warnings(&self, employee: EmployeeId, model: &ModelKey) -> Vec<IneligibleReason> {
+        let Some(subject) = self.subjects.get(&employee) else {
+            return Vec::new();
+        };
+        match self.eligible_for(subject, model) {
+            Eligibility::Eligible {
+                via_override: true, ..
+            } => {
+                // The same check without the owner's choices: what they accepted.
+                eligible(
+                    subject,
+                    model,
+                    self.facts.get(model),
+                    &self.tiers,
+                    &self.requirements,
+                    &[],
+                )
+                .reasons()
+                .to_vec()
+            }
+            _ => Vec::new(),
         }
     }
 }
