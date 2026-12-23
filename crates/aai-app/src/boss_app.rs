@@ -53,6 +53,9 @@ pub struct BossAppChoice {
     /// The account as the owner named it, e.g. "Claude Code (your
     /// subscription)" or "Claude Code – Work".
     pub label: String,
+    /// The preset it is, while it keeps the preset's name: the pickers show
+    /// that name in the owner's language, `label` otherwise.
+    pub preset: Option<&'static str>,
     /// Whose plan it uses, e.g. "Claude"; `None` when the app has no
     /// sign-in profile.
     pub plan_of: Option<String>,
@@ -162,6 +165,7 @@ impl AppCore {
             BossAppChoice {
                 app: app_name(&spec),
                 label: label(&spec),
+                preset: aai_extagent::presets::preset_key(&spec),
                 plan_of: profile_of(&spec).map(|p| p.account.to_string()),
                 can_be_boss: block.is_none(),
                 block: block.as_ref().map(|b| b.0),

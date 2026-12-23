@@ -76,6 +76,7 @@ export default {
   noFallbacks: "Aucun agent de secours",
   fallbackCount: { one: "{count} agent de secours", other: "{count} agents de secours" },
   theBoss: "Le patron",
+  bossTitle: "Directeur général",
   readyTitle: "{name} est prête",
   readyBody: "Le patron est recruté. Vous trouverez l'entreprise dans Entreprises.",
   readyBodyTeam: { one: "Le patron est recruté, avec {count} personne du modèle. Vous trouverez l'entreprise dans Entreprises.", other: "Le patron est recruté, avec {count} personnes du modèle. Vous trouverez l'entreprise dans Entreprises." },

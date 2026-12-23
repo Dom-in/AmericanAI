@@ -47,7 +47,7 @@ function useNames(q: ExtApproval) {
   const companies = useCompanies();
   const agents = useQuery({ queryKey: queryKeys.extAgents, queryFn: extAgentsApi.list });
   const agent = agents.data?.find((a) => a.spec.id === q.spec_id);
-  return { company: companies.data?.find((c) => c.id === q.company_id)?.name ?? "", app: agent ? appName(agent.spec.display_name) : q.spec_id, agent };
+  return { company: companies.data?.find((c) => c.id === q.company_id)?.name ?? "", app: agent ? appName(agent.spec.display_name, agent.preset) : q.spec_id, agent };
 }
 
 function Row({ question: q }: { question: ExtApproval }) {

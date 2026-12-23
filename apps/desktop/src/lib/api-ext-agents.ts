@@ -55,6 +55,8 @@ export type ConnectionStatus =
 /** `aai_app::ext_agents::ExtAgentView`. */
 export interface ExtAgentView {
   spec: ExtAgentSpec;
+  /** The built-in app it is (aai-extagent `presets::KEYS`), while it keeps that app's name; see `appName`. */
+  preset?: string | null;
   saved: boolean;
   enabled: boolean;
   /** Account-based (your own subscription) or API access. */
@@ -125,7 +127,12 @@ export type Unusable = "same_vendor" | "not_found" | "off" | "visible_only" | "n
 
 export interface BackupView {
   backup: Backup;
+  /** The backend's English name; `backupName` words it in the owner's language. */
   name: string;
+  /** For an app: the built-in app it is, while it keeps that app's name. */
+  preset?: string | null;
+  /** For a model: the parts `name` is made of. */
+  model?: { account: string; provider: string; model_id: string } | null;
   cost: BackupCost | null;
   unusable: Unusable | null;
   /** The reset it reported for a limit of its own. */
@@ -142,6 +149,8 @@ export interface LimitPlan {
 export interface LimitPlanView {
   agent: string | null;
   agent_name: string | null;
+  /** The built-in app the employee works through, while it keeps that app's name. */
+  agent_preset?: string | null;
   at_limit: AtLimit;
   backups: BackupView[];
   /** What else could be added; refused ones carry the reason. */

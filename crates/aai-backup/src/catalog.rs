@@ -63,7 +63,18 @@ pub fn descriptor_path(archive: &Path) -> PathBuf {
     sibling_with_suffix(archive, DESCRIPTOR_SUFFIX)
 }
 
-/// `americanai-<kind>-<UTC timestamp>-<id suffix>.aaibak`
+/// What a new archive's file name starts with.
+pub(crate) const FILE_PREFIX: &str = "rivobot-";
+
+/// What the names of archives this crate wrote start with: the current
+/// prefix, and the one from before the app was renamed. Archives are
+/// listed, restored and pruned by their descriptors, so both kinds are
+/// handled the same; the prefix only matters where a file has none yet
+/// (an unfinished `.partial`).
+pub(crate) const FILE_PREFIXES: &[&str] = &[FILE_PREFIX, "americanai-"];
+
+/// `rivobot-<kind>-<UTC timestamp>-<id suffix>.aaibak` (`americanai-` before
+/// the rename; see [`FILE_PREFIXES`]).
 pub(crate) fn archive_file_name(
     kind: BackupKind,
     created_at: DateTime<Utc>,
@@ -75,7 +86,7 @@ pub(crate) fn archive_file_name(
         .collect();
     let suffix = &compact[compact.len().saturating_sub(8)..];
     format!(
-        "americanai-{}-{}-{}.{}",
+        "{FILE_PREFIX}{}-{}-{}.{}",
         kind.as_str().replace('_', "-"),
         created_at.format("%Y%m%dT%H%M%SZ"),
         suffix,
@@ -197,7 +208,33 @@ mod tests {
                 at,
                 "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b"
             ),
-            "americanai-pre-migration-20260301T102030Z-2e3f4a5b.aaibak"
+            "rivobot-pre-migration-20260301T102030Z-2e3f4a5b.aaibak"
+        );
+    }
+
+    #[test]
+    fn archives_under_the_old_and_the_new_name_are_both_catalogued() {
+        let dir = tempfile::tempdir().unwrap();
+        for name in [
+            "americanai-scheduled-20260101T000000Z-0badf00d.aaibak",
+            "rivobot-scheduled-20260102T000000Z-deadbeef.aaibak",
+        ] {
+            let path = dir.path().join(name);
+            fs::write(&path, b"12345").unwrap();
+            write_descriptor(&path, &descriptor(name, 5)).unwrap();
+        }
+        let mut found: Vec<String> = scan_destination(dir.path())
+            .unwrap()
+            .into_iter()
+            .map(|a| a.descriptor.file_name)
+            .collect();
+        found.sort();
+        assert_eq!(
+            found,
+            [
+                "americanai-scheduled-20260101T000000Z-0badf00d.aaibak",
+                "rivobot-scheduled-20260102T000000Z-deadbeef.aaibak"
+            ]
         );
     }
 

@@ -76,6 +76,7 @@ export default {
   noFallbacks: "Keine Ersatzagenten",
   fallbackCount: { one: "{count} Ersatzagent", other: "{count} Ersatzagenten" },
   theBoss: "Der Chef",
+  bossTitle: "Geschäftsführung",
   readyTitle: "{name} ist bereit",
   readyBody: "Der Chef ist eingestellt. Sie finden das Unternehmen unter Unternehmen.",
   readyBodyTeam: { one: "Der Chef ist eingestellt, mit {count} Person aus der Vorlage. Sie finden das Unternehmen unter Unternehmen.", other: "Der Chef ist eingestellt, mit {count} Personen aus der Vorlage. Sie finden das Unternehmen unter Unternehmen." },

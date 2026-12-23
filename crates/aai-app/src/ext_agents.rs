@@ -84,6 +84,9 @@ impl AccessKind {
 #[derive(Debug, Clone, Serialize)]
 pub struct ExtAgentView {
     pub spec: ExternalAgentSpec,
+    /// The preset it is, while it keeps the preset's name: the screens show
+    /// that name in the owner's language, `spec.display_name` otherwise.
+    pub preset: Option<&'static str>,
     /// False for a preset the owner has not added yet.
     pub saved: bool,
     pub enabled: bool,
@@ -130,6 +133,11 @@ fn runs_the_same(old: &ExternalAgentSpec, new: &ExternalAgentSpec) -> bool {
 /// works on the owner's own sign-in (their account and plan) to work.
 /// Shown as is; the app translates it.
 pub const OWNERS_OWN_ACCOUNT: &str = "only the owner can do this: the agent app works on the owner's own account and plan, so ask the owner";
+
+/// Refusal when someone other than the owner would accept, for the owner,
+/// what an API key exposes to an agent app ([`API_KEY_EXPOSURE_WARNING`]).
+/// Shown as is; the app translates it.
+pub const OWNERS_KEY_WARNING: &str = "only the owner can do this: accepting what an API key exposes to the agent app is the owner's decision, so ask the owner";
 
 /// Refusal when someone other than the owner would put the owner's own
 /// ChatGPT plan to work. Shown as is; the app translates it.
@@ -295,6 +303,7 @@ impl AppCore {
                 None
             });
         ExtAgentView {
+            preset: aai_extagent::presets::preset_key(&spec),
             warnings: warnings_of(&spec),
             access: AccessKind::of(spec.auth.mode),
             owners_sign_in: may_use_owners_sign_in(&spec),
@@ -357,6 +366,12 @@ impl AppCore {
     ) -> CoreResult<StoredSpec> {
         require_human(actor, "add or change an external agent")?;
         require_owner_for(actor, &spec)?;
+        // Only the owner accepts what an API key exposes to the app: the key
+        // is the owner's, and so is what it costs.
+        if spec.auth.mode == AuthMode::ApiKey && spec.api_key_exposure_acknowledged {
+            require_owner(actor)
+                .map_err(|_| CoreError::PermissionDenied(OWNERS_KEY_WARNING.into()))?;
+        }
         let existing = self.ext_agents.store.get_spec(&spec.id).await?;
         let spec = accounts::with_known_folder(spec, existing.as_ref())?;
         spec.validate()?;

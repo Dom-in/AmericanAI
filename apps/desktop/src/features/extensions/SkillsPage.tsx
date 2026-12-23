@@ -3,7 +3,7 @@ import { GraduationCap, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/Dialog";
 import { Badge, Button, EmptyState, ErrorState, IconButton, Page, Panel, Skeleton, Status, Switch } from "@/components/ui";
-import { extensionsApi, type SkillPackageView, type SkillReview } from "@/lib/api-extensions";
+import { extensionsApi, type SkillInfo, type SkillPackageView, type SkillReview } from "@/lib/api-extensions";
 import { queryKeys } from "@/lib/events";
 import { MoreOptions } from "@/features/tasks/MoreOptions";
 import { PACKAGE_STATUS, VERSION_STATE, permissionItems } from "@/lib/extensions";
@@ -73,6 +73,15 @@ export function SkillsPage() {
       <SkillReviewDialog review={review} onClose={() => setReview(null)} />
     </Page>
   );
+}
+
+/**
+ * A skill's name on this page: a built-in skill's `display-name` (the slug stays its id, for
+ * installed copies and permissions), any other skill's slug as before.
+ */
+export function skillTitle(firstParty: boolean, s: Pick<SkillInfo, "skill" | "metadata">): string {
+  const shown = firstParty ? s.metadata?.["display-name"]?.trim() : undefined;
+  return shown || s.skill.name;
 }
 
 /** The name employees' permissions use for a skill. */
@@ -167,7 +176,7 @@ function PackagePanel({ view, names, translated, onReview }: { view: SkillPackag
           {view.skills.map((s) => (
             <li key={s.skill.name}>
               <span>
-                <strong title={toolId(p.id, s.skill.name)}>{s.skill.name}</strong>
+                <strong title={toolId(p.id, s.skill.name)}>{skillTitle(p.first_party, s)}</strong>
                 <br />
                 <span className="muted selectable">{translated.get(`${p.id}/${s.skill.name}`) ?? s.description}</span>
                 {s.allowed_tools.length > 0 && (

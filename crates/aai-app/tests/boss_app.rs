@@ -337,6 +337,7 @@ async fn a_new_company_can_start_with_its_boss_in_claude_code() {
         },
         boss_staffing_mode: BossSetupMode::Off,
         accept_warnings: true,
+        boss_title: None,
     };
     let r = w
         .core

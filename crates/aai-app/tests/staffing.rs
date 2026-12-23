@@ -94,6 +94,46 @@ fn request(account: AccountId, mode: BossSetupMode) -> CreateCompanyRequest {
         boss_chain: boss_chain(account),
         boss_staffing_mode: mode,
         accept_warnings: false,
+        boss_title: None,
+    }
+}
+
+#[tokio::test]
+async fn a_new_boss_gets_the_title_the_screen_sent_in_the_owners_language() {
+    let core = AppCore::open_in_memory().await.unwrap();
+    let owner = owner(&core).await;
+    let account = connected(&core).await;
+    let cases = [
+        ("Blank", None, Some(" Prezes zarządu "), "Prezes zarządu"),
+        (
+            "From a template",
+            Some("software_studio"),
+            Some("Prezes zarządu"),
+            "Prezes zarządu",
+        ),
+        ("No title sent", None, None, "Chief Executive Officer"),
+        (
+            "Blank title sent",
+            None,
+            Some("  "),
+            "Chief Executive Officer",
+        ),
+    ];
+    for (name, template, title, expected) in cases {
+        let base = request(account, BossSetupMode::AskMe);
+        let req = CreateCompanyRequest {
+            basics: CompanyBasics {
+                name: name.into(),
+                mission: "Make things".into(),
+                template_id: template.map(Into::into),
+            },
+            accept_warnings: true,
+            boss_title: title.map(Into::into),
+            ..base
+        };
+        let made = core.create_company_with_boss(&owner, &req).await.unwrap();
+        let ceo = core.org.get_employee(made.ceo_id).await.unwrap();
+        assert_eq!(ceo.title, expected, "{name}");
     }
 }
 

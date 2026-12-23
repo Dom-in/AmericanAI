@@ -76,6 +76,7 @@ export default {
   noFallbacks: "No backup agents",
   fallbackCount: { one: "{count} backup agent", other: "{count} backup agents" },
   theBoss: "The boss",
+  bossTitle: "Chief Executive Officer",
   readyTitle: "{name} is ready",
   readyBody: "The boss is hired. You can find the company under Companies.",
   readyBodyTeam: { one: "The boss is hired, with {count} person from the template. You can find the company under Companies.", other: "The boss is hired, with {count} people from the template. You can find the company under Companies." },

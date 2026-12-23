@@ -311,7 +311,7 @@ export function stepProblem(step: StepId, draft: WizardDraft, ctx: WizardContext
       if (draft.boss_app_id) {
         const app = selectedApp(draft, ctx);
         if (!app) return t("companyWizard.chosenGone");
-        if (!app.selectable) return t("companyWizard.cannotBeBoss", { name: app.choice.label, reason: app.reason ?? t("companyWizard.notAllowed") });
+        if (!app.selectable) return t("companyWizard.cannotBeBoss", { name: app.label, reason: app.reason ?? t("companyWizard.notAllowed") });
         return null;
       }
       if (!draft.boss_item_id) return t("companyWizard.chooseBoss");
@@ -353,7 +353,7 @@ export function buildCreateRequest(draft: WizardDraft, ctx: WizardContext): Crea
   const basics = { name: draft.basics.name.trim(), mission: draft.basics.mission.trim(), template_id: draft.basics.template_id };
   const app = draft.boss_app_id ? selectedApp(draft, ctx) : null;
   if (app) {
-    return { basics, boss: null, boss_app: app.choice.agent_id, boss_chain: { version: 1, employee_id: DRAFT_BOSS_ID, steps: [] }, boss_staffing_mode: draft.boss_staffing_mode, accept_warnings: false };
+    return { basics, boss: null, boss_app: app.choice.agent_id, boss_chain: { version: 1, employee_id: DRAFT_BOSS_ID, steps: [] }, boss_staffing_mode: draft.boss_staffing_mode, accept_warnings: false, boss_title: t("companyWizard.bossTitle") };
   }
   const chosen = selectedCandidate(draft, ctx);
   if (!chosen || !draft.boss_chain) return null;
@@ -365,6 +365,7 @@ export function buildCreateRequest(draft: WizardDraft, ctx: WizardContext): Crea
     boss_staffing_mode: draft.boss_staffing_mode,
     // The review lists every warning; creating the company is the owner's confirmation.
     accept_warnings: chainWarnings(draft, ctx).length > 0,
+    boss_title: t("companyWizard.bossTitle"),
   };
 }
 
@@ -456,7 +457,7 @@ export function summarise(draft: WizardDraft, ctx: WizardContext): SummaryRow[] 
       detail: template ? plural("companyWizard.templateHires", Math.max(0, template.headcount - 1)) : t("companyWizard.onlyBoss"),
     },
     app
-      ? { step: "boss", label: t("companyWizard.rowBoss"), value: app.choice.label, detail: t("bossApp.reviewDetail", { app: app.choice.app, cost: app.cost }) }
+      ? { step: "boss", label: t("companyWizard.rowBoss"), value: app.label, detail: t("bossApp.reviewDetail", { app: app.choice.app, cost: app.cost }) }
       : {
       step: "boss",
       label: t("companyWizard.rowBoss"),

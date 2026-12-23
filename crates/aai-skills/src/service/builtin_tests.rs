@@ -72,6 +72,27 @@ fn every_builtin_skill_is_strictly_valid_and_scans_clean() {
     }
 }
 
+/// The slug stays `working-in-americanai`, because installed copies,
+/// assignments and the tool names employees' permissions use refer to it;
+/// the name shown on Marketplace › Skills and the Skills page is RivoBot's.
+#[test]
+fn working_in_rivobot_keeps_its_slug_and_shows_the_new_name() {
+    const SKILL: &str = "working-in-americanai";
+    let files = builtin_files();
+    let skill_md = &files
+        .iter()
+        .find(|(p, _)| *p == "working-in-americanai/SKILL.md")
+        .expect("SKILL.md is embedded")
+        .1;
+    let parsed = parse_skill_md(skill_md, ParseMode::Strict, Some(SKILL)).unwrap();
+    assert_eq!(parsed.meta.name, SKILL);
+    assert_eq!(
+        crate::market::display_name(SKILL, &parsed.meta.metadata),
+        "Working in RivoBot"
+    );
+    assert!(BUILTIN_DEFAULT_ON.contains(&SKILL) && BUILTIN_FEATURED.contains(&SKILL));
+}
+
 /// Token-frugal working is loaded for every employee, so it must stay cheap.
 #[test]
 fn token_frugal_working_is_compact_and_requests_nothing() {

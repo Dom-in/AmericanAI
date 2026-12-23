@@ -445,7 +445,7 @@ function BossApps({ apps, options, draft, onChoose, onRetry }: { apps: Load<Boss
       <p className="cw-note">{t("bossApp.groupNote")}</p>
       <div className="cw-options cw-options-pool">
         {options.map((a) => (
-          <RadioCard key={a.choice.agent_id} name="cw-boss" checked={draft.boss_app_id === a.choice.agent_id} disabled={!a.selectable} onChange={() => onChoose(a)} title={a.choice.label} icon={<Terminal className="template-icon" size={16} aria-hidden />} meta={a.cost} reason={a.reason} />
+          <RadioCard key={a.choice.agent_id} name="cw-boss" checked={draft.boss_app_id === a.choice.agent_id} disabled={!a.selectable} onChange={() => onChoose(a)} title={a.label} icon={<Terminal className="template-icon" size={16} aria-hidden />} meta={a.cost} reason={a.reason} />
         ))}
       </div>
     </fieldset>
