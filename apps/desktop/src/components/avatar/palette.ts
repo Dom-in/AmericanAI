@@ -4,7 +4,7 @@
  *
  * Rules, held by avatar.test.ts:
  * - every ground holds 3:1 on every surface a list row uses, in both themes;
- * - every plumage holds 3:1 on every ground, so the bird itself always reads;
+ * - every face holds 3:1 on every ground, so the robot itself always reads;
  * - nothing comes close to a status colour or to the orange of the owner's messages, so an avatar
  *   never looks like a warning, a result or something the owner said.
  */
@@ -24,16 +24,19 @@ export const GROUNDS = {
 export const INK = "#24222e";
 export const CREAM = "#f8f1e3";
 
-/** Body colours. `trims` are the crest, beak and marking colours that stay visible on that body. */
-export const PLUMAGE = {
-  cream: { body: CREAM, trims: ["lemon", "pink", "aqua", "ink"] },
-  ink: { body: INK, trims: ["lemon", "pink", "aqua", "lilac"] },
-  lemon: { body: "#f8e896", trims: ["pink", "aqua", "lilac", "ink"] },
-  mint: { body: "#c6eee5", trims: ["lemon", "pink", "lilac", "ink"] },
-  blush: { body: "#fbd8e6", trims: ["lemon", "aqua", "lilac", "ink"] },
-  lilac: { body: "#e5dcfe", trims: ["lemon", "pink", "aqua", "ink"] },
-  sky: { body: "#cfe5f8", trims: ["lemon", "pink", "lilac", "ink"] },
-} as const satisfies Record<string, { body: string; trims: readonly TrimName[] }>;
+/**
+ * Face colours of a robot, also the walls of a workshop. `trims` are the antenna light, ear and
+ * marking colours that stay visible on that face.
+ */
+export const FACES = {
+  cream: { face: CREAM, trims: ["lemon", "pink", "aqua", "ink"] },
+  ink: { face: INK, trims: ["lemon", "pink", "aqua", "lilac"] },
+  lemon: { face: "#f8e896", trims: ["pink", "aqua", "lilac", "ink"] },
+  mint: { face: "#c6eee5", trims: ["lemon", "pink", "lilac", "ink"] },
+  blush: { face: "#fbd8e6", trims: ["lemon", "aqua", "lilac", "ink"] },
+  lilac: { face: "#e5dcfe", trims: ["lemon", "pink", "aqua", "ink"] },
+  sky: { face: "#cfe5f8", trims: ["lemon", "pink", "lilac", "ink"] },
+} as const satisfies Record<string, { face: string; trims: readonly TrimName[] }>;
 
 export const TRIMS = {
   lemon: "#ffe987",
@@ -44,5 +47,5 @@ export const TRIMS = {
 } as const;
 
 export type GroundName = keyof typeof GROUNDS;
-export type PlumageName = keyof typeof PLUMAGE;
+export type FaceName = keyof typeof FACES;
 export type TrimName = keyof typeof TRIMS;
