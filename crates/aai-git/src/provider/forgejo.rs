@@ -284,10 +284,16 @@ impl GitProvider for ForgejoProvider {
                 self.probe_write(&format!("{base}/pulls")).await
             }
             TokenRight::Issues => self.probe_write(&format!("{base}/issues")).await,
-            TokenRight::Actions => {
-                self.probe_read(&format!("{base}/actions/runs?limit=1"))
-                    .await
-            }
+            // A server without Actions (an older Forgejo, or Actions turned
+            // off) has no such route and answers 404: the right cannot be
+            // established there, which is not a failure of the check.
+            TokenRight::Actions => match self
+                .probe_read(&format!("{base}/actions/runs?limit=1"))
+                .await
+            {
+                Err(GitError::NotFound { .. }) => Ok(RightState::Unknown),
+                other => other,
+            },
             TokenRight::Statuses => {
                 let branch = self.get_repository(repo).await?.default_branch;
                 self.probe_read(&format!("{base}/commits/{}/status?limit=1", enc(&branch)))
@@ -424,8 +430,12 @@ impl GitProvider for ForgejoProvider {
         Ok(())
     }
 
-    /// `GET …/pulls`. The branch filters are also applied after reading, so
-    /// an instance that ignores them cannot hand back another branch's PR.
+    /// `GET …/pulls` (`repoListPullRequests`) with `state`, `sort` and
+    /// `limit`, and `page` through the `Link` header. The operation has no
+    /// branch filter, so head and base are matched after reading.
+    /// A lookup by head branch reads every page (up to the internal bound of
+    /// pages, the most recently updated first) and returns the matches as one
+    /// page: the pull request may be on any page, not only the first.
     async fn list_pull_requests(
         &self,
         repo: &RepoRef,
@@ -435,24 +445,30 @@ impl GitProvider for ForgejoProvider {
             .head
             .as_ref()
             .map(|h| h.split_once(':').map_or(h.as_str(), |(_, b)| b).to_string());
-        let first = format!(
-            "{}/pulls{}",
-            repo_path(repo),
-            query(&[
-                ("state", Some(q.state.as_str().into())),
-                ("sort", Some("recentupdate".into())),
-                ("head", head.clone()),
-                ("base", q.base.clone()),
-                ("limit", limit(q.per_page)),
-            ])
-        );
-        let mut page = self
-            .page(&start(q.cursor.as_ref(), first), parse_pull)
-            .await?;
-        page.items.retain(|p| {
+        let keep = |p: &PullRequest| {
             head.as_ref().is_none_or(|h| &p.head_ref == h)
                 && q.base.as_ref().is_none_or(|b| &p.base_ref == b)
-        });
+        };
+        let url = |per_page| {
+            format!(
+                "{}/pulls{}",
+                repo_path(repo),
+                query(&[
+                    ("state", Some(q.state.as_str().into())),
+                    ("sort", Some("recentupdate".into())),
+                    ("limit", limit(per_page)),
+                ])
+            )
+        };
+        if head.is_some() && q.cursor.is_none() {
+            let mut items = all_pages(&self.api, url(None), None, parse_pull).await?;
+            items.retain(keep);
+            return Ok(Page { items, next: None });
+        }
+        let mut page = self
+            .page(&start(q.cursor.as_ref(), url(q.per_page)), parse_pull)
+            .await?;
+        page.items.retain(keep);
         Ok(page)
     }
 

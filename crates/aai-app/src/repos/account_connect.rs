@@ -62,7 +62,7 @@ impl AppCore {
                     )));
                 }
                 let connected = match c.replace {
-                    Some(id) => self.git.rotate_token(id, c.token).await,
+                    Some(id) => self.git.rotate_token(id, c.provider, c.token).await,
                     None => {
                         self.git
                             .connect_account(NewGitAccount {
