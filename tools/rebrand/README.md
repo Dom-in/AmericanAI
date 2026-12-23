@@ -41,8 +41,11 @@ AmericanAI is kept as a deliberate mention.
 The NSIS installer names its uninstall entry, folder and shortcuts after the product name, so
 RivoBot would install next to AmericanAI. `apps/desktop/src-tauri/windows/installer-hooks.nsh` runs
 the old uninstaller silently after RivoBot is installed, without `/DELETEAPPDATA`, so the shared
-data folder is kept. Check it with `tools/rebrand/test-installer-hooks.ps1` (needs `makensis.exe`;
-it uses a made-up program name, never the real one).
+data folder is kept. That uninstaller deletes the AmericanAI shortcuts, and the in-app updater
+(`/UPDATE`) only updates shortcuts that already exist, so the hook then creates `RivoBot.lnk` in
+the Start menu, and on the desktop if there was an old one there. Check it with
+`tools/rebrand/test-installer-hooks.ps1` (needs `makensis.exe`; it uses a made-up program name and
+test folders, never the real program, Start menu or desktop).
 
 ## For the owner
 
