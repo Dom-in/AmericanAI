@@ -47,10 +47,22 @@ pub trait RepoSelection: Send + Sync {
     async fn selected(&self, repo: RepositoryId) -> CiResult<bool>;
 }
 
-/// Builds a GitHub client for a connected repository.
+/// Builds a client for a connected repository.
 #[async_trait]
 pub trait ClientFactory: Send + Sync {
+    /// A GitHub client. Refuses other servers: callers of this ask GitHub's
+    /// own questions.
     async fn client_for(&self, repo: RepositoryId) -> CiResult<(RepoRef, Arc<dyn GitHubApi>)>;
+
+    /// A client for the CI watch and review comments, which also know
+    /// Forgejo ([`GitHubApi::host`] says which). GitHub only unless a
+    /// factory says otherwise.
+    async fn watch_client_for(
+        &self,
+        repo: RepositoryId,
+    ) -> CiResult<(RepoRef, Arc<dyn GitHubApi>)> {
+        self.client_for(repo).await
+    }
 }
 
 /// Fix tasks through the task engine: created as the system with origin
@@ -189,9 +201,12 @@ impl StoredAccountClients {
     }
 }
 
-#[async_trait]
-impl ClientFactory for StoredAccountClients {
-    async fn client_for(&self, repo: RepositoryId) -> CiResult<(RepoRef, Arc<dyn GitHubApi>)> {
+impl StoredAccountClients {
+    /// The repository, its enabled account and its token.
+    async fn account_of(
+        &self,
+        repo: RepositoryId,
+    ) -> CiResult<(aai_git::ConnectedRepo, aai_git::GitAccount, String)> {
         let r = self
             .repos
             .get(repo)
@@ -211,21 +226,66 @@ impl ClientFactory for StoredAccountClients {
                 account.display_name
             )));
         }
-        if account.provider != aai_git::ProviderKind::GitHub {
-            // Said plainly, not faked: these features read GitHub's own APIs.
+        if !matches!(
+            account.provider,
+            aai_git::ProviderKind::GitHub | aai_git::ProviderKind::Forgejo
+        ) {
             return Err(CiError::invalid(format!(
-                "{} is not on GitHub: test-result follow-up, automations started by events \
-                 and channel updates work with GitHub repositories only for now",
+                "{} is on a server this app does not read test results from",
                 r.full_name()
             )));
         }
         let token = self.tokens.get(&account.token_ref())?.ok_or_else(|| {
             CiError::MissingCredential(format!("no token for '{}'", account.display_name))
         })?;
+        Ok((r, account, token))
+    }
+}
+
+#[async_trait]
+impl ClientFactory for StoredAccountClients {
+    async fn client_for(&self, repo: RepositoryId) -> CiResult<(RepoRef, Arc<dyn GitHubApi>)> {
+        let (r, account, token) = self.account_of(repo).await?;
+        if account.provider != aai_git::ProviderKind::GitHub {
+            // Said plainly, not faked: these features read GitHub's own APIs.
+            return Err(CiError::invalid(format!(
+                "{} is not on GitHub: automations started by events and channel updates \
+                 work with GitHub repositories only for now",
+                r.full_name()
+            )));
+        }
         let base = account
             .base_url
             .clone()
             .unwrap_or_else(|| "https://api.github.com".to_string());
         Ok((r.repo_ref(), Arc::new(RestGitHub::new(&base, &token)?)))
+    }
+
+    async fn watch_client_for(
+        &self,
+        repo: RepositoryId,
+    ) -> CiResult<(RepoRef, Arc<dyn GitHubApi>)> {
+        let (r, account, token) = self.account_of(repo).await?;
+        let api = match account.provider {
+            aai_git::ProviderKind::Forgejo => {
+                // The API base the account was connected with
+                // (`forgejo_api_base`); the token goes only there.
+                let base = account.base_url.clone().ok_or_else(|| {
+                    CiError::invalid(format!(
+                        "git account '{}' has no Forgejo server address",
+                        account.display_name
+                    ))
+                })?;
+                RestGitHub::forgejo(&base, &token)?
+            }
+            _ => RestGitHub::new(
+                account
+                    .base_url
+                    .as_deref()
+                    .unwrap_or("https://api.github.com"),
+                &token,
+            )?,
+        };
+        Ok((r.repo_ref(), Arc::new(api)))
     }
 }

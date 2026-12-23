@@ -101,6 +101,7 @@ impl CiWatcher {
                     evidence: ev.jobs,
                     failed_checks: failed.checks.to_vec(),
                     omitted_jobs: ev.omitted,
+                    host: api.host(),
                 };
                 match self.sink.create_fix_task(&request).await {
                     Ok(task) => {

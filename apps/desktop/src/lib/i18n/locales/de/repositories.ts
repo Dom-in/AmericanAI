@@ -328,6 +328,7 @@ export default {
   "ciWatch.saveFailed": "Die CI-Einstellungen konnten nicht gespeichert werden",
   "ciWatch.switch": "CI bei Pull-Requests von Agenten beobachten",
   "ciWatch.body": "Wenn eine Prüfung fehlschlägt, erhält der Mitarbeiter, der den Pull-Request geöffnet hat, eine Aufgabe zur Behebung. GitHub wird nur gelesen; nichts wird erneut ausgeführt.",
+  "ciWatch.bodyForgejo": "Wenn eine Prüfung fehlschlägt, erhält der Mitarbeiter, der den Pull-Request geöffnet hat, eine Aufgabe zur Behebung. Forgejo wird nur gelesen; nichts wird erneut ausgeführt. Forgejo stellt keine Job-Protokolle bereit, daher nennt die Aufgabe die fehlgeschlagenen Prüfungen.",
   "ciWatch.attempts": "Behebungsversuche, bevor Sie benachrichtigt werden",
   "ciWatch.attemptsHint": "{min} bis {max}. Ein grüner Lauf setzt den Zähler zurück.",
   "ciWatch.save": "CI-Einstellungen speichern",

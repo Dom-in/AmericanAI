@@ -204,7 +204,7 @@ impl CiWatcher {
         if due.is_empty() {
             return Ok(());
         }
-        let (repo, api) = self.clients.client_for(repo_id).await?;
+        let (repo, api) = self.clients.watch_client_for(repo_id).await?;
         if er.rate_limited_until.is_some() {
             self.store.set_rate_limited(repo_id, None).await?;
         }

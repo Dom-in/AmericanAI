@@ -328,6 +328,7 @@ export default {
   "ciWatch.saveFailed": "Det gick inte att spara CI-inställningarna",
   "ciWatch.switch": "Bevaka CI för agenternas pull requests",
   "ciWatch.body": "När en kontroll misslyckas får medarbetaren som öppnade pull requesten en uppgift att åtgärda den. GitHub läses bara; inget körs om.",
+  "ciWatch.bodyForgejo": "När en kontroll misslyckas får medarbetaren som öppnade pull requesten en uppgift att åtgärda den. Forgejo läses bara; inget körs om. Forgejo lämnar inte ut jobbloggar, så uppgiften nämner de kontroller som misslyckades.",
   "ciWatch.attempts": "Åtgärdsförsök innan du får besked",
   "ciWatch.attemptsHint": "{min} till {max}. En grön körning startar om räkningen.",
   "ciWatch.save": "Spara CI-inställningar",

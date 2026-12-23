@@ -328,6 +328,7 @@ export default {
   "ciWatch.saveFailed": "Nie udało się zapisać ustawień CI",
   "ciWatch.switch": "Obserwuj CI w pull requestach agentów",
   "ciWatch.body": "Gdy sprawdzenie się nie powiedzie, pracownik, który otworzył pull request, dostaje zadanie naprawy. GitHub jest tylko odczytywany; nic nie jest uruchamiane ponownie.",
+  "ciWatch.bodyForgejo": "Gdy sprawdzenie się nie powiedzie, pracownik, który otworzył pull request, dostaje zadanie naprawy. Forgejo jest tylko odczytywane; nic nie jest uruchamiane ponownie. Forgejo nie udostępnia logów zadań, więc zadanie wymienia sprawdzenia, które nie przeszły.",
   "ciWatch.attempts": "Próby naprawy przed powiadomieniem ciebie",
   "ciWatch.attemptsHint": "Od {min} do {max}. Udane testy zerują licznik.",
   "ciWatch.save": "Zapisz ustawienia CI",

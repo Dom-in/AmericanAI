@@ -328,6 +328,7 @@ export default {
   "ciWatch.saveFailed": "Não foi possível salvar as configurações de CI",
   "ciWatch.switch": "Acompanhar a CI nos pull requests de agentes",
   "ciWatch.body": "Quando uma verificação falha, o funcionário que abriu o pull request recebe uma tarefa para corrigi-la. O GitHub só é lido; nada é executado de novo.",
+  "ciWatch.bodyForgejo": "Quando uma verificação falha, o funcionário que abriu o pull request recebe uma tarefa para corrigi-la. O Forgejo só é lido; nada é executado de novo. O Forgejo não fornece logs dos jobs, então a tarefa cita as verificações que falharam.",
   "ciWatch.attempts": "Tentativas de correção antes de você ser avisado",
   "ciWatch.attemptsHint": "De {min} a {max}. Uma execução verde reinicia a contagem.",
   "ciWatch.save": "Salvar configurações de CI",

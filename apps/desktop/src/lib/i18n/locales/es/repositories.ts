@@ -328,6 +328,7 @@ export default {
   "ciWatch.saveFailed": "No se pudieron guardar los ajustes de CI",
   "ciWatch.switch": "Vigilar la CI en los pull requests de agentes",
   "ciWatch.body": "Cuando falla una comprobación, el empleado que abrió el pull request recibe una tarea para corregirla. GitHub solo se lee; no se vuelve a ejecutar nada.",
+  "ciWatch.bodyForgejo": "Cuando falla una comprobación, el empleado que abrió el pull request recibe una tarea para corregirla. Forgejo solo se lee; no se vuelve a ejecutar nada. Forgejo no ofrece registros de los trabajos, así que la tarea nombra las comprobaciones que fallaron.",
   "ciWatch.attempts": "Intentos de corrección antes de avisarte",
   "ciWatch.attemptsHint": "De {min} a {max}. Una ejecución en verde reinicia la cuenta.",
   "ciWatch.save": "Guardar ajustes de CI",

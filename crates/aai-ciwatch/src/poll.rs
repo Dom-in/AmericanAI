@@ -1,12 +1,14 @@
 //! Polling one PR: head commit, workflow runs, check runs and commit
-//! statuses, each with a conditional request, then the verdict.
+//! statuses, each with a conditional request, then the verdict. On Forgejo:
+//! head commit, Actions runs and commit statuses.
 
-use crate::api::{Fetched, GitHubApi, enc, repo_path};
+use crate::api::{Fetched, GitHubApi, Host, enc, repo_path};
 use crate::classify::{
     Verdict, evaluate, parse_external_checks, parse_pull, parse_runs, parse_statuses,
 };
 use crate::error::{CiError, CiResult};
 use crate::failure::FailedCi;
+use crate::forgejo;
 use crate::model::{CheckInfo, CiState};
 use crate::store::{EnabledRepo, PrRow};
 use crate::watcher::{CiWatcher, PrOutcome, after};
@@ -37,6 +39,87 @@ async fn read_results(
         }
         Err(e) => Err(e),
     }
+}
+
+/// GitHub: workflow runs, other apps' check runs and commit statuses, each
+/// conditional on its ETag. Returns the verdict and whether all could be read.
+async fn read_github(
+    api: &dyn GitHubApi,
+    base: &str,
+    sha: &str,
+    row: &mut PrRow,
+) -> CiResult<(Verdict, bool)> {
+    let runs_path = format!("{base}/actions/runs?head_sha={}&per_page=50", enc(sha));
+    if let Fetched::Fresh { json, etag } =
+        api.get_json(&runs_path, row.runs_etag.as_deref()).await?
+    {
+        row.runs = parse_runs(&json)?;
+        row.runs_etag = etag;
+    }
+    let checks_path = format!(
+        "{base}/commits/{}/check-runs?filter=latest&per_page=100",
+        enc(sha)
+    );
+    // GitHub has no Checks right for fine-grained tokens, and an older
+    // token may lack the one for commit statuses. GitHub Actions results
+    // (above) are still watched then, but the state says that some
+    // results could not be read.
+    let checks_read = read_results(
+        api,
+        &checks_path,
+        parse_external_checks,
+        &mut row.checks,
+        &mut row.checks_etag,
+    )
+    .await?;
+    let statuses_path = format!("{base}/commits/{}/status?per_page=100", enc(sha));
+    let statuses_read = read_results(
+        api,
+        &statuses_path,
+        parse_statuses,
+        &mut row.statuses,
+        &mut row.statuses_etag,
+    )
+    .await?;
+    let external = [row.checks.as_slice(), row.statuses.as_slice()].concat();
+    Ok((
+        evaluate(sha, &row.runs, &external),
+        checks_read && statuses_read,
+    ))
+}
+
+/// Forgejo: Actions runs and commit statuses (no check runs exist there).
+/// Read whole each time: Forgejo's lists are small and paged, and an ETag
+/// for one page cannot stand for the others. A token without the right to
+/// a list leaves that list empty and the state partly read.
+async fn read_forgejo(
+    api: &dyn GitHubApi,
+    base: &str,
+    sha: &str,
+    row: &mut PrRow,
+) -> CiResult<(Verdict, bool)> {
+    row.runs_etag = None;
+    row.checks_etag = None;
+    row.statuses_etag = None;
+    row.checks.clear();
+    let mut all_read = true;
+    row.runs = match forgejo::read_runs(api, base, sha).await {
+        Ok(runs) => runs,
+        Err(e) if e.lacks_right() => {
+            all_read = false;
+            Vec::new()
+        }
+        Err(e) => return Err(e),
+    };
+    row.statuses = match forgejo::read_statuses(api, base, sha).await {
+        Ok(statuses) => statuses,
+        Err(e) if e.lacks_right() => {
+            all_read = false;
+            Vec::new()
+        }
+        Err(e) => return Err(e),
+    };
+    Ok((forgejo::evaluate(sha, &row.runs, &row.statuses), all_read))
 }
 
 impl CiWatcher {
@@ -78,43 +161,13 @@ impl CiWatcher {
             .clone()
             .ok_or_else(|| CiError::Decode("pull request without a head commit".into()))?;
 
-        let runs_path = format!("{base}/actions/runs?head_sha={}&per_page=50", enc(&sha));
-        if let Fetched::Fresh { json, etag } =
-            api.get_json(&runs_path, row.runs_etag.as_deref()).await?
-        {
-            row.runs = parse_runs(&json)?;
-            row.runs_etag = etag;
-        }
-        let checks_path = format!(
-            "{base}/commits/{}/check-runs?filter=latest&per_page=100",
-            enc(&sha)
-        );
-        // GitHub has no Checks right for fine-grained tokens, and an older
-        // token may lack the one for commit statuses. GitHub Actions results
-        // (above) are still watched then, but the state says that some
-        // results could not be read.
-        let checks_read = read_results(
-            api,
-            &checks_path,
-            parse_external_checks,
-            &mut row.checks,
-            &mut row.checks_etag,
-        )
-        .await?;
-        let statuses_path = format!("{base}/commits/{}/status?per_page=100", enc(&sha));
-        let statuses_read = read_results(
-            api,
-            &statuses_path,
-            parse_statuses,
-            &mut row.statuses,
-            &mut row.statuses_etag,
-        )
-        .await?;
-        let all_read = checks_read && statuses_read;
+        let (verdict, all_read) = match api.host() {
+            Host::GitHub => read_github(api, &base, &sha, &mut row).await?,
+            Host::Forgejo => read_forgejo(api, &base, &sha, &mut row).await?,
+        };
 
         let cfg = &self.config;
-        let external = [row.checks.as_slice(), row.statuses.as_slice()].concat();
-        let (state, wait, outcome) = match evaluate(&sha, &row.runs, &external) {
+        let (state, wait, outcome) = match verdict {
             Verdict::NoCi if !all_read => (CiState::PartlyRead, cfg.pending_interval, None),
             Verdict::NoCi => (CiState::None, cfg.pending_interval, None),
             Verdict::Pending => (CiState::Pending, cfg.pending_interval, None),

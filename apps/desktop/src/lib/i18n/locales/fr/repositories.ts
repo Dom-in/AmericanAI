@@ -328,6 +328,7 @@ export default {
   "ciWatch.saveFailed": "Impossible d'enregistrer les paramètres de CI",
   "ciWatch.switch": "Surveiller la CI sur les pull requests des agents",
   "ciWatch.body": "Quand une vérification échoue, l'employé qui a ouvert la pull request reçoit une tâche pour la corriger. GitHub est seulement lu ; rien n'est relancé.",
+  "ciWatch.bodyForgejo": "Quand une vérification échoue, l'employé qui a ouvert la pull request reçoit une tâche pour la corriger. Forgejo est seulement lu ; rien n'est relancé. Forgejo ne fournit pas les journaux des jobs, donc la tâche nomme les vérifications en échec.",
   "ciWatch.attempts": "Tentatives de correction avant de vous prévenir",
   "ciWatch.attemptsHint": "De {min} à {max}. Une exécution réussie remet le compteur à zéro.",
   "ciWatch.save": "Enregistrer les paramètres de CI",

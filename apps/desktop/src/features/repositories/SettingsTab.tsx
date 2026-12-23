@@ -191,7 +191,7 @@ export function SettingsTab({ api, view, employees, onChanged, choice, onChoice,
         </Button>
       </div>
 
-      {view.settings.selected_for_agents && (githubOnlyOff(view) ? <GitHubOnlyPanel /> : <CiWatchPanel api={api} view={view} />)}
+      {view.settings.selected_for_agents && <CiWatchPanel api={api} view={view} />}
       {view.settings.selected_for_agents && !githubOnlyOff(view) && <PrCommentsPanel repositoryId={view.repository_id} employees={employees} />}
       {onForgotten && <ForgetRepository api={api} view={view} onForgotten={onForgotten} />}
     </div>
@@ -200,21 +200,9 @@ export function SettingsTab({ api, view, employees, onChanged, choice, onChoice,
 
 // ---- CI watching (aai-ciwatch) ----------------------------------------------------------
 
-/** Test-failure fixes and review-comment tasks read GitHub's own APIs: elsewhere they are switched off, with the reason. */
+/** Review-comment tasks read GitHub's own APIs: elsewhere they are not offered. */
 export function githubOnlyOff(view: Pick<RepoSyncView, "provider">): boolean {
   return view.provider === "forgejo";
-}
-
-function GitHubOnlyPanel() {
-  const t = useT();
-  return (
-    <Panel title={t("repositories.ciWatch.title")}>
-      <div className="rp-form">
-        <Switch checked={false} onChange={() => undefined} label={t("repositories.ciWatch.switch")} disabled />
-        <p className="muted">{t("forgejoAccount.why.testFixes")}</p>
-      </div>
-    </Panel>
-  );
 }
 
 /**
@@ -230,13 +218,13 @@ function CiWatchPanel({ api, view }: { api: RepositoriesApi; view: RepoSyncView 
   return (
     <Panel title={t("repositories.ciWatch.title")}>
       <Loaded load={load} title={t("repositories.ciWatch.loadFailed")} onRetry={reload} lines={2}>
-        {(saved) => <CiWatchForm key={`${saved.enabled}:${saved.max_fix_attempts}`} api={api} repositoryId={id} saved={saved} onSaved={set} />}
+        {(saved) => <CiWatchForm key={`${saved.enabled}:${saved.max_fix_attempts}`} api={api} repositoryId={id} forgejo={view.provider === "forgejo"} saved={saved} onSaved={set} />}
       </Loaded>
     </Panel>
   );
 }
 
-function CiWatchForm({ api, repositoryId, saved, onSaved }: { api: RepositoriesApi; repositoryId: string; saved: CiWatchSettings; onSaved: (s: CiWatchSettings) => void }) {
+export function CiWatchForm({ api, repositoryId, forgejo = false, saved, onSaved }: { api: RepositoriesApi; repositoryId: string; forgejo?: boolean; saved: CiWatchSettings; onSaved: (s: CiWatchSettings) => void }) {
   const t = useT();
   const [draft, setDraft] = useState<CiWatchSettings>(saved);
   const [busy, setBusy] = useState(false);
@@ -260,7 +248,7 @@ function CiWatchForm({ api, repositoryId, saved, onSaved }: { api: RepositoriesA
     <>
       <div className="rp-form">
         <Switch checked={draft.enabled} onChange={(v) => setDraft({ ...draft, enabled: v })} label={t("repositories.ciWatch.switch")} />
-        <p className="muted">{t("repositories.ciWatch.body")}</p>
+        <p className="muted">{t(forgejo ? "repositories.ciWatch.bodyForgejo" : "repositories.ciWatch.body")}</p>
         {draft.enabled && (
           <Field label={t("repositories.ciWatch.attempts")} error={attemptsError} hint={t("repositories.ciWatch.attemptsHint", { min: MIN_CI_FIX_ATTEMPTS, max: MAX_CI_FIX_ATTEMPTS })}>
             {(p) => <input {...p} className="input rp-num-input" type="number" min={MIN_CI_FIX_ATTEMPTS} max={MAX_CI_FIX_ATTEMPTS} step={1} value={draft.max_fix_attempts} onChange={(e) => setDraft({ ...draft, max_fix_attempts: e.currentTarget.valueAsNumber })} />}

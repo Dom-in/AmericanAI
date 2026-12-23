@@ -1,9 +1,14 @@
-//! The slice of the GitHub REST API this crate reads.
+//! The slice of the GitHub REST API this crate reads, and the same for
+//! Forgejo.
 //!
 //! `aai-git`'s `ApiClient` is crate-private, so [`GitHubApi`] is a small
 //! trait here with [`RestGitHub`] built on the same stack (reqwest + rustls,
 //! no redirects followed with the token, versioned headers). See WIRING.md:
 //! this should move into `aai-git` once its client is public.
+//!
+//! A client also says which kind of server it talks to ([`Host`]): the
+//! callers ask a Forgejo server Forgejo's own questions (see `forgejo.rs`),
+//! never GitHub's paths.
 //!
 //! Read-only by construction: the only method is GET.
 
@@ -38,8 +43,31 @@ pub struct LogTail {
     pub truncated: bool,
 }
 
+/// The kind of server a client talks to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Host {
+    #[default]
+    GitHub,
+    /// Any Forgejo instance; paths are under its `/api/v1`.
+    Forgejo,
+}
+
+impl Host {
+    /// The name people know it by, for messages.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::GitHub => "GitHub",
+            Self::Forgejo => "Forgejo",
+        }
+    }
+}
+
 #[async_trait]
 pub trait GitHubApi: Send + Sync {
+    /// Which server this is; GitHub unless said otherwise.
+    fn host(&self) -> Host {
+        Host::GitHub
+    }
     /// GET an API path (`/repos/…`), conditional on `etag` when given.
     async fn get_json(&self, path: &str, etag: Option<&str>) -> CiResult<Fetched>;
     /// At most the last `max_bytes` of a job's log. Never more is held in memory.
@@ -51,29 +79,47 @@ pub trait GitHubApi: Send + Sync {
     ) -> CiResult<LogTail>;
 }
 
-/// [`GitHubApi`] over the REST API (github.com or Enterprise `/api/v3`).
+/// [`GitHubApi`] over the REST API (github.com or Enterprise `/api/v3`), or
+/// over a Forgejo server's API ([`RestGitHub::forgejo`]).
 pub struct RestGitHub {
     http: reqwest::Client,
     base: String,
     auth: HeaderValue,
+    host: Host,
     /// Most bytes downloaded for one log when the server ignores `Range`.
     max_log_download: usize,
 }
 
 impl RestGitHub {
     pub fn new(base_url: &str, token: &str) -> CiResult<Self> {
+        Self::build(base_url, token, Host::GitHub)
+    }
+
+    /// A Forgejo server. `api_base` is the API address as `aai_git`'s
+    /// `forgejo_api_base` makes it (`https://host[/path]/api/v1`). The token
+    /// is sent as `Authorization: token …` (Forgejo's API usage docs).
+    pub fn forgejo(api_base: &str, token: &str) -> CiResult<Self> {
+        Self::build(api_base, token, Host::Forgejo)
+    }
+
+    fn build(base_url: &str, token: &str, host: Host) -> CiResult<Self> {
         let base = base_url.trim().trim_end_matches('/').to_string();
         // Plain http would send the token in cleartext: only a loopback
         // stand-in (tests, local proxies) may use it.
         if !(base.starts_with("https://") || is_loopback_http(&base)) {
-            return Err(CiError::invalid(
-                "GitHub API base URL must start with https:// (http:// only for a loopback address)",
-            ));
+            return Err(CiError::invalid(format!(
+                "the {} API address must start with https:// (http:// only for a loopback address)",
+                host.name()
+            )));
         }
         if token.trim().is_empty() {
             return Err(CiError::MissingCredential("empty access token".into()));
         }
-        let mut auth = HeaderValue::from_str(&format!("Bearer {}", token.trim()))
+        let scheme = match host {
+            Host::GitHub => "Bearer",
+            Host::Forgejo => "token",
+        };
+        let mut auth = HeaderValue::from_str(&format!("{scheme} {}", token.trim()))
             .map_err(|_| CiError::invalid("the access token is not a valid header value"))?;
         auth.set_sensitive(true);
         let http = reqwest::Client::builder()
@@ -88,6 +134,7 @@ impl RestGitHub {
             http,
             base,
             auth,
+            host,
             max_log_download: 16 * 1024 * 1024,
         })
     }
@@ -98,11 +145,16 @@ impl RestGitHub {
     }
 
     fn api_get(&self, path: &str) -> reqwest::RequestBuilder {
-        self.http
+        let rb = self
+            .http
             .get(format!("{}{path}", self.base))
-            .header(reqwest::header::AUTHORIZATION, self.auth.clone())
-            .header(reqwest::header::ACCEPT, "application/vnd.github+json")
-            .header("x-github-api-version", API_VERSION)
+            .header(reqwest::header::AUTHORIZATION, self.auth.clone());
+        match self.host {
+            Host::GitHub => rb
+                .header(reqwest::header::ACCEPT, "application/vnd.github+json")
+                .header("x-github-api-version", API_VERSION),
+            Host::Forgejo => rb.header(reqwest::header::ACCEPT, "application/json"),
+        }
     }
 
     /// A log redirect target. It carries its own signature, so the token is
@@ -123,6 +175,10 @@ impl RestGitHub {
 
 #[async_trait]
 impl GitHubApi for RestGitHub {
+    fn host(&self) -> Host {
+        self.host
+    }
+
     async fn get_json(&self, path: &str, etag: Option<&str>) -> CiResult<Fetched> {
         if !path.starts_with('/') {
             return Err(CiError::invalid("API path must start with /"));
@@ -166,6 +222,11 @@ impl GitHubApi for RestGitHub {
         job_id: u64,
         max_bytes: usize,
     ) -> CiResult<LogTail> {
+        if self.host == Host::Forgejo {
+            // Forgejo's API has no job log route; its failures are read from
+            // commit statuses instead.
+            return Err(CiError::NotFound("Forgejo has no job log API".into()));
+        }
         let path = format!(
             "/repos/{}/{}/actions/jobs/{job_id}/logs",
             enc(&repo.owner),

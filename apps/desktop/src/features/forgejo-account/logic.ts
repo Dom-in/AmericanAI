@@ -38,5 +38,5 @@ export function addressProblem(address: string): "empty" | "not_secure" | null {
  * What GitHub has here and Forgejo does not get in this version, each shown switched off
  * with its reason: they read GitHub's own APIs (aai-ciwatch), or GitHub's hosted tools.
  */
-export const NOT_FOR_FORGEJO = ["events", "testFixes", "channels", "tools"] as const;
+export const NOT_FOR_FORGEJO = ["events", "channels", "tools"] as const;
 export type NotForForgejo = (typeof NOT_FOR_FORGEJO)[number];

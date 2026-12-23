@@ -1,6 +1,10 @@
 //! A loopback stand-in for the GitHub endpoints the CI watch reads (pulls,
 //! workflow runs, jobs, job logs with their redirect, check runs), with ETags.
 //! github.com is never contacted.
+//!
+//! [`fake_forgejo`] serves the Forgejo routes instead (under `/api/v1`, with
+//! the response shapes of Forgejo's swagger file) and answers every other
+//! path with 404, so a GitHub-only question shows up in the requests.
 #![allow(dead_code)]
 
 use axum::Router;
@@ -52,6 +56,10 @@ pub struct Inner {
     pub ignore_range: bool,
     pub fail_next: FailNext,
     pub requests: Vec<Seen>,
+    /// Forgejo: `Authorization: token …` instead of `Bearer …`.
+    pub forgejo: bool,
+    /// Forgejo: the line comments of each review.
+    pub review_comments: HashMap<u64, Vec<Value>>,
 }
 
 #[derive(Clone, Default)]
@@ -122,8 +130,9 @@ fn gate(s: &Fake, req: &Request, conditional: bool) -> Result<String, Response> 
         range: header(h, "range"),
         status,
     };
+    let scheme = if st.forgejo { "token" } else { "Bearer" };
     if !req.uri().path().starts_with("/blob/")
-        && header(h, "authorization").as_deref() != Some(&format!("Bearer {TOKEN}"))
+        && header(h, "authorization").as_deref() != Some(&format!("{scheme} {TOKEN}"))
     {
         st.requests.push(seen(401));
         return Err((StatusCode::UNAUTHORIZED, r#"{"message":"Bad credentials"}"#).into_response());
@@ -258,7 +267,7 @@ fn page(items: &[Value], query: &str) -> Value {
                 .ok()
         })
     };
-    let per = number("per_page").unwrap_or(30);
+    let per = number("per_page").or_else(|| number("limit")).unwrap_or(30);
     let skip = (number("page").unwrap_or(1) - 1) * per;
     items.iter().skip(skip).take(per).cloned().collect()
 }
@@ -333,6 +342,150 @@ async fn blob(State(s): State<Fake>, Path(id): Path<u64>, req: Request) -> Respo
         }
         _ => (StatusCode::OK, log).into_response(),
     }
+}
+
+/// A Forgejo `ActionRun`.
+pub fn forgejo_run(id: u64, sha: &str, status: &str) -> Value {
+    json!({"id": id, "title": "Fix things", "workflow_id": "ci.yml", "commit_sha": sha,
+           "event": "pull_request", "status": status, "need_approval": false,
+           "html_url": format!("https://forge.test/acme/widgets/actions/runs/{id}")})
+}
+
+/// A Forgejo `CommitStatus`; `run` makes it one written by Forgejo Actions.
+pub fn forgejo_status(context: &str, status: &str, description: &str, run: Option<u64>) -> Value {
+    let url = match run {
+        Some(r) => format!("https://forge.test/acme/widgets/actions/runs/{r}/jobs/0"),
+        None => "https://ci.example/build/9".into(),
+    };
+    json!({"id": 1, "context": context, "status": status, "description": description,
+           "target_url": url, "created_at": "2026-12-20T10:00:00Z"})
+}
+
+async fn forgejo_runs(State(s): State<Fake>, req: Request) -> Response {
+    let tag = match gate(&s, &req, false) {
+        Ok(t) => t,
+        Err(r) => return r,
+    };
+    let q = req.uri().query().unwrap_or("").to_string();
+    let sha = q
+        .split('&')
+        .find_map(|p| p.strip_prefix("head_sha="))
+        .unwrap_or("")
+        .to_string();
+    let st = s.lock();
+    let list: Vec<Value> = st
+        .runs
+        .iter()
+        .filter(|r| r["commit_sha"] == sha.as_str())
+        .cloned()
+        .collect();
+    json_with_etag(
+        tag,
+        json!({"total_count": list.len(), "workflow_runs": list}),
+    )
+}
+
+async fn forgejo_statuses(State(s): State<Fake>, req: Request) -> Response {
+    if s.lock().statuses_forbidden {
+        return refused(&s);
+    }
+    let tag = match gate(&s, &req, false) {
+        Ok(t) => t,
+        Err(r) => return r,
+    };
+    let st = s.lock();
+    let list = page(&st.statuses, req.uri().query().unwrap_or(""));
+    json_with_etag(
+        tag,
+        json!({"state": "pending", "sha": st.head_sha, "total_count": st.statuses.len(), "statuses": list}),
+    )
+}
+
+async fn forgejo_review_comments(
+    State(s): State<Fake>,
+    Path((_o, _r, _n, id)): Path<(String, String, u64, u64)>,
+    req: Request,
+) -> Response {
+    let tag = match gate(&s, &req, false) {
+        Ok(t) => t,
+        Err(r) => return r,
+    };
+    let list = s
+        .lock()
+        .review_comments
+        .get(&id)
+        .cloned()
+        .unwrap_or_default();
+    json_with_etag(tag, Value::Array(list))
+}
+
+async fn forgejo_user(State(s): State<Fake>, Path(login): Path<String>, req: Request) -> Response {
+    let tag = match gate(&s, &req, false) {
+        Ok(t) => t,
+        Err(r) => return r,
+    };
+    match s.lock().users.get(&login.to_lowercase()) {
+        Some(id) => json_with_etag(tag, json!({"login": login, "id": id, "full_name": ""})),
+        None => (
+            StatusCode::NOT_FOUND,
+            r#"{"message":"user does not exist"}"#,
+        )
+            .into_response(),
+    }
+}
+
+/// Anything Forgejo does not serve: recorded, then 404.
+async fn not_forgejo(State(s): State<Fake>, req: Request) -> Response {
+    let mut st = s.lock();
+    st.requests.push(Seen {
+        path: req.uri().path().to_string(),
+        query: req.uri().query().unwrap_or("").to_string(),
+        auth: header(req.headers(), "authorization"),
+        if_none_match: None,
+        range: None,
+        status: 404,
+    });
+    (StatusCode::NOT_FOUND, r#"{"message":"not found"}"#).into_response()
+}
+
+pub async fn fake_forgejo() -> Fake {
+    let fake = Fake::default();
+    {
+        let mut st = fake.lock();
+        st.pr_open = true;
+        st.forgejo = true;
+    }
+    let api = Router::new()
+        .route("/repos/{o}/{r}/pulls/{n}", get(pull))
+        .route("/repos/{o}/{r}/pulls/{n}/reviews", get(reviews))
+        .route(
+            "/repos/{o}/{r}/pulls/{n}/reviews/{id}/comments",
+            get(forgejo_review_comments),
+        )
+        .route("/repos/{o}/{r}/actions/runs", get(forgejo_runs))
+        .route("/repos/{o}/{r}/commits/{sha}/status", get(forgejo_statuses))
+        .route("/users/{login}", get(forgejo_user))
+        .with_state(fake.clone());
+    let app = Router::new()
+        .nest("/api/v1", api)
+        .fallback(not_forgejo)
+        .with_state(fake.clone());
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    fake.lock().base = format!("http://{addr}/api/v1");
+    tokio::spawn(async move {
+        axum::serve(listener, app).await.unwrap();
+    });
+    fake
+}
+
+/// Requests for paths Forgejo does not serve (GitHub's questions).
+pub fn foreign_requests(fake: &Fake) -> Vec<String> {
+    fake.requests()
+        .into_iter()
+        .filter(|r| r.status == 404)
+        .map(|r| r.path)
+        .collect()
 }
 
 pub async fn fake_github() -> Fake {

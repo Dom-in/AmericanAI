@@ -4,7 +4,8 @@ import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
-import { githubOnlyOff } from "@/features/repositories/SettingsTab";
+import { CiWatchForm, githubOnlyOff } from "@/features/repositories/SettingsTab";
+import type { RepositoriesApi } from "@/features/repositories/types";
 import type { AccountAccess, GitAccount } from "@/lib/api-github-account";
 import { AccessReport } from "../github-account/AccessReport";
 import { ForgejoAccountList } from "./ForgejoAccounts";
@@ -100,5 +101,16 @@ describe("forgejo screens", () => {
     expect(html.match(/aria-disabled="true"/g)).toHaveLength(NOT_FOR_FORGEJO.length);
     expect(html).toContain("Not available for Forgejo yet");
     expect(html).toContain("these read GitHub");
+  });
+
+  it("offers fix tasks when tests fail, in Forgejo's words", () => {
+    const panel = render(createElement(ForgejoPanel));
+    expect(panel).toContain("Fix tasks when tests fail");
+    expect(NOT_FOR_FORGEJO).not.toContain("testFixes");
+    const form = (forgejo: boolean) =>
+      render(createElement(CiWatchForm, { api: {} as RepositoriesApi, repositoryId: "r1", forgejo, saved: { enabled: true, max_fix_attempts: 3 }, onSaved: noop }));
+    expect(form(true)).toContain("Forgejo is only read");
+    expect(form(true)).not.toContain("GitHub");
+    expect(form(false)).toContain("GitHub is only read");
   });
 });

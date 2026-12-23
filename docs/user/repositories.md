@@ -82,10 +82,11 @@ The token is kept like a GitHub token and is sent only to that server. After
 that, pick the Forgejo account in **Connect a repository**; the rest of this page
 works the same: branches, pull requests, test results and merging.
 
-Some things still work with GitHub repositories only: automations started by
-new issues or comments, fix tasks when tests fail, tasks from review comments and
-updates in a channel. For a Forgejo repository they are greyed out, with the
-reason next to them. Gitea servers are not supported. Details:
+Fix tasks when tests fail work for Forgejo too (from v0.1.6); Forgejo hands out
+no job logs, so such a task names the failed checks. Some things still work with
+GitHub repositories only: automations started by new issues or comments, tasks
+from review comments and updates in a channel. For a Forgejo repository they are
+greyed out, with the reason next to them. Gitea servers are not supported. Details:
 [Forgejo](../integrations/FORGEJO.md).
 
 ## Connect a repository

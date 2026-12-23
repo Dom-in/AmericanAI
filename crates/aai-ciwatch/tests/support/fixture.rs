@@ -1,7 +1,7 @@
 //! A database with a company, an employee, a connected repository and an
 //! open agent PR in `git_trace`, plus recording fakes for the seams.
 
-use super::{Fake, TOKEN, fake_github};
+use super::{Fake, TOKEN, fake_forgejo, fake_github};
 use aai_ciwatch::*;
 use aai_core::EventBus;
 use aai_core::id::{CompanyId, EmployeeId};
@@ -68,6 +68,23 @@ impl ClientFactory for Loopback {
     }
 }
 
+/// A Forgejo repository: GitHub's questions are refused, the watch gets a
+/// Forgejo client.
+pub struct LoopbackForgejo(pub String);
+
+#[async_trait]
+impl ClientFactory for LoopbackForgejo {
+    async fn client_for(&self, _r: RepositoryId) -> CiResult<(RepoRef, Arc<dyn GitHubApi>)> {
+        Err(CiError::invalid("acme/widgets is not on GitHub"))
+    }
+    async fn watch_client_for(&self, _r: RepositoryId) -> CiResult<(RepoRef, Arc<dyn GitHubApi>)> {
+        Ok((
+            RepoRef::new("acme", "widgets"),
+            Arc::new(RestGitHub::forgejo(&self.0, TOKEN)?),
+        ))
+    }
+}
+
 pub struct Fx {
     pub db: Db,
     pub fake: Fake,
@@ -82,6 +99,19 @@ pub struct Fx {
 
 impl Fx {
     pub async fn new() -> Self {
+        let fake = fake_github().await;
+        let clients = Arc::new(Loopback(fake.base()));
+        Self::with(fake, clients).await
+    }
+
+    /// The same, on a loopback Forgejo server.
+    pub async fn forgejo() -> Self {
+        let fake = fake_forgejo().await;
+        let clients = Arc::new(LoopbackForgejo(fake.base()));
+        Self::with(fake, clients).await
+    }
+
+    async fn with(fake: Fake, clients: Arc<dyn ClientFactory>) -> Self {
         let db = Db::open_in_memory().await.unwrap();
         let pool = db.pool().clone();
         let company = CompanyId::new();
@@ -122,13 +152,12 @@ impl Fx {
             .await
             .unwrap();
 
-        let fake = fake_github().await;
         let tasks = TaskService::new(db.clone(), EventBus::new(64));
         let gate = Arc::new(Gate::default());
         let alerts = Arc::new(Alerts::default());
         let watcher = CiWatcher::new(
             pool.clone(),
-            Arc::new(Loopback(fake.base())),
+            clients,
             Arc::new(TaskServiceSink::new(tasks.clone(), pool)),
             alerts.clone(),
             gate.clone(),

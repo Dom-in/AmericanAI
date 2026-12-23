@@ -28,6 +28,12 @@
 //! The same tick also turns review comments by listed GitHub logins into fix
 //! tasks; see [`comments`].
 //!
+//! Forgejo repositories are watched too, through Forgejo's own routes
+//! ([`Host::Forgejo`], `forgejo.rs`): commit statuses and Actions runs for
+//! test results. Forgejo
+//! has no job log route, so its fix tasks name the failed checks without log
+//! lines.
+//!
 //! Entry point: [`CiWatcher::tick`]; read side: [`CiWatcher::status`].
 //! See `WIRING.md` for the application side.
 
@@ -36,6 +42,7 @@ pub mod classify;
 pub mod comments;
 pub mod error;
 mod failure;
+mod forgejo;
 pub mod logs;
 pub mod model;
 mod poll;
@@ -46,7 +53,7 @@ pub mod text;
 pub mod users;
 mod watcher;
 
-pub use api::{Fetched, GitHubApi, LogTail, RestGitHub};
+pub use api::{Fetched, GitHubApi, Host, LogTail, RestGitHub};
 pub use comments::{
     CommentAlert, CommentOutcome, CommentSettings, CommentTaskRequest, PrCommentStatus,
 };
@@ -57,6 +64,6 @@ pub use seams::{
     StoredAccountClients, TaskServiceSink, WorkGate,
 };
 pub use store::{CiStore, Claim};
-pub use text::{FENCE_SOURCE, FixTaskRequest, OwnerAlert};
+pub use text::{FENCE_SOURCE, FORGEJO_FENCE_SOURCE, FixTaskRequest, OwnerAlert};
 pub use users::{GitHubUser, find_user};
 pub use watcher::{CiWatcher, PrOutcome, TickReport};

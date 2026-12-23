@@ -1,5 +1,5 @@
 //! Errors. Messages never carry a token, an Authorization header or a signed
-//! log URL: HTTP errors are built from the status and GitHub's `message` only,
+//! log URL: HTTP errors are built from the status and the server's `message` only,
 //! and transport errors are stripped of their URL.
 
 use chrono::{DateTime, Utc};
@@ -8,15 +8,15 @@ use chrono::{DateTime, Utc};
 pub enum CiError {
     #[error("storage: {0}")]
     Storage(String),
-    #[error("GitHub rate limit; retry after {reset_at:?}")]
+    #[error("the git server asks to wait (rate limit); retry after {reset_at:?}")]
     RateLimited { reset_at: Option<DateTime<Utc>> },
-    #[error("GitHub authentication failed: {0}")]
+    #[error("the git server did not accept the token: {0}")]
     Auth(String),
-    #[error("GitHub refused access: {0}")]
+    #[error("the git server refused access: {0}")]
     Forbidden(String),
     #[error("not found: {0}")]
     NotFound(String),
-    #[error("GitHub returned HTTP {status}: {message}")]
+    #[error("the git server returned HTTP {status}: {message}")]
     Http { status: u16, message: String },
     #[error("network: {0}")]
     Network(String),
@@ -37,10 +37,12 @@ impl CiError {
         Self::Invalid(m.into())
     }
 
-    /// GitHub refused because the token does not have the right. Other
-    /// refusals (an organisation's sign-in rule) are not this.
+    /// The server refused because the token does not have the right (GitHub's
+    /// or Forgejo's documented wording). Other refusals (an organisation's
+    /// sign-in rule) are not this.
     pub(crate) fn lacks_right(&self) -> bool {
-        matches!(self, Self::Forbidden(m) if aai_git::lacks_right(m))
+        matches!(self, Self::Forbidden(m)
+            if aai_git::lacks_right(m) || aai_git::provider::lacks_scope(m))
     }
 
     /// Errors that a later poll may not hit (network, 5xx, rate limit).

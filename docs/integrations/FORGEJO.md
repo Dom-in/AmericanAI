@@ -65,6 +65,33 @@ password.
 | Comments, labels | `POST …/issues/{n}/comments`, `POST`/`DELETE …/issues/{n}/labels` |
 | Releases | `POST …/releases` |
 | Actions runs | `GET …/actions/runs` |
+| Fix tasks when tests fail (from v0.1.6) | `GET …/pulls/{n}`, `GET …/actions/runs?head_sha=…` and `GET …/commits/{sha}/status` (all pages), polled; no webhook. See below |
+
+## Fix tasks when tests fail
+
+Switched on per repository under **Repositories > the repository > Settings >
+CI on agent pull requests**, as for GitHub. The CI watch (`aai-ciwatch`) polls
+each open pull request an employee made, with the same cadence, attempt cap,
+pauses, emergency stop and owner notice as for GitHub. Only routes from
+Forgejo's swagger file are used ([forgejo.rs](../../crates/aai-ciwatch/src/forgejo.rs)):
+
+- `GET /repos/{owner}/{repo}/pulls/{index}`: still open, and the head commit.
+- `GET /repos/{owner}/{repo}/actions/runs?head_sha=…`: the Actions runs of
+  that commit. While one is still running nothing is decided; a run that waits
+  for approval (`blocked`) shows as "a maintainer must approve".
+- `GET /repos/{owner}/{repo}/commits/{sha}/status`, every page: the newest
+  status of each context. Forgejo Actions writes one per job.
+
+What counts as the agent's failure: a failing (`failure` or `error`) status
+from another service, or a failing status from Forgejo Actions when a run of
+that commit failed. Forgejo reports a cancelled job as `failure` too, so when
+the runs were only cancelled, no task is made. A token that may not read the
+statuses or runs leaves the result "partly read", never "passed".
+
+Forgejo's API has no route for job logs, so the fix task names the failed
+checks and their descriptions instead of log lines, and tells the employee to
+run the failing tests locally. Everything from the server sits inside an
+untrusted fence (`forgejo-ci`) and secret-shaped text is removed first.
 
 ## What does not work, and how the app says so
 
@@ -73,9 +100,7 @@ The control is greyed out and the reason is shown next to it:
 
 - **Automations started by events** (new issues, labels, review comments): the
   repository cannot be chosen in the trigger dialog.
-- **Fix tasks when tests fail**: the repository's Settings show the switch
-  turned off and greyed out, with the reason. **Tasks from review comments**
-  are not offered for Forgejo repositories.
+- **Tasks from review comments** are not offered for Forgejo repositories.
 - **Updates in a channel**: Forgejo repositories cannot be ticked.
 - **Separate tools for employees**: Forgejo has no hosted tool server like
   GitHub's. Employees work through branches and pull requests.

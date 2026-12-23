@@ -328,6 +328,7 @@ export default {
   "ciWatch.saveFailed": "Could not save the CI settings",
   "ciWatch.switch": "Watch CI on agent pull requests",
   "ciWatch.body": "When a check fails, the employee who opened the pull request gets a task to fix it. GitHub is only read; nothing is re-run.",
+  "ciWatch.bodyForgejo": "When a check fails, the employee who opened the pull request gets a task to fix it. Forgejo is only read; nothing is re-run. Forgejo has no job logs to read, so the task names the failed checks.",
   "ciWatch.attempts": "Fix attempts before you are told",
   "ciWatch.attemptsHint": "{min} to {max}. A green run starts the count again.",
   "ciWatch.save": "Save CI settings",
