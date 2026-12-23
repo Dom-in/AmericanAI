@@ -4,6 +4,7 @@
  * this only shows them.
  */
 import type { Backup, BackupCost, BackupView, HandoverView, LimitPlan, LimitPlanView, Unusable } from "@/lib/api-ext-agents";
+import { appName } from "@/features/external-agents/logic";
 import { formatDateTime } from "@/lib/format";
 import { t } from "@/lib/i18n";
 
@@ -45,6 +46,18 @@ export const addable = (choices: readonly BackupView[], chosen: readonly Backup[
 
 /** Shown under the choices: the ones that can never be a backup, and why. */
 export const refused = (choices: readonly BackupView[]): BackupView[] => choices.filter((c) => c.unusable && NEVER.includes(c.unusable));
+
+/**
+ * A backup's name in the owner's language: a built-in app by the same name as everywhere else, a
+ * model as "account / model" (practice mode by that name). The backend's English is the fallback.
+ */
+export function backupName(v: Pick<BackupView, "name" | "preset" | "model">): string {
+  if (v.model) return `${v.model.provider === "mock" ? t("chat.practiceMode") : v.model.account} / ${v.model.model_id}`;
+  return appName(v.name, v.preset);
+}
+
+/** The app the employee works through, by the same name as everywhere else. */
+export const planAgentName = (view: Pick<LimitPlanView, "agent_name" | "agent_preset">): string => appName(view.agent_name ?? "", view.agent_preset);
 
 export function costText(cost: BackupCost | null): string {
   return t(cost ? `limitBackup.cost.${cost}` : "limitBackup.cost.unknown");

@@ -2,7 +2,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { WizardBody } from "./CompanyWizard";
-import { bossAppCost, bossAppOptions, bossAppReason } from "./bossApps";
+import { setLocale } from "@/lib/i18n";
+import { bossAppCost, bossAppLabel, bossAppOptions, bossAppReason } from "./bossApps";
 import { POOL, REPORT, TEMPLATES, pendingApi } from "./fixtures.test-data";
 import { bossCandidates, buildCreateRequest, chooseBoss, chooseBossApp, emptyDraft, stepProblem, summarise, type WizardContext } from "./logic";
 import type { BossAppChoice } from "./types";
@@ -28,6 +29,18 @@ describe("coding apps in the boss picker", () => {
   it("lists every connected app, the usable ones first, each signed-in account by its name", () => {
     expect(apps.map((a) => a.choice.label)).toEqual(["Claude Code (your subscription)", "Claude Code – Work", "Freebuff (open in terminal)", "Claude Code – Home"]);
     expect(apps.map((a) => a.selectable)).toEqual([true, true, false, false]);
+  });
+
+  it("names a built-in app in the owner's language, and an account by the owner's name", async () => {
+    await setLocale("pl");
+    try {
+      expect(bossAppLabel({ ...CLAUDE, preset: "claude-code" })).toBe("Claude Code (twoja subskrypcja)");
+      expect(bossAppLabel({ ...FREEBUFF, preset: "freebuff" })).toBe("Freebuff (otwierany w terminalu)");
+      expect(bossAppLabel({ label: "Antigravity (your Google account)", preset: "antigravity" })).toBe("Antigravity (twoje konto Google)");
+      expect(bossAppLabel(WORK)).toBe("Claude Code – Work");
+    } finally {
+      await setLocale("en");
+    }
   });
 
   it("says why an app is switched off", () => {

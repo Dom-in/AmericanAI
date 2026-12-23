@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { setLocale } from "@/lib/i18n";
 import { GEMINI, LIMITED, LOCAL_SMALL, OPUS, POOL, REPORT, SIGNED_OUT, TEMPLATES } from "./fixtures.test-data";
 import {
   DRAFT_BOSS_ID,
@@ -218,6 +219,16 @@ describe("create request and summary", () => {
     });
     expect(DRAFT_BOSS_ID).toBe("00000000-0000-0000-0000-000000000000");
     expect(req?.boss_chain.steps).toHaveLength(2);
+  });
+
+  it("sends the boss's title in the owner's language", async () => {
+    await setLocale("pl");
+    try {
+      expect(buildCreateRequest(readyDraft(), ctx)?.boss_title).toBe("Prezes zarządu");
+    } finally {
+      await setLocale("en");
+    }
+    expect(buildCreateRequest(readyDraft(), ctx)?.boss_title).toBe("Chief Executive Officer");
   });
 
   it("returns null while something is missing", () => {

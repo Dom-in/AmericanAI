@@ -354,6 +354,33 @@ pub fn copilot_cli() -> ExternalAgentSpec {
     s
 }
 
+/// The id of every preset, in the order of [`all`].
+pub const KEYS: &[&str] = &[
+    "claude-code",
+    "claude-code-key",
+    "gemini-cli",
+    "antigravity",
+    "freebuff",
+    "mistral-vibe",
+    "muse-code",
+    "copilot-cli",
+];
+
+/// The stable key of the preset `spec` is, while it still carries the
+/// preset's own name, so the screens can show that name in the owner's
+/// language. `None` for a further account, a custom app or a preset the
+/// owner renamed: then the saved name is shown as it is.
+pub fn preset_key(spec: &ExternalAgentSpec) -> Option<&'static str> {
+    if spec.account_of.is_some() {
+        return None;
+    }
+    let key = KEYS.iter().copied().find(|k| *k == spec.id)?;
+    all()
+        .iter()
+        .any(|p| p.id == key && p.display_name == spec.display_name)
+        .then_some(key)
+}
+
 /// Every preset, for the Agents tab's "Add external agent" list.
 pub fn all() -> Vec<ExternalAgentSpec> {
     vec![
@@ -366,4 +393,31 @@ pub fn all() -> Vec<ExternalAgentSpec> {
         muse_code(),
         copilot_cli(),
     ]
+}
+
+#[cfg(test)]
+mod key_tests {
+    use super::*;
+
+    #[test]
+    fn every_preset_has_its_key() {
+        let ids: Vec<String> = all().into_iter().map(|p| p.id).collect();
+        assert_eq!(ids, KEYS);
+        for p in all() {
+            assert_eq!(preset_key(&p), Some(p.id.as_str()));
+        }
+    }
+
+    #[test]
+    fn a_renamed_preset_or_a_further_account_has_no_key() {
+        let mut renamed = antigravity();
+        renamed.display_name = "My Antigravity".into();
+        assert_eq!(preset_key(&renamed), None);
+        let mut account = claude_code_subscription();
+        account.account_of = Some("claude-code".into());
+        assert_eq!(preset_key(&account), None);
+        let mut custom = gemini_cli();
+        custom.id = "my-gemini".into();
+        assert_eq!(preset_key(&custom), None);
+    }
 }

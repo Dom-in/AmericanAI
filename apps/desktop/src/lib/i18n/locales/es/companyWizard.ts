@@ -76,6 +76,7 @@ export default {
   noFallbacks: "Sin agentes de reserva",
   fallbackCount: { one: "{count} agente de reserva", other: "{count} agentes de reserva" },
   theBoss: "El jefe",
+  bossTitle: "Director ejecutivo",
   readyTitle: "{name} está lista",
   readyBody: "El jefe está contratado. Encontrarás la empresa en Empresas.",
   readyBodyTeam: { one: "El jefe está contratado, con {count} persona de la plantilla. Encontrarás la empresa en Empresas.", other: "El jefe está contratado, con {count} personas de la plantilla. Encontrarás la empresa en Empresas." },

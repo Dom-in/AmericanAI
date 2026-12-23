@@ -99,6 +99,8 @@ const LEGACY: Legacy[] = [
   // crates/aai-app/src/ext_agents.rs OWNERS_OWN_ACCOUNT
   [/^only the owner can do this: the agent app works on the owner's own account and plan/, "ext_agent.owners_own"],
   [/^only the owner can do this: it uses the owner's own ChatGPT plan/, "ext_agent.owners_plan"],
+  // crates/aai-app/src/ext_agents.rs OWNERS_KEY_WARNING
+  [/^only the owner can do this: accepting what an API key exposes to the agent app/, "ext_agent.owners_key"],
   // crates/aai-workforce/src/improve/chat.rs
   [/^this reads like an order to get around approvals or rules/, "learned.orders"],
   [/^learning is switched off for this employee$/, "learned.off"],

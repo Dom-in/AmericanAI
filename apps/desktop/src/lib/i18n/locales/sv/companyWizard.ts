@@ -76,6 +76,7 @@ export default {
   noFallbacks: "Inga reservagenter",
   fallbackCount: { one: "{count} reservagent", other: "{count} reservagenter" },
   theBoss: "Vd:n",
+  bossTitle: "Verkställande direktör",
   readyTitle: "{name} är klart",
   readyBody: "Vd:n är anställd. Du hittar företaget under Företag.",
   readyBodyTeam: { one: "Vd:n är anställd, med {count} person från mallen. Du hittar företaget under Företag.", other: "Vd:n är anställd, med {count} personer från mallen. Du hittar företaget under Företag." },

@@ -154,10 +154,24 @@ impl Unusable {
 pub struct BackupView {
     pub backup: Backup,
     pub name: String,
+    /// For an app: the preset it is, while it keeps the preset's name, so the
+    /// screen shows the same name as everywhere else in the owner's language.
+    pub preset: Option<&'static str>,
+    /// For a model: the parts `name` is made of, so the screen can word them.
+    pub model: Option<BackupModelName>,
     pub cost: Option<BackupCost>,
     pub unusable: Option<Unusable>,
     /// When it reported a limit of its own: the reset it reported.
     pub resets_at: Option<DateTime<Utc>>,
+}
+
+/// What a model backup is called, in parts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct BackupModelName {
+    /// The account as it was named when it was added.
+    pub account: String,
+    pub provider: aai_gateway::ProviderKind,
+    pub model_id: String,
 }
 
 /// The setting on the employee's page.
@@ -166,6 +180,8 @@ pub struct LimitPlanView {
     /// The agent app the employee works through; nothing to set without one.
     pub agent: Option<String>,
     pub agent_name: Option<String>,
+    /// The preset that app is, while it keeps the preset's name.
+    pub agent_preset: Option<&'static str>,
     pub at_limit: AtLimit,
     pub backups: Vec<BackupView>,
     /// What else could be added, refused ones with the reason.
@@ -203,6 +219,8 @@ impl AppCore {
         let mut view = BackupView {
             backup: b.clone(),
             name: String::new(),
+            preset: None,
+            model: None,
             cost: None,
             unusable: None,
             resets_at: None,
@@ -222,6 +240,7 @@ impl AppCore {
                 };
                 let spec = &stored.spec;
                 view.name = short_name(spec);
+                view.preset = aai_extagent::presets::preset_key(spec);
                 // What the owner called a further account is the owner's own.
                 if owners && spec.account_of.is_some() {
                     view.name.clone_from(&spec.display_name);
@@ -265,6 +284,11 @@ impl AppCore {
                     Err(e) => return Err(e.into()),
                 };
                 view.name = format!("{} / {model_id}", account.display_name);
+                view.model = Some(BackupModelName {
+                    account: account.display_name.clone(),
+                    provider: account.provider,
+                    model_id: model_id.clone(),
+                });
                 let known = self
                     .gateway
                     .models(Some(*account_id))
@@ -368,6 +392,7 @@ impl AppCore {
             return Ok(LimitPlanView {
                 agent: None,
                 agent_name: None,
+                agent_preset: None,
                 at_limit: plan.at_limit,
                 backups: Vec::new(),
                 choices: Vec::new(),
@@ -395,6 +420,7 @@ impl AppCore {
         }
         Ok(LimitPlanView {
             agent_name: Some(short_name(&from)),
+            agent_preset: aai_extagent::presets::preset_key(&from),
             agent: Some(agent),
             at_limit: plan.at_limit,
             backups,

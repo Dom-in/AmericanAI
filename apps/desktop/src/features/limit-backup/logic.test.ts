@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Backup, BackupView } from "@/lib/api-ext-agents";
-import { addable, costText, handoverLine, lockedWhy, MAX_BACKUPS, moved, planOf, refused, unusableText, withAdded, without } from "./logic";
+import { setLocale } from "@/lib/i18n";
+import { addable, backupName, costText, handoverLine, lockedWhy, MAX_BACKUPS, moved, planAgentName, planOf, refused, unusableText, withAdded, without } from "./logic";
 
 const codex: Backup = { kind: "app", agent: "codex" };
 const gemini: Backup = { kind: "app", agent: "gemini" };
@@ -66,5 +67,23 @@ describe("what the screen says", () => {
   it("says who works now and until when, or that the time is not known", () => {
     expect(handoverLine({ to_name: "Codex", from_name: "Claude Code", until: "2026-12-22T14:00:00Z" })).toMatch(/^Codex carries on until Claude Code's limit resets at .+\.$/);
     expect(handoverLine({ to_name: "Codex", from_name: "Claude Code", until: null })).toBe("Codex carries on until Claude Code's limit resets. Claude Code did not say when.");
+  });
+});
+
+describe("backup names", () => {
+  it("names a built-in app as everywhere else, and a model by its parts, in the owner's language", async () => {
+    await setLocale("pl");
+    try {
+      const agy: Backup = { kind: "app", agent: "antigravity" };
+      expect(backupName(view(agy, { name: "Antigravity", preset: "antigravity" }))).toBe("Antigravity (twoje konto Google)");
+      expect(backupName(view(codex, { name: "Codex" }))).toBe("Codex");
+      const practice = view(local, { name: "Practice mode (not a real AI) / mock-fast", model: { account: "Practice mode (not a real AI)", provider: "mock", model_id: "mock-fast" } });
+      expect(backupName(practice)).toBe("Tryb próbny (nie prawdziwa AI) / mock-fast");
+      expect(backupName(view(local, { name: "Home / llama", model: { account: "Home", provider: "ollama", model_id: "llama" } }))).toBe("Home / llama");
+      expect(planAgentName({ agent_name: "Claude Code", agent_preset: "claude-code" })).toBe("Claude Code (twoja subskrypcja)");
+      expect(planAgentName({ agent_name: "Claude Code: Work", agent_preset: null })).toBe("Claude Code: Work");
+    } finally {
+      await setLocale("en");
+    }
   });
 });

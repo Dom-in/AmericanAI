@@ -112,7 +112,7 @@ pub const PROFILES: &[SignInProfile] = &[
     SignInProfile {
         agent_id: "antigravity",
         vendor: "Google",
-        app: "Antigravity CLI",
+        app: "Antigravity",
         account: "Google",
         browser_login: Some(&["login"]),
         window_login: &["login"],
@@ -127,7 +127,7 @@ pub const PROFILES: &[SignInProfile] = &[
     SignInProfile {
         agent_id: "copilot-cli",
         vendor: "GitHub",
-        app: "Copilot CLI",
+        app: "GitHub Copilot CLI",
         account: "GitHub",
         // It may show a one-time code to type on github.com, so its window
         // has to be visible.

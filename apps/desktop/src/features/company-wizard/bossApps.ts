@@ -5,17 +5,25 @@
  * words it.
  */
 import { backendText } from "@/lib/backendText";
+import { appName } from "@/features/external-agents/logic";
 import { t } from "@/lib/i18n";
 import type { BossAppBlock, BossAppChoice } from "./types";
 
 /** A coding app as one option of a boss picker. */
 export interface BossAppOption {
   choice: BossAppChoice;
+  /** Its name in the owner's language. */
+  label: string;
   selectable: boolean;
   /** What it costs, in honest words: a plan's limits, never "free". */
   cost: string;
   /** Why it is switched off; null when it can be chosen. */
   reason: string | null;
+}
+
+/** The app's name as the owner reads it: a built-in app in the owner's language. */
+export function bossAppLabel(choice: Pick<BossAppChoice, "label" | "preset">): string {
+  return appName(choice.label, choice.preset);
 }
 
 /** "Uses your Claude plan's limits." A subscription is never called free, and no numbers are made up. */
@@ -34,7 +42,7 @@ const BLOCK_KEY: Record<BossAppBlock, string> = {
 /** Why `choice` cannot be the boss, in the owner's language; null when it can. */
 export function bossAppReason(choice: BossAppChoice): string | null {
   if (choice.can_be_boss) return null;
-  if (choice.block) return t(BLOCK_KEY[choice.block], { app: choice.app, name: choice.label });
+  if (choice.block) return t(BLOCK_KEY[choice.block], { app: choice.app, name: bossAppLabel(choice) });
   return choice.reason ? backendText(choice.reason).text : t("bossApp.block.unknown", { app: choice.app });
 }
 
@@ -42,5 +50,5 @@ export function bossAppReason(choice: BossAppChoice): string | null {
 export function bossAppOptions(choices: readonly BossAppChoice[]): BossAppOption[] {
   return [...choices]
     .sort((a, b) => Number(b.can_be_boss) - Number(a.can_be_boss))
-    .map((choice) => ({ choice, selectable: choice.can_be_boss, cost: bossAppCost(choice), reason: bossAppReason(choice) }));
+    .map((choice) => ({ choice, label: bossAppLabel(choice), selectable: choice.can_be_boss, cost: bossAppCost(choice), reason: bossAppReason(choice) }));
 }

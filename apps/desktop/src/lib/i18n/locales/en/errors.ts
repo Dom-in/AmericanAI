@@ -56,6 +56,7 @@ export default {
   "digest.bad_date": "\"{date}\" is not a date (YYYY-MM-DD).",
   "planning.human_only": "Planning decisions are made by a signed-in person.",
   "ext_agent.owners_own": "Only the owner can do this. The agent app works on the owner's own account and plan, so ask the owner.",
+  "ext_agent.owners_key": "Only the owner can do this. Accepting what an API key exposes to the agent app is the owner's decision, so ask the owner.",
   "ext_agent.owners_plan": "Only the owner can do this. It uses the owner's own ChatGPT plan, so ask the owner.",
   "update.not_configured": "Updates are not set up for this build. Install new versions by hand.",
   "update.bad_public_key": "The update key in this build is not valid, so updates are turned off.",

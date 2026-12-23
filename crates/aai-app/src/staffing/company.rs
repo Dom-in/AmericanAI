@@ -19,7 +19,7 @@ use crate::AppCore;
 use crate::change_audit::ChangeRecord;
 use aai_core::id::{CompanyId, EmployeeId};
 use aai_core::{CoreError, CoreResult};
-use aai_org::{Employee, NewCompany, NewEmployee, RoleKind, TemplateOptions};
+use aai_org::{Employee, EmployeePatch, NewCompany, NewEmployee, RoleKind, TemplateOptions};
 use aai_security::Actor;
 use aai_staffing::{
     BossSetupMode, Chain, ChainStep, ChainWarning, ModelCatalogue, Position, StaffingError,
@@ -55,6 +55,26 @@ pub struct CreateCompanyRequest {
     /// The owner saw the warnings about the boss's models and keeps them.
     #[serde(default)]
     pub accept_warnings: bool,
+    /// The boss's job title in the owner's language, as the screen words it
+    /// (like the other default names it sends). `None` or blank: the English
+    /// [`DEFAULT_BOSS_TITLE`].
+    #[serde(default)]
+    pub boss_title: Option<String>,
+}
+
+/// The boss's title when the screen sends none.
+pub const DEFAULT_BOSS_TITLE: &str = "Chief Executive Officer";
+
+/// The longest boss title kept; a longer one is cut.
+const MAX_BOSS_TITLE_CHARS: usize = 80;
+
+/// The title the new boss gets: the one the screen sent, or the default.
+fn boss_title(req: &CreateCompanyRequest) -> String {
+    let sent = req.boss_title.as_deref().map(str::trim).unwrap_or_default();
+    if sent.is_empty() || sent.chars().any(char::is_control) {
+        return DEFAULT_BOSS_TITLE.to_string();
+    }
+    sent.chars().take(MAX_BOSS_TITLE_CHARS).collect()
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -155,7 +175,28 @@ impl AppCore {
                     },
                 )
                 .await?;
-            return Ok((made.company.id, made.company.name, made.employees));
+            let title = boss_title(req);
+            let mut employees = made.employees;
+            // A new company's boss gets the title in the owner's language
+            // when the template gave the default English one.
+            for e in employees.iter_mut().filter(|e| {
+                e.role_kind == RoleKind::Ceo && e.title == DEFAULT_BOSS_TITLE && title != e.title
+            }) {
+                *e = self
+                    .org
+                    .update_employee(
+                        e.id,
+                        EmployeePatch {
+                            title: Some(title.clone()),
+                            ..Default::default()
+                        },
+                    )
+                    .await
+                    .map_err(|err| {
+                        after_create(&made.company.name, "naming the boss's title", err.into())
+                    })?;
+            }
+            return Ok((made.company.id, made.company.name, employees));
         }
         let company = self
             .admin_create_company(
@@ -167,7 +208,8 @@ impl AppCore {
                 },
             )
             .await?;
-        let mut ceo = NewEmployee::new(company.id, "CEO", "Chief Executive Officer", RoleKind::Ceo);
+        let title = boss_title(req);
+        let mut ceo = NewEmployee::new(company.id, "CEO", &title, RoleKind::Ceo);
         if let Some(boss) = &req.boss {
             ceo.profile.model_policy.preferred_models = vec![boss.model_id.clone()];
         }

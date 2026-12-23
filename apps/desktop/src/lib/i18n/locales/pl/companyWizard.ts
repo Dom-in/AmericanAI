@@ -76,6 +76,7 @@ export default {
   noFallbacks: "Brak agentów zapasowych",
   fallbackCount: { one: "{count} agent zapasowy", few: "{count} agentów zapasowych", many: "{count} agentów zapasowych", other: "{count} agenta zapasowego" },
   theBoss: "Szef",
+  bossTitle: "Prezes zarządu",
   readyTitle: "Firma {name} jest gotowa",
   readyBody: "Szef jest zatrudniony. Firmę znajdziesz w sekcji Firmy.",
   readyBodyTeam: { one: "Szef jest zatrudniony, razem z {count} osobą z szablonu. Firmę znajdziesz w sekcji Firmy.", few: "Szef jest zatrudniony, razem z {count} osobami z szablonu. Firmę znajdziesz w sekcji Firmy.", many: "Szef jest zatrudniony, razem z {count} osobami z szablonu. Firmę znajdziesz w sekcji Firmy.", other: "Szef jest zatrudniony, razem z {count} osoby z szablonu. Firmę znajdziesz w sekcji Firmy." },

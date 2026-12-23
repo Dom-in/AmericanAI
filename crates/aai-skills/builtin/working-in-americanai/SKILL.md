@@ -6,6 +6,7 @@ metadata:
   author: RivoBot
   version: "1.0.0"
   category: productivity
+  display-name: "Working in RivoBot"
   never: "Never tells you to work around a refusal, a held call, a budget stop or a pause. It explains how to report, ask and wait the way the app expects."
 ---
 

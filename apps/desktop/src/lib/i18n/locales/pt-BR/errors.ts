@@ -56,6 +56,7 @@ export default {
   "digest.bad_date": "\"{date}\" não é uma data (AAAA-MM-DD).",
   "planning.human_only": "Decisões de planejamento são tomadas por uma pessoa conectada.",
   "ext_agent.owners_own": "Só o proprietário pode fazer isso. O app do agente usa a conta e o plano do próprio proprietário, então peça ao proprietário.",
+  "ext_agent.owners_key": "Só o proprietário pode fazer isso. Aceitar o que uma chave de API expõe ao app do agente é decisão do proprietário, então peça ao proprietário.",
   "ext_agent.owners_plan": "Só o proprietário pode fazer isso. Isso usa o plano do ChatGPT do próprio proprietário, então peça ao proprietário.",
   "update.not_configured": "As atualizações não estão configuradas nesta versão. Instale novas versões manualmente.",
   "update.bad_public_key": "A chave de atualização desta versão não é válida, então as atualizações estão desativadas.",

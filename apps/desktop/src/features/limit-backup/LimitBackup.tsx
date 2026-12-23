@@ -13,25 +13,26 @@ import { extAgentsApi, type AtLimit, type Backup, type BackupView, type LimitPla
 import { queryKeys } from "@/lib/events";
 import { useT } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
-import { addable, backupKey, costText, lockedWhy, MAX_BACKUPS, moved, planOf, refused, unusableText, withAdded, without } from "./logic";
+import { addable, backupKey, backupName, costText, lockedWhy, MAX_BACKUPS, moved, planAgentName, planOf, refused, unusableText, withAdded, without } from "./logic";
 import "./limit-backup.css";
 
 function Row({ view, agentName, index, count, why, onMove, onRemove }: { view: BackupView; agentName: string; index: number; count: number; why: string | null; onMove: (by: -1 | 1) => void; onRemove: () => void }) {
   const t = useT();
   const problem = unusableText(view, agentName);
+  const name = backupName(view);
   return (
     <li className="limit-backup-row">
       <span className="limit-backup-order">{index + 1}</span>
       <div className="limit-backup-what">
-        <strong>{view.name}</strong>
+        <strong>{name}</strong>
         <span className="limit-backup-note">{costText(view.cost)}</span>
         {problem && <span className="limit-backup-note limit-backup-problem">{problem}</span>}
       </div>
       {!why && (
         <div className="limit-backup-actions">
-          <IconButton icon={ArrowUp} label={t("limitBackup.up", { name: view.name })} disabled={index === 0} onClick={() => onMove(-1)} />
-          <IconButton icon={ArrowDown} label={t("limitBackup.down", { name: view.name })} disabled={index === count - 1} onClick={() => onMove(1)} />
-          <IconButton icon={X} label={t("limitBackup.remove", { name: view.name })} onClick={onRemove} />
+          <IconButton icon={ArrowUp} label={t("limitBackup.up", { name })} disabled={index === 0} onClick={() => onMove(-1)} />
+          <IconButton icon={ArrowDown} label={t("limitBackup.down", { name })} disabled={index === count - 1} onClick={() => onMove(1)} />
+          <IconButton icon={X} label={t("limitBackup.remove", { name })} onClick={onRemove} />
         </div>
       )}
     </li>
@@ -49,7 +50,7 @@ function Plan({ employeeId, view }: { employeeId: string; view: LimitPlanView })
     onError: (e: Error) => toast("error", t("limitBackup.saveFailed"), e.message),
   });
   const why = lockedWhy(view) ?? (save.isPending ? t("limitBackup.saving") : null);
-  const agentName = view.agent_name ?? "";
+  const agentName = planAgentName(view);
   const plan = planOf(view);
   const offer = addable(view.choices, plan.backups);
   const never = refused(view.choices);
@@ -96,7 +97,7 @@ function Plan({ employeeId, view }: { employeeId: string; view: LimitPlanView })
               <select className="select" value={chosen ? backupKey(chosen.backup) : ""} onChange={(e) => setAdding(e.target.value)} aria-label={t("limitBackup.addLabel")}>
                 {offer.map((c) => (
                   <option key={backupKey(c.backup)} value={backupKey(c.backup)}>
-                    {`${c.name} · ${costText(c.cost)}`}
+                    {`${backupName(c)} · ${costText(c.cost)}`}
                   </option>
                 ))}
               </select>
@@ -109,7 +110,7 @@ function Plan({ employeeId, view }: { employeeId: string; view: LimitPlanView })
             <p className="limit-backup-note">
               {t("limitBackup.never", { app: agentName })}{" "}
               {never.map((c) => (
-                <Status key={backupKey(c.backup)} tone="neutral">{`${c.name}: ${unusableText(c, agentName) ?? ""}`}</Status>
+                <Status key={backupKey(c.backup)} tone="neutral">{`${backupName(c)}: ${unusableText(c, agentName) ?? ""}`}</Status>
               ))}
             </p>
           )}
@@ -126,7 +127,7 @@ export function LimitBackup({ employeeId }: { employeeId: string }) {
   if (plan.isPending && plan.fetchStatus === "idle") return null;
   if (plan.data && !plan.data.agent) return null;
   return (
-    <Disclosure title={t("limitBackup.title")} summary={plan.data ? t(plan.data.at_limit === "hand_over" ? "limitBackup.summaryHandOver" : "limitBackup.summaryWait", { app: plan.data.agent_name ?? "" }) : undefined}>
+    <Disclosure title={t("limitBackup.title")} summary={plan.data ? t(plan.data.at_limit === "hand_over" ? "limitBackup.summaryHandOver" : "limitBackup.summaryWait", { app: planAgentName(plan.data) }) : undefined}>
       {plan.isPending ? <Skeleton lines={2} /> : plan.isError ? <ErrorState error={plan.error} compact onRetry={() => void plan.refetch()} /> : <Plan employeeId={employeeId} view={plan.data} />}
     </Disclosure>
   );

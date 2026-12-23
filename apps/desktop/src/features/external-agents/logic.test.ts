@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ExtAgentView } from "@/lib/api-ext-agents";
 import { setLocale } from "@/lib/i18n";
-import { appName, canSignIn, connectionText, ownersAppText, staffingOptions } from "./logic";
+import { appName, canSignIn, connectionText, needsKeyAcknowledgement, ownersAppText, specToAdd, staffingOptions } from "./logic";
 
 const agent = (over: Partial<ExtAgentView> = {}): ExtAgentView => ({
   spec: {
@@ -80,5 +80,39 @@ describe("appName", () => {
     } finally {
       await setLocale("en");
     }
+  });
+});
+
+describe("built-in app names", () => {
+  it("names every built-in app by its key in the owner's language, with the backend's name as the fallback", async () => {
+    await setLocale("pl");
+    try {
+      expect(appName("Antigravity (your Google account)", "antigravity")).toBe("Antigravity (twoje konto Google)");
+      expect(appName("GitHub Copilot CLI (your Copilot account, not API)", "copilot-cli")).toBe("GitHub Copilot CLI (twoje konto Copilot, nie API)");
+      expect(appName("Freebuff (open in terminal)", "freebuff")).toBe("Freebuff (otwierany w terminalu)");
+      expect(appName("Claude Code (your subscription)", "claude-code")).toBe("Claude Code (twoja subskrypcja)");
+      expect(appName("Mistral Vibe (API key)", "mistral-vibe")).toBe("Mistral Vibe (klucz API)");
+      expect(appName("Something new (later)", "a-key-this-build-does-not-know")).toBe("Something new (later)");
+      expect(appName("Mój Claude", null)).toBe("Mój Claude");
+    } finally {
+      await setLocale("en");
+    }
+  });
+});
+
+describe("adding an app in API-key mode", () => {
+  const keyed = agent({ saved: false, spec: { ...agent().spec, id: "gemini-cli", auth: { ...agent().spec.auth, mode: "api_key" }, api_key_exposure_acknowledged: false } });
+
+  it("asks the owner first, and sends the acknowledgement only once it was ticked", () => {
+    expect(needsKeyAcknowledgement(keyed)).toBe(true);
+    expect(specToAdd(keyed, false).api_key_exposure_acknowledged).toBe(false);
+    expect(specToAdd(keyed, true).api_key_exposure_acknowledged).toBe(true);
+    expect(keyed.spec.api_key_exposure_acknowledged, "the listed spec is not changed").toBe(false);
+  });
+
+  it("does not ask for an app on the owner's own sign-in", () => {
+    const own = agent({ saved: false });
+    expect(needsKeyAcknowledgement(own)).toBe(false);
+    expect(specToAdd(own, true)).toBe(own.spec);
   });
 });

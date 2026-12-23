@@ -43,7 +43,7 @@ export function BossAppPanel({ companyId, employeeId, name }: { companyId: strin
         <option value={ENGINE}>{t("bossApp.engine")}</option>
         {options.map((o) => (
           <option key={o.choice.agent_id} value={o.choice.agent_id} disabled={!o.selectable && o.choice.agent_id !== value}>
-            {o.selectable ? `${o.choice.label} · ${o.cost}` : t("bossApp.optionOff", { name: o.choice.label })}
+            {o.selectable ? `${o.label} · ${o.cost}` : t("bossApp.optionOff", { name: o.label })}
           </option>
         ))}
       </ApplySelect>

@@ -124,8 +124,10 @@ export interface BossAppChoice {
   agent_id: string;
   /** The app, e.g. "Claude Code". */
   app: string;
-  /** The account as the owner named it. */
+  /** The account as the owner named it, or the built-in app's English name. */
   label: string;
+  /** The built-in app it is, while it keeps that app's name: shown in the owner's language. */
+  preset?: string | null;
   /** Whose plan it uses, e.g. "Claude"; null when unknown. */
   plan_of: string | null;
   can_be_boss: boolean;
@@ -148,6 +150,8 @@ export interface CreateCompanyRequest {
   boss_staffing_mode: BossStaffingMode;
   /** The owner saw the warnings about the boss's models (listed on review) and keeps them. */
   accept_warnings: boolean;
+  /** The boss's job title in the owner's language; the backend falls back to English without it. */
+  boss_title: string;
 }
 
 export interface CreatedCompany {
