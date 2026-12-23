@@ -5,7 +5,7 @@ export default {
   hintDetailed: "Aussi le nom de l'entreprise et le sujet du travail, comme « Répare la CI sur AmericasM ». Jamais le texte des tâches, les prompts, les chemins de fichiers ni les conversations.",
   off: "Désactivé",
   connected: "Connecté à Discord",
-  notRunning: "Discord n'est pas lancé. RivoBot se connectera à son démarrage.",
+  notRunning: "Discord n'est pas lancé. RivoBot se connectera au démarrage de Discord.",
   refused: "Discord a refusé la connexion : {message}",
   connecting: "Connexion à Discord",
   checking: "Vérification de Discord",

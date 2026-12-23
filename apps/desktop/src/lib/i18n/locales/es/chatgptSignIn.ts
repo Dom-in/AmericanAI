@@ -26,7 +26,7 @@ export default {
   backgroundHint: "Su trabajo se descuenta de tu plan, también cuando no estás. Desactivado: no pueden usar tu plan, ni siquiera para responderte. Mientras esté activado, cualquiera que pueda cambiar la IA de un empleado (administradores, y gerentes en sus empresas) puede poner a cualquier empleado en tu plan.",
   signOut: "Cerrar sesión",
   signOutTitle: "¿Cerrar sesión en ChatGPT?",
-  signOutBody: "RivoBot olvida este inicio de sesión y deja de usar tu plan. ChatGPT sigue abierto en tu navegador.",
+  signOutBody: "RivoBot olvida este inicio de sesión y deja de usar tu plan. ChatGPT sigue con la sesión iniciada en tu navegador.",
   signOutUnconfirmed: "Has cerrado sesión aquí, pero OpenAI no lo confirmó. Desconecta también RivoBot en los ajustes de ChatGPT.",
   signOutFailed: "No se pudo cerrar sesión en ChatGPT",
   signInAgain: "Iniciar sesión de nuevo",

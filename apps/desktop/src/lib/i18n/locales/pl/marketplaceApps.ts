@@ -47,7 +47,7 @@ export default {
   infoSource: "Źródło",
   infoDocs: "Dokumentacja",
   infoConnects: "Łączy się z",
-  connectsBuiltin: "Część RivoBot",
+  connectsBuiltin: "Część RivoBota",
   whatItDoes: "Co robi",
   whatAgentsCanDo: "Co może zrobić agent",
   "access.read": "Odczytuje",

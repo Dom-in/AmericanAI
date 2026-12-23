@@ -122,7 +122,7 @@ export default {
   destinationHint: "Skriv eller klistra in den fullständiga sökvägen till en befintlig mapp; den här versionen har ingen mappväljare. En fil med samma namn skrivs aldrig över.",
   restoreReady: "Återställningen är klar",
   restartLater: "Starta om senare",
-  nothingReplacedYet: "Inget har ersatts ännu. När RivoBot startar om ersätter den {what} innan den öppnar några data. Fram till dess ersätts även ändringar som du eller dina medarbetare gör.",
+  nothingReplacedYet: "Inget har ersatts ännu. När RivoBot startar om ersätter det {what} innan det öppnar några data. Fram till dess ersätts även ändringar som du eller dina medarbetare gör.",
   savedFirst: "Dina nuvarande data sparades först:",
   noSafety: "Ingen skyddskopia av nuvarande data gjordes.",
   restartLaterHint: "Om du startar om senare väntar återställningen på skärmen Säkerhetskopior, där du också kan avbryta den.",

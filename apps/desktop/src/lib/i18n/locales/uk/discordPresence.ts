@@ -5,7 +5,7 @@ export default {
   hintDetailed: "Також назва компанії й про що робота, наприклад «Виправлення CI в AmericasM». Ніколи текст завдань, промпти, шляхи до файлів чи розмови.",
   off: "Вимкнено",
   connected: "Підключено до Discord",
-  notRunning: "Discord не запущено. RivoBot підключиться, коли він запуститься.",
+  notRunning: "Discord не запущено. RivoBot підключиться, коли Discord запуститься.",
   refused: "Discord відхилив підключення: {message}",
   connecting: "Підключення до Discord",
   checking: "Перевірка Discord",

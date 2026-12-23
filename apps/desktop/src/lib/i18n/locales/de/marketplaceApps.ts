@@ -20,7 +20,7 @@ export default {
   featured: "Empfohlen",
   allApps: "Weitere Apps",
   notReady: "Noch nicht bereit",
-  notReadyBody: "Diese Apps brauchen eine Anmeldung im Browser, die RivoBot dafür noch nicht kann.",
+  notReadyBody: "Diese Apps brauchen eine Anmeldung im Browser, die RivoBot für sie noch nicht erledigen kann.",
   emptyTitle: "Keine Apps in diesem Build",
   emptyBody: "Die kuratierte Liste ist leer. Sie können trotzdem auf der Seite MCP-Server selbst jeden beliebigen MCP-Server hinzufügen.",
   noMatchTitle: "Keine passende App",

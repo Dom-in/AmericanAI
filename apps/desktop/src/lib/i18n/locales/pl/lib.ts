@@ -121,7 +121,7 @@ export default {
   "failure.no_route.title": "Brak dostępnego konta dla tego modelu",
   "failure.no_route.advice": "Każde konto z tym modelem jest wstrzymane po błędach, wyłączone lub przekroczyło miesięczny limit. Poczekaj chwilę, wyczyść błąd w sekcji Konta AI albo wybierz inny model.",
   "failure.internal.title": "Błąd wewnętrzny",
-  "failure.internal.advice": "Coś poszło nie tak wewnątrz RivoBot. Szczegóły są w pliku dziennika w folderze danych.",
+  "failure.internal.advice": "Coś poszło nie tak wewnątrz RivoBota. Szczegóły są w pliku dziennika w folderze danych.",
   "failure.fallback.title": "Żądanie nie powiodło się",
   "failure.fallback.advice": "Żądanie nie zostało ukończone.",
   "failureClass.transient": "Tymczasowy",

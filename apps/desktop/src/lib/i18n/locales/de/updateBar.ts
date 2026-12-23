@@ -36,7 +36,7 @@ export default {
   withdrawn: "v{version} wird nicht mehr angeboten. Der Download wurde verworfen und nichts wurde installiert. Sie behalten Ihre jetzige Version.",
   replaced: "Ihr Download wurde durch v{version} ersetzt, und nichts wurde installiert. Aktualisieren Sie erneut, um sie zu erhalten.",
   unconfirmedTitle: "Diese Version konnte nicht noch einmal geprüft werden",
-  unconfirmedBody: "RivoBot konnte den Update-Server nicht fragen, ob v{version} noch angeboten wird. Prüfen Sie Ihre Internetverbindung. Der Download ist erhalten und seine Signatur wurde geprüft, aber die Version könnte inzwischen zurückgezogen worden sein. Sie können sie jetzt installieren oder es später erneut versuchen.",
+  unconfirmedBody: "RivoBot konnte den Update-Server nicht fragen, ob v{version} noch angeboten wird. Prüfen Sie Ihre Internetverbindung. Der Download ist sicher und seine Signatur wurde geprüft, aber die Version könnte inzwischen zurückgezogen worden sein. Sie können sie jetzt installieren oder es später erneut versuchen.",
   checkAgain: "Erneut prüfen",
   installAnyway: "Trotzdem installieren",
   connectionFailed: "Der Update-Server war nicht erreichbar. Prüfen Sie die Verbindung und versuchen Sie es erneut.",

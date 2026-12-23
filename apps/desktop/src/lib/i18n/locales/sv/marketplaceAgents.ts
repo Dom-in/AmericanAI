@@ -121,7 +121,7 @@ export default {
   "share.noEmployees": "Du har inga medarbetare än.",
   "share.employeesFailed": "Medarbetarna kunde inte läsas in",
   "share.previewFailed": "Mallen kunde inte skapas",
-  "share.check": "Läs allt innan du delar. RivoBot tar bort nycklar, filsökvägar, webb- och mejladresser, långa nummer och namn som den känner igen. Den känner inte till alla namn: en kund, ett kort företagsnamn eller en annan form av ett namn kan finnas kvar.",
+  "share.check": "Läs allt innan du delar. RivoBot tar bort nycklar, filsökvägar, webb- och mejladresser, långa nummer och namn som det känner igen. Det känner inte till alla namn: en kund, ett kort företagsnamn eller en annan form av ett namn kan finnas kvar.",
   "share.kept": "Finns kvar i mallen: kontrollera",
   "share.keptHint": "Det här stannar kvar men kan vara privat. Ändra medarbetarens jobb först om något ska bort.",
   "share.secretHidden": "En nyckel eller ett lösenord, visas inte här",

@@ -31,7 +31,7 @@ export default {
   "key.missing": "Wklej klucz i wybierz serwis, z którego pochodzi.",
   "key.service": "Serwis",
   "key.choose": "Wybierz serwis",
-  "key.cost": "Płacisz serwisowi, nie RivoBot. Łączenie tylko sprawdza klucz.",
+  "key.cost": "Płacisz usłudze, nie RivoBotowi. Łączenie tylko sprawdza klucz.",
   "key.connect": "Połącz",
   "key.free": "Zdobądź darmowy klucz",
   "key.other": "Nie ma tu mojego serwisu",

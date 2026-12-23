@@ -36,7 +36,7 @@ export default {
   withdrawn: "v{version} ya no está disponible. Su descarga se descartó y no se instaló nada. Conservas la versión que tienes.",
   replaced: "Tu descarga fue sustituida por v{version} y no se instaló nada. Actualiza de nuevo para obtenerla.",
   unconfirmedTitle: "No se pudo volver a comprobar esta versión",
-  unconfirmedBody: "RivoBot no pudo preguntar al servidor de actualizaciones si v{version} sigue disponible. Comprueba tu conexión a internet. La descarga se conserva y su firma se comprobó, pero puede haberse retirado desde entonces. Puedes instalarla ahora o intentarlo más tarde.",
+  unconfirmedBody: "RivoBot no pudo preguntar al servidor de actualizaciones si v{version} sigue disponible. Comprueba tu conexión a internet. La descarga es segura y su firma se comprobó, pero puede haberse retirado desde entonces. Puedes instalarla ahora o intentarlo más tarde.",
   checkAgain: "Comprobar de nuevo",
   installAnyway: "Instalar de todos modos",
   connectionFailed: "no se pudo conectar con el servidor de actualizaciones. Comprueba la conexión y vuelve a intentarlo.",

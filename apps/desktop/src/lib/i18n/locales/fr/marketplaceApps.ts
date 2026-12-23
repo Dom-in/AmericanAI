@@ -20,7 +20,7 @@ export default {
   featured: "À la une",
   allApps: "Autres applications",
   notReady: "Pas encore disponibles",
-  notReadyBody: "Elles demandent une connexion dans le navigateur, que RivoBot ne peut pas encore faire pour elles.",
+  notReadyBody: "Elles demandent une connexion dans le navigateur, que RivoBot ne peut pas encore faire à leur place.",
   emptyTitle: "Aucune application dans cette version",
   emptyBody: "La liste sélectionnée est vide. Vous pouvez toujours ajouter vous-même n'importe quel serveur MCP sur la page Serveurs MCP.",
   noMatchTitle: "Aucune application ne correspond",

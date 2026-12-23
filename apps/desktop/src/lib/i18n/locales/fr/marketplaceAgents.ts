@@ -23,7 +23,7 @@ export default {
   addToCompanyLabel: "Ajouter {name} à une entreprise",
   inCompanies: "Ajouté ({count})",
   unknownPublisher: "éditeur inconnu",
-  impersonation: "Pas de RivoBot",
+  impersonation: "Ne vient pas de RivoBot",
   impersonationHint: "Ce paquet utilise le nom RivoBot mais n'est pas intégré à l'application. Seuls les agents intégrés viennent de RivoBot.",
   updateBadge: "Mise à jour {version}",
   addedToast: "{name} : prêt à embaucher",

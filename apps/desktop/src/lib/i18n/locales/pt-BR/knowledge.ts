@@ -60,7 +60,7 @@ export default {
   "how.leaves": "O que um funcionário lê é enviado ao serviço de IA com que ele trabalha.",
   "how.repeat": "Um funcionário que leu um documento pode repetir o conteúdo a outros. Dê documentos sensíveis a poucos funcionários.",
   "sources.given": "O que {name} recebeu da Base de conhecimento:",
-  "sources.explain": "O RivoBot registra o que entrega. Se {name} usou isso, e as fontes citadas no texto, é só a palavra do funcionário.",
+  "sources.explain": "O RivoBot registra o que entrega. Se {name} usou isso, e as fontes citadas no texto, é só a palavra de {name}.",
   "sources.hidden": { one: "{count} documento que você não pode ver", other: "{count} documentos que você não pode ver" },
   "sources.claimed": "O texto cita “{title}” como fonte, mas nenhum documento com esse nome foi entregue para este trabalho.",
   "sources.savedAt": "salvo: {when}",

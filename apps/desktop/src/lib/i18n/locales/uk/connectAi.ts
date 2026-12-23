@@ -41,7 +41,7 @@ export default {
   claudeAgainTitle: "Ще один обліковий запис Claude",
   claudeAgainBody: "Наприклад, один для роботи, а інший особистий. Кожен має власний вхід, план і ліміти.",
   chatgptAgainTitle: "Ще один обліковий запис ChatGPT",
-  chatgptAgainBody: "RivoBot використовує один за раз. Вони потрібні для різних справ, наприклад роботи й особистого.",
+  chatgptAgainBody: "RivoBot використовує один за раз. Використовуйте їх для різних справ, наприклад роботи й особистого.",
   anotherAction: "Додати обліковий запис",
   addAndSignIn: "Додати й увійти",
   accountName: "Назва",

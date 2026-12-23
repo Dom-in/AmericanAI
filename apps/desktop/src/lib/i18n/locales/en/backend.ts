@@ -44,7 +44,7 @@ export default {
   "run.emptyAnswer": "The AI answered with nothing, also when asked again. Start the work again or choose another AI model for this employee.",
   "run.lostNoTools": "{model} on {provider} cannot use tools, which work needs, and no other AI model can take over. Choose a model that can use tools, or add another model.",
   "run.lostBadToolCalls": "{model} on {provider} kept writing tool calls that could not be read, and no other AI model can take over. Small models often cannot use tools reliably: choose a larger model, or add another one.",
-  "run.lostNoAnswer": "{model} on {provider} did not answer, also when tried again, and no other AI model can take over. The work is tried again later.",
+  "run.lostNoAnswer": "{model} on {provider} did not answer, even when tried again, and no other AI model can take over. The work is tried again later.",
   "run.lostFailed": "{model} on {provider} could not do this work, and no other AI model can take over. Choose another model, or add one.",
   "run.blocker": "The employee hit something that blocks the work.",
   "reply.notStarted": "The answer did not start.",
