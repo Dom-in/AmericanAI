@@ -1,5 +1,5 @@
 /**
- * The avatar family. An employee is a bird seen from the side, a company is a birdhouse.
+ * The avatar family. An employee is a robot seen from the front, a company is its workshop.
  *
  *   <EmployeeAvatar id={e.id} name={e.name} size="row" unread={3} working decorative />
  *   <CompanyAvatar id={c.id} name={c.name} />
@@ -8,8 +8,8 @@
  *
  * Pass `decorative` when the name is written beside the picture. `working` and `unread` must come
  * from real data; both are spoken as words. On a surface other than --bg-surface set `--ava-gap`
- * to that colour, so the gap between overlapping birds matches.
+ * to that colour, so the gap between overlapping robots matches.
  */
 export { AvatarStack, CompanyAvatar, EmployeeAvatar, GroupAvatar, UnknownAvatar, avatarText, type AvatarPerson, type AvatarSize } from "./Avatar";
-export { Bird } from "./Bird";
-export { House } from "./House";
+export { Robot } from "./Robot";
+export { Workshop } from "./Workshop";

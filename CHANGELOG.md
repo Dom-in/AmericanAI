@@ -16,6 +16,8 @@ shortcuts and Settings > Apps entry; the data folder, saved keys and settings
 are the same ones as before. The repository moved to github.com/Dom-in/RivoBot
 (old links are forwarded).
 
+Every employee's picture changes once: employees are now little robots and companies workshops.
+
 ### More AI services
 
 - **In the app**: 20 more online AI services, each with your own key, and 6
