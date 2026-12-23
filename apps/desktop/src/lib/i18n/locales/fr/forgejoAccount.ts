@@ -61,6 +61,8 @@ export default {
   checksBody: "Avant de fusionner, l'app lit les statuts de commit que Forgejo Actions et d'autres services signalent.",
   fixesTitle: "Tâches de correction quand les tests échouent",
   fixesBody: "Activez la surveillance de la CI dans les paramètres d'un dépôt. Quand une vérification échoue sur la pull request d'un employé, cet employé reçoit une tâche pour la corriger. Forgejo ne fournit pas les journaux des jobs, donc la tâche nomme les vérifications en échec.",
+  commentsTitle: "Tâches à partir des commentaires de revue",
+  commentsBody: "Dans les paramètres d'un dépôt, indiquez les personnes dont les commentaires de revue comptent. Quand l'une d'elles relit la pull request d'un employé, cet employé reçoit une tâche pour s'en occuper. Forgejo est seulement lu.",
   notYetTitle: "Pas encore disponible pour Forgejo",
   notYetBody: "Pour l'instant, cela ne fonctionne qu'avec des dépôts GitHub. C'est désactivé ici plutôt que de faire semblant de fonctionner.",
   "notYet.events": "Lancer des automatisations à partir de nouveaux tickets, étiquettes ou commentaires de revue",

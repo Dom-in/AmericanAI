@@ -130,7 +130,7 @@ impl CiWatcher {
                 continue;
             }
             if api.is_none() {
-                api = Some(self.clients.client_for(repo).await?.1);
+                api = Some(self.clients.watch_client_for(repo).await?.1);
             }
             if let Some(api) = &api {
                 users.push(find_user(api.as_ref(), login).await?);

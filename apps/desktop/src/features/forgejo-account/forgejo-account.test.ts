@@ -4,7 +4,9 @@ import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
-import { CiWatchForm, githubOnlyOff } from "@/features/repositories/SettingsTab";
+import { badLogin } from "@/features/pr-comments/logic";
+import { PrCommentsForm } from "@/features/pr-comments/PrCommentsPanel";
+import { CiWatchForm } from "@/features/repositories/SettingsTab";
 import type { RepositoriesApi } from "@/features/repositories/types";
 import type { AccountAccess, GitAccount } from "@/lib/api-github-account";
 import { AccessReport } from "../github-account/AccessReport";
@@ -48,11 +50,6 @@ describe("forgejo logic", () => {
     expect(forgejoAccounts([account(), account({ id: "g", provider: "github" })]).map((a) => a.id)).toEqual(["f1"]);
   });
 
-  it("switches off what reads GitHub's own APIs for a Forgejo repository", () => {
-    expect(githubOnlyOff({ provider: "forgejo" })).toBe(true);
-    expect(githubOnlyOff({ provider: "github" })).toBe(false);
-    expect(githubOnlyOff({})).toBe(false);
-  });
 });
 
 describe("forgejo screens", () => {
@@ -112,5 +109,17 @@ describe("forgejo screens", () => {
     expect(form(true)).toContain("Forgejo is only read");
     expect(form(true)).not.toContain("GitHub");
     expect(form(false)).toContain("GitHub is only read");
+  });
+
+  it("offers tasks from review comments, asking for Forgejo user names", () => {
+    expect(render(createElement(ForgejoPanel))).toContain("Tasks from review comments");
+    const form = (forgejo: boolean, reviewers: string[]) =>
+      render(createElement(PrCommentsForm, { repositoryId: "r1", forgejo, saved: { enabled: true, max_fix_tasks: 3, reviewers }, onSaved: noop }));
+    const html = form(true, ["ann.lee"]);
+    expect(html).toContain("Forgejo user names");
+    expect(html).not.toContain("GitHub");
+    expect(html).not.toContain("is not a Forgejo user name");
+    expect(badLogin(["ann.lee"])).toBeNull();
+    expect(form(false, ["ann"])).toContain("GitHub user names");
   });
 });

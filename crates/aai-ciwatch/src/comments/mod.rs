@@ -24,4 +24,6 @@ pub mod text;
 
 pub use model::{CommentOutcome, CommentSettings, PrCommentStatus, Reviewer, Reviewers};
 pub use parse::{CommentKind, ReviewComment};
-pub use text::{COMMENT_FENCE_SOURCE, CommentAlert, CommentTaskRequest};
+pub use text::{
+    COMMENT_FENCE_SOURCE, CommentAlert, CommentTaskRequest, FORGEJO_COMMENT_FENCE_SOURCE,
+};

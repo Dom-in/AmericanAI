@@ -15,7 +15,7 @@ pub const MAX_REVIEWERS: usize = 50;
 pub struct CommentSettings {
     pub enabled: bool,
     pub max_fix_tasks: u32,
-    /// GitHub logins whose review comments become tasks.
+    /// Logins (GitHub or Forgejo) whose review comments become tasks.
     pub reviewers: Vec<String>,
 }
 
@@ -29,13 +29,14 @@ impl Default for CommentSettings {
     }
 }
 
-/// `octocat`, `name_company` (managed users) or `dependabot[bot]`.
+/// `octocat`, `name_company` (managed users), `dependabot[bot]`, or a
+/// Forgejo user name, which may also contain dots (`ann.lee`).
 fn is_login(s: &str) -> bool {
     let name = s.strip_suffix("[bot]").unwrap_or(s);
     (1..=100).contains(&name.len())
         && name
             .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
 }
 
 impl CommentSettings {
@@ -51,7 +52,7 @@ impl CommentSettings {
             let login = login.strip_prefix('@').unwrap_or(login);
             if !is_login(login) {
                 return Err(CiError::invalid(format!(
-                    "'{}' is not a GitHub login",
+                    "'{}' is not a user name",
                     truncate(login, 60)
                 )));
             }
@@ -61,12 +62,12 @@ impl CommentSettings {
         }
         if reviewers.len() > MAX_REVIEWERS {
             return Err(CiError::invalid(format!(
-                "at most {MAX_REVIEWERS} GitHub logins can be listed"
+                "at most {MAX_REVIEWERS} user names can be listed"
             )));
         }
         if self.enabled && reviewers.is_empty() {
             return Err(CiError::invalid(
-                "list at least one GitHub login whose comments should become tasks",
+                "list at least one user name whose comments should become tasks",
             ));
         }
         self.reviewers = reviewers;

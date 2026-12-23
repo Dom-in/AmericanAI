@@ -37,6 +37,10 @@ export function ForgejoPanel() {
             <strong>{t("forgejoAccount.fixesTitle")}</strong>
             <span className="muted">{t("forgejoAccount.fixesBody")}</span>
           </li>
+          <li>
+            <strong>{t("forgejoAccount.commentsTitle")}</strong>
+            <span className="muted">{t("forgejoAccount.commentsBody")}</span>
+          </li>
         </ul>
       </DetailSection>
       <DetailSection title={t("forgejoAccount.notYetTitle")}>

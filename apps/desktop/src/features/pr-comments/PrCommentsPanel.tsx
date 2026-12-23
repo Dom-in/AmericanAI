@@ -19,9 +19,11 @@ export interface PrCommentsPanelProps {
   repositoryId: string;
   /** Employee id to name. */
   employees: ReadonlyMap<string, string>;
+  /** A repository on a Forgejo server: the texts name Forgejo. */
+  forgejo?: boolean;
 }
 
-export function PrCommentsPanel({ repositoryId, employees }: PrCommentsPanelProps) {
+export function PrCommentsPanel({ repositoryId, employees, forgejo = false }: PrCommentsPanelProps) {
   const t = useT();
   const { load, reload, set } = useAdapterLoad(() => prCommentsApi.settings(repositoryId), `pr-comments:${repositoryId}`);
   return (
@@ -29,7 +31,7 @@ export function PrCommentsPanel({ repositoryId, employees }: PrCommentsPanelProp
       <Loaded load={load} title={t("prComments.loadFailed")} onRetry={reload} lines={2}>
         {(saved) => (
           <>
-            <PrCommentsForm key={JSON.stringify(saved)} repositoryId={repositoryId} saved={saved} onSaved={set} />
+            <PrCommentsForm key={JSON.stringify(saved)} repositoryId={repositoryId} forgejo={forgejo} saved={saved} onSaved={set} />
             {saved.enabled && <PrCommentsStatus repositoryId={repositoryId} employees={employees} />}
           </>
         )}
@@ -38,13 +40,15 @@ export function PrCommentsPanel({ repositoryId, employees }: PrCommentsPanelProp
   );
 }
 
-export function PrCommentsForm({ repositoryId, saved, onSaved }: { repositoryId: string; saved: PrCommentSettings; onSaved: (s: PrCommentSettings) => void }) {
+export function PrCommentsForm({ repositoryId, forgejo = false, saved, onSaved }: { repositoryId: string; forgejo?: boolean; saved: PrCommentSettings; onSaved: (s: PrCommentSettings) => void }) {
   const t = useT();
+  /** The texts that name the server. */
+  const k = (key: "body" | "whoHint" | "noLogin" | "badLogin") => (forgejo ? (`prComments.forgejo.${key}` as const) : (`prComments.${key}` as const));
   const [draft, setDraft] = useState(() => draftOf(saved));
   const [busy, setBusy] = useState(false);
   const logins = parseLogins(draft.reviewers);
   const bad = badLogin(logins);
-  const loginError = bad ? t("prComments.badLogin", { login: bad }) : draft.enabled && logins.length === 0 ? t("prComments.noLogin") : null;
+  const loginError = bad ? t(k("badLogin"), { login: bad }) : draft.enabled && logins.length === 0 ? t(k("noLogin")) : null;
   const maxError = validMax(draft.max) ? null : t("prComments.maxError", { min: MIN_TASKS, max: MAX_TASKS });
   const dirty = isDirty(draft, saved);
 
@@ -65,10 +69,10 @@ export function PrCommentsForm({ repositoryId, saved, onSaved }: { repositoryId:
     <>
       <div className="rp-form">
         <Switch checked={draft.enabled} onChange={(enabled) => setDraft({ ...draft, enabled })} label={t("prComments.switch")} />
-        <p className="muted">{t("prComments.body")}</p>
+        <p className="muted">{t(k("body"))}</p>
         {draft.enabled && (
           <>
-            <Field label={t("prComments.who")} hint={t("prComments.whoHint")} error={loginError}>
+            <Field label={t("prComments.who")} hint={t(k("whoHint"))} error={loginError}>
               {(p) => <input {...p} className="input" value={draft.reviewers} autoComplete="off" spellCheck={false} onChange={(e) => setDraft({ ...draft, reviewers: e.currentTarget.value })} />}
             </Field>
             <Field label={t("prComments.max")} hint={t("prComments.maxHint")} error={maxError}>

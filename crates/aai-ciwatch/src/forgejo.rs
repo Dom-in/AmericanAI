@@ -12,6 +12,10 @@
 //! - `GET /repos/{owner}/{repo}/actions/runs` (`ListActionRuns`, filtered by
 //!   `head_sha`): whether a run is still going, waits for approval, or was
 //!   cancelled.
+//! - `GET /repos/{owner}/{repo}/pulls/{index}/reviews` (`repoListPullReviews`,
+//!   `page`/`limit`) and `GET …/reviews/{id}/comments`
+//!   (`repoGetPullReviewComments`): reviews and their comments on lines.
+//! - `GET /users/{username}` (`userGet`).
 //!
 //! Forgejo's API has no route for job logs, so a fix task for Forgejo names
 //! the failed checks and their descriptions, without log lines. Everything
@@ -20,6 +24,7 @@
 
 use crate::api::{Fetched, GitHubApi};
 use crate::classify::Verdict;
+use crate::comments::parse::{Approval, CommentKind, ReviewComment, Reviews};
 use crate::error::{CiError, CiResult};
 use crate::model::{CheckInfo, RunInfo};
 use serde_json::Value;
@@ -28,6 +33,8 @@ use serde_json::Value;
 pub(crate) const LIMIT: usize = 50;
 /// Pages of commit statuses read for one commit (250 contexts).
 const MAX_STATUS_PAGES: usize = 5;
+/// Reviews whose line comments are read on one poll.
+pub(crate) const MAX_REVIEWS_WITH_COMMENTS: usize = 50;
 
 /// The `app` of a commit status that links to a Forgejo Actions run.
 pub(crate) const ACTIONS_APP: &str = "forgejo-actions";
@@ -233,6 +240,139 @@ pub(crate) fn evaluate(head_sha: &str, runs: &[RunInfo], statuses: &[CheckInfo])
     Verdict::Passed
 }
 
+// ---- Reviews -------------------------------------------------------------------------------
+
+fn id(v: &Value) -> CiResult<u64> {
+    v["id"]
+        .as_u64()
+        .filter(|id| i64::try_from(*id).is_ok())
+        .ok_or_else(|| CiError::Decode("a review entry without an id".into()))
+}
+
+fn author(v: &Value) -> Option<(String, i64)> {
+    Some((opt(&v["user"], "login")?, v["user"]["id"].as_i64()?))
+}
+
+fn time(v: &Value) -> CiResult<chrono::DateTime<chrono::Utc>> {
+    v.as_str()
+        .and_then(|s| chrono::DateTime::parse_from_rfc3339(s).ok())
+        .map(|t| t.with_timezone(&chrono::Utc))
+        .ok_or_else(|| CiError::Decode("a review entry without a valid time".into()))
+}
+
+/// `PullReview` list, read like GitHub's: the text of a submitted
+/// `COMMENT` or `REQUEST_CHANGES` review, approvals, and drafts (`PENDING`).
+/// A dismissed review asks for nothing any more. Also returns the reviews
+/// whose line comments are worth reading (submitted, not dismissed, with
+/// comments).
+pub(crate) fn parse_reviews(items: &[Value]) -> CiResult<(Reviews, Vec<u64>)> {
+    let mut out = Reviews::default();
+    let mut with_comments = Vec::new();
+    for v in items {
+        let id = id(v)?;
+        let state = v["state"].as_str().unwrap_or("").to_ascii_uppercase();
+        if state == "PENDING" {
+            out.drafts.push(id);
+            continue;
+        }
+        if v["dismissed"].as_bool().unwrap_or(false) || state == "REQUEST_REVIEW" {
+            continue;
+        }
+        if v["comments_count"].as_u64().unwrap_or(0) > 0 {
+            with_comments.push(id);
+        }
+        let Some((author, author_id)) = author(v) else {
+            continue;
+        };
+        match state.as_str() {
+            "APPROVED" => out.approvals.push(Approval {
+                id,
+                author,
+                author_id,
+                at: time(&v["submitted_at"])?,
+            }),
+            "COMMENT" | "REQUEST_CHANGES" => {
+                if let Some(body) = opt(v, "body") {
+                    out.comments.push(ReviewComment {
+                        kind: CommentKind::Review,
+                        id,
+                        author,
+                        author_id,
+                        body,
+                        path: None,
+                        line: None,
+                        hunk: None,
+                        created_at: time(&v["submitted_at"])?,
+                        review_id: None,
+                    });
+                }
+            }
+            _ => {}
+        }
+    }
+    Ok((out, with_comments))
+}
+
+/// `PullReviewComment` list of one review. `position` is the line in the
+/// new file; `original_position` the line it was written on, for a comment
+/// the code has since moved away from.
+pub(crate) fn parse_review_comments(items: &[Value], review: u64) -> CiResult<Vec<ReviewComment>> {
+    let mut out = Vec::new();
+    for v in items {
+        let (Some((author, author_id)), Some(body)) = (author(v), opt(v, "body")) else {
+            continue;
+        };
+        let line = |k: &str| v[k].as_u64().filter(|l| *l > 0);
+        out.push(ReviewComment {
+            kind: CommentKind::Inline,
+            id: id(v)?,
+            author,
+            author_id,
+            body,
+            path: opt(v, "path"),
+            line: line("position").or_else(|| line("original_position")),
+            hunk: opt(v, "diff_hunk"),
+            created_at: time(&v["created_at"])?,
+            review_id: Some(v["pull_request_review_id"].as_u64().unwrap_or(review)),
+        });
+    }
+    Ok(out)
+}
+
+/// Every review of a pull request, page by page (`page`/`limit`).
+pub(crate) async fn read_reviews(api: &dyn GitHubApi, pull: &str) -> CiResult<Vec<Value>> {
+    const MAX_PAGES: usize = 20;
+    let mut all = Vec::new();
+    for page in 1..=MAX_PAGES {
+        let path = format!("{pull}/reviews?limit={LIMIT}&page={page}");
+        let Value::Array(items) = get_fresh(api.get_json(&path, None).await?)? else {
+            return Err(CiError::Decode("expected a list".into()));
+        };
+        let full = items.len() >= LIMIT;
+        all.extend(items);
+        if !full {
+            return Ok(all);
+        }
+    }
+    Err(CiError::Decode(format!(
+        "the pull request has {} or more reviews; they are not read",
+        LIMIT * MAX_PAGES
+    )))
+}
+
+/// The line comments of one review (the route has no pages).
+pub(crate) async fn read_review_comments(
+    api: &dyn GitHubApi,
+    pull: &str,
+    review: u64,
+) -> CiResult<Vec<ReviewComment>> {
+    let path = format!("{pull}/reviews/{review}/comments");
+    let Value::Array(items) = get_fresh(api.get_json(&path, None).await?)? else {
+        return Err(CiError::Decode("expected a list".into()));
+    };
+    parse_review_comments(&items, review)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -327,5 +467,35 @@ mod tests {
         assert_eq!(evaluate("a", &runs, &[]), Verdict::NoCi);
         assert!(parse_runs(&json!({"workflow_runs": [{"id": 1, "status": "running"}]})).is_err());
         assert!(parse_runs(&json!({})).is_err());
+    }
+
+    #[test]
+    fn reviews_read_like_github() {
+        let at = "2026-12-20T10:00:00Z";
+        let (r, with_comments) = parse_reviews(&[
+            json!({"id": 1, "user": {"login": "ann", "id": 1}, "state": "REQUEST_CHANGES", "body": "fix it", "submitted_at": at, "comments_count": 2}),
+            json!({"id": 2, "user": {"login": "ann", "id": 1}, "state": "COMMENT", "body": "", "submitted_at": at}),
+            json!({"id": 3, "user": {"login": "ann", "id": 1}, "state": "APPROVED", "body": "nice", "submitted_at": at}),
+            json!({"id": 4, "user": {"login": "ann", "id": 1}, "state": "PENDING", "body": "draft", "comments_count": 1}),
+            json!({"id": 5, "user": {"login": "ann", "id": 1}, "state": "REQUEST_CHANGES", "body": "old", "submitted_at": at, "dismissed": true, "comments_count": 1}),
+            json!({"id": 6, "user": {"login": "bob", "id": 2}, "state": "REQUEST_REVIEW", "body": ""}),
+        ])
+        .unwrap();
+        assert_eq!(r.comments.iter().map(|c| c.id).collect::<Vec<_>>(), [1]);
+        assert_eq!(r.approvals.iter().map(|a| a.id).collect::<Vec<_>>(), [3]);
+        assert_eq!(r.drafts, [4]);
+        assert_eq!(with_comments, [1]);
+        let c = parse_review_comments(
+            &[
+                json!({"id": 9, "user": {"login": "ann", "id": 1}, "body": "typo", "path": "a.rs",
+                   "position": 0, "original_position": 7, "diff_hunk": "@@", "created_at": at,
+                   "pull_request_review_id": 1}),
+                json!({"id": 10, "user": null, "body": "ghost", "created_at": at}),
+            ],
+            1,
+        )
+        .unwrap();
+        assert_eq!(c.len(), 1);
+        assert_eq!((c[0].line, c[0].review_id), (Some(7), Some(1)));
     }
 }

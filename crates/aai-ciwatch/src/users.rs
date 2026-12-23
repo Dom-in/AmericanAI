@@ -1,4 +1,6 @@
-//! Looking a GitHub login up, so people are matched by account id.
+//! Looking a login up, so people are matched by account id. GitHub's
+//! `GET /users/{username}` and Forgejo's (`userGet`) answer with the same
+//! `id` and `login` fields.
 
 use crate::api::{Fetched, GitHubApi, enc};
 use crate::error::{CiError, CiResult};
@@ -14,12 +16,13 @@ pub struct GitHubUser {
 
 /// `GET /users/{login}`. An organisation is refused: it writes no comments.
 pub async fn find_user(api: &dyn GitHubApi, login: &str) -> CiResult<GitHubUser> {
+    let host = api.host().name();
     let user = match api.get_json(&format!("/users/{}", enc(login)), None).await {
         Ok(Fetched::Fresh { json, .. }) => json,
         Ok(Fetched::NotModified) => Value::Null,
         Err(CiError::NotFound(_)) => {
             return Err(CiError::invalid(format!(
-                "GitHub has no user named '{login}'"
+                "{host} has no user named '{login}'"
             )));
         }
         Err(e) => return Err(e),
@@ -35,7 +38,7 @@ pub async fn find_user(api: &dyn GitHubApi, login: &str) -> CiResult<GitHubUser>
             id,
         }),
         _ => Err(CiError::Decode(format!(
-            "GitHub did not return the user '{login}'"
+            "{host} did not return the user '{login}'"
         ))),
     }
 }

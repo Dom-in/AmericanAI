@@ -57,6 +57,7 @@ fn answer(request: &str) -> (u16, serde_json::Value) {
     };
     match (method, path.split('?').next().unwrap()) {
         ("GET", "/api/v1/user") => (200, user(login)),
+        ("GET", "/api/v1/users/ann.lee") => (200, json!({"id": 9, "login": "ann.lee"})),
         ("GET", "/api/v1/user/repos") => (200, json!([shop()])),
         ("GET", "/api/v1/repos/ada/shop") => (200, shop()),
         ("POST", "/api/v1/repos/ada/shop/pulls") if request.ends_with("{}") => (
@@ -369,6 +370,36 @@ async fn github_only_features_say_so_for_a_forgejo_repository() {
         asked,
         "Forgejo was not asked GitHub's questions"
     );
+}
+
+#[tokio::test]
+async fn review_comment_tasks_look_reviewers_up_on_the_forgejo_server() {
+    let w = World::new().await;
+    let account = w.connected(GOOD).await;
+    let id = w.repository(account.id).await;
+    let asked = w.requests();
+    let saved = w
+        .core
+        .pr_comments_settings_set(
+            &w.owner,
+            &id.to_string(),
+            aai_ciwatch::CommentSettings {
+                enabled: true,
+                max_fix_tasks: 3,
+                reviewers: vec!["ann.lee".into()],
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(saved.reviewers, ["ann.lee"]);
+    let seen = w.seen.lock().unwrap()[asked..].to_vec();
+    assert_eq!(seen.len(), 1, "{seen:?}");
+    assert!(
+        seen[0].starts_with("GET /api/v1/users/ann.lee "),
+        "{}",
+        seen[0]
+    );
+    assert!(seen[0].contains(&format!("token {GOOD}")));
 }
 
 #[tokio::test]

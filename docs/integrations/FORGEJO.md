@@ -65,6 +65,7 @@ password.
 | Comments, labels | `POST …/issues/{n}/comments`, `POST`/`DELETE …/issues/{n}/labels` |
 | Releases | `POST …/releases` |
 | Actions runs | `GET …/actions/runs` |
+| Tasks from review comments (from v0.1.6) | `GET /users/{username}`, `GET …/pulls/{n}/reviews` (all pages) and `GET …/pulls/{n}/reviews/{id}/comments`, polled. See below |
 | Fix tasks when tests fail (from v0.1.6) | `GET …/pulls/{n}`, `GET …/actions/runs?head_sha=…` and `GET …/commits/{sha}/status` (all pages), polled; no webhook. See below |
 
 ## Fix tasks when tests fail
@@ -93,6 +94,25 @@ checks and their descriptions instead of log lines, and tells the employee to
 run the failing tests locally. Everything from the server sits inside an
 untrusted fence (`forgejo-ci`) and secret-shaped text is removed first.
 
+## Tasks from review comments
+
+Switched on per repository under **Repositories > the repository > Settings >
+Turn review comments into tasks**, as for GitHub: list the Forgejo user names
+whose comments count. Each name is looked up once (`GET /users/{username}`) and
+authors are matched by the account id, not the name. Forgejo user names may
+contain dots.
+
+Per open agent pull request the watch reads every page of
+`GET /repos/{owner}/{repo}/pulls/{index}/reviews` and, for each submitted,
+not dismissed review with comments, `GET …/reviews/{id}/comments` (at most 50
+such reviews per pull request). The text of a `COMMENT` or `REQUEST_CHANGES`
+review and the comments on lines become one task, with the same settle time,
+cap, approval reset, pauses and emergency stop as for GitHub. Drafts
+(`PENDING`), dismissed reviews, review requests and anyone not listed are
+ignored. Forgejo lets a reply join an earlier review, so the lists are read
+whole each time, without ETags. The comments sit inside an untrusted fence
+(`forgejo-review-comments`), and secret-shaped text is removed first.
+
 ## What does not work, and how the app says so
 
 These read GitHub's own APIs, so they are switched off for Forgejo repositories.
@@ -100,7 +120,6 @@ The control is greyed out and the reason is shown next to it:
 
 - **Automations started by events** (new issues, labels, review comments): the
   repository cannot be chosen in the trigger dialog.
-- **Tasks from review comments** are not offered for Forgejo repositories.
 - **Updates in a channel**: Forgejo repositories cannot be ticked.
 - **Separate tools for employees**: Forgejo has no hosted tool server like
   GitHub's. Employees work through branches and pull requests.

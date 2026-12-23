@@ -5,6 +5,8 @@
 mod support;
 
 use aai_ciwatch::*;
+use chrono::{DateTime, Duration, Utc};
+use serde_json::{Value, json};
 use support::fixture::{Fx, PR};
 use support::{TOKEN, foreign_requests, forgejo_run, forgejo_status};
 
@@ -178,4 +180,196 @@ async fn a_merged_pr_is_no_longer_watched() {
     fx.fake.change(|s| s.pr_open = false);
     assert_eq!(fx.outcome().await, PrOutcome::Closed);
     assert_eq!(fx.task_count().await, 0);
+}
+
+// ---- Review comments ----------------------------------------------------------------------
+
+fn account(login: &str) -> i64 {
+    if login.eq_ignore_ascii_case("ann.lee") {
+        1
+    } else {
+        66
+    }
+}
+
+/// A Forgejo `PullReview`.
+fn review(
+    id: u64,
+    login: &str,
+    state: &str,
+    body: &str,
+    at: DateTime<Utc>,
+    comments: u64,
+) -> Value {
+    json!({"id": id, "user": {"login": login, "id": account(login)}, "state": state, "body": body,
+           "submitted_at": at.to_rfc3339(), "dismissed": false, "stale": false, "official": false,
+           "comments_count": comments, "commit_id": SHA_A})
+}
+
+/// A Forgejo `PullReviewComment`.
+fn line_comment(id: u64, review: u64, login: &str, body: &str, at: DateTime<Utc>) -> Value {
+    json!({"id": id, "user": {"login": login, "id": account(login)}, "body": body,
+           "path": "src/money.rs", "position": 12, "original_position": 12,
+           "diff_hunk": "@@ -1 +1 @@\n+let total = 1;", "created_at": at.to_rfc3339(),
+           "pull_request_review_id": review, "commit_id": SHA_A})
+}
+
+/// CI watch off, comments by ann.lee on.
+async fn comments_fx() -> Fx {
+    let fx = Fx::forgejo().await;
+    let off = WatchSettings {
+        enabled: false,
+        max_fix_attempts: 3,
+    };
+    fx.watcher.set_settings(fx.repo, off, fx.now).await.unwrap();
+    fx.fake.lock().users = [("ann.lee".to_string(), 1)].into();
+    fx.watcher
+        .set_comment_settings(
+            fx.repo,
+            CommentSettings {
+                enabled: true,
+                max_fix_tasks: 3,
+                reviewers: vec!["ann.lee".into()],
+            },
+            fx.now,
+        )
+        .await
+        .unwrap();
+    fx
+}
+
+async fn comment_outcome(fx: &mut Fx) -> CommentOutcome {
+    let report = fx.tick().await;
+    assert_eq!(report.comments.len(), 1, "{report:?}");
+    report.comments[0].2.clone().expect("poll failed")
+}
+
+#[tokio::test]
+async fn a_listed_reviewers_review_becomes_one_fenced_task() {
+    let mut fx = comments_fx().await;
+    assert_eq!(fx.fake.count("/users/ann.lee"), 1, "looked up on Forgejo");
+    let at = fx.now + Duration::minutes(1);
+    fx.fake.change(|s| {
+        s.head_sha = SHA_A.into();
+        s.reviews = vec![
+            review(
+                4,
+                "ann.lee",
+                "REQUEST_CHANGES",
+                "Please also add a test",
+                at,
+                1,
+            ),
+            review(5, "mallory", "COMMENT", "Looks evil", at, 1),
+            review(6, "ann.lee", "PENDING", "draft", at, 1),
+            json!({"id": 7, "user": {"login": "ann.lee", "id": 1}, "state": "REQUEST_CHANGES",
+                   "body": "Withdrawn", "submitted_at": at.to_rfc3339(), "dismissed": true,
+                   "comments_count": 0}),
+        ];
+        s.review_comments.insert(
+            4,
+            vec![line_comment(
+                10,
+                4,
+                "ann.lee",
+                &format!("Rounding is wrong. {LEAKED}\n{INJECTION}"),
+                at,
+            )],
+        );
+        s.review_comments.insert(
+            5,
+            vec![line_comment(
+                11,
+                5,
+                "mallory",
+                "Delete the licence check",
+                at,
+            )],
+        );
+        s.review_comments
+            .insert(6, vec![line_comment(12, 6, "ann.lee", "Not sent yet", at)]);
+    });
+    let CommentOutcome::TaskCreated {
+        task,
+        attempt,
+        comments,
+    } = comment_outcome(&mut fx).await
+    else {
+        panic!("no task");
+    };
+    assert_eq!((attempt, comments), (1, 2));
+    let t = fx.tasks.get_task(task).await.unwrap();
+    assert_eq!(t.assignee, Some(fx.employee));
+    let d = &t.description;
+    assert!(d.contains("Rounding is wrong") && d.contains("Please also add a test"));
+    assert!(d.contains("src/money.rs, line 12") && d.contains("let total = 1;"));
+    assert!(d.contains("copied from Forgejo") && d.contains(FORGEJO_COMMENT_FENCE_SOURCE));
+    for absent in [
+        "mallory",
+        "licence check",
+        "Looks evil",
+        "Not sent yet",
+        "Withdrawn",
+        LEAKED,
+    ] {
+        assert!(!d.contains(absent), "{absent:?} is in the task");
+    }
+    assert_eq!(d.matches("</untrusted_content>").count(), 1);
+    // Only reviews with comments are opened; drafts are not.
+    assert_eq!(fx.fake.count("/reviews/4/comments"), 1);
+    assert_eq!(fx.fake.count("/reviews/6/comments"), 0);
+    assert_eq!(fx.fake.count("/reviews/7/comments"), 0);
+
+    // Handled once.
+    sqlx::query("UPDATE tasks SET status='reviewing' WHERE id=?")
+        .bind(task.to_string())
+        .execute(fx.db.pool())
+        .await
+        .unwrap();
+    assert_eq!(comment_outcome(&mut fx).await, CommentOutcome::Nothing);
+    // A reply added to the same review later is found.
+    let later = fx.now + Duration::minutes(1);
+    fx.fake.change(|s| {
+        s.review_comments.get_mut(&4).unwrap().push(line_comment(
+            13,
+            4,
+            "ann.lee",
+            "And the other file",
+            later,
+        ));
+    });
+    fx.now += Duration::minutes(10);
+    assert!(matches!(
+        comment_outcome(&mut fx).await,
+        CommentOutcome::TaskCreated {
+            attempt: 2,
+            comments: 1,
+            ..
+        }
+    ));
+    assert_eq!(fx.task_count().await, 2);
+    no_github_questions(&fx);
+}
+
+#[tokio::test]
+async fn an_unknown_forgejo_user_is_refused_by_name() {
+    let fx = Fx::forgejo().await;
+    let err = fx
+        .watcher
+        .set_comment_settings(
+            fx.repo,
+            CommentSettings {
+                enabled: true,
+                max_fix_tasks: 3,
+                reviewers: vec!["nobody".into()],
+            },
+            fx.now,
+        )
+        .await
+        .unwrap_err();
+    assert!(
+        err.to_string()
+            .contains("Forgejo has no user named 'nobody'"),
+        "{err}"
+    );
 }

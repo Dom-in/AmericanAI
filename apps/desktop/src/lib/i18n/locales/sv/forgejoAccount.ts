@@ -61,6 +61,8 @@ export default {
   checksBody: "Före sammanslagning läser appen de commit-statusar som Forgejo Actions och andra tjänster rapporterar.",
   fixesTitle: "Rättningsuppgifter när tester misslyckas",
   fixesBody: "Slå på CI-bevakning i ett repositorys inställningar. När en kontroll misslyckas på en medarbetares pull request får den medarbetaren en uppgift att åtgärda den. Forgejo lämnar inte ut jobbloggar, så uppgiften nämner de kontroller som misslyckades.",
+  commentsTitle: "Uppgifter från granskningskommentarer",
+  commentsBody: "Ange i ett repositorys inställningar vilka personers granskningskommentarer som räknas. När någon av dem granskar en medarbetares pull request får den medarbetaren en uppgift att ta hand om det. Forgejo läses bara.",
   notYetTitle: "Ännu inte tillgängligt för Forgejo",
   notYetBody: "Det här fungerar bara med kodförråd på GitHub än så länge. Det är avstängt här i stället för att låtsas fungera.",
   "notYet.events": "Starta automationer från nya ärenden, etiketter eller granskningskommentarer",

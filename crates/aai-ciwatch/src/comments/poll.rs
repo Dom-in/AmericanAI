@@ -2,11 +2,12 @@
 //! [`CiWatcher::tick`].
 
 use super::model::{CommentOutcome, PrCommentStatus};
-use super::parse::{ReviewComment, fetch_list, parse_inline, parse_reviews};
+use super::parse::{ReviewComment, Reviews, fetch_list, parse_inline, parse_reviews};
 use super::text::{CommentAlert, CommentTaskRequest, batch_len};
-use crate::api::{Fetched, GitHubApi, repo_path};
+use crate::api::{Fetched, GitHubApi, Host, repo_path};
 use crate::classify::parse_pull;
 use crate::error::{CiError, CiResult, truncate};
+use crate::forgejo;
 use crate::store::{Claim, CommentRepo, CommentRow};
 use crate::watcher::{CiWatcher, TickReport, after};
 use aai_git::{RepoRef, RepositoryId};
@@ -69,7 +70,7 @@ impl CiWatcher {
         if due.is_empty() {
             return Ok(());
         }
-        let (repo, api) = self.clients.client_for(repo_id).await?;
+        let (repo, api) = self.clients.watch_client_for(repo_id).await?;
         for mut row in due {
             if self.gate.emergency_stopped() {
                 report.stopped = true;
@@ -121,26 +122,49 @@ impl CiWatcher {
         // A claim left without a task: the app ended while creating it.
         self.store.release_unfinished(repo_id, pr).await?;
 
-        let mut found: Vec<ReviewComment> = Vec::new();
-        let mut drafts = Vec::new();
-        let mut etags = (row.reviews_etag.clone(), row.comments_etag.clone());
-        let path = format!("{base}/reviews");
-        if let Some((items, etag)) = fetch_list(api, &path, row.reviews_etag.as_deref()).await? {
-            let reviews = parse_reviews(&items)?;
-            for a in &reviews.approvals {
-                if cr.reviewers.allows(a.author_id, a.at) {
-                    self.store.record_approval(repo_id, pr, a.id, now).await?;
+        let (found, drafts, etags) = match api.host() {
+            Host::GitHub => {
+                let mut found: Vec<ReviewComment> = Vec::new();
+                let mut drafts = Vec::new();
+                let mut etags = (row.reviews_etag.clone(), row.comments_etag.clone());
+                let path = format!("{base}/reviews");
+                if let Some((items, etag)) =
+                    fetch_list(api, &path, row.reviews_etag.as_deref()).await?
+                {
+                    let reviews = parse_reviews(&items)?;
+                    self.record_approvals(cr, pr, &reviews, now).await?;
+                    found.extend(reviews.comments);
+                    drafts = reviews.drafts;
+                    etags.0 = etag;
                 }
+                let path = format!("{base}/comments");
+                if let Some((items, etag)) =
+                    fetch_list(api, &path, row.comments_etag.as_deref()).await?
+                {
+                    found.extend(parse_inline(&items)?);
+                    etags.1 = etag;
+                }
+                (found, drafts, etags)
             }
-            found.extend(reviews.comments);
-            drafts = reviews.drafts;
-            etags.0 = etag;
-        }
-        let path = format!("{base}/comments");
-        if let Some((items, etag)) = fetch_list(api, &path, row.comments_etag.as_deref()).await? {
-            found.extend(parse_inline(&items)?);
-            etags.1 = etag;
-        }
+            Host::Forgejo => {
+                // Comments can join a review that was submitted earlier, so
+                // the lists are read whole every time; no ETag is kept.
+                let items = forgejo::read_reviews(api, &base).await?;
+                let (reviews, with_comments) = forgejo::parse_reviews(&items)?;
+                if with_comments.len() > forgejo::MAX_REVIEWS_WITH_COMMENTS {
+                    return Err(CiError::Decode(format!(
+                        "the pull request has more than {} reviews with comments; they are not read",
+                        forgejo::MAX_REVIEWS_WITH_COMMENTS
+                    )));
+                }
+                self.record_approvals(cr, pr, &reviews, now).await?;
+                let mut found = reviews.comments;
+                for review in with_comments {
+                    found.extend(forgejo::read_review_comments(api, &base, review).await?);
+                }
+                (found, reviews.drafts, (None, None))
+            }
+        };
         let handled = self.store.handled(repo_id, pr).await?;
         let mut new: Vec<ReviewComment> = found
             .into_iter()
@@ -161,13 +185,31 @@ impl CiWatcher {
         } else {
             let batch = batch_len(&new);
             all_handled &= batch == new.len();
-            self.file_comments(repo, cr, row, &new[..batch], now)
+            self.file_comments(repo, cr, row, &new[..batch], api.host(), now)
                 .await?
         };
         (row.reviews_etag, row.comments_etag) = if all_handled { etags } else { (None, None) };
         row.next_check_at = Some(after(now, self.config.pending_interval));
         self.store.save_comment_poll(row, now).await?;
         Ok(outcome)
+    }
+
+    /// Approvals by listed reviewers start the count of tasks again.
+    async fn record_approvals(
+        &self,
+        cr: &CommentRepo,
+        pr: u64,
+        reviews: &Reviews,
+        now: DateTime<Utc>,
+    ) -> CiResult<()> {
+        for a in &reviews.approvals {
+            if cr.reviewers.allows(a.author_id, a.at) {
+                self.store
+                    .record_approval(cr.repository_id, pr, a.id, now)
+                    .await?;
+            }
+        }
+        Ok(())
     }
 
     /// Why new comments are not filed yet, if so.
@@ -213,6 +255,7 @@ impl CiWatcher {
         cr: &CommentRepo,
         row: &CommentRow,
         comments: &[ReviewComment],
+        host: Host,
         now: DateTime<Utc>,
     ) -> CiResult<CommentOutcome> {
         let (repo_id, pr) = (cr.repository_id, row.pr_number);
@@ -231,6 +274,7 @@ impl CiWatcher {
                     attempt,
                     max_attempts: cr.max_fix_tasks,
                     comments: comments.to_vec(),
+                    host,
                 };
                 match self.sink.create_comment_task(&request).await {
                     Ok(task) => {

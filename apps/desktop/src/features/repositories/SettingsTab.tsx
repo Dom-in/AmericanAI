@@ -192,7 +192,7 @@ export function SettingsTab({ api, view, employees, onChanged, choice, onChoice,
       </div>
 
       {view.settings.selected_for_agents && <CiWatchPanel api={api} view={view} />}
-      {view.settings.selected_for_agents && !githubOnlyOff(view) && <PrCommentsPanel repositoryId={view.repository_id} employees={employees} />}
+      {view.settings.selected_for_agents && <PrCommentsPanel repositoryId={view.repository_id} employees={employees} forgejo={view.provider === "forgejo"} />}
       {onForgotten && <ForgetRepository api={api} view={view} onForgotten={onForgotten} />}
     </div>
   );
@@ -200,10 +200,6 @@ export function SettingsTab({ api, view, employees, onChanged, choice, onChoice,
 
 // ---- CI watching (aai-ciwatch) ----------------------------------------------------------
 
-/** Review-comment tasks read GitHub's own APIs: elsewhere they are not offered. */
-export function githubOnlyOff(view: Pick<RepoSyncView, "provider">): boolean {
-  return view.provider === "forgejo";
-}
 
 /**
  * "Watch CI on agent PRs" and the fix-attempt cap. Saved on its own

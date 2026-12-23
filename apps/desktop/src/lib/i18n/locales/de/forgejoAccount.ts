@@ -61,6 +61,8 @@ export default {
   checksBody: "Vor dem Zusammenführen liest die App die Commit-Status, die Forgejo Actions und andere Dienste melden.",
   fixesTitle: "Korrekturaufgaben bei fehlgeschlagenen Tests",
   fixesBody: "Schalten Sie die CI-Überwachung in den Einstellungen eines Repositorys ein. Schlägt eine Prüfung im Pull-Request eines Mitarbeiters fehl, bekommt dieser eine Aufgabe zur Behebung. Forgejo stellt keine Job-Protokolle bereit, daher nennt die Aufgabe die fehlgeschlagenen Prüfungen.",
+  commentsTitle: "Aufgaben aus Review-Kommentaren",
+  commentsBody: "Legen Sie in den Einstellungen eines Repositorys fest, wessen Review-Kommentare zählen. Wenn eine dieser Personen den Pull-Request eines Mitarbeiters prüft, bekommt dieser eine Aufgabe dazu. Forgejo wird nur gelesen.",
   notYetTitle: "Für Forgejo noch nicht verfügbar",
   notYetBody: "Das funktioniert vorerst nur mit GitHub-Repositorys. Es ist hier ausgeschaltet, statt so zu tun, als ob es funktioniert.",
   "notYet.events": "Automatisierungen durch neue Issues, Labels oder Review-Kommentare starten",

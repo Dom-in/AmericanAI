@@ -30,7 +30,7 @@
 //!
 //! Forgejo repositories are watched too, through Forgejo's own routes
 //! ([`Host::Forgejo`], `forgejo.rs`): commit statuses and Actions runs for
-//! test results. Forgejo
+//! test results, reviews and their line comments for review comments. Forgejo
 //! has no job log route, so its fix tasks name the failed checks without log
 //! lines.
 //!
@@ -55,7 +55,8 @@ mod watcher;
 
 pub use api::{Fetched, GitHubApi, Host, LogTail, RestGitHub};
 pub use comments::{
-    CommentAlert, CommentOutcome, CommentSettings, CommentTaskRequest, PrCommentStatus,
+    CommentAlert, CommentOutcome, CommentSettings, CommentTaskRequest,
+    FORGEJO_COMMENT_FENCE_SOURCE, PrCommentStatus,
 };
 pub use error::{CiError, CiResult};
 pub use model::{CiState, FlakyRecord, PrCiStatus, WatchConfig, WatchSettings};

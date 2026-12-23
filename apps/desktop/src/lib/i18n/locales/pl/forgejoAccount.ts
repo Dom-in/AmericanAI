@@ -61,6 +61,8 @@ export default {
   checksBody: "Przed scaleniem aplikacja czyta statusy commitów, które zgłaszają Forgejo Actions i inne usługi.",
   fixesTitle: "Zadania poprawki, gdy testy nie przejdą",
   fixesBody: "Włącz obserwowanie CI w ustawieniach repozytorium. Gdy sprawdzenie nie przejdzie w pull requeście pracownika, ten pracownik dostaje zadanie naprawy. Forgejo nie udostępnia logów zadań, więc zadanie wymienia sprawdzenia, które nie przeszły.",
+  commentsTitle: "Zadania z uwag w przeglądach",
+  commentsBody: "W ustawieniach repozytorium wpisz osoby, których uwagi w przeglądach się liczą. Gdy jedna z nich przejrzy pull request pracownika, ten pracownik dostaje zadanie, żeby się nimi zająć. Forgejo jest tylko odczytywane.",
   notYetTitle: "Jeszcze niedostępne dla Forgejo",
   notYetBody: "Na razie działa to tylko z repozytoriami na GitHubie. Jest tu wyłączone, zamiast udawać, że działa.",
   "notYet.events": "Uruchamianie automatyzacji od nowych zgłoszeń, etykiet lub komentarzy w przeglądzie",

@@ -61,6 +61,8 @@ export default {
   checksBody: "Before merging, the app reads the commit statuses that Forgejo Actions and other services report.",
   fixesTitle: "Fix tasks when tests fail",
   fixesBody: "Turn on CI watching in a repository's settings. When a check fails on an employee's pull request, that employee gets a task to fix it. Forgejo has no job logs to read, so the task names the failed checks.",
+  commentsTitle: "Tasks from review comments",
+  commentsBody: "In a repository's settings, list the people whose review comments count. When one of them reviews an employee's pull request, that employee gets a task to handle it. Forgejo is only read.",
   notYetTitle: "Not available for Forgejo yet",
   notYetBody: "These work with GitHub repositories only for now. They are switched off here rather than pretending to work.",
   "notYet.events": "Start automations from new issues, labels or review comments",

@@ -61,6 +61,8 @@ export default {
   checksBody: "Antes de mesclar, o app lê os status de commit que o Forgejo Actions e outros serviços informam.",
   fixesTitle: "Tarefas de correção quando os testes falham",
   fixesBody: "Ative a observação de CI nas configurações de um repositório. Quando uma verificação falha no pull request de um funcionário, esse funcionário recebe uma tarefa para corrigi-la. O Forgejo não fornece logs dos jobs, então a tarefa cita as verificações que falharam.",
+  commentsTitle: "Tarefas a partir de comentários de revisão",
+  commentsBody: "Nas configurações de um repositório, indique as pessoas cujos comentários de revisão contam. Quando uma delas revisa o pull request de um funcionário, esse funcionário recebe uma tarefa para cuidar disso. O Forgejo é apenas lido.",
   notYetTitle: "Ainda não disponível para o Forgejo",
   notYetBody: "Por enquanto isto só funciona com repositórios do GitHub. Fica desligado aqui em vez de fingir que funciona.",
   "notYet.events": "Iniciar automações a partir de novas issues, etiquetas ou comentários de revisão",

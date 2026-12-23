@@ -426,9 +426,9 @@ All of this is optional.
   of the people it hires (you set them), and it uses no tools in chat. Only
   Claude Code can be the boss today. Codex cannot yet: its documentation shows
   no way to turn its tools off for planning.
-- **Forgejo does less than GitHub.** Automations started by events, tasks from
-  review comments, updates in a channel and separate tools for employees work
-  with GitHub repositories only for now. For a Forgejo
+- **Forgejo does less than GitHub.** Automations started by events, updates in a
+  channel and separate tools for employees work with GitHub repositories only
+  for now. For a Forgejo
   repository they are greyed out, with the reason. Forgejo was tested against a
   stand-in server only, not against Codeberg or another real server.
   **Gitea is not supported.**

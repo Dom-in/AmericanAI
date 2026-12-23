@@ -26,8 +26,8 @@ export function parseLogins(text: string): string[] {
   return out;
 }
 
-/** The first entry that cannot be a GitHub login (`name` or `name[bot]`). */
-export const badLogin = (logins: readonly string[]): string | null => logins.find((l) => !/^[A-Za-z0-9_-]{1,100}(\[bot\])?$/.test(l)) ?? null;
+/** The first entry that cannot be a login: GitHub's `name` or `name[bot]`, or a Forgejo user name, which may contain dots. */
+export const badLogin = (logins: readonly string[]): string | null => logins.find((l) => !/^[A-Za-z0-9_.-]{1,100}(\[bot\])?$/.test(l)) ?? null;
 
 export const validMax = (n: number): boolean => Number.isInteger(n) && n >= MIN_TASKS && n <= MAX_TASKS;
 
