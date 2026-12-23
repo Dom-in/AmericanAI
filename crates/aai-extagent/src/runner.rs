@@ -1,6 +1,6 @@
 //! One external-agent run, end to end: policy, preparation, launch, parse,
 //! change set, fenced report. One launch is one whole task; the CLI is never
-//! used as a per-turn model endpoint for AmericanAI's own loop. (One answer in
+//! used as a per-turn model endpoint for RivoBot's own loop. (One answer in
 //! the owner's chat is a launch of its own kind: [`crate::chat`].)
 
 use crate::acp::{self, PermissionBroker};
@@ -62,7 +62,7 @@ pub enum RunOutcome {
     Denied {
         reason: String,
     },
-    /// A folder AmericanAI made holds files the CLI would load as its own
+    /// A folder RivoBot made holds files the CLI would load as its own
     /// configuration or instructions, written by an earlier run or by hand.
     /// Nothing was started; a person looks at them first.
     AgentFiles {

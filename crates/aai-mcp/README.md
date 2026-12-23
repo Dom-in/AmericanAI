@@ -1,8 +1,8 @@
 # aai-mcp
 
-AmericanAI's Model Context Protocol **client**. It connects external MCP
+RivoBot's Model Context Protocol **client**. It connects external MCP
 servers (local processes over stdio, remote servers over Streamable HTTP) and
-makes their tools available to employees under AmericanAI's own permission
+makes their tools available to employees under RivoBot's own permission
 rules. The crate has no dependency on `aai-tools`, `aai-runtime`, `aai-org`,
 `aai-tasks` or `aai-router`; it uses `aai-gateway` only for the
 `ToolSpec` type and the `SecretStore` sign-in tokens are kept in.
@@ -97,7 +97,7 @@ The reasons this crate has its own focused client:
    concerned. That needs control of the framing layer. How `rmcp` behaves on
    these inputs was **not audited**, so this is a statement about control, not
    a claim that `rmcp` gets it wrong.
-2. **Process handling is AmericanAI's own.** Servers are started suspended,
+2. **Process handling is RivoBot's own.** Servers are started suspended,
    put in a Job Object that kills the tree when the handle closes, started
    without a console window, with a scrubbed environment and a bounded stderr
    log, mirroring `aai-tools`. An SDK's process transport would have to be

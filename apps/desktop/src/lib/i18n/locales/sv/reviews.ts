@@ -49,7 +49,7 @@ export default {
   handedInBy: "Inlämnad av {name}",
   anUnknownEmployee: "en okänd medarbetare",
   noSummary: "Medarbetaren lämnade in detta utan sammanfattning.",
-  outsideSays: "Den externa AI-appen skriver (dess egna ord, inte kontrollerade av AmericanAI):",
+  outsideSays: "Den externa AI-appen skriver (dess egna ord, inte kontrollerade av RivoBot):",
   outsideSaidNothing: "Den externa AI-appen blev klar utan något meddelande.",
   readFullRun: "Se allt medarbetaren gjorde",
   noCriteria: "Uppgiften har inga villkor att bocka av, så du godkänner arbetet som det är.",

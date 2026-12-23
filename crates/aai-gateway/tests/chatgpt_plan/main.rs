@@ -86,7 +86,7 @@ async fn sign_in_list_models_and_answer() {
     let asked = w.fake.authorize_requests().remove(0);
     let q = |k: &str| query(&asked, k);
     assert_eq!(q("client_id").as_deref(), Some("dynamic_agent_client"));
-    assert_eq!(q("agent_name_hint").as_deref(), Some("AmericanAI"));
+    assert_eq!(q("agent_name_hint").as_deref(), Some("RivoBot"));
     assert_eq!(q("code_challenge_method").as_deref(), Some("S256"));
     assert_eq!(
         q("scope").as_deref(),

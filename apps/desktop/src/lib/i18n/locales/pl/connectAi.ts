@@ -41,10 +41,10 @@ export default {
   claudeAgainTitle: "Kolejne konto Claude",
   claudeAgainBody: "Na przykład jedno do pracy, a drugie prywatne. Każde ma własne logowanie, plan i limity.",
   chatgptAgainTitle: "Kolejne konto ChatGPT",
-  chatgptAgainBody: "AmericanAI używa jednego naraz. Konta służą do osobnych spraw, na przykład pracy i życia prywatnego.",
+  chatgptAgainBody: "RivoBot używa jednego naraz. Używaj ich do osobnych spraw, na przykład pracy i życia prywatnego.",
   anotherAction: "Dodaj konto",
   addAndSignIn: "Dodaj i zaloguj się",
   accountName: "Nazwa",
-  accountNameHint: "Widoczna tylko w AmericanAI, na przykład „Praca”.",
-  accountsApart: "Konta służą do rozdzielania spraw, na przykład pracy i życia prywatnego, a nie do obchodzenia limitów planu. AmericanAI nigdy nie przenosi pracy na inne konto dlatego, że któreś osiągnęło swój limit.",
+  accountNameHint: "Widoczna tylko w RivoBocie, na przykład „Praca”.",
+  accountsApart: "Konta służą do rozdzielania spraw, na przykład pracy i życia prywatnego, a nie do obchodzenia limitów planu. RivoBot nigdy nie przenosi pracy na inne konto dlatego, że któreś osiągnęło swój limit.",
 };

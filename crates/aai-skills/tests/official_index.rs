@@ -18,7 +18,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const REPOSITORY: &str = "Dom-in/AmericanAI";
+const REPOSITORY: &str = "Domin-Studio/RivoBot";
 /// What an employee gets of one skill (`SkillContextConfig::max_skill_tokens`).
 const MAX_SKILL_TOKENS: usize = 2_500;
 
@@ -80,7 +80,13 @@ async fn entry_of(dir: &Path) -> OfficialSkill {
             .filter(|v| !v.is_empty())
     };
     let required = |key: &str| field(key).unwrap_or_else(|| panic!("{id}: metadata.{key} missing"));
-    assert_eq!(required("author"), "AmericanAI", "{id}: author");
+    // Published skills were written before the rename to RivoBot; a new version of a skill may
+    // name either.
+    let author = required("author");
+    assert!(
+        author == "RivoBot" || author == "AmericanAI", // rebrand:keep: published skills
+        "{id}: author {author}"
+    );
     assert!(
         meta.description.contains("Use when"),
         "{id}: the description must say \"Use when\""

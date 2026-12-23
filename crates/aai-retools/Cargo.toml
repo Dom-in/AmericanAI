@@ -1,6 +1,6 @@
 [package]
 name = "aai-retools"
-description = "AmericanAI read-only reverse-engineering tools: file identification, PE/ELF/Mach-O headers, strings, hexdump, entropy, diff and ZIP listing"
+description = "RivoBot read-only reverse-engineering tools: file identification, PE/ELF/Mach-O headers, strings, hexdump, entropy, diff and ZIP listing"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

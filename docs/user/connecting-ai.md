@@ -2,7 +2,7 @@
 
 [Back to Getting started](GETTING_STARTED.md)
 
-AmericanAI has no AI of its own. Your employees think with the AI you connect. The
+RivoBot has no AI of its own. Your employees think with the AI you connect. The
 first start asks for one. Later, open **More > AI accounts**, or type "connect an
 account" in the search (Ctrl+K).
 
@@ -11,7 +11,7 @@ have a Claude key and a Claude sign-in.
 
 | Way | What you need | Who bills you |
 |---|---|---|
-| Sign in with your account | The provider's own website or app, signed in by you | Your plan with the provider. AmericanAI adds no charge |
+| Sign in with your account | The provider's own website or app, signed in by you | Your plan with the provider. RivoBot adds no charge |
 | API key | A key from the provider's developer website | The provider, usually for every request |
 | Local model | A model server running on your computer | Nobody: it runs on your machine |
 
@@ -69,9 +69,9 @@ You can keep, say, a work and a private Claude account side by side:
    other account, so check which one the page shows.
 3. Choose which employees use which account.
 
-Each account has its own sign-in, sign-out and limits. AmericanAI never moves
+Each account has its own sign-in, sign-out and limits. RivoBot never moves
 work to another account because one has reached its limit; that work waits.
-**Remove** signs the account out and deletes the folder AmericanAI made for it.
+**Remove** signs the account out and deletes the folder RivoBot made for it.
 These sign-ins are not in your backups.
 
 Several accounts are for separate uses, never for getting around a plan's
@@ -90,15 +90,15 @@ be used here:
 
 | Product | How it works | Cost |
 |---|---|---|
-| **Claude Code** (Anthropic) | You install Claude Code from Anthropic. You sign in once, in Anthropic's own window, with your Claude plan. AmericanAI then hands whole tasks to Claude Code. | Your Claude plan. Pro, Max and higher plans are paid. Whether the Free plan includes Claude Code is not confirmed. |
-| **ChatGPT** (OpenAI) | You sign in on OpenAI's website and allow AmericanAI to use your plan. No other app is needed. AmericanAI then sends requests to OpenAI on your plan. | Your ChatGPT plan. OpenAI lists Go, Plus, Pro and Business; a free account usually does not work here. |
-| **Antigravity** (Google) | You install Antigravity's command-line app from Google. You sign in once with your Google account. AmericanAI then hands whole tasks to it. | Google offers a personal plan with a weekly allowance that Google can change. Higher plans are paid. Google may use what you send to improve its products unless you turn that off in Antigravity's settings. |
+| **Claude Code** (Anthropic) | You install Claude Code from Anthropic. You sign in once, in Anthropic's own window, with your Claude plan. RivoBot then hands whole tasks to Claude Code. | Your Claude plan. Pro, Max and higher plans are paid. Whether the Free plan includes Claude Code is not confirmed. |
+| **ChatGPT** (OpenAI) | You sign in on OpenAI's website and allow RivoBot to use your plan. No other app is needed. RivoBot then sends requests to OpenAI on your plan. | Your ChatGPT plan. OpenAI lists Go, Plus, Pro and Business; a free account usually does not work here. |
+| **Antigravity** (Google) | You install Antigravity's command-line app from Google. You sign in once with your Google account. RivoBot then hands whole tasks to it. | Google offers a personal plan with a weekly allowance that Google can change. Higher plans are paid. Google may use what you send to improve its products unless you turn that off in Antigravity's settings. |
 
-Rules AmericanAI follows:
+Rules RivoBot follows:
 
-- **AmericanAI never sees your password.** You sign in on the provider's own
+- **RivoBot never sees your password.** You sign in on the provider's own
   site or app. Claude Code and Antigravity keep their sign-ins themselves. The
-  ChatGPT sign-in is made for AmericanAI: it is kept in Windows Credential
+  ChatGPT sign-in is made for RivoBot: it is kept in Windows Credential
   Manager on this computer, never in the database, logs or backups.
 - **It only offers sign-in where the provider allows it.** Where the
   provider's terms do not allow it, the option is shown but switched off, with
@@ -148,7 +148,7 @@ vLLM.
 
 Steps:
 
-1. Install a model server yourself and load a model in it. AmericanAI does not
+1. Install a model server yourself and load a model in it. RivoBot does not
    install model servers or download models.
 2. Open **More > Local AI** and choose **Detect on default ports**.
 3. Next to a server that was found, choose **Add**.

@@ -2,7 +2,7 @@
 
 Crate: `crates/aai-runtime`.
 
-**AmericanAI owns the employee's work. A model is a replaceable worker.**
+**RivoBot owns the employee's work. A model is a replaceable worker.**
 Nothing an agent has done lives only inside a model's conversation. It is all
 in the database, in a provider-neutral form, written after every step.
 

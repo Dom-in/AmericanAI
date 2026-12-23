@@ -35,7 +35,7 @@ pub struct RepoSyncConfig {
 impl Default for RepoSyncConfig {
     fn default() -> Self {
         Self {
-            identity: Identity::new("AmericanAI Repo Sync", "repo-sync@americanai.invalid"),
+            identity: Identity::new("RivoBot Repo Sync", "repo-sync@americanai.invalid"),
             max_repos_per_tick: 4,
             max_backoff: chrono::Duration::hours(1),
             auth_failure_limit: 3,
@@ -141,11 +141,17 @@ impl RepoSync {
     /// Every connected repository with its selection, tick and sync state.
     pub async fn list_repositories(&self) -> SyncResult<Vec<RepoSyncView>> {
         let mut out = Vec::new();
+        let accounts = self.git.list_accounts().await?;
         for repo in self.git.list_repositories().await? {
             let settings = self.store.settings(repo.id).await?;
+            let provider = repo
+                .account_id
+                .and_then(|id| accounts.iter().find(|a| a.id == id))
+                .map(|a| a.provider);
             out.push(RepoSyncView {
                 repository_id: repo.id,
                 full_name: repo.full_name(),
+                provider,
                 company_id: repo.company_id,
                 project_id: repo.project_id,
                 default_branch: repo.default_branch.clone(),

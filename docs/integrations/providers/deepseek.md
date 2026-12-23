@@ -3,7 +3,7 @@
 ## Summary
 
 DeepSeek's API serves its own models with an OpenAI-compatible format and an
-Anthropic-compatible format (plus a Responses API). AmericanAI supports it as
+Anthropic-compatible format (plus a Responses API). RivoBot supports it as
 `ProviderKind::DeepSeek` through `openai_compat`, with catalogue base URL
 `https://api.deepseek.com/v1`; DeepSeek documents the base as
 `https://api.deepseek.com` with no `/v1` (gateway bug GW-26). DeepSeek publishes a **balance endpoint**
@@ -28,7 +28,7 @@ Every fact below was checked 2026-12-18 against the linked page unless marked
   (https://api-docs.deepseek.com/, checked 2026-12-18). Beta features use
   `https://api.deepseek.com/beta` (search summary of the official docs,
   2026-12-18).
-- The documented base has **no `/v1`**. The `/v1` form used by AmericanAI's
+- The documented base has **no `/v1`**. The `/v1` form used by RivoBot's
   catalogue is not mentioned on the main page (gateway bug **GW-26**); whether
   `https://api.deepseek.com/v1/chat/completions` still works is
   **unconfirmed** (other official paths such as `/v1/tools/search` exist).
@@ -154,12 +154,12 @@ Code against its Anthropic-format endpoint with a DeepSeek API key:
 `ANTHROPIC_AUTH_TOKEN=<DeepSeek key>`, plus model mappings
 ([Claude Code guide](https://api-docs.deepseek.com/quick_start/agent_integrations/claude_code/), checked 2026-12-18).
 Usage is billed to the DeepSeek balance (no free tier is listed). For
-AmericanAI this means the planned Claude Code external runtime could run on
-the owner's DeepSeek key, injected into the child process from AmericanAI's
+RivoBot this means the planned Claude Code external runtime could run on
+the owner's DeepSeek key, injected into the child process from RivoBot's
 own secret store (see [MUST_SUPPORT.md](../MUST_SUPPORT.md#deepseek)). The
 DeepSeek chat app login is not an API key and cannot be used this way.
 
-## Integration notes for AmericanAI
+## Integration notes for RivoBot
 
 - Reuse `openai_compat`: yes.
 - **GW-26:** change the catalogue default to `https://api.deepseek.com` (as

@@ -61,6 +61,38 @@ pub fn further_account(base: &ExternalAgentSpec, name: &str) -> ExtResult<Extern
     Ok(spec)
 }
 
+/// The entry a spec belongs to: the app's own entry for a further account.
+pub fn root_of(spec: &ExternalAgentSpec) -> &str {
+    spec.account_of.as_deref().unwrap_or(&spec.id)
+}
+
+/// The company that makes `spec`'s program, when it can be told for sure:
+/// the program is a known vendor CLI by its own name, and the app it is
+/// saved as (if any) is that vendor's too. `None` for a program started
+/// through another (`npx`, `node`, `cmd /c`, `wsl`), a renamed copy, a
+/// custom CLI, or an app and a program that disagree.
+pub fn vendor_of(spec: &ExternalAgentSpec) -> Option<&'static str> {
+    let vendor = crate::argcheck::vendor_of_program(&spec.executable)?;
+    match profile_of(spec) {
+        Some(p) if p.vendor != vendor => None,
+        _ => Some(vendor),
+    }
+}
+
+/// `a` and `b` may be the same vendor's: one entry and its further accounts,
+/// two entries or two apps of one company, or either one's company cannot be
+/// told ([`vendor_of`]). Handing work from one to the other could get around
+/// that vendor's limit for one account, so it never happens.
+pub fn same_vendor(a: &ExternalAgentSpec, b: &ExternalAgentSpec) -> bool {
+    if root_of(a) == root_of(b) {
+        return true;
+    }
+    match (vendor_of(a), vendor_of(b)) {
+        (Some(x), Some(y)) => x == y,
+        _ => true,
+    }
+}
+
 /// What the owner called this account.
 pub fn name_of(spec: &ExternalAgentSpec) -> Option<&str> {
     let app = profile_for(spec.account_of.as_deref()?)?.app;
@@ -154,7 +186,7 @@ pub fn create_folder(spec: &ExternalAgentSpec) -> ExtResult<()> {
         .map_err(|e| ExtAgentError::io("making an account's folder", e))
 }
 
-/// Remove the account's folder, which AmericanAI made. The caller has signed
+/// Remove the account's folder, which RivoBot made. The caller has signed
 /// the account out with the vendor's own command first.
 pub async fn remove_folder(spec: &ExternalAgentSpec) -> ExtResult<()> {
     let dir = own_folder(spec)?.to_path_buf();
@@ -192,6 +224,66 @@ mod tests {
             further_account(&presets::claude_code_subscription(), " Work ../..\\x ").unwrap();
         s.account_dir = Some(std::env::temp_dir().join(&s.id));
         s
+    }
+
+    #[test]
+    fn further_accounts_and_one_program_are_one_vendor() {
+        let claude = presets::claude_code_subscription();
+        let mut key = presets::claude_code_api_key();
+        key.id = "claude-with-a-key".into();
+        assert!(same_vendor(&claude, &work()), "a further account");
+        assert!(same_vendor(&work(), &claude));
+        assert!(same_vendor(&claude, &key), "the same program with a key");
+        let mut renamed = claude.clone();
+        renamed.id = "mine".into();
+        renamed.executable = r"C:\Tools\CLAUDE.EXE".into();
+        assert!(same_vendor(&claude, &renamed), "the same program elsewhere");
+        assert!(
+            same_vendor(&presets::antigravity(), &presets::gemini_cli()),
+            "two apps of one company"
+        );
+        for other in [presets::copilot_cli(), presets::gemini_cli()] {
+            assert!(!same_vendor(&claude, &other), "{}", other.id);
+        }
+    }
+
+    #[test]
+    fn a_vendor_is_known_only_from_its_own_program() {
+        let claude = presets::claude_code_subscription();
+        assert_eq!(vendor_of(&claude), Some("Anthropic"));
+        assert_eq!(vendor_of(&work()), Some("Anthropic"));
+        assert_eq!(vendor_of(&presets::antigravity()), Some("Google"));
+        assert_eq!(vendor_of(&presets::gemini_cli()), Some("Google"));
+        assert_eq!(vendor_of(&presets::copilot_cli()), Some("GitHub"));
+        // Started through another program, or renamed: it could be anyone's.
+        let wrapped: [(&str, &[&str]); 7] = [
+            ("npx", &["@anthropic-ai/claude-code"]),
+            (
+                "node",
+                &[r"C:\npm\node_modules\@anthropic-ai\claude-code\cli.js"],
+            ),
+            ("cmd", &["/c", "claude"]),
+            ("wsl", &["claude"]),
+            ("bunx", &["@anthropic-ai/claude-code"]),
+            (r"C:\Tools\claude-work.exe", &[]),
+            ("my-agent", &[]),
+        ];
+        for (exe, args) in wrapped {
+            let mut s = claude.clone();
+            s.id = "mine".into();
+            s.executable = exe.into();
+            s.args = args.iter().map(|a| a.to_string()).collect();
+            assert_eq!(vendor_of(&s), None, "{exe}");
+            assert!(
+                same_vendor(&s, &presets::copilot_cli()),
+                "{exe}: fails closed"
+            );
+            assert!(same_vendor(&presets::copilot_cli(), &s), "{exe}");
+        }
+        // An app saved as one vendor's that starts another's program.
+        let mut odd = presets::copilot_cli();
+        odd.executable = "claude".into();
+        assert_eq!(vendor_of(&odd), None);
     }
 
     #[test]

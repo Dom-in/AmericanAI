@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-boss-app-set"
+description = "Enables the boss_app_set command without any pre-configured scope."
+commands.allow = ["boss_app_set"]
+
+[[permission]]
+identifier = "deny-boss-app-set"
+description = "Denies the boss_app_set command without any pre-configured scope."
+commands.deny = ["boss_app_set"]

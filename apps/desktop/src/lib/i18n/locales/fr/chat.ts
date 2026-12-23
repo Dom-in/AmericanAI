@@ -168,7 +168,7 @@ export default {
   usageTokens: "Jetons lus : {read}, écrits : {wrote}, durée : {time}.",
   usageTime: "Durée : {time}. Le nombre de jetons n’a pas été communiqué.",
   usageWorth: "Environ {cost} au tarif public de l’API, selon l’estimation de l’application. Ce n’est pas une facture.",
-  usageNotCounted: "Cela ne compte pas dans vos limites dans AmericanAI.",
+  usageNotCounted: "Cela ne compte pas dans vos limites dans RivoBot.",
   allowTitle: "{name} peut répondre ici ?",
   allowBody: "{name} répond avec l’application d’IA que vous avez connectée et utilise votre forfait. Répondre ici ne donne accès ni aux fichiers ni aux outils.",
   allowAction: "Autoriser les réponses",

@@ -572,6 +572,7 @@ impl AppCore {
             },
             stated_purpose: None,
             accept_unrated: false,
+            accept_warnings: false,
         };
         match self.job_hire_confirm(actor, &hire).await {
             Ok(HireOutcome::Hired {

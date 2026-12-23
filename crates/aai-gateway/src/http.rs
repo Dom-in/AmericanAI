@@ -21,7 +21,7 @@ fn build(redirects: reqwest::redirect::Policy) -> reqwest::Client {
         .connect_timeout(Duration::from_secs(10))
         .timeout(Duration::from_secs(600))
         .pool_idle_timeout(Duration::from_secs(90))
-        .user_agent(concat!("AmericanAI/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("RivoBot/", env!("CARGO_PKG_VERSION")))
         .build()
         .expect("static reqwest configuration is valid")
 }

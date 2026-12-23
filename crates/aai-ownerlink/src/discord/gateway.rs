@@ -246,7 +246,7 @@ impl Gateway {
                 let d = json!({
                     "token": rest.token,
                     "intents": intents,
-                    "properties": { "os": "windows", "browser": "AmericanAI", "device": "AmericanAI" },
+                    "properties": { "os": "windows", "browser": "RivoBot", "device": "RivoBot" },
                 });
                 send(&mut socket, json!({ "op": op::IDENTIFY, "d": d })).await?;
             }

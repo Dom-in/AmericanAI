@@ -1,4 +1,4 @@
-//! AmericanAI desktop shell.
+//! RivoBot desktop shell.
 //!
 //! Composition only: open [`aai_app::AppCore`] in the app data directory, start
 //! logging, forward bus events to the webview and register the command set.
@@ -54,7 +54,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     }
     let log_dir = data_dir.join("logs");
     let log_guard = logging::init(&log_dir)?;
-    tracing::info!(version = env!("CARGO_PKG_VERSION"), data_dir = %data_dir.display(), "starting AmericanAI");
+    tracing::info!(version = env!("CARGO_PKG_VERSION"), data_dir = %data_dir.display(), "starting RivoBot");
 
     // Counted before anything that can fail; repeated failures open the
     // recovery window and nothing else.
@@ -224,7 +224,7 @@ pub fn run() {
     let Some(instance) =
         lifecycle::instance::InstanceGuard::acquire(&name, lifecycle::instance::PATIENCE)
     else {
-        eprintln!("AmericanAI is already running; its window was brought to the front.");
+        eprintln!("RivoBot is already running; its window was brought to the front.");
         return;
     };
     let handler: Box<dyn Fn(tauri::ipc::Invoke) -> bool + Send + Sync> =
@@ -556,6 +556,11 @@ pub fn run() {
             commands::ext_agents::ext_agent_set_repo_trusted,
             commands::ext_agents::ext_agent_staffing,
             commands::ext_agents::ext_agent_set_staffing,
+            commands::ext_agents::boss_app_choices,
+            commands::ext_agents::boss_app_of,
+            commands::ext_agents::boss_app_set,
+            commands::ext_agents::ext_agent_limit_plan,
+            commands::ext_agents::ext_agent_set_limit_plan,
             commands::ext_agents::ext_agent_allow_files,
             commands::vendor_sign_in::vendor_sign_ins,
             commands::vendor_sign_in::vendor_sign_in,
@@ -635,6 +640,8 @@ pub fn run() {
             commands::git::github_repositories,
             commands::git::github_disconnect,
             commands::git::github_open_page,
+            commands::git::forgejo_connect,
+            commands::git::forgejo_open_tokens,
             commands::git::git_connect_repository,
             commands::git::repo_finish_choices,
             commands::git::repo_finish_choice_set,
@@ -990,8 +997,8 @@ pub fn run() {
     let app = match result {
         Ok(app) => app,
         Err(e) => {
-            tracing::error!(error = %e, "AmericanAI stopped with an error");
-            eprintln!("AmericanAI could not start: {e}");
+            tracing::error!(error = %e, "RivoBot stopped with an error");
+            eprintln!("RivoBot could not start: {e}");
             std::process::exit(1);
         }
     };

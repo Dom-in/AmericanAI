@@ -30,7 +30,7 @@ pub const LOCKED_REPLY: &str = "The app is locked; unlock it at the desk.";
 
 pub(crate) const UNAUTHORIZED_TEXT: &str =
     "The bot token was refused. Set the integration up again at the desk.";
-pub(crate) const CONFLICT_TEXT: &str = "Another program is reading this bot's updates (a webhook or a second AmericanAI). Fix that, then resume.";
+pub(crate) const CONFLICT_TEXT: &str = "Another program is reading this bot's updates (a webhook or a second RivoBot). Fix that, then resume.";
 
 fn is_stop(text: &str) -> bool {
     let t = text.trim();

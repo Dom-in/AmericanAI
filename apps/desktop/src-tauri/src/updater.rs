@@ -14,6 +14,10 @@
 //!   version the signature was made for, `requireSignedVersion`) before it is
 //!   kept. A package that fails is discarded and reported as
 //!   [`DownloadOutcome::SignatureRejected`], never installed.
+//! - The endpoint names the repository Domin-Studio/RivoBot. Installs of 0.1.4 and
+//!   older ask Dom-in/AmericanAI, its name before it became RivoBot and moved
+//!   to the Domin-Studio organisation; GitHub forwards that address, so they
+//!   still find new releases. Never reuse an old name for another repository.
 //! - Installing needs an explicit second call after the download, so the UI can
 //!   ask for the restart first. That call asks the release once more: a version
 //!   withdrawn or replaced since the last check is not installed.

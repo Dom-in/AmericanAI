@@ -1,4 +1,4 @@
-//! AmericanAI core primitives.
+//! RivoBot core primitives.
 //!
 //! This crate has no knowledge of AI providers, storage, or UI. It defines the
 //! vocabulary every other subsystem shares: strongly typed identifiers, the

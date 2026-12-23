@@ -123,7 +123,7 @@ and no adversarial testing has been done.
 - Every change needs the signed-in owner or an admin (`device.pair`,
   `device.revoke`) and is written to the security log. Connections and refusals
   are in `bridge_audit`.
-- AmericanAI adds no firewall rule. Windows may ask when the port opens for the
+- RivoBot adds no firewall rule. Windows may ask when the port opens for the
   first time; private networks are enough.
 
 ## Tasks

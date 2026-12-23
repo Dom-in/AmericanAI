@@ -83,7 +83,7 @@ pub struct McpConfig {
 impl Default for McpConfig {
     fn default() -> Self {
         Self {
-            client_name: "AmericanAI".into(),
+            client_name: "RivoBot".into(),
             client_version: env!("CARGO_PKG_VERSION").into(),
             transport_limits: TransportLimits::default(),
             result_limits: ResultLimits::default(),

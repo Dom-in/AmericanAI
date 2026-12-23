@@ -1,6 +1,6 @@
 [package]
 name = "aai-ownerlink"
-description = "AmericanAI owner link: an optional, off-by-default owner channel (Telegram first, the phone app later) for approvals, notices and the emergency stop, with one paired sender."
+description = "RivoBot owner link: an optional, off-by-default owner channel (Telegram first, the phone app later) for approvals, notices and the emergency stop, with one paired sender."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

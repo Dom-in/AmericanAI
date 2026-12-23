@@ -6,7 +6,7 @@ LiteLLM Proxy (also called LiteLLM Gateway) is an open-source, self-hosted
 OpenAI-compatible server that sits in front of many providers. The operator
 configures deployments in `config.yaml` or through the admin API, issues
 virtual keys with budgets and rate limits, and LiteLLM tracks spend per key
-using its built-in model cost map. For AmericanAI it is a user-run server,
+using its built-in model cost map. For RivoBot it is a user-run server,
 like vLLM, but with prices, capability flags and spend available through
 extra endpoints. It is not in the catalogue today; it works as a `Custom`
 account pointing at the proxy (for example `http://localhost:4000/v1`).
@@ -146,7 +146,7 @@ LiteLLM's Python SDK (`litellm`) can call the proxy, and any OpenAI SDK works
 against it.
 Source: https://docs.litellm.ai/docs/providers/litellm_proxy (checked 2026-12-18)
 
-## Integration notes for AmericanAI
+## Integration notes for RivoBot
 
 - **Adapter:** `openai_compat` for chat, streaming and embeddings. Treat it
   like a local server (no fixed base URL, user-supplied) but **not** priced at

@@ -146,7 +146,7 @@ impl AppCore {
     }
 
     /// Staff an employee on an external agent CLI (`Some(agent id)`), or put
-    /// them back on AmericanAI's own engine (`None`). Their tasks then run
+    /// them back on RivoBot's own engine (`None`). Their tasks then run
     /// through that CLI, behind its launch gate.
     pub async fn ext_agent_set_staffing(
         &self,
@@ -161,6 +161,11 @@ impl AppCore {
             let (spec, _, _) = self.ext_agent_spec(agent).await?;
             // On the owner's own sign-in: their account and plan.
             require_owner_for(actor, &spec)?;
+            // The boss plans and answers in its app, so the app must be able
+            // to answer by itself (Freebuff, for one, cannot).
+            if e.role_kind == aai_org::RoleKind::Ceo {
+                crate::boss_app::require_boss_capable(&spec)?;
+            }
         }
         self.security
             .require_and_record(

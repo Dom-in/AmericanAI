@@ -1,6 +1,6 @@
 # aai-security
 
-The human side of AmericanAI's security: who a person is, what they may do,
+The human side of RivoBot's security: who a person is, what they may do,
 what was done, and which settings govern it.
 
 | Concern | Type | File |

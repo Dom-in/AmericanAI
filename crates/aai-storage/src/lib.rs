@@ -1,4 +1,4 @@
-//! AmericanAI persistence layer.
+//! RivoBot persistence layer.
 //!
 //! Owns the SQLite connection pool and schema migrations, plus the two
 //! cross-cutting stores every subsystem uses: the durable event log and

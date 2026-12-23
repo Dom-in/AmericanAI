@@ -1,6 +1,6 @@
 [package]
 name = "aai-toolkit"
-description = "AmericanAI agent tools over the git, web research, memory, task and messaging services"
+description = "RivoBot agent tools over the git, web research, memory, task and messaging services"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

@@ -1,6 +1,6 @@
 /**
  * The Agents tab's list: a Featured row (official agents chosen by
- * AmericanAI, never by popularity), then the others by category. Official
+ * RivoBot, never by popularity), then the others by category. Official
  * agents are the job profiles built into the app; agent packages come from
  * the owner's skill sources and go through the same review as skills.
  */
@@ -94,7 +94,7 @@ export function AgentCard({ entry, onReview, onAdd }: { entry: AgentEntry; onRev
       <MarketCard
         to={marketplacePath("agents", entry.key)}
         name={entry.name}
-        publisher="AmericanAI"
+        publisher="RivoBot"
         provenance="official"
         summary={entry.summary}
         picture={<EmployeeAvatar id={entry.key} name={entry.name} size="row" decorative />}

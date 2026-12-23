@@ -194,7 +194,7 @@ export default {
   "reason.no model usage is recorded against the completed tasks": "dla ukończonych zadań nie zapisano użycia AI",
   "reason.no request made for the completed tasks has a recorded cost": "żadne żądanie dla ukończonych zadań nie ma zapisanego kosztu",
   "reason.no task completed in this selection went through reviewing or testing": "żadne ukończone zadanie nie przeszło przeglądu ani testów",
-  "reason.limits": "pozostałe limity usługi AI nie są zapisywane, bo AmericanAI nie zachowuje ich z jej odpowiedzi",
+  "reason.limits": "pozostałe limity usługi AI nie są zapisywane, bo RivoBot nie zachowuje ich z jej odpowiedzi",
   "reason.notEnoughData": "za mało danych: szacunek wymaga co najmniej {days} pełnych dni w tym miesiącu i {requests} żądań z zapisanym kosztem; jak dotąd pełne dni: {haveDays}, takie żądania: {haveRequests}",
   "reason.noUnit": "nic tu nie zapisano ({unit})",
   "reason.allFailed": "nie zapisano: {what}; wszystkie żądania tutaj ({n}) się nie powiodły",

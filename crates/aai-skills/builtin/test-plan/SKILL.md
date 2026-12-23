@@ -3,7 +3,7 @@ name: test-plan
 description: Write a test plan for a feature or change that covers the risks, the cases to test at each level (unit, integration, end to end, manual), test data, and what "tested" means for this change. Use when asked how to test something, to plan QA for a release, or to check that a change has enough tests before review.
 license: AGPL-3.0-only
 metadata:
-  author: AmericanAI
+  author: RivoBot
   version: "1.0.0"
   category: coding
   never: "Never reports a test as run or passing unless it was run and the output was seen, and never weakens an existing test to make a change pass."

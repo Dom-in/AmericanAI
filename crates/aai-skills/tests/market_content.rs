@@ -27,7 +27,7 @@ fn read(dir: &Path) -> SkillFolder {
 }
 
 /// Goes through the real staging, scan, approval and loading. Only the app can
-/// stage a package as AmericanAI, so here each folder arrives as a stranger's
+/// stage a package as RivoBot, so here each folder arrives as a stranger's
 /// and the scan reports the author name. Nothing else may be reported.
 #[tokio::test]
 async fn every_skill_passes_the_scan_and_loads_after_approval() {

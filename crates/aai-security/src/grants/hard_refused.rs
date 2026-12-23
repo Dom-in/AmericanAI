@@ -65,7 +65,7 @@ pub const FORMAT_DISK: HardRefusal = HardRefusal {
 };
 pub const DELETE_APP_DATA: HardRefusal = HardRefusal {
     id: "delete_app_data",
-    description: "Deleting or overwriting the AmericanAI data folder or its database",
+    description: "Deleting or overwriting the RivoBot data folder or its database",
 };
 pub const DISABLE_AUDIT: HardRefusal = HardRefusal {
     id: "disable_audit_log",

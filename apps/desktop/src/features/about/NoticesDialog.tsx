@@ -6,7 +6,7 @@ import { EmptyState, ErrorState, Skeleton } from "@/components/ui";
 import { plural, t } from "@/lib/i18n";
 import { filterPackages, loadNotices, type NoticePackage, type Notices } from "./notices";
 
-/** Licences of the software AmericanAI is built with, from the file inside the app. */
+/** Licences of the software RivoBot is built with, from the file inside the app. */
 export function NoticesDialog({ logoRules, onClose }: { logoRules: string; onClose: () => void }) {
   const notices = useQuery({ queryKey: ["about", "notices"], queryFn: loadNotices, staleTime: Infinity });
   return (

@@ -27,7 +27,7 @@ export default {
   personLeft: "{name} (har slutat)",
   you: "Du",
   owner: "Ägaren",
-  app: "AmericanAI",
+  app: "RivoBot",
   otherUser: "Någon annan som använder appen",
   unknownPerson: "Okänd person",
   announcements: "Meddelanden till alla",

@@ -5,7 +5,7 @@ export default {
   connectFirst: "Połącz konto AI, aby zacząć",
   addAccount: "Dodaj konto",
   useMock: "Wypróbuj tryb próbny (bez AI)",
-  connectBody1: "Aby działać, AmericanAI potrzebuje AI: konta w usłudze AI albo modelu działającego na tym komputerze. Nic nie jest jeszcze połączone.",
+  connectBody1: "Aby działać, RivoBot potrzebuje AI: konta w usłudze AI albo modelu działającego na tym komputerze. Nic nie jest jeszcze połączone.",
   connectBody2: "Nie masz jeszcze klucza? Tryb próbny działa bez internetu i pozwala wypróbować każdy krok. Jego odpowiedzi są przygotowane z góry i wyraźnie oznaczone; nie tworzy ich AI.",
   atAGlance: "Dziś w skrócie",
   accounts: "Konta",

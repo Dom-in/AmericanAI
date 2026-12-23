@@ -305,13 +305,13 @@ fn manifest(
     let tools: Vec<String> = file.requested_tools.iter().map(|t| q(t)).collect();
     let note = match license {
         Some(l) => format!(
-            "# This job uses text that comes with AmericanAI, licensed under {l}.\n\
+            "# This job uses text that comes with RivoBot, licensed under {l}.\n\
              # Keep that license when you share it. Fill in publisher."
         ),
         None => "# Fill in publisher and license before you share it.".to_string(),
     };
     let text = format!(
-        "# Exported from AmericanAI as an employee template.\n\
+        "# Exported from RivoBot as an employee template.\n\
          {note}\n\
          format = 1\n\
          id = \"template.{slug}\"\n\

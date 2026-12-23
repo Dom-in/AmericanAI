@@ -1,4 +1,4 @@
-//! AmericanAI human-side security.
+//! RivoBot human-side security.
 //!
 //! * [`Actor`]: who did something. A human actor can only come from a verified
 //!   [`Session`]; see [`actor`] and [`authority`] for the boundary.

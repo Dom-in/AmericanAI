@@ -2,7 +2,7 @@ export default {
   title: "Report a problem",
   public: "The report is public: anyone on the internet can read it.",
   filled: "The form opens in your browser with only this filled in:",
-  version: "Version of AmericanAI",
+  version: "Version of RivoBot",
   windows: "Windows",
   unknown: "Not known. You can write it in the form.",
   you: "You write what happened and send the report yourself, on GitHub. You need a GitHub account for that.",

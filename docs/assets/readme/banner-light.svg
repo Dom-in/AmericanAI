@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="880" height="230" viewBox="0 0 880 230" role="img" aria-labelledby="title desc">
-<title id="title">AmericanAI</title>
-<desc id="desc">AmericanAI: an operating system for AI companies, on Windows. Persistent AI employees plan, build and test software on the models you connect.</desc>
+<title id="title">RivoBot</title>
+<desc id="desc">RivoBot: an operating system for AI companies, on Windows. Persistent AI employees plan, build and test software on the models you connect.</desc>
 <defs>
 <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#b9c0ca"/></marker>
 <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#1f48c2"/></marker>
@@ -8,8 +8,8 @@
 <marker id="arrow-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#14703f"/></marker>
 </defs>
 <rect x="0.5" y="0.5" width="879" height="229" rx="14" fill="#f2f3f5" stroke="#d8dce2" stroke-width="1"/>
-<g transform="translate(36 52) scale(0.08984)"><rect x="64" y="64" width="896" height="896" rx="200" fill="#11254d"/><path d="M250 742 L512 250 L774 742" fill="none" stroke="#ffffff" stroke-width="92" stroke-miterlimit="8"/><path d="M402 742 L512 536 L622 742" fill="none" stroke="#e5484d" stroke-width="76" stroke-miterlimit="8"/></g>
-<text x="146" y="104" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="44" fill="#15181d"><tspan font-weight="400">American</tspan><tspan font-weight="700">AI</tspan></text>
+<g transform="translate(36 52) scale(0.08984)"><rect x="64" y="64" width="896" height="896" rx="200" fill="#12324a"/><rect x="482" y="236" width="60" height="120" rx="30" fill="#fff"/><circle cx="512" cy="220" r="62" fill="#ff8a3d"/><rect x="212" y="336" width="600" height="440" rx="150" fill="#fff"/><circle cx="398" cy="548" r="84" fill="#12324a"/><circle cx="626" cy="548" r="84" fill="#12324a"/></g>
+<text x="146" y="104" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="44" fill="#15181d"><tspan font-weight="400">Rivo</tspan><tspan font-weight="700">Bot</tspan></text>
 <text x="148" y="134" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="17" font-weight="400" fill="#4a5261" text-anchor="start">An operating system for AI companies, on Windows.</text>
 <text x="148" y="172" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="14" font-weight="400" fill="#636c7b" text-anchor="start">Persistent AI employees plan, build and test software</text>
 <text x="148" y="192" font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-size="14" font-weight="400" fill="#636c7b" text-anchor="start">on the models you connect, and keep their work when a model stops.</text>

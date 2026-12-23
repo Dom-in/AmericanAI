@@ -99,6 +99,16 @@ pub enum GitError {
     #[error("not supported: {0}")]
     Unsupported(String),
 
+    /// A token was offered for an account of another provider. Refused
+    /// before the token is sent anywhere.
+    #[error(
+        "provider_mismatch: this account is a {account:?} account; a {requested:?} token cannot replace its token"
+    )]
+    ProviderMismatch {
+        account: crate::provider::ProviderKind,
+        requested: crate::provider::ProviderKind,
+    },
+
     /// The application's issue sink failed while handling a pickup.
     #[error("issue sink error: {0}")]
     Sink(String),
@@ -144,6 +154,7 @@ impl GitError {
             Self::MissingCredential(_) => "missing_credential",
             Self::TokenStore(_) => "token_store",
             Self::Unsupported(_) => "unsupported",
+            Self::ProviderMismatch { .. } => "provider_mismatch",
             Self::Sink(_) => "sink",
             Self::Storage(_) => "storage",
         }
@@ -187,6 +198,7 @@ impl From<GitError> for CoreError {
             GitError::Invalid(m) | GitError::Validation(m) => CoreError::Invalid(m),
             GitError::Conflict(m) | GitError::PushRejected(m) => CoreError::Conflict(m),
             e @ GitError::Updating => CoreError::Conflict(e.to_string()),
+            e @ GitError::ProviderMismatch { .. } => CoreError::Invalid(e.to_string()),
             e @ (GitError::PolicyDenied { .. }
             | GitError::NotReady { .. }
             | GitError::Forbidden(_)) => CoreError::PermissionDenied(e.to_string()),

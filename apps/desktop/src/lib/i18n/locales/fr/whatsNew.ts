@@ -1,6 +1,6 @@
 export default {
   title: "Nouveautés de la v{version}",
-  lead: "AmericanAI a été mis à jour. Les principaux changements :",
+  lead: "RivoBot a été mis à jour. Les principaux changements :",
   fullNotes: "Notes de version complètes",
   gotIt: "Compris",
   "v0_1_2.chat": "Un style messagerie : écrivez à vos employés IA et regardez-les travailler dans une seule conversation.",
@@ -9,6 +9,8 @@ export default {
   "v0_1_2.marketplace": "Un Marketplace plus grand : plus d'employés prêts à l'emploi, de compétences et d'applications, désormais avec logos.",
   "v0_1_2.discord": "Écrivez à vos employés depuis Discord, via votre propre bot.",
   "v0_1_2.language": "Les erreurs et messages de l'application s'affichent aussi dans votre langue.",
+  "v0_1_5.bossApp": "Votre patron peut maintenant planifier et répondre dans Claude Code avec votre propre connexion : choisissez-le dans Nouvelle entreprise ou sur la page du patron. Il utilise les limites de votre abonnement Claude et ne passe jamais à une autre IA.",
+  "v0_1_5.anyModel": "Tout modèle connecté peut maintenant être le patron ou n'importe quel employé : les modèles que l'app se contente de déconseiller apparaissent avec un avertissement clair au lieu d'être grisés, et votre choix est consigné.",
   "v0_1_4.autopilot": "Pilote automatique : donnez un objectif à votre patron dans Planification. Il planifie, embauche qui manque et lance le travail.",
   "v0_1_4.handOver": "Un plan qui attend votre accord a « Confier au pilote automatique » : il embauche qui manque et commence.",
   "v0_1_4.newCompany": "Après Nouvelle entreprise, l’application ouvre la zone d’objectif de votre nouvelle entreprise.",
@@ -19,4 +21,8 @@ export default {
   "v0_1_3.files": "Les employés qui utilisent Claude Code peuvent maintenant modifier des fichiers, une fois que vous l’autorisez.",
   "v0_1_3.bridge": "Réseau Bridge : utilisez les modèles d’IA de votre deuxième PC à la maison.",
   "v0_1_3.mayDo": "« Ce que l’IA peut faire » montre pour chaque employé ce qu’il fait seul et ce qu’il vous demande.",
+  "v0_1_5.limitBackup": "Quand une app de code comme Claude Code atteint sa limite d'utilisation, un remplaçant que vous choisissez peut poursuivre la tâche jusqu'à la réinitialisation : l'app de code d'une autre entreprise, ou un modèle d'IA avec une clé API ou sur cet ordinateur, jamais un autre compte de la même app.",
+  "v0_1_5.limitBackupCost": "Chaque remplaçant indique ce qu'il coûte. La page de la tâche dit qui travaille maintenant et jusqu'à quand.",
+  "v0_1_5.rename": "AmericanAI devient RivoBot : nouveau nom, nouvelle icône et images d'employés avec des robots. Vos entreprises, employés et réglages sont conservés.",
+  "v0_1_5.connections": "Plus de connexions : 20 nouveaux services d'IA en ligne (payants, certains avec une offre gratuite limitée), 6 programmes de plus pour les modèles sur votre propre ordinateur, et Forgejo, pour le code sur Codeberg ou votre propre serveur.",
 };

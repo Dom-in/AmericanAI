@@ -1,6 +1,6 @@
 # Logos in the Marketplace
 
-Which app logos AmericanAI bundles, where each file came from, and the rule that allows it.
+Which app logos RivoBot bundles, where each file came from, and the rule that allows it.
 The logos name the service an app connects to, nothing else. They belong to their owners,
 are not covered by this project's licence ([LICENSING.md](../../LICENSING.md)), and do not
 mean a partnership. The Marketplace says so on the Apps list and on every app's page.
@@ -94,6 +94,7 @@ All pages read on 2026-12-20.
 | `microsoft-learn`, `markitdown` | Microsoft: the same rule as for `playwright`. | [Microsoft trademark guidelines](https://www.microsoft.com/en-us/legal/intellectualproperty/trademarks) |
 | `gmail`, `google-calendar`, `google-drive`, `chrome-devtools` | Google's brand features are for uses Google has approved. | [Google trademark guidelines](https://about.google/brand-resource-center/rules/) |
 | `openai-docs` | Not "without permission or outside OpenAI's terms"; sign-in and AI services stay plain text here anyway. | [OpenAI brand](https://openai.com/brand/) |
+| `forgejo` | Forgejo publishes no brand or trademark page (forgejo.org/brand and forgejo.org/trademark answer 404; read 2026-12-22), so the use of its logo is unclear. | [forgejo.org](https://forgejo.org/) |
 | `gitlab` | "Use of the Logos is not permitted", except for a purpose that is not ours. | [Trademark guidelines](https://handbook.gitlab.com/handbook/marketing/brand-experience/trademark-guidelines/) |
 | `hubspot` | No logos or icons "without HubSpot's express written permission". | [Trademark usage guidelines](https://legal.hubspot.com/tm-usage-guidelines) |
 | `clickhouse` | "You may use the word mark, but not the logo" to describe how software relates to theirs. | [Trademark policy](https://clickhouse.com/legal/trademark-policy) |
@@ -161,5 +162,5 @@ The icons say what an app does (mail, calendar, database). They are chosen in
 ## Skill icons
 
 The icons of skills are our own drawings (`skills/glyphs.tsx`), part of this project and under
-its licence: one per category and special ones for some of AmericanAI's own skills. Skills from
+its licence: one per category and special ones for some of RivoBot's own skills. Skills from
 other sources always get their category's icon, so a listing cannot borrow a special one.

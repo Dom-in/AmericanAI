@@ -1,6 +1,6 @@
 [package]
 name = "aai-reposync"
-description = "AmericanAI repository sync: keeps agent branches, worktrees and open pull requests up to date with a connected repository's base branch."
+description = "RivoBot repository sync: keeps agent branches, worktrees and open pull requests up to date with a connected repository's base branch."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

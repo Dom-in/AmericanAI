@@ -250,7 +250,7 @@ impl<'a> Talk<'a> {
                 },
                 "clientInfo": {
                     "name": "americanai",
-                    "title": "AmericanAI",
+                    "title": "RivoBot",
                     "version": env!("CARGO_PKG_VERSION"),
                 },
             }),
@@ -360,7 +360,7 @@ impl<'a> Talk<'a> {
         if version != Some(PROTOCOL_VERSION) {
             return Some(End::Failed(match version {
                 Some(v) => format!(
-                    "the agent speaks version {v} of the Agent Client Protocol; AmericanAI \
+                    "the agent speaks version {v} of the Agent Client Protocol; RivoBot \
                      speaks version {PROTOCOL_VERSION}"
                 ),
                 None => "the agent did not say which protocol version it speaks".into(),
@@ -455,7 +455,7 @@ impl<'a> Talk<'a> {
             self.send(wire::error(
                 &id,
                 METHOD_NOT_FOUND,
-                "AmericanAI does not offer this method",
+                "RivoBot does not offer this method",
             ));
             return;
         }
@@ -535,7 +535,7 @@ impl<'a> Talk<'a> {
         }
         if self.not_one_time > 0 {
             notes.push(format!(
-                "{} of them offered no one-time permission; AmericanAI never gives a lasting one",
+                "{} of them offered no one-time permission; RivoBot never gives a lasting one",
                 self.not_one_time
             ));
         }

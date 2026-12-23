@@ -74,7 +74,7 @@ Partial, and it varies by model.
 - Developer Program members get "free access to NIM API endpoints for prototyping". Source: https://docs.api.nvidia.com/nim/docs/product (checked 2026-12-18)
 - "Using NIM in production requires an NVIDIA AI Enterprise license", starting at $4,500 per GPU per year. Production means any use beyond development, testing, research or evaluation, including serving real end users. Source: https://docs.api.nvidia.com/nim/docs/product (checked 2026-12-18)
 - Trial credits and RPM figures (for example "1,000 credits" or "40 RPM") appear only in NVIDIA developer-forum posts, not in docs, so they are unconfirmed.
-- **AmericanAI implication:** the hosted catalogue is a trial for evaluation, not a production backend for end users. Say so in the UI.
+- **RivoBot implication:** the hosted catalogue is a trial for evaluation, not a production backend for end users. Say so in the UI.
 
 ## Rate limits and usage info
 
@@ -92,7 +92,7 @@ Unconfirmed: no official NVIDIA API catalog status page was found in the docs ch
 
 No NVIDIA-specific SDK is required. The catalogue says to point an OpenAI SDK client at `https://integrate.api.nvidia.com/v1`. Source: https://build.nvidia.com/llms.txt (checked 2026-12-18)
 
-## Integration notes for AmericanAI
+## Integration notes for RivoBot
 
 - **Hosted:** reuse `openai_compat`. Add `ProviderKind::NvidiaNim` with base URL `https://integrate.api.nvidia.com/v1` and a required key. Add a catalogue note that it is a free trial for prototyping and that production needs an NVIDIA AI Enterprise licence.
   - **Gap:** handle **HTTP 202 pending** responses. Until the polling endpoint is confirmed, treat 202 as `Unsupported` or Transient rather than a success with an empty body. The current `http::json` would likely fail to decode it.

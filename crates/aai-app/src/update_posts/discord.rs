@@ -32,7 +32,7 @@ const HOSTS: [&str; 4] = [
 const API_VERSION: &str = "v10";
 /// Discord asks for this form of user agent.
 const USER_AGENT: &str = concat!(
-    "DiscordBot (https://github.com/Dom-in/AmericanAI, ",
+    "DiscordBot (https://github.com/Domin-Studio/RivoBot, ",
     env!("CARGO_PKG_VERSION"),
     ")"
 );

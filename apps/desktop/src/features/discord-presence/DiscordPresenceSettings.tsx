@@ -1,5 +1,5 @@
 /**
- * Settings > Discord: whether AmericanAI shows a Rich Presence on the owner's
+ * Settings > Discord: whether RivoBot shows a Rich Presence on the owner's
  * Discord profile, how much it says, and a live preview of the card friends
  * see. All data goes through the `api` prop (see README.md); nothing here
  * calls Tauri.
@@ -222,7 +222,7 @@ export function PresenceCard({ activity, nowMs }: { activity: Activity | null | 
           )}
         </div>
         <div className="dp-lines">
-          <strong className="dp-name">AmericanAI</strong>
+          <strong className="dp-name">RivoBot</strong>
           {lines.map((l) => (
             <span key={l} className="dp-line">
               {l}

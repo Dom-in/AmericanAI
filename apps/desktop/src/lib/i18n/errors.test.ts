@@ -60,7 +60,7 @@ describe("errorText", () => {
   });
 
   it("recognises current backend messages without a specific code", async () => {
-    expect(errorCode(api("permission_denied", "permission denied: AmericanAI is locked; enter your passphrase to continue"))).toBe("session.locked");
+    expect(errorCode(api("permission_denied", "permission denied: RivoBot is locked; enter your passphrase to continue"))).toBe("session.locked");
     expect(errorCode(api("permission_denied", "permission denied: invalid credentials"))).toBe("security.invalid_credentials");
     expect(errorCode(api("invalid", "Download the update first."))).toBe("update.download_first");
     const r = resolveError(api("provider", "The release file has no entry for this platform (windows-x86_64)."));

@@ -58,7 +58,7 @@ export const vendorSignInApi = {
   addAccount: (id: string, name: string) => call<VendorSignInView>("vendor_account_add", { id, name }),
   /** Signs a further account out through the vendor's app and removes it. Ask first. */
   removeAccount: (id: string) => call<null>("vendor_account_remove", { id }),
-  /** New employees work through this app; null puts them on AmericanAI's own engine again. */
+  /** New employees work through this app; null puts them on RivoBot's own engine again. */
   setDefault: (id: string | null) => call<null>("vendor_set_default", { id }),
   /** The address comes from the backend; only the vendor's own pages open. */
   openPage: (id: string, page: VendorPage) => call<null>("vendor_open_page", { id, page }),

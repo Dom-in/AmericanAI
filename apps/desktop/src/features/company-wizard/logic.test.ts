@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { setLocale } from "@/lib/i18n";
 import { GEMINI, LIMITED, LOCAL_SMALL, OPUS, POOL, REPORT, SIGNED_OUT, TEMPLATES } from "./fixtures.test-data";
 import {
   DRAFT_BOSS_ID,
@@ -9,6 +10,7 @@ import {
   bossMinimumText,
   bossPlaceInChain,
   buildCreateRequest,
+  chainWarnings,
   chooseBoss,
   connectionKindsIn,
   emptyDraft,
@@ -90,6 +92,33 @@ describe("boss candidates", () => {
     expect(list.find((c) => c.item.id === SIGNED_OUT.id)?.reason).toMatch(/Sign in again/);
   });
 
+  it("lets the owner choose a boss only advice is against, with the warning, after those that fit", () => {
+    const report = { ...REPORT, steps: { ...REPORT.steps, [LOCAL_SMALL.id]: { owner_choice: false, eligible: false, reason: "A CEO needs a Frontier model; Small Local is Light.", advice: true } } };
+    const list = bossCandidates(POOL, report);
+    expect(list.map((c) => [c.item.id, c.selectable])).toEqual([
+      [OPUS.id, true],
+      [GEMINI.id, true],
+      [LOCAL_SMALL.id, true],
+      [SIGNED_OUT.id, false],
+    ]);
+    const small = list.find((c) => c.item.id === LOCAL_SMALL.id);
+    expect(small).toMatchObject({ reason: null, warning: "A CEO needs a Frontier model; Small Local is Light." });
+    // A signed-out connection stays off whatever the report says: that is not advice.
+    expect(list.find((c) => c.item.id === SIGNED_OUT.id)?.warning).toBeNull();
+
+    const warnedCtx: WizardContext = { templates: TEMPLATES, candidates: list };
+    const d = chooseBoss(readyDraft(), LOCAL_SMALL);
+    expect(stepProblem("boss", d, warnedCtx)).toBeNull();
+    expect(chainWarnings(d, warnedCtx)).toEqual([{ name: LOCAL_SMALL.display_name, warning: small?.warning }]);
+    // Warnings need the owner's answer first; with it, the acceptance is passed on.
+    expect(buildCreateRequest(d, warnedCtx)).toBeNull();
+    expect(buildCreateRequest(d, warnedCtx, true)?.accept_warnings).toBe(true);
+    expect(summarise(d, warnedCtx).at(-1)).toMatchObject({ label: "Warnings", value: LOCAL_SMALL.display_name });
+    // Nothing to warn about: nothing is confirmed.
+    expect(buildCreateRequest(readyDraft(), ctx)?.accept_warnings).toBe(false);
+    expect(buildCreateRequest(readyDraft(), ctx, true)?.accept_warnings).toBe(false);
+  });
+
   it("treats only ready items as usable; a reached limit is not", () => {
     expect(Object.entries(STATUS_INFO).filter(([, info]) => info.usable).map(([status]) => status)).toEqual(["ready"]);
     expect(STATUS_INFO.limit_reached.usable).toBe(false);
@@ -97,7 +126,7 @@ describe("boss candidates", () => {
 
   it("checks the status before the backend's verdict", () => {
     // The backend rates a non-ready item as not eligible with a reason about something else; the status is what the owner needs to see.
-    const report = { minimum_tier: "frontier" as const, steps: { [LIMITED.id]: { eligible: false, reason: "Some unrelated reason." }, [SIGNED_OUT.id]: { eligible: false, reason: "Some unrelated reason." } } };
+    const report = { minimum_tier: "frontier" as const, steps: { [LIMITED.id]: { owner_choice: false, eligible: false, reason: "Some unrelated reason." }, [SIGNED_OUT.id]: { owner_choice: false, eligible: false, reason: "Some unrelated reason." } } };
     const [limited, signedOut] = bossCandidates([LIMITED, SIGNED_OUT], report).sort((a, b) => a.item.id.localeCompare(b.item.id));
     expect(limited).toMatchObject({ selectable: false, reason: expect.stringMatching(/limit or credit is used up/) });
     expect(signedOut).toMatchObject({ selectable: false, reason: expect.stringMatching(/Sign in again/) });
@@ -112,7 +141,7 @@ describe("boss candidates", () => {
   });
 
   it("uses the minimum tier when the backend gives no reason", () => {
-    const [only] = bossCandidates([LOCAL_SMALL], { minimum_tier: "strong", steps: { [LOCAL_SMALL.id]: { eligible: false, reason: null } } });
+    const [only] = bossCandidates([LOCAL_SMALL], { minimum_tier: "strong", steps: { [LOCAL_SMALL.id]: { owner_choice: false, eligible: false, reason: null } } });
     expect(only?.reason).toBe("A boss needs a Strong model or better.");
     expect(bossMinimumText({ minimum_tier: "frontier", steps: {} })).toBe("A boss needs a Frontier model.");
     expect(bossMinimumText({ minimum_tier: null, steps: {} })).toBeNull();
@@ -193,6 +222,16 @@ describe("create request and summary", () => {
     });
     expect(DRAFT_BOSS_ID).toBe("00000000-0000-0000-0000-000000000000");
     expect(req?.boss_chain.steps).toHaveLength(2);
+  });
+
+  it("sends the boss's title in the owner's language", async () => {
+    await setLocale("pl");
+    try {
+      expect(buildCreateRequest(readyDraft(), ctx)?.boss_title).toBe("Prezes zarządu");
+    } finally {
+      await setLocale("en");
+    }
+    expect(buildCreateRequest(readyDraft(), ctx)?.boss_title).toBe("Chief Executive Officer");
   });
 
   it("returns null while something is missing", () => {

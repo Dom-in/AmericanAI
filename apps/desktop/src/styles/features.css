@@ -1255,3 +1255,17 @@
   min-width: 0;
   max-width: 420px;
 }
+
+/* ---- Coding apps that cannot be the boss ---------------------------------- */
+
+.boss-why-off-title {
+  margin: var(--s3) 0 var(--s1);
+}
+.boss-why-off {
+  margin: 0;
+  padding-left: var(--s5);
+  display: grid;
+  gap: var(--s1);
+  list-style: disc;
+  color: var(--text-muted);
+}

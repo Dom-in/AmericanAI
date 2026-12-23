@@ -1,4 +1,4 @@
-//! AmericanAI project and task engine.
+//! RivoBot project and task engine.
 //!
 //! Work is the primary unit of the product, and this crate is where its rules
 //! live:

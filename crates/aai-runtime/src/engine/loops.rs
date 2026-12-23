@@ -181,7 +181,7 @@ impl Engine {
             Verdict::Fine => Ok(false),
             Verdict::Warn { count } => {
                 run.state.loop_guard.note_due = Some(format!(
-                    "Note from AmericanAI: you have now called `{name}` {count} times with the same \
+                    "Note from RivoBot: you have now called `{name}` {count} times with the same \
                      arguments and got the same result each time. Repeating it will not change the \
                      outcome. Use what you already have, try a different approach, or report a \
                      blocker. If you repeat it again, your work will be stopped for a person to review."

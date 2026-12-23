@@ -72,7 +72,7 @@ export function ExportDialog({ backup, onClose }: { backup: BackupEntry | null; 
             error={(tried ? problem : null) ?? (copy.error ? failText(copy.error) : null)}
             hint={t("backups.destinationHint")}
           >
-            {(p) => <input className="input mono" placeholder="D:\Backups\AmericanAI" spellCheck={false} value={folder} onChange={(e) => setFolder(e.target.value)} {...p} />}
+            {(p) => <input className="input mono" placeholder="D:\Backups\RivoBot" spellCheck={false} value={folder} onChange={(e) => setFolder(e.target.value)} {...p} />}
           </Field>
         </form>
       )}

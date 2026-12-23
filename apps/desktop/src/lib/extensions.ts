@@ -38,7 +38,7 @@ export function nextStep(v: McpServerView): string | null {
   if (!v.tools.some((t) => t.present && t.policy.enabled && t.approval === "approved")) return tr("extensions.nextStep.reviewTools", "Review and enable the tools employees may use.");
   if (v.server.trust === "untrusted") return tr("extensions.nextStep.raiseTrust", "Raise its trust to standard once you have checked it.");
   if (v.workforce.state !== "approved") return tr("extensions.nextStep.approveList", "Approve its tool list for employees.");
-  if (v.restart_needed) return tr("extensions.nextStep.restart", "Restart AmericanAI: approved tools reach employees at the next start.");
+  if (v.restart_needed) return tr("extensions.nextStep.restart", "Restart RivoBot: approved tools reach employees at the next start.");
   return null;
 }
 

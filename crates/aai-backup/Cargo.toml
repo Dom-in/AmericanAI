@@ -1,6 +1,6 @@
 [package]
 name = "aai-backup"
-description = "AmericanAI backup, restore and export of AmericanAI data"
+description = "RivoBot backup, restore and export of RivoBot data"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

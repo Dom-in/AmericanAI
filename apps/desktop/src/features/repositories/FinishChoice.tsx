@@ -1,5 +1,5 @@
 /**
- * What happens when an employee finishes work in a repository: AmericanAI
+ * What happens when an employee finishes work in a repository: RivoBot
  * opens the pull request by itself (the owner's standing permission), or
  * prepares it for a click. Asked when connecting and in the settings; the
  * list says which one is on.

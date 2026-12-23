@@ -29,9 +29,9 @@ pub struct PresenceSettings {
     /// Show a presence at all. On by default, as the owner asked.
     pub enabled: bool,
     pub detail: DetailLevel,
-    /// Show "elapsed 1:23:45" from when AmericanAI started.
+    /// Show "elapsed 1:23:45" from when RivoBot started.
     pub show_elapsed_time: bool,
-    /// Show the "Try AmericanAI" button.
+    /// Show the "Try RivoBot" button.
     pub show_button: bool,
 }
 

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { Bird } from "./Bird";
-import { House } from "./House";
+import { Robot } from "./Robot";
+import { Workshop } from "./Workshop";
 import { t } from "@/lib/i18n";
 import "./avatar.css";
 
@@ -48,11 +48,11 @@ function Frame({ shape, size, name, unread = 0, working, decorative, children }:
   );
 }
 
-/** One employee. The same id gives the same bird, on every screen and every PC. */
+/** One employee. The same id gives the same robot, on every screen and every PC. */
 export function EmployeeAvatar({ id, name, size = "md", ...state }: AvatarPerson & StateProps) {
   return (
     <Frame shape="person" size={size} name={name} {...state}>
-      <Bird id={id} bold={isSmall(size)} />
+      <Robot id={id} bold={isSmall(size)} />
     </Frame>
   );
 }
@@ -66,11 +66,11 @@ export function UnknownAvatar({ size = "md" }: { size?: AvatarSize }) {
   );
 }
 
-/** One company: a birdhouse on a square tile. */
+/** One company: a workshop on a square tile. */
 export function CompanyAvatar({ id, name, size = "md", ...state }: AvatarPerson & StateProps) {
   return (
     <Frame shape="company" size={size} name={name} {...state}>
-      <House id={id} />
+      <Workshop id={id} />
     </Frame>
   );
 }
@@ -83,11 +83,11 @@ function groupName(people: readonly AvatarPerson[], shown: number): string {
 
 /**
  * Several employees in the space of one avatar, for a team or group conversation: one, two or three
- * birds; from four people on, two birds and "+N". `name` is the spoken name of the group; without
+ * robots; from four people on, two robots and "+N". `name` is the spoken name of the group; without
  * it the members are named.
  */
 export function GroupAvatar({ people, name, size = "row", ...state }: StateProps & { people: readonly AvatarPerson[]; name?: string }) {
-  // Below 40px a "+N" cannot be read, so three birds are shown and the text carries the rest.
+  // Below 40px a "+N" cannot be read, so three robots are shown and the text carries the rest.
   const room = size === "row" || size === "lg" || size === "xl";
   const shown = people.length > 3 && room ? 2 : Math.min(people.length, 3);
   const rest = people.length - shown;
@@ -96,7 +96,7 @@ export function GroupAvatar({ people, name, size = "row", ...state }: StateProps
       <span className={`ava-cluster ava-cluster-${rest > 0 && room ? 3 : shown}`} aria-hidden>
         {people.slice(0, shown).map((p) => (
           <span key={p.id}>
-            <Bird id={p.id} bold={size !== "xl"} />
+            <Robot id={p.id} bold={size !== "xl"} />
           </span>
         ))}
         {rest > 0 && room && <span className="ava-more">{`+${Math.min(rest, 99)}`}</span>}
@@ -105,14 +105,14 @@ export function GroupAvatar({ people, name, size = "row", ...state }: StateProps
   );
 }
 
-/** Employees side by side, overlapping: who took part. After `max` birds the rest become "+N". */
+/** Employees side by side, overlapping: who took part. After `max` robots the rest become "+N". */
 export function AvatarStack({ people, max = 4, size = "sm", decorative }: { people: readonly AvatarPerson[]; max?: number; size?: AvatarSize; decorative?: boolean }) {
   const rest = people.length - max;
   return (
     <span className={`ava-stack ava-stack-${size}`}>
       {people.slice(0, max).map((p) => (
         <span key={p.id} className={`ava ava-person ava-${size}`} aria-hidden>
-          <Bird id={p.id} bold={isSmall(size)} />
+          <Robot id={p.id} bold={isSmall(size)} />
         </span>
       ))}
       {rest > 0 && (

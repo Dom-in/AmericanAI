@@ -39,7 +39,7 @@ use serde::Serialize;
 pub const USAGE_SETTINGS_URL: &str = "https://chatgpt.com/settings/usage";
 
 /// The app's name as OpenAI shows it during sign-in (`agent_name_hint`).
-pub const APP_NAME: &str = "AmericanAI";
+pub const APP_NAME: &str = "RivoBot";
 
 /// Client id that starts a first registration. Never stored, never used to
 /// exchange a code: the callback supplies the issued one.

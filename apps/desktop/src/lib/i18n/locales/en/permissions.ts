@@ -43,7 +43,7 @@ export default {
   hardRefusedBody: "These actions are always refused, however much freedom an employee has. No permission or approval can allow them.",
   noneListed: "None listed",
   "refused.format_disk": "Formatting, wiping or repartitioning a disk",
-  "refused.delete_app_data": "Deleting or overwriting the AmericanAI data folder or its database",
+  "refused.delete_app_data": "Deleting or overwriting the RivoBot data folder or its database",
   "refused.disable_audit_log": "Disabling, clearing or editing the audit log",
   "refused.change_security_policy": "Changing the security policy, users or the app lock",
   "refused.grant_permissions": "An AI employee granting permissions or approvals, to itself or anyone",

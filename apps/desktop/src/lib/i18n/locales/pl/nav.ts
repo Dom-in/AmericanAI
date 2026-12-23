@@ -68,7 +68,7 @@ export default {
   "area.marketplaceApps.label": "Aplikacje",
   "area.marketplaceApps.description": "Połącz GitHub, Linear, Notion i inne aplikacje: co potrafią, czego potrzebują od ciebie i kto może z nich korzystać.",
   "area.marketplaceAgents.label": "Agenci",
-  "area.marketplaceAgents.description": "Gotowe profile agentów do dodania do opcji zatrudniania firmy: oficjalne od AmericanAI i sprawdzone pakiety z twoich źródeł.",
+  "area.marketplaceAgents.description": "Gotowe profile agentów do dodania do opcji zatrudniania firmy: oficjalne od RivoBota i sprawdzone pakiety z twoich źródeł.",
   "area.analytics.label": "Analityka",
   "area.analytics.description": "Użycie i koszty według kont i modeli w czasie, na podstawie zapisanych żądań.",
   "area.reports.label": "Raporty",

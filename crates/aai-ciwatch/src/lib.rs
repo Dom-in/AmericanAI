@@ -1,4 +1,4 @@
-//! AmericanAI CI watch.
+//! RivoBot CI watch.
 //!
 //! AI employees open pull requests on repositories whose CI (GitHub Actions)
 //! takes a long time. This crate notices when CI fails on such a PR and gives

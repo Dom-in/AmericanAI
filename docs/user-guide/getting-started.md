@@ -26,7 +26,7 @@ choose **Continue with Claude** or **Continue with ChatGPT** on the same page. S
 **A model server on this computer**
 
 1. Start your server (Ollama, LM Studio, llama.cpp, LocalAI or vLLM) and load a
-   model in it. AmericanAI does not install servers or download models.
+   model in it. RivoBot does not install servers or download models.
 2. Open **More > Local AI** and choose **Detect on default ports**.
 3. Next to a server that was found, choose **Add**.
 

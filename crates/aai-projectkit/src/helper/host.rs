@@ -35,7 +35,7 @@ pub trait HelperHost: Send + Sync {
         find_program(program)
     }
 
-    /// Whether AmericanAI itself was started as administrator. Everything it
+    /// Whether RivoBot itself was started as administrator. Everything it
     /// starts then has those rights, and Windows asks nothing.
     fn elevated(&self) -> bool {
         system::is_elevated()
@@ -108,7 +108,7 @@ fn names_match(installers: &[String], running: &[String]) -> bool {
 }
 
 /// Runs a program confined to a job that dies with it, without a shell, in
-/// the temp folder, with the rights AmericanAI has and without secrets in its
+/// the temp folder, with the rights RivoBot has and without secrets in its
 /// environment. An installer that needs administrator rights asks Windows for
 /// them itself; the owner answers Windows, and nothing here sees or changes
 /// that question.

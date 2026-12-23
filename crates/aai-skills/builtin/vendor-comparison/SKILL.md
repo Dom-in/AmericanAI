@@ -3,7 +3,7 @@ name: vendor-comparison
 description: Compare products, vendors or tools against the buyer's own criteria using cited public sources, and present a scored table with trade-offs, unknowns and a recommendation. Use when asked to compare options, shortlist tools or suppliers, or answer "which should we pick".
 license: AGPL-3.0-only
 metadata:
-  author: AmericanAI
+  author: RivoBot
   version: "1.0.0"
   category: research
   never: "Never signs up, requests quotes, contacts vendors or shares the company's details with them. It reads public sources and cites every claim."

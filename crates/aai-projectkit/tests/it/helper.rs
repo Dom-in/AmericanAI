@@ -36,7 +36,7 @@ struct Pc {
     /// The `--scope` in which `winget list` finds the packages.
     known_as: Option<&'static str>,
     calls: Mutex<Vec<String>>,
-    /// AmericanAI was started as administrator.
+    /// RivoBot was started as administrator.
     elevated: AtomicBool,
     /// How many looks still see an installer; the last one updates Git.
     installer_looks: AtomicU32,

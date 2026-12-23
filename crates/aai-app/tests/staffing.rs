@@ -85,13 +85,55 @@ fn request(account: AccountId, mode: BossSetupMode) -> CreateCompanyRequest {
             mission: "Make things".into(),
             template_id: None,
         },
-        boss: BossChoice {
+        boss: Some(BossChoice {
             pool_item_id: String::new(),
             account_id: account,
             model_id: "mock-smart".into(),
-        },
+        }),
+        boss_app: None,
         boss_chain: boss_chain(account),
         boss_staffing_mode: mode,
+        accept_warnings: false,
+        boss_title: None,
+    }
+}
+
+#[tokio::test]
+async fn a_new_boss_gets_the_title_the_screen_sent_in_the_owners_language() {
+    let core = AppCore::open_in_memory().await.unwrap();
+    let owner = owner(&core).await;
+    let account = connected(&core).await;
+    let cases = [
+        ("Blank", None, Some(" Prezes zarządu "), "Prezes zarządu"),
+        (
+            "From a template",
+            Some("software_studio"),
+            Some("Prezes zarządu"),
+            "Prezes zarządu",
+        ),
+        ("No title sent", None, None, "Chief Executive Officer"),
+        (
+            "Blank title sent",
+            None,
+            Some("  "),
+            "Chief Executive Officer",
+        ),
+    ];
+    for (name, template, title, expected) in cases {
+        let base = request(account, BossSetupMode::AskMe);
+        let req = CreateCompanyRequest {
+            basics: CompanyBasics {
+                name: name.into(),
+                mission: "Make things".into(),
+                template_id: template.map(Into::into),
+            },
+            accept_warnings: true,
+            boss_title: title.map(Into::into),
+            ..base
+        };
+        let made = core.create_company_with_boss(&owner, &req).await.unwrap();
+        let ceo = core.org.get_employee(made.ceo_id).await.unwrap();
+        assert_eq!(ceo.title, expected, "{name}");
     }
 }
 
@@ -118,7 +160,7 @@ async fn the_pool_lists_connected_models_with_the_owners_tiers() {
 }
 
 #[tokio::test]
-async fn an_unrated_boss_is_refused_before_anything_is_created() {
+async fn an_unrated_boss_needs_the_owners_confirmation() {
     let core = AppCore::open_in_memory().await.unwrap();
     let owner = owner(&core).await;
     let account = connected(&core).await;
@@ -126,13 +168,61 @@ async fn an_unrated_boss_is_refused_before_anything_is_created() {
         .staffing_draft_report(Position::Ceo, &boss_chain(account))
         .await
         .unwrap();
-    assert!(!report.steps["boss"].eligible);
+    // Only advice is against it: the owner may choose it, warned.
+    assert!(!report.steps["boss"].eligible && report.steps["boss"].advice);
     let err = core
         .create_company_with_boss(&owner, &request(account, BossSetupMode::AskMe))
         .await
         .unwrap_err();
-    assert!(err.to_string().contains("rules for a CEO"), "{err}");
+    assert!(err.to_string().contains("confirm that you want"), "{err}");
     assert!(core.org.list_companies().await.unwrap().is_empty());
+
+    // A system actor cannot confirm it for the owner.
+    let confirmed = CreateCompanyRequest {
+        accept_warnings: true,
+        ..request(account, BossSetupMode::AskMe)
+    };
+    assert!(
+        core.create_company_with_boss(&Actor::System, &confirmed)
+            .await
+            .is_err()
+    );
+    let made = core
+        .create_company_with_boss(&owner, &confirmed)
+        .await
+        .unwrap();
+    // The choice is recorded with the warning that was shown.
+    let chosen = core.staffing.overrides_of(made.ceo_id).await.unwrap();
+    assert_eq!(chosen.len(), 1);
+    assert_eq!(chosen[0].model, ModelKey::new("mock", "mock-smart"));
+    assert!(
+        chosen[0].reason.contains("has no tier yet"),
+        "{}",
+        chosen[0].reason
+    );
+    let query = aai_security::AuditQuery {
+        action: Some("staffing.company_with_boss".into()),
+        ..Default::default()
+    };
+    let log = core.security.query_audit(&owner, &query).await.unwrap();
+    assert!(
+        log.entries[0]
+            .details
+            .to_string()
+            .contains("has no tier yet"),
+        "{:?}",
+        log.entries[0].details
+    );
+    // The router now lets the boss use it; nobody else.
+    let pool = core.connected_pool().await.unwrap();
+    let snap = core.staffing.snapshot(&[made.ceo_id], &pool).await.unwrap();
+    assert!(
+        snap.eligible_for(
+            &snap.subjects[&made.ceo_id],
+            &ModelKey::new("mock", "mock-smart")
+        )
+        .is_eligible()
+    );
 }
 
 /// Only what the app's screens can do: correct the model under AI Models, then

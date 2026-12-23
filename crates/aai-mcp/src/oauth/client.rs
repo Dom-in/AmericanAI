@@ -86,7 +86,7 @@ impl Client {
         };
         let (true, Some(id)) = ((200..300).contains(&status), field("client_id")) else {
             return Err(McpError::SignIn(format!(
-                "the sign-in service did not accept AmericanAI as an app ({})",
+                "the sign-in service did not accept RivoBot as an app ({})",
                 reason(status, &answer)
             )));
         };

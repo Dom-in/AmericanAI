@@ -162,7 +162,7 @@ impl World {
         .await
         .unwrap();
         if with_files {
-            let body = "---\nname: americasm-expert\ndescription: AmericasM docs. Use when a task mentions AmericasM.\nmetadata:\n  author: AmericanAI\n  version: \"1.0.0\"\n---\n\nRead the live documentation.\n";
+            let body = "---\nname: americasm-expert\ndescription: AmericasM docs. Use when a task mentions AmericasM.\nmetadata:\n  author: RivoBot\n  version: \"1.0.0\"\n---\n\nRead the live documentation.\n";
             let target: PathBuf = self.core.skills.data_dir().join(&dir).join(SKILL);
             std::fs::create_dir_all(&target).unwrap();
             std::fs::write(target.join("SKILL.md"), body).unwrap();

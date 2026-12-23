@@ -1,6 +1,6 @@
 [package]
 name = "aai-jobs"
-description = "AmericanAI job profiles: built-in and owner-made jobs (Researcher, Reverse Engineer, ...), deterministic matching of work to jobs, and hire proposals."
+description = "RivoBot job profiles: built-in and owner-made jobs (Researcher, Reverse Engineer, ...), deterministic matching of work to jobs, and hire proposals."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

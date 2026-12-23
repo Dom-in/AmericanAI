@@ -27,7 +27,10 @@ pub struct StaffingSubject {
     pub needs_vision: bool,
 }
 
-/// The owner let an unrated model fill one employee's boss position.
+/// The owner chose a model for one employee although staffing advised
+/// against it (unrated, below the position's tier, missing a capability).
+/// It covers exactly the warnings the owner accepted (`accepts`), and only
+/// advice ([`IneligibleReason::is_advice`]); `reason` says them in words.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct UnratedOverride {
     pub id: String,
@@ -41,13 +44,40 @@ pub struct UnratedOverride {
     pub revoked_at: Option<DateTime<Utc>>,
     pub revoked_by: Option<String>,
     pub revoke_reason: Option<String>,
+    /// The warning codes it accepted. Empty: an override from before these
+    /// were recorded, which covers only `unrated_boss`.
+    #[serde(default)]
+    pub accepts: Vec<String>,
 }
 
 impl UnratedOverride {
     pub fn is_active(&self) -> bool {
         self.revoked_at.is_none()
     }
+
+    /// Whether it accepted `reason`: advice the owner was shown, never more.
+    pub fn covers(&self, reason: &IneligibleReason) -> bool {
+        reason.is_advice()
+            && if self.accepts.is_empty() {
+                reason.code == "unrated_boss"
+            } else {
+                self.accepts.contains(&reason.code)
+            }
+    }
 }
+
+/// The reason codes that are advice: what the owner may knowingly overrule.
+/// An allow-list, so a new kind of reason is never overridable by default.
+pub const ADVICE_CODES: [&str; 8] = [
+    "unrated_boss",
+    "tier_too_low",
+    "no_tools",
+    "failed_tool_probe",
+    "no_structured_output",
+    "failed_json_probe",
+    "no_vision",
+    "context_too_small",
+];
 
 /// Why a model may not be used.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -61,6 +91,12 @@ pub struct IneligibleReason {
 }
 
 impl IneligibleReason {
+    /// A recommendation the owner may knowingly overrule for one employee,
+    /// as opposed to an impossibility (the model or employee does not exist).
+    pub fn is_advice(&self) -> bool {
+        ADVICE_CODES.contains(&self.code.as_str())
+    }
+
     fn new(code: &str, message: impl Into<String>) -> Self {
         Self {
             code: code.into(),
@@ -117,22 +153,14 @@ pub fn eligible(
     let tier = tiers.tier_of(key);
     let min = reqs.min_tier(p);
     let mut reasons = Vec::new();
-    let mut via_override = false;
     if tier == Tier::Unrated && p.is_boss() {
-        let overridden = overrides
-            .iter()
-            .any(|o| o.is_active() && o.employee_id == subject.employee_id && o.model == *key);
-        if overridden {
-            via_override = true;
-        } else {
-            reasons.push(IneligibleReason::new(
-                "unrated_boss",
-                format!(
-                    "{key} has no tier yet; a {p} needs a rated model of at least {} (or your explicit override)",
-                    min.label()
-                ),
-            ));
-        }
+        reasons.push(IneligibleReason::new(
+            "unrated_boss",
+            format!(
+                "{key} has no tier yet; a {p} needs a rated model of at least {} (or your explicit choice)",
+                min.label()
+            ),
+        ));
     } else if !tier.at_least(min) {
         reasons.push(IneligibleReason::new(
             "tier_too_low",
@@ -218,16 +246,45 @@ pub fn eligible(
         }
     }
     if reasons.is_empty() {
-        Eligibility::Eligible { tier, via_override }
+        return Eligibility::Eligible {
+            tier,
+            via_override: false,
+        };
+    }
+    // The owner's own choice for this employee outweighs the advice they
+    // accepted, never more.
+    let chosen = overrides.iter().any(|o| {
+        o.is_active()
+            && o.employee_id == subject.employee_id
+            && o.model == *key
+            && reasons.iter().all(|r| o.covers(r))
+    });
+    if chosen {
+        Eligibility::Eligible {
+            tier,
+            via_override: true,
+        }
     } else {
         Eligibility::NotEligible { reasons }
     }
+}
+
+/// Only advice is against it: the owner may choose it, warned.
+pub fn only_advice(reasons: &[IneligibleReason]) -> bool {
+    !reasons.is_empty() && reasons.iter().all(IneligibleReason::is_advice)
 }
 
 /// What the router asks before using a candidate. Implementations must be
 /// deterministic and must fail closed (unknown employee or model: not eligible).
 pub trait EligibilityPolicy: Send + Sync {
     fn check(&self, employee: EmployeeId, model: &ModelKey) -> Eligibility;
+
+    /// The advice the owner accepted for `employee` and `model`: what
+    /// [`check`](Self::check) would say without the owner's choice. Empty
+    /// when the model is allowed without one (or the policy keeps no choices).
+    fn accepted_warnings(&self, _employee: EmployeeId, _model: &ModelKey) -> Vec<IneligibleReason> {
+        Vec::new()
+    }
 }
 
 /// Everything [`eligible`] needs, loaded once (see
@@ -264,6 +321,30 @@ impl EligibilityPolicy for PolicySnapshot {
                     format!("employee {employee} is not known to staffing"),
                 )],
             },
+        }
+    }
+
+    fn accepted_warnings(&self, employee: EmployeeId, model: &ModelKey) -> Vec<IneligibleReason> {
+        let Some(subject) = self.subjects.get(&employee) else {
+            return Vec::new();
+        };
+        match self.eligible_for(subject, model) {
+            Eligibility::Eligible {
+                via_override: true, ..
+            } => {
+                // The same check without the owner's choices: what they accepted.
+                eligible(
+                    subject,
+                    model,
+                    self.facts.get(model),
+                    &self.tiers,
+                    &self.requirements,
+                    &[],
+                )
+                .reasons()
+                .to_vec()
+            }
+            _ => Vec::new(),
         }
     }
 }

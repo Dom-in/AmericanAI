@@ -8,6 +8,8 @@ import { queryKeys } from "@/lib/events";
 import { t } from "@/lib/i18n";
 import { useOrgView } from "@/lib/queries";
 import { toast } from "@/lib/toast";
+import { bossAppApi } from "@/lib/api-staffing";
+import { bossAppOptions } from "@/features/company-wizard/bossApps";
 import { allowAgentApps } from "./allow";
 import { AllowFiles } from "./AllowFiles";
 import { staffingOptions } from "./logic";
@@ -34,7 +36,10 @@ function RepoRow({ companyId, repo }: { companyId: string; repo: ExtAgentRepo })
   );
 }
 
-function StaffRow({ row, agents, companyTools }: { row: EmployeeRow; agents: ExtAgentView[]; companyTools: string[] }) {
+/** Apps that can never be the boss (whatever their state), by agent id, with the reason. */
+type OffForBoss = ReadonlyMap<string, string>;
+
+function StaffRow({ row, agents, companyTools, offForBoss }: { row: EmployeeRow; agents: ExtAgentView[]; companyTools: string[]; offForBoss: OffForBoss }) {
   const client = useQueryClient();
   const id = row.employee.id;
   const key = [...queryKeys.extAgents, "staffing", id];
@@ -45,6 +50,7 @@ function StaffRow({ row, agents, companyTools }: { row: EmployeeRow; agents: Ext
     onError: (e: Error) => toast("error", t("externalAgents.staffFailed", { name: row.employee.name }), e),
   });
   const value = current.data ?? ENGINE;
+  const isBoss = row.employee.role_kind === "ceo";
   const companyAllows = companyTools.includes(AGENT_APPS);
   const companyChangesFiles = companyTools.includes(CHANGE_FILES);
   const mayChangeFiles = companyChangesFiles && row.employee.profile.tool_permissions.includes(CHANGE_FILES);
@@ -64,12 +70,25 @@ function StaffRow({ row, agents, companyTools }: { row: EmployeeRow; agents: Ext
       </div>
       <ApplySelect className="select" value={value} onApply={(v) => set.mutate(v)} label={t("externalAgents.worksThrough", { name: row.employee.name })} busy={set.isPending} disabled={current.isPending}>
         <option value={ENGINE}>{t("externalAgents.engine")}</option>
-        {staffingOptions(agents, value).map((o) => (
-          <option key={o.id} value={o.id}>
-            {o.label}
-          </option>
-        ))}
+        {staffingOptions(agents, value, isBoss).map((o) => {
+          const off = isBoss && offForBoss.has(o.id) && o.id !== value;
+          return (
+            <option key={o.id} value={o.id} disabled={off}>
+              {off ? t("bossApp.optionOff", { name: o.label }) : o.label}
+            </option>
+          );
+        })}
       </ApplySelect>
+      {isBoss && offForBoss.size > 0 && (
+        <div className="ext-agent-note">
+          <p className="boss-why-off-title">{t("bossApp.whyOff")}</p>
+          <ul className="boss-why-off">
+            {[...offForBoss].map(([id, reason]) => (
+              <li key={id}>{reason}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       {value !== ENGINE && !allowed && (
         <div className="ext-agent-allow">
           <p className="ext-agent-note">{t(companyAllows ? "externalAgents.notYetAllowed" : "externalAgents.notYetAllowedCompany", { name: row.employee.name })}</p>
@@ -98,6 +117,13 @@ export function CompanyPanels({ agents }: { agents: ExtAgentView[] }) {
     enabled: !!companyId,
   });
   const org = useOrgView(companyId);
+  const bossApps = useQuery({ queryKey: [...queryKeys.extAgents, "boss-apps"], queryFn: () => bossAppApi.choices() });
+  // Only what the backend refuses for a boss whatever the app's state: no headless mode, no answers by itself.
+  const offForBoss: OffForBoss = new Map(
+    bossAppOptions(bossApps.data ?? [])
+      .filter((o) => o.choice.block === "terminal_only" || o.choice.block === "no_chat")
+      .map((o) => [o.choice.agent_id, o.reason ?? ""]),
+  );
   if (!company || !companyId) return null;
   return (
     <>
@@ -110,7 +136,7 @@ export function CompanyPanels({ agents }: { agents: ExtAgentView[] }) {
         ) : (
           <ul className="ext-agent-list">
             {org.data.employees.map((r) => (
-              <StaffRow key={r.employee.id} row={r} agents={agents} companyTools={company.policy.allowed_tools} />
+              <StaffRow key={r.employee.id} row={r} agents={agents} companyTools={company.policy.allowed_tools} offForBoss={offForBoss} />
             ))}
           </ul>
         )}

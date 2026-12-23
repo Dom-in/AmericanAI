@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-forgejo-open-tokens"
+description = "Enables the forgejo_open_tokens command without any pre-configured scope."
+commands.allow = ["forgejo_open_tokens"]
+
+[[permission]]
+identifier = "deny-forgejo-open-tokens"
+description = "Denies the forgejo_open_tokens command without any pre-configured scope."
+commands.deny = ["forgejo_open_tokens"]

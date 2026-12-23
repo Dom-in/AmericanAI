@@ -127,6 +127,8 @@ export interface SkillInfo {
   skill: { package_id: string; name: string };
   version: string;
   description: string;
+  /** The SKILL.md `metadata` (untrusted for a package that is not built in). */
+  metadata?: Record<string, string>;
   allowed_tools: string[];
   body_tokens: number;
 }

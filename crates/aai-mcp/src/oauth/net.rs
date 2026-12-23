@@ -239,7 +239,7 @@ impl Net {
                 reach: reach.clone(),
                 lookup,
             }))
-            .user_agent(concat!("AmericanAI-MCP/", env!("CARGO_PKG_VERSION")))
+            .user_agent(concat!("RivoBot-MCP/", env!("CARGO_PKG_VERSION")))
             .build()
             .map_err(|e| McpError::Transport(format!("HTTP client: {e}")))?;
         Ok(Self { client, reach })

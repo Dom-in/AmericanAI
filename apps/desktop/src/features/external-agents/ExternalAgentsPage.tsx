@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RotateCw, TerminalSquare } from "lucide-react";
 import { Button, EmptyState, ErrorState, Page, Panel, Skeleton, Status, Switch } from "@/components/ui";
@@ -13,7 +14,8 @@ import { CompanyPanels } from "./CompanyPanels";
 import { knownWarning, useLaunchQuestions, useRefusedLaunches } from "./waitingLaunches";
 import { LaunchQuestions, RefusedLaunches } from "./LaunchQuestions";
 import { Link } from "react-router";
-import { appName, canSignIn, connectionText } from "./logic";
+import { appName, canSignIn, connectionText, needsKeyAcknowledgement, specToAdd } from "./logic";
+import { KeyAcknowledgement } from "./KeyAcknowledgement";
 import "./external-agents.css";
 
 /** A warning of the app's own, translated when it is one of ours. */
@@ -25,9 +27,17 @@ function warningText(w: string): string {
 function AgentRow({ agent, canManage }: { agent: ExtAgentView; canManage: boolean }) {
   const client = useQueryClient();
   const refresh = () => void client.invalidateQueries({ queryKey: queryKeys.extAgents });
-  const name = appName(agent.spec.display_name);
+  const name = appName(agent.spec.display_name, agent.preset);
+  const [asking, setAsking] = useState(false);
   const fail = (title: string) => (e: Error) => toast("error", title, e);
-  const add = useMutation({ mutationFn: () => extAgentsApi.save(agent.spec), onSuccess: refresh, onError: fail(t("externalAgents.addFailed", { name })) });
+  const add = useMutation({
+    mutationFn: (acknowledged: boolean) => extAgentsApi.save(specToAdd(agent, acknowledged)),
+    onSuccess: () => {
+      setAsking(false);
+      refresh();
+    },
+    onError: fail(t("externalAgents.addFailed", { name })),
+  });
   const enable = useMutation({ mutationFn: (on: boolean) => extAgentsApi.setEnabled(agent.spec.id, on), onSuccess: refresh, onError: fail(t("externalAgents.changeFailed", { name })) });
   const remove = useMutation({ mutationFn: () => extAgentsApi.remove(agent.spec.id), onSuccess: refresh, onError: fail(t("externalAgents.changeFailed", { name })) });
   const login = useMutation({
@@ -97,7 +107,7 @@ function AgentRow({ agent, canManage }: { agent: ExtAgentView; canManage: boolea
             )}
           </>
         ) : (
-          <Button size="sm" onClick={() => add.mutate()} busy={add.isPending} why={agent.connection.state === "not_allowed_by_vendor_terms" && t("whyOff.vendorTerms")}>
+          <Button size="sm" onClick={() => (needsKeyAcknowledgement(agent) ? setAsking(true) : add.mutate(false))} busy={add.isPending} why={agent.connection.state === "not_allowed_by_vendor_terms" && t("whyOff.vendorTerms")}>
             {t("externalAgents.add")}
           </Button>
         )}
@@ -107,6 +117,7 @@ function AgentRow({ agent, canManage }: { agent: ExtAgentView; canManage: boolea
           </Button>
         )}
       </div>
+      {asking && <KeyAcknowledgement name={name} busy={add.isPending} onClose={() => setAsking(false)} onAdd={() => add.mutate(true)} />}
     </li>
   );
 }

@@ -1,6 +1,6 @@
-//! AmericanAI long-term memory and knowledge.
+//! RivoBot long-term memory and knowledge.
 //!
-//! An AI employee's knowledge belongs to AmericanAI, not to the model that
+//! An AI employee's knowledge belongs to RivoBot, not to the model that
 //! happened to produce it. This crate stores that knowledge so that the same
 //! employee - or a different model taking over its work - can retrieve exactly
 //! what is relevant to a task instead of relearning it.

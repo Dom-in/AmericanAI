@@ -5,7 +5,7 @@ export default {
   connectFirst: "Anslut ett AI-konto för att börja",
   addAccount: "Lägg till ett konto",
   useMock: "Prova övningsläget (utan AI)",
-  connectBody1: "För att fungera behöver AmericanAI en AI: ett konto hos en AI-tjänst eller en modell som körs på den här datorn. Ingen är ansluten än.",
+  connectBody1: "För att fungera behöver RivoBot en AI: ett konto hos en AI-tjänst eller en modell som körs på den här datorn. Ingen är ansluten än.",
   connectBody2: "Ingen nyckel än? Övningsläget fungerar utan internet och låter dig prova varje steg. Svaren är förberedda och tydligt märkta; de är inte skrivna av en AI.",
   atAGlance: "Idag i korthet",
   accounts: "Konton",

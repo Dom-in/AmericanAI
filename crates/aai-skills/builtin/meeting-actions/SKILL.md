@@ -3,7 +3,7 @@ name: meeting-actions
 description: Turn meeting notes, a call transcript or a long chat thread into the decisions made, action items with an owner and a date, and the questions still open. Use when someone shares notes or a transcript and asks what was agreed, who does what, or for a follow-up summary.
 license: AGPL-3.0-only
 metadata:
-  author: AmericanAI
+  author: RivoBot
   version: "1.0.0"
   category: productivity
   never: "Never sends the summary, books meetings or creates tasks in other tools. It drafts the list; a person decides where it goes."

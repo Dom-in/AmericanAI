@@ -127,15 +127,15 @@ const COPILOT: Flags = &[
 
 const FREEBUFF: Flags = &[("--cwd", Value::WorktreePath), ("--continue", Value::Bare)];
 
-/// Known vendor CLIs by executable stem.
-const VENDORS: &[(&str, Flags)] = &[
-    ("claude", CLAUDE),
-    ("gemini", GEMINI),
-    ("agy", ANTIGRAVITY),
-    ("vibe", VIBE),
-    ("muse", MUSE),
-    ("freebuff", FREEBUFF),
-    ("copilot", COPILOT),
+/// Known vendor CLIs by executable stem, with the company that makes each.
+const VENDORS: &[(&str, &str, Flags)] = &[
+    ("claude", "Anthropic", CLAUDE),
+    ("gemini", "Google", GEMINI),
+    ("agy", "Google", ANTIGRAVITY),
+    ("vibe", "Mistral", VIBE),
+    ("muse", "Meta", MUSE),
+    ("freebuff", "Codebuff", FREEBUFF),
+    ("copilot", "GitHub", COPILOT),
 ];
 
 /// Never passed to any CLI, custom ones included (compared lowercase, as a
@@ -173,7 +173,22 @@ fn vendor_flags(executable: &str) -> Option<Flags> {
         .file_stem()?
         .to_string_lossy()
         .to_ascii_lowercase();
-    VENDORS.iter().find(|(s, _)| *s == stem).map(|(_, f)| *f)
+    VENDORS.iter().find(|(s, ..)| *s == stem).map(|(.., f)| *f)
+}
+
+/// The company that makes `executable`, when it is one of the known vendor
+/// CLIs by name. `None` for anything else: a program started through another
+/// (`npx`, `node`, `cmd`, `wsl`), a renamed copy, a custom CLI. Whoever it
+/// really runs cannot be told from here.
+pub fn vendor_of_program(executable: &str) -> Option<&'static str> {
+    let stem = Path::new(executable)
+        .file_stem()?
+        .to_string_lossy()
+        .to_ascii_lowercase();
+    VENDORS
+        .iter()
+        .find(|(s, ..)| *s == stem)
+        .map(|(_, v, _)| *v)
 }
 
 /// Whether `executable` is one of the known vendor CLIs.

@@ -155,7 +155,7 @@ mod tests {
     #[test]
     fn nothing_else_loads_in_the_app() {
         for other in [
-            "https://github.com/Dom-in/AmericanAI",
+            "https://github.com/Domin-Studio/RivoBot",
             "https://tauri.localhost/",
             "http://tauri.localhost:8080/",
             "http://tauri.localhost.example.com/",
@@ -176,7 +176,7 @@ mod tests {
     #[test]
     fn only_https_pages_leave_the_app() {
         let check = |address: &str| is_web_page(&address.parse().unwrap());
-        assert!(check("https://github.com/Dom-in/AmericanAI"));
+        assert!(check("https://github.com/Domin-Studio/RivoBot"));
         for refused in [
             "about:blank",
             "http://localhost:8080/",

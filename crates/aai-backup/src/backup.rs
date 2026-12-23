@@ -406,10 +406,12 @@ pub fn remove_stale_partials(dir: &Path) -> BackupResult<Vec<PathBuf>> {
         let path = entry
             .map_err(|e| BackupError::io_at("list", dir, e))?
             .path();
-        let is_ours = path
-            .file_name()
-            .and_then(|n| n.to_str())
-            .is_some_and(|n| n.starts_with("americanai-") && n.ends_with(&wanted_suffix));
+        let is_ours = path.file_name().and_then(|n| n.to_str()).is_some_and(|n| {
+            crate::catalog::FILE_PREFIXES
+                .iter()
+                .any(|p| n.starts_with(p))
+                && n.ends_with(&wanted_suffix)
+        });
         if is_ours && path.is_file() {
             remove_file_if_exists(&path).map_err(|e| BackupError::io_at("remove", &path, e))?;
             removed.push(path);

@@ -40,6 +40,13 @@ pub enum ExternalOutcome {
         reason: String,
         retry_at: Option<DateTime<Utc>>,
     },
+    /// The vendor said this agent's usage limit is reached, before the start
+    /// or during the run. Waits like [`Self::Later`] unless the owner chose a
+    /// backup for the employee ([`ExternalWork::backup`]).
+    AtLimit {
+        reason: String,
+        retry_at: Option<DateTime<Utc>>,
+    },
     /// Refused (no permission, untrusted repository, no repository, the
     /// emergency stop, ...). Needs a person; not retried on its own.
     Denied { reason: String },
@@ -83,6 +90,66 @@ pub trait ExternalWork: Send + Sync {
 
     /// While a run waits for a launch approval: where that question stands.
     async fn launch_wait(&self, task: &Task) -> CoreResult<LaunchWait>;
+
+    /// `agent` reached its usage limit on `run` (until `until`, when the
+    /// vendor said): the backup that carries on now, if the owner chose to
+    /// hand over and one of theirs is usable. Never another account or login
+    /// of `agent`'s vendor. Agent apps in `tried` reached their own limit
+    /// just now and are skipped. `None`: the task waits for the reset.
+    async fn backup(
+        &self,
+        _task: &Task,
+        _run: &Run,
+        _agent: &str,
+        _until: Option<DateTime<Utc>>,
+        _tried: &[String],
+    ) -> CoreResult<Option<Handover>> {
+        Ok(None)
+    }
+
+    /// The run in hand is the engine's with the backup `handover` named, held
+    /// in the middle of its work (a tool call that waits for a person).
+    async fn holding_backup(&self, _run: &Run) -> CoreResult<Option<Handover>> {
+        Ok(None)
+    }
+
+    /// The backup recorded as carrying `run` on does not do the work after
+    /// all (it reached its own limit, could not be started, or the employee
+    /// left the agent app): the record of it ends, audited and told, so the
+    /// task does not name someone who is not working. `why`: in a sentence.
+    /// Returns what the task's record says about it, when there was one.
+    async fn backup_ended(&self, _task: &Task, _run: &Run, _why: &str) -> Option<String> {
+        None
+    }
+
+    /// An AI model carried `run` on for `agent` and finished: what became of
+    /// the changes in the task's folder, in a sentence for the task.
+    async fn backup_finished(&self, _task: &Task, _run: &Run, _agent: &str) -> Option<String> {
+        None
+    }
+}
+
+/// Who carries a task on while the agent it belongs to is at its limit.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Handover {
+    pub to: HandoverTo,
+    /// For the agent that carries on, as data: who stopped and why.
+    pub note: String,
+    /// For the run's record: who works now and until when.
+    pub reason: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum HandoverTo {
+    /// Another vendor's agent app, by its id.
+    App(String),
+    /// A model the engine runs, held to this model policy
+    /// (`AgentModelPolicy` as JSON), its tools confined to `folder`, the
+    /// task's own.
+    Model {
+        policy: serde_json::Value,
+        folder: std::path::PathBuf,
+    },
 }
 
 /// The question a held run waits for, as [`ExternalWork::launch_wait`] and

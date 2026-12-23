@@ -8,7 +8,8 @@ use crate::error::ApiResult;
 use crate::state::AppState;
 use aai_app::Readable;
 use aai_app::ext_agents::{
-    ExtAgentRepo, ExtAgentSpec, ExtAgentView, ExtApproval, LoginWindow, StoredExtAgent,
+    ExtAgentRepo, ExtAgentSpec, ExtAgentView, ExtApproval, LimitPlan, LimitPlanView, LoginWindow,
+    StoredExtAgent,
 };
 use aai_core::id::{CompanyId, EmployeeId};
 use tauri::State;
@@ -151,7 +152,7 @@ pub async fn ext_agent_staffing(
 }
 
 /// Staff an employee on an external agent (`agent_id`), or back on
-/// AmericanAI's own engine (`null`).
+/// RivoBot's own engine (`null`).
 #[tauri::command]
 pub async fn ext_agent_set_staffing(
     state: State<'_, AppState>,
@@ -162,6 +163,32 @@ pub async fn ext_agent_set_staffing(
     Ok(state
         .core
         .ext_agent_set_staffing(&actor, employee_id, agent_id.as_deref())
+        .await?)
+}
+
+/// What happens when the employee's agent app reaches its usage limit: wait
+/// for the reset, or the owner's backups carry on until then.
+#[tauri::command]
+pub async fn ext_agent_limit_plan(
+    state: State<'_, AppState>,
+    employee_id: EmployeeId,
+) -> ApiResult<LimitPlanView> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state.core.ext_agent_limit_plan(&actor, employee_id).await?)
+}
+
+/// Set it: owner or admin only, audited. Another account or login of the
+/// same vendor's app is refused as a backup.
+#[tauri::command]
+pub async fn ext_agent_set_limit_plan(
+    state: State<'_, AppState>,
+    employee_id: EmployeeId,
+    plan: LimitPlan,
+) -> ApiResult<LimitPlanView> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .ext_agent_set_limit_plan(&actor, employee_id, plan)
         .await?)
 }
 
@@ -192,4 +219,45 @@ mod tests {
             assert_eq!(back, preset);
         }
     }
+}
+
+/// The coding apps connected in AI accounts, for the boss pickers: which can
+/// be a company's boss and, for the others, why not.
+#[tauri::command]
+pub async fn boss_app_choices(
+    state: State<'_, AppState>,
+) -> ApiResult<Vec<aai_app::boss_app::BossAppChoice>> {
+    Ok(state
+        .reading(Readable::EveryCompany)
+        .await?
+        .boss_app_choices()
+        .await?)
+}
+
+/// The coding app a boss plans and answers in, if any.
+#[tauri::command]
+pub async fn boss_app_of(
+    state: State<'_, AppState>,
+    employee_id: EmployeeId,
+) -> ApiResult<Option<String>> {
+    Ok(state
+        .reading(Readable::Employee(employee_id))
+        .await?
+        .boss_app_of(employee_id)
+        .await?)
+}
+
+/// Put a company's boss on a coding app (`agent_id`), or back on AI
+/// accounts (`null`). The owner only.
+#[tauri::command]
+pub async fn boss_app_set(
+    state: State<'_, AppState>,
+    company_id: CompanyId,
+    agent_id: Option<String>,
+) -> ApiResult<()> {
+    let actor = state.owner.current().await?.actor();
+    Ok(state
+        .core
+        .boss_app_set(&actor, company_id, agent_id.as_deref())
+        .await?)
 }

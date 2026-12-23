@@ -10,7 +10,7 @@
         "notes": "...",
         "pub_date": "2026-12-18T10:00:00Z",
         "platforms": {
-          "windows-x86_64-nsis": { "signature": "<.sig contents>", "url": "https://.../AmericanAI_0.2.0_x64-setup.exe" },
+          "windows-x86_64-nsis": { "signature": "<.sig contents>", "url": "https://.../RivoBot_0.2.0_x64-setup.exe" },
           "windows-x86_64":      { same }
         }
       }

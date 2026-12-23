@@ -137,8 +137,16 @@ export function useAnswersThrough(employeeId: string): string | null | undefined
   const staffing = useQuery({ queryKey: [...queryKeys.extAgents, "staffing", employeeId], queryFn: () => extAgentsApi.staffing(employeeId), enabled: hasBackend() });
   const id = staffing.data ?? null;
   // Looks for the app on this computer, so it is asked once, only for its name.
-  const app = useQuery({ queryKey: [...queryKeys.extAgents, "name", id], queryFn: async () => (await extAgentsApi.status(id as string)).spec.display_name, enabled: id !== null, staleTime: Infinity });
+  const app = useQuery({
+    queryKey: [...queryKeys.extAgents, "name", id],
+    queryFn: async () => {
+      const v = await extAgentsApi.status(id as string);
+      return { name: v.spec.display_name, preset: v.preset ?? null };
+    },
+    enabled: id !== null,
+    staleTime: Infinity,
+  });
   if (staffing.isError) return null;
   if (staffing.data === undefined) return undefined;
-  return id === null ? null : ((app.data && appName(app.data)) ?? (app.isError ? id : undefined));
+  return id === null ? null : ((app.data && appName(app.data.name, app.data.preset)) ?? (app.isError ? id : undefined));
 }

@@ -5,7 +5,7 @@ export default {
   connectFirst: "Verbinden Sie ein KI-Konto, um zu beginnen",
   addAccount: "Konto hinzufügen",
   useMock: "Übungsmodus testen (ohne KI)",
-  connectBody1: "Damit AmericanAI arbeiten kann, braucht es eine KI: ein Konto bei einem KI-Dienst oder ein Modell, das auf diesem Computer läuft. Noch ist keine verbunden.",
+  connectBody1: "Damit RivoBot arbeiten kann, braucht es eine KI: ein Konto bei einem KI-Dienst oder ein Modell, das auf diesem Computer läuft. Noch ist keine verbunden.",
   connectBody2: "Noch kein Schlüssel? Der Übungsmodus funktioniert ohne Internet und lässt Sie jeden Schritt ausprobieren. Seine Antworten sind vorbereitet und klar gekennzeichnet; sie stammen nicht von einer KI.",
   atAGlance: "Heute auf einen Blick",
   accounts: "Konten",

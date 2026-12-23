@@ -31,7 +31,7 @@ pub fn destination_problem(dest: &Path, data_dir: &Path) -> Option<String> {
         return Some("the path could not be resolved".into());
     };
     if is_within(&dest, &data) {
-        return Some("choose a folder outside the AmericanAI data folder: a copy there is lost with the data it protects".into());
+        return Some("choose a folder outside the RivoBot data folder: a copy there is lost with the data it protects".into());
     }
     None
 }

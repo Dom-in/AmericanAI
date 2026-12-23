@@ -31,7 +31,7 @@ async fn authenticates_with_versioned_headers() {
     assert_eq!(seen.authorization, format!("Bearer {TOKEN}"));
     assert_eq!(seen.api_version, "2022-11-28");
     assert_eq!(seen.accept, "application/vnd.github+json");
-    assert!(seen.user_agent.starts_with("AmericanAI/"));
+    assert!(seen.user_agent.starts_with("RivoBot/"));
 }
 
 #[tokio::test]

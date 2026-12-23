@@ -7,12 +7,12 @@ export default {
 
   howTitle: "How it works",
   howOneWay: "You make a webhook for one channel in Discord and paste its address here. Messages go out only; nothing is read from Discord.",
-  howWhen: "GitHub is checked every few minutes while AmericanAI is open. News is gathered into one message, and nothing is posted twice on purpose.",
+  howWhen: "GitHub is checked every few minutes while RivoBot is open. News is gathered into one message, and nothing is posted twice on purpose.",
   howQuiet: "Quiet hours and the emergency stop hold posts back.",
   howPing: "Posts never ping anyone.",
   howPrivate: "A private repository is posted only after a separate yes from you.",
   howSecret: "The address is kept in your computer's protected password store and never shown again. Anyone who has it can post to your channel.",
-  howPrice: "AmericanAI does not charge for this. Discord's own terms apply.",
+  howPrice: "RivoBot does not charge for this. Discord's own terms apply.",
 
   connectTitle: "Connect a Discord channel",
   editTitle: "Change this channel",

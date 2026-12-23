@@ -46,13 +46,13 @@ function Find-Signtool {
 
 if ($env:AMERICANAI_SIGN_THUMBPRINT) {
     $signtool = Find-Signtool
-    & $signtool sign /sha1 $env:AMERICANAI_SIGN_THUMBPRINT /fd sha256 /tr $timestamp /td sha256 /d 'AmericanAI' $File
+    & $signtool sign /sha1 $env:AMERICANAI_SIGN_THUMBPRINT /fd sha256 /tr $timestamp /td sha256 /d 'RivoBot' $File
     if ($LASTEXITCODE -ne 0) { throw "signtool failed ($LASTEXITCODE) on $File" }
 } elseif ($env:AMERICANAI_TRUSTED_SIGNING_ENDPOINT) {
     foreach ($v in 'AZURE_CLIENT_ID', 'AZURE_CLIENT_SECRET', 'AZURE_TENANT_ID', 'AMERICANAI_TRUSTED_SIGNING_ACCOUNT', 'AMERICANAI_TRUSTED_SIGNING_PROFILE') {
         if (-not [Environment]::GetEnvironmentVariable($v)) { throw "Azure Trusted Signing is selected but $v is not set." }
     }
-    & trusted-signing-cli -e $env:AMERICANAI_TRUSTED_SIGNING_ENDPOINT -a $env:AMERICANAI_TRUSTED_SIGNING_ACCOUNT -c $env:AMERICANAI_TRUSTED_SIGNING_PROFILE -d 'AmericanAI' $File
+    & trusted-signing-cli -e $env:AMERICANAI_TRUSTED_SIGNING_ENDPOINT -a $env:AMERICANAI_TRUSTED_SIGNING_ACCOUNT -c $env:AMERICANAI_TRUSTED_SIGNING_PROFILE -d 'RivoBot' $File
     if ($LASTEXITCODE -ne 0) { throw "trusted-signing-cli failed ($LASTEXITCODE) on $File" }
 } else {
     throw 'release-sign.ps1 ran but no signing method is configured (see the script header).'

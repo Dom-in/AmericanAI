@@ -70,7 +70,7 @@ async fn connects_handshakes_shows_the_presence_and_clears_on_shutdown() {
     );
     assert_eq!(
         args["activity"]["buttons"],
-        json!([{"label": "Try AmericanAI", "url": "https://github.com/Dom-in/AmericanAI"}])
+        json!([{"label": "Try RivoBot", "url": "https://github.com/Domin-Studio/RivoBot"}])
     );
     assert_eq!(args["activity"]["assets"]["large_image"], "americanai_logo");
     wait_status(&h, PresenceStatus::Connected).await;
@@ -139,7 +139,7 @@ async fn locking_is_sent_at_once_and_hides_the_work() {
     assert!(!text.contains("Acme"), "{text}");
     assert!(!text.contains("AmericasM"), "{text}");
     assert!(!text.contains("employee"), "{text}");
-    assert_eq!(args["activity"]["details"], "Using AmericanAI");
+    assert_eq!(args["activity"]["details"], "Using RivoBot");
     h.shutdown().await;
 }
 

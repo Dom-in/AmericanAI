@@ -1,6 +1,6 @@
-# Getting started with AmericanAI
+# Getting started with RivoBot
 
-AmericanAI lets you run a company of AI employees. You connect the AI you
+RivoBot lets you run a company of AI employees. You connect the AI you
 already have, say what you need, and write to your employees like in a
 messenger. They do the work. You approve anything risky.
 
@@ -59,7 +59,7 @@ type a question there, such as "how do I hire someone".
 
 ## Good to know
 
-- **AmericanAI has no AI of its own.** It uses what you connect. You pay each AI
+- **RivoBot has no AI of its own.** It uses what you connect. You pay each AI
   service under your own agreement with it.
 - **A plan is not an API key.** Signing in with your Claude or ChatGPT account uses
   your own plan and its limits. A key is separate and usually billed for each use.

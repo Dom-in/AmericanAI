@@ -7,7 +7,7 @@ of models from many vendors, with routing and failover between the upstream
 providers that serve each model. It is already in the catalogue
 (`ProviderKind::OpenRouter`, base URL `https://openrouter.ai/api/v1`, OpenAI
 chat protocol). Its model list carries per-token prices, context length and
-`supported_parameters`, so AmericanAI can price requests without an owner
+`supported_parameters`, so RivoBot can price requests without an owner
 override. It has free `:free` model variants with daily request caps, and a
 key endpoint that reports spend, limits and the free-model counter.
 
@@ -52,7 +52,7 @@ Source: https://openrouter.ai/docs/api-reference/overview (checked 2026-12-18)
 | Account credits | `GET /api/v1/credits` (management key) | same |
 
 The overview also lists images, speech, transcription, video, batch and other
-endpoints; they are out of scope for AmericanAI today.
+endpoints; they are out of scope for RivoBot today.
 
 ## OpenAI compatibility
 
@@ -183,10 +183,10 @@ and official status are **unconfirmed** (checked 2026-12-18).
 
 OpenRouter publishes its own TypeScript and Python SDKs
 (https://openrouter.ai/docs/client-sdks/python/sdks/rerank, checked 2026-12-18)
-and documents use of the OpenAI SDKs with the base URL above. AmericanAI needs
+and documents use of the OpenAI SDKs with the base URL above. RivoBot needs
 no SDK; plain HTTP via `reqwest` is enough.
 
-## Integration notes for AmericanAI
+## Integration notes for RivoBot
 
 - **Adapter:** keep using `openai_compat`. Chat, streaming, tools, usage and
   model discovery already fit. The parser in

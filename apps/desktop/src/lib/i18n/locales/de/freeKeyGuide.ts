@@ -16,7 +16,7 @@ export default {
   chooseLead: "Sie haben ein Konto, aber keinen API-Schlüssel? Bei diesen KI-Diensten erstellen Sie kostenlos einen Schlüssel. Die kostenlose Nutzung ist begrenzt, die Grenzen legt jeder Dienst selbst fest.",
   noVendors: "Noch kein KI-Dienst mit kostenlosem Schlüssel aufgeführt.",
   vendor: "KI-Dienst",
-  createLead: "Erstellen Sie den Schlüssel auf der Website von {name}, angemeldet mit Ihrem Konto. AmericanAI sieht Ihr Passwort nie.",
+  createLead: "Erstellen Sie den Schlüssel auf der Website von {name}, angemeldet mit Ihrem Konto. RivoBot sieht Ihr Passwort nie.",
   open: "{name} öffnen",
   freeTier: "Kostenlose Stufe",
   yourData: "Ihre Daten",

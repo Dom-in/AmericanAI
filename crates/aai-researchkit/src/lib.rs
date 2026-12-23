@@ -1,4 +1,4 @@
-//! AmericanAI research notebook for Researcher employees.
+//! RivoBot research notebook for Researcher employees.
 //!
 //! Each task gets a notebook (migration 0048) in which the researcher keeps:
 //!

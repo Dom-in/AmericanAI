@@ -6,9 +6,10 @@
  * but loading and error states is shown until it has arrived; there is no
  * sample data. The boss's chain is edited with the shared FallbackChainEditor.
  */
-import { ArrowLeft, ArrowRight, Building2, HardDrive, KeyRound, LogIn, Plug, RefreshCw, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ArrowRight, Building2, HardDrive, KeyRound, LogIn, Plug, RefreshCw, Terminal, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useAnnounce } from "@/components/Announcer";
+import { ConfirmDialog } from "@/components/Dialog";
 import { Button, EmptyState, ErrorState, Field, Skeleton, Status, cx } from "@/components/ui";
 import { TemplateIcon } from "@/features/companies/TemplateIcon";
 import { FallbackChainEditor } from "@/features/fallback-blocks/FallbackChainEditor";
@@ -17,6 +18,7 @@ import { plural, t as translate, useT } from "@/lib/i18n";
 import { useLocale } from "@/lib/i18n";
 import { localTemplate } from "@/lib/templateText";
 import { createBossChainApi } from "./bossChainApi";
+import { bossAppOptions, type BossAppOption } from "./bossApps";
 import {
   CONNECTION_HINT,
   CONNECTION_LABEL,
@@ -35,10 +37,13 @@ import {
   bossPlaceNote,
   bossCandidates,
   buildCreateRequest,
+  chainWarnings,
   chooseBoss,
+  chooseBossApp,
   emptyDraft,
   furthestReachable,
   poolProbeChain,
+  selectedApp,
   selectedCandidate,
   stepAnnouncement,
   stepProblem,
@@ -48,7 +53,7 @@ import {
   type WizardContext,
   type WizardDraft,
 } from "./logic";
-import type { CompanyWizardApi, ConnectedPool, ConnectedPoolItem, ConnectionKind, CreatedCompany, EligibilityReport, Tier, WizardTemplate } from "./types";
+import type { BossAppChoice, CompanyWizardApi, ConnectedPool, ConnectedPoolItem, ConnectionKind, CreatedCompany, EligibilityReport, Tier, WizardTemplate } from "./types";
 import "./company-wizard.css";
 
 export type Load<T> = { status: "loading" } | { status: "error"; error: unknown } | { status: "ready"; data: T };
@@ -98,13 +103,20 @@ export function CompanyWizard({ api, onOpenAgents, onCreated, onCancel }: Compan
   // In the owner's language, so the name a template fills in is too.
   const templates = useMemo(() => (loaded.status === "ready" ? { ...loaded, data: loaded.data.map(localTemplate) } : loaded), [loaded, locale]);
   const [pool, retryPool] = useLoad(useCallback(() => loadPool(api), [api]));
-  return <WizardBody api={api} templates={templates} pool={pool} onRetryTemplates={retryTemplates} onRetryPool={retryPool} onOpenAgents={onOpenAgents} onCreated={onCreated} onCancel={onCancel} />;
+  const [apps, retryApps] = useLoad(useCallback(() => api.listBossApps(), [api]));
+  const retryBoth = useCallback(() => {
+    retryPool();
+    retryApps();
+  }, [retryPool, retryApps]);
+  return <WizardBody api={api} templates={templates} pool={pool} apps={apps} onRetryTemplates={retryTemplates} onRetryPool={retryBoth} onOpenAgents={onOpenAgents} onCreated={onCreated} onCancel={onCancel} />;
 }
 
 export interface WizardBodyProps {
   api: CompanyWizardApi;
   templates: Load<WizardTemplate[]>;
   pool: Load<PoolData>;
+  /** Coding apps with the owner's own sign-in; none when absent. */
+  apps?: Load<BossAppChoice[]>;
   onRetryTemplates: () => void;
   onRetryPool: () => void;
   onOpenAgents: () => void;
@@ -118,17 +130,20 @@ export interface WizardBodyProps {
 type Creating = { status: "idle" } | { status: "busy" } | { status: "error"; error: unknown } | { status: "done"; company: CreatedCompany };
 
 /** The wizard once its loads are under way. Exported for tests. */
-export function WizardBody({ api, templates, pool, onRetryTemplates, onRetryPool, onOpenAgents, onCreated, onCancel, initialDraft, initialStep = 0 }: WizardBodyProps) {
+export function WizardBody({ api, templates, pool, apps, onRetryTemplates, onRetryPool, onOpenAgents, onCreated, onCancel, initialDraft, initialStep = 0 }: WizardBodyProps) {
   const t = useT();
   const [draft, setDraft] = useState<WizardDraft>(() => initialDraft ?? emptyDraft());
   const [step, setStep] = useState(initialStep);
   const [creating, setCreating] = useState<Creating>({ status: "idle" });
   const [nameTouched, setNameTouched] = useState(false);
+  const [confirmWarned, setConfirmWarned] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const announce = useAnnounce();
 
   const candidates = useMemo(() => (pool.status === "ready" ? bossCandidates(pool.data.pool.items, pool.data.report) : null), [pool]);
-  const ctx: WizardContext = { templates: templates.status === "ready" ? templates.data : [], candidates };
+  const appOptions = useMemo(() => (apps?.status === "ready" ? bossAppOptions(apps.data) : null), [apps]);
+  const ctx: WizardContext = { templates: templates.status === "ready" ? templates.data : [], candidates, apps: appOptions };
+  const chosenApp = selectedApp(draft, ctx);
   const chosen = selectedCandidate(draft, ctx);
   const current = STEPS[step] ?? STEPS[0]!;
   const problem = stepProblem(current.id, draft, ctx);
@@ -171,8 +186,15 @@ export function WizardBody({ api, templates, pool, onRetryTemplates, onRetryPool
     go(step + 1);
   };
 
-  const create = async () => {
-    const request = buildCreateRequest(draft, ctx);
+  // The boss's models only advice is against need the owner's answer, as on the employee page; it goes with the request.
+  const warnings = chosenApp ? [] : chainWarnings(draft, ctx);
+  const create = async (acceptWarnings = false) => {
+    if (warnings.length > 0 && !acceptWarnings) {
+      setConfirmWarned(true);
+      return;
+    }
+    setConfirmWarned(false);
+    const request = buildCreateRequest(draft, ctx, acceptWarnings);
     if (!request) return;
     setCreating({ status: "busy" });
     try {
@@ -230,10 +252,12 @@ export function WizardBody({ api, templates, pool, onRetryTemplates, onRetryPool
         </header>
 
         {current.id === "basics" && <BasicsStep templates={templates} onRetry={onRetryTemplates} draft={draft} setDraft={setDraft} showNameError={nameTouched} onSubmit={next} />}
-        {current.id === "boss" && <BossStep pool={pool} candidates={candidates} draft={draft} onChoose={(c) => setDraft((d) => chooseBoss(d, c.item))} onRetry={onRetryPool} onRate={(item, tier) => api.rateModel(item.provider, item.model_id, tier)} onOpenAgents={onOpenAgents} />}
+        {current.id === "boss" && <BossStep pool={pool} candidates={candidates} apps={apps} appOptions={appOptions} draft={draft} onChoose={(c) => setDraft((d) => chooseBoss(d, c.item))} onChooseApp={(a) => setDraft((d) => chooseBossApp(d, a.choice.agent_id))} onRetry={onRetryPool} onRate={(item, tier) => api.rateModel(item.provider, item.model_id, tier)} onOpenAgents={onOpenAgents} />}
         {current.id === "chain" && (
           <div className="cw-chain">
-            {chosen && draft.boss_chain ? (
+            {chosenApp ? (
+              <p className="cw-note">{t("bossApp.noChain", { app: chosenApp.choice.app })}</p>
+            ) : chosen && draft.boss_chain ? (
               <>
                 <p className="cw-note">{t("companyWizard.chainNote")}</p>
                 {(() => {
@@ -247,7 +271,7 @@ export function WizardBody({ api, templates, pool, onRetryTemplates, onRetryPool
             )}
           </div>
         )}
-        {current.id === "team" && <TeamStep draft={draft} setDraft={setDraft} />}
+        {current.id === "team" && <TeamStep draft={draft} setDraft={setDraft} inApp={chosenApp !== null} />}
         {current.id === "review" && <ReviewStep draft={draft} ctx={ctx} onEdit={go} />}
 
         {creating.status === "error" && <ErrorState compact error={creating.error} title={t("companyWizard.createError")} />}
@@ -283,6 +307,21 @@ export function WizardBody({ api, templates, pool, onRetryTemplates, onRetryPool
           )}
         </div>
       </footer>
+      <ConfirmDialog
+        open={confirmWarned}
+        onClose={() => setConfirmWarned(false)}
+        onConfirm={() => void create(true)}
+        title={t("ownerChoice.keepTitle")}
+        confirmLabel={t("companyWizard.createCompany")}
+        busy={creating.status === "busy"}
+      >
+        <p>{t("ownerChoice.keepBodyBoss")}</p>
+        <ul>
+          {warnings.map((w) => (
+            <li key={w.name}>{t("ownerChoice.warningLine", { name: w.name, warning: w.warning })}</li>
+          ))}
+        </ul>
+      </ConfirmDialog>
     </div>
   );
 }
@@ -334,7 +373,7 @@ const PRACTICE_PROVIDER = "mock";
 
 const CONNECTION_ICON: Record<ConnectionKind, LucideIcon> = { api_key: KeyRound, subscription: LogIn, local: HardDrive };
 
-function BossStep({ pool, candidates, draft, onChoose, onRetry, onRate, onOpenAgents }: { pool: Load<PoolData>; candidates: readonly BossCandidate[] | null; draft: WizardDraft; onChoose: (c: BossCandidate) => void; onRetry: () => void; onRate: (item: ConnectedPoolItem, tier: Tier) => Promise<void>; onOpenAgents: () => void }) {
+function BossStep({ pool, candidates, apps, appOptions, draft, onChoose, onChooseApp, onRetry, onRate, onOpenAgents }: { pool: Load<PoolData>; candidates: readonly BossCandidate[] | null; apps: Load<BossAppChoice[]> | undefined; appOptions: readonly BossAppOption[] | null; draft: WizardDraft; onChoose: (c: BossCandidate) => void; onChooseApp: (a: BossAppOption) => void; onRetry: () => void; onRate: (item: ConnectedPoolItem, tier: Tier) => Promise<void>; onOpenAgents: () => void }) {
   const t = useT();
   if (pool.status === "loading") return <Skeleton lines={4} />;
   if (pool.status === "error") return <ErrorState error={pool.error} title={t("companyWizard.poolError")} onRetry={onRetry} />;
@@ -344,14 +383,17 @@ function BossStep({ pool, candidates, draft, onChoose, onRetry, onRate, onOpenAg
       {t("companyWizard.openAgents")}
     </Button>
   );
-  if (list.length === 0) {
+  const appGroup = <BossApps apps={apps} options={appOptions} draft={draft} onChoose={onChooseApp} onRetry={onRetry} />;
+  if (list.length === 0 && (appOptions?.length ?? 0) === 0) {
     return (
       <EmptyState icon={Plug} title={t("companyWizard.noAgentsTitle")} actions={<>{openAgents}<Button icon={RefreshCw} variant="ghost" onClick={onRetry}>{t("companyWizard.checkAgain")}</Button></>}>
         <p>{t("companyWizard.noAgentsBody")}</p>
       </EmptyState>
     );
   }
-  const anySelectable = list.some((c) => c.selectable);
+  // Only coding apps are connected: they are the whole choice.
+  if (list.length === 0) return <div className="cw-boss">{appGroup}</div>;
+  const anySelectable = list.some((c) => c.selectable) || (appOptions ?? []).some((a) => a.selectable);
   const minimum = bossMinimumText(pool.data.report);
   return (
     <div className="cw-boss">
@@ -402,7 +444,7 @@ function BossStep({ pool, candidates, draft, onChoose, onRetry, onRate, onOpenAg
                       <Status tone={status.tone}>{status.label}</Status>
                     </>
                   }
-                  reason={c.reason}
+                  reason={c.reason ?? c.warning}
                 />
                 {status.usable && c.item.provider !== PRACTICE_PROVIDER && <RateModel item={c.item} onRate={onRate} onRated={onRetry} />}
               </div>
@@ -410,7 +452,28 @@ function BossStep({ pool, candidates, draft, onChoose, onRetry, onRate, onOpenAg
           })}
         </div>
       </fieldset>
+      {appGroup}
     </div>
+  );
+}
+
+/** Coding apps signed in with the owner's own account, in their own group under the AI models. */
+function BossApps({ apps, options, draft, onChoose, onRetry }: { apps: Load<BossAppChoice[]> | undefined; options: readonly BossAppOption[] | null; draft: WizardDraft; onChoose: (a: BossAppOption) => void; onRetry: () => void }) {
+  const t = useT();
+  if (!apps) return null;
+  if (apps.status === "loading") return <Skeleton lines={2} />;
+  if (apps.status === "error") return <ErrorState compact error={apps.error} title={t("bossApp.loadError")} onRetry={onRetry} />;
+  if (!options || options.length === 0) return null;
+  return (
+    <fieldset className="cw-fieldset">
+      <legend className="cw-legend">{t("bossApp.groupTitle")}</legend>
+      <p className="cw-note">{t("bossApp.groupNote")}</p>
+      <div className="cw-options cw-options-pool">
+        {options.map((a) => (
+          <RadioCard key={a.choice.agent_id} name="cw-boss" checked={draft.boss_app_id === a.choice.agent_id} disabled={!a.selectable} onChange={() => onChoose(a)} title={a.label} icon={<Terminal className="template-icon" size={16} aria-hidden />} meta={a.cost} reason={a.reason} />
+        ))}
+      </div>
+    </fieldset>
   );
 }
 
@@ -449,10 +512,11 @@ function RateModel({ item, onRate, onRated }: { item: ConnectedPoolItem; onRate:
 
 // ---- Step 4: how the boss runs the team --------------------------------------------------
 
-function TeamStep({ draft, setDraft }: { draft: WizardDraft; setDraft: (f: (d: WizardDraft) => WizardDraft) => void }) {
+function TeamStep({ draft, setDraft, inApp }: { draft: WizardDraft; setDraft: (f: (d: WizardDraft) => WizardDraft) => void; inApp: boolean }) {
   const t = useT();
   return (
     <div className="cw-team">
+      {inApp && <p className="cw-warn">{t("bossApp.limitsBody")}</p>}
       <fieldset className="cw-fieldset">
         <legend className="cw-legend">{t("companyWizard.rowTeam")}</legend>
         <div className="cw-options cw-options-modes">
@@ -530,7 +594,7 @@ function RadioCard({ name, checked, disabled, onChange, title, icon, meta, body,
         )}
         {reason && (
           <span className="cw-option-reason" id={`${id}-reason`}>
-            {disabled && <span className="cw-option-reason-label">{t("companyWizard.notAvailable")}</span>}
+            <span className="cw-option-reason-label">{t(disabled ? "companyWizard.notAvailable" : "ownerChoice.warnLabel")}</span>{" "}
             {reason}
           </span>
         )}

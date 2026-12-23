@@ -9,11 +9,11 @@ import { extAgentsApi, type ExtAgentView } from "@/lib/api-ext-agents";
 import { queryKeys } from "@/lib/events";
 import { appName } from "./logic";
 
-export type SignedInAppFacts = Pick<ExtAgentView, "saved" | "enabled" | "connection"> & { spec: { display_name: string } };
+export type SignedInAppFacts = Pick<ExtAgentView, "saved" | "enabled" | "connection"> & { spec: { display_name: string }; preset?: string | null };
 
 /** Names of the apps an employee can work through right now. */
 export function signedInApps(agents: readonly SignedInAppFacts[]): string[] {
-  return agents.filter((a) => a.saved && a.enabled && (a.connection.state === "signed_in" || a.connection.state === "key_set")).map((a) => appName(a.spec.display_name));
+  return agents.filter((a) => a.saved && a.enabled && (a.connection.state === "signed_in" || a.connection.state === "key_set")).map((a) => appName(a.spec.display_name, a.preset));
 }
 
 /**

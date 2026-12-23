@@ -84,12 +84,14 @@ describe("HireFlow", () => {
     expect(html).not.toContain('href="/models"');
   });
 
-  it("greys out ineligible models with the reason; only eligible ones can be chosen", () => {
+  it("greys out what cannot be chosen with the reason, and offers models with a warning", () => {
     const html = flow({ initial: { profileId: REVERSE_ENGINEER.id, departmentId: null, step: "details" }, initialModels: MODELS });
     const input = (key: string) => html.match(new RegExp(`<input[^>]*value="${key}"[^>]*>`))?.[0] ?? "";
     expect(input("anthropic/small@acc-work")).toContain('disabled=""');
     expect(html).toContain("A Reverse Engineer needs a Frontier model; Small One is Light.");
-    expect(input("ollama/tiny@acc-local")).toContain('disabled=""');
+    // Only advice is against it: the owner's choice, with the warning in plain words.
+    expect(input("ollama/tiny@acc-local")).not.toContain("disabled");
+    expect(html).toContain("May not work well:");
     expect(html).toContain("Tiny is not rated yet");
     expect(input("anthropic/big@acc-work")).not.toContain("disabled");
     expect(html).toContain("The department&#x27;s head");

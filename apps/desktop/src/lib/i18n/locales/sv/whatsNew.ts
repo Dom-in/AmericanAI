@@ -1,6 +1,6 @@
 export default {
   title: "Nytt i v{version}",
-  lead: "AmericanAI har uppdaterats. De viktigaste ändringarna:",
+  lead: "RivoBot har uppdaterats. De viktigaste ändringarna:",
   fullNotes: "Fullständiga versionsnoteringar",
   gotIt: "Uppfattat",
   "v0_1_2.chat": "Ett utseende som en chattapp: skriv till dina AI-medarbetare och se dem arbeta i en enda chatt.",
@@ -9,6 +9,8 @@ export default {
   "v0_1_2.marketplace": "En större Marknadsplats: fler färdiga medarbetare, färdigheter och appar, nu med logotyper.",
   "v0_1_2.discord": "Skriv till dina medarbetare från Discord, via en egen bot.",
   "v0_1_2.language": "Fel och meddelanden från appen visas nu också på ditt språk.",
+  "v0_1_5.bossApp": "Din vd kan nu planera och svara i Claude Code med din egen inloggning: välj det under Nytt företag eller på vd:ns sida. Den använder gränserna i ditt Claude-abonnemang och byter aldrig till en annan AI.",
+  "v0_1_5.anyModel": "Alla anslutna modeller kan nu vara vd eller vilken anställd som helst: modeller som appen bara avråder från visas med en tydlig varning i stället för att gråas ut, och ditt val sparas.",
   "v0_1_4.autopilot": "Autopilot: ge chefen ett mål under Planering. Den planerar, anställer de som saknas och sätter igång arbetet.",
   "v0_1_4.handOver": "En plan som väntar på ditt OK har ”Lämna till autopiloten”: den anställer de som saknas och sätter igång.",
   "v0_1_4.newCompany": "Efter Nytt företag öppnar appen målrutan för ditt nya företag.",
@@ -19,4 +21,8 @@ export default {
   "v0_1_3.files": "Medarbetare som använder Claude Code kan nu ändra filer, när du har tillåtit det.",
   "v0_1_3.bridge": "Bridge-nätverk: använd AI-modellerna på din andra dator hemma.",
   "v0_1_3.mayDo": "”Vad AI får göra” visar för varje medarbetare vad den gör själv och vad den frågar dig om.",
+  "v0_1_5.limitBackup": "När en kodapp som Claude Code når sin användningsgräns kan en ersättare du väljer fortsätta uppgiften tills återställningen: ett annat företags kodapp, eller en AI-modell med API-nyckel eller på den här datorn, aldrig ett annat konto för samma app.",
+  "v0_1_5.limitBackupCost": "Varje ersättare visar vad den kostar. Uppgiftens sida visar vem som arbetar nu och till när.",
+  "v0_1_5.rename": "AmericanAI heter nu RivoBot: nytt namn, ny ikon och bilder på anställda med robotar. Dina företag, anställda och inställningar finns kvar.",
+  "v0_1_5.connections": "Fler anslutningar: 20 nya AI-tjänster online (betalda, några med en begränsad gratisnivå), ytterligare 6 program för modeller på din egen dator och Forgejo, för kod på Codeberg eller din egen server.",
 };

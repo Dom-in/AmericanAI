@@ -47,7 +47,7 @@ hermesagent.com as the official site).
 | Migration | Imports settings, memories and skills from OpenClaw, Claude Code, Codex CLI and Cursor. | [P] README |
 | Self-evolution (separate repo) | `hermes-agent-self-evolution` optimises skills, prompts and tool descriptions with DSPy/GEPA (text mutation, not weight training). | [T] search-result listing; repo not read |
 
-## 3. What Hermes does better than AmericanAI today
+## 3. What Hermes does better than RivoBot today
 
 Our side is taken from README.md, ROADMAP.md, docs/user-guide/, `apps/desktop/src/app/nav.ts`
 and `crates/aai-workforce/src/learning.rs` (plus a quick look at `aai-skills` and `aai-memory`).

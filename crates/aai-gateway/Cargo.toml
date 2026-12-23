@@ -1,6 +1,6 @@
 [package]
 name = "aai-gateway"
-description = "AmericanAI Universal Model Gateway: provider-neutral model API, accounts, registry, usage."
+description = "RivoBot Universal Model Gateway: provider-neutral model API, accounts, registry, usage."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

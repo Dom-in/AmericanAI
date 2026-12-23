@@ -1,6 +1,6 @@
 # Accounts and models
 
-AmericanAI reaches AI models only through accounts you connect. Each account is
+RivoBot reaches AI models only through accounts you connect. Each account is
 one way to reach models: a provider API key, a sign-in with your own plan, a server
 on this computer, or a custom endpoint. You can add several accounts for the same provider to spread
 load or keep a fallback.
@@ -72,6 +72,23 @@ built-in list: what a provider does not report is shown as unknown.
 Employees have a **Model policy** (shown on their profile) with a preferred tier
 and needs such as tool use, vision or local models only.
 
+### Any model, your choice
+
+Every connected model appears wherever you choose a model for the boss or an
+employee: **New company**, the fallback editor and **Hire**. When the app only
+advises against one (not rated yet, a tier below the position's or the job's,
+no tool support, a small context, no image input), it is not hidden or greyed
+out: it is marked **May not work well** with what may not work, for example
+"It is not known whether it can use tools". You confirm once (the fallback
+editor asks **Keep models with warnings?**, **Hire** and **New company** show
+the warning before you confirm); your choice is recorded with the warning.
+
+Still switched off, with the reason: a connection that is not ready (signed
+out, limit reached, turned off), a model no connected account offers, and
+coding apps that cannot plan or answer by themselves. Automatic choices (the
+boss setting up hires, autopilot hiring, the router's substitutes) still take
+only models that fit; your choice applies to the one employee you made it for.
+
 ## Fallback order
 
 When the chosen account or model cannot answer, the router tries the next usable
@@ -85,7 +102,7 @@ another one answers, the reply is marked "fell back from …".
 
 ## When a model hits a limit: work is never lost
 
-AmericanAI keeps each employee's work (transcript, notes, tool calls) saved after
+RivoBot keeps each employee's work (transcript, notes, tool calls) saved after
 every step, so any model can pick it up.
 
 1. If a provider reports a rate limit or exhausted quota, the account is marked

@@ -7,7 +7,7 @@ and others, ids starting `@cf/` or `@hf/`) on Cloudflare's network. It is
 reachable over Cloudflare's REST API with an account-scoped URL, both in a
 native format (`/ai/run/{model}`) and through an OpenAI-compatible endpoint.
 Every account gets a daily free allocation of 10,000 "Neurons". It is not in
-the AmericanAI catalogue; the OpenAI-compatible endpoint can be used today as
+the RivoBot catalogue; the OpenAI-compatible endpoint can be used today as
 a `Custom` account.
 
 Sources: https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/
@@ -147,7 +147,7 @@ binding; `@cloudflare/ai-utils` for embedded function calling. The Cloudflare
 REST API SDKs (TypeScript, Python, Go) cover the native endpoints.
 Sources: open-ai-compatibility and function-calling pages (checked 2026-12-18).
 
-## Integration notes for AmericanAI
+## Integration notes for RivoBot
 
 - **Adapter:** `openai_compat` for chat, streaming and embeddings, with a
   base URL templated on the account ID. A new `ProviderKind` would need a

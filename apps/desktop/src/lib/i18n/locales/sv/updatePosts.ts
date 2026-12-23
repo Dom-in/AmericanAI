@@ -7,12 +7,12 @@ export default {
 
   howTitle: "Så fungerar det",
   howOneWay: "Du skapar en webhook för en kanal i Discord och klistrar in adressen här. Meddelanden går bara ut; inget läses från Discord.",
-  howWhen: "GitHub kontrolleras med några minuters mellanrum medan AmericanAI är öppet. Nyheter samlas i ett meddelande och inget postas två gånger med avsikt.",
+  howWhen: "GitHub kontrolleras med några minuters mellanrum medan RivoBot är öppet. Nyheter samlas i ett meddelande och inget postas två gånger med avsikt.",
   howQuiet: "Tysta timmar och nödstoppet håller tillbaka inlägg.",
   howPing: "Inlägg nämner aldrig någon.",
   howPrivate: "Från ett privat repository postas inget förrän du har sagt ett separat ja.",
   howSecret: "Adressen sparas i datorns skyddade lösenordslager och visas aldrig igen. Den som har den kan posta i din kanal.",
-  howPrice: "AmericanAI tar inte betalt för detta. Discords egna villkor gäller.",
+  howPrice: "RivoBot tar inte betalt för detta. Discords egna villkor gäller.",
 
   connectTitle: "Anslut en Discord-kanal",
   editTitle: "Ändra den här kanalen",

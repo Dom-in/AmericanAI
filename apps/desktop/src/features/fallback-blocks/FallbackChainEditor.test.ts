@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
 import { setLocale } from "@/lib/i18n";
 import { ChainEditorBody, FallbackChainEditor } from "./FallbackChainEditor";
-import { CHAIN, ELIGIBLE, MODELS, T2_INELIGIBLE, pendingApi } from "./fixtures.test-data";
+import { CHAIN, ELIGIBLE, MODELS, T2_CHOSEN, T2_INELIGIBLE, pendingApi } from "./fixtures.test-data";
 import type { ChainStep, EligibilityReport } from "./types";
 
 const EMPLOYEE = { id: "emp-1", name: "Ada", role_label: "CEO" };
@@ -43,6 +43,17 @@ describe("ChainEditorBody", () => {
     expect(html).toContain("Fix 1 problem before saving.");
     expect(buttonTag(html, "Save")).toContain("disabled");
     expect(buttonTag(html, "Apply to whole company")).toContain("disabled");
+  });
+
+  it("after a reload, shows a model kept by the owner's choice as such, with its warning still listed", () => {
+    const html = body(CHAIN, T2_CHOSEN);
+    expect(html).toContain("Allowed by your choice");
+    expect(html.match(/Allowed for CEO/g)?.length).toBe(1);
+    expect(html).toContain("May not work well: A CEO needs a Strong or Frontier model; Small One is Light.");
+    expect(html).not.toContain("fb-block-ineligible");
+    // Already chosen: nothing blocks applying it, and no new confirmation is pending.
+    expect(buttonTag(html, "Apply to whole company")).not.toContain("disabled");
+    expect(html).not.toContain("Keep models with warnings?");
   });
 
   it("shows tier badges and eligibility for every Try block", () => {
@@ -90,7 +101,7 @@ describe("ChainEditorBody", () => {
 
   it("labels the local Try variant", () => {
     const local: ChainStep[] = [{ id: "l1", type: "try", target: { kind: "local", account_id: "acc-l1", model_id: "tiny-3" }, max_attempts: 1, on_failure: [] }, { id: "s", type: "stop" }];
-    const html = body(local, { minimum_tier: null, steps: { l1: { eligible: true, reason: null } } });
+    const html = body(local, { minimum_tier: null, steps: { l1: { owner_choice: false, eligible: true, reason: null } } });
     expect(html).toContain("fb-block-local");
     expect(html).toContain("Try local");
     expect(html).toMatch(/fb-tier-unrated[^>]*>Unrated</);

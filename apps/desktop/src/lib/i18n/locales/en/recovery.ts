@@ -1,5 +1,5 @@
 export default {
-  titleFailed: "AmericanAI did not start properly",
+  titleFailed: "RivoBot did not start properly",
   introFailed: { one: "The last start did not finish. Nothing was deleted.", other: "The last {count} starts did not finish. Nothing was deleted." },
   titleOpened: "Recovery",
   introOpened: "You opened the recovery window. Nothing changes until you choose something.",

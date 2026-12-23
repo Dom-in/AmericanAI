@@ -121,6 +121,24 @@ pub fn answer(args: &[String]) {
             );
             std::process::exit(1);
         }
+        // Answers with the first file (by name) in `replies` beside the
+        // program, and removes it: a test lines up several answers.
+        "queued" => {
+            let dir = std::env::current_exe()
+                .expect("exe")
+                .with_file_name("replies");
+            let mut files: Vec<_> = std::fs::read_dir(&dir)
+                .expect("replies folder")
+                .map(|e| e.expect("entry").path())
+                .collect();
+            files.sort();
+            let first = files.first().expect("a queued reply");
+            let text = std::fs::read_to_string(first).expect("read reply");
+            std::fs::remove_file(first).expect("remove reply");
+            init("");
+            write(&text);
+            done(&text);
+        }
         "old" => {
             eprintln!("error: unknown option '--restricted'");
             std::process::exit(1);
@@ -134,7 +152,9 @@ pub fn answer(args: &[String]) {
         "hang" => {
             let beat = stdin
                 .rsplit_once("scenario:hang ")
-                .map(|(_, rest)| rest.split('"').next().unwrap_or(""))
+                // Up to the closing quote, or an escape when the text was
+                // JSON-quoted more than once (paths are given with '/').
+                .map(|(_, rest)| rest.split(['"', '\\']).next().unwrap_or(""))
                 .expect("heartbeat path");
             let me = std::env::current_exe().expect("exe");
             // Deliberately left running: the test checks it is killed too.

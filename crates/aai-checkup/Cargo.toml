@@ -1,6 +1,6 @@
 [package]
 name = "aai-checkup"
-description = "AmericanAI \"Check my setup\": model-free, read-only safety and health checks that return findings with stable ids, severities, plain-language explanations and optional fix descriptors."
+description = "RivoBot \"Check my setup\": model-free, read-only safety and health checks that return findings with stable ids, severities, plain-language explanations and optional fix descriptors."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

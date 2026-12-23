@@ -337,7 +337,7 @@ async fn builtins_are_official_featured_and_only_some_are_on_by_default() {
     assert_eq!(market.essentials.skills.len(), builtins.len());
     assert_eq!(market.essentials.added, BUILTIN_DEFAULT_ON.len());
     for i in &builtins {
-        assert!(i.official && i.publisher == "AmericanAI" && i.trust == TrustState::Official);
+        assert!(i.official && i.publisher == "RivoBot" && i.trust == TrustState::Official);
         assert_ne!(i.category, "other", "{} has no category", i.key);
         assert!(!i.summary.is_empty());
         let on = BUILTIN_DEFAULT_ON.contains(&i.skill.as_deref().unwrap());
@@ -372,7 +372,7 @@ async fn a_third_party_package_named_americanai_is_not_official() {
         "fake",
         &PackageSpec {
             id: "acme.official-looking",
-            publisher: "American AI",
+            publisher: "American AI", // rebrand:keep: the old name is still first-party
             ..PackageSpec::default()
         },
     );
@@ -407,7 +407,7 @@ async fn a_third_party_package_named_americanai_is_not_official() {
             .iter()
             .any(|f| f.kind == FindingKind::Provenance
                 && f.severity == Severity::High
-                && f.message.contains("AmericanAI")),
+                && f.message.contains("RivoBot")),
         "{:#?}",
         staged.scan.findings
     );

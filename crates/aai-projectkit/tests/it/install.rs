@@ -378,7 +378,7 @@ async fn refusals_and_failures_are_recorded_not_swallowed() {
         .await
         .unwrap();
     assert_eq!(done.state, InstallState::Failed);
-    assert!(done.error.unwrap().contains("restart AmericanAI"));
+    assert!(done.error.unwrap().contains("restart RivoBot"));
 
     let req = s
         .svc

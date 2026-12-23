@@ -54,7 +54,7 @@ const AGENT_ICON: Record<string, LucideIcon> = {
 };
 
 /**
- * The picture beside a person's or company's written name: a bird, or with `square` a birdhouse.
+ * The picture beside a person's or company's written name: a robot, or with `square` a workshop.
  * Pass `id`: the same person then has the same picture on every screen, also after a rename. Without it the name decides.
  */
 export function Avatar({ name, id, size = "md", square }: { name: string; id?: string; size?: "sm" | "md" | "lg"; square?: boolean }) {

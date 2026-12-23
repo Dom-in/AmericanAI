@@ -3,17 +3,17 @@
 //! fallback chain before the company or its CEO exist.
 //!
 //! The draft subject is an employee-to-be in `position` that uses tools (a
-//! boss always does) and needs no image input. It has no overrides: an
-//! unrated model never fills a boss seat here.
+//! boss always does) and needs no image input. It has no overrides yet: a
+//! model only advice is against is reported as a warning
+//! ([`aai_staffing::ChainCheck::warnings`]) that the owner may confirm.
 
 use crate::AppCore;
 use aai_core::id::{AccountId, CompanyId, EmployeeId};
 use aai_core::{CoreError, CoreResult};
 use aai_staffing::{
-    Chain, ChainProblem, ChainProposal, ChainStep, ConnectedPool, EligibilityReport,
-    ModelCatalogue, ModelKey, PolicySnapshot, Position, ProposalPrefs, StaffingError,
-    StaffingSubject, account_index, eligibility_report, facts_by_key, propose_chain, resolve,
-    validate_chain,
+    Chain, ChainCheck, ChainProposal, ChainStep, ConnectedPool, EligibilityReport, ModelCatalogue,
+    ModelKey, PolicySnapshot, Position, ProposalPrefs, StaffingError, StaffingSubject,
+    account_index, check_chain, eligibility_report, facts_by_key, propose_chain, resolve,
 };
 use serde::{Deserialize, Serialize};
 
@@ -97,12 +97,12 @@ impl AppCore {
     }
 
     /// Every reason `chain` could not be saved for a new employee in
-    /// `position`; empty when it passes the staffing rules.
-    pub async fn staffing_draft_problems(
+    /// `position`, with what only advice is against kept apart.
+    pub async fn staffing_draft_check(
         &self,
         position: Position,
         chain: &Chain,
-    ) -> CoreResult<Vec<ChainProblem>> {
+    ) -> CoreResult<ChainCheck> {
         let subject = draft_subject(position);
         let pool = self.connected_pool().await?;
         let snap = self.draft_snapshot(&subject, &pool).await?;
@@ -111,7 +111,7 @@ impl AppCore {
             ..chain.clone()
         };
         let accounts = account_index(&pool.available_models());
-        Ok(validate_chain(&chain, &subject, &snap, &accounts))
+        Ok(check_chain(&chain, &subject, &snap, &accounts))
     }
 
     /// Every connected model the staffing rules allow a new employee in

@@ -461,7 +461,7 @@ impl PlanSink for TaskPlanSink {
 
 /// How the main assistant starts and reads planning sessions: like
 /// [`crate::AppCore::plan_start`], the company's CEO drafts through the
-/// router. The owner already authorised the request that led here (the
+/// router, or through its coding app when it works in one. The owner already authorised the request that led here (the
 /// assistant's `send` or `confirm_proposal`), so the session is requested by
 /// that owner; their user id is recorded on each authorised request.
 #[derive(Clone)]
@@ -472,6 +472,8 @@ pub(crate) struct AssistantPlanningDesk {
     pub emergency_stop: std::sync::Arc<std::sync::atomic::AtomicBool>,
     /// The user id of the owner who last sent the assistant a request.
     pub owner: std::sync::Arc<std::sync::RwLock<Option<String>>>,
+    /// For a boss who works in a coding app; set once the app is built.
+    pub boss_cli: std::sync::Arc<std::sync::OnceLock<crate::boss_planner::BossCli>>,
 }
 
 /// Who a planning session is requested by when no owner has been recorded
@@ -513,13 +515,9 @@ impl aai_assistant::PlanningDesk for AssistantPlanningDesk {
                 e.role_kind == RoleKind::Ceo && e.status != aai_org::EmploymentStatus::Suspended
             })
             .ok_or_else(|| crate::planning::no_boss(company))?;
-        let planner = self
-            .planner
-            .clone()
-            .with_model(std::sync::Arc::new(CeoModel::new(
-                self.router.clone(),
-                &ceo,
-            )));
+        let model =
+            crate::boss_planner::ceo_planner_model(&self.router, self.boss_cli.get(), &ceo).await?;
+        let planner = self.planner.clone().with_model(model);
         let session = planner
             .start_session(aai_planner::NewSession {
                 company,

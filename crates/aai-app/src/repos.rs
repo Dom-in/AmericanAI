@@ -14,12 +14,14 @@
 //! Owner actions take the session's [`Actor`]: the role check and the audit
 //! entry are here, the "only a person" check is in aai-reposync as well.
 
+mod account_connect;
 mod actions;
 mod approvals;
 mod company;
 mod connect;
 mod events;
 pub(crate) mod finish;
+mod forgejo_account;
 mod github_account;
 mod guard;
 mod guide;
@@ -37,6 +39,9 @@ pub use company::{RepositoryAssignment, RepositoryForgotten, RepositoryHold};
 pub use connect::{ConnectRepositoryInput, ConnectedRepository};
 pub use events::{ci_failed_event, pr_opened_signal};
 pub use finish::RepoFinishChoice;
+pub use forgejo_account::{
+    FORGEJO_SCOPES, ForgejoConnection, ForgejoRefusal, ForgejoTokensFor, looks_like_forgejo_token,
+};
 pub use github_account::{GithubConnection, GithubPage, GithubRefusal};
 pub use guide::{
     GuideBlocker, GuideEmployee, GuideFor, GuidePrState, GuideProblem, GuidePullRequest,

@@ -6,7 +6,7 @@
 
 use aai_app::AppCore;
 use aai_app::ext_agents::ExtRunInput;
-use aai_app::ext_agents::OWNERS_OWN_ACCOUNT;
+use aai_app::ext_agents::{OWNERS_KEY_WARNING, OWNERS_OWN_ACCOUNT};
 use aai_core::CoreError;
 use aai_core::id::CompanyId;
 use aai_extagent::{
@@ -70,6 +70,15 @@ fn key_spec(id: &str) -> ExternalAgentSpec {
     });
     s.api_key_exposure_acknowledged = true;
     s
+}
+
+/// Refused because only the owner accepts what an API key exposes to the
+/// app: the plain reason the app translates.
+fn not_the_owners_key<T: std::fmt::Debug>(r: Result<T, CoreError>, who: &str) {
+    match r {
+        Err(CoreError::PermissionDenied(why)) => assert_eq!(why, OWNERS_KEY_WARNING, "{who}"),
+        other => panic!("{who} was not refused as the owner's key decision: {other:?}"),
+    }
 }
 
 /// Refused as the owner's own: the plain reason the app translates.
@@ -245,8 +254,13 @@ async fn only_the_owner_or_an_admin_adds_switches_or_removes_an_agent() {
         Err(CoreError::NotFound { .. })
     ));
 
+    // Only the owner accepts what the key exposes; the admin manages it after.
+    not_the_owners_key(
+        w.core.ext_agent_save(&admin, key_spec("added")).await,
+        "admin",
+    );
     w.core
-        .ext_agent_save(&admin, key_spec("added"))
+        .ext_agent_save(&w.owner, key_spec("added"))
         .await
         .unwrap();
     w.core
@@ -364,9 +378,18 @@ async fn only_the_owner_connects_or_switches_on_an_agent_on_their_own_sign_in() 
         .ext_agent_set_enabled(&people[0].1, "kept", false)
         .await
         .unwrap();
-    // An agent on the company's own API key stays the admin's to manage.
+    // An agent on the company's own API key is the admin's to manage, but
+    // only the owner accepts what the key exposes to it.
+    not_the_owners_key(
+        w.core.ext_agent_save(&people[0].1, key_spec("keyed")).await,
+        "admin",
+    );
     w.core
-        .ext_agent_save(&people[0].1, key_spec("keyed"))
+        .ext_agent_save(&w.owner, key_spec("keyed"))
+        .await
+        .unwrap();
+    w.core
+        .ext_agent_set_enabled(&people[0].1, "keyed", false)
         .await
         .unwrap();
 }
@@ -514,8 +537,35 @@ async fn an_api_key_that_may_fall_back_to_the_owners_sign_in_is_the_owners() {
         w.core.ext_agent_save(&w.owner, s).await.unwrap();
         not_the_owner(w.core.ext_agent_set_enabled(&admin, &id, true).await, &id);
     }
+    not_the_owners_key(
+        w.core.ext_agent_save(&admin, key_spec("bare")).await,
+        "admin",
+    );
     w.core
-        .ext_agent_save(&admin, key_spec("bare"))
+        .ext_agent_save(&w.owner, key_spec("bare"))
         .await
         .unwrap();
+}
+
+/// Adding an app in API-key mode needs the owner's acknowledgement of what
+/// the key exposes (the screen asks for it); without it the save is refused
+/// for everyone, the owner included.
+#[tokio::test]
+async fn api_key_mode_is_saved_only_with_the_owners_acknowledgement() {
+    let w = world().await;
+    for preset in aai_extagent::presets::all()
+        .into_iter()
+        .filter(|p| p.auth.mode == AuthMode::ApiKey)
+    {
+        let id = preset.id.clone();
+        let r = w.core.ext_agent_save(&w.owner, preset.clone()).await;
+        assert!(
+            matches!(&r, Err(CoreError::Invalid(why)) if why.contains("API-key mode needs the owner to acknowledge")),
+            "{id}: {r:?}"
+        );
+        let mut acknowledged = preset;
+        acknowledged.api_key_exposure_acknowledged = true;
+        w.core.ext_agent_save(&w.owner, acknowledged).await.unwrap();
+        assert!(w.core.ext_agent_status(&id).await.unwrap().saved, "{id}");
+    }
 }

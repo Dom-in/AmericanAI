@@ -149,7 +149,7 @@ and Serving, Inference Endpoints (UI and API), Spaces, CDN, Jobs.
 
 Source: https://huggingface.co/docs/inference-providers/index (checked 2026-12-18)
 
-## Integration notes for AmericanAI
+## Integration notes for RivoBot
 
 - **Adapter:** keep `openai_compat` for chat and streaming.
 - **Model discovery needs a small Hugging Face-specific parser.** The current

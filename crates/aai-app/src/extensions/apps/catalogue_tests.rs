@@ -21,7 +21,7 @@ fn entry() -> Value {
         "needs": [{ "id": "token", "kind": "api_token", "label": "Token", "help_url": null, "hint": null }],
         "capabilities": [{ "group": "Read things", "access": "read" }],
         "example_prompts": [],
-        "price_note": "AmericanAI does not charge for it.",
+        "price_note": "RivoBot does not charge for it.",
         "subscription_note": null
     })
 }

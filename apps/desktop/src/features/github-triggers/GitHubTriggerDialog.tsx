@@ -60,8 +60,9 @@ export function GitHubTriggerDialog({ open, onClose }: { open: boolean; onClose:
             <select className="select" value={form.repository} onChange={(e) => set("repository", e.target.value)} {...p}>
               <option value="">{t("githubTriggers.choose")}</option>
               {(repositories.data ?? []).map((r) => (
-                <option key={r.repository_id} value={r.repository_id}>
-                  {r.full_name}
+                // Started by GitHub's own lists: a repository elsewhere is shown, switched off, with the reason.
+                <option key={r.repository_id} value={r.repository_id} disabled={r.provider === "forgejo"}>
+                  {r.provider === "forgejo" ? `${r.full_name} · ${t("forgejoAccount.why.events")}` : r.full_name}
                 </option>
               ))}
             </select>

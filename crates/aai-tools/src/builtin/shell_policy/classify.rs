@@ -6,7 +6,7 @@ use super::*;
 /// ssh programs (OpenSSH and PuTTY's), refused for every employee whatever
 /// the owner's policy says: they would use the owner's own keys (`~/.ssh`,
 /// which Windows' OpenSSH finds from the user profile, not from `HOME`) and
-/// agents (ssh-agent's named pipe, Pageant). AmericanAI reaches repositories
+/// agents (ssh-agent's named pipe, Pageant). RivoBot reaches repositories
 /// over https with a token.
 const SSH_PROGRAMS: &[&str] = &[
     "ssh",

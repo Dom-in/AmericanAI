@@ -406,7 +406,7 @@ export function HireFlow({ api, org, profiles, initial, initialModels, onClose, 
             <dt>{t("hireFromProfile.tools")}</dt>
             <dd>{profile.spec.tools.map(toolLabel).join(", ")}</dd>
           </dl>
-          {chosen?.unrated && (
+          {(chosen?.unrated || chosen?.warned) && (
             <p className="hfp-model-reason">
               <strong>{offeredModel(chosen.model).name}</strong>: {chosen.reason} {t("hireFromProfile.changeAiLater")}
             </p>
@@ -537,6 +537,9 @@ function ModelPicker({ models, wantKey, choices, chosen, checking, checkNote, on
         <div role="radiogroup" aria-label={t("hireFromProfile.model")} className="hfp-model-list">
           {choices.map((c, i) => {
             const key = modelKey(c.model);
+            // Practice mode has no "where"; its model's own name tells the practice models apart.
+            const shown = offeredModel(c.model);
+            const source = shown.source ?? (c.model.display_name.trim() || null);
             // The reason is visible text under the option and part of its description (no tooltip).
             const reasonId = c.reason ? `${id}-reason-${i}` : undefined;
             return (
@@ -553,14 +556,15 @@ function ModelPicker({ models, wantKey, choices, chosen, checking, checkNote, on
                   />
                   <span className="hfp-model-text">
                     <span className="hfp-model-name">
-                      {offeredModel(c.model).name} <TierBadge tier={c.model.tier} />
+                      {shown.name} <TierBadge tier={c.model.tier} />
                       {c.model.local && <span className="hfp-faint"> {t("hireFromProfile.onThisComputer")}</span>}
                     </span>
-                    {offeredModel(c.model).source && <span className="hfp-faint">{offeredModel(c.model).source}</span>}
+                    {source && <span className="hfp-faint">{source}</span>}
                     {c.model.tools_tested?.passed && <span className="hfp-faint">{t("hireFromProfile.toolsTested", { date: formatDate(c.model.tools_tested.at) })}</span>}
                     {c.reason && (
                       <span className="hfp-model-reason" id={reasonId}>
                         {!c.selectable && !c.check && <span className="hfp-model-reason-label">{t("hireFromProfile.notAvailable")} </span>}
+                        {c.warned && <span className="hfp-model-reason-label">{t("ownerChoice.warnLabel")} </span>}
                         {c.reason}
                       </span>
                     )}

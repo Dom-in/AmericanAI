@@ -8,8 +8,12 @@
 //! An unrated model never meets a job's minimum level. The person hiring may
 //! still choose one, knowingly ([`ProfileHire::accept_unrated`]), when the
 //! missing rating is the only thing against it; that choice is audited.
-//! Nothing that chooses on its own may: [`HireModelOption::eligible`] stays
-//! false for it.
+//! The same goes for any model only advice is against (a level below the
+//! job's, no tool support, a small context, no image input):
+//! [`HireModelOption::warning_choice`], chosen with
+//! [`ProfileHire::accept_warnings`] and audited with the warning shown.
+//! A connection that is not ready stays unusable. Nothing that chooses on
+//! its own may take such a model: [`HireModelOption::eligible`] stays false.
 
 use super::tool_check::{CheckCost, ToolsTested, check_cost};
 use super::{OrgJobs, jobs_err};
@@ -51,6 +55,10 @@ pub struct HireModelOption {
     /// Not eligible only because nobody has rated it yet: the person hiring
     /// may choose it with [`ProfileHire::accept_unrated`].
     pub unrated_choice: bool,
+    /// Not eligible, but only advice is against it (`reason` says what may
+    /// not work): the person hiring may choose it with
+    /// [`ProfileHire::accept_warnings`]. True whenever `unrated_choice` is.
+    pub warning_choice: bool,
     /// Nobody knows whether it can use tools (or an earlier check failed) and
     /// nothing but that, and perhaps a missing rating, is against it: the
     /// person may have it checked ([`AppCore::check_model_tools`]).
@@ -93,6 +101,10 @@ pub struct ProfileHire {
     /// The person was told that `model` is not rated yet and chose it anyway.
     #[serde(default)]
     pub accept_unrated: bool,
+    /// The person was shown `model`'s warnings (`HireModelOption::reason`)
+    /// and chose it anyway. Also accepts an unrated model.
+    #[serde(default)]
+    pub accept_warnings: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -249,13 +261,21 @@ impl AppCore {
                 ))
             })?;
         let unrated = !chosen.eligible && chosen.unrated_choice;
-        if unrated && !hire.accept_unrated {
+        let warned = !chosen.eligible && !unrated && chosen.warning_choice;
+        if unrated && !(hire.accept_unrated || hire.accept_warnings) {
             return Err(CoreError::Invalid(format!(
                 "{} is not rated yet, so nobody can say how good it is for this job; confirm that you want it anyway",
                 chosen.display_name
             )));
         }
-        if !chosen.eligible && !unrated {
+        if warned && !hire.accept_warnings {
+            return Err(CoreError::Invalid(format!(
+                "{} may not work well for this job: {}; confirm that you want it anyway",
+                chosen.display_name,
+                chosen.reason.clone().unwrap_or_default()
+            )));
+        }
+        if !chosen.eligible && !unrated && !warned {
             return Err(CoreError::Invalid(format!(
                 "{} cannot run this job: {}",
                 chosen.display_name,
@@ -348,6 +368,25 @@ impl AppCore {
             )
             .await;
         }
+        if warned {
+            self.record_change(
+                actor,
+                ChangeRecord::new("job.hire.model_with_warnings", "employee")
+                    .id(employee.id)
+                    .company(hire.company_id)
+                    .details(serde_json::json!({
+                        "profile_id": profile.id,
+                        "job": profile.title(),
+                        "warning": chosen.reason,
+                        "model": {
+                            "provider": chosen.provider,
+                            "model_id": chosen.model_id,
+                            "account_id": chosen.account_id,
+                        },
+                    })),
+            )
+            .await;
+        }
         if hire.manager_id.is_some() && hire.manager_id != employee.manager_id {
             self.org
                 .change_manager(employee.id, hire.manager_id)
@@ -379,7 +418,7 @@ impl AppCore {
             ],
         );
         self.staffing
-            .save_chain(
+            .save_chain_accepting(
                 actor,
                 employee.id,
                 &chain,
@@ -389,10 +428,16 @@ impl AppCore {
                         "hired as {}, on a model that is not rated yet",
                         profile.title()
                     )
+                } else if warned {
+                    format!(
+                        "hired as {}, on a model you were warned about",
+                        profile.title()
+                    )
                 } else {
                     format!("hired as {}", profile.title())
                 },
                 &pool,
+                unrated || warned,
             )
             .await
             .map_err(|e| {
@@ -444,7 +489,10 @@ pub(super) async fn hire_models(
             let mut local = e.facts.local;
             local |= e.kind == ConnectionKind::Local;
             let mut reasons: Vec<String> = Vec::new();
+            // Something no choice can change (the connection is not ready).
+            let mut hard = false;
             if e.status != ConnectionStatus::Ready {
+                hard = true;
                 reasons.push(format!(
                     "the connection is not ready ({})",
                     serde_json::to_value(e.status)
@@ -472,6 +520,7 @@ pub(super) async fn hire_models(
                     [only] if only.code == "no_tools"
                         || (only.code == "failed_tool_probe" && tools_tested.is_some())
                 );
+                hard |= !aai_staffing::only_advice(&r);
                 reasons.extend(r.into_iter().map(|r| r.message));
             } else {
                 tools_open = false;
@@ -505,6 +554,7 @@ pub(super) async fn hire_models(
                 local,
                 eligible: reasons.is_empty(),
                 unrated_choice,
+                warning_choice: !reasons.is_empty() && !hard,
                 can_check_tools: tools_open,
                 tools_tested,
                 check_cost: tools_open

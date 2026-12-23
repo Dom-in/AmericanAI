@@ -262,7 +262,7 @@ async fn pre_migration_backup_of_a_closed_old_database_restores_and_migrates_for
             .file_name()
             .unwrap()
             .to_string_lossy()
-            .starts_with("americanai-pre-migration-")
+            .starts_with("rivobot-pre-migration-")
     );
     assert!(
         !env.data_dir().join(".aai-backup-work").exists(),
@@ -630,6 +630,93 @@ async fn restore_without_an_open_database_survives_a_crash_between_stage_and_swa
     db.close().await;
 }
 
+/// `archive` as a version from before the rename to RivoBot named it:
+/// `americanai-…` instead of `rivobot-…`, its descriptor moved with it.
+fn renamed_to_the_old_prefix(archive: &Path) -> std::path::PathBuf {
+    let name = archive.file_name().unwrap().to_str().unwrap();
+    let old_name = format!("americanai-{}", name.strip_prefix("rivobot-").unwrap());
+    let old = archive.with_file_name(&old_name);
+    let descriptor = aai_backup::catalog::descriptor_path(archive);
+    let mut json: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&descriptor).unwrap()).unwrap();
+    json["file_name"] = old_name.clone().into();
+    std::fs::rename(archive, &old).unwrap();
+    std::fs::write(
+        aai_backup::catalog::descriptor_path(&old),
+        serde_json::to_vec_pretty(&json).unwrap(),
+    )
+    .unwrap();
+    std::fs::remove_file(descriptor).unwrap();
+    old
+}
+
+#[tokio::test]
+async fn archives_named_before_the_rename_are_listed_and_restored_like_new_ones() {
+    let source = Env::new();
+    source.write_files();
+    let db = source.open_db().await;
+    seed_company(db.pool(), "Acme").await;
+    let service = source.service(&db);
+    let old = service
+        .create_backup(
+            BackupOptions::new(BackupKind::Manual, &source.backups),
+            &Control::new(),
+        )
+        .await
+        .unwrap();
+    let state = dump(db.pool(), BACKUP_TABLES).await;
+    let new = service
+        .create_backup(
+            BackupOptions::new(BackupKind::Manual, &source.backups),
+            &Control::new(),
+        )
+        .await
+        .unwrap();
+    let file = |p: &Path| p.file_name().unwrap().to_string_lossy().into_owned();
+    assert!(
+        file(&new.path).starts_with("rivobot-manual-"),
+        "{}",
+        file(&new.path)
+    );
+    let old_path = renamed_to_the_old_prefix(&old.path);
+
+    let listed = service.list_backups(&source.backups).unwrap();
+    let mut names: Vec<String> = listed.iter().map(|e| file(&e.path)).collect();
+    names.sort();
+    assert_eq!(names, vec![file(&old_path), file(&new.path)]);
+    assert!(names[0].starts_with("americanai-manual-"));
+    drop(service);
+    db.close().await;
+
+    let target = Env::new();
+    let layout = aai_backup::DataLayout::new(target.db_path())
+        .with_root(aai_backup::DataRoot::new("skills", target.skills()));
+    let manager =
+        RestoreManager::new(aai_backup::BackupConfig::new(layout, common::marker_key()).unwrap())
+            .unwrap();
+    let plan = manager
+        .plan_restore(&old_path, None, &Control::new())
+        .await
+        .unwrap();
+    manager
+        .stage_restore(
+            &plan.confirmation_token,
+            None,
+            None,
+            StageOptions::default(),
+            &Control::new(),
+        )
+        .await
+        .unwrap();
+    assert!(matches!(
+        common::apply_pending(target.db_path()).await.unwrap(),
+        ApplyOutcome::Applied(_)
+    ));
+    let db = target.open_db().await;
+    assert_eq!(dump(db.pool(), BACKUP_TABLES).await, state);
+    db.close().await;
+}
+
 #[tokio::test]
 async fn restoring_onto_a_machine_with_no_data_needs_no_safety_backup() {
     let source = Env::new();
@@ -761,6 +848,11 @@ async fn scheduled_backups_and_retention_only_touch_this_crates_own_files() {
         b"left by a killed backup",
     )
     .unwrap();
+    std::fs::write(
+        dest.join("rivobot-scheduled-20260102T000000Z-0badf00e.aaibak.partial"),
+        b"left by a killed backup",
+    )
+    .unwrap();
 
     // Day 1..5: one scheduled backup a day; ticks in between do nothing.
     let mut made = Vec::new();
@@ -774,7 +866,13 @@ async fn scheduled_backups_and_retention_only_touch_this_crates_own_files() {
             .expect("due");
         assert_eq!(report.kind, BackupKind::Scheduled);
         assert!(pruned.deleted.len() <= 1);
-        made.push(report.path);
+        // The first one as a version from before the rename named it: pruned
+        // all the same.
+        made.push(if day == 1 {
+            renamed_to_the_old_prefix(&report.path)
+        } else {
+            report.path
+        });
         clock.advance(chrono::Duration::hours(23));
         assert!(!service.scheduled_backup_due().await.unwrap());
         assert!(
@@ -818,6 +916,11 @@ async fn scheduled_backups_and_retention_only_touch_this_crates_own_files() {
     assert!(
         !dest
             .join("americanai-scheduled-20260101T000000Z-0badf00d.aaibak.partial")
+            .exists()
+    );
+    assert!(
+        !dest
+            .join("rivobot-scheduled-20260102T000000Z-0badf00e.aaibak.partial")
             .exists()
     );
     // The history records what was pruned.

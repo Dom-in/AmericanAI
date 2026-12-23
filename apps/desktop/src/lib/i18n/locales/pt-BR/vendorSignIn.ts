@@ -1,6 +1,6 @@
 export default {
   use: "Usar sua conta {account}",
-  how: "Você entra pelo site da {vendor}. O AmericanAI nunca vê sua senha.",
+  how: "Você entra pelo site da {vendor}. O RivoBot nunca vê sua senha.",
   notInstalled: "O {app}, aplicativo da {vendor}, ainda não está neste computador. Ele é necessário para usar sua conta aqui.",
   getApp: "Abrir a página de download",
   checkAgain: "Verificar novamente",
@@ -53,7 +53,7 @@ export default {
   signOutBodyOne: "Só esta conta é desconectada; as outras continuam como estão. Os funcionários que a usam esperam até você entrar de novo.",
   remove: "Remover",
   removeTitle: "Remover a conta {name}?",
-  removeBody: "O {app} desconecta esta conta. Depois, o AmericanAI apaga a pasta que criou para ela, com as configurações e o histórico desta conta no {app}. A conta continua existindo na {vendor}, e suas outras contas não mudam.",
+  removeBody: "O {app} desconecta esta conta. Depois, o RivoBot apaga a pasta que criou para ela, com as configurações e o histórico desta conta no {app}. A conta continua existindo na {vendor}, e suas outras contas não mudam.",
   removeUsedTitle: "A conta {name} ainda está em uso",
   removeUsedBody: "Estes funcionários trabalham com esta conta: {names}. Primeiro escolha outra coisa para eles.",
   removed: "A conta {name} foi removida",

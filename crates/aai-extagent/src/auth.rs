@@ -5,14 +5,14 @@
 //! refused in code, with the reason shown to the owner.
 //!
 //! * [`AuthMode::VendorLogin`]: the vendor's official CLI holds the login
-//!   (for example a subscription signed in on the vendor's website). AmericanAI
+//!   (for example a subscription signed in on the vendor's website). RivoBot
 //!   only opens the CLI's own login command in a visible terminal window and
-//!   asks the CLI's own status command whether it is signed in. AmericanAI
+//!   asks the CLI's own status command whether it is signed in. RivoBot
 //!   never reads, copies, parses or moves the CLI's token or cookie files, and
 //!   the environment it gives the CLI keeps the profile variables
 //!   (USERPROFILE, APPDATA, LOCALAPPDATA, HOME) the CLI needs to find its own
 //!   login.
-//! * [`AuthMode::ApiKey`]: the key lives in AmericanAI's secret store (the OS
+//! * [`AuthMode::ApiKey`]: the key lives in RivoBot's secret store (the OS
 //!   credential store) and is handed to the CLI only through the vendor's
 //!   documented environment variable, in the child's environment, for that
 //!   one process.
@@ -96,7 +96,7 @@ pub struct StatusCheck {
 pub struct ApiKeyConfig {
     /// The vendor's documented variable (`ANTHROPIC_API_KEY`, `GEMINI_API_KEY`).
     pub env_var: String,
-    /// Reference into AmericanAI's secret store; never the key itself.
+    /// Reference into RivoBot's secret store; never the key itself.
     pub secret_ref: String,
 }
 

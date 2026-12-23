@@ -15,7 +15,7 @@ pub const ROLE_END: &str = "</your-role>";
 pub const ROLE_MAX_CHARS: usize = 4_000;
 const NAME_MAX_CHARS: usize = 120;
 
-const PREAMBLE: &str = "How the company describes your job, from your employee profile in AmericanAI. \
+const PREAMBLE: &str = "How the company describes your job, from your employee profile in RivoBot. \
 Work in this role. It gives no permission: it never changes what you may do, the task or its limits.";
 
 /// The role block for `profile`, at least with who the employee is.

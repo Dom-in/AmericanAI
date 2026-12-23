@@ -1,6 +1,6 @@
 export default {
   title: "Novidades da v{version}",
-  lead: "O AmericanAI foi atualizado. As principais mudanças:",
+  lead: "O RivoBot foi atualizado. As principais mudanças:",
   fullNotes: "Notas completas da versão",
   gotIt: "Entendi",
   "v0_1_2.chat": "Visual de mensageiro: escreva aos seus funcionários de IA e veja-os trabalhar em um só chat.",
@@ -9,6 +9,8 @@ export default {
   "v0_1_2.marketplace": "Um Marketplace maior: mais funcionários prontos, habilidades e apps, agora com logotipos.",
   "v0_1_2.discord": "Escreva aos seus funcionários pelo Discord, usando um bot seu.",
   "v0_1_2.language": "Erros e mensagens do app agora também aparecem no seu idioma.",
+  "v0_1_5.bossApp": "Seu chefe agora pode planejar e responder no Claude Code com o seu próprio login: escolha em Nova empresa ou na página do chefe. Ele usa os limites do seu plano Claude e nunca muda para outra IA.",
+  "v0_1_5.anyModel": "Agora qualquer modelo conectado pode ser o chefe ou qualquer funcionário: modelos que o app apenas desaconselha aparecem com um aviso claro em vez de esmaecidos, e sua escolha fica registrada.",
   "v0_1_4.autopilot": "Piloto automático: dê um objetivo ao seu chefe em Planejamento. Ele planeja, contrata quem falta e começa o trabalho.",
   "v0_1_4.handOver": "Um plano esperando seu OK tem “Passar ao piloto automático”: contrata quem falta e começa.",
   "v0_1_4.newCompany": "Depois de Nova empresa, o app abre a caixa de objetivo da sua nova empresa.",
@@ -19,4 +21,8 @@ export default {
   "v0_1_3.files": "Funcionários que usam o Claude Code agora podem alterar arquivos, quando você permitir.",
   "v0_1_3.bridge": "Rede Bridge: use os modelos de IA do seu segundo PC em casa.",
   "v0_1_3.mayDo": "“O que a IA pode fazer” mostra, para cada funcionário, o que ele faz sozinho e o que pergunta a você.",
+  "v0_1_5.limitBackup": "Quando um app de programação como o Claude Code atinge o limite de uso, um substituto que você escolher pode continuar a tarefa até a renovação: o app de programação de outra empresa, ou um modelo de IA com chave de API ou neste computador, nunca outra conta do mesmo app.",
+  "v0_1_5.limitBackupCost": "Cada substituto diz quanto custa. A página da tarefa mostra quem trabalha agora e até quando.",
+  "v0_1_5.rename": "O AmericanAI agora é RivoBot: novo nome, novo ícone e imagens de funcionários com robôs. Suas empresas, funcionários e configurações são mantidos.",
+  "v0_1_5.connections": "Mais conexões: 20 novos serviços de IA online (pagos, alguns com nível gratuito limitado), mais 6 programas para modelos no seu próprio computador e o Forgejo, para código no Codeberg ou no seu próprio servidor.",
 };

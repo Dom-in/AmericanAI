@@ -3,7 +3,7 @@ name: acceptance-criteria
 description: Write clear, testable acceptance criteria for a feature, task or user story, so that "done" can be checked instead of argued about. Use when defining or refining a task, breaking down a project, reviewing a vague request, or before starting work whose finish line is unclear.
 license: AGPL-3.0-only
 metadata:
-  author: AmericanAI
+  author: RivoBot
   version: "1.0.0"
   category: productivity
 ---

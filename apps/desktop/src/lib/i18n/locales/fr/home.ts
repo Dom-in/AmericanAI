@@ -5,7 +5,7 @@ export default {
   connectFirst: "Connectez un compte IA pour commencer",
   addAccount: "Ajouter un compte",
   useMock: "Utiliser le mode d'essai (sans IA)",
-  connectBody1: "Pour fonctionner, AmericanAI a besoin d'une IA : un compte chez un service d'IA ou un modèle qui tourne sur cet ordinateur. Aucune n'est encore connectée.",
+  connectBody1: "Pour fonctionner, RivoBot a besoin d'une IA : un compte chez un service d'IA ou un modèle qui tourne sur cet ordinateur. Aucune n'est encore connectée.",
   connectBody2: "Pas encore de clé ? Le mode d'essai fonctionne sans internet et vous permet d'essayer chaque étape. Ses réponses sont préparées à l'avance et clairement signalées ; elles ne sont pas écrites par une IA.",
   atAGlance: "Aujourd'hui en bref",
   accounts: "Comptes",

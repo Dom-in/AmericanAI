@@ -8,7 +8,7 @@
 //!
 //! "Official" means one thing: the skill is built in, or its content matches
 //! the index of official downloads inside this app. No source listing, manifest or publisher name can
-//! earn it, and a third-party package that uses the AmericanAI name is
+//! earn it, and a third-party package that uses the RivoBot name is
 //! marked as an impersonation instead (see also the scan).
 
 use super::SkillService;
@@ -30,13 +30,13 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Publisher shown for built-in skills.
-pub const OFFICIAL_PUBLISHER: &str = "AmericanAI";
+pub const OFFICIAL_PUBLISHER: &str = "RivoBot";
 
 /// Who stands behind a card, as far as this app can tell.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "state", rename_all = "snake_case")]
 pub enum TrustState {
-    /// Built into AmericanAI, or matching its list of official downloads.
+    /// Built into RivoBot, or matching its list of official downloads.
     Official,
     /// A valid signature from a key the owner trusts; `publisher` is the owner's name for the key.
     Trusted {
@@ -108,7 +108,7 @@ pub struct MarketItem {
     pub name: String,
     /// The one-line "Use when…".
     pub summary: String,
-    /// `summary` in the app's other languages, keyed by locale. Only AmericanAI's
+    /// `summary` in the app's other languages, keyed by locale. Only RivoBot's
     /// own skills (built in or official) have them; the screen falls back to `summary`.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub summaries: BTreeMap<String, String>,
@@ -116,7 +116,7 @@ pub struct MarketItem {
     pub category: String,
     pub publisher: String,
     pub official: bool,
-    /// The publisher or name claims to be AmericanAI but the package is not built in.
+    /// The publisher or name claims to be RivoBot but the package is not built in.
     pub impersonation: bool,
     /// Editorial pick. Only built-ins can be featured.
     pub featured: bool,

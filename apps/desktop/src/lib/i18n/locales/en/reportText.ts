@@ -204,7 +204,7 @@ export default {
   "reason.no model usage is recorded against the completed tasks": "no AI use was recorded for the finished tasks",
   "reason.no request made for the completed tasks has a recorded cost": "no request for the finished tasks has a recorded cost",
   "reason.no task completed in this selection went through reviewing or testing": "no finished task went through review or testing",
-  "reason.limits": "the AI service's remaining limits are not recorded, because AmericanAI does not save them from its answers",
+  "reason.limits": "the AI service's remaining limits are not recorded, because RivoBot does not save them from its answers",
   "reason.notEnoughData": "not enough data: an estimate needs at least {days} full days this month and {requests} requests with a recorded cost; so far there are {haveDays} full days and {haveRequests} such requests",
   "reason.noUnit": "no {unit} recorded here",
   "reason.allFailed": "{what} was not recorded: all {n} requests here failed",

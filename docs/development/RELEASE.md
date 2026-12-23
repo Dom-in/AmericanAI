@@ -12,12 +12,12 @@ Nothing here publishes anything by itself. The release workflow stops at a
 
 | Setting | Value | Where |
 |---------|-------|-------|
-| Product name | AmericanAI | `tauri.conf.json` `productName` |
+| Product name | RivoBot | `tauri.conf.json` `productName` |
 | Identifier | `com.americanai.desktop` | `tauri.conf.json` `identifier`; also the data folder name |
 | Version | One source: `apps/desktop/package.json`. `tauri.conf.json` reads it (`"version": "../package.json"`). The two Cargo manifests carry a copy that `scripts/release-version.ps1` keeps in step and checks | see [Versions](#versions) |
 | Bundle | NSIS installer only (`bundle.targets = ["nsis"]`) | `tauri.conf.json` |
-| Install mode | Per user (`installMode: currentUser`): installs to `%LOCALAPPDATA%\AmericanAI`, writes `HKCU` only, **no administrator prompt** | `bundle.windows.nsis` |
-| Start menu | Shortcut `AmericanAI` in the user's Start menu (Tauri NSIS default); the installer's finish page offers a desktop shortcut and "Run AmericanAI" | Tauri NSIS template |
+| Install mode | Per user (`installMode: currentUser`): installs to `%LOCALAPPDATA%\RivoBot`, writes `HKCU` only, **no administrator prompt** | `bundle.windows.nsis` |
+| Start menu | Shortcut `RivoBot` in the user's Start menu (Tauri NSIS default); the installer's finish page offers a desktop shortcut and "Run RivoBot" | Tauri NSIS template |
 | Installer language | English only, no language picker | `nsis.languages`, `displayLanguageSelector` |
 | Icons | `src-tauri/icons/` (32, 128, 256 px PNG, `.ico`, `.icns`); `icon.ico` is also the installer icon | `bundle.icon`, `nsis.installerIcon` |
 | WebView2 | `offlineInstaller` (see below) | `bundle.windows.webviewInstallMode` |
@@ -63,7 +63,7 @@ EPL-2.0 in a commercial one.
 
 ### Uninstall and user data
 
-Tauri's NSIS uninstaller (Settings → Apps → AmericanAI → Uninstall, or the
+Tauri's NSIS uninstaller (Settings → Apps → RivoBot → Uninstall, or the
 Start menu) removes the program files, shortcuts and registry entries. It
 shows one checkbox, **"Delete the application data"**, which is **unticked by
 default**:
@@ -105,7 +105,7 @@ temporary `--config` overlay for whatever the environment enables (signing,
 updater artifacts, updater key and endpoint), and prints the artifacts:
 
 - `<target>\release\americanai.exe`
-- `<target>\release\bundle\nsis\AmericanAI_<version>_x64-setup.exe`
+- `<target>\release\bundle\nsis\RivoBot_<version>_x64-setup.exe`
 - with `-UpdaterArtifacts`: the matching `.exe.sig`
 
 Plain `pnpm tauri build` (from `apps/desktop`) also works: it produces the
@@ -180,7 +180,7 @@ app commands (`update_status`, `update_check`, `update_download`,
 Behaviour:
 
 1. **Configured.** `tauri.conf.json` holds the public update key and the
-   endpoint `https://github.com/Dom-in/AmericanAI/releases/latest/download/latest.json`
+   endpoint `https://github.com/Domin-Studio/RivoBot/releases/latest/download/latest.json`
    (set 2026-12-18, not committed yet). If the key or endpoint were empty,
    the app would show "Updates are not configured" and make no network
    request; a malformed key or a non-HTTPS endpoint also leaves updates off,
@@ -203,12 +203,24 @@ Behaviour:
 ### Where updates are served from
 
 The app needs an HTTPS URL it can read **without credentials**. The
-repository `Dom-in/AmericanAI` is public (checked 2026-12-18), so the app uses
+repository `Domin-Studio/RivoBot` is public (checked 2026-12-18), so the app uses
 its own releases:
-`https://github.com/Dom-in/AmericanAI/releases/latest/download/latest.json`.
+`https://github.com/Domin-Studio/RivoBot/releases/latest/download/latest.json`.
 `releases/latest` only resolves to **published** non-prerelease releases, so
 a draft is invisible to users until it is published: publishing is the
 rollout switch.
+
+Before 0.1.5 RivoBot's repository was `Dom-in/AmericanAI`, and installs of
+0.1.4 and older ask its address (`https://github.com/Dom-in/AmericanAI/releases/latest/download/latest.json`, now RivoBot's).
+The repository was renamed to `Dom-in/RivoBot` on 2026-12-22 and moved to the
+`Domin-Studio` organisation on 2026-12-23. GitHub forwards both old addresses to
+`Domin-Studio/RivoBot` (checked 2026-12-23: `Dom-in/AmericanAI/...` and
+`Dom-in/RivoBot/...` both serve the current `latest.json`), so they update
+without a change. That lasts only while no other repository takes an old name:
+never create a new `Dom-in/AmericanAI` or `Dom-in/RivoBot`.
+The update installer is now `RivoBot_<version>_x64-setup.exe`; its hook
+`apps/desktop/src-tauri/windows/installer-hooks.nsh` removes the old AmericanAI program after installing RivoBot
+(test: `tools/rebrand/test-installer-hooks.ps1`).
 
 Other options, if the source repository is ever made private again:
 
@@ -265,8 +277,8 @@ Release files:
 
 | File | For |
 |------|-----|
-| `AmericanAI_<v>_x64-setup.exe` | new installs (contains the WebView2 offline installer) |
-| `AmericanAI_<v>_x64-update.exe` + `.sig` | the in-app updater only |
+| `RivoBot_<v>_x64-setup.exe` | new installs (contains the WebView2 offline installer) |
+| `RivoBot_<v>_x64-update.exe` + `.sig` | the in-app updater only |
 | `latest.json` | the in-app updater endpoint |
 | `SHA256SUMS.txt` | checksums of the above |
 

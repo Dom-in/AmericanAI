@@ -23,7 +23,7 @@ export default {
   useAgain: "Usar de novo",
   history: "Histórico",
   byYou: "você",
-  byApp: "AmericanAI",
+  byApp: "RivoBot",
   changeTitle: "Alterar esta lição",
   changeLabel: "O que {name} deve lembrar?",
   changeHint: "Ela é dada como conselho às próximas tarefas. Não muda o que cada um pode fazer.",

@@ -1,6 +1,6 @@
 /**
- * The Skills tab's list: a Featured row (the AmericanAI Essentials pack and
- * a few built-ins chosen by AmericanAI, never by popularity), then the others
+ * The Skills tab's list: a Featured row (the RivoBot Essentials pack and
+ * a few built-ins chosen by RivoBot, never by popularity), then the others
  * by category, then the owner's sources (closed until there is one).
  */
 import { useQuery } from "@tanstack/react-query";
@@ -55,7 +55,7 @@ export function SkillsListView({ market, query, category }: { market: Marketplac
               <MarketCard
                 to={marketplacePath("skills", ESSENTIALS_ID)}
                 name={t("marketplaceSkills.essentialsName")}
-                publisher="AmericanAI"
+                publisher="RivoBot"
                 provenance="official"
                 summary={t("marketplaceSkills.essentialsSummary", { count: market.essentials.skills.length })}
                 icon={<EssentialsIcon />}

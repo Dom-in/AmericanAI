@@ -49,7 +49,7 @@ export default {
   handedInBy: "Abgegeben von {name}",
   anUnknownEmployee: "einem unbekannten Mitarbeiter",
   noSummary: "Der Mitarbeiter hat dies ohne Zusammenfassung abgegeben.",
-  outsideSays: "Die externe KI-App schreibt (ihre eigenen Worte, von AmericanAI nicht geprüft):",
+  outsideSays: "Die externe KI-App schreibt (ihre eigenen Worte, von RivoBot nicht geprüft):",
   outsideSaidNothing: "Die externe KI-App wurde ohne Nachricht fertig.",
   readFullRun: "Alles ansehen, was der Mitarbeiter getan hat",
   noCriteria: "Diese Aufgabe hat keine Bedingungen zum Abhaken. Sie nehmen die Arbeit so an, wie sie ist.",

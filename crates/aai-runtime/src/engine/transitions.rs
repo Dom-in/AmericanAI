@@ -61,6 +61,7 @@ impl Engine {
         let from = run.state.current_model.take();
         if let Some(m) = &from {
             act.exclude.push(m.clone());
+            act.lost = Some((m.clone(), cause.clone()));
         }
         self.set_status(run, AgentStatus::SwitchingModel, Some(h.reason.summary()))
             .await?;
@@ -113,10 +114,17 @@ impl Engine {
             Some(lost) if f.code == "no_route" => lost.clone(),
             _ => f.code.clone(),
         };
+        // The same: the model that failed and why, when nothing can take over.
+        let lost = match &act.lost {
+            Some((model, cause)) if f.code == "no_route" => {
+                super::lost::lost_model_reason(model, cause)
+            }
+            _ => None,
+        };
         self.stop(
             run,
             AgentStatus::WaitingForResources,
-            f.message.clone(),
+            lost.unwrap_or_else(|| f.message.clone()),
             StopCause::Model { code },
         )
         .await

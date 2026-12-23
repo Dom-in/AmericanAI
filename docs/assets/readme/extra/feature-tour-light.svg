@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="880" height="878" viewBox="0 0 880 878" role="img" aria-labelledby="title desc">
 <title id="title">Around the app (illustration)</title>
-<desc id="desc">An illustration, not a screenshot, of twelve areas of the AmericanAI desktop app with a one-line caption each: Home, Main assistant, AI Workspace, Companies, Employees, Planning, Task Board, Reviews, Automations, Resources overview, Skills and Audit Log. Main assistant, Automations, Resources overview and Skills are tagged in progress. A footer lists the other live screens and the other screens in progress.</desc>
+<desc id="desc">An illustration, not a screenshot, of twelve areas of the RivoBot desktop app with a one-line caption each: Home, Main assistant, AI Workspace, Companies, Employees, Planning, Task Board, Reviews, Automations, Resources overview, Skills and Audit Log. Main assistant, Automations, Resources overview and Skills are tagged in progress. A footer lists the other live screens and the other screens in progress.</desc>
 <rect x="0.5" y="0.5" width="879" height="877" rx="14" fill="#f2f3f5" stroke="#d8dce2" stroke-width="1"/>
 <g font-family="'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif">
 <text x="24" y="40" font-size="20" font-weight="650" fill="#15181d">Around the app</text>

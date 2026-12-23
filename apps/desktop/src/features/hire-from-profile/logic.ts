@@ -176,6 +176,8 @@ export interface ModelChoice {
   selectable: boolean;
   /** Selectable although nobody has rated it; `reason` says so. */
   unrated: boolean;
+  /** Selectable although only advice is against it (a level below the job's, no tool support, no image input); `reason` says what may not work. */
+  warned: boolean;
   /** The person can have its tool use checked: never checked, or checked and failed. */
   check: "unknown" | "failed" | null;
   reason: string | null;
@@ -184,21 +186,32 @@ export interface ModelChoice {
 /**
  * Whether the owner may pick `model` for a hire from `spec`. The backend's
  * verdict decides; the profile's minimum tier and vision need are checked
- * here too, so a mistaken backend answer can never enable a weaker model.
+ * here too, so a weaker model is never offered without a warning.
  *
  * A model nobody has rated is never "eligible", but the person hiring may
  * choose it when that is the only thing against it, told so in `reason`.
+ * The same holds for any model only advice is against (`warning_choice`):
+ * it is the owner's choice, with a plain warning of what may not work. Only
+ * what cannot work (a connection that is not ready) stays switched off.
  */
 export function modelChoice(model: EligibleModel, spec: Pick<JobSpec, "min_tier" | "needs_vision">): ModelChoice {
   const visionMissing = spec.needs_vision && !model.vision;
-  if (!model.eligible && model.unrated_choice && model.tier === "unrated" && !visionMissing) return { model, selectable: true, unrated: true, check: null, reason: t("hireFromProfile.notRatedYet") };
+  const warning = model.warning_choice === true;
+  if (!model.eligible && model.unrated_choice && model.tier === "unrated" && !visionMissing) return { model, selectable: true, unrated: true, warned: false, check: null, reason: t("hireFromProfile.notRatedYet") };
   if (!model.eligible && model.can_check_tools) {
+    if (warning) {
+      return model.tools_tested
+        ? { model, selectable: true, unrated: false, warned: true, check: "failed", reason: t("ownerChoice.toolsFailed", { date: formatDate(model.tools_tested.at) }) }
+        : { model, selectable: true, unrated: false, warned: true, check: "unknown", reason: t("ownerChoice.toolsUnknown") };
+    }
     return model.tools_tested
-      ? { model, selectable: false, unrated: false, check: "failed", reason: t("hireFromProfile.toolsFailed", { date: formatDate(model.tools_tested.at) }) }
-      : { model, selectable: false, unrated: false, check: "unknown", reason: t("hireFromProfile.toolsUnknown") };
+      ? { model, selectable: false, unrated: false, warned: false, check: "failed", reason: t("hireFromProfile.toolsFailed", { date: formatDate(model.tools_tested.at) }) }
+      : { model, selectable: false, unrated: false, warned: false, check: "unknown", reason: t("hireFromProfile.toolsUnknown") };
   }
-  // The backend's refusal is the explanation; the local checks only catch what it let through.
-  if (!model.eligible) return { model, selectable: false, unrated: false, check: null, reason: model.reason ? modelReason(model.reason) : t("hireFromProfile.notEligible") };
+  const said = model.reason ? modelReason(model.reason) : t("hireFromProfile.notEligible");
+  if (!model.eligible && warning) return { model, selectable: true, unrated: false, warned: true, check: null, reason: said };
+  // The backend's refusal is the explanation; the local checks only warn about what it let through.
+  if (!model.eligible) return { model, selectable: false, unrated: false, warned: false, check: null, reason: said };
   const reasons: string[] = [];
   if (!tierAtLeast(model.tier, spec.min_tier)) {
     reasons.push(
@@ -208,14 +221,15 @@ export function modelChoice(model: EligibleModel, spec: Pick<JobSpec, "min_tier"
     );
   }
   if (visionMissing) reasons.push(t("hireFromProfile.needsVision"));
-  return { model, selectable: reasons.length === 0, unrated: false, check: null, reason: reasons.length ? reasons.join(" ") : null };
+  return { model, selectable: true, unrated: false, warned: reasons.length > 0, check: null, reason: reasons.length ? reasons.join(" ") : null };
 }
 
-/** Selectable models first, then by tier (strongest first), then by name. */
+/** Models that fit first, then those with a warning, then those switched off; within each by tier (strongest first), then by name. */
 export function modelChoices(models: readonly EligibleModel[], spec: Pick<JobSpec, "min_tier" | "needs_vision">): ModelChoice[] {
+  const fit = (c: ModelChoice) => (!c.selectable ? 0 : c.warned ? 1 : 2);
   return models
     .map((m) => modelChoice(m, spec))
-    .sort((a, b) => Number(b.selectable) - Number(a.selectable) || RANK[b.model.tier] - RANK[a.model.tier] || a.model.display_name.localeCompare(b.model.display_name));
+    .sort((a, b) => fit(b) - fit(a) || RANK[b.model.tier] - RANK[a.model.tier] || a.model.display_name.localeCompare(b.model.display_name));
 }
 
 /** A model on its connection, without the rest of the option. */
@@ -248,14 +262,19 @@ export function modelKey(m: ModelRef): string {
   return `${m.provider}/${m.model_id}@${m.account_id}`;
 }
 
-/** The first of `preferred` (model ids or `provider/model` keys) that is selectable, else the only connected model if it is selectable, else null. */
+/**
+ * The first of `preferred` (model ids or `provider/model` keys) that is selectable, else the only
+ * connected model if it is selectable, else null. A model with a warning is never chosen for the
+ * owner: they pick it themselves, having read the warning.
+ */
 export function initialModel(choices: readonly ModelChoice[], preferred: readonly string[]): ModelRef | null {
+  const pickable = (c: ModelChoice | undefined) => c?.selectable === true && !c.warned;
   for (const p of preferred) {
-    const hit = choices.find((c) => c.selectable && (`${c.model.provider}/${c.model.model_id}` === p || c.model.model_id === p));
+    const hit = choices.find((c) => pickable(c) && (`${c.model.provider}/${c.model.model_id}` === p || c.model.model_id === p));
     if (hit) return refOf(hit.model);
   }
   const only = choices.length === 1 ? choices[0] : undefined;
-  return only?.selectable ? refOf(only.model) : null;
+  return only && pickable(only) ? refOf(only.model) : null;
 }
 
 // ---- Org --------------------------------------------------------------------------------
@@ -390,6 +409,7 @@ export function buildHireRequest(draft: HireDraft, profile: JobProfile, org: Hir
     model: draft.model,
     stated_purpose: profile.spec.requires_authorisation ? toStatedPurpose(draft.purpose) : null,
     accept_unrated: chosen?.unrated ?? false,
+    accept_warnings: chosen?.warned ?? false,
   };
 }
 

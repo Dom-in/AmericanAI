@@ -1,6 +1,6 @@
 # Translations
 
-AmericanAI's desktop app is translated into English (source), Polish, Swedish, German,
+RivoBot's desktop app is translated into English (source), Polish, Swedish, German,
 Spanish, French, Ukrainian and Brazilian Portuguese.
 
 > **The translations were machine-made** and then reviewed by a machine reviewer (Polish and

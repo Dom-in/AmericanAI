@@ -1,6 +1,6 @@
 [package]
 name = "aai-budget"
-description = "AmericanAI budgets that stop spending: per-company and per-employee caps, a gate before every model call, reservations and incidents."
+description = "RivoBot budgets that stop spending: per-company and per-employee caps, a gate before every model call, reservations and incidents."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

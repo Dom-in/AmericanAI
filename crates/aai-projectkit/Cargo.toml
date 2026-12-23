@@ -1,6 +1,6 @@
 [package]
 name = "aai-projectkit"
-description = "AmericanAI project kit: detects how a checked-out repository is built, tested and contributed to, mirrors its CI as an owner-approved check plan, and keeps huge workspaces buildable."
+description = "RivoBot project kit: detects how a checked-out repository is built, tested and contributed to, mirrors its CI as an owner-approved check plan, and keeps huge workspaces buildable."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

@@ -76,12 +76,12 @@ fn keys(v: &Value, out: &mut BTreeSet<String>) {
 /// The only strings the builder may emit, apart from the sanitised names.
 fn fixed_phrase(s: &str) -> bool {
     let fixed = [
-        "Using AmericanAI",
+        "Using RivoBot",
         "Running an AI company",
         "Work paused",
         "Paused",
         "Idle",
-        "AmericanAI",
+        "RivoBot",
         LARGE_IMAGE_KEY,
         "working",
         "idle",
@@ -162,7 +162,7 @@ fn locked_says_nothing_about_the_work_at_any_level() {
             .filter(|st| st.locked)
         {
             let a = build_activity(&state, &s).unwrap();
-            assert_eq!(a.details.as_deref(), Some("Using AmericanAI"));
+            assert_eq!(a.details.as_deref(), Some("Using RivoBot"));
             assert_eq!(a.state, None);
             assert_eq!(a.assets.small_image, None);
             let json = serde_json::to_string(&a).unwrap();
@@ -276,7 +276,7 @@ fn idle_paused_and_no_company() {
     assert_eq!(a.state.as_deref(), Some("Work paused"));
 
     let a = build_activity(&PresenceState::default(), &s).unwrap();
-    assert_eq!(a.details.as_deref(), Some("Using AmericanAI"));
+    assert_eq!(a.details.as_deref(), Some("Using RivoBot"));
     assert_eq!(a.state, None);
 }
 

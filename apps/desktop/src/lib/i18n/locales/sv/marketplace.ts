@@ -22,6 +22,6 @@ export default {
   "provenanceHint.official": "Publicerad av företaget bakom tjänsten.",
   "provenanceHint.community": "Gjord av någon annan än företaget bakom tjänsten. Kontrollera den innan du använder den.",
   "provenanceHint.unverified": "Listad av en tredje part; ingen har kontrollerat vem som publicerade den.",
-  "provenanceHint.builtin": "En del av AmericanAI.",
+  "provenanceHint.builtin": "En del av RivoBot.",
   detailsInEnglish: "Bara den korta sammanfattningen är översatt. Detaljerna nedan är på engelska.",
 };

@@ -276,7 +276,7 @@ function RestoreFromFile({ onRestore }: { onRestore: (path: string) => void }) {
     <Panel title={t("backups.restoreFromFile")}>
       <form className="form" onSubmit={submit} noValidate>
         <Field label={t("backups.backupFile")} error={tried ? problem : null} hint={t("backups.backupFileHint")}>
-          {(p) => <input className="input mono" placeholder="D:\Backups\AmericanAI\americanai-manual-....aaibak" spellCheck={false} value={path} onChange={(e) => setPath(e.target.value)} {...p} />}
+          {(p) => <input className="input mono" placeholder="D:\Backups\RivoBot\rivobot-manual-....aaibak" spellCheck={false} value={path} onChange={(e) => setPath(e.target.value)} {...p} />}
         </Field>
         <div className="toolbar">
           <Button type="submit" icon={RotateCcw}>

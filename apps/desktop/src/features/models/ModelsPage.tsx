@@ -252,9 +252,17 @@ export function ModelRow({ model: m, index, onOpen }: { model: ModelEntry; index
 function CanDo({ capabilities }: { capabilities: Capabilities }) {
   const t = useT();
   const known = CAPABILITIES.filter((c) => capabilities[c.key] === "yes");
-  if (known.length === 0) return <span className="faint">{CAPABILITIES.every((c) => capabilities[c.key] === "unknown") ? t("aiModels.nothingReported") : "–"}</span>;
+  // Reported as unable to use tools (Ollama's /api/show says so): work always needs them. Not known is not said,
+  // and an embedding model does not chat either.
+  const chatOnly = capabilities.tools === "no" && capabilities.embeddings !== "yes" && (
+    <Badge tone="warn" title={t("models.chatOnlyTitle")}>
+      {t("models.chatOnly")}
+    </Badge>
+  );
+  if (known.length === 0) return chatOnly || <span className="faint">{CAPABILITIES.every((c) => capabilities[c.key] === "unknown") ? t("aiModels.nothingReported") : "–"}</span>;
   return (
     <span className="models-can-do">
+      {chatOnly}
       {known.map((c) => (
         <Badge key={c.key} title={c.label}>
           {c.short}

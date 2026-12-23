@@ -19,7 +19,7 @@ who made them. Nothing is downloaded before you agree.
 - **Check the text before sending** in **Settings > Voice** puts your words in the
   message box instead. You send them yourself.
 - One recording can last up to 5 minutes.
-- The shortcut works only while AmericanAI is in front.
+- The shortcut works only while RivoBot is in front.
 
 It understands 25 European languages, among them all eight languages of the app.
 It makes mistakes, so check names and numbers.

@@ -2,7 +2,7 @@
 
 ## Summary
 
-xAI's Grok API. AmericanAI supports it as `ProviderKind::Xai` through the
+xAI's Grok API. RivoBot supports it as `ProviderKind::Xai` through the
 OpenAI-compatible adapter, default base URL `https://api.x.ai/v1`. xAI's
 current documentation (now at `docs.grok.com`; `docs.x.ai` 301-redirects there)
 shows the inference host as **`https://api.grok.com`**, and calls Chat
@@ -33,7 +33,7 @@ Every fact below was checked 2026-12-18 against the linked page unless marked
 Inference host: `https://api.grok.com` with `/v1` paths, per
 https://docs.grok.com/developers/rest-api-reference/inference and the
 quickstart https://docs.grok.com/overview (checked 2026-12-18). The
-`https://api.x.ai/v1` host that AmericanAI uses is not on those pages; a web
+`https://api.x.ai/v1` host that RivoBot uses is not on those pages; a web
 search summary said other official xAI pages still use `api.x.ai`, but this
 could not be confirmed directly (x.ai/api returned 403). **Whether
 `api.x.ai` keeps working is unconfirmed; test both live.**
@@ -154,7 +154,7 @@ quickstart; the JavaScript example uses the Vercel AI SDK provider
 `@ai-sdk/xai`; the OpenAI Python SDK pointed at the xAI base URL is also shown
 (https://docs.grok.com/overview, checked 2026-12-18).
 
-## Integration notes for AmericanAI
+## Integration notes for RivoBot
 
 - Reuse `openai_compat`: yes. Chat Completions is still documented, though xAI
   steers new work to Responses.
@@ -163,7 +163,7 @@ quickstart; the JavaScript example uses the Vercel AI SDK provider
 - Discovery: call `/v1/models` (context length) **and**
   `/v1/language-models` (prices, modalities, reasoning efforts). Convert
   prices: value / 100 = USD cents per 100M tokens, i.e. USD per 1M tokens =
-  value / 10,000. This gives AmericanAI known costs for xAI without
+  value / 10,000. This gives RivoBot known costs for xAI without
   overrides.
 - Cost: `usage.cost_in_usd_ticks` / 1e10 = USD actually charged; prefer it
   over a computed price when present.
