@@ -111,7 +111,7 @@ function market(builtins: BuiltinAgent[], packages: AgentPackage[] = []): AgentM
 describe("Agents tab helpers", () => {
   it("only official agents are featured or official", () => {
     const featured = builtin("code_reviewer", { meta: { category: "quality", featured: true, recommended_skills: [], never: null } });
-    const fake = pkg("acme.fake", { featured: true, official: true, publisher: "AmericanAI", impersonation: true });
+    const fake = pkg("acme.fake", { featured: true, official: true, publisher: "RivoBot", impersonation: true });
     const all = entries(market([featured, builtin("qa_tester")], [fake]));
     expect(featuredEntries(all).map((e) => e.key)).toEqual(["builtin:code_reviewer"]);
     expect(provenanceOfEntry(all[0]!)).toBe("official");
@@ -194,7 +194,7 @@ describe("Agents tab", () => {
   it("an official agent's page shows the profile, its class and the hire note", () => {
     const a = builtin("security_auditor", { added_to: ["c1"] }, { requires_authorisation: true });
     const out = text(createElement(AgentDetailView, { market: market([a]), itemId: a.key }));
-    expect(out).toContain("Built into AmericanAI");
+    expect(out).toContain("Built into RivoBot");
     expect(out).toContain("Needs your authorisation");
     expect(out).toContain("Duties");
     expect(out).toContain("level 5 of 5");

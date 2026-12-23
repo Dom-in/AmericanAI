@@ -1,12 +1,116 @@
 # Changelog
 
-The latest release is **v0.1.4**. Numbers like (#40) are pull requests.
+The latest release is **v0.1.5**. Numbers like (#40) are pull requests.
 
 Words used below:
 - **In the app**: you can use it from the desktop app.
 - **Backend ready, not yet in the app**: the code and its tests exist, but no
   screen uses it, or its app commands still answer "not connected yet".
 - **Engine only** (older entries): committed with tests, no screen.
+
+## v0.1.5
+
+**AmericanAI is now RivoBot.** Same app, new name and icon. Updating from 0.1.4
+installs RivoBot in place of AmericanAI and removes the old program files,
+shortcuts and Settings > Apps entry; the data folder, saved keys and settings
+are the same ones as before. The repository moved to github.com/Domin-Studio/RivoBot
+(old links are forwarded).
+
+Every employee's picture changes once: employees are now little robots and companies workshops.
+
+### More AI services
+
+- **In the app**: 20 more online AI services, each with your own key, and 6
+  more programs for models on your own computer. Models are always read from
+  the service's own list (or typed in where it has none). Online: Meta Model
+  API, Nebius Token Factory, Scaleway, OVHcloud AI Endpoints, IONOS AI Model
+  Hub, Upstage, Reka, Featherless, Chutes, FriendliAI, Nscale, Venice.ai,
+  Requesty, StepFun, Pollinations, Parasail, Inference.net, NanoGPT, GMI
+  Cloud, Volcengine Ark / BytePlus ModelArk. On your computer: llamafile,
+  KoboldCpp, text-generation-webui, Docker Model Runner, Lemonade Server,
+  Foundry Local. Only Scaleway and Pollinations state a free tier, with
+  limits; the others are paid. No live calls to these services were made in
+  testing. Sources: `docs/integrations/providers/more-services-0.1.5.md`.
+
+### The boss in Claude Code
+
+- **In the app.** The boss (CEO) can plan and answer in Claude Code signed in
+  with your own account, instead of a model from AI accounts. Choose it in **New
+  company** (**Coding apps with your sign-in**) or later on the boss's page
+  (**The boss's AI**). Owner only; recorded in Activity.
+- Plans are drafted in Claude Code with no tools in an empty folder and checked
+  like any plan; an invalid answer is asked again, three tries in all. Autopilot
+  plans the same way.
+- It uses your Claude plan's limits. A limit or a lost sign-in stops planning
+  with the reason ("Claude Code reached its limit until 14:00", "Claude Code is
+  not signed in"); it never switches to another model or another login.
+- Apps that cannot plan or answer by themselves are listed switched off with the
+  reason, and refused as boss by the app itself, for example Freebuff ("only
+  opens in a terminal you drive").
+- Not available with a boss in a coding app: setting up hires' models (the
+  boss's staffing tools) and tools in chat.
+
+### Any model for any position, your choice
+
+- Every connected model can be chosen for the boss or any employee in **New
+  company**, the fallback editor and **Hire**. When the app only advises against
+  it (not rated yet, below the tier of the position or job, no tool support, a
+  small context, no image input), it is shown with a plain warning of what may
+  not work instead of being greyed out. One confirmation; the choice and the
+  warning are recorded.
+- Still refused, enforced by the app: connections that are not ready, models no
+  account offers, coding apps that cannot work unattended (Freebuff), others'
+  sign-ins, budgets, the emergency stop and approvals. Automatic choices (the
+  boss's staffing, autopilot, the router's substitutes) still take only models
+  that fit.
+- Codex cannot be the boss yet: `codex exec --json` gives machine-readable
+  output, but its documentation shows no way to turn its tools off for planning.
+
+### Good to know when updating
+
+- **No database changes.** The new setting is kept in the existing settings.
+
+### When a coding app reaches its limit
+
+- **In the app.** On an employee's page, under their coding app: **When the limit
+  is reached**: **Wait for the reset** (the default, as before) or **Hand the task
+  to a backup until the reset**, with an ordered list of backups you choose. A
+  backup is another company's coding app, or an AI model the app runs itself on
+  an API key or on this computer. Owner or admin only, recorded in the audit log.
+- The backup carries on in the same folder with the work so far and is told why.
+  The task's page says who works now and until when; the task's history and the
+  audit log record the handover. After the reset the next run goes back to the
+  employee's own app. A backup's run is never cut off.
+- **Never another account or login of the same app**: refused when saved and
+  checked again before every handover, so the vendor's limit for one account is
+  never worked around. A backup at its own limit is skipped.
+- Each backup says what it costs: its own plan, money for every message (API
+  key), or free (only a model on this computer). Only the reset time the app
+  reported is shown, or "not known".
+- Budgets, pauses, the emergency stop and approvals apply to backups. A coding
+  app that cannot change files without asking is not used, and the list says
+  why.
+
+### Local models (Ollama)
+
+- **Work on one local Ollama model says why it waits.** When the only model fails, the reason names it and says what went wrong (it cannot use tools; it kept writing tool calls that could not be read; it did not answer) instead of "all options exhausted: ... already failed for this work". A tool call Ollama cannot read no longer puts the Ollama account on a cooldown or opens its breakers, and the same model is asked again up to 3 times. A model without tools now waits with that reason instead of failing as an "invalid request". The AI Models page marks models Ollama reports as unable to use tools as **Chat only**.
+- **Long work prompts on Ollama are no longer cut.** Ollama loaded models with 4096 tokens of context and silently cut longer prompts. RivoBot now talks to Ollama's own chat API and loads each model with 16384 tokens (or less if the model is smaller); the router plans with that same size. To give a model more room, set **Context window** in AI Models → the model → Edit details (more room needs more memory).
+
+### Forgejo
+
+- **Repositories on Forgejo.** **Marketplace > Apps > Forgejo** connects an
+  account on Codeberg or your own Forgejo server with a token (https only;
+  http only for a server on this computer). The app checks each permission and
+  says which one is missing. Only the owner or an admin may connect or
+  disconnect, and the audit log records it without the token.
+- Employees clone, push branches and open pull requests there, as with GitHub.
+  Test results (commit statuses), merge readiness with reviews and branch
+  protection, merging, labels, comments, releases and Actions runs work too.
+- **Not for Forgejo yet:** automations started by events, fix tasks when tests
+  fail, tasks from review comments, updates in a channel and separate tools for
+  employees. They are greyed out for Forgejo repositories, with the reason.
+- Gitea servers are not supported. See
+  [docs/integrations/FORGEJO.md](docs/integrations/FORGEJO.md).
 
 ## v0.1.4
 

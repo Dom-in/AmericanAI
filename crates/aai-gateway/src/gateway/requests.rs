@@ -18,8 +18,12 @@ impl Gateway {
         let provider = self.provider(&a)?;
         self.recheck_local(&a).await?;
         let req = &*self.fit_effort(&a, req, ctx).await?;
+        let window = self.context_for(&a, &req.model).await?;
         let started = Instant::now();
-        let result = provider.chat(req).await;
+        let result = match window {
+            Some(w) => provider.chat_within(req, w).await,
+            None => provider.chat(req).await,
+        };
         self.finish(
             &a,
             &req.model,
@@ -43,8 +47,13 @@ impl Gateway {
         let provider = self.provider(&a)?;
         self.recheck_local(&a).await?;
         let req = &*self.fit_effort(&a, req, ctx).await?;
+        let window = self.context_for(&a, &req.model).await?;
         let started = Instant::now();
-        let stream = match provider.chat_stream(req).await {
+        let opened = match window {
+            Some(w) => provider.chat_stream_within(req, w).await,
+            None => provider.chat_stream(req).await,
+        };
+        let stream = match opened {
             Ok(s) => s,
             Err(e) => {
                 self.finish(&a, &req.model, ctx, started, Err(e.clone()))

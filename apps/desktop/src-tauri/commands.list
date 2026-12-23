@@ -319,6 +319,11 @@ ext_agent_repos
 ext_agent_set_repo_trusted
 ext_agent_staffing
 ext_agent_set_staffing
+boss_app_choices
+boss_app_of
+boss_app_set
+ext_agent_limit_plan
+ext_agent_set_limit_plan
 ext_agent_allow_files
 vendor_sign_ins
 vendor_sign_in
@@ -402,6 +407,8 @@ github_saved_access
 github_repositories
 github_disconnect
 github_open_page
+forgejo_connect
+forgejo_open_tokens
 git_connect_repository
 repo_finish_choices
 repo_finish_choice_set

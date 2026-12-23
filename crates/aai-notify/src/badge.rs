@@ -32,8 +32,8 @@ pub fn badge_suggestion(waiting: u64, capped: bool, critical: bool) -> BadgeSugg
     };
     let at_least = if capped { "at least " } else { "" };
     let description = match (critical, waiting) {
-        (true, 0) => "Critical: AmericanAI needs you now".to_string(),
-        (true, n) => format!("Critical: AmericanAI needs you now; {at_least}{n} waiting"),
+        (true, 0) => "Critical: RivoBot needs you now".to_string(),
+        (true, n) => format!("Critical: RivoBot needs you now; {at_least}{n} waiting"),
         (false, 0) => "Nothing waiting on you".to_string(),
         (false, 1) if !capped => "1 item waiting on you".to_string(),
         (false, n) => format!("{at_least}{n} items waiting on you"),

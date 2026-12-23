@@ -118,13 +118,13 @@ identification, `GET /.well-known/localai.json` (public) returns `version`,
 No dedicated client SDK; examples use curl and OpenAI-compatible clients
 [S5], [S8].
 
-## Integration notes for AmericanAI (auto-detection on default ports without scanning the network; only loopback by default; which adapter to use; the FailureClass mapping for "not running", "model not loaded" and "out of memory")
+## Integration notes for RivoBot (auto-detection on default ports without scanning the network; only loopback by default; which adapter to use; the FailureClass mapping for "not running", "model not loaded" and "out of memory")
 
 - **Detection:** `GET http://127.0.0.1:8080/.well-known/localai.json`; a JSON
   object with `version` and `endpoints` identifies LocalAI and also separates
   it from llama.cpp on the shared port 8080. Then `GET /readyz`.
   `/v1/models` may return 401 if auth is on: report "needs API key".
-- **Loopback:** AmericanAI connects only to `127.0.0.1`. Warn the user that
+- **Loopback:** RivoBot connects only to `127.0.0.1`. Warn the user that
   LocalAI itself listens on **all interfaces** with no key by default; the
   docs recommend `--address 127.0.0.1:8080 --api-key ...` [S7].
 - **Adapter:** OpenAI-compatible. For discovery, `/v1/models/capabilities`

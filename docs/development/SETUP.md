@@ -1,6 +1,6 @@
 # Development setup
 
-How to build and test AmericanAI from source on Windows: the tools needed,
+How to build and test RivoBot from source on Windows: the tools needed,
 the versions in use on the development machine, and the commands.
 
 **Status: describes the repository as of 2026-12-17.** The commands are those
@@ -86,7 +86,7 @@ workspace.
 | Database | `americanai.db` in the data directory (plus `-wal` and `-shm` files) |
 | Logs | `logs\americanai.<date>.log` in the data directory; 14 files kept |
 | Log level | environment variable `AAI_LOG` |
-| API keys | Windows Credential Manager, entries under `AmericanAI` |
+| API keys | Windows Credential Manager, entries under `RivoBot` |
 
 To develop without touching real data, set `AMERICANAI_DATA_DIR` to a scratch
 folder. To try the application without any provider account, add the offline

@@ -1,4 +1,4 @@
-//! AmericanAI job profiles.
+//! RivoBot job profiles.
 //!
 //! A job profile describes a kind of employee - Researcher, Reverse Engineer,
 //! Security Auditor, ... - as data: duties, skills with levels, tool ids, a

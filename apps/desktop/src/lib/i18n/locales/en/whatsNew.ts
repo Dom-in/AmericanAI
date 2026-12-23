@@ -1,7 +1,7 @@
 /** The "What's new" popup after an update. One short line per highlight, in plain words. */
 export default {
   title: "What's new in v{version}",
-  lead: "AmericanAI was updated. The main changes:",
+  lead: "RivoBot was updated. The main changes:",
   fullNotes: "Full release notes",
   gotIt: "Got it",
   "v0_1_2.chat": "A messenger look: write to your AI employees and watch them work in one chat.",
@@ -10,6 +10,8 @@ export default {
   "v0_1_2.marketplace": "A bigger Marketplace: more ready-made employees, skills and apps, now with logos.",
   "v0_1_2.discord": "Write to your employees from Discord, through a bot of your own.",
   "v0_1_2.language": "Errors and messages from the app now show in your language too.",
+  "v0_1_5.bossApp": "Your boss can now plan and answer in Claude Code with your own sign-in: choose it in New company or on the boss's page. It uses your Claude plan's limits and never switches to another AI.",
+  "v0_1_5.anyModel": "Any connected model can now be the boss or any employee: models the app only advises against are shown with a plain warning instead of being greyed out, and your choice is recorded.",
   "v0_1_4.autopilot": "Autopilot: give your boss one goal under Planning. It plans, hires who is missing and starts the work.",
   "v0_1_4.handOver": "A plan waiting for your OK has “Hand to autopilot”: it hires who is missing and starts.",
   "v0_1_4.newCompany": "After New company, the app opens the goal box for your new company.",
@@ -20,4 +22,8 @@ export default {
   "v0_1_3.files": "Employees who use Claude Code can now change files, once you allow it.",
   "v0_1_3.bridge": "Bridge Network: use the AI models of your second PC at home.",
   "v0_1_3.mayDo": "“What AI may do” shows for each employee what they do alone and what they ask you about.",
+  "v0_1_5.limitBackup": "When a coding app such as Claude Code reaches its usage limit, a backup you choose can carry the task on until the reset: another company's coding app, or an AI model on an API key or on this computer, never another account of the same app.",
+  "v0_1_5.limitBackupCost": "Each backup says what it costs. The task's page says who works now and until when.",
+  "v0_1_5.rename": "AmericanAI is now RivoBot: a new name, icon and employee pictures with robots. Your companies, employees and settings are kept.",
+  "v0_1_5.connections": "More connections: 20 new online AI services (paid, some with a limited free tier), 6 more programs for models on your own computer, and Forgejo, for code on Codeberg or your own server.",
 };

@@ -51,7 +51,7 @@ export type ConnectionKind =
 export const CONNECTION_KINDS: readonly ConnectionKind[] = ["api_key", "subscription", "local"];
 
 /**
- * Whether the vendor's official app allows subscription use from AmericanAI.
+ * Whether the vendor's official app allows subscription use from RivoBot.
  * From the extagent spec's `AuthConfig` (`vendor_login: Allowance`,
  * `terms_source`) and `ExternalAgentSpec.display_name`.
  */
@@ -77,7 +77,7 @@ export interface VendorLoginInfo {
 export type VendorLoginState = "signed_in" | "not_signed_in" | "app_not_installed" | "not_allowed" | "key_set" | "key_not_set" | "unknown";
 
 /**
- * The sign-in state of a vendor app. There is no account label: AmericanAI
+ * The sign-in state of a vendor app. There is no account label: RivoBot
  * never reads the CLI's output or credential files, only its status
  * command's exit code.
  */
@@ -420,7 +420,7 @@ export interface ProviderDashboardApi {
    * `ext_agent_open_login { agentId }`: opens the vendor CLI's own sign-in in
    * a visible window (which opens the vendor's website). Resolves as soon as
    * the window is open, not when the sign-in finishes; poll
-   * `vendorLoginStatus` afterwards. AmericanAI never sees the password or
+   * `vendorLoginStatus` afterwards. RivoBot never sees the password or
    * the login token.
    */
   startVendorLogin(agentId: string): Promise<void>;

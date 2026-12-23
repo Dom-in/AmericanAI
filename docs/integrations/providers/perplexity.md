@@ -169,7 +169,7 @@ API is used with the OpenAI or Anthropic SDKs. Sources:
 https://docs.perplexity.ai/docs/sdk/overview,
 https://docs.perplexity.ai/docs/orchestrator/quickstart (checked 2026-12-18)
 
-## Integration notes for AmericanAI
+## Integration notes for RivoBot
 
 **Verification of our existing catalogue entry** (`crates/aai-gateway/src/catalog.rs`):
 

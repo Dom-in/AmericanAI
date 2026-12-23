@@ -150,7 +150,7 @@ impl SkillService {
                 self.store.set_source_result(source_id, None).await?;
                 let mut updates = Vec::new();
                 for listing in &available {
-                    // A source cannot update what comes from AmericanAI itself.
+                    // A source cannot update what comes from RivoBot itself.
                     if listing.package_id.starts_with(FIRST_PARTY_PREFIX) {
                         continue;
                     }

@@ -197,7 +197,7 @@ describe("AccountDialog sign-in", () => {
 
   it("promises the vendor's own sign-in and shows the status", () => {
     const text = textOf(dialog(ANTHROPIC, plan, status("signed_in")));
-    expect(text).toContain("Uses Anthropic's own app (Claude Code); you sign in on Anthropic's website; AmericanAI never sees your password or login token.");
+    expect(text).toContain("Uses Anthropic's own app (Claude Code); you sign in on Anthropic's website; RivoBot never sees your password or login token.");
     expect(text).toContain("Signed in");
     expect(text).not.toContain("Signed in as");
     expect(text).toContain("Sign in again");

@@ -94,7 +94,7 @@ export default {
   askFailed: "Nie udało się tego zapisać",
   askChoose: "Wybierz…",
   unclearTitle: "Kiedy ci pracownicy mają pytać?",
-  unclearBody: "Stanowiska, na które ich zatrudniono, już nie ma, więc AmericanAI nie zna jego zasady. Dopóki nie zdecydujesz, pytają przed każdą zmianą.",
+  unclearBody: "Stanowiska, na które ich zatrudniono, już nie ma, więc RivoBot nie zna jego zasady. Dopóki nie zdecydujesz, pytają przed każdą zmianą.",
   unclearHiredAs: "Stanowisko: {job}, {company}",
   tools: "Narzędzia",
   noTools: "Brak przyznanych narzędzi",

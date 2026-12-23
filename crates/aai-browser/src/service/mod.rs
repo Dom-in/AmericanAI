@@ -1,4 +1,4 @@
-//! The service the rest of AmericanAI talks to.
+//! The service the rest of RivoBot talks to.
 
 mod research;
 

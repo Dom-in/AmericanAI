@@ -1,6 +1,6 @@
 [package]
 name = "aai-models"
-description = "AmericanAI universal model catalogue: discovered and manual models, capabilities, prices, access tiers and owner settings."
+description = "RivoBot universal model catalogue: discovered and manual models, capabilities, prices, access tiers and owner settings."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

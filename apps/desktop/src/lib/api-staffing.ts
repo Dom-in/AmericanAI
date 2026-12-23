@@ -6,7 +6,7 @@
  * features/company-wizard/types.ts.
  */
 import type { ChainContext, ChainProposal, EligibilityReport, FallbackChain, FallbackChainApi, ModelOption, SaveResult, SaveScope } from "@/features/fallback-blocks/types";
-import type { BossChoice, CompanyWizardApi, ConnectedPool, CreateCompanyRequest, CreatedCompany, Position, Tier, WizardTemplate } from "@/features/company-wizard/types";
+import type { BossAppChoice, BossChoice, CompanyWizardApi, ConnectedPool, CreateCompanyRequest, CreatedCompany, Position, Tier, WizardTemplate } from "@/features/company-wizard/types";
 import { api, call, type CompanyId, type EmployeeId, type IsoDateTime } from "./api";
 
 /** `BossSetupMode`. */
@@ -35,8 +35,8 @@ export interface BossProposal {
 /** The block editor's adapter. One object, so the editor does not reload. */
 export const fallbackChainApi: FallbackChainApi = {
   getChain: (employeeId: string) => call<ChainContext>("staffing_get_chain", { employeeId }),
-  saveChain: (employeeId: string, chain: FallbackChain, scope: SaveScope, expectedVersion: number | null) =>
-    call<SaveResult>("staffing_save_chain", { employeeId, chain, scope, expectedVersion }),
+  saveChain: (employeeId: string, chain: FallbackChain, scope: SaveScope, expectedVersion: number | null, acceptWarnings = false) =>
+    call<SaveResult>("staffing_save_chain", { employeeId, chain, scope, expectedVersion, acceptWarnings }),
   proposeChain: (employeeId: string) => call<ChainProposal>("staffing_propose_chain", { employeeId }),
   listModels: () => call<ModelOption[]>("staffing_model_options"),
   checkEligibility: (employeeId: string, chain: FallbackChain) => call<EligibilityReport>("staffing_check_chain", { employeeId, chain }),
@@ -47,12 +47,22 @@ export const companyWizardApi: CompanyWizardApi = {
   listTemplates: async (): Promise<WizardTemplate[]> =>
     (await api.companyTemplates()).map((t) => ({ id: t.id, name: t.name, icon: t.icon, description: t.description, mission: null, headcount: t.headcount, departments: t.departments })),
   listConnectedPool: () => call<ConnectedPool>("staffing_connected_pool"),
+  listBossApps: () => call<BossAppChoice[]>("boss_app_choices"),
   checkEligibility: (position: Position, chain: FallbackChain) => call<EligibilityReport>("staffing_check_draft_chain", { position, chain }),
   rateModel: async (provider: string, modelId: string, tier: Tier): Promise<void> => {
     await call<unknown>("staffing_set_tier", { provider, modelId, tier, note: "" });
   },
   proposeChain: (position: Position, boss: BossChoice) => call<ChainProposal>("staffing_propose_draft_chain", { position, boss }),
   createCompany: (request: CreateCompanyRequest) => call<CreatedCompany>("company_create_with_boss", { request }),
+};
+
+/** The boss on a coding app (src-tauri commands/ext_agents.rs `boss_app_*`). */
+export const bossAppApi = {
+  choices: () => call<BossAppChoice[]>("boss_app_choices"),
+  /** The coding app a boss plans and answers in, or null. */
+  of: (employeeId: EmployeeId) => call<string | null>("boss_app_of", { employeeId }),
+  /** Put the company's boss on a coding app, or back on AI accounts (null). The owner only. */
+  set: (companyId: CompanyId, agentId: string | null) => call<null>("boss_app_set", { companyId, agentId }),
 };
 
 export const staffingApi = {

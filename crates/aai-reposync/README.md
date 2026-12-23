@@ -39,7 +39,7 @@ When the work branch's remote head differs from the last fully synced one:
    pushed, pushed through `GitService` (policy enforced). A rebased branch is
    force-pushed only with `--force-with-lease=refs/heads/<b>:<sha>` and
    `--force-if-includes`, where `<sha>` is the remote head the plan recorded
-   and that AmericanAI or the agent pushed; anything newer fails the push.
+   and that RivoBot or the agent pushed; anything newer fails the push.
 4. Conflicts are aborted (worktree left clean) and the owning employee gets
    one task, `Rebase PR #N onto <work>: conflicts in X, Y`, created as the
    system with origin `repo_sync:<repository id>`. One open task per branch.

@@ -90,6 +90,21 @@ pub struct RunState {
     /// Answers in a row with neither text nor a tool call.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub empty_answers: u32,
+    /// While a model stands in for other work (an agent app at its usage
+    /// limit): where its tools are confined and what to go back to. Set by
+    /// the application only, never by a model.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stand_in: Option<StandIn>,
+}
+
+/// A model carrying on work that is not its run's own.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct StandIn {
+    /// The only folder its tools work in, instead of the company's whole
+    /// folder: the task's own.
+    pub workspace: std::path::PathBuf,
+    /// The run's own model needs, back once the stand-in's turn is over.
+    pub own_needs: ModelNeeds,
 }
 
 fn is_zero(n: &u32) -> bool {

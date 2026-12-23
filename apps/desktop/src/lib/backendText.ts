@@ -12,6 +12,7 @@
 import type { AppEvent } from "./api";
 import type { CheckProblem } from "./api-automation-checks";
 import { formatDate, t } from "@/lib/i18n";
+import { formatDateTime } from "./format";
 
 export interface BackendText {
   /** What to show: translated when the text was recognised, otherwise the text itself. */
@@ -109,7 +110,28 @@ export function deviceWhy(why: string): string {
   return key ? t(`backend.device.${key}`) : why;
 }
 
+/** aai-runtime engine/lost.rs: what happened to the model, as its sentence starts. */
+const LOST: Record<string, string> = {
+  "cannot use tools": "lostNoTools",
+  "wrote tool calls that could not be read": "lostBadToolCalls",
+  "did not answer": "lostNoAnswer",
+  "could not do this work": "lostFailed",
+};
+
 const RULES: Rule[] = [
+  // aai-app boss_planner.rs, boss_app.rs: a boss who works in a coding app with the owner's sign-in
+  [/^(.+) reached its limit until (.+)$/, (m) => ({ key: "bossApp.limitUntil", params: { app: m[1] ?? "", at: m[2] ?? "" }, detail: false })],
+  [/^(.+) reached its limit$/, (m) => ({ key: "bossApp.limit", params: { app: m[1] ?? "" }, detail: false })],
+  [/^(.+) is not signed in$/, (m) => ({ key: "bossApp.signedOut", params: { app: m[1] ?? "" }, detail: false })],
+  [/^(.+) needs your permission to answer for this company first; allow it in Approvals$/, (m) => ({ key: "bossApp.needsApproval", params: { app: m[1] ?? "" }, detail: false })],
+  [/^(.+) only opens in a terminal you drive, so it cannot plan or answer by itself; it cannot be the boss$/, (m) => ({ key: "bossApp.terminalOnly", params: { app: m[1] ?? "" }, detail: false })],
+  [/^(.+) can work on tasks but cannot plan or answer by itself; it cannot be the boss$/, (m) => ({ key: "bossApp.noChat", params: { app: m[1] ?? "" }, detail: false })],
+  [/^(.+?) cannot plan now: /, (m) => ({ key: "bossApp.cannotPlan", params: { app: m[1] ?? "" }, detail: true })],
+  // aai-app ext_agents/handover.rs and backup.rs: a backup carries a task on at an agent app's limit
+  [/^(.+) carries on until (.+)'s limit resets \(it resets at (\S+)\)$/, (m) => ({ key: "limit.handover", params: { to: m[1] ?? "", from: m[2] ?? "", time: formatDateTime(m[3] ?? "") }, detail: false })],
+  [/^(.+) carries on until (.+)'s limit resets \(the vendor did not say when it resets\)$/, (m) => ({ key: "limit.handoverUnknown", params: { to: m[1] ?? "", from: m[2] ?? "" }, detail: false })],
+  [/^(.+)'s limit has reset: it carries on with the work (.+) did$/, (m) => ({ key: "limit.back", params: { from: m[1] ?? "", to: m[2] ?? "" }, detail: false })],
+  [/^(.+) cannot be a backup for (.+): (same_vendor|not_found|not_key_or_local|unknown_vendor|two_of_one_vendor)$/, (m) => ({ key: "limit.refused", params: { name: m[1] ?? "", why: t(`limitBackup.unusable.${m[3] ?? ""}`, { app: m[2] ?? "" }) }, detail: false })],
   // aai-app autopilot.rs: why a staffing gap was left for the owner
   [/^the hiring limit for this goal was reached$/, () => ({ key: "autopilot.limit", detail: false })],
   [/^no job profile fits this skill$/, () => ({ key: "autopilot.noProfile", detail: false })],
@@ -160,6 +182,8 @@ const RULES: Rule[] = [
   // aai-app work.rs GOES_ROUND
   [/^it was started again several times and each time came back to wait for an approval without doing anything\b/, () => ({ key: "start.goesRound", detail: false })],
   [/^waiting for your answer$/, () => ({ key: "wait.answer", detail: false })],
+  // aai-runtime engine/lost.rs: the only usable model failed and no other can take over
+  [/^(.+?) on "([^"]+)" (cannot use tools|wrote tool calls that could not be read|did not answer|could not do this work)\b.*? no other model can take it over\./s, (m) => ({ key: `run.${LOST[m[3] ?? ""] ?? "lostFailed"}`, params: { model: m[1] ?? "", provider: m[2] ?? "" }, detail: true })],
   // aai-runtime engine/run_loop.rs EMPTY_ANSWER
   [/^the AI answered with nothing, also when asked again$/, () => ({ key: "run.emptyAnswer", detail: false })],
   [/^the agent run failed$/, () => ({ key: "run.failed", detail: false })],
@@ -248,7 +272,8 @@ const RULES: Rule[] = [
   [/^quota or credit exhausted: /, () => ({ key: "ai.noCredit", detail: true })],
   [/^network error: /, () => ({ key: "ai.notReached", detail: true })],
   // aai-backup error.rs, seen when a backup is checked or restored
-  [/^not an AmericanAI backup archive: /, () => ({ key: "backup.notArchive", detail: true })],
+  // Messages saved before 0.1.5 say AmericanAI where they now say RivoBot.
+  [/^not (?:a RivoBot|an AmericanAI) backup archive: /, () => ({ key: "backup.notArchive", detail: true })],
   // aai-app backups/mod.rs and export.rs
   [/ is not a backup file$/, () => ({ key: "backup.notFound", detail: true })],
   [/ is not an existing folder$/, () => ({ key: "backup.noFolder", detail: true })],
@@ -256,7 +281,7 @@ const RULES: Rule[] = [
   [/^(?:the archive is (?:truncated|corrupt|missing)\b|checksum mismatch for |the archive contains an entry|invalid manifest: |unsafe archive entry |database check failed: |the encrypted archive failed authentication)/, () => ({ key: "backup.damaged", detail: true })],
   [/^wrong passphrase$/, () => ({ key: "backup.wrong", detail: false })],
   [/^the archive is encrypted; a passphrase is required$/, () => ({ key: "backup.needs", detail: false })],
-  [/^(?:the backup was made by a newer version of AmericanAI|unsupported archive format version )/, () => ({ key: "backup.newer", detail: true })],
+  [/^(?:the backup was made by a newer version of (?:RivoBot|AmericanAI)|unsupported archive format version )/, () => ({ key: "backup.newer", detail: true })],
   [/^a staged restore is already pending /, () => ({ key: "backup.pending", detail: true })],
   [/^restore confirmation rejected: /, () => ({ key: "backup.expired", detail: true })],
   // aai-backup restore.rs (a warning of the plan) and aai-app backups/startup.rs (notices at the start)

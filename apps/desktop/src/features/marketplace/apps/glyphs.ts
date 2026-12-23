@@ -32,7 +32,7 @@ const CATEGORY: Record<AppCategory, LucideIcon> = {
 };
 
 const APP: Record<string, LucideIcon> = {
-  // AmericanAI's own
+  // RivoBot's own
   "discord-bot": Bot,
   "discord-updates": Bell,
   // Mail, chat, meetings
@@ -95,6 +95,7 @@ const APP: Record<string, LucideIcon> = {
   "grep-code-search": SearchCode,
   "chrome-devtools": Wrench,
   gitlab: GitMerge,
+  forgejo: GitMerge,
   sentry: Bug,
   circleci: FlaskConical,
   launchdarkly: ToggleRight,

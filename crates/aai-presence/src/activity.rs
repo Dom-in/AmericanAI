@@ -12,18 +12,18 @@ use serde::{Deserialize, Serialize};
 pub const MAX_TEXT_CHARS: usize = 128;
 /// Art asset key of the large image (upload in the Developer Portal).
 pub const LARGE_IMAGE_KEY: &str = "americanai_logo";
-pub const LARGE_TEXT: &str = "AmericanAI";
+pub const LARGE_TEXT: &str = "RivoBot";
 /// Art asset key of the small "working" badge.
 pub const SMALL_WORKING_KEY: &str = "working";
 /// Art asset key of the small "idle" badge.
 pub const SMALL_IDLE_KEY: &str = "idle";
-pub const BUTTON_LABEL: &str = "Try AmericanAI";
-pub const BUTTON_URL: &str = "https://github.com/Dom-in/AmericanAI";
+pub const BUTTON_LABEL: &str = "Try RivoBot";
+pub const BUTTON_URL: &str = "https://github.com/Domin-Studio/RivoBot";
 
 /// The activity sent with `SET_ACTIVITY`, in Discord's field names.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Activity {
-    /// 0 = "Playing", the only type that shows as "Playing AmericanAI".
+    /// 0 = "Playing", the only type that shows as "Playing RivoBot".
     #[serde(rename = "type")]
     pub kind: u8,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -122,7 +122,7 @@ pub fn build_activity(state: &PresenceState, settings: &PresenceSettings) -> Opt
 
     let (details, line, small): (String, Option<String>, Option<(&str, String)>) = if state.locked {
         // Nothing about the work while the app is locked.
-        ("Using AmericanAI".to_owned(), None, None)
+        ("Using RivoBot".to_owned(), None, None)
     } else if state.stopped {
         (
             running,
@@ -144,7 +144,7 @@ pub fn build_activity(state: &PresenceState, settings: &PresenceSettings) -> Opt
             Some((SMALL_IDLE_KEY, "Idle".to_owned())),
         )
     } else {
-        ("Using AmericanAI".to_owned(), None, None)
+        ("Using RivoBot".to_owned(), None, None)
     };
 
     let (small_image, small_text) = match small {

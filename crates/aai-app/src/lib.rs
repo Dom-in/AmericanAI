@@ -1,4 +1,4 @@
-//! AmericanAI composition root.
+//! RivoBot composition root.
 //!
 //! [`AppCore`] wires the subsystems together. The desktop app, the Bridge
 //! service and integration tests all construct one of these; none of them
@@ -19,6 +19,8 @@ pub mod audit;
 pub mod automations;
 pub mod autopilot;
 pub mod backups;
+pub mod boss_app;
+mod boss_planner;
 pub mod bridge;
 pub mod chat;
 pub mod checkup;
@@ -328,9 +330,12 @@ pub struct AppCore {
 }
 
 /// The operating system's credential store, under this application's name.
+///
+/// The service name stays "AmericanAI" after the rename to RivoBot: it is where the keys saved
+/// by every earlier version are filed, and the credential store cannot list them to move them.
 #[cfg(not(feature = "test-profile"))]
 pub fn credential_store() -> Arc<dyn SecretStore> {
-    Arc::new(aai_gateway::KeyringStore::new("AmericanAI"))
+    Arc::new(aai_gateway::KeyringStore::new("AmericanAI")) // rebrand:keep: stored keys
 }
 
 /// Secrets of a test profile: in memory, one store for the whole process, gone
@@ -925,6 +930,8 @@ impl AppCore {
                 notifications: notifications.clone(),
             }));
         let assistant_owner = Arc::new(std::sync::RwLock::new(None));
+        // Set once the agent apps exist, below.
+        let boss_cli: Arc<std::sync::OnceLock<boss_planner::BossCli>> = Arc::default();
         let assistant = aai_assistant::Assistant::builder(
             db.clone(),
             bus.clone(),
@@ -938,6 +945,7 @@ impl AppCore {
             router: router.clone(),
             emergency_stop: emergency_stop.clone(),
             owner: assistant_owner.clone(),
+            boss_cli: boss_cli.clone(),
         }))
         .build();
 
@@ -1042,6 +1050,8 @@ impl AppCore {
             repos,
             bridge: Arc::default(),
         };
+        // The assistant's planning desk plans with the same parts.
+        let _ = boss_cli.set(core.boss_cli());
         automation_starter.bind(core.clone());
         automation_checks.bind(core.clone());
         ext_work.bind(core.clone());

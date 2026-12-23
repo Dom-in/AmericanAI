@@ -5,6 +5,7 @@
  */
 import { localizeFields, localizeTable, plural, t } from "@/lib/i18n";
 import { modelReason } from "@/lib/modelReasons";
+import type { BossAppOption } from "./bossApps";
 import { TIER_LABEL, TIER_RANK, isTry, makeId, sameTarget, tryFromOption, validateChain } from "@/features/fallback-blocks/logic";
 import type { ModelOption, TryTarget } from "@/features/fallback-blocks/types";
 import type {
@@ -71,13 +72,15 @@ export function connectionKindsIn(kinds: readonly ConnectionKind[]): ConnectionK
 export interface WizardDraft {
   basics: CompanyBasics;
   boss_item_id: string | null;
+  /** The coding app the boss works in instead of a model (an external agent id); null for a model. */
+  boss_app_id: string | null;
   /** The boss's chain as last saved in the embedded editor; null until a boss is chosen. */
   boss_chain: ChainStep[] | null;
   boss_staffing_mode: BossStaffingMode;
 }
 
 export function emptyDraft(): WizardDraft {
-  return { basics: { name: "", mission: "", template_id: null }, boss_item_id: null, boss_chain: null, boss_staffing_mode: "ask_me" };
+  return { basics: { name: "", mission: "", template_id: null }, boss_item_id: null, boss_app_id: null, boss_chain: null, boss_staffing_mode: "ask_me" };
 }
 
 // ---- Basics ---------------------------------------------------------------------------
@@ -185,25 +188,45 @@ export interface BossCandidate {
   selectable: boolean;
   /** Why it cannot be the boss, in plain words; null when it can. */
   reason: string | null;
+  /** It can be the boss, but staffing advises against it: what may not work, in plain words. Null otherwise. */
+  warning: string | null;
 }
 
 /**
  * Rate every pool item for the CEO seat. The verdict is the backend's (the
  * report from `checkEligibility("ceo", poolProbeChain(items))`); an item the
  * report does not mention is not selectable. An item that is not ready is not
- * selectable whatever the report says, with its status as the reason. Selectable ones come first,
- * strongest tier first.
+ * selectable whatever the report says, with its status as the reason. One only
+ * advice is against (unrated, a lower tier, a missing capability) is the owner's
+ * choice: selectable, with the warning. Those that fit come first, then those with
+ * a warning, strongest tier first.
  */
 export function bossCandidates(items: readonly ConnectedPoolItem[], report: EligibilityReport): BossCandidate[] {
   const out = items.map((item): BossCandidate => {
     // Status first: the backend rates a non-ready item as not eligible with a reason unrelated to its status.
-    if (!STATUS_INFO[item.status].usable) return { item, selectable: false, reason: item.status_message ? modelReason(item.status_message) : STATUS_REASON[item.status] };
+    if (!STATUS_INFO[item.status].usable) return { item, selectable: false, reason: item.status_message ? modelReason(item.status_message) : STATUS_REASON[item.status], warning: null };
     const verdict = report.steps[item.id];
-    if (!verdict) return { item, selectable: false, reason: t("companyWizard.notChecked") };
-    if (!verdict.eligible) return { item, selectable: false, reason: (verdict.reason && modelReason(verdict.reason)) ?? bossMinimumText(report) ?? t("companyWizard.notAllowedBoss") };
-    return { item, selectable: true, reason: null };
+    if (!verdict) return { item, selectable: false, reason: t("companyWizard.notChecked"), warning: null };
+    const said = (verdict.reason && modelReason(verdict.reason)) ?? bossMinimumText(report) ?? t("companyWizard.notAllowedBoss");
+    if (!verdict.eligible && verdict.advice === true) return { item, selectable: true, reason: null, warning: said };
+    if (!verdict.eligible) return { item, selectable: false, reason: said, warning: null };
+    return { item, selectable: true, reason: null, warning: null };
   });
-  return out.sort((a, b) => Number(b.selectable) - Number(a.selectable) || TIER_RANK[b.item.tier] - TIER_RANK[a.item.tier] || a.item.display_name.localeCompare(b.item.display_name) || a.item.account_name.localeCompare(b.item.account_name));
+  const fit = (c: BossCandidate) => (!c.selectable ? 0 : c.warning ? 1 : 2);
+  return out.sort((a, b) => fit(b) - fit(a) || TIER_RANK[b.item.tier] - TIER_RANK[a.item.tier] || a.item.display_name.localeCompare(b.item.display_name) || a.item.account_name.localeCompare(b.item.account_name));
+}
+
+/** The boss's models the owner was warned about (the boss and its chain), with the warning, in chain order. */
+export function chainWarnings(draft: WizardDraft, ctx: WizardContext): { name: string; warning: string }[] {
+  const out: { name: string; warning: string }[] = [];
+  for (const step of (draft.boss_chain ?? []).filter(isTry)) {
+    const target = step.target;
+    const hit = (ctx.candidates ?? []).find(
+      (c) => c.warning && c.item.model_id === target.model_id && (target.kind === "provider" ? c.item.provider === target.provider && c.item.connection !== "local" : c.item.account_id === target.account_id),
+    );
+    if (hit?.warning && !out.some((w) => w.name === hit.item.display_name)) out.push({ name: hit.item.display_name, warning: hit.warning });
+  }
+  return out;
 }
 
 /** "A boss needs a Frontier model or better." from the report's minimum tier. */
@@ -229,8 +252,17 @@ export function initialBossChain(item: ConnectedPoolItem, newId: () => string = 
  * chain; choosing the same one again keeps the chain as it is.
  */
 export function chooseBoss(draft: WizardDraft, item: ConnectedPoolItem, newId: () => string = makeId): WizardDraft {
-  if (draft.boss_item_id === item.id && draft.boss_chain) return draft;
-  return { ...draft, boss_item_id: item.id, boss_chain: initialBossChain(item, newId) };
+  if (draft.boss_item_id === item.id && draft.boss_chain) return draft.boss_app_id === null ? draft : { ...draft, boss_app_id: null };
+  return { ...draft, boss_item_id: item.id, boss_app_id: null, boss_chain: initialBossChain(item, newId) };
+}
+
+/**
+ * Put the boss in a coding app. It has no fallback chain: it never switches to another AI. It cannot
+ * set up its hires' models there either, so that starts as "I'll do it myself" (the owner may change it).
+ */
+export function chooseBossApp(draft: WizardDraft, agentId: string): WizardDraft {
+  if (draft.boss_app_id === agentId) return draft;
+  return { ...draft, boss_item_id: null, boss_app_id: agentId, boss_chain: null, boss_staffing_mode: "off" };
 }
 
 export type BossPlace = "first" | "later" | "missing";
@@ -257,6 +289,12 @@ export interface WizardContext {
   templates: readonly WizardTemplate[];
   /** Null until the pool and its eligibility have loaded. */
   candidates: readonly BossCandidate[] | null;
+  /** Coding apps with the owner's sign-in; null or absent until loaded (or when they could not be read). */
+  apps?: readonly BossAppOption[] | null;
+}
+
+export function selectedApp(draft: WizardDraft, ctx: WizardContext): BossAppOption | null {
+  return ctx.apps?.find((a) => a.choice.agent_id === draft.boss_app_id) ?? null;
 }
 
 export function selectedCandidate(draft: WizardDraft, ctx: WizardContext): BossCandidate | null {
@@ -270,6 +308,12 @@ export function stepProblem(step: StepId, draft: WizardDraft, ctx: WizardContext
       return firstBasicsError(validateBasics(draft.basics, ctx.templates));
     case "boss": {
       if (!ctx.candidates) return t("companyWizard.waitingAgents");
+      if (draft.boss_app_id) {
+        const app = selectedApp(draft, ctx);
+        if (!app) return t("companyWizard.chosenGone");
+        if (!app.selectable) return t("companyWizard.cannotBeBoss", { name: app.label, reason: app.reason ?? t("companyWizard.notAllowed") });
+        return null;
+      }
       if (!draft.boss_item_id) return t("companyWizard.chooseBoss");
       const chosen = selectedCandidate(draft, ctx);
       if (!chosen) return t("companyWizard.chosenGone");
@@ -277,6 +321,7 @@ export function stepProblem(step: StepId, draft: WizardDraft, ctx: WizardContext
       return null;
     }
     case "chain": {
+      if (draft.boss_app_id) return null;
       if (!draft.boss_chain) return t("companyWizard.chooseBossFirst");
       const models = toModelOptions((ctx.candidates ?? []).map((c) => c.item));
       const error = validateChain(draft.boss_chain, models, null).find((i) => i.severity === "error");
@@ -303,15 +348,30 @@ export function furthestReachable(draft: WizardDraft, ctx: WizardContext): numbe
   return STEPS.length - 1;
 }
 
-export function buildCreateRequest(draft: WizardDraft, ctx: WizardContext): CreateCompanyRequest | null {
+/**
+ * `acceptWarnings`: the owner answered "Keep models with warnings?" for the boss's models.
+ * Without it a draft with warnings builds nothing: the wizard asks first, as the employee-page editor does.
+ */
+export function buildCreateRequest(draft: WizardDraft, ctx: WizardContext, acceptWarnings = false): CreateCompanyRequest | null {
   if (stepProblem("review", draft, ctx)) return null;
+  const basics = { name: draft.basics.name.trim(), mission: draft.basics.mission.trim(), template_id: draft.basics.template_id };
+  const app = draft.boss_app_id ? selectedApp(draft, ctx) : null;
+  if (app) {
+    return { basics, boss: null, boss_app: app.choice.agent_id, boss_chain: { version: 1, employee_id: DRAFT_BOSS_ID, steps: [] }, boss_staffing_mode: draft.boss_staffing_mode, accept_warnings: false, boss_title: t("companyWizard.bossTitle") };
+  }
   const chosen = selectedCandidate(draft, ctx);
   if (!chosen || !draft.boss_chain) return null;
+  const warned = chainWarnings(draft, ctx).length > 0;
+  if (warned && !acceptWarnings) return null;
   return {
-    basics: { name: draft.basics.name.trim(), mission: draft.basics.mission.trim(), template_id: draft.basics.template_id },
+    basics,
     boss: bossChoice(chosen.item),
+    boss_app: null,
     boss_chain: { version: 1, employee_id: DRAFT_BOSS_ID, steps: draft.boss_chain },
     boss_staffing_mode: draft.boss_staffing_mode,
+    // Only the warnings the owner just confirmed are accepted.
+    accept_warnings: warned,
+    boss_title: t("companyWizard.bossTitle"),
   };
 }
 
@@ -388,6 +448,7 @@ function sentence(text: string): string {
 export function summarise(draft: WizardDraft, ctx: WizardContext): SummaryRow[] {
   const template = ctx.templates.find((t) => t.id === draft.basics.template_id) ?? null;
   const chosen = selectedCandidate(draft, ctx);
+  const app = draft.boss_app_id ? selectedApp(draft, ctx) : null;
   const items = (ctx.candidates ?? []).map((c) => c.item);
   const mode = MODE_OPTIONS.find((m) => m.value === draft.boss_staffing_mode);
   const chain = draft.boss_chain ?? [];
@@ -401,18 +462,35 @@ export function summarise(draft: WizardDraft, ctx: WizardContext): SummaryRow[] 
       value: template ? t("companyWizard.templateValue", { name: template.name }) : t("companyWizard.blankCompany"),
       detail: template ? plural("companyWizard.templateHires", Math.max(0, template.headcount - 1)) : t("companyWizard.onlyBoss"),
     },
-    {
+    app
+      ? { step: "boss", label: t("companyWizard.rowBoss"), value: app.label, detail: t("bossApp.reviewDetail", { app: app.choice.app, cost: app.cost }) }
+      : {
       step: "boss",
       label: t("companyWizard.rowBoss"),
       value: chosen ? `${chosen.item.display_name}, ${chosen.item.provider_name}` : t("companyWizard.notChosen"),
       detail: chosen ? t("companyWizard.bossDetail", { connection: CONNECTION_LABEL[chosen.item.connection], account: chosen.item.account_name, tier: TIER_LABEL[chosen.item.tier] }) : null,
     },
-    {
+    app
+      ? { step: "chain", label: t("companyWizard.rowFallbacks"), value: t("companyWizard.noFallbacks"), detail: t("bossApp.noChain", { app: app.choice.app }) }
+      : {
       step: "chain",
       label: t("companyWizard.rowFallbacks"),
       value: draft.boss_chain ? (fallbacks <= 0 ? t("companyWizard.noFallbacks") : plural("companyWizard.fallbackCount", fallbacks)) : t("companyWizard.notSet"),
       detail: draft.boss_chain ? sentence(describeChain(chain, items).join(t("companyWizard.chainThen"))) : null,
     },
     { step: "team", label: t("companyWizard.rowTeam"), value: mode?.title ?? draft.boss_staffing_mode, detail: mode?.explanation ?? null },
+    ...warningRows(app ? [] : chainWarnings(draft, ctx)),
+  ];
+}
+
+function warningRows(warnings: readonly { name: string; warning: string }[]): SummaryRow[] {
+  if (warnings.length === 0) return [];
+  return [
+    {
+      step: "chain",
+      label: t("ownerChoice.rowWarnings"),
+      value: warnings.map((w) => w.name).join(", "),
+      detail: warnings.map((w) => t("ownerChoice.warningLine", { name: w.name, warning: w.warning })).join(" "),
+    },
   ];
 }

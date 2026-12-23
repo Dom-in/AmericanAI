@@ -37,7 +37,7 @@ export default {
   moved: "O GitHub agora é um aplicativo do Marketplace.",
   movedLink: "Abrir GitHub",
   stopsTitle: "Isto deixa de funcionar",
-  stopsRepos: "Estes repositórios saem do AmericanAI, com configurações e histórico daqui: {names}",
+  stopsRepos: "Estes repositórios saem do RivoBot, com configurações e histórico daqui: {names}",
   stopsAutomations: "Estas automações não iniciam mais: {names}",
   stopsChannels: "Estes canais não recebem mais novidades sobre eles: {names}",
   stopsTools: "Os funcionários perdem as ferramentas do GitHub.",

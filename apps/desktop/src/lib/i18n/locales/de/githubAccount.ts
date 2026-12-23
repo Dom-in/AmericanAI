@@ -63,7 +63,7 @@ export default {
   replaceTitle: "Neues Token für {name}",
   disconnect: "Trennen",
   disconnectTitle: "{name} trennen?",
-  disconnectBody: "Das Token wird von diesem Computer gelöscht. Damit verbundene Repositorys werden samt Einstellungen und Verlauf aus AmericanAI entfernt. Ihre Ordner bleiben.",
+  disconnectBody: "Das Token wird von diesem Computer gelöscht. Damit verbundene Repositorys werden samt Einstellungen und Verlauf aus RivoBot entfernt. Ihre Ordner bleiben.",
   disconnected: "Getrennt",
   disconnectFailed: "Trennen nicht möglich",
   revokeLater: "Das Token selbst funktioniert weiter, bis Sie es auf GitHub löschen. Der Link folgt im nächsten Schritt.",

@@ -222,7 +222,7 @@ Implement the app-side traits:
   when their permission set holds `shell.run`.
 - `InstallTaskSink::create_install_task` creates a task assigned to that
   employee through aai-tasks, using the given title and body. All of that
-  text is AmericanAI's; none comes from a repository.
+  text is RivoBot's; none comes from a repository.
 - `InstallNotifier::install_finished` records an owner notification and an
   activity entry with the request id, tool, final state, version or error,
   and who did it. This gives the owner the result even after hiding the
@@ -254,7 +254,7 @@ match install.use_preapproval(employee_id, &args, now).await? {
   the owner as usual, and nothing here suppresses or answers it.
 - **PATH after install.** The installer updates PATH for new processes, but
   this process's PATH is stale. If winget succeeds and the verify probe
-  cannot find the tool, the request ends `failed` with "restart AmericanAI
+  cannot find the tool, the request ends `failed` with "restart RivoBot
   and it will be checked again". To avoid that restart, refresh PATH from
   the registry before verifying. That refresh belongs in the app.
 

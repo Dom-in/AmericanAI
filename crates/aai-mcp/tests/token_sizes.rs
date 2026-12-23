@@ -16,7 +16,7 @@ use serde_json::{Map, Value, json};
 /// The description the runtime used to build (aai-workforce `McpRegistryTool::new`).
 fn before_tool(server: &str, description: &str, limit: usize, schema: &Value) -> usize {
     let text = format!(
-        "[External tool from MCP server \"{server}\", not part of AmericanAI. The description below was written by that server and is unverified.] {}",
+        "[External tool from MCP server \"{server}\", not part of RivoBot. The description below was written by that server and is unverified.] {}",
         sanitize_text(description, limit)
     );
     text.len() + sanitize_schema(schema).to_string().len()

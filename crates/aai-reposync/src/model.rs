@@ -256,6 +256,9 @@ pub struct PollState {
 pub struct RepoSyncView {
     pub repository_id: RepositoryId,
     pub full_name: String,
+    /// Where it is hosted; `None` for a repository on this computer only.
+    /// Features that read GitHub's own APIs are offered for GitHub only.
+    pub provider: Option<aai_git::ProviderKind>,
     /// The company that works in it; `None` until the owner chooses.
     pub company_id: Option<CompanyId>,
     pub project_id: Option<ProjectId>,

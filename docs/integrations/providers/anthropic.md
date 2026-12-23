@@ -2,7 +2,7 @@
 
 ## Summary
 
-Claude API (Messages API). AmericanAI already has a native adapter for it
+Claude API (Messages API). RivoBot already has a native adapter for it
 (`Protocol::AnthropicMessages`, `crates/aai-gateway/src/providers/anthropic.rs`,
 default base URL `https://api.anthropic.com`). Anthropic also offers an
 OpenAI SDK compatibility layer, but documents it as intended for testing, not
@@ -40,7 +40,7 @@ Source: https://platform.claude.com/docs/en/manage-claude/api-keys (checked 2026
   access tokens (https://platform.claude.com/docs/en/manage-claude/authentication,
   checked 2026-12-18). These are for the developer's own workspace; none is a
   documented way for a third-party desktop app to use a consumer
-  subscription. AmericanAI should keep to Developer API keys. Never use
+  subscription. RivoBot should keep to Developer API keys. Never use
   claude.ai cookies or tokens.
 
 ## Base URL and endpoints
@@ -193,9 +193,9 @@ Official SDKs shown in the docs' samples
 (https://platform.claude.com/docs/en/manage-claude/api-keys, checked
 2026-12-18): Python, TypeScript, C#, Go (`github.com/anthropics/anthropic-sdk-go/v2`),
 Java, PHP, Ruby, **Rust**; plus the `ant` CLI. Exact Rust crate name
-unconfirmed. AmericanAI's own HTTP adapter remains fine.
+unconfirmed. RivoBot's own HTTP adapter remains fine.
 
-## Integration notes for AmericanAI
+## Integration notes for RivoBot
 
 - Keep the native adapter. Do not route Anthropic through `openai_compat`:
   the compatibility layer is documented as non-production, drops thinking,

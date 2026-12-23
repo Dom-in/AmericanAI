@@ -175,9 +175,24 @@ impl Dispatcher {
             )));
         }
 
-        let run = self.engine.store().get(run_id).await?;
+        let mut run = self.engine.store().get(run_id).await?;
         if let Some(agent) = self.external_agent(assignee).await? {
             return self.work_external(task, run, &agent, resumed).await;
+        }
+        // A backup model carried the run on for an agent app the employee no
+        // longer works through: the run is their own again, with their own
+        // model needs and no longer confined to the task's folder.
+        if let Some(s) = run.state.stand_in.take() {
+            run.state.needs = s.own_needs;
+            self.engine.store().save(&mut run).await?;
+            if let Some(x) = &self.external {
+                x.backup_ended(
+                    &task,
+                    &run,
+                    "the employee no longer works through the agent app",
+                )
+                .await;
+            }
         }
         // Still held for a person's decision: there is nothing to drive yet.
         if run.status == AgentStatus::WaitingForApproval

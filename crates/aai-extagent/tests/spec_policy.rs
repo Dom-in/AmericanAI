@@ -171,7 +171,7 @@ async fn launch_policy_denies_holds_and_consumes() {
     assert!(
         request
             .reason
-            .contains("outside AmericanAI's per-tool approvals")
+            .contains("outside RivoBot's per-tool approvals")
     );
     assert!(
         request.reason.contains("WARNING"),

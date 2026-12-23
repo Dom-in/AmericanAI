@@ -1,4 +1,4 @@
-//! AmericanAI reverse-engineering tools: read-only, static analysis of
+//! RivoBot reverse-engineering tools: read-only, static analysis of
 //! binaries, file formats and archives for the Reverse Engineer job.
 //!
 //! Every tool here only *reads* bytes and describes them. None executes,

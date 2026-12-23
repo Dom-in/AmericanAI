@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "The main window: window chrome controls, backend event subscription, and the AmericanAI command set. No shell, filesystem, HTTP or dialog access.",
+  "description": "The main window: window chrome controls, backend event subscription, and the RivoBot command set. No shell, filesystem, HTTP or dialog access.",
   "windows": [
     "main"
   ],
@@ -330,6 +330,11 @@
     "allow-ext-agent-set-repo-trusted",
     "allow-ext-agent-staffing",
     "allow-ext-agent-set-staffing",
+    "allow-boss-app-choices",
+    "allow-boss-app-of",
+    "allow-boss-app-set",
+    "allow-ext-agent-limit-plan",
+    "allow-ext-agent-set-limit-plan",
     "allow-ext-agent-allow-files",
     "allow-vendor-sign-ins",
     "allow-vendor-sign-in",
@@ -409,6 +414,8 @@
     "allow-github-repositories",
     "allow-github-disconnect",
     "allow-github-open-page",
+    "allow-forgejo-connect",
+    "allow-forgejo-open-tokens",
     "allow-git-connect-repository",
     "allow-repo-finish-choices",
     "allow-repo-finish-choice-set",

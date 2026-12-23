@@ -36,7 +36,7 @@ function builtin(skill: string, over: Partial<MarketItem> = {}): MarketItem {
     summary: `Use when you need ${skill}.`,
     description: `Does ${skill}. Use when you need ${skill}.`,
     category: "productivity",
-    publisher: "AmericanAI",
+    publisher: "RivoBot",
     official: true,
     impersonation: false,
     featured: false,
@@ -77,7 +77,7 @@ function official(skill: string, over: Partial<MarketItem> = {}): MarketItem {
   return builtin(skill, {
     key: `official:${skill}`,
     package_id: `americanai.market.${skill}`,
-    origin: { kind: "official", url: `https://github.com/Dom-in/AmericanAI/tree/abc/marketplace/skills/${skill}` },
+    origin: { kind: "official", url: `https://github.com/Domin-Studio/RivoBot/tree/abc/marketplace/skills/${skill}` },
     ...over,
   });
 }
@@ -93,7 +93,7 @@ function market(items: MarketItem[]): Marketplace {
 
 describe("Skills tab helpers", () => {
   it("only built-ins are featured or official", () => {
-    const fake = listed("acme.fake", { featured: true, official: true, publisher: "AmericanAI", impersonation: true });
+    const fake = listed("acme.fake", { featured: true, official: true, publisher: "RivoBot", impersonation: true });
     const official = builtin("meeting-actions", { featured: true });
     const items = [official, builtin("runbook"), fake];
     expect(featuredItems(items).map((i) => i.key)).toEqual(["builtin:meeting-actions"]);
@@ -127,12 +127,12 @@ describe("Skills tab", () => {
   it("shows the Essentials pack and featured built-ins, then the others", () => {
     const out = text(createElement(SkillsListView, { market: market([builtin("meeting-actions", { featured: true }), builtin("release-notes", { category: "documents", requires_apps: ["github"] })]), query: "", category: null }));
     expect(out).toContain("Featured");
-    expect(out).toContain("AmericanAI Essentials");
+    expect(out).toContain("RivoBot Essentials");
     expect(out).toContain("Add all");
     expect(out.indexOf("More skills")).toBeGreaterThan(out.indexOf("Featured"));
     expect(out.indexOf("More skills")).toBeLessThan(out.indexOf("Needs the GitHub app"));
     expect(out).toContain("Needs the GitHub app");
-    expect(out).toContain("by AmericanAI");
+    expect(out).toContain("by RivoBot");
     expect(out).toContain("Official");
     expect(out).not.toMatch(/install(s|ed)? count|rating|downloads/i);
   });
@@ -140,7 +140,7 @@ describe("Skills tab", () => {
   it("shows the empty state when there is nothing", () => {
     const out = text(createElement(SkillsListView, { market: market([]), query: "", category: null }));
     expect(out).toContain("No skills to show");
-    expect(out).not.toContain("AmericanAI Essentials");
+    expect(out).not.toContain("RivoBot Essentials");
     expect(out).toContain("No sources yet");
   });
 
@@ -173,16 +173,16 @@ describe("Skills tab", () => {
     expect(out).toContain("New host: api.example.com");
   });
 
-  it("a package that only claims to be AmericanAI is flagged", () => {
-    const out = text(createElement(SkillDetailView, { market: market([listed("acme.fake", { publisher: "AmericanAI", impersonation: true })]), itemId: "src:acme.fake" }));
-    expect(out).toContain("Not from AmericanAI");
+  it("a package that only claims to be RivoBot is flagged", () => {
+    const out = text(createElement(SkillDetailView, { market: market([listed("acme.fake", { publisher: "RivoBot", impersonation: true })]), itemId: "src:acme.fake" }));
+    expect(out).toContain("Not from RivoBot");
     expect(out).toContain("Unverified");
     expect(out).not.toContain("Official:");
   });
 
   it("the Essentials page lists what it contains", () => {
     const out = text(createElement(SkillDetailView, { market: market([builtin("meeting-actions"), builtin("runbook", { state: { state: "added" } })]), itemId: "essentials" }));
-    expect(out).toContain("AmericanAI Essentials");
+    expect(out).toContain("RivoBot Essentials");
     expect(out).toContain("meeting actions");
     expect(out).toContain("runbook");
     expect(out).toContain("How it works");
@@ -201,12 +201,12 @@ describe("official downloads", () => {
     expect(filterItems([item], "", "marketing-sales")).toEqual([item]);
     expect(out).toContain("Download");
     expect(out).not.toContain("Downloaded");
-    expect(out).not.toContain("AmericanAI Essentials");
+    expect(out).not.toContain("RivoBot Essentials");
     const detail = page(item);
     expect(detail).toContain("It is not part of the app");
     expect(detail).toContain("Files on GitHub");
     expect(detail).toContain("Websites it expects to use");
-    expect(detail).not.toContain("built into AmericanAI");
+    expect(detail).not.toContain("built into RivoBot");
     expect(detail).not.toContain("Who has it");
   });
 

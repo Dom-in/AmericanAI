@@ -23,7 +23,7 @@ const COPY: Record<FailureKind, FailureCopy> = {
   timeout: { title: "Timed out", advice: "The AI service did not answer in time. Try again, or switch to another account or model." },
   decode: { title: "Unexpected response", advice: "The answer from the AI service could not be read. Try again; if it keeps happening, the address may not belong to a compatible service." },
   no_route: { title: "No usable account for this model", advice: "Every account with this model is paused after errors, switched off or over its monthly limit. Wait a little, clear the error in AI Accounts, or pick another model." },
-  internal: { title: "Internal error", advice: "Something failed inside AmericanAI. The log file in the data folder has the details." },
+  internal: { title: "Internal error", advice: "Something failed inside RivoBot. The log file in the data folder has the details." },
 };
 
 /** OpenAI refuses the ChatGPT plan itself (`aai_gateway::profiles::chatgpt_plan`): there is no key to replace. */
@@ -50,7 +50,7 @@ export function errorReference(code: string | null | undefined, kind?: string | 
 
 /** What "copy details" puts on the clipboard. */
 export function errorReport(reference: string, message: string, at: Date = new Date()): string {
-  return `AmericanAI error ${reference}\n${at.toISOString()}\n${message}`;
+  return `RivoBot error ${reference}\n${at.toISOString()}\n${message}`;
 }
 
 export const FAILURE_CLASS_LABEL: Record<FailureClass, string> = {

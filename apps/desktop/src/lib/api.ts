@@ -124,7 +124,7 @@ export async function call<T>(command: string, args?: Record<string, unknown>): 
 // ---- provider catalogue (aai-gateway/src/catalog.rs) -----------------------
 
 /**
- * aai-gateway `ProviderKind` serde names, in `ProviderKind::ALL` order (47 kinds).
+ * aai-gateway `ProviderKind` serde names, in `ProviderKind::ALL` order (73 kinds).
  * The type stays open: a newer backend may send a kind this build does not list.
  */
 export const KNOWN_PROVIDER_KINDS = [
@@ -173,6 +173,32 @@ export const KNOWN_PROVIDER_KINDS = [
   "baseten",
   "jan",
   "gpt4all",
+  "meta_model_api",
+  "nebius",
+  "scaleway",
+  "ovhcloud",
+  "ionos",
+  "upstage",
+  "reka",
+  "featherless",
+  "chutes",
+  "friendli",
+  "nscale",
+  "venice",
+  "requesty",
+  "stepfun",
+  "pollinations",
+  "parasail",
+  "inference_net",
+  "nano_gpt",
+  "gmi_cloud",
+  "volcengine_ark",
+  "llamafile",
+  "koboldcpp",
+  "text_generation_webui",
+  "docker_model_runner",
+  "lemonade",
+  "foundry_local",
   "chat_gpt_plan",
   "paired_device",
 ] as const;

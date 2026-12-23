@@ -84,7 +84,7 @@ pub async fn prepare_data_folder(
             return Err(CoreError::Storage(format!(
                 "a restore was being applied and could not be completed or undone (step {step}: {cause}). \
                  The database was not opened so nothing is lost; the replaced data is kept in the .aai-restore folder. \
-                 Close anything that may be using the data folder and start AmericanAI again to continue the restore."
+                 Close anything that may be using the data folder and start RivoBot again to continue the restore."
             )));
         }
         Err(BackupError::StagedRestoreUnusable(reason)) => {
@@ -122,12 +122,12 @@ pub async fn prepare_data_folder(
         Ok(None) => {}
         Err(e @ BackupError::NewerSchema { .. }) => {
             return Err(CoreError::Conflict(format!(
-                "this data was written by a newer version of AmericanAI; install that version or newer to open it ({e})"
+                "this data was written by a newer version of RivoBot; install that version or newer to open it ({e})"
             )));
         }
         Err(e) => {
             return Err(CoreError::Storage(format!(
-                "this version of AmericanAI needs to update the database format, and a copy of the database could not be kept first, so it was left untouched: {e}"
+                "this version of RivoBot needs to update the database format, and a copy of the database could not be kept first, so it was left untouched: {e}"
             )));
         }
     }

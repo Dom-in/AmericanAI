@@ -106,7 +106,7 @@ impl HttpTransport {
         let client = reqwest::Client::builder()
             .redirect(reqwest::redirect::Policy::none())
             .connect_timeout(connect_timeout)
-            .user_agent(concat!("AmericanAI-MCP/", env!("CARGO_PKG_VERSION")))
+            .user_agent(concat!("RivoBot-MCP/", env!("CARGO_PKG_VERSION")))
             .build()
             .map_err(|e| McpError::Transport(format!("HTTP client: {e}")))?;
         let (events, _) = broadcast::channel(64);

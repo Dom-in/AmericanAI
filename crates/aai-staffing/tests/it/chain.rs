@@ -270,6 +270,63 @@ fn eligibility_report_gives_a_verdict_per_try_block() {
 }
 
 #[test]
+fn eligibility_report_marks_the_owners_choice_with_its_warnings() {
+    let f = fixture();
+    let small = model("c", "small", Price::paid(0.1, 0.1));
+    let accepted = aai_staffing::UnratedOverride {
+        id: "o1".into(),
+        employee_id: f.director.employee_id,
+        model: small.facts.key.clone(),
+        reason: "owner's choice".into(),
+        granted_by: "user".into(),
+        session_id: "s".into(),
+        granted_at: chrono::Utc::now(),
+        revoked_at: None,
+        revoked_by: None,
+        revoke_reason: None,
+        accepts: vec!["tier_too_low".into()],
+    };
+    let mut snap = f.snap.clone();
+    snap.overrides.push(accepted);
+    let chain = Chain::new(
+        f.director.employee_id,
+        vec![
+            try_step("ok", provider("b", "other")),
+            try_step("chosen", provider("c", "small")),
+            ask(),
+        ],
+    );
+    let r = eligibility_report(
+        &chain,
+        &f.director,
+        &snap,
+        &f.accounts,
+        &Requirements::default(),
+    );
+    // Allowed by the owner's choice: still eligible, with the warnings they accepted.
+    let chosen = &r.steps["chosen"];
+    assert!(chosen.eligible && chosen.owner_choice && !chosen.advice);
+    assert!(
+        chosen.reason.as_deref().unwrap().contains("Light"),
+        "{chosen:?}"
+    );
+    // An ordinary allowed model is no one's choice and carries no warning.
+    let ok = &r.steps["ok"];
+    assert!(ok.eligible && !ok.owner_choice && ok.reason.is_none());
+    // Without the choice the same model is only advised against.
+    let r = eligibility_report(
+        &chain,
+        &f.director,
+        &f.snap,
+        &f.accounts,
+        &Requirements::default(),
+    );
+    assert!(
+        !r.steps["chosen"].eligible && r.steps["chosen"].advice && !r.steps["chosen"].owner_choice
+    );
+}
+
+#[test]
 fn json_matches_the_editor_types() {
     let employee = EmployeeId::new();
     let account = AccountId::new();

@@ -36,7 +36,7 @@ impl Default for TrayTexts {
     fn default() -> Self {
         let s = str::to_string;
         Self {
-            open: s("Open AmericanAI"),
+            open: s("Open RivoBot"),
             working: s("Working now: {n}"),
             idle: s("Nobody is working"),
             pause: s("Pause all work"),
@@ -108,7 +108,7 @@ pub fn view(facts: TrayFacts, texts: &TrayTexts) -> TrayView {
         texts.idle.clone()
     };
     TrayView {
-        tooltip: format!("AmericanAI: {status}"),
+        tooltip: format!("RivoBot: {status}"),
         status,
         pause: if facts.paused {
             texts.resume.clone()
@@ -227,7 +227,7 @@ mod tests {
         let t = TrayTexts::default();
         let v = view(WORKING, &t);
         assert_eq!(v.status, "Working now: 2");
-        assert_eq!(v.tooltip, "AmericanAI: Working now: 2");
+        assert_eq!(v.tooltip, "RivoBot: Working now: 2");
         assert_eq!(v.quit, "Stop the work and quit");
         assert!(v.pause_enabled && v.stop_enabled);
 

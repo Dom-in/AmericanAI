@@ -1,6 +1,6 @@
 export default {
   title: "Neu in v{version}",
-  lead: "AmericanAI wurde aktualisiert. Die wichtigsten Änderungen:",
+  lead: "RivoBot wurde aktualisiert. Die wichtigsten Änderungen:",
   fullNotes: "Alle Versionshinweise",
   gotIt: "Verstanden",
   "v0_1_2.chat": "Aussehen wie ein Messenger: Schreiben Sie Ihren KI-Mitarbeitern und sehen Sie ihnen in einem Chat bei der Arbeit zu.",
@@ -9,6 +9,8 @@ export default {
   "v0_1_2.marketplace": "Ein größerer Marktplatz: mehr fertige Mitarbeiter, Fähigkeiten und Apps, jetzt mit Logos.",
   "v0_1_2.discord": "Schreiben Sie Ihren Mitarbeitern aus Discord, über einen eigenen Bot.",
   "v0_1_2.language": "Fehler und Meldungen der App erscheinen jetzt auch in Ihrer Sprache.",
+  "v0_1_5.bossApp": "Ihr Chef kann jetzt in Claude Code mit Ihrer eigenen Anmeldung planen und antworten: Wählen Sie es unter „Neues Unternehmen“ oder auf der Seite des Chefs. Er nutzt die Limits Ihres Claude-Abos und wechselt nie zu einer anderen KI.",
+  "v0_1_5.anyModel": "Jedes verbundene Modell kann jetzt Chef oder Mitarbeiter sein: Modelle, von denen die App nur abrät, erscheinen mit einer klaren Warnung statt ausgegraut, und Ihre Wahl wird protokolliert.",
   "v0_1_4.autopilot": "Autopilot: Geben Sie Ihrem Chef unter Planung ein Ziel. Er plant, stellt ein, wer fehlt, und startet die Arbeit.",
   "v0_1_4.handOver": "Ein Plan, der auf Ihr OK wartet, hat „An Autopilot übergeben“: Er stellt ein, wer fehlt, und startet.",
   "v0_1_4.newCompany": "Nach „Neue Firma“ öffnet die App das Zielfeld für Ihre neue Firma.",
@@ -19,4 +21,8 @@ export default {
   "v0_1_3.files": "Mitarbeiter, die mit Claude Code arbeiten, können jetzt Dateien ändern, sobald Sie es erlauben.",
   "v0_1_3.bridge": "Bridge-Netzwerk: Nutzen Sie die KI-Modelle Ihres zweiten PCs zu Hause.",
   "v0_1_3.mayDo": "„Was KI darf“ zeigt für jeden Mitarbeiter, was er allein tut und wann er Sie fragt.",
+  "v0_1_5.limitBackup": "Erreicht eine Coding-App wie Claude Code ihr Nutzungslimit, kann eine von Ihnen gewählte Vertretung die Aufgabe bis zum Zurücksetzen weiterführen: die Coding-App eines anderen Unternehmens oder ein KI-Modell mit API-Schlüssel oder auf diesem Computer, nie ein anderes Konto derselben App.",
+  "v0_1_5.limitBackupCost": "Jede Vertretung zeigt, was sie kostet. Die Seite der Aufgabe zeigt, wer gerade arbeitet und bis wann.",
+  "v0_1_5.rename": "AmericanAI heißt jetzt RivoBot: neuer Name, neues Symbol und Mitarbeiterbilder mit Robotern. Ihre Unternehmen, Mitarbeiter und Einstellungen bleiben erhalten.",
+  "v0_1_5.connections": "Mehr Verbindungen: 20 neue Online-KI-Dienste (kostenpflichtig, einige mit begrenzter kostenloser Stufe), 6 weitere Programme für Modelle auf Ihrem eigenen Computer und Forgejo für Code auf Codeberg oder Ihrem eigenen Server.",
 };

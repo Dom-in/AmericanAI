@@ -10,7 +10,7 @@ export type HelperAppId = "claude-code" | "codex" | "git" | "node" | "rust" | "p
 export type HelperAction = "install" | "update";
 /** Whom a copy is for. "everyone": Windows asks for administrator permission after the click. */
 export type HelperScope = "user" | "everyone";
-/** Who can install an update: a button here, a button here and then Windows' question, the app itself, an administrator, a button here once AmericanAI no longer runs as administrator, or the way it was installed. */
+/** Who can install an update: a button here, a button here and then Windows' question, the app itself, an administrator, a button here once RivoBot no longer runs as administrator, or the way it was installed. */
 export type UpdateRoute = "here" | "here_asking_windows" | "itself" | "needs_admin" | "start_normally" | "elsewhere";
 
 export interface InstalledApp {

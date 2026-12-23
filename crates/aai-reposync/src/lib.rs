@@ -1,4 +1,4 @@
-//! AmericanAI repository sync.
+//! RivoBot repository sync.
 //!
 //! On the Repositories screen the owner picks which connected repositories
 //! agents work on, which branch is the **work branch** (e.g. `dev`), whether

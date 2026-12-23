@@ -211,7 +211,7 @@ pub async fn check_repo_config(worktree: &Worktree) -> ExtResult<()> {
         Ok(())
     } else {
         Err(ExtAgentError::PolicyDenied(format!(
-            "the repository's git config defines {}; AmericanAI will not run git there automatically. Review the worktree by hand",
+            "the repository's git config defines {}; RivoBot will not run git there automatically. Review the worktree by hand",
             bad.join(", ")
         )))
     }
@@ -382,7 +382,7 @@ pub async fn hidden_repo_config(worktree: &Worktree) -> ExtResult<Vec<String>> {
 }
 
 /// Instruction files the CLIs load by themselves. In a connected repository
-/// they are the repository's content; in a folder AmericanAI made they can
+/// they are the repository's content; in a folder RivoBot made they can
 /// only come from an earlier run.
 pub(crate) const INSTRUCTION_FILES: &[&str] = &[
     "claude.md",
@@ -394,7 +394,7 @@ pub(crate) const INSTRUCTION_FILES: &[&str] = &[
 ];
 
 /// Whether any part of `path` is configuration or instructions an agent CLI
-/// loads by itself, at any depth. Used for folders AmericanAI made itself.
+/// loads by itself, at any depth. Used for folders RivoBot made itself.
 pub fn is_agent_file(path: &str) -> bool {
     let p = path.replace('\\', "/").to_ascii_lowercase();
     p.split('/').any(|part| {
@@ -405,7 +405,7 @@ pub fn is_agent_file(path: &str) -> bool {
     })
 }
 
-/// Every agent file in a folder AmericanAI made: whatever git sees at any
+/// Every agent file in a folder RivoBot made: whatever git sees at any
 /// depth, and by name (so ignored files and links count too) at the top of
 /// the worktree and of the folders around it.
 pub async fn agent_files(worktree: &Worktree, own: &OwnFolder) -> ExtResult<Vec<String>> {

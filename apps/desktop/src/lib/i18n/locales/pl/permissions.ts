@@ -43,7 +43,7 @@ export default {
   hardRefusedBody: "Te działania są zawsze odrzucane, niezależnie od tego, ile swobody ma pracownik. Żadne uprawnienie ani zgoda na nie nie pozwoli.",
   noneListed: "Brak na liście",
   "refused.format_disk": "Formatowanie, czyszczenie lub ponowne partycjonowanie dysku",
-  "refused.delete_app_data": "Usuwanie lub nadpisywanie folderu danych AmericanAI albo jego bazy danych",
+  "refused.delete_app_data": "Usuwanie lub nadpisywanie folderu danych RivoBota albo jego bazy danych",
   "refused.disable_audit_log": "Wyłączanie, czyszczenie lub edytowanie dziennika audytu",
   "refused.change_security_policy": "Zmiana zasad bezpieczeństwa, użytkowników lub blokady aplikacji",
   "refused.grant_permissions": "Nadawanie uprawnień lub zatwierdzeń przez pracownika AI, sobie lub komukolwiek",

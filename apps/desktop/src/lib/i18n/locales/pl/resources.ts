@@ -12,7 +12,7 @@ export default {
   knownCostToday: "Znany koszt dzisiaj",
   plusUnknown: {"one": "plus {count} zapytanie o nieznanym koszcie", "few": "plus {count} zapytania o nieznanym koszcie", "many": "plus {count} zapytań o nieznanym koszcie", "other": "plus {count} zapytania o nieznanym koszcie"},
   noUnknown: "brak zapytań o nieznanym koszcie",
-  notice: "Paski limitów pojawiają się tylko tam, gdzie limit jest naprawdę znany: obecnie jest to miesięczny budżet ustawiony na koncie. Usługi AI nie podają AmericanAI swoich limitów szybkości ani tego, ile ci zostało{headers}, więc nic takiego nie pokazujemy ani nie zgadujemy. Konta internetowe używają tu kluczy API, a usługa AI nalicza opłatę za każde zapytanie; logowanie subskrypcją nie jest obsługiwane.",
+  notice: "Paski limitów pojawiają się tylko tam, gdzie limit jest naprawdę znany: obecnie jest to miesięczny budżet ustawiony na koncie. Usługi AI nie podają RivoBotowi swoich limitów szybkości ani tego, ile ci zostało{headers}, więc nic takiego nie pokazujemy ani nie zgadujemy. Konta internetowe używają tu kluczy API, a usługa AI nalicza opłatę za każde zapytanie; logowanie subskrypcją nie jest obsługiwane.",
   noticeHeaders: "(ich nagłówki limitów zapytań nie są rejestrowane)",
   foot: "Dzisiaj liczy się od {dayStart}. Ten miesiąc to miesiąc kalendarzowy w UTC (od {monthStart}), okres używany przez budżety miesięczne. Błędy obejmują ostatnie 24 godziny.",
   defaultModelFailed: "Nie udało się zmienić modelu domyślnego",

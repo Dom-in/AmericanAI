@@ -3,7 +3,7 @@
 //!
 //! Each is a saved agent of its own, so signing in, employees, approvals and
 //! reported limits already work per account. The login is kept by the
-//! vendor's app in a folder AmericanAI makes for it
+//! vendor's app in a folder RivoBot makes for it
 //! (`aai_extagent::accounts`) and never opens.
 //!
 //! Accounts are for keeping things apart (work and private). Nothing here or
@@ -154,7 +154,7 @@ impl AppCore {
     }
 
     /// Remove a further account: sign it out with the vendor's own command,
-    /// then remove the folder AmericanAI made for it. The screen has asked.
+    /// then remove the folder RivoBot made for it. The screen has asked.
     ///
     /// Refused while employees are set to it: they are never moved to another
     /// account, or to an AI that bills per use, without the owner choosing it.

@@ -1,7 +1,7 @@
 export default {
   open: "Importera inställningar",
   title: "Importera ett företags inställningar",
-  intro: "Välj en inställningsfil som exporterats från AmericanAI. Inget skapas förrän du har granskat den och klickat på Importera.",
+  intro: "Välj en inställningsfil som exporterats från RivoBot. Inget skapas förrän du har granskat den och klickat på Importera.",
   chooseFile: "Inställningsfil",
   chooseFileHint: "En .json-fil. Den kontrolleras innan något visas.",
   previewFailed: "Filen kunde inte läsas",

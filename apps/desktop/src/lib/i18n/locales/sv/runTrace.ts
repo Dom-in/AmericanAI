@@ -19,7 +19,7 @@ export default {
   unpriced: {"one": "{count} anrop utan registrerat pris", "other": "{count} anrop utan registrerat pris"},
   requestFailed: "misslyckades: {kind}",
   cliTitle: "Starter av externa agenter",
-  cliNote: "Som CLI:t rapporterade dem. CLI:t körs med egen inloggning eller nyckel, så AmericanAI ser inte vad du debiterades.",
+  cliNote: "Som CLI:t rapporterade dem. CLI:t körs med egen inloggning eller nyckel, så RivoBot ser inte vad du debiterades.",
   cliLaunch: "{agent}, {when}",
   wallTime: "Total tid",
   apiPrice: "Till API-listpris",

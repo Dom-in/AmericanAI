@@ -119,6 +119,6 @@ impl Gateway {
         &self,
         account: Option<AccountId>,
     ) -> Result<Vec<RegisteredModel>, GatewayError> {
-        Ok(self.inner.models.list(account).await?)
+        self.sized(self.inner.models.list(account).await?).await
     }
 }

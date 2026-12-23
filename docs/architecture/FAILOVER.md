@@ -161,7 +161,7 @@ engine with `MockProvider`.
   observed. The mappings come from documentation and from the loopback
   fixtures.
 - **Subscription-style limits** (rolling five-hour or weekly windows on
-  consumer plans) do not apply: AmericanAI connects with API keys only. See
+  consumer plans) do not apply: RivoBot connects with API keys only. See
   [../integrations/PROVIDERS.md](../integrations/PROVIDERS.md).
 - **Mid-stream failure.** Agent runs use non-streaming `Gateway::chat`. The
   desktop chat streams, and a stream that fails after output has started is

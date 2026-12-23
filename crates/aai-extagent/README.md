@@ -7,9 +7,9 @@ subscription (see `docs/integrations/MUST_SUPPORT.md`).
 
 ## The trust boundary
 
-**A vendor CLI's internal tools run outside AmericanAI's per-tool
+**A vendor CLI's internal tools run outside RivoBot's per-tool
 gatekeeper.** When Claude Code, Gemini CLI or Antigravity edits a file or
-runs a shell command, AmericanAI does not see that call before it happens and
+runs a shell command, RivoBot does not see that call before it happens and
 cannot hold it for approval. The only boundaries are:
 
 1. **The worktree.** The CLI's working directory is the employee's validated
@@ -62,7 +62,7 @@ servers and permission rules from the repository (`.claude/`, `.mcp.json`,
 
 - launches only in repositories the owner marked trusted
   (`LaunchGate::repo_trusted`);
-- in a folder AmericanAI made itself (`LaunchContext::own_folder`) there is no
+- in a folder RivoBot made itself (`LaunchContext::own_folder`) there is no
   such mark: a CLI that loads configuration from its folder does not start while
   any agent configuration or instruction file is in it or around it, whoever
   wrote it (`RunOutcome::AgentFiles`);
@@ -77,7 +77,7 @@ config defines filters, textconv/diff commands, includes or fsmonitor.
 
 ## Sign-in
 
-- **Vendor login** (subscription): the CLI holds the login. AmericanAI starts
+- **Vendor login** (subscription): the CLI holds the login. RivoBot starts
   the CLI's own login command (only for a verified human, never during an
   emergency stop, in a job object) and asks the CLI's own status command
   whether it is signed in. `signin` does this with one button and no window
@@ -106,10 +106,10 @@ config defines filters, textconv/diff commands, includes or fsmonitor.
   `concurrency_warning_acknowledged`.
 - A usage limit, billing error or lost login reported by the CLI stops the run
   at once and is returned as a `Handover` with the reset time ("Claude
-  subscription limit reached until ..."). AmericanAI never retries to get
+  subscription limit reached until ..."). RivoBot never retries to get
   around a limit and never switches accounts.
 - One launch is one whole task. A CLI is never used as a per-turn model
-  endpoint for AmericanAI's own loop.
+  endpoint for RivoBot's own loop.
 
 ## Agent Client Protocol
 
@@ -130,7 +130,7 @@ before it does something:
 - **Asking is up to the agent.** It carries out its own work, so a program
   that does not ask is not held back. This is a courtesy of the agent, not a
   boundary; the boundaries are the ones listed above.
-- AmericanAI offers the agent no file or terminal service and no MCP servers.
+- RivoBot offers the agent no file or terminal service and no MCP servers.
 - The time limit stands still while a question waits for a person (up to 12
   hours for one question, 24 hours in total for a run).
 

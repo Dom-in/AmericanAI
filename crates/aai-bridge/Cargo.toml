@@ -1,6 +1,6 @@
 [package]
 name = "aai-bridge"
-description = "AmericanAI Bridge: paired, grant-checked, lease-fenced cooperation between installations."
+description = "RivoBot Bridge: paired, grant-checked, lease-fenced cooperation between installations."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

@@ -63,7 +63,7 @@ impl ReplyState {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ReplyPath {
-    /// A task run on AmericanAI's own engine.
+    /// A task run on RivoBot's own engine.
     Engine,
     /// The employee's external agent program.
     Cli,

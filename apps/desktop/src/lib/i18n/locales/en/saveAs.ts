@@ -28,7 +28,7 @@ export default {
   "file.unknown": "unknown",
   "file.atLeast": "at least",
   "file.owner": "Owner",
-  "file.system": "AmericanAI",
+  "file.system": "RivoBot",
   "file.olderLeftOut": "The oldest entries are not included.",
   "file.redactedNote": "Secret-looking text was replaced with [redacted].",
 };

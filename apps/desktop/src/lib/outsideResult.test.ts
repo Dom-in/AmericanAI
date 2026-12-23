@@ -38,7 +38,7 @@ describe("the result of an outside AI app", () => {
 
   it("shows the app's words as its own, never the frame", () => {
     const html = renderToStaticMarkup(createElement(ResultText, { text: framed(record("Added the hours.")) }));
-    expect(html).toContain("its own words, not checked by AmericanAI");
+    expect(html).toContain("its own words, not checked by RivoBot");
     expect(html).toMatch(/<blockquote[^>]*>Added the hours\.<\/blockquote>/);
     expect(html).not.toContain("untrusted");
     expect(renderToStaticMarkup(createElement(ResultText, { text: "Done." }))).toBe('<p class="prose selectable">Done.</p>');

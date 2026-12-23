@@ -2,7 +2,7 @@ export default {
   title: "Tu bot de Discord",
   loadFailed: "No se pudo cargar el bot de Discord",
   actionFailed: "El bot de Discord no pudo hacerlo",
-  lead: "Escribe a tus empleados desde Discord a través de un bot que es tuyo. Solo se escucha a las personas de tu lista. AmericanAI debe estar abierto en este equipo.",
+  lead: "Escribe a tus empleados desde Discord a través de un bot que es tuyo. Solo se escucha a las personas de tu lista. RivoBot debe estar abierto en este equipo.",
   untested: "Nuevo: se ha probado con un sustituto de Discord, todavía no con el Discord real. Si algún paso se ve distinto allí, avísanos.",
   ownerOnly: "Solo el propietario puede configurar el bot, cambiar quién puede escribirle o adónde van las respuestas, o desactivarlo. Puedes pausarlo y sacar las respuestas de un canal.",
   setUpTitle: "Configurar tu bot de Discord",

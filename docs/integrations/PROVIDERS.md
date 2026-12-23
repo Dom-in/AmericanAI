@@ -1,6 +1,6 @@
 # AI providers
 
-AmericanAI talks to model providers through `aai-gateway`. A provider is
+RivoBot talks to model providers through `aai-gateway`. A provider is
 reached with an API key (or no key, for local servers) over one of three wire
 protocols. This document lists every provider kind the code knows, how an
 account is added, and what the application will and will not do with vendor
@@ -18,8 +18,9 @@ key was used to write this document. Internals are in
 
 `ProviderKind::ALL` in
 [crates/aai-gateway/src/catalog.rs](../../crates/aai-gateway/src/catalog.rs)
-has 45 entries; their descriptors are in `catalog/cloud.rs`, `catalog/hosts.rs`
-and `catalog/local.rs`. Default base URLs can be overridden per account.
+has 73 entries; their descriptors are in `catalog/cloud.rs`, `catalog/hosts.rs`,
+`catalog/local.rs` and (added in 0.1.5) `catalog/more_hosts.rs` and
+`catalog/more_local.rs`. Default base URLs can be overridden per account.
 "Key test" is what **Test connection** does (see below).
 
 | Kind | Default base URL (or how it is chosen) | Key | Key test | Models |
@@ -59,6 +60,26 @@ and `catalog/local.rs`. Default base URLs can be overridden per account.
 | LiteLLM proxy | `http://localhost:4000/v1` (your proxy) | optional | model list | list |
 | Cloudflare Workers AI | `https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1` | required | `GET …/ai/models/search` | manual |
 | Baseten | `https://inference.baseten.co/v1` | required | model list | list |
+| Meta Model API | `https://api.meta.ai/v1` | required | model list | list |
+| Nebius Token Factory | `https://api.tokenfactory.nebius.com/v1` | required | model list | list |
+| Scaleway Generative APIs | `https://api.scaleway.ai/v1` | required | **1-token chat (billed)** | manual |
+| OVHcloud AI Endpoints | `https://oai.endpoints.kepler.ai.cloud.ovh.net/v1` | required | **1-token chat (billed)** | manual |
+| IONOS AI Model Hub | `https://openai.inference.de-txl.ionos.com/v1` (token expires) | required | model list | `models?type=llm` |
+| Upstage | `https://api.upstage.ai/v1` | required | **1-token chat (billed)** | manual |
+| Reka | `https://api.reka.ai/v1` | required | model list | list (USD per token) |
+| Featherless | `https://api.featherless.ai/v1` | required | **1-token chat (billed)** | list (public) |
+| Chutes | `https://llm.chutes.ai/v1` | required | **1-token chat (billed)** | list (public) |
+| FriendliAI | `https://api.friendli.ai/serverless/v1` | required | **1-token chat (billed)** | manual |
+| Nscale | `https://inference.api.nscale.com/v1` | required | model list | list (USD per million) |
+| Venice.ai | `https://api.venice.ai/api/v1` | required | `GET api_keys/rate_limits` | list (public) |
+| Requesty | regions: Global `router.requesty.ai/v1`, EU `router.eu.requesty.ai/v1` | required | model list (bad key: 403) | list |
+| StepFun | `https://api.stepfun.ai/v1` | required | model list | list |
+| Pollinations | `https://gen.pollinations.ai/v1` | required | `GET /account/balance` | list (public) |
+| Parasail | `https://api.parasail.io/v1` | required | model list | list |
+| Inference.net | regions: Global `api.inference.net/v1`, US `us.api.inference.net/v1` | required | **1-token chat (billed)** | list (public, USD per token) |
+| NanoGPT | `https://api.nano-gpt.com/api/v1` | required | **1-token chat (billed)** | list (public) |
+| GMI Cloud | `https://api.gmi-serving.com/v1` | required | model list | list |
+| Volcengine Ark / BytePlus ModelArk | regions: BytePlus `ark.ap-southeast.bytepluses.com/api/v3`, Volcengine `ark.cn-beijing.volces.com/api/v3` | required | **1-token chat (billed)** | manual |
 | Ollama | `http://localhost:11434` (native API) | none | model list | native list |
 | LM Studio | `http://localhost:1234/v1` | none | model list | list |
 | llama.cpp | `http://localhost:8080/v1` | none | model list | list |
@@ -67,6 +88,12 @@ and `catalog/local.rs`. Default base URLs can be overridden per account.
 | NVIDIA NIM (self-hosted) | `http://localhost:8000/v1` | none | model list | list |
 | Jan | `http://127.0.0.1:1337/v1` | optional | model list | list |
 | GPT4All | `http://localhost:4891/v1` (text only, no streaming) | none | model list | list |
+| llamafile | `http://127.0.0.1:8080/v1` | optional | model list | list |
+| KoboldCpp | `http://localhost:5001/v1` | optional | `GET /api/v1/model` | manual |
+| text-generation-webui | `http://127.0.0.1:5000/v1` | optional | model list | list |
+| Docker Model Runner | `http://localhost:12434/engines/v1` | none | model list | list |
+| Lemonade Server | `http://localhost:13305/v1` | optional | model list | list |
+| Foundry Local | `http://localhost:{port}/v1` (port changes on each start) | none | model list | `/openai/models` (array of ids) |
 | Custom | none; must be supplied | optional | model list | list |
 | Mock | in-process | none | model list | fixed |
 
@@ -168,8 +195,8 @@ This is the most common misunderstanding, so plainly:
   ChatGPT Plus or Pro, Gemini Advanced and similar plans pay for the vendor's
   own applications. API usage is a separate product, billed separately, with
   its own key from the vendor's developer console. A subscription login
-  cannot be entered into AmericanAI.
-- **AmericanAI does not use session cookies and does not impersonate a
+  cannot be entered into RivoBot.
+- **RivoBot does not use session cookies and does not impersonate a
   vendor's client.** It does not log into a vendor website, reuse a browser
   session, copy tokens from another application, or present itself as an
   official client to obtain subscription-priced access. There is no code for
@@ -181,7 +208,7 @@ This is the most common misunderstanding, so plainly:
   applications to use a subscription, it would be added as a new
   `AuthMethod`. None is implemented.
 
-Consequence for "what happens when I hit my limit": the limits AmericanAI
+Consequence for "what happens when I hit my limit": the limits RivoBot
 encounters are API limits (rate limits, spend limits, exhausted credit), not
 the rolling usage windows of consumer plans.
 
@@ -190,7 +217,7 @@ the rolling usage windows of consumer plans.
 Ollama uses its native API (`/api/tags` to list, `/api/show` for details).
 LM Studio, llama.cpp, LocalAI and vLLM use their OpenAI-compatible servers.
 The desktop's Local AI screen probes the default ports
-(`AppCore::probe_all_local`) and offers to add what answers. AmericanAI does
+(`AppCore::probe_all_local`) and offers to add what answers. RivoBot does
 not start, stop, download or manage local model servers; they must already be
 running. Capability flags for local models (tool calling, vision) are only as
 good as what the server reports and may be wrong or missing; correct them
@@ -208,7 +235,7 @@ cost in USD is computed **only when a price for that model is known**:
 | Owner override | A price entered with `set_model_overrides` |
 | None | Every other case, including Anthropic and OpenAI direct accounts unless the owner enters prices |
 
-AmericanAI ships no built-in price table. When no price is known the request's
+RivoBot ships no built-in price table. When no price is known the request's
 cost is stored as empty, **not as zero**. Totals in Analytics add up only
 known costs and show separately how many successful requests had unknown cost
 (`requests_with_unknown_cost`). A total of $0.00 next to a non-zero unknown

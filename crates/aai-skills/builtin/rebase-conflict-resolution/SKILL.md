@@ -3,7 +3,7 @@ name: rebase-conflict-resolution
 description: Rebase your own agent branch onto the current work branch, resolve conflicts so both sides' intent survives, re-run the checks, and update the remote safely. Use when your branch is behind the target branch, a pull request reports merge conflicts, or the owner asks you to bring a branch up to date.
 license: AGPL-3.0-only
 metadata:
-  author: AmericanAI
+  author: RivoBot
   version: "1.0.0"
   category: coding
 ---

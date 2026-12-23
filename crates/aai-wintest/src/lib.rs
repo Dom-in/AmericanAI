@@ -1,4 +1,4 @@
-//! AmericanAI real-application testing on Windows.
+//! RivoBot real-application testing on Windows.
 //!
 //! QA employees must test the **running** application, not read its source
 //! and declare it working. This crate is what makes that possible and

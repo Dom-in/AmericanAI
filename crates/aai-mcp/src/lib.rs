@@ -1,9 +1,9 @@
-//! AmericanAI's Model Context Protocol client.
+//! RivoBot's Model Context Protocol client.
 //!
 //! MCP is how users plug external tool servers (filesystem, GitHub, browsers,
-//! databases, anything) into AmericanAI. This crate connects to those servers
+//! databases, anything) into RivoBot. This crate connects to those servers
 //! over stdio and Streamable HTTP and makes their tools available to AI
-//! employees, under AmericanAI's own rules:
+//! employees, under RivoBot's own rules:
 //!
 //! * **Servers are untrusted.** Tool names, descriptions, schemas and results
 //!   are third-party input. They are stored, sanitised, size-limited and

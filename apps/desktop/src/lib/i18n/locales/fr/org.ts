@@ -94,7 +94,7 @@ export default {
   askFailed: "Impossible d'enregistrer",
   askChoose: "Choisir…",
   unclearTitle: "Quand ces employés doivent-ils vous demander ?",
-  unclearBody: "Le poste pour lequel ils ont été embauchés n'existe plus, AmericanAI ne connaît donc pas sa règle. Tant que vous n'avez pas décidé, ils demandent avant chaque modification.",
+  unclearBody: "Le poste pour lequel ils ont été embauchés n'existe plus, RivoBot ne connaît donc pas sa règle. Tant que vous n'avez pas décidé, ils demandent avant chaque modification.",
   unclearHiredAs: "Poste : {job}, {company}",
   tools: "Outils",
   noTools: "Aucun outil accordé",

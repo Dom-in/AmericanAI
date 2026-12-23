@@ -1,4 +1,4 @@
-//! # AmericanAI Bridge
+//! # RivoBot Bridge
 //!
 //! Lets one installation that owns the organisation database (the **hub**)
 //! cooperate with other installations (**nodes**): leased task execution,

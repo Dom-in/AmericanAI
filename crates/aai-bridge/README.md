@@ -1,6 +1,6 @@
 # aai-bridge
 
-Cooperation between AmericanAI installations: one **hub** (the installation
+Cooperation between RivoBot installations: one **hub** (the installation
 that owns the organisation database) and any number of **nodes** (headless
 workers, or other full installations).
 

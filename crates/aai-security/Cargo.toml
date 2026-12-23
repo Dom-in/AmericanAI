@@ -1,6 +1,6 @@
 [package]
 name = "aai-security"
-description = "AmericanAI human-side security: principals, local users and roles, authorisation, tamper-evident audit trail, security policy and secret hygiene."
+description = "RivoBot human-side security: principals, local users and roles, authorisation, tamper-evident audit trail, security policy and secret hygiene."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

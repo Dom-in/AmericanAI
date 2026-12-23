@@ -1,7 +1,7 @@
 export default {
   open: "Einrichtung importieren",
   title: "Firmeneinrichtung importieren",
-  intro: "Wählen Sie eine aus AmericanAI exportierte Einrichtungsdatei. Es wird nichts erstellt, bis Sie sie geprüft und auf Importieren geklickt haben.",
+  intro: "Wählen Sie eine aus RivoBot exportierte Einrichtungsdatei. Es wird nichts erstellt, bis Sie sie geprüft und auf Importieren geklickt haben.",
   chooseFile: "Einrichtungsdatei",
   chooseFileHint: "Eine .json-Datei. Sie wird geprüft, bevor etwas angezeigt wird.",
   previewFailed: "Die Datei konnte nicht gelesen werden",

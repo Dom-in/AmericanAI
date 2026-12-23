@@ -13,7 +13,7 @@ export default {
   details: "Details:",
   restartTitle: "Restart to install the update?",
   restartInstall: "Restart and install",
-  restartBody: "AmericanAI will close, install version {version} and start again. Running automations and connected tool servers are stopped first; work that was in progress is picked up again after the restart, as after any restart.",
+  restartBody: "RivoBot will close, install version {version} and start again. Running automations and connected tool servers are stopped first; work that was in progress is picked up again after the restart, as after any restart.",
   dataUntouched: "Your data folder is not touched by the installer.",
   available: "Version {version} is available",
   released: "Released {date}.",
@@ -22,6 +22,6 @@ export default {
   downloadInstall: "Download and install",
   starting: "Starting",
   devBuild: "This is a development build: updates can be checked and downloaded here but not installed.",
-  autoCheck: "Check for updates when AmericanAI starts",
+  autoCheck: "Check for updates when RivoBot starts",
   autoCheckHint: "Only looks for a new signed release. Downloading and installing always wait for you.",
 };

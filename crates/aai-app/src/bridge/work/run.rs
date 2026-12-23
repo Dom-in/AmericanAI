@@ -72,7 +72,7 @@ fn plain(text: &str, max: usize) -> String {
 /// Title and text of a task as sent. Nothing else in the payload counts.
 fn read_payload(payload: &Value) -> Result<(String, String), String> {
     let task: RemoteTaskPayload = serde_json::from_value(payload.clone())
-        .map_err(|_| "this is not a task of AmericanAI".to_string())?;
+        .map_err(|_| "this is not a task of RivoBot".to_string())?;
     if task.kind != REMOTE_TASK_KIND {
         return Err("this kind of task is not known here".into());
     }

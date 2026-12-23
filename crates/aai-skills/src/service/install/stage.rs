@@ -122,7 +122,7 @@ impl SkillService {
 
         if !opts.first_party && opts.official.is_none() && id.starts_with(FIRST_PARTY_PREFIX) {
             return Err(SkillError::InvalidManifest(format!(
-                "package ids starting with {FIRST_PARTY_PREFIX:?} are reserved for content built into AmericanAI"
+                "package ids starting with {FIRST_PARTY_PREFIX:?} are reserved for content built into RivoBot"
             )));
         }
         if let Some((want_id, want_version)) = &opts.expect

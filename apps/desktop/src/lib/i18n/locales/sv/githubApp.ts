@@ -37,7 +37,7 @@ export default {
   moved: "GitHub är nu en app på Marknadsplatsen.",
   movedLink: "Öppna GitHub",
   stopsTitle: "Detta slutar fungera",
-  stopsRepos: "De här kodförråden försvinner från AmericanAI, med inställningar och historik här: {names}",
+  stopsRepos: "De här kodförråden försvinner från RivoBot, med inställningar och historik här: {names}",
   stopsAutomations: "De här automatiseringarna startar inte längre: {names}",
   stopsChannels: "De här kanalerna får inga fler nyheter om dem: {names}",
   stopsTools: "Medarbetarna förlorar GitHub-verktygen.",

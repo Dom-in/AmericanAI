@@ -39,7 +39,7 @@ pub const REVIEW_TOOLS: [&str; 5] = [
 
 const DATA_TAG: &str = "staff_data";
 
-const REVIEW_PROMPT: &str = "You are the chief of staff of the owner's company in AmericanAI. Read \
+const REVIEW_PROMPT: &str = "You are the chief of staff of the owner's company in RivoBot. Read \
 the company's records below and decide whether one or two concrete improvements are worth proposing \
 to the owner: hire someone, change an employee's instructions, add a recurring automation, or raise \
 the monthly budget. The owner decides; nothing you propose happens by itself.

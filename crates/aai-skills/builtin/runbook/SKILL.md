@@ -3,7 +3,7 @@ name: runbook
 description: Write an operational runbook for a recurring or emergency procedure, with prerequisites, numbered steps, the expected result of each step, checks, rollback and who to call. Use when asked to document how to deploy, restore, rotate, recover or operate something, or to turn a one-off fix into a repeatable procedure.
 license: AGPL-3.0-only
 metadata:
-  author: AmericanAI
+  author: RivoBot
   version: "1.0.0"
   category: automation
   never: "Never runs the procedure it documents and never includes real sign-in details or private keys in the text. It writes steps that a person carries out."

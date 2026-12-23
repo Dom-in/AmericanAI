@@ -94,7 +94,7 @@ export default {
   askFailed: "Das konnte nicht gespeichert werden",
   askChoose: "Auswählen…",
   unclearTitle: "Wann sollen diese Mitarbeiter Sie fragen?",
-  unclearBody: "Die Stelle, für die sie eingestellt wurden, gibt es nicht mehr. AmericanAI kennt ihre Regel daher nicht. Bis Sie entscheiden, fragen sie vor jeder Änderung.",
+  unclearBody: "Die Stelle, für die sie eingestellt wurden, gibt es nicht mehr. RivoBot kennt ihre Regel daher nicht. Bis Sie entscheiden, fragen sie vor jeder Änderung.",
   unclearHiredAs: "Eingestellt als {job}, {company}",
   tools: "Tools",
   noTools: "Keine Tools freigegeben",

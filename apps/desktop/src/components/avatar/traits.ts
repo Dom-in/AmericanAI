@@ -1,33 +1,38 @@
-import { GROUNDS, PLUMAGE, type GroundName, type PlumageName, type TrimName } from "./palette";
+import { FACES, GROUNDS, type FaceName, type GroundName, type TrimName } from "./palette";
 
-export const BODIES = ["finch", "heron", "robin", "gull", "parrot", "swan", "eagle"] as const;
-export const BEAKS = ["cone", "needle", "hook", "spoon", "toucan", "sickle"] as const;
-export const CRESTS = ["none", "swept", "crown", "curl", "puff", "comb", "plumes"] as const;
-export const MARKINGS = ["none", "cheek", "bib", "cap", "stripe", "collar", "speckles"] as const;
-export const EYES = ["dot", "ring", "smile"] as const;
+export const HEADS = ["square", "round", "wide", "tall", "capsule", "hex"] as const;
+export const ANTENNAS = ["dot", "double", "bent", "none", "coil"] as const;
+export const EYES = ["dots", "ovals", "visor", "cyclops", "happy", "square"] as const;
+export const MOUTHS = ["none", "line", "grille", "smile", "o"] as const;
+export const SIDES = ["none", "bolts", "ears", "fins", "phones"] as const;
+export const MARKINGS = ["none", "cheeks", "brow", "panel"] as const;
 
-export const ROOFS = ["gable", "arch", "slant", "twin"] as const;
-export const DOORS = ["round", "arch", "pair", "diamond"] as const;
-export const WALLS = ["plain", "boards", "band", "base"] as const;
+export const ROOFS = ["flat", "saw", "gable", "dome"] as const;
+export const WINDOWS = ["wide", "pair", "port", "strip"] as const;
+export const MASTS = ["dot", "dish", "twin", "beacon"] as const;
+export const DOORS = ["roller", "plain", "arch"] as const;
 
-export interface BirdTraits {
+export interface RobotTraits {
   ground: GroundName;
-  plumage: PlumageName;
+  face: FaceName;
   trim: TrimName;
-  body: (typeof BODIES)[number];
-  beak: (typeof BEAKS)[number];
-  crest: (typeof CRESTS)[number];
+  head: (typeof HEADS)[number];
+  antenna: (typeof ANTENNAS)[number];
+  eyes: (typeof EYES)[number];
+  mouth: (typeof MOUTHS)[number];
+  sides: (typeof SIDES)[number];
   marking: (typeof MARKINGS)[number];
-  eye: (typeof EYES)[number];
 }
 
-export interface HouseTraits {
+export interface WorkshopTraits {
   ground: GroundName;
-  plumage: PlumageName;
-  trim: TrimName;
+  face: FaceName;
+  /** The colour of the lit windows and the antenna light: never ink, the light is on. */
+  light: TrimName;
   roof: (typeof ROOFS)[number];
+  window: (typeof WINDOWS)[number];
+  mast: (typeof MASTS)[number];
   door: (typeof DOORS)[number];
-  wall: (typeof WALLS)[number];
 }
 
 /** FNV-1a with a final mix, so ids that differ in one character land far apart. Not for security. */
@@ -43,32 +48,34 @@ export function hash(text: string): number {
 const pick = <T>(id: string, trait: string, from: readonly T[]): T => from[hash(`${trait}:${id}`) % from.length]!;
 
 const GROUND_NAMES = Object.keys(GROUNDS) as GroundName[];
-const PLUMAGE_NAMES = Object.keys(PLUMAGE) as PlumageName[];
+const FACE_NAMES = Object.keys(FACES) as FaceName[];
 
 // The lists above are a promise: reordering or extending one changes the face of every employee.
 // avatar.test.ts pins a few ids so that cannot happen by accident.
-export function birdTraits(id: string): BirdTraits {
-  const plumage = pick(id, "plumage", PLUMAGE_NAMES);
+export function robotTraits(id: string): RobotTraits {
+  const face = pick(id, "robot-face", FACE_NAMES);
   return {
-    ground: pick(id, "ground", GROUND_NAMES),
-    plumage,
-    trim: pick<TrimName>(id, "trim", PLUMAGE[plumage].trims),
-    body: pick(id, "body", BODIES),
-    beak: pick(id, "beak", BEAKS),
-    crest: pick(id, "crest", CRESTS),
-    marking: pick(id, "marking", MARKINGS),
-    eye: pick(id, "eye", EYES),
+    ground: pick(id, "robot-ground", GROUND_NAMES),
+    face,
+    trim: pick<TrimName>(id, "robot-trim", FACES[face].trims),
+    head: pick(id, "head", HEADS),
+    antenna: pick(id, "antenna", ANTENNAS),
+    eyes: pick(id, "eyes", EYES),
+    mouth: pick(id, "mouth", MOUTHS),
+    sides: pick(id, "sides", SIDES),
+    marking: pick(id, "robot-marking", MARKINGS),
   };
 }
 
-export function houseTraits(id: string): HouseTraits {
-  const plumage = pick(id, "house-plumage", PLUMAGE_NAMES);
+export function workshopTraits(id: string): WorkshopTraits {
+  const face = pick(id, "workshop-face", FACE_NAMES);
   return {
-    ground: pick(id, "house-ground", GROUND_NAMES),
-    plumage,
-    trim: pick<TrimName>(id, "house-trim", PLUMAGE[plumage].trims),
-    roof: pick(id, "roof", ROOFS),
-    door: pick(id, "door", DOORS),
-    wall: pick(id, "wall", WALLS),
+    ground: pick(id, "workshop-ground", GROUND_NAMES),
+    face,
+    light: pick<TrimName>(id, "workshop-light", FACES[face].trims.filter((t) => t !== "ink")),
+    roof: pick(id, "workshop-roof", ROOFS),
+    window: pick(id, "workshop-window", WINDOWS),
+    mast: pick(id, "workshop-mast", MASTS),
+    door: pick(id, "workshop-door", DOORS),
   };
 }

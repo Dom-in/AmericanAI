@@ -2,6 +2,7 @@ mod apply;
 mod boss;
 mod boss_modes;
 mod chain;
+mod choices;
 mod common;
 mod eligibility;
 mod propose;

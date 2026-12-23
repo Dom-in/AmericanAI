@@ -235,7 +235,7 @@ describe("error references", () => {
     expect(errorReference("provider", "rate_limited")).toBe("provider/rate_limited");
     expect(errorReference("invalid", null)).toBe("invalid");
     expect(errorReference(undefined, undefined)).toBe("unclassified");
-    expect(errorReport("invalid", "bad input", new Date("2026-01-02T03:04:05Z"))).toBe("AmericanAI error invalid\n2026-01-02T03:04:05.000Z\nbad input");
+    expect(errorReport("invalid", "bad input", new Date("2026-01-02T03:04:05Z"))).toBe("RivoBot error invalid\n2026-01-02T03:04:05.000Z\nbad input");
   });
 });
 

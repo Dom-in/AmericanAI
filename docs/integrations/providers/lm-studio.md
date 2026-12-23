@@ -12,7 +12,7 @@ Silicon, MLX [S1]. It includes a local server with OpenAI-compatible
 endpoints under `/v1`, Anthropic-compatible endpoints, and a native REST API
 under `/api/v1` (released with LM Studio 0.4.0) [S2], [S3]. The server must be
 switched on (Developer tab, "Start server", or `lms server start`) [S4].
-AmericanAI's catalogue entry uses the OpenAI-compatible adapter at
+RivoBot's catalogue entry uses the OpenAI-compatible adapter at
 `http://localhost:1234/v1`.
 
 ## Authentication (none / optional API key)
@@ -116,7 +116,7 @@ Studio) and fall back to `GET /v1/models`.
 Official `lmstudio-python` and `lmstudio-js` SDKs: [S16], [S17]. Any OpenAI
 SDK works against `/v1` [S3].
 
-## Integration notes for AmericanAI (auto-detection on default ports without scanning the network; only loopback by default; which adapter to use; the FailureClass mapping for "not running", "model not loaded" and "out of memory")
+## Integration notes for RivoBot (auto-detection on default ports without scanning the network; only loopback by default; which adapter to use; the FailureClass mapping for "not running", "model not loaded" and "out of memory")
 
 - **Detection:** `GET http://127.0.0.1:1234/api/v1/models`. A `models` array
   whose entries have `loaded_instances` identifies LM Studio (0.4.0+). If that

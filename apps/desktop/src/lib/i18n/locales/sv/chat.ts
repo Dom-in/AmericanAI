@@ -168,7 +168,7 @@ export default {
   usageTokens: "Lästa token: {read}, skrivna: {wrote}, tid: {time}.",
   usageTime: "Tog {time}. Antalet token rapporterades inte.",
   usageWorth: "Ungefär {cost} enligt API:ets listpriser, enligt appens uppskattning. Det är ingen räkning.",
-  usageNotCounted: "Det räknas inte mot dina gränser i AmericanAI.",
+  usageNotCounted: "Det räknas inte mot dina gränser i RivoBot.",
   allowTitle: "Får {name} svara här?",
   allowBody: "{name} svarar genom AI-appen du anslutit och använder din plan där. Svar i chatten ger ingen åtkomst till filer eller verktyg.",
   allowAction: "Tillåt svar",

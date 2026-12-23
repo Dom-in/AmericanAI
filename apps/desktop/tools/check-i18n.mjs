@@ -24,7 +24,7 @@ function walk(dir) {
 
 const hasWords = (s) => /[A-Za-z]{2,}/.test(s);
 // Not translated: the brand, key names and commands shown as code.
-const KEEP = new Set(["AmericanAI", "Ctrl+K", "Alt+A", "pnpm tauri dev", "apps/desktop"]);
+const KEEP = new Set(["RivoBot", "Ctrl+K", "Alt+A", "pnpm tauri dev", "apps/desktop"]);
 // JSX text: between a tag's ">" and the next "<" or "{". The ">" must not be part of "=>" or "->".
 const JSX_TEXT = /(?<![=\-])>([^<>{}]+?)(?=<|\{)/g;
 const ATTR = /\b(aria-label|title|placeholder|alt)=(?:"([^"]*)"|'([^']*)'|\{\s*["'`]([^"'`]*)["'`]\s*\})/g;

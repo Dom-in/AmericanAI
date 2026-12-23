@@ -13,7 +13,7 @@ The URL we were given, **paperclip.co**, is a **different product**: a consumer
 app for buying and selling second-hand items with AI-written listings, AI
 negotiation and an "AI Mirror" try-on (iOS App Store, "zero seller fees"). It
 has nothing to do with AI companies and is not a competitor. Nothing in it is
-relevant to AmericanAI. Source: https://paperclip.co/
+relevant to RivoBot. Source: https://paperclip.co/
 
 The "run a company of AI agents" product is **Paperclip by Paperclip Labs**:
 - Site: https://paperclip.ing (tagline: a team of agents for every person)
@@ -115,7 +115,7 @@ paperclip.ing; a cloud offering is behind a **waitlist**. A desktop app is liste
 as *planned*. Install needs Node 24.11+, pnpm, and Python 3 plus the provider CLI
 for subscription sign-in.
 
-## 6. What Paperclip does better than AmericanAI today
+## 6. What Paperclip does better than RivoBot today
 
 Compared with our README, ROADMAP, `docs/user-guide/` and `apps/desktop/src/app/nav.ts`:
 
@@ -158,7 +158,7 @@ Compared with our README, ROADMAP, `docs/user-guide/` and `apps/desktop/src/app/
 Suggested order: 1, 3, 4, 8, 9 (cheap, protect money and visibility), then 2, 6,
 7, then 5 and 10.
 
-## 8. Where AmericanAI is already ahead
+## 8. Where RivoBot is already ahead
 
 - **Owns the employee.** Identity, transcript, memory and lessons live in our
   provider-neutral store; Paperclip leaves session and memory in each harness.

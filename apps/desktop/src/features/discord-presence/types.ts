@@ -10,9 +10,9 @@ export interface PresenceSettings {
   /** Show a presence on Discord at all. */
   enabled: boolean;
   detail: DetailLevel;
-  /** "01:23:45 elapsed" from when AmericanAI started. */
+  /** "01:23:45 elapsed" from when RivoBot started. */
   show_elapsed_time: boolean;
-  /** The "Try AmericanAI" button. */
+  /** The "Try RivoBot" button. */
   show_button: boolean;
 }
 

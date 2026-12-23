@@ -12,7 +12,7 @@ export default {
   knownCostToday: "Custo conhecido hoje",
   plusUnknown: {"one": "mais {count} solicitação de custo desconhecido", "many": "mais {count} solicitações de custo desconhecido", "other": "mais {count} solicitações de custo desconhecido"},
   noUnknown: "nenhuma solicitação de custo desconhecido",
-  notice: "As barras de limite só aparecem onde o limite é realmente conhecido: hoje, um orçamento mensal que você define em uma conta. Os serviços de IA não informam ao AmericanAI os limites de velocidade nem quanto resta a você{headers}, então nada é mostrado ou adivinhado. As contas online usam aqui chaves de API, e o serviço de IA cobra cada solicitação; entrar com uma assinatura não é compatível.",
+  notice: "As barras de limite só aparecem onde o limite é realmente conhecido: hoje, um orçamento mensal que você define em uma conta. Os serviços de IA não informam ao RivoBot os limites de velocidade nem quanto resta a você{headers}, então nada é mostrado ou adivinhado. As contas online usam aqui chaves de API, e o serviço de IA cobra cada solicitação; entrar com uma assinatura não é compatível.",
   noticeHeaders: "(seus cabeçalhos de limite de taxa não são registrados)",
   foot: "Hoje conta a partir de {dayStart}. Este mês é o mês do calendário em UTC (desde {monthStart}), o período usado pelos orçamentos mensais. As falhas cobrem as últimas 24 horas.",
   defaultModelFailed: "Não foi possível alterar o modelo padrão",

@@ -94,7 +94,7 @@ export default {
   askFailed: "Det gick inte att spara",
   askChoose: "Välj…",
   unclearTitle: "När ska de här medarbetarna fråga dig?",
-  unclearBody: "Jobbet de anställdes för finns inte längre, så AmericanAI känner inte till dess regel. Tills du bestämmer frågar de före varje ändring.",
+  unclearBody: "Jobbet de anställdes för finns inte längre, så RivoBot känner inte till dess regel. Tills du bestämmer frågar de före varje ändring.",
   unclearHiredAs: "Anställd som {job}, {company}",
   tools: "Verktyg",
   noTools: "Inga verktyg beviljade",

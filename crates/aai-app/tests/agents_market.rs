@@ -472,6 +472,7 @@ async fn the_model_class_maps_to_connected_models_and_a_hire_gets_the_skills() {
                 model,
                 stated_purpose: None,
                 accept_unrated: false,
+                accept_warnings: false,
             },
         )
         .await
@@ -543,6 +544,7 @@ fn hire_of(w: &World, profile_id: &str, model: HireModelRef) -> ProfileHire {
         model,
         stated_purpose: None,
         accept_unrated: false,
+        accept_warnings: false,
     }
 }
 

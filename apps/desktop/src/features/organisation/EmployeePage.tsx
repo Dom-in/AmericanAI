@@ -16,6 +16,7 @@ import { ROLE_LABEL } from "@/lib/work";
 import { LessonsPanel } from "./LessonsPanel";
 import { ExtensionGrantsPanel } from "@/features/extensions/ExtensionGrantsPanel";
 import { EmployeePlanNote } from "@/features/chatgpt-sign-in";
+import { LimitBackup } from "@/features/limit-backup/LimitBackup";
 import { ContextMeter } from "@/features/context-meter/ContextMeter";
 import { WakeRulesPanel } from "@/features/pauses/WakeRulesPanel";
 import { FallbackChainEditor } from "@/features/fallback-blocks/FallbackChainEditor";
@@ -24,6 +25,7 @@ import { t as tt } from "@/lib/i18n";
 import { ComebackDialog } from "./ComebackDialog";
 import { EditEmployeeDialog } from "./EditEmployeeDialog";
 import { EmployeeAbilitiesPanel } from "./EmployeeAbilitiesPanel";
+import { BossAppPanel } from "@/features/company-wizard/BossAppPanel";
 import { PlanFirstSetting } from "@/features/plan-first/PlanFirstSetting";
 import { ThinkingControl } from "@/features/thinking/ThinkingControl";
 import { EmployeeDetailsPanel, EmployeeHero, type EmployeeAction } from "./EmployeeDetailsPanel";
@@ -101,6 +103,7 @@ function Profile({ view }: { view: EmployeeProfileView }) {
     <>
       <EmployeeHero view={view} org={org.data} busy={act.isPending} onAct={(action) => act.mutate(action)} onEdit={() => setEditing(true)} onBringBack={() => setReturning(true)} />
       {!retired && <EmployeePlanNote employeeId={e.id} name={e.name} profile={view} />}
+      {!retired && <LimitBackup employeeId={e.id} />}
       {failure && <ErrorState error={failure.error} title={failure.what} />}
 
       <Panel title={tt("tasks.runs")} flush>
@@ -139,6 +142,7 @@ function Profile({ view }: { view: EmployeeProfileView }) {
       <Disclosure title={tt("org.lessons")} summary={tt("companyScreens.lessonsHint")}>
         <LessonsPanel employeeId={e.id} name={e.name} names={names} />
       </Disclosure>
+      {!retired && e.role_kind === "ceo" && <BossAppPanel companyId={e.company_id} employeeId={e.id} name={e.name} />}
       {!retired && (
         <Disclosure title={tt("companies.chainPanelTitle")} summary={tt("companyScreens.modelsHint")}>
           <FallbackChainEditor api={fallbackChainApi} employeeId={e.id} onSaved={() => void client.invalidateQueries({ queryKey: queryKeys.staffing })} />

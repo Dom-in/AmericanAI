@@ -316,11 +316,29 @@ export function validateChain(steps: readonly ChainStep[], models: readonly Mode
       if (loop) add(step.id, "error", t("fallbackBlocks.loop", { n: steps.indexOf(loop) + 1, provider: option.provider_name }));
     }
     const verdict = eligibility?.steps[step.id];
+    // Kept by the owner's earlier choice: the warnings they accepted stay listed.
+    if (verdict?.eligible && verdict.owner_choice === true && verdict.reason) add(step.id, "warning", t("ownerChoice.mayNotWork", { reason: modelReason(verdict.reason) }));
     if (verdict && !verdict.eligible) {
-      add(step.id, "error", (verdict.reason && modelReason(verdict.reason)) ?? t("fallbackBlocks.notAllowedRole"));
+      const reason = (verdict.reason && modelReason(verdict.reason)) ?? t("fallbackBlocks.notAllowedRole");
+      // Only advice against it: the owner's choice, kept with a warning (confirmed on save).
+      if (verdict.advice === true) add(step.id, "warning", t("ownerChoice.mayNotWork", { reason }));
+      else add(step.id, "error", reason);
     }
   });
   return issues;
+}
+
+/**
+ * Try blocks only advice is against, per the latest report, with the model's name and the warning:
+ * saving them needs the owner's confirmation.
+ */
+export function warnedSteps(steps: readonly ChainStep[], eligibility: EligibilityReport | null, models: readonly ModelOption[] = []): { id: string; name: string; warning: string }[] {
+  return steps.flatMap((s) => {
+    if (!isTry(s)) return [];
+    const v = eligibility?.steps[s.id];
+    if (!v || v.eligible || v.advice !== true) return [];
+    return [{ id: s.id, name: targetTitle(models, s.target), warning: (v.reason && modelReason(v.reason)) ?? t("fallbackBlocks.notAllowedRole") }];
+  });
 }
 
 /** What the backend counts as one target: the account (account and local blocks alike) or "any account" of the provider, plus the model. */

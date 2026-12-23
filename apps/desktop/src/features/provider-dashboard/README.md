@@ -3,7 +3,7 @@
 The one place where the owner connects everything they have: AI vendors, aggregators and local runtimes. Each **connection** is one of three kinds:
 
 - **API key**: a key from the vendor's developer console, billed there.
-- **Sign in with your account** (`ConnectionKind` `subscription`, as in `aai-staffing`): the owner's own subscription, used through the vendor's official app or CLI (Claude Code, Antigravity and others; see `docs/integrations/MUST_SUPPORT.md`). The owner signs in on the vendor's website. AmericanAI never sees the password or the login token. Where the vendor's terms do not allow it, the option is shown but disabled, with the reason. This is not a gateway account: it is an `aai-extagent` spec in `vendor_login` mode.
+- **Sign in with your account** (`ConnectionKind` `subscription`, as in `aai-staffing`): the owner's own subscription, used through the vendor's official app or CLI (Claude Code, Antigravity and others; see `docs/integrations/MUST_SUPPORT.md`). The owner signs in on the vendor's website. RivoBot never sees the password or the login token. Where the vendor's terms do not allow it, the option is shown but disabled, with the reason. This is not a gateway account: it is an `aai-extagent` spec in `vendor_login` mode.
 - **Local model**: a server on this computer or the network.
 
 One vendor can have a key and a sign-in as separate connections.

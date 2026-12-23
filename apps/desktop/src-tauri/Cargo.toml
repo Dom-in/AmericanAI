@@ -1,7 +1,7 @@
 [package]
 name = "americanai-desktop"
-description = "AmericanAI desktop shell: a thin Tauri command layer over aai-app's AppCore."
-version = "0.1.4"
+description = "RivoBot desktop shell: a thin Tauri command layer over aai-app's AppCore."
+version = "0.1.5"
 edition = "2024"
 license = "AGPL-3.0-only"
 publish = false

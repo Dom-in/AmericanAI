@@ -2,7 +2,7 @@
 
 ## Summary
 
-Fireworks AI serves open-weight models serverless and on dedicated deployments, through an OpenAI-compatible inference API at `https://api.fireworks.ai/inference/v1`. AmericanAI already has `ProviderKind::Fireworks` with that URL.
+Fireworks AI serves open-weight models serverless and on dedicated deployments, through an OpenAI-compatible inference API at `https://api.fireworks.ai/inference/v1`. RivoBot already has `ProviderKind::Fireworks` with that URL.
 
 Points to know:
 - Model discovery is a separate, account-scoped control-plane API. An OpenAI-style `GET /inference/v1/models` is not documented.
@@ -109,7 +109,7 @@ https://status.fireworks.ai. Serverless components are listed per model. It is n
 
 Python `fireworks-ai` (`pip install --upgrade fireworks-ai`). No official JS SDK is mentioned; use the OpenAI SDK against the inference base URL. Source: https://docs.fireworks.ai/tools-sdks/python-sdk.md, https://docs.fireworks.ai/tools-sdks/openai-compatibility (checked 2026-12-18)
 
-## Integration notes for AmericanAI
+## Integration notes for RivoBot
 
 - **Chat and streaming:** reuse `openai_compat`.
 - **Discovery:** needs a small native piece. `{base}/models` is not documented. Call `https://api.fireworks.ai/v1/accounts/fireworks/models?filter=supports_serverless=true` and follow `nextPageToken`. Map `contextLength` → `context_window`, `supportsTools` → tools and `supportsImageInput` → vision. Prices are not available from the API.

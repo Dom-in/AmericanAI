@@ -1,4 +1,4 @@
-//! AmericanAI skills and marketplace packages.
+//! RivoBot skills and marketplace packages.
 //!
 //! A *skill* is packaged expertise in the open Agent Skills format: a folder
 //! with a `SKILL.md` (YAML frontmatter + Markdown instructions) and optional

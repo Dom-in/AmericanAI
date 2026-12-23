@@ -4,15 +4,15 @@
 
 use super::{Discovery, Endpoint, KeyTest, ProviderDescriptor, ProviderKind, Region};
 
-const CHAT: KeyTest = KeyTest::MinimalChat;
+pub(super) const CHAT: KeyTest = KeyTest::MinimalChat;
 
-const fn get(path: &'static str) -> KeyTest {
+pub(super) const fn get(path: &'static str) -> KeyTest {
     KeyTest::Get {
         endpoint: Endpoint::Relative(path),
     }
 }
 
-const fn list(path: &'static str) -> Discovery {
+pub(super) const fn list(path: &'static str) -> Discovery {
     Discovery::List {
         endpoint: Endpoint::Relative(path),
     }
@@ -267,7 +267,11 @@ pub(super) fn descriptor(k: ProviderKind) -> Option<ProviderDescriptor> {
     })
 }
 
-const fn region(id: &'static str, label: &'static str, base_url: &'static str) -> Region {
+pub(super) const fn region(
+    id: &'static str,
+    label: &'static str,
+    base_url: &'static str,
+) -> Region {
     Region {
         id,
         label,

@@ -1,4 +1,4 @@
-//! AmericanAI context economy: keeping token usage low for every employee on
+//! RivoBot context economy: keeping token usage low for every employee on
 //! every provider.
 //!
 //! Domain crate (depends only on `aai-gateway`, for the neutral request

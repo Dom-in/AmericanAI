@@ -448,7 +448,7 @@ impl AppCore {
     }
 
     /// Make new employees work through this app (`Some`), or through
-    /// AmericanAI's own engine again (`None`). People already hired, and
+    /// RivoBot's own engine again (`None`). People already hired, and
     /// anyone set by hand, keep what they have.
     pub async fn vendor_set_default(&self, actor: &Actor, id: Option<&str>) -> CoreResult<()> {
         require_human(actor, "choose how new employees work")?;

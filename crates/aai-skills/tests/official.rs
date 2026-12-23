@@ -20,7 +20,7 @@ const PACKAGE: &str = "americanai.market.tidy-notes";
 
 fn text(version: &str) -> String {
     format!(
-        "---\nname: {ID}\ndescription: Tidies notes. Use when notes are messy.\nmetadata:\n  author: AmericanAI\n  version: \"{version}\"\n  display-name: \"Tidy notes\"\n  network-hosts: \"notes.example.com\"\n---\n\nTidy them.\n"
+        "---\nname: {ID}\ndescription: Tidies notes. Use when notes are messy.\nmetadata:\n  author: RivoBot\n  version: \"{version}\"\n  display-name: \"Tidy notes\"\n  network-hosts: \"notes.example.com\"\n---\n\nTidy them.\n"
     )
 }
 
@@ -34,7 +34,7 @@ fn listing(version: &str) -> (OfficialIndex, BTreeMap<String, Vec<u8>>) {
     };
     let index = OfficialIndex {
         format: 1,
-        repository: "Dom-in/AmericanAI".into(),
+        repository: "Domin-Studio/RivoBot".into(),
         skills: vec![OfficialSkill {
             id: ID.into(),
             name: "Tidy notes".into(),

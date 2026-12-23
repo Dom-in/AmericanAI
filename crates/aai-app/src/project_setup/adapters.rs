@@ -1,6 +1,6 @@
 //! The app side of the install flow: who can be asked (aai-org), the task
 //! they get (aai-tasks) and the owner's notification (aai-comms). All task
-//! and notification text is AmericanAI's own; none comes from a repository.
+//! and notification text is RivoBot's own; none comes from a repository.
 
 use aai_comms::{EntityRefs, NewNotification, NotificationKind, NotificationService, Severity};
 use aai_core::id::{CompanyId, EmployeeId, TaskId};

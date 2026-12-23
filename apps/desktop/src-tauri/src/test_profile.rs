@@ -128,7 +128,9 @@ fn real_folders(
     let mut real = vec![
         base("APPDATA")?.join(identifier),
         local.join(identifier),
-        local.join("AmericanAI"),
+        // Where the installer puts the app; versions before 0.1.5 used the old name.
+        local.join("RivoBot"),
+        local.join("AmericanAI"), // rebrand:keep: install folder of 0.1.4 and older
     ];
     // Somebody may keep the real data elsewhere.
     real.extend(
@@ -159,7 +161,7 @@ mod active {
                 name
             }
             Err(reason) => {
-                eprintln!("AmericanAI did not start: {reason}.");
+                eprintln!("RivoBot did not start: {reason}.");
                 std::process::exit(2);
             }
         }
@@ -175,7 +177,7 @@ mod active {
         window: WebviewWindowBuilder<'a, R, M>,
     ) -> WebviewWindowBuilder<'a, R, M> {
         window
-            .title("AmericanAI (test profile)")
+            .title("RivoBot (test profile)")
             .data_directory(current().browser.clone())
     }
 }
@@ -307,9 +309,12 @@ mod tests {
     fn the_real_folders_must_be_known() {
         let full = |name: &str| Some(OsString::from(format!("/base/{name}")));
         let real = real_folders("com.example", full).unwrap();
-        assert_eq!(real.len(), 4);
+        assert_eq!(real.len(), 5);
         assert_eq!(real[0], Path::new("/base/APPDATA").join("com.example"));
         assert_eq!(real[1], Path::new("/base/LOCALAPPDATA").join("com.example"));
+        // The install folder under both names: RivoBot was called AmericanAI before 0.1.5.
+        assert_eq!(real[2], Path::new("/base/LOCALAPPDATA").join("RivoBot"));
+        assert_eq!(real[3], Path::new("/base/LOCALAPPDATA").join("AmericanAI")); // rebrand:keep
         for missing in ["APPDATA", "LOCALAPPDATA"] {
             assert!(real_folders("x", |n| full(n).filter(|_| n != missing)).is_err());
         }

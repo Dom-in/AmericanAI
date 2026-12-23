@@ -31,7 +31,7 @@ export default {
   step2: "Elige un nombre y copia el token que te da BotFather.",
   step3: "Pégalo abajo. Se comprueba una vez y se guarda solo en el almacén de contraseñas protegido de Windows.",
   token: "Token del bot",
-  tokenHint: "AmericanAI nunca muestra ni registra este token.",
+  tokenHint: "RivoBot nunca muestra ni registra este token.",
   "status.not_set_up": "Sin configurar",
   "status.paired": "Emparejado",
   "status.paused": "En pausa",

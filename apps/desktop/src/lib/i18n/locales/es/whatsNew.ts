@@ -1,6 +1,6 @@
 export default {
   title: "Novedades de la v{version}",
-  lead: "AmericanAI se ha actualizado. Los cambios principales:",
+  lead: "RivoBot se ha actualizado. Los cambios principales:",
   fullNotes: "Notas completas de la versión",
   gotIt: "Entendido",
   "v0_1_2.chat": "Aspecto de mensajería: escribe a tus empleados de IA y míralos trabajar en un solo chat.",
@@ -9,6 +9,8 @@ export default {
   "v0_1_2.marketplace": "Un Marketplace más grande: más empleados listos, habilidades y apps, ahora con logotipos.",
   "v0_1_2.discord": "Escribe a tus empleados desde Discord, a través de un bot propio.",
   "v0_1_2.language": "Los errores y mensajes de la app ahora también aparecen en tu idioma.",
+  "v0_1_5.bossApp": "Tu jefe ya puede planificar y responder en Claude Code con tu propia sesión: elígelo en Nueva empresa o en la página del jefe. Usa los límites de tu plan de Claude y nunca cambia a otra IA.",
+  "v0_1_5.anyModel": "Ahora cualquier modelo conectado puede ser el jefe o cualquier empleado: los modelos que la app solo desaconseja aparecen con un aviso claro en vez de en gris, y tu elección queda registrada.",
   "v0_1_4.autopilot": "Piloto automático: da a tu jefe un objetivo en Planificación. Planifica, contrata a quien falta y empieza el trabajo.",
   "v0_1_4.handOver": "Un plan que espera tu visto bueno tiene «Pasar al piloto automático»: contrata a quien falta y empieza.",
   "v0_1_4.newCompany": "Después de Nueva empresa, la aplicación abre el cuadro del objetivo para tu nueva empresa.",
@@ -19,4 +21,8 @@ export default {
   "v0_1_3.files": "Los empleados que usan Claude Code ya pueden cambiar archivos, cuando tú lo permitas.",
   "v0_1_3.bridge": "Red Bridge: usa los modelos de IA de tu segundo PC en casa.",
   "v0_1_3.mayDo": "«Qué puede hacer la IA» muestra para cada empleado qué hace solo y qué te pregunta.",
+  "v0_1_5.limitBackup": "Cuando una app de programación como Claude Code alcanza su límite de uso, un suplente que elijas puede continuar la tarea hasta el restablecimiento: la app de programación de otra empresa, o un modelo de IA con clave API o en este ordenador, nunca otra cuenta de la misma app.",
+  "v0_1_5.limitBackupCost": "Cada suplente indica lo que cuesta. La página de la tarea dice quién trabaja ahora y hasta cuándo.",
+  "v0_1_5.rename": "AmericanAI ahora es RivoBot: nuevo nombre, nuevo icono e imágenes de empleados con robots. Tus empresas, empleados y ajustes se conservan.",
+  "v0_1_5.connections": "Más conexiones: 20 nuevos servicios de IA en línea (de pago, algunos con un nivel gratuito limitado), 6 programas más para modelos en tu propio ordenador y Forgejo, para código en Codeberg o en tu propio servidor.",
 };

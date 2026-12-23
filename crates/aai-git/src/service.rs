@@ -201,7 +201,7 @@ impl GitService {
     pub async fn connect_account(&self, new: NewGitAccount) -> GitResult<GitAccount> {
         if !new.provider.is_implemented() {
             return Err(GitError::Unsupported(format!(
-                "{:?} is not implemented yet; only GitHub is",
+                "{:?} is not implemented yet; only GitHub and Forgejo are",
                 new.provider
             )));
         }
@@ -216,10 +216,16 @@ impl GitService {
             provider: new.provider,
             display_name: new.display_name.trim().to_string(),
             auth_kind: AuthKind::PersonalAccessToken,
-            base_url: new
-                .base_url
-                .map(|u| u.trim().trim_end_matches('/').to_string())
-                .filter(|u| !u.is_empty()),
+            base_url: match new.provider {
+                // One spelling per instance, whatever was typed.
+                ProviderKind::Forgejo => Some(crate::provider::forgejo_api_base(
+                    new.base_url.as_deref().unwrap_or_default(),
+                )?),
+                _ => new
+                    .base_url
+                    .map(|u| u.trim().trim_end_matches('/').to_string())
+                    .filter(|u| !u.is_empty()),
+            },
             login: None,
             has_token: true,
             enabled: true,
@@ -270,9 +276,24 @@ impl GitService {
     /// Replace an account's token after verifying the new one. Until it is
     /// verified, everything keeps using the old one. A token of a different
     /// login is refused: the connected repositories belong to this one.
-    pub async fn rotate_token(&self, id: GitAccountId, token: &str) -> GitResult<GitAccount> {
+    ///
+    /// `provider` is the provider the token was entered for. A token for an
+    /// account of another provider is refused before anything is sent: a
+    /// GitHub token must never reach a Forgejo server, nor the reverse.
+    pub async fn rotate_token(
+        &self,
+        id: GitAccountId,
+        provider: ProviderKind,
+        token: &str,
+    ) -> GitResult<GitAccount> {
         let token = token.trim();
         let account = self.require_account(id).await?;
+        if account.provider != provider {
+            return Err(GitError::ProviderMismatch {
+                account: account.provider,
+                requested: provider,
+            });
+        }
         let user = self
             .providers
             .provider_with(&account, token)?
@@ -550,7 +571,13 @@ impl GitService {
                 account.display_name
             ))
         })?;
-        Ok(Some(GitAuth::token(web_origin(&account), token)))
+        let auth = GitAuth::token(web_origin(&account), token);
+        // Forgejo takes the token as the password of the account's own login
+        // (API usage docs, "Authentication": HTTP basic authentication).
+        Ok(Some(match (account.provider, &account.login) {
+            (ProviderKind::Forgejo, Some(login)) => auth.with_username(login),
+            _ => auth,
+        }))
     }
 
     // ---- enforced local operations --------------------------------------------------
@@ -1022,9 +1049,15 @@ async fn resolve_base(git: &Repo, branch: &str) -> GitResult<String> {
     }
 }
 
-/// The web origin git talks to for an account (`https://github.com/`, or the
-/// host of an Enterprise API URL), used to scope the credential header.
+/// The web origin git talks to for an account (`https://github.com/`, the
+/// host of an Enterprise API URL, or a Forgejo instance's address with its
+/// path), used to scope the credential header.
 fn web_origin(account: &GitAccount) -> String {
+    if account.provider == ProviderKind::Forgejo
+        && let Some(base) = &account.base_url
+    {
+        return crate::provider::forgejo_web_root(base);
+    }
     match &account.base_url {
         None => "https://github.com/".to_string(),
         Some(base) => {
@@ -1054,10 +1087,14 @@ mod tests {
     use super::*;
 
     fn account(base: Option<&str>) -> GitAccount {
+        account_of(ProviderKind::GitHub, base)
+    }
+
+    fn account_of(provider: ProviderKind, base: Option<&str>) -> GitAccount {
         let now = aai_core::now();
         GitAccount {
             id: GitAccountId::new(),
-            provider: ProviderKind::GitHub,
+            provider,
             display_name: "x".into(),
             auth_kind: AuthKind::PersonalAccessToken,
             base_url: base.map(str::to_string),
@@ -1083,6 +1120,21 @@ mod tests {
         assert_eq!(
             web_origin(&account(Some("http://127.0.0.1:8080"))),
             "http://127.0.0.1:8080/"
+        );
+        // A Forgejo instance under a path keeps its path.
+        assert_eq!(
+            web_origin(&account_of(
+                ProviderKind::Forgejo,
+                Some("https://git.example.com/forgejo/api/v1")
+            )),
+            "https://git.example.com/forgejo/"
+        );
+        assert_eq!(
+            web_origin(&account_of(
+                ProviderKind::Forgejo,
+                Some("https://codeberg.org/api/v1")
+            )),
+            "https://codeberg.org/"
         );
     }
 

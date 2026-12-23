@@ -47,6 +47,9 @@ export function IssueItem({ issue }: { issue: Issue }) {
 export function EligibilityMark({ verdict, roleLabel }: { verdict: StepEligibility | undefined; roleLabel: string }) {
   const t = useT();
   if (verdict === undefined) return <span className="fb-elig fb-elig-pending">{t("fallbackBlocks.eligChecking")}</span>;
+  // The owner's choice first: a model that still fails a rule never shows the plain green "Allowed" mark.
+  if (verdict.advice === true) return <span className="fb-elig fb-elig-warn">{t("ownerChoice.eligWarned")}</span>;
+  if (verdict.eligible && verdict.owner_choice === true) return <span className="fb-elig fb-elig-warn">{t("ownerChoice.eligChosen")}</span>;
   if (verdict.eligible) return <span className="fb-elig fb-elig-ok">{t("fallbackBlocks.eligAllowed", { role: roleLabel })}</span>;
   return <span className="fb-elig fb-elig-no">{t("fallbackBlocks.eligNotAllowed", { role: roleLabel })}</span>;
 }
@@ -85,7 +88,7 @@ export const ChainBlock = forwardRef<HTMLDivElement, ChainBlockProps>(function C
   const Icon = ICON[step.type];
   const errors = p.issues.filter((i) => i.severity === "error");
   const warnings = p.issues.filter((i) => i.severity === "warning");
-  const ineligible = p.verdict !== undefined && !p.verdict.eligible;
+  const ineligible = p.verdict !== undefined && !p.verdict.eligible && p.verdict.advice !== true;
   const end = step.type === "ask_owner" || step.type === "stop";
   const local = step.type === "try" && step.target.kind === "local";
   const issueId = `fb-issues-${step.id}`;

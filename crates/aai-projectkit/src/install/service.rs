@@ -307,7 +307,7 @@ impl InstallService {
                     InstallState::Failed,
                     None,
                     Some(format!(
-                        "winget reported success, but {} is not visible to AmericanAI yet; restart AmericanAI and it will be checked again",
+                        "winget reported success, but {} is not visible to RivoBot yet; restart RivoBot and it will be checked again",
                         recipe.verify.0
                     )),
                 ),

@@ -31,7 +31,7 @@ export default {
   step2: "Choisissez un nom, puis copiez le jeton fourni par BotFather.",
   step3: "Collez-le ci-dessous. Il est vérifié une fois et gardé uniquement dans le coffre à mots de passe protégé de Windows.",
   token: "Jeton du bot",
-  tokenHint: "AmericanAI n'affiche ni ne journalise jamais ce jeton.",
+  tokenHint: "RivoBot n'affiche ni ne journalise jamais ce jeton.",
   "status.not_set_up": "Non configuré",
   "status.paired": "Appairé",
   "status.paused": "En pause",

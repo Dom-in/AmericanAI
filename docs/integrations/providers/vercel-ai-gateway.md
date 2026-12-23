@@ -7,7 +7,7 @@ Vercel AI Gateway is a hosted gateway in front of many model vendors
 from prepaid "AI Gateway Credits" at the provider's list price with no token
 markup. It exposes OpenAI Chat Completions, OpenAI Responses, Anthropic
 Messages and OpenResponses formats, a rich models endpoint with prices, and a
-credits endpoint. It is not in the AmericanAI catalogue today; it would work
+credits endpoint. It is not in the RivoBot catalogue today; it would work
 as a `Custom` account with base URL `https://ai-gateway.vercel.sh/v1`.
 
 Sources: https://vercel.com/docs/ai-gateway/openai-compat and
@@ -169,7 +169,7 @@ The AI SDK (`ai`, with the built-in gateway provider or
 `@ai-sdk/openai-compatible`) and the OpenAI SDKs with the base URL above.
 Source: https://vercel.com/docs/ai-gateway/openai-compat (checked 2026-12-18)
 
-## Integration notes for AmericanAI
+## Integration notes for RivoBot
 
 - **Adapter:** `openai_compat` works for chat, streaming and tools. It can be
   added as a new `ProviderKind` with default base URL

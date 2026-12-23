@@ -674,7 +674,7 @@ async fn single_candidate(authority: &SessionAuthority) -> ApiResult<UserId> {
 
 /// What every refused command says while the app is locked.
 pub fn locked_error() -> ApiError {
-    denied("AmericanAI is locked; enter your passphrase to continue")
+    denied("RivoBot is locked; enter your passphrase to continue")
 }
 
 fn denied(why: &str) -> ApiError {

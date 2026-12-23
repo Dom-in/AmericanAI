@@ -194,7 +194,7 @@ export default {
   "reason.no model usage is recorded against the completed tasks": "ingen AI-användning registrerades för de klara uppgifterna",
   "reason.no request made for the completed tasks has a recorded cost": "ingen förfrågan för de klara uppgifterna har en registrerad kostnad",
   "reason.no task completed in this selection went through reviewing or testing": "ingen klar uppgift gick igenom granskning eller test",
-  "reason.limits": "AI-tjänstens återstående gränser registreras inte, eftersom AmericanAI inte sparar dem från dess svar",
+  "reason.limits": "AI-tjänstens återstående gränser registreras inte, eftersom RivoBot inte sparar dem från dess svar",
   "reason.notEnoughData": "för lite data: en uppskattning kräver minst {days} hela dagar denna månad och {requests} förfrågningar med registrerad kostnad; hittills hela dagar: {haveDays}, sådana förfrågningar: {haveRequests}",
   "reason.noUnit": "inget registrerat här ({unit})",
   "reason.allFailed": "inte registrerat: {what}; alla förfrågningar här ({n}) misslyckades",

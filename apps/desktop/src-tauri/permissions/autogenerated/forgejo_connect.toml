@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-forgejo-connect"
+description = "Enables the forgejo_connect command without any pre-configured scope."
+commands.allow = ["forgejo_connect"]
+
+[[permission]]
+identifier = "deny-forgejo-connect"
+description = "Denies the forgejo_connect command without any pre-configured scope."
+commands.deny = ["forgejo_connect"]

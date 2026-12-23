@@ -47,7 +47,7 @@ export interface MarketItem {
   skill: string | null;
   name: string;
   summary: string;
-  /** `summary` in the app's other languages; only AmericanAI's own skills have them. Absent when none. */
+  /** `summary` in the app's other languages; only RivoBot's own skills have them. Absent when none. */
   summaries?: Partial<Record<"pl" | "sv" | "de" | "es" | "fr" | "uk" | "pt-BR", string>>;
   description: string;
   category: string;

@@ -212,7 +212,12 @@ impl ClientFactory for StoredAccountClients {
             )));
         }
         if account.provider != aai_git::ProviderKind::GitHub {
-            return Err(CiError::invalid("CI watch supports GitHub only"));
+            // Said plainly, not faked: these features read GitHub's own APIs.
+            return Err(CiError::invalid(format!(
+                "{} is not on GitHub: test-result follow-up, automations started by events \
+                 and channel updates work with GitHub repositories only for now",
+                r.full_name()
+            )));
         }
         let token = self.tokens.get(&account.token_ref())?.ok_or_else(|| {
             CiError::MissingCredential(format!("no token for '{}'", account.display_name))

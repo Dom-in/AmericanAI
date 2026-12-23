@@ -1,4 +1,4 @@
-/** Repositories where the owner lets AmericanAI open pull requests by itself: a lasting permission, taken back here. */
+/** Repositories where the owner lets RivoBot open pull requests by itself: a lasting permission, taken back here. */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { GitPullRequest } from "lucide-react";
 import { List, ListRow } from "@/components/ListRow";

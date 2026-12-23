@@ -5,7 +5,7 @@
 //! (`profiles/<slug>.rs`): error classification, model-list parsing, price
 //! units and request fields; the generic rules here are the fallback.
 
-mod models;
+pub(crate) mod models;
 mod stream;
 
 use crate::catalog::{ChatFeatures, ProviderKind};

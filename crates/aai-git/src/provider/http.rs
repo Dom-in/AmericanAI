@@ -16,7 +16,7 @@ pub(crate) fn client() -> GitResult<reqwest::Client> {
         .timeout(Duration::from_secs(60))
         .pool_idle_timeout(Duration::from_secs(90))
         .redirect(reqwest::redirect::Policy::none())
-        .user_agent(concat!("AmericanAI/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("RivoBot/", env!("CARGO_PKG_VERSION")))
         .build()
         .map_err(|e| GitError::Network(format!("could not build HTTP client: {e}")))
 }

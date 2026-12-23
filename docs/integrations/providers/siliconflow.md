@@ -143,7 +143,7 @@ None found on either docs site; `status.siliconflow.com` and
 The docs use the OpenAI SDK. No SiliconFlow-specific LLM SDK is listed:
 **unconfirmed**.
 
-## Integration notes for AmericanAI
+## Integration notes for RivoBot
 
 - **Adapter:** `openai_compat`. Add **two catalogue entries** (or one kind with
   a region choice), because accounts and keys are separate:

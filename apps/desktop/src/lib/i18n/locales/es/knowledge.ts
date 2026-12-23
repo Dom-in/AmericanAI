@@ -60,7 +60,7 @@ export default {
   "how.leaves": "Lo que lee un empleado se envía al servicio de IA con el que trabaja.",
   "how.repeat": "Un empleado que leyó un documento puede contar a otros lo que dice. Da los documentos delicados a pocos empleados.",
   "sources.given": "Lo que {name} recibió de la Base de conocimiento:",
-  "sources.explain": "AmericanAI registra lo que entrega. Si {name} lo usó, y las fuentes que nombra el texto, es solo lo que dice el empleado.",
+  "sources.explain": "RivoBot registra lo que entrega. Si {name} lo usó, y las fuentes que nombra el texto, es solo lo que dice {name}.",
   "sources.hidden": { one: "{count} documento que no puedes ver", other: "{count} documentos que no puedes ver" },
   "sources.claimed": "El texto nombra «{title}» como fuente, pero para este trabajo no se entregó ningún documento con ese nombre.",
   "sources.savedAt": "guardado: {when}",

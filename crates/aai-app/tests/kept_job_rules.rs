@@ -1,6 +1,6 @@
 //! Employees hired before the app kept their job's approval rule.
 //!
-//! `fixtures/hired_in_v012.json` holds the rows AmericanAI 0.1.2 wrote when
+//! `fixtures/hired_in_v012.json` holds the rows RivoBot 0.1.2 wrote when
 //! two people were hired in its own window: a DevOps Engineer and a Security
 //! Auditor. Both jobs promise "Always ask".
 

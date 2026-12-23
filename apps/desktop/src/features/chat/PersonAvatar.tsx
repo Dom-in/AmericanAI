@@ -6,7 +6,7 @@ import { useT } from "@/lib/i18n";
 import { presenceText } from "./people";
 
 interface Props {
-  /** The employee id: the same one shows the same bird on every screen. */
+  /** The employee id: the same one shows the same robot on every screen. */
   id: string;
   name: string;
   size?: "sm" | "lg" | "xl";

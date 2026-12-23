@@ -7,12 +7,12 @@ export default {
 
   howTitle: "Como funciona",
   howOneWay: "Você cria um webhook para um canal no Discord e cola o endereço dele aqui. As mensagens só saem; nada é lido do Discord.",
-  howWhen: "O GitHub é consultado a cada poucos minutos enquanto o AmericanAI está aberto. As novidades são reunidas em uma mensagem e nada é publicado duas vezes de propósito.",
+  howWhen: "O GitHub é consultado a cada poucos minutos enquanto o RivoBot está aberto. As novidades são reunidas em uma mensagem e nada é publicado duas vezes de propósito.",
   howQuiet: "O horário de silêncio e a parada de emergência seguram as publicações.",
   howPing: "As publicações nunca mencionam ninguém.",
   howPrivate: "Um repositório privado só é publicado depois de um sim separado seu.",
   howSecret: "O endereço fica no cofre de senhas protegido do seu computador e nunca mais é mostrado. Quem tiver o endereço pode publicar no seu canal.",
-  howPrice: "O AmericanAI não cobra por isso. Valem os termos do Discord.",
+  howPrice: "O RivoBot não cobra por isso. Valem os termos do Discord.",
 
   connectTitle: "Conectar um canal do Discord",
   editTitle: "Alterar este canal",

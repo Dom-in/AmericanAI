@@ -1,6 +1,6 @@
 [package]
 name = "aai-planner"
-description = "AmericanAI planning: turn an objective into a project plan, tasks and delegation"
+description = "RivoBot planning: turn an objective into a project plan, tasks and delegation"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

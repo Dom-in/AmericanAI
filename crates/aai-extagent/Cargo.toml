@@ -1,6 +1,6 @@
 [package]
 name = "aai-extagent"
-description = "AmericanAI external agent runtime: runs a vendor's own official coding-agent CLI (Claude Code, Gemini CLI, ...) inside an employee's worktree, with no shell, a cleared environment, a killable process tree, bounded output, fenced results and a reviewable diff."
+description = "RivoBot external agent runtime: runs a vendor's own official coding-agent CLI (Claude Code, Gemini CLI, ...) inside an employee's worktree, with no shell, a cleared environment, a killable process tree, bounded output, fenced results and a reviewable diff."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

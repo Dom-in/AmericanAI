@@ -8,6 +8,8 @@
 mod cloud;
 mod hosts;
 mod local;
+mod more_hosts;
+mod more_local;
 
 use serde::{Deserialize, Serialize};
 
@@ -87,6 +89,37 @@ pub enum ProviderKind {
     Jan,
     #[serde(rename = "gpt4all")]
     Gpt4All,
+    // Added in 0.1.5 (catalog/more_hosts.rs, catalog/more_local.rs).
+    MetaModelApi,
+    Nebius,
+    Scaleway,
+    #[serde(rename = "ovhcloud")]
+    OvhCloud,
+    Ionos,
+    Upstage,
+    Reka,
+    Featherless,
+    Chutes,
+    Friendli,
+    Nscale,
+    Venice,
+    Requesty,
+    #[serde(rename = "stepfun")]
+    StepFun,
+    Pollinations,
+    Parasail,
+    InferenceNet,
+    NanoGpt,
+    GmiCloud,
+    VolcengineArk,
+    Llamafile,
+    #[serde(rename = "koboldcpp")]
+    KoboldCpp,
+    #[serde(rename = "text_generation_webui")]
+    TextGenWebUi,
+    DockerModelRunner,
+    Lemonade,
+    FoundryLocal,
     /// The user's ChatGPT plan through "Sign in with ChatGPT" (`crate::chatgpt`).
     /// Not an OpenAI API key: the two are never exchanged for one another.
     ChatGptPlan,
@@ -246,7 +279,7 @@ impl ProviderDescriptor {
 }
 
 impl ProviderKind {
-    pub const ALL: [ProviderKind; 47] = [
+    pub const ALL: [ProviderKind; 73] = [
         Self::Anthropic,
         Self::OpenAi,
         Self::Gemini,
@@ -292,6 +325,32 @@ impl ProviderKind {
         Self::Baseten,
         Self::Jan,
         Self::Gpt4All,
+        Self::MetaModelApi,
+        Self::Nebius,
+        Self::Scaleway,
+        Self::OvhCloud,
+        Self::Ionos,
+        Self::Upstage,
+        Self::Reka,
+        Self::Featherless,
+        Self::Chutes,
+        Self::Friendli,
+        Self::Nscale,
+        Self::Venice,
+        Self::Requesty,
+        Self::StepFun,
+        Self::Pollinations,
+        Self::Parasail,
+        Self::InferenceNet,
+        Self::NanoGpt,
+        Self::GmiCloud,
+        Self::VolcengineArk,
+        Self::Llamafile,
+        Self::KoboldCpp,
+        Self::TextGenWebUi,
+        Self::DockerModelRunner,
+        Self::Lemonade,
+        Self::FoundryLocal,
         Self::ChatGptPlan,
         Self::PairedDevice,
     ];
@@ -317,6 +376,8 @@ impl ProviderKind {
         cloud::descriptor(self)
             .or_else(|| hosts::descriptor(self))
             .or_else(|| local::descriptor(self))
+            .or_else(|| more_hosts::descriptor(self))
+            .or_else(|| more_local::descriptor(self))
             .expect("every provider kind has a descriptor")
     }
 }

@@ -1,6 +1,6 @@
 /**
  * "Update available: Git 2.55 to 2.56": one line in the update banner's place,
- * shown when AmericanAI itself has nothing to say there. It leads to
+ * shown when RivoBot itself has nothing to say there. It leads to
  * Settings > Updates, where an update is one click; nothing updates from
  * here and nothing updates by itself. While a program is being updated, the
  * line says that new work waits, and why.

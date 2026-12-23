@@ -12,8 +12,8 @@ export const BASIC: Activity = {
   details: "Running an AI company",
   state: "3 employees working",
   timestamps: { start: START },
-  assets: { large_image: "americanai_logo", large_text: "AmericanAI", small_image: "working", small_text: "3 employees working" },
-  buttons: [{ label: "Try AmericanAI", url: "https://github.com/Dom-in/AmericanAI" }],
+  assets: { large_image: "americanai_logo", large_text: "RivoBot", small_image: "working", small_text: "3 employees working" },
+  buttons: [{ label: "Try RivoBot", url: "https://github.com/Domin-Studio/RivoBot" }],
 };
 
 export const DETAILED: Activity = {
@@ -26,7 +26,7 @@ export const IDLE: Activity = {
   type: 0,
   details: "Running an AI company",
   state: "Idle",
-  assets: { large_image: "americanai_logo", large_text: "AmericanAI", small_image: "idle", small_text: "Idle" },
+  assets: { large_image: "americanai_logo", large_text: "RivoBot", small_image: "idle", small_text: "Idle" },
 };
 
 /** An adapter that never answers: the section stays on its skeleton. */

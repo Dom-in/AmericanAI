@@ -12,7 +12,7 @@ export default {
   knownCostToday: "Coût connu aujourd'hui",
   plusUnknown: {"one": "plus {count} requête au coût inconnu", "many": "plus {count} requêtes au coût inconnu", "other": "plus {count} requêtes au coût inconnu"},
   noUnknown: "aucune requête au coût inconnu",
-  notice: "Les barres de limite n'apparaissent que là où une limite est vraiment connue : aujourd'hui, un budget mensuel fixé sur un compte. Les services d'IA n'indiquent pas à AmericanAI leurs limites de débit ni ce qu'il vous reste{headers}, donc rien n'est affiché ni deviné. Les comptes en ligne utilisent ici des clés API, et le service d'IA facture chaque requête ; la connexion avec un abonnement n'est pas prise en charge.",
+  notice: "Les barres de limite n'apparaissent que là où une limite est vraiment connue : aujourd'hui, un budget mensuel fixé sur un compte. Les services d'IA n'indiquent pas à RivoBot leurs limites de débit ni ce qu'il vous reste{headers}, donc rien n'est affiché ni deviné. Les comptes en ligne utilisent ici des clés API, et le service d'IA facture chaque requête ; la connexion avec un abonnement n'est pas prise en charge.",
   noticeHeaders: "(leurs en-têtes de limite de débit ne sont pas enregistrés)",
   foot: "Aujourd'hui compte à partir de {dayStart}. Ce mois-ci est le mois calendaire en UTC (depuis {monthStart}), la période utilisée par les budgets mensuels. Les échecs couvrent les dernières 24 heures.",
   defaultModelFailed: "Le modèle par défaut n'a pas pu être modifié",

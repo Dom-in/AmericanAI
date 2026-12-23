@@ -41,10 +41,10 @@ export default {
   claudeAgainTitle: "Weiteres Claude-Konto",
   claudeAgainBody: "Zum Beispiel eins für die Arbeit und ein privates. Jedes hat eine eigene Anmeldung, einen eigenen Plan und eigene Limits.",
   chatgptAgainTitle: "Weiteres ChatGPT-Konto",
-  chatgptAgainBody: "AmericanAI nutzt immer nur eins. Nutzen Sie sie für getrennte Zwecke, zum Beispiel Arbeit und Privates.",
+  chatgptAgainBody: "RivoBot nutzt immer nur eins. Nutzen Sie sie für getrennte Zwecke, zum Beispiel Arbeit und Privates.",
   anotherAction: "Konto hinzufügen",
   addAndSignIn: "Hinzufügen und anmelden",
   accountName: "Name",
-  accountNameHint: "Nur in AmericanAI sichtbar, zum Beispiel „Arbeit“.",
-  accountsApart: "Konten sind dazu da, Dinge zu trennen, zum Beispiel Arbeit und Privates, nicht um Limits eines Tarifs zu umgehen. AmericanAI verschiebt Arbeit nie auf ein anderes Konto, weil eines sein Limit erreicht hat.",
+  accountNameHint: "Nur in RivoBot sichtbar, zum Beispiel „Arbeit“.",
+  accountsApart: "Konten sind dazu da, Dinge zu trennen, zum Beispiel Arbeit und Privates, nicht um Limits eines Tarifs zu umgehen. RivoBot verschiebt Arbeit nie auf ein anderes Konto, weil eines sein Limit erreicht hat.",
 };

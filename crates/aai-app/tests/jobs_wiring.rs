@@ -132,6 +132,7 @@ async fn confirm_hires_only_for_a_signed_in_person() {
         model,
         stated_purpose: None,
         accept_unrated: false,
+        accept_warnings: false,
     };
     for not_a_person in [Actor::System, Actor::Employee(EmployeeId::new())] {
         assert!(matches!(
@@ -354,7 +355,7 @@ async fn a_person_may_choose_an_unrated_model_and_only_knowingly() {
 }
 
 /// Accepting "not rated" opens nothing else: a model rated too low, or one
-/// with another problem, stays refused.
+/// with another problem, stays refused until the person accepts its warnings.
 #[tokio::test]
 async fn accepting_an_unrated_model_does_not_open_a_weak_one() {
     let w = world().await;
@@ -379,12 +380,44 @@ async fn accepting_an_unrated_model_does_not_open_a_weak_one() {
         model,
         stated_purpose: None,
         accept_unrated: true,
+        accept_warnings: false,
     };
     assert!(matches!(
         w.core.job_hire_confirm(&w.owner, &hire).await,
         Err(CoreError::Invalid(_))
     ));
     assert!(unrated_choices(&w).await.is_empty());
+
+    // Below the job's level is advice: the owner may still choose it, warned.
+    assert!(fast.warning_choice);
+    let warning = fast.reason.clone().unwrap();
+    assert!(warning.contains("this job needs"), "{warning}");
+    let knowing = ProfileHire {
+        accept_unrated: false,
+        accept_warnings: true,
+        ..hire
+    };
+    // Only a person; nothing automatic can confirm a warning.
+    assert!(matches!(
+        w.core.job_hire_confirm(&Actor::System, &knowing).await,
+        Err(CoreError::PermissionDenied(_))
+    ));
+    let HireOutcome::Hired { employee_id, .. } =
+        w.core.job_hire_confirm(&w.owner, &knowing).await.unwrap()
+    else {
+        panic!("expected a hire");
+    };
+    let q = aai_security::AuditQuery {
+        action: Some("job.hire.model_with_warnings".into()),
+        ..Default::default()
+    };
+    let audit = w.core.security.audit().query(&q).await.unwrap().entries;
+    assert_eq!(audit.len(), 1);
+    assert_eq!(
+        audit[0].resource_id.as_deref(),
+        Some(employee_id.to_string().as_str())
+    );
+    assert_eq!(audit[0].details["warning"], warning.as_str());
 }
 
 /// Saying "I know it is not rated" does not help against anything else.
@@ -409,6 +442,7 @@ async fn stays_refused(w: &World, model: HireModelRef, profile_id: &str) {
         model,
         stated_purpose: None,
         accept_unrated: true,
+        accept_warnings: false,
     };
     assert!(matches!(
         w.core.job_hire_confirm(&w.owner, &hire).await,
@@ -480,6 +514,7 @@ async fn the_owners_go_ahead_lets_a_reverse_engineer_read_only_the_picked_files(
             rights_confirmed: true,
         }),
         accept_unrated: false,
+        accept_warnings: false,
     };
     let HireOutcome::Hired { employee_id, .. } =
         w.core.job_hire_confirm(&w.owner, &hire).await.unwrap()

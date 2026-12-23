@@ -1,6 +1,6 @@
 export default {
   use: "Use your {account} account",
-  how: "You sign in on {vendor}'s website. AmericanAI never sees your password.",
+  how: "You sign in on {vendor}'s website. RivoBot never sees your password.",
   notInstalled: "{vendor}'s {app} app is not on this computer yet. You need it to use your account here.",
   getApp: "Open the download page",
   checkAgain: "Check again",
@@ -53,7 +53,7 @@ export default {
   signOutBodyOne: "Only this account is signed out; your other accounts stay as they are. Employees who use it wait until you sign in again.",
   remove: "Remove",
   removeTitle: "Remove the account {name}?",
-  removeBody: "{app} signs this account out. Then AmericanAI deletes the folder it made for it, with this account's settings and history in {app}. The account itself stays at {vendor}, and your other accounts stay as they are.",
+  removeBody: "{app} signs this account out. Then RivoBot deletes the folder it made for it, with this account's settings and history in {app}. The account itself stays at {vendor}, and your other accounts stay as they are.",
   removeUsedTitle: "The account {name} is still in use",
   removeUsedBody: "These employees work through this account: {names}. First choose something else for them.",
   removed: "The account {name} was removed",

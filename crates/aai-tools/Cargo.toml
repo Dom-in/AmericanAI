@@ -1,6 +1,6 @@
 [package]
 name = "aai-tools"
-description = "AmericanAI Universal Tool System: tool registry, permission/approval gatekeeper, sandboxed workspaces, audit log and built-in tools."
+description = "RivoBot Universal Tool System: tool registry, permission/approval gatekeeper, sandboxed workspaces, audit log and built-in tools."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

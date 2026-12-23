@@ -2,7 +2,7 @@
 
 ## Summary
 
-The Gemini API (Gemini Developer API, keys from Google AI Studio). AmericanAI
+The Gemini API (Gemini Developer API, keys from Google AI Studio). RivoBot
 already supports it as `ProviderKind::Gemini` through Google's
 OpenAI-compatible endpoint (`https://generativelanguage.googleapis.com/v1beta/openai`).
 Google also has a native REST API (`generateContent`) and now recommends a
@@ -167,7 +167,7 @@ Google Gen AI SDK (https://aistudio.google.com/api-reference, checked
 `google.golang.org/genai`, Java `com.google.genai:google-genai`, .NET
 `Google.GenAI`. The OpenAI SDKs also work against the compat endpoint.
 
-## Integration notes for AmericanAI
+## Integration notes for RivoBot
 
 - Keep using `openai_compat` for chat; it is officially supported (beta).
 - Consider a small native **discovery** step: call native `GET /v1beta/models`
@@ -202,7 +202,7 @@ using the OpenAI library": an OAuth access token from Application Default
 Credentials with scope `https://www.googleapis.com/auth/cloud-platform`, valid
 about one hour and must be refreshed
 (https://docs.cloud.google.com/vertex-ai/generative-ai/docs/start/openai,
-checked 2026-12-18). AmericanAI has no `AuthMethod` for this; supporting
+checked 2026-12-18). RivoBot has no `AuthMethod` for this; supporting
 Vertex needs a new auth method (service-account JSON or ADC token refresh) and
 a provider kind with project/location fields. Pricing and quotas for Vertex
 are Google Cloud's, not AI Studio's (details unconfirmed here).

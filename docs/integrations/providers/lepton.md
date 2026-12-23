@@ -83,7 +83,7 @@ The `leptonai` Python SDK and `lep` CLI are now documented under NVIDIA:
 https://docs.nvidia.com/dgx-cloud/lepton/reference/api/index.html (checked
 2026-12-18). They manage deployments, not a shared inference API.
 
-## Integration notes for AmericanAI
+## Integration notes for RivoBot
 
 - **Recommendation: do not add a `Lepton` provider kind.** There is no shared,
   per-token API with a stable base URL to point at.

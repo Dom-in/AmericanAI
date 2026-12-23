@@ -3,7 +3,7 @@ name: token-frugal-working
 description: Token-frugal working. Keep context and output small on every provider, paid or free. Use when doing any task with tools, files, logs or long threads.
 license: AGPL-3.0-only
 metadata:
-  author: AmericanAI
+  author: RivoBot
   version: "1.0.0"
   category: productivity
   display-name: "Token-frugal working"

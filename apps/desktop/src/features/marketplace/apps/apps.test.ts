@@ -55,7 +55,7 @@ function app(over: Partial<AppEntry>): AppEntry {
       { group: "Create issues", access: "write" },
     ],
     example_prompts: ["List the open issues."],
-    price_note: "AmericanAI does not charge for it.",
+    price_note: "RivoBot does not charge for it.",
     subscription_note: null,
     ...over,
   };
@@ -164,7 +164,7 @@ describe("the apps list", () => {
 describe("an app's page", () => {
   it("says what it does, what agents can do, how to connect, what it needs, the price and the facts", () => {
     const out = text(createElement(AppDetailView, { card: { ...cards[0]!, app: app({ id: "linear" }) }, backTo: "/marketplace/apps", onConnect: () => {} }));
-    for (const s of ["What it does", "What an agent can do", "Reads", "Writes", "How to connect", "What it needs from you", "GitHub personal access token", "Example requests", "Price", "does not by itself give API access", "Publisher", "Privacy policy Not published", "License MIT", "https://github.com/github/github-mcp-server"]) {
+    for (const s of ["What it does", "What an agent can do", "Reads", "Writes", "How to connect", "What it needs from you", "GitHub personal access token", "Example requests", "Price", "does not by itself give API access", "Publisher", "Privacy policy Not published", "Licence MIT", "https://github.com/github/github-mcp-server"]) {
       expect(out).toContain(s);
     }
   });
@@ -252,5 +252,22 @@ describe("the Discord bot's page", () => {
     expect(page).toContain("Your Discord bot");
     expect(page).not.toContain("Open settings");
     expect(page).not.toContain("in Settings");
+  });
+});
+
+describe("catalogue words on an app's page", () => {
+  it("hides the version of a built-in app and says a hosted one in words", async () => {
+    const { appVersion } = await import("./logic");
+    expect(appVersion("built in")).toBeNull();
+    expect(appVersion("hosted")).toEqual({ text: "Hosted service", mono: false });
+    expect(appVersion("2.7.0")).toEqual({ text: "2.7.0", mono: true });
+  });
+
+  it("says the catalogue's licence sentences in the owner's words and keeps licence ids", async () => {
+    const { appLicence } = await import("./logic");
+    expect(appLicence("Part of RivoBot (AGPL-3.0-only)")).toEqual({ text: "Part of RivoBot (AGPL-3.0-only)", english: false });
+    expect(appLicence("Proprietary hosted service (Slack terms)")).toEqual({ text: "Hosted service under Slack's terms", english: false });
+    expect(appLicence("MIT")).toEqual({ text: "MIT", english: false });
+    expect(appLicence("Hosted by Wikimedia (see its documentation page)").english).toBe(true);
   });
 });

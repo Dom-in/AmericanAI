@@ -68,7 +68,7 @@ Good to know:
 - Some tasks are stricter than the list: automations refuse whatever would
   ask, except that what can wipe work waits for you, and a task can need an approved plan first.
 - An employee who works through an outside program such as Claude Code is
-  different. AmericanAI decides whether the program may start and can stop it,
+  different. RivoBot decides whether the program may start and can stop it,
   but cannot control or list each step the program takes. Its working folder
   does not lock it in.
 

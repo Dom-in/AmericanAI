@@ -225,6 +225,8 @@ export interface EligibleModel {
   eligible: boolean;
   /** Not eligible only because nobody has rated it yet: the person hiring may choose it, told so (`accept_unrated`). */
   unrated_choice: boolean;
+  /** Not eligible, but only advice is against it (`reason` says what may not work): the owner may choose it, warned (`accept_warnings`). Absent from older backends. */
+  warning_choice?: boolean;
   /** Nobody knows whether it can use tools, or the last check failed, and only that (and perhaps a missing rating) is against it: the person may have it checked (`HireApi.checkTools`). */
   can_check_tools: boolean;
   /** The last such check, when that is what counts. Apart from what the provider reports. */
@@ -264,6 +266,8 @@ export interface HireRequest {
   stated_purpose: StatedPurpose | null;
   /** The person was told that `model` is not rated yet and chose it anyway. */
   accept_unrated: boolean;
+  /** The person was shown what may not work with `model` and chose it anyway. */
+  accept_warnings: boolean;
 }
 
 /** Result of a hire, after `Recruiter::evaluate` / `execute` (aai-org `RecruitmentDecision`). */

@@ -260,7 +260,6 @@ async fn a_rejected_token_leaves_nothing_behind() {
     for kind in [
         ProviderKind::GitLab,
         ProviderKind::Gitea,
-        ProviderKind::Forgejo,
         ProviderKind::Bitbucket,
     ] {
         let r = f
@@ -275,12 +274,49 @@ async fn a_rejected_token_leaves_nothing_behind() {
         assert!(matches!(r, Err(GitError::Unsupported(_))), "{kind:?}");
     }
 
+    // Forgejo has no default server: without an address nothing is kept.
+    let r = f
+        .service
+        .connect_account(NewGitAccount {
+            provider: ProviderKind::Forgejo,
+            display_name: "x".into(),
+            base_url: None,
+            token: "t".into(),
+        })
+        .await;
+    assert!(matches!(r, Err(GitError::Invalid(_))), "{r:?}");
+    assert!(f.service.list_accounts().await.unwrap().is_empty());
+
     // Rotating to a bad token keeps the working one.
     let account = f.account().await;
     assert!(matches!(
-        f.service.rotate_token(account.id, bad).await,
+        f.service
+            .rotate_token(account.id, ProviderKind::GitHub, bad)
+            .await,
         Err(GitError::Auth(_))
     ));
+    assert_eq!(
+        f.tokens.get(&account.token_ref()).unwrap().as_deref(),
+        Some(TOKEN)
+    );
+
+    // A token entered for another provider is refused before it is sent.
+    let err = f
+        .service
+        .rotate_token(account.id, ProviderKind::Forgejo, "0123456789abcdef")
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(
+            err,
+            GitError::ProviderMismatch {
+                account: ProviderKind::GitHub,
+                requested: ProviderKind::Forgejo
+            }
+        ),
+        "{err:?}"
+    );
+    assert_eq!(err.kind(), "provider_mismatch");
     assert_eq!(
         f.tokens.get(&account.token_ref()).unwrap().as_deref(),
         Some(TOKEN)

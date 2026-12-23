@@ -212,7 +212,7 @@ pub fn draft(
         ProposalOrigin::RepeatedWork => "the latest run of work that was done several times",
     };
     let mut body = format!(
-        "# {title}\n\nDrafted by AmericanAI from {how}. The owner reviews and edits this text before any employee can use it.\n\n## Procedure\n\n"
+        "# {title}\n\nDrafted by RivoBot from {how}. The owner reviews and edits this text before any employee can use it.\n\n## Procedure\n\n"
     );
     let steps: Vec<_> = source
         .steps

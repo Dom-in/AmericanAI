@@ -8,7 +8,7 @@
 //!    hooks, MCP servers or permission rules from the repository
 //!    ([`ExternalAgentSpec::runs_repo_config`]) runs only in a repository the
 //!    owner marked trusted. (The runner also refuses when the branch or the
-//!    working tree changed that configuration.) In a folder AmericanAI made
+//!    working tree changed that configuration.) In a folder RivoBot made
 //!    itself ([`LaunchContext::own_folder`]) no such mark exists: the runner
 //!    refuses while there is any agent configuration in it, whoever wrote it.
 //!    The employee must also be allowed to change files
@@ -102,7 +102,7 @@ pub struct LaunchContext {
     pub launch_ref: String,
     /// The connected repository the worktree belongs to (its id in aai-git).
     pub repository: String,
-    /// The worktree is in a folder AmericanAI made itself, without a
+    /// The worktree is in a folder RivoBot made itself, without a
     /// connected repository. There is nothing for the owner to trust, and
     /// nothing in it is trusted: instead of asking for the owner's mark, the
     /// runner refuses while the folder holds any agent configuration.
@@ -342,10 +342,10 @@ fn first_use_reason(stored: &StoredSpec) -> String {
     let spec: &ExternalAgentSpec = &stored.spec;
     let tools = if file_work(spec) == FileWork::Limited {
         "It may read and change files in the task's folder only. Commands, the web, hooks and \
-         MCP servers are switched off. It enforces this itself, outside AmericanAI's per-tool \
+         MCP servers are switched off. It enforces this itself, outside RivoBot's per-tool \
          approvals; you review what it changed."
     } else {
-        "The CLI's own tools (file edits, commands) run outside AmericanAI's per-tool \
+        "The CLI's own tools (file edits, commands) run outside RivoBot's per-tool \
          approvals; the limits are the worktree, this approval, and review of the resulting \
          diff."
     };

@@ -43,7 +43,7 @@ const DISMISSED_DAYS: i64 = 30;
 const MAX_OPEN_LISTED: usize = 40;
 const DATA_TAG: &str = "work_data";
 
-const SUGGESTION_PROMPT: &str = "You work for a company in AmericanAI and have just finished a task. \
+const SUGGESTION_PROMPT: &str = "You work for a company in RivoBot and have just finished a task. \
 Decide whether one follow-up task is clearly worth doing next, and suggest it to the owner. The \
 owner decides; nothing you suggest starts by itself.
 

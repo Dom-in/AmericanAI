@@ -10,8 +10,8 @@ use std::path::Path;
 /// Text shown to the user: what failed, why, where the data lives, what to try.
 pub fn message(what: &str, reason: &str, data_dir: &Path) -> String {
     format!(
-        "{what}\n\nReason: {reason}\n\nData folder: {}\n\nAmericanAI cannot start without its data. Check that the folder exists, that you may write to it, \
-         that the disk is not full and that no other copy of AmericanAI is using it. Details are in the logs folder inside the data folder. \
+        "{what}\n\nReason: {reason}\n\nData folder: {}\n\nRivoBot cannot start without its data. Check that the folder exists, that you may write to it, \
+         that the disk is not full and that no other copy of RivoBot is using it. Details are in the logs folder inside the data folder. \
          After {} failed starts in a row a recovery window opens instead, with your backups and the log.",
         data_dir.display(),
         aai_app::recovery::starts::FAILED_STARTS_LIMIT
@@ -21,8 +21,8 @@ pub fn message(what: &str, reason: &str, data_dir: &Path) -> String {
 /// Show the failure and end the process.
 pub fn fail(what: &str, reason: &str, data_dir: &Path) -> ! {
     let text = message(what, reason, data_dir);
-    eprintln!("AmericanAI could not start.\n{text}");
-    show("AmericanAI could not start", &text);
+    eprintln!("RivoBot could not start.\n{text}");
+    show("RivoBot could not start", &text);
     std::process::exit(1);
 }
 

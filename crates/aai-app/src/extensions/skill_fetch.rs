@@ -43,7 +43,7 @@ const GITHUB_HOSTS: &[&str] = &[
 ];
 
 const USER_AGENT: &str = concat!(
-    "AmericanAI-Skills/",
+    "RivoBot-Skills/",
     env!("CARGO_PKG_VERSION"),
     " (skill source download)"
 );

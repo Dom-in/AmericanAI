@@ -1,6 +1,7 @@
 /** Pure helpers for the Apps tab: filtering, grouping and wording choices. */
 import type { AppAccess, AppCard, AppCategory, AppConnectionView, AppEntry, AppTool } from "@/lib/api-apps";
 import type { Tone } from "@/components/ui";
+import { t } from "@/lib/i18n";
 import { localSummary } from "../localized";
 import { matchesQuery } from "../registry";
 
@@ -78,3 +79,29 @@ export function writingTools(tools: readonly AppTool[]): AppTool[] {
 }
 
 export const ACCESS_TONE: Record<AppAccess | "unknown", Tone> = { read: "neutral", write: "warn", destructive: "danger", unknown: "warn" };
+
+/**
+ * The version beside an app's name. A built-in app has none of its own (it is part of RivoBot); a
+ * hosted service is said in words. `mono`: a real version number, shown as one.
+ */
+export function appVersion(version: string | null | undefined): { text: string; mono: boolean } | null {
+  const v = version?.trim();
+  if (!v || v === "built in") return null;
+  if (v === "hosted") return { text: t("marketplaceApps.versionHosted"), mono: false };
+  return { text: v, mono: true };
+}
+
+/**
+ * The licence as the owner reads it. The catalogue writes two kinds in English sentences; those are
+ * said in the owner's language. Licence ids (MIT, Apache-2.0) stay as they are; anything else is
+ * shown as written, in English (`english`).
+ */
+export function appLicence(raw: string | null): { text: string | null; english: boolean } {
+  const v = raw?.trim() ?? null;
+  if (!v) return { text: null, english: false };
+  const part = /^Part of RivoBot \(([^)]+)\)$/.exec(v);
+  if (part) return { text: t("marketplaceApps.licencePartOf", { licence: part[1]! }), english: false };
+  const hosted = /^Proprietary hosted service \((.+) terms\)$/.exec(v);
+  if (hosted) return { text: t("marketplaceApps.licenceHosted", { owner: hosted[1]! }), english: false };
+  return { text: v, english: /\s/.test(v) };
+}

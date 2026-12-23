@@ -5,7 +5,7 @@
 //! Only a verified human ([`HumanActor`]) can open one, never while the
 //! emergency stop is engaged, and the window's process tree sits in a Job
 //! Object so the emergency stop can kill it ([`TerminalHandle::terminate`]).
-//! AmericanAI does not read the window's output and never touches the
+//! RivoBot does not read the window's output and never touches the
 //! credentials the CLI stores after sign-in.
 
 use crate::auth::AuthMode;

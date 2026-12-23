@@ -2,7 +2,7 @@ export default {
   title: "Zgłoś problem",
   public: "Zgłoszenie jest publiczne: może je przeczytać każdy w internecie.",
   filled: "Formularz otworzy się w przeglądarce. Wypełnione będzie tylko to:",
-  version: "Wersja AmericanAI",
+  version: "Wersja RivoBota",
   windows: "Windows",
   unknown: "Nieznana. Możesz wpisać ją w formularzu.",
   you: "Opisujesz, co się stało, i wysyłasz zgłoszenie samodzielnie na GitHubie. Potrzebne jest do tego konto GitHub.",

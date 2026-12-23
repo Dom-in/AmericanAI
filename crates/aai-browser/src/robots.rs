@@ -84,6 +84,12 @@ impl ParsedRobots {
         Self { groups }
     }
 
+    /// Whether a group names `token` itself (not only `*`).
+    pub fn names(&self, token: &str) -> bool {
+        let token = token.to_ascii_lowercase();
+        self.groups.iter().any(|g| g.agents.contains(&token))
+    }
+
     /// Whether `token` may fetch `path` (path plus optional `?query`).
     pub fn is_allowed(&self, token: &str, path: &str) -> bool {
         if path == "/robots.txt" {
@@ -153,6 +159,11 @@ impl RobotsRules {
             Self::Parsed(p) => p.is_allowed(token, path),
         }
     }
+
+    /// Whether the rules have a group of their own for `token`.
+    pub fn names(&self, token: &str) -> bool {
+        matches!(self, Self::Parsed(p) if p.names(token))
+    }
 }
 
 /// In-memory cache of rules per origin (`scheme://host:port`).
@@ -206,7 +217,7 @@ Allow: /private/public-note.html
 Disallow: /*.pdf$
 Disallow: /search?*q=
 
-User-agent: AmericanAI-Research
+User-agent: RivoBot-Research
 User-agent: otherbot
 Disallow: /no-research/
 Crawl-delay: 5
@@ -236,9 +247,9 @@ Sitemap: https://example.com/sitemap.xml
     #[test]
     fn specific_group_replaces_the_wildcard_group() {
         let r = ParsedRobots::parse(SAMPLE);
-        assert!(!r.is_allowed("americanai-research", "/no-research/page"));
+        assert!(!r.is_allowed("rivobot-research", "/no-research/page"));
         assert!(
-            r.is_allowed("AmericanAI-Research", "/private/x"),
+            r.is_allowed("RivoBot-Research", "/private/x"),
             "the * group no longer applies"
         );
         assert!(!r.is_allowed("OtherBot", "/no-research/"));

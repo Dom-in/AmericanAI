@@ -72,6 +72,27 @@ describe("backend text", () => {
     expect(backendLine("the time allowed without asking is over")).toBe("the time without asking ended there");
   });
 
+  // As aai-runtime engine/lost.rs writes it, alone on a run and after "Waiting for an available model: " on its task.
+  it("says which model failed and why when no other can take over", async () => {
+    const lost = (what: string) =>
+      `qwen3.5:4b on "Ollama (Ollama)" ${what} and no other model can take it over. Choose a model that can use tools, or add another model. Last error: not supported by this provider: x`;
+    for (const [what, key] of [
+      ["cannot use tools, which this work needs,", "lostNoTools"],
+      ["wrote tool calls that could not be read, also when asked again,", "lostBadToolCalls"],
+      ["did not answer, also when tried again,", "lostNoAnswer"],
+      ["could not do this work,", "lostFailed"],
+    ] as const) {
+      const raw = lost(what);
+      expect(backendText(raw)).toEqual({ text: t(`backend.run.${key}`, { model: "qwen3.5:4b", provider: "Ollama (Ollama)" }), detail: raw, key: `run.${key}` });
+    }
+    await setLocale("de");
+    const raw = lost("cannot use tools, which this work needs,");
+    const waiting = backendText(`Waiting for an available model: ${raw}`, "task");
+    expect(waiting.key).toBe("wait.modelBecause");
+    expect(waiting.text).toContain("qwen3.5:4b auf Ollama (Ollama) kann keine Werkzeuge nutzen");
+    expect(waiting.text).not.toContain("Last error");
+  });
+
   it("translates the router's 'all options exhausted' and keeps the English as detail", async () => {
     await setLocale("pl");
     const shown = backendText(EXHAUSTED);
@@ -90,6 +111,15 @@ describe("backend text", () => {
     expect(backendLine("Waiting for an available model: ")).toBe("Czeka na wolny model AI.");
     expect(backendText("no eligible option, waiting for the owner: x on \"y\": too slow").key).toBe("router.notAllowed");
     expect(backendText("all options exhausted: no models are registered (connect an account and discover its models)").key).toBe("router.noModels");
+  });
+
+  it("says why a boss in a coding app could not plan", async () => {
+    const limit = "provider error: planner model failed: provider error: Claude Code reached its limit until 14:00";
+    expect(backendText(limit)).toMatchObject({ key: "bossApp.limitUntil", text: "Claude Code reached its limit until 14:00" });
+    expect(backendText("Claude Code is not signed in").key).toBe("bossApp.signedOut");
+    expect(backendText("invalid input: Freebuff only opens in a terminal you drive, so it cannot plan or answer by itself; it cannot be the boss").key).toBe("bossApp.terminalOnly");
+    await setLocale("de");
+    expect(backendLine(limit)).toBe("Claude Code hat sein Limit bis 14:00 erreicht");
   });
 
   it("translates what the bell says about models, accounts and automations", async () => {
@@ -366,5 +396,24 @@ describe("a list of permissions that has changed", () => {
     const said = backendText("conflict: what comes into effect with this has changed; look at the list again");
     expect(said).toEqual({ text: t("backend.perm.listChanged"), detail: null, key: "perm.listChanged" });
     expect(said.text).toContain("Nothing was changed");
+  });
+});
+
+describe("a backup at an agent app's limit", () => {
+  // The sentences of aai-app ext_agents/handover.rs and backup.rs, as they arrive.
+  it.each([
+    ["Codex carries on until Claude Code's limit resets (it resets at 2026-12-22T14:00:00+00:00)", "limit.handover"],
+    ["Main / m carries on until Claude Code's limit resets (the vendor did not say when it resets)", "limit.handoverUnknown"],
+    ["Claude Code's limit has reset: it carries on with the work Codex did", "limit.back"],
+    ["invalid input: Claude Code: Work cannot be a backup for Claude Code: same_vendor", "limit.refused"],
+    ["invalid input: Work agent cannot be a backup for Claude Code: unknown_vendor", "limit.refused"],
+    ["invalid input: Antigravity two cannot be a backup for Claude Code: two_of_one_vendor", "limit.refused"],
+  ])("knows %s", (text, key) => {
+    expect(backendText(text).key).toBe(key);
+  });
+
+  it("says who works now and why a backup was refused, in the owner's words", () => {
+    expect(backendLine("Codex carries on until Claude Code's limit resets (the vendor did not say when it resets)")).toBe("Codex carries on until Claude Code's limit resets; Claude Code did not say when");
+    expect(backendLine("Claude Code: Work cannot be a backup for Claude Code: same_vendor")).toContain("get around Claude Code's limit");
   });
 });

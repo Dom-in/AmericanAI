@@ -1,4 +1,4 @@
-//! AmericanAI Universal Tool System.
+//! RivoBot Universal Tool System.
 //!
 //! Tools are how AI employees do real work: read and change project files,
 //! run builds, fetch documentation. This crate owns the registry of tools and,

@@ -6,12 +6,18 @@
 //! account is not connected, duplicates, loops (a block revisiting a model an
 //! earlier "any account of the provider" block already covers) and every
 //! `try` block the employee is not eligible for.
+//!
+//! [`check_chain`] keeps apart what only advice is against (an unrated model,
+//! a tier below the position's, a missing capability): the owner may keep
+//! such a block, warned, and the save records their choice as an override.
 
 use crate::chain::{
     CHAIN_FORMAT_VERSION, Chain, ChainStep, MAX_ATTEMPTS, MAX_STEP_ID_LEN, MAX_STEPS,
     MAX_WAIT_SECONDS, ResolvedTarget, TryTarget,
 };
-use crate::eligibility::{Eligibility, EligibilityPolicy, StaffingSubject};
+use crate::eligibility::{
+    Eligibility, EligibilityPolicy, IneligibleReason, StaffingSubject, only_advice,
+};
 use crate::error::ChainProblem;
 use crate::facts::{AvailableModel, ModelKey};
 use crate::position::Requirements;
@@ -80,13 +86,66 @@ fn valid_id(id: &str) -> bool {
         && !id.chars().any(|c| c.is_whitespace() || c.is_control())
 }
 
-/// Every problem with `chain` for `subject`; empty when it may be saved.
+/// A block only advice is against: the owner may keep it, warned.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ChainWarning {
+    pub step: usize,
+    pub step_id: String,
+    pub model: ModelKey,
+    pub reasons: Vec<IneligibleReason>,
+}
+
+impl ChainWarning {
+    pub fn message(&self) -> String {
+        self.reasons
+            .iter()
+            .map(|r| r.message.as_str())
+            .collect::<Vec<_>>()
+            .join("; ")
+    }
+
+    pub fn problem(&self) -> ChainProblem {
+        ChainProblem::step(self.step, &self.step_id, self.message())
+    }
+}
+
+/// [`validate_chain`] with the advice kept apart.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ChainCheck {
+    /// What no choice of the owner can change.
+    pub problems: Vec<ChainProblem>,
+    /// Blocks the owner may keep knowingly; one per block.
+    pub warnings: Vec<ChainWarning>,
+}
+
+impl ChainCheck {
+    /// Everything, the warnings as problems: the strict verdict.
+    pub fn all_problems(&self) -> Vec<ChainProblem> {
+        let mut out = self.problems.clone();
+        out.extend(self.warnings.iter().map(ChainWarning::problem));
+        out
+    }
+}
+
+/// Every problem with `chain` for `subject`; empty when it may be saved
+/// without the owner overruling any advice.
 pub fn validate_chain(
     chain: &Chain,
     subject: &StaffingSubject,
     policy: &dyn EligibilityPolicy,
     accounts: &AccountIndex,
 ) -> Vec<ChainProblem> {
+    check_chain(chain, subject, policy, accounts).all_problems()
+}
+
+/// [`validate_chain`], with what only advice is against kept apart.
+pub fn check_chain(
+    chain: &Chain,
+    subject: &StaffingSubject,
+    policy: &dyn EligibilityPolicy,
+    accounts: &AccountIndex,
+) -> ChainCheck {
+    let mut warnings = Vec::new();
     let mut out = Vec::new();
     if chain.version != CHAIN_FORMAT_VERSION {
         out.push(ChainProblem::chain(format!(
@@ -183,12 +242,24 @@ pub fn validate_chain(
             any_of.entry(key.clone()).or_insert(i);
         }
         if let Eligibility::NotEligible { reasons } = policy.check(subject.employee_id, &key) {
-            for r in reasons {
-                out.push(p(r.message));
+            if only_advice(&reasons) {
+                warnings.push(ChainWarning {
+                    step: i,
+                    step_id: id.to_string(),
+                    model: key,
+                    reasons,
+                });
+            } else {
+                for r in reasons {
+                    out.push(p(r.message));
+                }
             }
         }
     }
-    out
+    ChainCheck {
+        problems: out,
+        warnings,
+    }
 }
 
 /// The editor's verdict for one block.
@@ -197,6 +268,14 @@ pub struct StepEligibility {
     pub eligible: bool,
     /// Plain-language reason when not eligible.
     pub reason: Option<String>,
+    /// Not eligible, but only advice is against it: the owner may keep it,
+    /// warned with `reason`.
+    #[serde(default)]
+    pub advice: bool,
+    /// Eligible only because the owner chose it for this employee despite
+    /// advice against it; `reason` then holds the warnings they accepted.
+    #[serde(default)]
+    pub owner_choice: bool,
 }
 
 /// `EligibilityReport` of the editor: the minimum tier and a verdict per
@@ -223,14 +302,37 @@ pub fn eligibility_report(
                 Err(m) => StepEligibility {
                     eligible: false,
                     reason: Some(m),
+                    advice: false,
+                    owner_choice: false,
                 },
                 Ok(r) => match policy.check(subject.employee_id, &r.key) {
+                    Eligibility::Eligible {
+                        via_override: true, ..
+                    } => {
+                        let accepted = policy.accepted_warnings(subject.employee_id, &r.key);
+                        StepEligibility {
+                            eligible: true,
+                            reason: (!accepted.is_empty()).then(|| {
+                                accepted
+                                    .into_iter()
+                                    .map(|r| r.message)
+                                    .collect::<Vec<_>>()
+                                    .join("; ")
+                            }),
+                            advice: false,
+                            owner_choice: true,
+                        }
+                    }
                     Eligibility::Eligible { .. } => StepEligibility {
                         eligible: true,
                         reason: None,
+                        advice: false,
+                        owner_choice: false,
                     },
                     Eligibility::NotEligible { reasons } => StepEligibility {
                         eligible: false,
+                        owner_choice: false,
+                        advice: only_advice(&reasons),
                         reason: Some(
                             reasons
                                 .into_iter()

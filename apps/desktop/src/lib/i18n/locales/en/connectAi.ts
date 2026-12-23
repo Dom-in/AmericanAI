@@ -41,10 +41,10 @@ export default {
   claudeAgainTitle: "Another Claude account",
   claudeAgainBody: "For example one for work and one for private use. Each has its own sign-in, plan and limits.",
   chatgptAgainTitle: "Another ChatGPT account",
-  chatgptAgainBody: "AmericanAI uses one at a time. Keep them for separate uses, such as work and private.",
+  chatgptAgainBody: "RivoBot uses one at a time. Keep them for separate uses, such as work and private.",
   anotherAction: "Add account",
   addAndSignIn: "Add and sign in",
   accountName: "Name",
-  accountNameHint: "Only shown in AmericanAI, for example \"Work\".",
-  accountsApart: "Accounts are for keeping things apart, such as work and private, not for getting around a plan's limits. AmericanAI never moves work to another account because one has reached its limit.",
+  accountNameHint: "Only shown in RivoBot, for example \"Work\".",
+  accountsApart: "Accounts are for keeping things apart, such as work and private, not for getting around a plan's limits. RivoBot never moves work to another account because one has reached its limit.",
 };

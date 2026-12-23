@@ -38,7 +38,7 @@ Tauri command layer (`apps/desktop/src-tauri`) is outside the workspace; run
 
 ## Licence of contributions
 
-AmericanAI is offered under AGPL-3.0-only and under a commercial licence
+RivoBot is offered under AGPL-3.0-only and under a commercial licence
 ([LICENSING.md](LICENSING.md)). By opening a pull request you confirm that you
 may submit the work, you license it under AGPL-3.0-only, and you allow the
 project owner to offer it under other licences too, including commercial ones.

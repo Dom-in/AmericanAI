@@ -174,12 +174,22 @@ async fn a_revoked_token_fails_the_check() {
 async fn a_failed_replacement_keeps_the_old_token() {
     let f = fx().await;
     let newer = "ghp_newernewernewernewernewernewernewer1";
-    assert!(f.service.rotate_token(f.account, newer).await.is_err());
+    assert!(
+        f.service
+            .rotate_token(f.account, ProviderKind::GitHub, newer)
+            .await
+            .is_err()
+    );
     f.service
         .set_account_enabled(f.account, false)
         .await
         .unwrap();
-    assert!(f.service.rotate_token(f.account, newer).await.is_err());
+    assert!(
+        f.service
+            .rotate_token(f.account, ProviderKind::GitHub, newer)
+            .await
+            .is_err()
+    );
     let kept = f.tokens.get(&token_ref(f.account)).unwrap();
     assert_eq!(kept.as_deref(), Some(TOKEN));
 }
@@ -194,7 +204,10 @@ async fn the_last_check_is_kept_until_the_token_changes() {
     let asked = f.fake.lock().requests.len();
     assert_eq!(saved().await, Some(checked));
     assert_eq!(f.fake.lock().requests.len(), asked);
-    f.service.rotate_token(f.account, TOKEN).await.unwrap();
+    f.service
+        .rotate_token(f.account, ProviderKind::GitHub, TOKEN)
+        .await
+        .unwrap();
     assert_eq!(saved().await, None);
 }
 
@@ -233,8 +246,16 @@ async fn a_replacement_is_checked_before_it_is_stored() {
         .await
         .unwrap();
     let newer = "ghp_newernewernewernewernewernewernewer1";
-    assert!(service.rotate_token(account.id, newer).await.is_err());
+    assert!(
+        service
+            .rotate_token(account.id, ProviderKind::GitHub, newer)
+            .await
+            .is_err()
+    );
     assert_eq!(*tokens.1.lock().unwrap(), vec![TOKEN.to_string()]);
-    service.rotate_token(account.id, TOKEN).await.unwrap();
+    service
+        .rotate_token(account.id, ProviderKind::GitHub, TOKEN)
+        .await
+        .unwrap();
     assert_eq!(tokens.1.lock().unwrap().len(), 2);
 }

@@ -121,7 +121,7 @@ export default {
   "failure.no_route.title": "No hay cuenta utilizable para este modelo",
   "failure.no_route.advice": "Todas las cuentas con este modelo están en pausa tras errores, desactivadas o por encima de su límite mensual. Espera un poco, borra el error en Cuentas de IA o elige otro modelo.",
   "failure.internal.title": "Error interno",
-  "failure.internal.advice": "Algo falló dentro de AmericanAI. El archivo de registro de la carpeta de datos tiene los detalles.",
+  "failure.internal.advice": "Algo falló dentro de RivoBot. El archivo de registro de la carpeta de datos tiene los detalles.",
   "failure.fallback.title": "La solicitud falló",
   "failure.fallback.advice": "La solicitud no se completó.",
   "failureClass.transient": "Temporal",

@@ -123,7 +123,7 @@ fn labels() -> SaveLabels {
         (&mut l.cost, "Cost"),
         (&mut l.unknown, "unknown"),
         (&mut l.owner, "Owner"),
-        (&mut l.system, "AmericanAI"),
+        (&mut l.system, "RivoBot"),
     ] {
         *field = text.into();
     }

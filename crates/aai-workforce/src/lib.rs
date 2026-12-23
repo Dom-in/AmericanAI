@@ -1,4 +1,4 @@
-//! AmericanAI workforce orchestration.
+//! RivoBot workforce orchestration.
 //!
 //! Domain crates do not depend on each other. This crate is where they meet:
 //! it implements the runtime's `ModelClient` over the router and gateway, and
@@ -59,7 +59,9 @@ pub use company_git::{CompanyGit, WORKTREES_DIR};
 pub use dispatch::{
     Dispatcher, EmployeeDirectory, RunPreparer, WorkOutcome, WorkerProfile, objective,
 };
-pub use external::{ExternalOutcome, ExternalWork, LaunchWait, Notice as ExternalNotice};
+pub use external::{
+    ExternalOutcome, ExternalWork, Handover, HandoverTo, LaunchWait, Notice as ExternalNotice,
+};
 pub use folders::CompanyFolders;
 pub use goals::{
     GOAL_BEGIN, GOAL_END, GOAL_TITLE_MAX_CHARS, GOAL_WHY_MAX_CHARS, Goal, GoalEdit, GoalId,

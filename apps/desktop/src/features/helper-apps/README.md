@@ -6,7 +6,7 @@ Claude Code, Codex CLI, Git and the project tools (Node.js, rustup, PowerShell 7
 - `<HelperAppUpdates />`: the rows in Settings > Updates, with "Update all", which runs one after another (`updateAll` in `logic.ts`).
 - `<HelperUpdateBanner hidden={...} />`: one line in the update banner's place. It only leads to the rows.
 
-A program installed for everyone on the computer has the route `here_asking_windows`: winget runs as the user, the installer asks Windows for administrator permission, and the owner answers Windows. "No" ends the job as `cancelled` with the reason `declined_in_installer`. AmericanAI never runs elevated and cannot see or answer that question. After Stop, an installer that Windows already started may finish by itself, and the screen says so.
+A program installed for everyone on the computer has the route `here_asking_windows`: winget runs as the user, the installer asks Windows for administrator permission, and the owner answers Windows. "No" ends the job as `cancelled` with the reason `declined_in_installer`. RivoBot never runs elevated and cannot see or answer that question. After Stop, an installer that Windows already started may finish by itself, and the screen says so.
 
 An update is refused while an employee, a chat reply or a repository action is running. While it runs, tasks wait to start.
 

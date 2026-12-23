@@ -32,6 +32,7 @@ export function AboutPanel({ system }: { system: SystemInfo | undefined }) {
             </p>
           )}
           <p className="muted">{COPYRIGHT}</p>
+          <p className="muted">{t("about.formerly")}</p>
         </div>
         <dl className="dl settings-dl">
           <dt>{t("about.licence")}</dt>
@@ -63,7 +64,7 @@ export function AboutPanel({ system }: { system: SystemInfo | undefined }) {
                 Tauri {system.tauri_version} · {system.os} {system.arch}
               </dd>
               <dt>{t("settings.inThisBuild")}</dt>
-              <dd>{NAV_AREAS.map((a) => a.label).join(", ")}</dd>
+              <dd>{[...new Set(NAV_AREAS.map((a) => a.label))].join(", ")}</dd>
             </dl>
           </Disclosure>
         )}

@@ -14,9 +14,9 @@
 //!
 //! Everything here comes from the package author and is untrusted. The one
 //! label a package cannot give itself is "official": that is decided by
-//! where the package came from (built into AmericanAI), never by what it
+//! where the package came from (built into RivoBot), never by what it
 //! says, and [`claims_first_party`] lets the scan flag packages that use the
-//! AmericanAI name anyway.
+//! RivoBot name anyway.
 
 use crate::manifest::Permissions;
 use crate::signature::SignatureState;
@@ -86,7 +86,7 @@ const MAX_ITEM_CHARS: usize = 100;
 const MAX_SUMMARY_CHARS: usize = 200;
 const MAX_NEVER_CHARS: usize = 300;
 
-/// The languages besides English that AmericanAI's own skills have a summary in.
+/// The languages besides English that RivoBot's own skills have a summary in.
 pub const SUMMARY_LOCALES: [&str; 7] = ["pl", "sv", "de", "es", "fr", "uk", "pt-BR"];
 
 /// Skill name -> locale -> the card's one-line summary in that language, for
@@ -117,7 +117,7 @@ pub fn first_party_summary_source(skill: &str) -> Option<&'static str> {
         .map(String::as_str)
 }
 
-/// The translated summaries of one of AmericanAI's own skills, given the
+/// The translated summaries of one of RivoBot's own skills, given the
 /// skill's current English summary. Empty when it has none, or when they were
 /// made from a different English line (the skill changed since): the screen
 /// then shows English rather than an old translation. Only for built-in and
@@ -253,8 +253,8 @@ pub fn display_name(name: &str, metadata: &BTreeMap<String, String>) -> String {
     }
 }
 
-/// Whether a name presents itself as AmericanAI (any spacing, case,
-/// punctuation or common look-alike letters). Only built-in content may.
+/// Whether a name presents itself as RivoBot, or as AmericanAI as the app was called before
+/// 0.1.5 (any spacing, case, punctuation or common look-alike letters). Only built-in content may.
 pub fn claims_first_party(name: &str) -> bool {
     let folded: String = name
         .chars()
@@ -268,9 +268,15 @@ pub fn claims_first_party(name: &str) -> bool {
         })
         .collect();
     let words: Vec<&str> = folded.split_whitespace().collect();
+    // The app's name, and the name it had before 0.1.5: "rivo bot" and "american ai" split in two.
+    let named = |w: &str, name: &str| {
+        w.strip_prefix(name)
+            .is_some_and(|rest| rest.chars().all(|c| c.is_ascii_digit()))
+    };
     words.iter().enumerate().any(|(i, w)| {
-        *w == "americanai"
-            || (w.starts_with("americanai") && w[10..].chars().all(|c| c.is_ascii_digit()))
+        named(w, "rivobot")
+            || named(w, "americanai")
+            || (*w == "rivo" && words.get(i + 1) == Some(&"bot"))
             || (*w == "american" && words.get(i + 1) == Some(&"ai"))
     })
 }
@@ -343,15 +349,26 @@ mod tests {
     #[test]
     fn first_party_claims_are_detected_through_disguises() {
         for name in [
-            "AmericanAI",
-            "American AI",
+            "RivoBot",
+            "Rivo Bot",
+            "rivobot2 official",
+            "R1V0B0T",
+            "Riv0-Bot Team",
+            "AmericanAI",  // rebrand:keep: the old name stays first-party
+            "American AI", // rebrand:keep: the old name stays first-party
             "american-ai official",
             "AMER1CAN A1",
             "Americ4n.AI Team",
         ] {
             assert!(claims_first_party(name), "{name}");
         }
-        for name in ["Acme Ltd", "American Airlines", "Latin America AI Lab"] {
+        for name in [
+            "Acme Ltd",
+            "American Airlines",
+            "Latin America AI Lab",
+            "Rivoli Robotics",
+            "RivoBotanics",
+        ] {
             assert!(!claims_first_party(name), "{name}");
         }
     }

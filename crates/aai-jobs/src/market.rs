@@ -306,7 +306,7 @@ const MODEL_KEYS: &[&str] = &[
 pub struct PackageAgent {
     pub spec: JobSpec,
     pub meta: AgentMeta,
-    /// Tool ids the file asked for that are not AmericanAI tools.
+    /// Tool ids the file asked for that are not RivoBot tools.
     pub unknown_tools: Vec<String>,
 }
 
@@ -319,7 +319,7 @@ pub enum WithheldReason {
     /// `web.search`, `web.fetch` and `browser` are never given to a package
     /// agent directly.
     Network,
-    /// Not an AmericanAI tool id.
+    /// Not a RivoBot tool id.
     NotKnown,
 }
 

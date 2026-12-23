@@ -272,6 +272,8 @@ impl StaffingService {
             revoked_at: None,
             revoked_by: None,
             revoke_reason: None,
+            // What it is for: a boss position on an unrated model, no more.
+            accepts: vec!["unrated_boss".into()],
         };
         self.store.insert_override(&o).await?;
         Ok(o)

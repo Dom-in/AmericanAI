@@ -15,7 +15,7 @@ const system: SystemInfo = {
   tauri_version: "2.13.0",
   os: "windows",
   arch: "x86_64",
-  data_dir: "C:\\Users\\Someone\\AppData\\AmericanAI",
+  data_dir: "C:\\Users\\Someone\\AppData\\RivoBot",
   log_dir: "C:\\Users\\Someone\\logs",
   database_path: "C:\\Users\\Someone\\aai.db",
   database_size_bytes: 4242,
@@ -31,7 +31,7 @@ const render = (s: SystemInfo | undefined) =>
 
 describe("the address of the report", () => {
   it("is exactly our bug form with the version and Windows", () => {
-    expect(reportUrl(reportFacts(system, "Windows 11"))).toBe("https://github.com/Dom-in/AmericanAI/issues/new?template=bug_report.yml&version=0.1.3&os=Windows+11+%28x86_64%29");
+    expect(reportUrl(reportFacts(system, "Windows 11"))).toBe("https://github.com/Domin-Studio/RivoBot/issues/new?template=bug_report.yml&version=0.1.3&os=Windows+11+%28x86_64%29");
   });
 
   it("fills only fields the form has", () => {
@@ -41,7 +41,7 @@ describe("the address of the report", () => {
   });
 
   it("leaves an unknown version for the person to fill in", () => {
-    expect(reportUrl(reportFacts(undefined, "Windows"))).toBe("https://github.com/Dom-in/AmericanAI/issues/new?template=bug_report.yml&os=Windows");
+    expect(reportUrl(reportFacts(undefined, "Windows"))).toBe("https://github.com/Domin-Studio/RivoBot/issues/new?template=bug_report.yml&os=Windows");
   });
 
   it("a value cannot add another field", () => {

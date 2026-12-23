@@ -1,6 +1,6 @@
 [package]
 name = "aai-codeindex"
-description = "AmericanAI code navigation: incremental symbol index, repo map and bounded read-only code tools for large multi-language worktrees"
+description = "RivoBot code navigation: incremental symbol index, repo map and bounded read-only code tools for large multi-language worktrees"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Maximize2, Play, Square, ZoomIn, ZoomOut } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { useNavigate } from "react-router";
-import { Bird } from "@/components/avatar";
+import { Robot } from "@/components/avatar";
 import { ConfirmDialog } from "@/components/Dialog";
 import { Badge, Button, ErrorState, IconButton, Panel, cx } from "@/components/ui";
 import type { EmployeeRow, OrgView } from "@/lib/api";
@@ -261,7 +261,7 @@ function MapPerson({ x, y, row, group, onOpen, onKey, onFocus }: { x: number; y:
       <title>{label}</title>
       <circle r={r + 5} className={cx("tm-ring", `tm-ring-${group}`)} />
       <svg x={-r} y={-r} width={r * 2} height={r * 2} viewBox="0 0 64 64" aria-hidden>
-        <Bird id={e.id} />
+        <Robot id={e.id} />
       </svg>
       {row.open_tasks > 0 && (
         <g className="tm-badge" transform={`translate(${r * 0.8} ${-r * 0.8})`}>

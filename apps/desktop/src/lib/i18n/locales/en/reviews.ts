@@ -49,7 +49,7 @@ export default {
   handedInBy: "Handed in by {name}",
   anUnknownEmployee: "an unknown employee",
   noSummary: "The employee handed this in without a summary.",
-  outsideSays: "The outside AI app says (its own words, not checked by AmericanAI):",
+  outsideSays: "The outside AI app says (its own words, not checked by RivoBot):",
   outsideSaidNothing: "The outside AI app finished without a message.",
   readFullRun: "See everything the employee did",
   noCriteria: "This task has no conditions to tick, so accepting it accepts the work as it is.",

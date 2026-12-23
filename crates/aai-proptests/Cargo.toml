@@ -1,6 +1,6 @@
 [package]
 name = "aai-proptests"
-description = "AmericanAI property-based tests for the code that handles untrusted input (fences, data markers, SSE, Bridge frames, webhook signatures). Test-only."
+description = "RivoBot property-based tests for the code that handles untrusted input (fences, data markers, SSE, Bridge frames, webhook signatures). Test-only."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

@@ -94,6 +94,8 @@ fn override_lets_one_employee_use_one_unrated_model() {
         revoked_at: None,
         revoked_by: None,
         revoke_reason: None,
+        // From before overrides said what they accept: unrated only.
+        accepts: Vec::new(),
     };
     let reqs = Requirements::default();
     let tiers = book(&[]);
@@ -123,19 +125,49 @@ fn override_lets_one_employee_use_one_unrated_model() {
         )
         .is_eligible()
     );
-    // An override never lifts a model the owner rated too low.
+    // It covers only what it accepted: an old one, unrated only; not a tier
+    // below the position's.
     let light = book(&[(&m.facts.key, Tier::Light)]);
-    assert!(
-        !eligible(
+    let with = |o: &UnratedOverride| {
+        eligible(
             &ceo,
             &m.facts.key,
             Some(&m.facts),
             &light,
             &reqs,
-            std::slice::from_ref(&o)
+            std::slice::from_ref(o),
         )
         .is_eligible()
+    };
+    assert!(!with(&o));
+    let low = UnratedOverride {
+        accepts: vec!["tier_too_low".into()],
+        ..o.clone()
+    };
+    assert!(with(&low));
+    // Accepting one warning does not accept another.
+    let mut blind = m.clone();
+    blind.facts.capabilities.tools = Support::No;
+    let both = eligible(
+        &ceo,
+        &blind.facts.key,
+        Some(&blind.facts),
+        &light,
+        &reqs,
+        std::slice::from_ref(&low),
     );
+    assert_eq!(codes(&both), ["tier_too_low", "no_tools"]);
+    // It never makes a model usable that no connected account offers.
+    let gone = eligible(
+        &ceo,
+        &m.facts.key,
+        None,
+        &tiers,
+        &reqs,
+        std::slice::from_ref(&o),
+    );
+    assert!(!gone.is_eligible());
+    assert!(codes(&gone).contains(&"unknown_model".to_string()));
     // A revoked override counts for nothing.
     let revoked = UnratedOverride {
         revoked_at: Some(Utc::now()),
@@ -151,6 +183,44 @@ fn override_lets_one_employee_use_one_unrated_model() {
             &[revoked]
         )
         .is_eligible()
+    );
+}
+
+#[test]
+fn only_the_listed_advice_can_be_accepted() {
+    let advice = |code: &str| aai_staffing::IneligibleReason {
+        code: code.into(),
+        message: String::new(),
+    };
+    for code in aai_staffing::ADVICE_CODES {
+        assert!(advice(code).is_advice(), "{code}");
+    }
+    // Anything else, including a reason added later, is not advice.
+    for code in [
+        "unknown_model",
+        "unknown_employee",
+        "company_policy",
+        "provider_blocked",
+        "",
+    ] {
+        assert!(!advice(code).is_advice(), "{code}");
+    }
+    let o = UnratedOverride {
+        id: "o".into(),
+        employee_id: EmployeeId::new(),
+        model: crate::common::key("p", "m"),
+        reason: "r".into(),
+        granted_by: "u".into(),
+        session_id: "s".into(),
+        granted_at: Utc::now(),
+        revoked_at: None,
+        revoked_by: None,
+        revoke_reason: None,
+        accepts: vec!["company_policy".into()],
+    };
+    assert!(
+        !o.covers(&advice("company_policy")),
+        "never more than advice"
     );
 }
 

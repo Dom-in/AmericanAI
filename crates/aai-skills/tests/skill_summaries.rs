@@ -1,4 +1,4 @@
-//! Every skill AmericanAI ships or offers has its card summary in every
+//! Every skill RivoBot ships or offers has its card summary in every
 //! language of the app, made from the skill's current English line, and no
 //! translation is left for a skill that is gone.
 //!

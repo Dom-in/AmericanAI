@@ -26,6 +26,6 @@ fn modern_requests_carry_the_required_meta() {
     let meta_map = &params["_meta"];
     assert_eq!(meta_map[meta::PROTOCOL_VERSION], "2026-07-28");
     assert_eq!(meta_map[meta::CLIENT_CAPABILITIES], json!({}));
-    assert_eq!(meta_map[meta::CLIENT_INFO]["name"], "AmericanAI");
+    assert_eq!(meta_map[meta::CLIENT_INFO]["name"], "RivoBot");
     assert_eq!(meta_map["progressToken"], 4);
 }

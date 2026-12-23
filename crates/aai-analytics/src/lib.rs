@@ -1,4 +1,4 @@
-//! AmericanAI analytics and reports.
+//! RivoBot analytics and reports.
 //!
 //! This crate produces the numbers behind the Overview, Reports, Agents,
 //! Departments, Projects and AI Resources screens. One rule defines it:

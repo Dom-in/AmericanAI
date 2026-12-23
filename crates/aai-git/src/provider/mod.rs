@@ -5,16 +5,23 @@
 //! adding GitLab, Gitea, Forgejo or Bitbucket means adding one implementation
 //! and one arm in [`ProviderFactory`] - no caller changes.
 //!
-//! Implemented today: **GitHub only** ([`GitHubProvider`], github.com and
-//! GitHub Enterprise Server via a configurable base URL). The other
+//! Implemented today: **GitHub** ([`GitHubProvider`], github.com and GitHub
+//! Enterprise Server via a configurable base URL) and **Forgejo**
+//! ([`ForgejoProvider`], any instance by its address). The other
 //! [`ProviderKind`] values exist so configuration can name them; asking the
 //! factory for one returns `GitError::Unsupported`. There are no stubs
 //! pretending to work.
 
+mod forgejo;
 pub(crate) mod github;
 mod http;
+pub(crate) mod json;
 mod types;
 
+pub use forgejo::{
+    ForgejoProvider, NEEDED_SCOPES as FORGEJO_SCOPES, forgejo_api_base, forgejo_web_root,
+    lacks_scope,
+};
 pub use github::{GitHubProvider, lacks_right};
 pub use types::*;
 
@@ -25,7 +32,7 @@ use crate::token::TokenStore;
 use async_trait::async_trait;
 use std::sync::Arc;
 
-/// Operations AmericanAI needs from a Git hosting service.
+/// Operations RivoBot needs from a Git hosting service.
 ///
 /// Pagination: list methods return a [`Page`] with an opaque `next` cursor to
 /// pass back in the query. Errors are classified ([`GitError::Auth`],
@@ -187,8 +194,22 @@ impl ProviderFactory for DefaultProviderFactory {
                     token,
                 )?))
             }
+            ProviderKind::Forgejo => {
+                // Self-hosted only: there is no default address to fall back to.
+                let base = account.base_url.as_deref().ok_or_else(|| {
+                    GitError::invalid(format!(
+                        "git account '{}' has no Forgejo address",
+                        account.display_name
+                    ))
+                })?;
+                Ok(Arc::new(ForgejoProvider::with_client(
+                    self.http.clone(),
+                    base,
+                    token,
+                )?))
+            }
             other => Err(GitError::Unsupported(format!(
-                "{other:?} is not implemented yet; only GitHub is"
+                "{other:?} is not implemented yet; only GitHub and Forgejo are"
             ))),
         }
     }

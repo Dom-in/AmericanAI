@@ -1,6 +1,6 @@
 [package]
 name = "aai-tasks"
-description = "AmericanAI project and task engine: dependency graph, evidence-gated completion, scheduling, progress."
+description = "RivoBot project and task engine: dependency graph, evidence-gated completion, scheduling, progress."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

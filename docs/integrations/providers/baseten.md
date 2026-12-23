@@ -7,7 +7,7 @@ catalogue of about twenty hosted open and proprietary models (GLM, DeepSeek,
 Kimi, gpt-oss and others) on shared infrastructure, billed per million
 tokens, through OpenAI Chat Completions, OpenAI Responses and Anthropic
 Messages compatible endpoints. (Baseten also hosts dedicated deployments of
-custom models; those are out of scope here.) It is not in the AmericanAI
+custom models; those are out of scope here.) It is not in the RivoBot
 catalogue; the Model APIs endpoint can be used today as a `Custom` account.
 
 Source: https://docs.baseten.co/development/model-apis/overview (checked 2026-12-18)
@@ -138,7 +138,7 @@ No Baseten-specific inference SDK is required: the docs use the OpenAI SDKs
 `baseten` CLI (`baseten model-api list`, `describe`, `usage`).
 Source: https://docs.baseten.co/development/model-apis/overview (checked 2026-12-18)
 
-## Integration notes for AmericanAI
+## Integration notes for RivoBot
 
 - **Adapter:** `openai_compat` with base URL `https://inference.baseten.co/v1`.
   Could be a new `ProviderKind` or `Custom`.

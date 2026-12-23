@@ -1,4 +1,4 @@
-//! The programs AmericanAI may offer to install or update: fixed data,
+//! The programs RivoBot may offer to install or update: fixed data,
 //! reviewed by a person. Nothing here comes from a model, a page or a
 //! repository. The project tools are the ones of [`crate::install`]; what is
 //! said there (package, publisher, page) is not repeated here.
@@ -34,13 +34,13 @@ pub struct HelperApp {
     /// Visual C++ runtime needs administrator rights. The owner is told.
     pub left_out: &'static [&'static str],
     /// The publisher's installer may itself ask Windows for administrator
-    /// permission. AmericanAI never does.
+    /// permission. RivoBot never does.
     pub may_ask_admin: bool,
     /// Offered for install here. The project tools are not: a project that
     /// needs one asks for it (see [`crate::install`]).
     pub install_here: bool,
     /// Its installer asks Windows for administrator permission by itself, so
-    /// a copy installed for everyone can be updated without AmericanAI (or
+    /// a copy installed for everyone can be updated without RivoBot (or
     /// winget) running as administrator.
     pub elevates_itself: bool,
     /// Who signs the installer, as Windows names them in that question, when

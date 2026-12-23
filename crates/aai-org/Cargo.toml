@@ -1,6 +1,6 @@
 [package]
 name = "aai-org"
-description = "AmericanAI organisation subsystem: companies, departments, employees, hierarchy and recruitment."
+description = "RivoBot organisation subsystem: companies, departments, employees, hierarchy and recruitment."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

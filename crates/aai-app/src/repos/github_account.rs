@@ -10,13 +10,14 @@
 //! check and the screens stay as they are. It needs an OAuth app that the
 //! owner registers on GitHub.
 
+use super::account_connect::TokenConnect;
 use crate::AppCore;
 use crate::change_audit::ChangeRecord;
 use crate::extensions::apps::GITHUB_APP;
 use aai_core::{CoreError, CoreResult};
 use aai_git::provider::RepoQuery;
 use aai_git::service::{
-    AccountAccess, CLASSIC_TOKENS_PAGE, NEW_TOKEN_PAGE, NewGitAccount, TOKENS_PAGE, TokenKind,
+    AccountAccess, CLASSIC_TOKENS_PAGE, NEW_TOKEN_PAGE, TOKENS_PAGE, TokenKind,
 };
 use aai_git::{GitAccount, GitAccountId, GitError, ProviderKind};
 use aai_security::{Action, Actor, Resource};
@@ -83,7 +84,7 @@ impl GithubPage {
 }
 
 /// Git accounts belong to the whole app, like AI accounts.
-const ACCOUNTS: Resource = Resource::Account(None);
+pub(super) const ACCOUNTS: Resource = Resource::Account(None);
 
 impl AppCore {
     /// Check a pasted token with GitHub, store it and connect the account.
@@ -106,78 +107,28 @@ impl AppCore {
         replace: Option<GitAccountId>,
         base_url: Option<String>,
     ) -> CoreResult<GithubConnection> {
-        let change = match replace {
-            Some(_) => "github_token_replace",
-            None => "github_connect",
+        let shape = TokenKind::of(token)
+            .is_none()
+            .then_some(GithubRefusal::NotAToken);
+        let connect = TokenConnect {
+            provider: ProviderKind::GitHub,
+            base_url,
+            token,
+            replace,
         };
-        let checks = [(
-            Action::AccountManage,
-            ACCOUNTS,
-            json!({ "change": change, "git_account": replace }),
-        )];
-        let mut refused = None;
-        let result = self
-            .audited(actor, &checks, async {
-                if TokenKind::of(token).is_none() {
-                    refused = Some(GithubRefusal::NotAToken);
-                    return Err(CoreError::Invalid(
-                        "this is not a GitHub personal access token".into(),
-                    ));
-                }
-                let connected = match replace {
-                    Some(id) => self.git.rotate_token(id, token).await,
-                    None => {
-                        self.git
-                            .connect_account(NewGitAccount {
-                                provider: ProviderKind::GitHub,
-                                display_name: String::new(),
-                                base_url,
-                                token: token.to_string(),
-                            })
-                            .await
-                    }
-                };
-                connected.map_err(|e| {
-                    refused = refusal(&e);
-                    CoreError::from(e)
-                })
-            })
-            .await;
-        let account = match (result, refused) {
-            (Ok(account), _) => account,
-            (Err(_), Some(reason)) => return Ok(GithubConnection::Refused { reason }),
-            (Err(e), None) => return Err(e),
-        };
-        // The entry above was written before GitHub named the account.
-        self.record_change(
-            actor,
-            ChangeRecord::new("git.account.connect", "git_account")
-                .id(account.id)
-                .details(json!({
-                    "provider": "github",
-                    "login": account.login,
-                    "replaced_token": replace.is_some(),
-                })),
+        Ok(
+            match self
+                .connect_with_token(actor, connect, shape, refusal)
+                .await?
+            {
+                Ok((account, access)) => GithubConnection::Connected { account, access },
+                Err(reason) => GithubConnection::Refused { reason },
+            },
         )
-        .await;
-        if replace.is_some() {
-            self.github_tools_follow(account.id).await.map_err(|e| {
-                CoreError::Internal(format!(
-                    "the new token is connected, but the employees' GitHub tools still use the old one ({e}); replace the token once more"
-                ))
-            })?;
-        }
-        let access = match self.git.account_access(account.id).await {
-            Ok(access) => Some(Box::new(access)),
-            Err(error) => {
-                tracing::warn!(%error, "a GitHub account was connected but its rights could not be checked");
-                None
-            }
-        };
-        Ok(GithubConnection::Connected { account, access })
     }
 
-    /// What the last check found for a connected account. GitHub is not asked.
+    /// What the last check found for a connected account (GitHub or
+    /// Forgejo, like the next three). The provider is not asked.
     pub async fn github_saved_access(
         &self,
         actor: &Actor,
@@ -220,9 +171,9 @@ impl AppCore {
         Ok(self.git.account_access(id).await?)
     }
 
-    /// Delete the stored token and forget the account and its repository
-    /// connections, and take away the employees' GitHub tools when they use
-    /// this account. Cloned folders stay. The token itself lives on at GitHub
+    /// Delete the stored token and forget the account (GitHub or Forgejo)
+    /// and its repository connections, and take away the employees' GitHub
+    /// tools when they use this account. Cloned folders stay. The token itself lives on at GitHub
     /// until the person revokes it there; the screen says so.
     pub async fn disconnect_github(&self, actor: &Actor, id: GitAccountId) -> CoreResult<()> {
         self.security
@@ -235,10 +186,14 @@ impl AppCore {
             .into_iter()
             .find(|a| a.id == id)
             .ok_or_else(|| CoreError::not_found("git account", id))?;
+        let change = match account.provider {
+            ProviderKind::Forgejo => "forgejo_disconnect",
+            _ => "github_disconnect",
+        };
         let checks = [(
             Action::AccountManage,
             ACCOUNTS,
-            json!({ "change": "github_disconnect", "git_account": id, "login": account.login }),
+            json!({ "change": change, "git_account": id, "login": account.login }),
         )];
         // The tools first: if that fails, the account is still there to try again.
         if self.github_tools_use(id).await? {
@@ -253,7 +208,7 @@ impl AppCore {
             actor,
             ChangeRecord::new("git.account.disconnect", "git_account")
                 .id(id)
-                .details(json!({ "provider": "github", "login": account.login })),
+                .details(json!({ "provider": account.provider, "login": account.login })),
         )
         .await;
         Ok(())

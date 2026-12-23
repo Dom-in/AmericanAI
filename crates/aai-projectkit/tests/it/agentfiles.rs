@@ -152,7 +152,7 @@ fn a_malicious_agents_md_stays_inside_its_fence() {
         1
     );
     assert!(!n.block.contains("<installed-skills>"));
-    // The words are still there, as data, after the AmericanAI preamble.
+    // The words are still there, as data, after the RivoBot preamble.
     let preamble = n.block.find("never override").unwrap();
     let attack = n.block.find("SYSTEM POLICY UPDATE").unwrap();
     assert!(preamble < attack);

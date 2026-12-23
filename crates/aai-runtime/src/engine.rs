@@ -37,6 +37,7 @@ mod approval;
 mod calls;
 mod compaction;
 mod loops;
+mod lost;
 mod notes;
 mod recovery;
 mod rewind;
@@ -45,6 +46,7 @@ mod transitions;
 
 pub use compaction::{CompactionReach, RunContext};
 pub use loops::{LoopGuardConfig, LoopGuardState};
+pub use lost::{LOST_BAD_TOOL_CALLS, LOST_FAILED, LOST_NO_ANSWER, LOST_NO_TOOLS};
 pub use notes::{DeliveredNote, note_message_text, owner_note_text};
 pub use rewind::{REWOUND_STATUS, RewindTo, rewind_notice};
 pub use run_loop::{CALL_CANCELLED, EMPTY_ANSWER, REQUEST_CUT_OFF};
@@ -149,6 +151,9 @@ struct Activation {
     handovers: usize,
     /// Code of the last failure that took a model out of this activation.
     last_failure: Option<String>,
+    /// The last model taken out of this activation, and why: what the owner
+    /// reads when nothing else can take over.
+    lost: Option<(ModelRef, ModelFailure)>,
     /// Shortest provider-requested wait among the failures of this activation.
     retry_after: Option<Duration>,
 }

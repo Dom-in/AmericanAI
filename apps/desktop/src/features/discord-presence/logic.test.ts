@@ -45,7 +45,7 @@ describe("settings helpers", () => {
 
   it("summarises what friends see", () => {
     expect(sharingSummary({ ...SETTINGS, enabled: false })).toBe("Nothing is shared on Discord.");
-    expect(sharingSummary(SETTINGS)).toBe("Friends see that you are running an AI company and how many employees are working, how long AmericanAI has been open and a Try AmericanAI button.");
+    expect(sharingSummary(SETTINGS)).toBe("Friends see that you are running an AI company and how many employees are working, how long RivoBot has been open and a Try RivoBot button.");
     expect(sharingSummary({ ...SETTINGS, detail: "detailed", show_elapsed_time: false, show_button: false })).toBe("Friends see your company name and what the work is about.");
   });
 

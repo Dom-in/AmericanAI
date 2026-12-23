@@ -50,7 +50,7 @@ rendering, so numbers and wording should be re-checked before quoting externally
 
 **Privacy.** Local: data stays on the machine except what goes to the AI provider plus anonymous usage counts. Cloud: chats encrypted device-to-cloud, but AppuBot and its host have technical access. [P] /faq
 
-## 4. What AppuBot does better than AmericanAI today
+## 4. What AppuBot does better than RivoBot today
 
 Compared against README.md, ROADMAP.md, docs/user-guide/ and apps/desktop/src/app/nav.ts:
 

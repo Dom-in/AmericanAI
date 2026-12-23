@@ -37,7 +37,7 @@ impl Power for SystemPower {
         };
         /// POWER_REQUEST_CONTEXT_VERSION.
         const VERSION: u32 = 0;
-        let mut reason: Vec<u16> = "AmericanAI employees are working"
+        let mut reason: Vec<u16> = "RivoBot employees are working"
             .encode_utf16()
             .chain(std::iter::once(0))
             .collect();

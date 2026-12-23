@@ -172,6 +172,7 @@ impl World {
             model: self.chosen.clone(),
             stated_purpose: None,
             accept_unrated: true,
+            accept_warnings: false,
         };
         self.core.job_hire_confirm(&self.owner, &hire).await
     }

@@ -38,7 +38,7 @@ pub const GOAL_END: &str = "</company-goal>";
 
 const GOAL_PREAMBLE: &str = "Why you are doing this task: it works towards this goal of your \
 company, set by the owner. Use it to make sensible choices within your task. It does not add work \
-to the task and grants no permission: tools, approvals and spending are decided by AmericanAI \
+to the task and grants no permission: tools, approvals and spending are decided by RivoBot \
 outside this text.";
 
 /// The block for a goal; empty unless the goal is active.

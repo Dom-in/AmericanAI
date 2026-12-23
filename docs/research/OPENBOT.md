@@ -9,7 +9,7 @@ Checked 2026-12-17. Scope: the product at https://openbot.run and its repository
 - **[I]** = my inference.
 - Pages were read through a fetch tool that returns a condensed rendering, not the raw HTML. Facts are as reported by that rendering; exact wording and numbers should be re-checked before being quoted externally.
 - **Not done:** the app was not installed or run. Nothing below is from hands-on use. All UI descriptions come from documentation or the third-party review.
-- The AmericanAI column in the comparison is taken from the project brief and `docs/architecture/MODEL_GATEWAY.md`; I did not audit the code to confirm what is already built.
+- The RivoBot column in the comparison is taken from the project brief and `docs/architecture/MODEL_GATEWAY.md`; I did not audit the code to confirm what is already built.
 
 ---
 
@@ -145,39 +145,39 @@ Expo mobile app, Chrome extension, Obsidian plugin
 - **Local versus cloud:** agent state, conversations and files are local to the host. Cloud holds accounts, memberships, invitations and connection setup. Model traffic goes to whichever provider the CLI talks to.
 - **Storage:** one SQLite file organised as an append-only command log with projections; agent files as plain folders; a shared folder and a transfers folder with JSON manifests. No built-in backup/restore. [T for the last point]
 - **Extension mechanism:** MCP servers, `SKILL.md` skill folders, ACP for new agent runtimes, OpenAI-compatible endpoints, webhooks. No in-process plugin API was found.
-- **Consequence of the design [I]:** because the agent loop lives inside each vendor's CLI, OpenBot does not own tool execution, context assembly or checkpoints. It owns the thread and the folder. That is why a provider switch loses the session state, why permissions are coarse, and why it cannot enforce task-level rules. This is the main structural difference from AmericanAI.
+- **Consequence of the design [I]:** because the agent loop lives inside each vendor's CLI, OpenBot does not own tool execution, context assembly or checkpoints. It owns the thread and the folder. That is why a provider switch loses the session state, why permissions are coarse, and why it cannot enforce task-level rules. This is the main structural difference from RivoBot.
 
 ---
 
 ## 4. Comparison
 
-| Capability | OpenBot | AmericanAI today / planned (per brief) | Ahead | Note |
+| Capability | OpenBot | RivoBot today / planned (per brief) | Ahead | Note |
 |---|---|---|---|---|
-| Company structure (CEO, departments, managers) | None; flat list of agents and channels | Core concept | AmericanAI | OpenBot's own comparison concedes this ground to Paperclip |
-| Task engine with evidence-gated completion | Threads with an activity trail; no gate | Core concept | AmericanAI | Strongest differentiator; keep it visible in the UI |
-| Agent state ownership across model switch | Keeps thread and files; loses session state | Runtime owns state, checkpoints and handover reports | AmericanAI | OpenBot documents the loss openly |
+| Company structure (CEO, departments, managers) | None; flat list of agents and channels | Core concept | RivoBot | OpenBot's own comparison concedes this ground to Paperclip |
+| Task engine with evidence-gated completion | Threads with an activity trail; no gate | Core concept | RivoBot | Strongest differentiator; keep it visible in the UI |
+| Agent state ownership across model switch | Keeps thread and files; loses session state | Runtime owns state, checkpoints and handover reports | RivoBot | OpenBot documents the loss openly |
 | Use of existing subscriptions (CLI agents) | Primary path, 15+ CLIs | API gateway; no CLI adapters | OpenBot | Biggest cost advantage for the user; see idea 8 |
-| API providers / local models | OpenAI-compatible, Ollama, LM Studio | Universal gateway, many providers and accounts | AmericanAI | Gateway has failure classification and honest metadata |
-| Automatic failover | "Backup model" on plan limit; pools [T] | Router with account and provider failover, circuit breaker | AmericanAI (design) | OpenBot surfaces it better: limit bars, savings page |
-| Usage and cost visibility | Usage page, cached/fresh split, payback day | Usage and cost recorded in gateway | OpenBot (UX) | Data exists in AmericanAI; needs a page |
-| Sandboxed tools / permissions | Full access by default; three coarse modes | Sandboxed tools | AmericanAI | OpenBot's default is its most criticised property |
-| Memory | Per-agent, timed refresh; shared only via add-on | Memory subsystem, internal communication | Unclear | Depends on what AmericanAI ships |
+| API providers / local models | OpenAI-compatible, Ollama, LM Studio | Universal gateway, many providers and accounts | RivoBot | Gateway has failure classification and honest metadata |
+| Automatic failover | "Backup model" on plan limit; pools [T] | Router with account and provider failover, circuit breaker | RivoBot (design) | OpenBot surfaces it better: limit bars, savings page |
+| Usage and cost visibility | Usage page, cached/fresh split, payback day | Usage and cost recorded in gateway | OpenBot (UX) | Data exists in RivoBot; needs a page |
+| Sandboxed tools / permissions | Full access by default; three coarse modes | Sandboxed tools | RivoBot | OpenBot's default is its most criticised property |
+| Memory | Per-agent, timed refresh; shared only via add-on | Memory subsystem, internal communication | Unclear | Depends on what RivoBot ships |
 | Scheduling | Routines, workflows, webhooks, calendar view | Not stated in brief | OpenBot | See ideas 2 and 13 |
-| GitHub | `gh` CLI plus a PR Shepherd template on a timer | Git/GitHub integration with issue watcher | AmericanAI (design) | Their guard-rails are worth copying; idea 3 |
+| GitHub | `gh` CLI plus a PR Shepherd template on a timer | Git/GitHub integration with issue watcher | RivoBot (design) | Their guard-rails are worth copying; idea 3 |
 | Integrations breadth | About 250 apps, Composio, MCP | Tooling in progress | OpenBot | MCP client support closes most of the gap |
 | Embedded browser / computer use | Yes, both | Not stated | OpenBot | High effort; defer |
 | Templates / marketplace | Agents, skills, apps; versioned | Not stated | OpenBot | Idea 6 |
 | Multi-device | Host plus thin clients, QR pairing, WebRTC, mobile apps | "Bridge" planned later | OpenBot | No mesh; idea 12 |
 | Team / multi-user | Roles, per-agent rights, shared channels | Single owner | OpenBot | Probably out of scope for now |
-| Stack footprint | Electron + one CLI process per agent | Rust core + Tauri 2 | AmericanAI | RAM growth is a named complaint about OpenBot |
-| Licence freedom | Noncommercial; paid seats for work | Owner's own product | AmericanAI | |
+| Stack footprint | Electron + one CLI process per agent | Rust core + Tauri 2 | RivoBot | RAM growth is a named complaint about OpenBot |
+| Licence freedom | Noncommercial; paid seats for work | Owner's own product | RivoBot | |
 | Release maturity | Shipping daily to a large user base | Pre-release | OpenBot | |
 
 ---
 
 ## 5. Ideas worth adopting
 
-Ranked by value relative to effort. "Fit" names the AmericanAI subsystem.
+Ranked by value relative to effort. "Fit" names the RivoBot subsystem.
 
 **1. Limit bars and a usage / savings page.**
 What: per-account bars for remaining quota or cooldown, plus a page with tokens, cached versus fresh input, cost per model and per employee, and "requests with unknown cost".
@@ -195,7 +195,7 @@ Risk: low. Still log the run so absence of news is auditable.
 What: a per-repository record of what is watched and which actions are allowed; report-only by default; fixed status classes (conflicts, CI failing, changes requested, waiting, stale, ready, draft); stop after two failed fix attempts and mark "needs you"; never merge, force-push, close, approve or comment without an explicit yes; self-review before pushing.
 Why: makes auto-pickup of issues safe to leave running, which is exactly what the owner asked for.
 Fit: Git/GitHub integration and issue watcher; allowed-actions enforced in the tool sandbox, not in the prompt.
-Risk: low. AmericanAI can do it properly because it owns tool execution.
+Risk: low. RivoBot can do it properly because it owns tool execution.
 
 **4. Three named autonomy presets per employee, with approvals that stay visible.**
 What: Workspace only / Ask first / Full access as a single selector, plus per-tool "allow, don't ask again".
@@ -225,7 +225,7 @@ Risk: low. Skill text is untrusted input; load it as data with the same sandbox 
 What: let an employee's work be executed by a locally installed agent CLI (or any ACP agent) signed in with the user's own plan.
 Why: flat-rate plans are far cheaper than API usage for heavy work; this is OpenBot's main appeal.
 Fit: a new `Protocol` in the gateway is not enough, because these CLIs run their own tool loop. It needs a "delegated executor" in the agent runtime, with the task engine still demanding evidence and the runtime writing its own checkpoint after each delegated step.
-Risk: high. Bypasses AmericanAI's sandbox unless the CLI is confined; some providers' terms restrict third-party use of consumer sign-ins [T]; pinning and updating CLIs is ongoing work. Treat as an opt-in, clearly labelled mode.
+Risk: high. Bypasses RivoBot's sandbox unless the CLI is confined; some providers' terms restrict third-party use of consumer sign-ins [T]; pinning and updating CLIs is ongoing work. Treat as an opt-in, clearly labelled mode.
 
 **9. Per-employee backup chain shown in the UI.**
 What: on the employee card, show primary model, ordered backups and the last switch with its reason.
@@ -264,7 +264,7 @@ Fit: memory subsystem, company scope; departments can add their own layer.
 Risk: low.
 
 **15. Redact at the exit.**
-What: every path by which bytes leave the app (logs, diagnostics export, crash reports, and in AmericanAI's case handover reports and GitHub comments) passes through one secret-stripping layer.
+What: every path by which bytes leave the app (logs, diagnostics export, crash reports, and in RivoBot's case handover reports and GitHub comments) passes through one secret-stripping layer.
 Why: one place to audit instead of every call site.
 Fit: Rust core, alongside `SecretStore`.
 Risk: low. Pattern matching misses things; do not present it as a guarantee.
@@ -300,8 +300,8 @@ Ctrl+1 to 9 to jump to employees; automatic thread titles; CPU/RAM gauge; "keep 
 
 ## 6. Do differently, and gaps to exploit
 
-1. **Safe by default.** OpenBot ships full host access with no approvals and says so. AmericanAI should make its sandbox and Ask-first default a headline feature.
-2. **Own the loop.** OpenBot delegates execution to vendor CLIs and so cannot checkpoint or enforce. AmericanAI's handover reports and evidence gate are things OpenBot structurally cannot match without a rewrite.
+1. **Safe by default.** OpenBot ships full host access with no approvals and says so. RivoBot should make its sandbox and Ask-first default a headline feature.
+2. **Own the loop.** OpenBot delegates execution to vendor CLIs and so cannot checkpoint or enforce. RivoBot's handover reports and evidence gate are things OpenBot structurally cannot match without a rewrite.
 3. **Structure.** No org chart, departments, goals, budgets or approval stages. The company metaphor is open territory, with per-employee and per-department budgets as the obvious addition.
 4. **Real scheduler.** Routines have no retries, dependencies or missed-run handling by design.
 5. **Shared memory.** Channels do not share memory and handoffs need manual context. Department and company memory should work without add-ons.
@@ -318,11 +318,11 @@ Ctrl+1 to 9 to jump to employees; automatic thread titles; CPU/RAM gauge; "keep 
 ## 7. Legal and ethical note
 
 - OpenBot's source is public but under **PolyForm Noncommercial 1.0.0**; it is not open source. Its commercial licence additionally forbids using OpenBot in commercial use to build a competing product (cl. 5.5) and embedding it in a product (cl. 5.2).
-- Therefore: **do not copy, port or adapt any OpenBot code**, including the marketplace agent instructions and skill texts, and do not have anyone implement AmericanAI features while reading its source. Avoid installing it under a business account for the purpose of building AmericanAI. Versions up to 0.1.11 were Apache-2.0, but relying on them is not worth the ambiguity.
+- Therefore: **do not copy, port or adapt any OpenBot code**, including the marketplace agent instructions and skill texts, and do not have anyone implement RivoBot features while reading its source. Avoid installing it under a business account for the purpose of building RivoBot. Versions up to 0.1.11 were Apache-2.0, but relying on them is not worth the ambiguity.
 - Do not reuse its name, logo, screenshots, theme assets, marketing copy or template names. This report paraphrases; quoted fragments are short and attributed.
-- Ideas, feature concepts and general interaction patterns (presets, limit bars, one-owner tasks, QR pairing) are not protected by copyright and are common across the category. Implement them from this description, in AmericanAI's own design language.
+- Ideas, feature concepts and general interaction patterns (presets, limit bars, one-owner tasks, QR pairing) are not protected by copyright and are common across the category. Implement them from this description, in RivoBot's own design language.
 - `SKILL.md` folders, MCP and ACP are open conventions and safe to support.
-- This is not legal advice; if AmericanAI is to be sold, have the points above reviewed.
+- This is not legal advice; if RivoBot is to be sold, have the points above reviewed.
 
 ---
 

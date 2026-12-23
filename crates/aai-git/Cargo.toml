@@ -1,6 +1,6 @@
 [package]
 name = "aai-git"
-description = "AmericanAI repository integration: local Git, worktrees, repository policy, Git providers, pull-request modes and the issue watcher."
+description = "RivoBot repository integration: local Git, worktrees, repository policy, Git providers, pull-request modes and the issue watcher."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

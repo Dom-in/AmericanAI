@@ -22,7 +22,7 @@ pub(crate) fn labels() -> SaveLabels {
         unknown: "unknown".into(),
         at_least: "at least".into(),
         owner: "Owner".into(),
-        system: "AmericanAI".into(),
+        system: "RivoBot".into(),
         older_left_out: "Older messages are not included.".into(),
         redacted_note: "Secret-looking values were replaced with [redacted].".into(),
     }

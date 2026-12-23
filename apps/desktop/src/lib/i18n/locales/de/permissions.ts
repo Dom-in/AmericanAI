@@ -43,7 +43,7 @@ export default {
   hardRefusedBody: "Diese Aktionen werden immer abgelehnt, egal wie viel Freiheit ein Mitarbeiter hat. Keine Erlaubnis oder Freigabe kann sie zulassen.",
   noneListed: "Keine aufgeführt",
   "refused.format_disk": "Einen Datenträger formatieren, löschen oder neu partitionieren",
-  "refused.delete_app_data": "Den AmericanAI-Datenordner oder seine Datenbank löschen oder überschreiben",
+  "refused.delete_app_data": "Den RivoBot-Datenordner oder seine Datenbank löschen oder überschreiben",
   "refused.disable_audit_log": "Das Prüfprotokoll deaktivieren, leeren oder bearbeiten",
   "refused.change_security_policy": "Die Sicherheitsrichtlinie, Benutzer oder die App-Sperre ändern",
   "refused.grant_permissions": "Ein KI-Mitarbeiter, der sich selbst oder anderen Berechtigungen oder Freigaben erteilt",

@@ -1,0 +1,103 @@
+/* "When the limit is reached" on the employee's page, and the handover line on a task. Tokens only (pnpm lint:tokens). */
+
+.limit-backup {
+  display: grid;
+  gap: var(--s3);
+}
+
+.limit-backup-note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--t-12);
+}
+
+.limit-backup-problem {
+  color: var(--warn);
+}
+
+.limit-backup-list {
+  display: grid;
+  gap: var(--s2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.limit-backup-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s2) 0;
+  border-bottom: 1px solid var(--border);
+}
+.limit-backup-row:last-child {
+  border-bottom: none;
+}
+
+/* The row number sits on the name line, so the name and its notes start at the same edge. */
+.limit-backup-name {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s2);
+}
+.limit-backup-order {
+  flex: none;
+  color: var(--text-muted);
+  font-size: var(--t-12);
+}
+
+/* "Never" chips: each on its own, wrapping as whole chips; a long reason wraps inside its chip. */
+.limit-backup-never {
+  display: grid;
+  gap: var(--s2);
+}
+.limit-backup-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.limit-backup-chips > li {
+  display: flex;
+  max-width: 100%;
+  min-width: 0;
+}
+.limit-backup-chips .status {
+  align-items: flex-start;
+  padding: var(--s1) var(--s2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  font-size: var(--t-12);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.limit-backup-chips .status-dot {
+  margin-top: 0.4em;
+}
+
+.limit-backup-what {
+  display: grid;
+  flex: 1 1 auto;
+  gap: var(--s1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.limit-backup-actions,
+.limit-backup-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.limit-backup-line {
+  margin: 0;
+  padding: var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  font-size: var(--t-13);
+}

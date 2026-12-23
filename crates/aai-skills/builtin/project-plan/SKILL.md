@@ -3,7 +3,7 @@ name: project-plan
 description: Turn a goal into a project plan with scope, milestones, tasks with owners and estimates as ranges, dependencies, risks and a first week that can start now. Use when asked to plan a project, break down a goal, prepare a roadmap for a piece of work, or estimate how long something will take.
 license: AGPL-3.0-only
 metadata:
-  author: AmericanAI
+  author: RivoBot
   version: "1.0.0"
   category: productivity
   never: "Never commits anyone's time, books resources or creates the tasks itself. It proposes a plan; the owner approves it and assigns the work."

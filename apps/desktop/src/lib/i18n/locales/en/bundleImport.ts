@@ -1,7 +1,7 @@
 export default {
   open: "Import setup",
   title: "Import a company setup",
-  intro: "Choose a setup file exported from AmericanAI. Nothing is created until you review it and click Import.",
+  intro: "Choose a setup file exported from RivoBot. Nothing is created until you review it and click Import.",
   chooseFile: "Setup file",
   chooseFileHint: "A .json file. It is checked before anything is shown.",
   previewFailed: "The file could not be read",

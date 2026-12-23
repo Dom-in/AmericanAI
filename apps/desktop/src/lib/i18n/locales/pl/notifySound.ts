@@ -5,7 +5,7 @@ export default {
   saveFirst: "Najpierw zapisz zmiany.",
   turnOnFirst: "Najpierw włącz powiadomienia Windows.",
   testTitle: "Powiadomienie próbne",
-  testBody: "Tak AmericanAI da ci znać, że ktoś cię potrzebuje.",
+  testBody: "Tak RivoBot da ci znać, że ktoś cię potrzebuje.",
   sent: "Wysłano powiadomienie próbne",
   sentWithSound: "Wysłano je z dźwiękiem powiadomień Windows. Jeśli nic nie słychać, sprawdź głośność i ustawienia powiadomień Windows.",
   sentSoundOff: "Bez dźwięku, bo dźwięk jest wyłączony.",

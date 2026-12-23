@@ -3,7 +3,7 @@ name: refactor-plan
 description: Plan a refactor as a sequence of small, behaviour-preserving steps, each independently reviewable and tested, with the safety net needed first and a way to stop halfway. Use when code needs restructuring, splitting, renaming or untangling, or when asked how to clean up a module without breaking it.
 license: AGPL-3.0-only
 metadata:
-  author: AmericanAI
+  author: RivoBot
   version: "1.0.0"
   category: coding
   never: "Never mixes behaviour changes into refactor steps and never starts a large rewrite without the owner agreeing to the plan first."
