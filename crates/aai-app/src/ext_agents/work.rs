@@ -380,6 +380,17 @@ impl ExternalWork for ExtWork {
         self.core()?.holding_backup(run).await
     }
 
+    async fn backup_ended(&self, task: &Task, run: &Run, why: &str) -> Option<String> {
+        let core = self.core().ok()?;
+        match core.backup_ended(task, run, why).await {
+            Ok(said) => said,
+            Err(e) => {
+                tracing::error!(task = %task.id, error = %e, "could not record that a backup stopped carrying a task on");
+                None
+            }
+        }
+    }
+
     async fn backup_finished(&self, task: &Task, run: &Run, agent: &str) -> Option<String> {
         let core = self.core().ok()?;
         match core.model_backup_finished(task, run, agent).await {

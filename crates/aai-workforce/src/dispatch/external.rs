@@ -170,38 +170,50 @@ impl Dispatcher {
         reason: String,
         retry_at: Option<chrono::DateTime<chrono::Utc>>,
     ) -> CoreResult<Carried> {
-        let wait = || {
+        // The task waits, and says why: the limit, and the last backup that
+        // was to carry on but did not.
+        let wait = |ended: &Option<String>| {
+            let reason = match ended {
+                Some(said) => format!("{reason}; {said}"),
+                None => reason.clone(),
+            };
             Carried::Outcome(
-                ExternalOutcome::Later {
-                    reason: reason.clone(),
-                    retry_at,
-                },
+                ExternalOutcome::Later { reason, retry_at },
                 agent.to_string(),
             )
         };
         let mut tried: Vec<String> = Vec::new();
+        let mut ended = None;
         for _ in 0..MAX_HANDOVERS {
             let Some(h) = x.backup(task, briefed, agent, retry_at, &tried).await? else {
-                return Ok(wait());
+                return Ok(wait(&ended));
             };
             let backup = match &h.to {
                 HandoverTo::Model { .. } => return Ok(Carried::Model(h)),
                 HandoverTo::App(backup) => backup.clone(),
             };
             if tried.contains(&backup) {
-                return Ok(wait());
+                return Ok(wait(&ended));
             }
             tried.push(backup.clone());
             let mut told = briefed.clone();
             told.objective.push_str("\n\n");
             told.objective.push_str(&h.note);
-            match x.work(task, &told, &backup).await? {
-                // Its own limit is known now; the next one is asked.
-                ExternalOutcome::AtLimit { .. } => continue,
-                o => return Ok(Carried::Outcome(o, backup)),
+            match x.work(task, &told, &backup).await {
+                // Its own limit is known now: its record ends, and the next
+                // one is asked.
+                Ok(ExternalOutcome::AtLimit { reason: why, .. }) => {
+                    ended = x.backup_ended(task, briefed, &why).await.or(ended);
+                }
+                Ok(o) => return Ok(Carried::Outcome(o, backup)),
+                Err(e) => {
+                    let why = format!("{backup} could not be run: {e}");
+                    x.backup_ended(task, briefed, &why).await;
+                    return Err(e);
+                }
             }
         }
-        Ok(wait())
+        Ok(wait(&ended))
     }
 
     /// A model the engine runs carries the task on for `agent`: in the same
@@ -257,6 +269,10 @@ impl Dispatcher {
             && let Err(e) = p.prepare(&run).await
         {
             self.put_back(run.id, &kept).await;
+            if let Some(x) = &self.external {
+                x.backup_ended(&task, &run, &format!("it could not be started: {e}"))
+                    .await;
+            }
             self.revert(task.id, before, &e).await;
             return Err(e);
         }
@@ -272,7 +288,12 @@ impl Dispatcher {
             Err(e) => {
                 let e = CoreError::from(e);
                 self.put_back(run.id, &kept).await;
+                // A conflict: another activation drives the run right now.
                 if e.code() != "conflict" {
+                    if let Some(x) = &self.external {
+                        x.backup_ended(&task, &run, &format!("it stopped: {e}"))
+                            .await;
+                    }
                     self.revert(task.id, before, &e).await;
                 }
                 return Err(e);
