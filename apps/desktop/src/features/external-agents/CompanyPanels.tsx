@@ -70,7 +70,7 @@ function StaffRow({ row, agents, companyTools, offForBoss }: { row: EmployeeRow;
       </div>
       <ApplySelect className="select" value={value} onApply={(v) => set.mutate(v)} label={t("externalAgents.worksThrough", { name: row.employee.name })} busy={set.isPending} disabled={current.isPending}>
         <option value={ENGINE}>{t("externalAgents.engine")}</option>
-        {staffingOptions(agents, value).map((o) => {
+        {staffingOptions(agents, value, isBoss).map((o) => {
           const off = isBoss && offForBoss.has(o.id) && o.id !== value;
           return (
             <option key={o.id} value={o.id} disabled={off}>
@@ -79,7 +79,16 @@ function StaffRow({ row, agents, companyTools, offForBoss }: { row: EmployeeRow;
           );
         })}
       </ApplySelect>
-      {isBoss && offForBoss.size > 0 && <p className="ext-agent-note">{[t("bossApp.whyOff"), ...offForBoss.values()].join(" ")}</p>}
+      {isBoss && offForBoss.size > 0 && (
+        <div className="ext-agent-note">
+          <p className="boss-why-off-title">{t("bossApp.whyOff")}</p>
+          <ul className="boss-why-off">
+            {[...offForBoss].map(([id, reason]) => (
+              <li key={id}>{reason}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       {value !== ENGINE && !allowed && (
         <div className="ext-agent-allow">
           <p className="ext-agent-note">{t(companyAllows ? "externalAgents.notYetAllowed" : "externalAgents.notYetAllowedCompany", { name: row.employee.name })}</p>

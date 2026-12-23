@@ -125,7 +125,7 @@ export default {
   "share.kept": "Still in the template: check these",
   "share.keptHint": "These stay, but may be private. To take one out, change the employee's job first.",
   "share.secretHidden": "A key or password, not shown here",
-  "share.license": "This job uses text that comes with RivoBot. The template says so and keeps its license, {license}.",
+  "share.license": "This job uses text that comes with RivoBot. The template says so and keeps its licence, {license}.",
   "share.kind.secret": "key or password",
   "share.kind.path": "file path",
   "share.kind.address": "address",

@@ -17,7 +17,7 @@ import { ForgejoPanel } from "../../forgejo-account/ForgejoPanel";
 import { GITHUB_APP, GitHubPanel } from "./GitHubPanel";
 import { useApps } from "./links";
 import "./apps.css";
-import { ACCESS_TONE, capabilitiesByAccess, commandLine, runtimeOf } from "./logic";
+import { ACCESS_TONE, appLicence, appVersion, capabilitiesByAccess, commandLine, runtimeOf } from "./logic";
 
 /** Set up on its own page here, not in Settings. */
 const DISCORD_BOT = "discord-bot";
@@ -65,11 +65,15 @@ export function AppDetailView({ card, backTo, onConnect }: { card: AppCard; back
     ) : (
       <Badge tone="neutral">{t("marketplaceApps.oauthSoon")}</Badge>
     );
+  const version = appVersion(app.version);
+  const licence = appLicence(app.license);
+  // The licence (when written in words) and the price come from the catalogue in English.
+  const foreign = detailsAreForeign();
   const info: InfoRow[] = [
     { label: t("marketplaceApps.infoPublisher"), value: app.publisher },
     { label: t("marketplaceApps.infoWebsite"), value: app.website, href: app.website },
     { label: t("marketplaceApps.infoPrivacy"), value: app.privacy_url, href: app.privacy_url },
-    { label: t("marketplaceApps.infoLicense"), value: app.license },
+    { label: t("marketplaceApps.infoLicense"), value: licence.text },
     { label: t("marketplaceApps.infoSource"), value: app.source_url, href: app.source_url },
     { label: t("marketplaceApps.infoDocs"), value: app.docs_url, href: app.docs_url },
     { label: t("marketplaceApps.infoConnects"), value: app.connect.kind === "remote" ? app.connect.url : command ?? t("marketplaceApps.connectsBuiltin") },
@@ -77,10 +81,11 @@ export function AppDetailView({ card, backTo, onConnect }: { card: AppCard; back
   return (
     <DetailLayout
       backTo={backTo}
-      header={<DetailHeader name={app.name} publisher={app.publisher} provenance={app.provenance} version={app.version} summary={localSummary(app)} icon={<AppLogo id={app.id} name={app.name} category={app.category} />} actions={actions} />}
+      header={<DetailHeader name={app.name} publisher={app.publisher} provenance={app.provenance} version={version?.text ?? null} versionInWords={version ? !version.mono : false} summary={localSummary(app)} icon={<AppLogo id={app.id} name={app.name} category={app.category} />} actions={actions} />}
       aside={
         <>
           <InfoBlock rows={info} />
+          {foreign && licence.english && <p className="muted market-note">{t("marketplaceApps.licenceInEnglish")}</p>}
           <p className="muted market-note app-trademarks">{t("marketplaceApps.trademarks")}</p>
         </>
       }
@@ -88,7 +93,7 @@ export function AppDetailView({ card, backTo, onConnect }: { card: AppCard; back
       {github ? <GitHubPanel card={card} /> : forgejo ? <ForgejoPanel /> : setUpHere && <DiscordBotPanel />}
       {connection && !github && <ConnectionPanel app={app} connection={connection} />}
       <DetailSection title={t("marketplaceApps.whatItDoes")}>
-        {detailsAreForeign() && <p className="muted">{t("marketplace.detailsInEnglish")}</p>}
+        {foreign && <p className="muted">{t("marketplace.detailsInEnglish")}</p>}
         <p>{app.description}</p>
       </DetailSection>
       {/* Its panel above already guides through all of this. */}
@@ -162,6 +167,7 @@ export function AppDetailView({ card, backTo, onConnect }: { card: AppCard; back
         </DetailSection>
       )}
       <DetailSection title={t("marketplaceApps.price")}>
+        {foreign && <p className="muted">{t("marketplace.detailsInEnglish")}</p>}
         <p>{app.price_note}</p>
         {!setUpHere && <p className="muted">{app.subscription_note ?? t("marketplaceApps.subscriptionGeneric")}</p>}
       </DetailSection>

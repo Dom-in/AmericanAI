@@ -124,7 +124,23 @@ export function DetailLayout({ backTo, header, children, aside }: { backTo: stri
   );
 }
 
-export function DetailHeader({ name, publisher, provenance, version, summary, icon, picture, actions }: Omit<MarketCardProps, "to" | "action" | "meta"> & { /** Shown as given ("2.7.0", "hosted"); omitted when unknown. */ version?: string | null; actions?: ReactNode }) {
+export function DetailHeader({
+  name,
+  publisher,
+  provenance,
+  version,
+  versionInWords = false,
+  summary,
+  icon,
+  picture,
+  actions,
+}: Omit<MarketCardProps, "to" | "action" | "meta"> & {
+  /** A version number ("2.7.0") in monospace; omitted when unknown. */
+  version?: string | null;
+  /** `version` is words in the owner's language ("Hosted service"), not a number: plain text. */
+  versionInWords?: boolean;
+  actions?: ReactNode;
+}) {
   return (
     <>
       {picture ?? <ItemIcon name={name} icon={icon} />}
@@ -133,7 +149,7 @@ export function DetailHeader({ name, publisher, provenance, version, summary, ic
         <div className="market-card-badges">
           <span className="muted">{t("marketplace.by", { publisher })}</span>
           <ProvenanceBadge provenance={provenance} />
-          {version && <span className="muted mono">{version}</span>}
+          {version && <span className={versionInWords ? "muted" : "muted mono"}>{version}</span>}
         </div>
         <p className="page-desc">{summary}</p>
       </div>

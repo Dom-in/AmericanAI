@@ -272,6 +272,10 @@ pub struct StepEligibility {
     /// warned with `reason`.
     #[serde(default)]
     pub advice: bool,
+    /// Eligible only because the owner chose it for this employee despite
+    /// advice against it; `reason` then holds the warnings they accepted.
+    #[serde(default)]
+    pub owner_choice: bool,
 }
 
 /// `EligibilityReport` of the editor: the minimum tier and a verdict per
@@ -299,15 +303,35 @@ pub fn eligibility_report(
                     eligible: false,
                     reason: Some(m),
                     advice: false,
+                    owner_choice: false,
                 },
                 Ok(r) => match policy.check(subject.employee_id, &r.key) {
+                    Eligibility::Eligible {
+                        via_override: true, ..
+                    } => {
+                        let accepted = policy.accepted_warnings(subject.employee_id, &r.key);
+                        StepEligibility {
+                            eligible: true,
+                            reason: (!accepted.is_empty()).then(|| {
+                                accepted
+                                    .into_iter()
+                                    .map(|r| r.message)
+                                    .collect::<Vec<_>>()
+                                    .join("; ")
+                            }),
+                            advice: false,
+                            owner_choice: true,
+                        }
+                    }
                     Eligibility::Eligible { .. } => StepEligibility {
                         eligible: true,
                         reason: None,
                         advice: false,
+                        owner_choice: false,
                     },
                     Eligibility::NotEligible { reasons } => StepEligibility {
                         eligible: false,
+                        owner_choice: false,
                         advice: only_advice(&reasons),
                         reason: Some(
                             reasons

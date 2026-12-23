@@ -9,6 +9,7 @@
 import { ArrowLeft, ArrowRight, Building2, HardDrive, KeyRound, LogIn, Plug, RefreshCw, Terminal, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useAnnounce } from "@/components/Announcer";
+import { ConfirmDialog } from "@/components/Dialog";
 import { Button, EmptyState, ErrorState, Field, Skeleton, Status, cx } from "@/components/ui";
 import { TemplateIcon } from "@/features/companies/TemplateIcon";
 import { FallbackChainEditor } from "@/features/fallback-blocks/FallbackChainEditor";
@@ -36,6 +37,7 @@ import {
   bossPlaceNote,
   bossCandidates,
   buildCreateRequest,
+  chainWarnings,
   chooseBoss,
   chooseBossApp,
   emptyDraft,
@@ -134,6 +136,7 @@ export function WizardBody({ api, templates, pool, apps, onRetryTemplates, onRet
   const [step, setStep] = useState(initialStep);
   const [creating, setCreating] = useState<Creating>({ status: "idle" });
   const [nameTouched, setNameTouched] = useState(false);
+  const [confirmWarned, setConfirmWarned] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const announce = useAnnounce();
 
@@ -183,8 +186,15 @@ export function WizardBody({ api, templates, pool, apps, onRetryTemplates, onRet
     go(step + 1);
   };
 
-  const create = async () => {
-    const request = buildCreateRequest(draft, ctx);
+  // The boss's models only advice is against need the owner's answer, as on the employee page; it goes with the request.
+  const warnings = chosenApp ? [] : chainWarnings(draft, ctx);
+  const create = async (acceptWarnings = false) => {
+    if (warnings.length > 0 && !acceptWarnings) {
+      setConfirmWarned(true);
+      return;
+    }
+    setConfirmWarned(false);
+    const request = buildCreateRequest(draft, ctx, acceptWarnings);
     if (!request) return;
     setCreating({ status: "busy" });
     try {
@@ -297,6 +307,21 @@ export function WizardBody({ api, templates, pool, apps, onRetryTemplates, onRet
           )}
         </div>
       </footer>
+      <ConfirmDialog
+        open={confirmWarned}
+        onClose={() => setConfirmWarned(false)}
+        onConfirm={() => void create(true)}
+        title={t("ownerChoice.keepTitle")}
+        confirmLabel={t("companyWizard.createCompany")}
+        busy={creating.status === "busy"}
+      >
+        <p>{t("ownerChoice.keepBodyBoss")}</p>
+        <ul>
+          {warnings.map((w) => (
+            <li key={w.name}>{t("ownerChoice.warningLine", { name: w.name, warning: w.warning })}</li>
+          ))}
+        </ul>
+      </ConfirmDialog>
     </div>
   );
 }

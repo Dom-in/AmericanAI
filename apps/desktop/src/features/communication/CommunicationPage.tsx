@@ -98,6 +98,8 @@ export function CommunicationPage() {
 
   return (
     <>
+      {/* Names the window and the page when no channel is open; an open channel's heading names it then. */}
+      {!channelId && <h1 className="sr-only">{t("nav.area.communication.label")}</h1>}
       <SplitView
         className={cx("chat", channelId ? "has-chat" : "has-list")}
         list={

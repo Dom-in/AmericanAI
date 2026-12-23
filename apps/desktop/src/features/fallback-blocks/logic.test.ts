@@ -221,19 +221,27 @@ describe("validateChain", () => {
 
   it("turns ineligible blocks into errors with the backend's reason", () => {
     expect(messages(CHAIN, T2_INELIGIBLE)).toContain("error:t2:A CEO needs a Strong or Frontier model; Small One is Light.");
-    expect(messages(CHAIN, { minimum_tier: null, steps: { t2: { eligible: false, reason: null } } })).toContain("error:t2:Not allowed for this employee's role.");
+    expect(messages(CHAIN, { minimum_tier: null, steps: { t2: { owner_choice: false, eligible: false, reason: null } } })).toContain("error:t2:Not allowed for this employee's role.");
   });
 
   it("turns blocks only advice is against into warnings the owner may keep", () => {
     const advice = { ...T2_INELIGIBLE, steps: { ...T2_INELIGIBLE.steps, t2: { ...T2_INELIGIBLE.steps.t2!, advice: true } } };
     const said = messages(CHAIN, advice);
-    expect(said).toContain("warning:t2:May not work well: A CEO needs a Strong or Frontier model; Small One is Light. It is your choice; saving asks you once.");
+    expect(said).toContain("warning:t2:May not work well: A CEO needs a Strong or Frontier model; Small One is Light.");
     expect(said.some((m) => m.startsWith("error:t2"))).toBe(false);
     expect(saveReadiness(CHAIN, validateChain(CHAIN, MODELS, advice), advice, true)).toEqual({ ok: true });
-    expect(warnedSteps(CHAIN, advice)).toEqual([{ id: "t2", warning: expect.stringContaining("Small One is Light") }]);
+    expect(warnedSteps(CHAIN, advice, MODELS)).toEqual([{ id: "t2", name: expect.any(String), warning: expect.stringContaining("Small One is Light") }]);
     // Without advice it stays an error, and nothing asks for confirmation.
     expect(warnedSteps(CHAIN, T2_INELIGIBLE)).toEqual([]);
     expect(warnedSteps(CHAIN, null)).toEqual([]);
+  });
+
+  it("keeps the accepted warnings listed for a model allowed by the owner's choice", () => {
+    const chosen = { ...T2_INELIGIBLE, steps: { ...T2_INELIGIBLE.steps, t2: { ...T2_INELIGIBLE.steps.t2!, eligible: true, owner_choice: true } } };
+    const said = messages(CHAIN, chosen);
+    expect(said).toContain("warning:t2:May not work well: A CEO needs a Strong or Frontier model; Small One is Light.");
+    // Already chosen: saving does not ask again.
+    expect(warnedSteps(CHAIN, chosen, MODELS)).toEqual([]);
   });
 
   it("limits the chain length", () => {
@@ -256,7 +264,7 @@ describe("saveReadiness", () => {
   it("blocks while the report is missing, stale or incomplete", () => {
     expect(saveReadiness(CHAIN, issues(), null, false).ok).toBe(false);
     expect(saveReadiness(CHAIN, issues(), ELIGIBLE, false).ok).toBe(false);
-    const partial = { minimum_tier: null, steps: { t1: { eligible: true, reason: null } } };
+    const partial = { minimum_tier: null, steps: { t1: { owner_choice: false, eligible: true, reason: null } } };
     expect(saveReadiness(CHAIN, validateChain(CHAIN, MODELS, partial), partial, true)).toEqual({ ok: false, reason: "Some blocks could not be checked for this role." });
   });
 });

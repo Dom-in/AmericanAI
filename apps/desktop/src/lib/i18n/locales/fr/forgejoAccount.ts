@@ -9,7 +9,7 @@ export default {
   onServer: "sur {server}",
   step1: "1. Votre serveur Forgejo",
   address: "Adresse du serveur",
-  addressHint: "Par exemple codeberg.org, ou l'adresse de votre propre serveur. Elle doit commencer par https:// (http:// seulement pour un serveur sur cet ordinateur).",
+  addressHint: "Par exemple https://codeberg.org, ou l'adresse de votre propre serveur. Elle doit commencer par https:// (http:// seulement pour un serveur sur cet ordinateur).",
   step2: "2. Créez-y un jeton",
   step2Body: "Un jeton est un mot de passe réservé à cette app. Sur votre serveur, ouvrez Paramètres, puis Applications. Donnez un nom au jeton, choisissez ces autorisations et cliquez sur « Générer le jeton » :",
   openNew: "Ouvrir la page des jetons",

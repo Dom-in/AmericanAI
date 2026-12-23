@@ -41,7 +41,7 @@ export default {
   about: "Про програму",
   version: "Версія {version}",
   devBuild: "(збірка для розробки)",
-  runtime: "Технічні відомості",
+  runtime: "Застосунок і система",
   inThisBuild: "У цій збірці",
   copyPath: "Копіювати шлях",
   pathCopied: "Шлях скопійовано",

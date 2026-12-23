@@ -9,7 +9,7 @@ export default {
   onServer: "auf {server}",
   step1: "1. Ihr Forgejo-Server",
   address: "Adresse des Servers",
-  addressHint: "Zum Beispiel codeberg.org oder die Adresse Ihres eigenen Servers. Sie muss mit https:// beginnen (http:// nur für einen Server auf diesem Computer).",
+  addressHint: "Zum Beispiel https://codeberg.org oder die Adresse Ihres eigenen Servers. Sie muss mit https:// beginnen (http:// nur für einen Server auf diesem Computer).",
   step2: "2. Dort ein Token erstellen",
   step2Body: "Ein Token ist ein Passwort nur für diese App. Öffnen Sie auf Ihrem Server die Einstellungen und dann „Anwendungen“. Geben Sie dem Token einen Namen, wählen Sie diese Berechtigungen und klicken Sie auf „Token generieren“:",
   openNew: "Token-Seite öffnen",

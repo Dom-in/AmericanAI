@@ -93,7 +93,7 @@ describe("boss candidates", () => {
   });
 
   it("lets the owner choose a boss only advice is against, with the warning, after those that fit", () => {
-    const report = { ...REPORT, steps: { ...REPORT.steps, [LOCAL_SMALL.id]: { eligible: false, reason: "A CEO needs a Frontier model; Small Local is Light.", advice: true } } };
+    const report = { ...REPORT, steps: { ...REPORT.steps, [LOCAL_SMALL.id]: { owner_choice: false, eligible: false, reason: "A CEO needs a Frontier model; Small Local is Light.", advice: true } } };
     const list = bossCandidates(POOL, report);
     expect(list.map((c) => [c.item.id, c.selectable])).toEqual([
       [OPUS.id, true],
@@ -110,10 +110,13 @@ describe("boss candidates", () => {
     const d = chooseBoss(readyDraft(), LOCAL_SMALL);
     expect(stepProblem("boss", d, warnedCtx)).toBeNull();
     expect(chainWarnings(d, warnedCtx)).toEqual([{ name: LOCAL_SMALL.display_name, warning: small?.warning }]);
-    expect(buildCreateRequest(d, warnedCtx)?.accept_warnings).toBe(true);
+    // Warnings need the owner's answer first; with it, the acceptance is passed on.
+    expect(buildCreateRequest(d, warnedCtx)).toBeNull();
+    expect(buildCreateRequest(d, warnedCtx, true)?.accept_warnings).toBe(true);
     expect(summarise(d, warnedCtx).at(-1)).toMatchObject({ label: "Warnings", value: LOCAL_SMALL.display_name });
     // Nothing to warn about: nothing is confirmed.
     expect(buildCreateRequest(readyDraft(), ctx)?.accept_warnings).toBe(false);
+    expect(buildCreateRequest(readyDraft(), ctx, true)?.accept_warnings).toBe(false);
   });
 
   it("treats only ready items as usable; a reached limit is not", () => {
@@ -123,7 +126,7 @@ describe("boss candidates", () => {
 
   it("checks the status before the backend's verdict", () => {
     // The backend rates a non-ready item as not eligible with a reason about something else; the status is what the owner needs to see.
-    const report = { minimum_tier: "frontier" as const, steps: { [LIMITED.id]: { eligible: false, reason: "Some unrelated reason." }, [SIGNED_OUT.id]: { eligible: false, reason: "Some unrelated reason." } } };
+    const report = { minimum_tier: "frontier" as const, steps: { [LIMITED.id]: { owner_choice: false, eligible: false, reason: "Some unrelated reason." }, [SIGNED_OUT.id]: { owner_choice: false, eligible: false, reason: "Some unrelated reason." } } };
     const [limited, signedOut] = bossCandidates([LIMITED, SIGNED_OUT], report).sort((a, b) => a.item.id.localeCompare(b.item.id));
     expect(limited).toMatchObject({ selectable: false, reason: expect.stringMatching(/limit or credit is used up/) });
     expect(signedOut).toMatchObject({ selectable: false, reason: expect.stringMatching(/Sign in again/) });
@@ -138,7 +141,7 @@ describe("boss candidates", () => {
   });
 
   it("uses the minimum tier when the backend gives no reason", () => {
-    const [only] = bossCandidates([LOCAL_SMALL], { minimum_tier: "strong", steps: { [LOCAL_SMALL.id]: { eligible: false, reason: null } } });
+    const [only] = bossCandidates([LOCAL_SMALL], { minimum_tier: "strong", steps: { [LOCAL_SMALL.id]: { owner_choice: false, eligible: false, reason: null } } });
     expect(only?.reason).toBe("A boss needs a Strong model or better.");
     expect(bossMinimumText({ minimum_tier: "frontier", steps: {} })).toBe("A boss needs a Frontier model.");
     expect(bossMinimumText({ minimum_tier: null, steps: {} })).toBeNull();

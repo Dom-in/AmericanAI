@@ -41,7 +41,7 @@ export default {
   about: "Om",
   version: "Version {version}",
   devBuild: "(utvecklingsversion)",
-  runtime: "Tekniska detaljer",
+  runtime: "App och system",
   inThisBuild: "I den här versionen",
   copyPath: "Kopiera sökväg",
   pathCopied: "Sökvägen har kopierats",

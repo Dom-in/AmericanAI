@@ -196,7 +196,7 @@ export function ChainEditorBody({ api, employee, models, initialSteps, initialVe
   const report = useMemo(() => (eligibility == null ? null : fresh ? eligibility.report : carryVerdicts(eligibility.report, eligibility.steps, steps)), [eligibility, fresh, steps]);
   const issues = useMemo(() => validateChain(steps, models, report), [steps, models, report]);
   const readiness = saveReadiness(steps, issues, report, fresh);
-  const warned = useMemo(() => warnedSteps(steps, report), [steps, report]);
+  const warned = useMemo(() => warnedSteps(steps, report, models), [steps, report, models]);
   const dirty = key !== savedKey;
   const chainIssues = issues.filter((i) => i.stepId === null);
 
@@ -560,7 +560,7 @@ export function ChainEditorBody({ api, employee, models, initialSteps, initialVe
         <p>{t("ownerChoice.keepBody", { name: employee.name })}</p>
         <ul>
           {warned.map((w) => (
-            <li key={w.id}>{w.warning}</li>
+            <li key={w.id}>{t("ownerChoice.warningLine", { name: w.name, warning: w.warning })}</li>
           ))}
         </ul>
       </ConfirmDialog>

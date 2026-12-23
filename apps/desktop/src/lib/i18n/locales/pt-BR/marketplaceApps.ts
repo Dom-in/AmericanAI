@@ -120,4 +120,8 @@ export default {
   disconnectConfirm: "Desconectar e excluir a chave",
   disconnectedToast: "{name} desconectado",
   disconnectedToastBody: "O servidor dele foi removido e as chaves armazenadas foram excluídas.",
+  versionHosted: "Serviço hospedado",
+  licencePartOf: "Parte do RivoBot ({licence})",
+  licenceHosted: "Serviço hospedado sob os termos de {owner}",
+  licenceInEnglish: "A licença está em inglês.",
 };

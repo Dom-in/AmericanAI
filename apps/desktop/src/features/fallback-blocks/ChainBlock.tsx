@@ -47,8 +47,10 @@ export function IssueItem({ issue }: { issue: Issue }) {
 export function EligibilityMark({ verdict, roleLabel }: { verdict: StepEligibility | undefined; roleLabel: string }) {
   const t = useT();
   if (verdict === undefined) return <span className="fb-elig fb-elig-pending">{t("fallbackBlocks.eligChecking")}</span>;
-  if (verdict.eligible) return <span className="fb-elig fb-elig-ok">{t("fallbackBlocks.eligAllowed", { role: roleLabel })}</span>;
+  // The owner's choice first: a model that still fails a rule never shows the plain green "Allowed" mark.
   if (verdict.advice === true) return <span className="fb-elig fb-elig-warn">{t("ownerChoice.eligWarned")}</span>;
+  if (verdict.eligible && verdict.owner_choice === true) return <span className="fb-elig fb-elig-warn">{t("ownerChoice.eligChosen")}</span>;
+  if (verdict.eligible) return <span className="fb-elig fb-elig-ok">{t("fallbackBlocks.eligAllowed", { role: roleLabel })}</span>;
   return <span className="fb-elig fb-elig-no">{t("fallbackBlocks.eligNotAllowed", { role: roleLabel })}</span>;
 }
 
