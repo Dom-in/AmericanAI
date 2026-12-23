@@ -68,7 +68,7 @@ step 2 again. Without the variable the same test only checks that index and fold
 ```json
 {
   "format": 1,
-  "repository": "Dom-in/RivoBot",
+  "repository": "Domin-Studio/RivoBot",
   "skills": [
     {
       "id": "meeting-notes",

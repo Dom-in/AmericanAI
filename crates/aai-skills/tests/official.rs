@@ -34,7 +34,7 @@ fn listing(version: &str) -> (OfficialIndex, BTreeMap<String, Vec<u8>>) {
     };
     let index = OfficialIndex {
         format: 1,
-        repository: "Dom-in/RivoBot".into(),
+        repository: "Domin-Studio/RivoBot".into(),
         skills: vec![OfficialSkill {
             id: ID.into(),
             name: "Tidy notes".into(),

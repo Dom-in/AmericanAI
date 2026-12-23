@@ -31,7 +31,7 @@ const TIMEOUT: Duration = Duration::from_secs(15);
 const MAX_RESPONSE_BYTES: usize = 1 << 20;
 /// The form Discord asks for; requests without one may be blocked.
 const USER_AGENT: &str = concat!(
-    "DiscordBot (https://github.com/Dom-in/RivoBot, ",
+    "DiscordBot (https://github.com/Domin-Studio/RivoBot, ",
     env!("CARGO_PKG_VERSION"),
     ")"
 );

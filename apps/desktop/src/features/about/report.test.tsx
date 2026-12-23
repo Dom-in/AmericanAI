@@ -31,7 +31,7 @@ const render = (s: SystemInfo | undefined) =>
 
 describe("the address of the report", () => {
   it("is exactly our bug form with the version and Windows", () => {
-    expect(reportUrl(reportFacts(system, "Windows 11"))).toBe("https://github.com/Dom-in/RivoBot/issues/new?template=bug_report.yml&version=0.1.3&os=Windows+11+%28x86_64%29");
+    expect(reportUrl(reportFacts(system, "Windows 11"))).toBe("https://github.com/Domin-Studio/RivoBot/issues/new?template=bug_report.yml&version=0.1.3&os=Windows+11+%28x86_64%29");
   });
 
   it("fills only fields the form has", () => {
@@ -41,7 +41,7 @@ describe("the address of the report", () => {
   });
 
   it("leaves an unknown version for the person to fill in", () => {
-    expect(reportUrl(reportFacts(undefined, "Windows"))).toBe("https://github.com/Dom-in/RivoBot/issues/new?template=bug_report.yml&os=Windows");
+    expect(reportUrl(reportFacts(undefined, "Windows"))).toBe("https://github.com/Domin-Studio/RivoBot/issues/new?template=bug_report.yml&os=Windows");
   });
 
   it("a value cannot add another field", () => {

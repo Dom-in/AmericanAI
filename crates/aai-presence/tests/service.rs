@@ -70,7 +70,7 @@ async fn connects_handshakes_shows_the_presence_and_clears_on_shutdown() {
     );
     assert_eq!(
         args["activity"]["buttons"],
-        json!([{"label": "Try RivoBot", "url": "https://github.com/Dom-in/RivoBot"}])
+        json!([{"label": "Try RivoBot", "url": "https://github.com/Domin-Studio/RivoBot"}])
     );
     assert_eq!(args["activity"]["assets"]["large_image"], "americanai_logo");
     wait_status(&h, PresenceStatus::Connected).await;

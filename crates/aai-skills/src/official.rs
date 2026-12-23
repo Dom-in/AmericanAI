@@ -258,7 +258,7 @@ mod tests {
         skill.sha256 = skill.package_hash();
         OfficialIndex {
             format: 1,
-            repository: "Dom-in/RivoBot".into(),
+            repository: "Domin-Studio/RivoBot".into(),
             skills: vec![skill],
         }
     }
@@ -270,7 +270,7 @@ mod tests {
     #[test]
     fn the_embedded_index_is_valid_and_not_empty() {
         let index = OfficialIndex::parse(EMBEDDED).unwrap();
-        assert_eq!(index.repository, "Dom-in/RivoBot");
+        assert_eq!(index.repository, "Domin-Studio/RivoBot");
         assert!(index.get("americasm-expert").is_some());
         assert_eq!(&index, OfficialIndex::embedded());
     }
@@ -281,7 +281,7 @@ mod tests {
         assert_eq!(
             index.file_url(&index.skills[0], SKILL_FILE),
             format!(
-                "https://raw.githubusercontent.com/Dom-in/RivoBot/{}/marketplace/skills/tidy-notes/SKILL.md",
+                "https://raw.githubusercontent.com/Domin-Studio/RivoBot/{}/marketplace/skills/tidy-notes/SKILL.md",
                 "a".repeat(40)
             )
         );

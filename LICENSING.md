@@ -21,7 +21,7 @@ summary):
 
 A company that does not want to follow the AGPL terms, for example to build
 RivoBot into a closed product or service, can buy a separate licence.
-[Open an issue](https://github.com/Dom-in/RivoBot/issues/new) titled
+[Open an issue](https://github.com/Domin-Studio/RivoBot/issues/new) titled
 "Commercial licence". Issues are public, so please leave out anything
 confidential; a private way to talk will be arranged from there.
 

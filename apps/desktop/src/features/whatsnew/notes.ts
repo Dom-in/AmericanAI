@@ -17,5 +17,5 @@ export function highlightsFor(version: string): readonly string[] | null {
 
 /** The GitHub release page of one version. */
 export function releaseNotesUrl(version: string): string {
-  return `https://github.com/Dom-in/RivoBot/releases/tag/v${version}`;
+  return `https://github.com/Domin-Studio/RivoBot/releases/tag/v${version}`;
 }

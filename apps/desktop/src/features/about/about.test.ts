@@ -19,15 +19,15 @@ describe("Settings > About", () => {
     expect(html).toContain("Copyright © 2026 Dom-in");
     expect(html).toContain("GNU Affero General Public License, version 3 (AGPL-3.0-only)");
     expect(html).toContain("None, as far as the law allows.");
-    expect(html).toContain('href="https://github.com/Dom-in/RivoBot/tree/v9.8.7"');
-    expect(html).toContain('href="https://github.com/Dom-in/RivoBot/blob/main/LICENSING.md"');
+    expect(html).toContain('href="https://github.com/Domin-Studio/RivoBot/tree/v9.8.7"');
+    expect(html).toContain('href="https://github.com/Domin-Studio/RivoBot/blob/main/LICENSING.md"');
   });
 
   it("keeps the legal lines and the links while the version is not known", () => {
     const html = render(createElement(AboutPanel, { system: undefined }));
     expect(html).toContain("Copyright © 2026 Dom-in");
     expect(html).toContain("AGPL-3.0-only");
-    expect(html).toContain('href="https://github.com/Dom-in/RivoBot"');
+    expect(html).toContain('href="https://github.com/Domin-Studio/RivoBot"');
   });
 
   it("opens every web page outside the app", () => {
@@ -38,7 +38,7 @@ describe("Settings > About", () => {
   });
 
   it("does not point a development build at a tag that does not exist", () => {
-    expect(sourceUrl("9.8.7", true)).toBe("https://github.com/Dom-in/RivoBot");
+    expect(sourceUrl("9.8.7", true)).toBe("https://github.com/Domin-Studio/RivoBot");
     expect(logoRulesUrl("9.8.7", true)).toContain("/blob/main/");
   });
 

@@ -3,7 +3,7 @@
 While RivoBot runs, it can show what it is doing on your Discord profile,
 the way games do: "Playing RivoBot", with the RivoBot logo, a line or two
 about the work, how long it has been open and a **Try RivoBot** button
-that opens <https://github.com/Dom-in/RivoBot>.
+that opens <https://github.com/Domin-Studio/RivoBot>.
 
 Status: **in the app.** The desktop app starts the service when it opens. It is on by
 default, set to **Basic**, and can be turned off in **Settings**. The service is

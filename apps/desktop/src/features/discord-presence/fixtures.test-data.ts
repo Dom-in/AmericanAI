@@ -13,7 +13,7 @@ export const BASIC: Activity = {
   state: "3 employees working",
   timestamps: { start: START },
   assets: { large_image: "americanai_logo", large_text: "RivoBot", small_image: "working", small_text: "3 employees working" },
-  buttons: [{ label: "Try RivoBot", url: "https://github.com/Dom-in/RivoBot" }],
+  buttons: [{ label: "Try RivoBot", url: "https://github.com/Domin-Studio/RivoBot" }],
 };
 
 export const DETAILED: Activity = {

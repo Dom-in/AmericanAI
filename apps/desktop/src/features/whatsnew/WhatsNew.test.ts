@@ -33,7 +33,7 @@ describe("WhatsNewView", () => {
     expect(html).toContain('target="_blank"');
     expect(text(html)).toContain("Full release notes");
     expect(text(html)).toContain("Got it");
-    expect(releaseNotesUrl("0.1.2")).toBe("https://github.com/Dom-in/RivoBot/releases/tag/v0.1.2");
+    expect(releaseNotesUrl("0.1.2")).toBe("https://github.com/Domin-Studio/RivoBot/releases/tag/v0.1.2");
   });
 
   it("keeps the list short: 4 to 6 highlights per version", () => {

@@ -180,7 +180,7 @@ app commands (`update_status`, `update_check`, `update_download`,
 Behaviour:
 
 1. **Configured.** `tauri.conf.json` holds the public update key and the
-   endpoint `https://github.com/Dom-in/RivoBot/releases/latest/download/latest.json`
+   endpoint `https://github.com/Domin-Studio/RivoBot/releases/latest/download/latest.json`
    (set 2026-12-18, not committed yet). If the key or endpoint were empty,
    the app would show "Updates are not configured" and make no network
    request; a malformed key or a non-HTTPS endpoint also leaves updates off,
@@ -203,18 +203,21 @@ Behaviour:
 ### Where updates are served from
 
 The app needs an HTTPS URL it can read **without credentials**. The
-repository `Dom-in/RivoBot` is public (checked 2026-12-18), so the app uses
+repository `Domin-Studio/RivoBot` is public (checked 2026-12-18), so the app uses
 its own releases:
-`https://github.com/Dom-in/RivoBot/releases/latest/download/latest.json`.
+`https://github.com/Domin-Studio/RivoBot/releases/latest/download/latest.json`.
 `releases/latest` only resolves to **published** non-prerelease releases, so
 a draft is invisible to users until it is published: publishing is the
 rollout switch.
 
 Before 0.1.5 RivoBot's repository was `Dom-in/AmericanAI`, and installs of
 0.1.4 and older ask its address (`https://github.com/Dom-in/AmericanAI/releases/latest/download/latest.json`, now RivoBot's).
-GitHub forwards it to `Dom-in/RivoBot` (checked 2026-12-22, a 301 to the
-renamed repository), so they update without a change. That lasts only while no
-other repository takes the old name: never create a new `Dom-in/AmericanAI` (RivoBot's old name).
+The repository was renamed to `Dom-in/RivoBot` on 2026-12-22 and moved to the
+`Domin-Studio` organisation on 2026-12-23. GitHub forwards both old addresses to
+`Domin-Studio/RivoBot` (checked 2026-12-23: `Dom-in/AmericanAI/...` and
+`Dom-in/RivoBot/...` both serve the current `latest.json`), so they update
+without a change. That lasts only while no other repository takes an old name:
+never create a new `Dom-in/AmericanAI` or `Dom-in/RivoBot`.
 The update installer is now `RivoBot_<version>_x64-setup.exe`; its hook
 `apps/desktop/src-tauri/windows/installer-hooks.nsh` removes the old AmericanAI program after installing RivoBot
 (test: `tools/rebrand/test-installer-hooks.ps1`).

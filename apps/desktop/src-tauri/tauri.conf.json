@@ -91,7 +91,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDc2QTk3NzU3OUYzRUI2ODgKUldTSXRqNmZWM2VwZGxoM29JRUVjeDZ6c3Q5aVo3TkJNa2JhSGJWaEtSOExReWlIbU42L1lMcisK",
       "endpoints": [
-        "https://github.com/Dom-in/RivoBot/releases/latest/download/latest.json"
+        "https://github.com/Domin-Studio/RivoBot/releases/latest/download/latest.json"
       ],
       "requireSignedVersion": true,
       "windows": {

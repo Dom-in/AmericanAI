@@ -18,7 +18,7 @@ pub const SMALL_WORKING_KEY: &str = "working";
 /// Art asset key of the small "idle" badge.
 pub const SMALL_IDLE_KEY: &str = "idle";
 pub const BUTTON_LABEL: &str = "Try RivoBot";
-pub const BUTTON_URL: &str = "https://github.com/Dom-in/RivoBot";
+pub const BUTTON_URL: &str = "https://github.com/Domin-Studio/RivoBot";
 
 /// The activity sent with `SET_ACTIVITY`, in Discord's field names.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -1,5 +1,5 @@
 /** Addresses and facts of Settings > About. The wording of the licence itself is in LICENSE. */
-export const REPOSITORY = "https://github.com/Dom-in/RivoBot";
+export const REPOSITORY = "https://github.com/Domin-Studio/RivoBot";
 
 export const COPYRIGHT = "Copyright © 2026 Dom-in";
 export const LICENCE_NAME = "GNU Affero General Public License, version 3 (AGPL-3.0-only)";

@@ -77,7 +77,7 @@ function official(skill: string, over: Partial<MarketItem> = {}): MarketItem {
   return builtin(skill, {
     key: `official:${skill}`,
     package_id: `americanai.market.${skill}`,
-    origin: { kind: "official", url: `https://github.com/Dom-in/RivoBot/tree/abc/marketplace/skills/${skill}` },
+    origin: { kind: "official", url: `https://github.com/Domin-Studio/RivoBot/tree/abc/marketplace/skills/${skill}` },
     ...over,
   });
 }

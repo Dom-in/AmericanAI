@@ -25,7 +25,7 @@ was looked up in the npm or PyPI registry; the programs were not started.
 | `stripe` | Stripe | Stripe agent API key | https://docs.stripe.com/mcp |
 | `grafana` | Grafana | Runs here with uvx; Grafana address and Grafana service account token | https://github.com/grafana/mcp-grafana#readme |
 | `playwright` | Playwright browser | Runs here with npx; no key | https://github.com/microsoft/playwright-mcp#readme |
-| `telegram` | Telegram (phone link) | Built in | https://github.com/Dom-in/RivoBot/tree/main/crates/aai-ownerlink |
+| `telegram` | Telegram (phone link) | Built in | https://github.com/Domin-Studio/RivoBot/tree/main/crates/aai-ownerlink |
 | `discord-updates` | GitHub updates in Discord | Built in; webhook address of a channel | https://docs.discord.com/developers/resources/webhook |
 | `discord-bot` | Discord bot | Built in; a bot token from your own Discord app | https://docs.discord.com/developers/quick-start/getting-started |
 | `microsoft-learn` | Microsoft Learn docs | No key | https://github.com/MicrosoftDocs/mcp |

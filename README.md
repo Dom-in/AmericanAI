@@ -3,8 +3,8 @@
   <img alt="RivoBot" src="docs/assets/readme/banner-light.svg" width="100%">
 </picture>
 
-[![CI](https://github.com/Dom-in/RivoBot/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/Dom-in/RivoBot/actions/workflows/ci.yml)
-[![Latest release](https://img.shields.io/github/v/release/Dom-in/RivoBot)](https://github.com/Dom-in/RivoBot/releases/latest)
+[![CI](https://github.com/Domin-Studio/RivoBot/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/Domin-Studio/RivoBot/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/Domin-Studio/RivoBot)](https://github.com/Domin-Studio/RivoBot/releases/latest)
 
 # RivoBot
 
@@ -14,7 +14,7 @@ you what they did, and ask you before anything risky. They think with an AI that
 you connect: your own Claude or ChatGPT plan, a key from an AI service, or an AI
 that runs on your computer.
 
-![The chat screen: your employees on the left, the conversation with Nora on the right, with a question from her, her plan and a Stop button](https://raw.githubusercontent.com/Dom-in/RivoBot/screenshots/chat-avatars/after.png)
+![The chat screen: your employees on the left, the conversation with Nora on the right, with a question from her, her plan and a Stop button](https://raw.githubusercontent.com/Domin-Studio/RivoBot/screenshots/chat-avatars/after.png)
 
 *All pictures on this page show sample data, not real people or real work.*
 
@@ -22,7 +22,7 @@ that runs on your computer.
 > Updating from 0.1.4 installs RivoBot in place of AmericanAI and removes the
 > old program files, shortcuts and the entry in **Settings > Apps**. Your data
 > folder, saved keys and settings stay as they were. The repository moved to
-> [github.com/Dom-in/RivoBot](https://github.com/Dom-in/RivoBot); old links
+> [github.com/Domin-Studio/RivoBot](https://github.com/Domin-Studio/RivoBot); old links
 > are forwarded.
 
 This page describes **v0.1.5**. RivoBot is in early development, so expect
@@ -44,7 +44,7 @@ You need Windows 10 or 11 (64-bit). You need no code, no GitHub account and no
 RivoBot account.
 
 **1. Install.** Open the
-[latest release](https://github.com/Dom-in/RivoBot/releases/latest) and
+[latest release](https://github.com/Domin-Studio/RivoBot/releases/latest) and
 download `RivoBot_<version>_x64-setup.exe`, for example
 `RivoBot_0.1.5_x64-setup.exe`. Run it. It installs for your Windows user only
 and needs no administrator rights. The installer is **not code-signed**, so
@@ -54,7 +54,7 @@ you check the file first.
 
 **2. Connect an AI.** The app asks you to pick one way. You can add more later.
 
-![The first step of the guided start: "Connect an AI", with cards for your Claude account, your ChatGPT plan and an API key](https://raw.githubusercontent.com/Dom-in/RivoBot/screenshots/newcomer-walk/after-welcomesmall-light.png)
+![The first step of the guided start: "Connect an AI", with cards for your Claude account, your ChatGPT plan and an API key](https://raw.githubusercontent.com/Domin-Studio/RivoBot/screenshots/newcomer-walk/after-welcomesmall-light.png)
 
 | Way | What happens | What it costs |
 |---|---|---|
@@ -173,7 +173,7 @@ Swedish, German, Spanish, French, Ukrainian and Portuguese (Brazil).
 
 ### Use your voice
 
-![The chat with Felix while a voice message is being recorded, with a Done button](https://raw.githubusercontent.com/Dom-in/RivoBot/screenshots/voice-messages/rec-emp-dark.png)
+![The chat with Felix while a voice message is being recorded, with a Done button](https://raw.githubusercontent.com/Domin-Studio/RivoBot/screenshots/voice-messages/rec-emp-dark.png)
 
 - **Talk instead of typing.** Hold the microphone in the message box, or
   Ctrl+Space, speak, and let go.
@@ -292,7 +292,7 @@ setting. More:
 
 ### Add people, skills and apps
 
-![The Marketplace with ready-made agents such as Researcher, QA Tester and Technical Writer, each with an Add to company button](https://raw.githubusercontent.com/Dom-in/RivoBot/screenshots/market-calm/calm-agents-dark.png)
+![The Marketplace with ready-made agents such as Researcher, QA Tester and Technical Writer, each with an Add to company button](https://raw.githubusercontent.com/Domin-Studio/RivoBot/screenshots/market-calm/calm-agents-dark.png)
 
 The Marketplace has one search and three tabs.
 
@@ -593,7 +593,7 @@ You need Windows, [Rust](https://rustup.rs) (the version in
 Build Tools, Node.js, pnpm, WebView2 and git. You need no API key.
 
 ```powershell
-git clone https://github.com/Dom-in/RivoBot.git
+git clone https://github.com/Domin-Studio/RivoBot.git
 cd RivoBot\apps\desktop
 pnpm install
 pnpm tauri dev      # run the app
@@ -638,5 +638,5 @@ front end. Start with [ARCHITECTURE.md](ARCHITECTURE.md),
   to the first pull request
 - [Roadmap](ROADMAP.md): what is there now and what is wished for later
 - [Marketplace apps and where each entry comes from](docs/integrations/APPS.md)
-- [Report a problem or ask for something](https://github.com/Dom-in/RivoBot/issues),
+- [Report a problem or ask for something](https://github.com/Domin-Studio/RivoBot/issues),
   or use **Settings > About > Report a problem** in the app

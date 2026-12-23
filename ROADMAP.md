@@ -35,4 +35,4 @@ Not all of this was tried with real accounts and devices. The README says
 - Writing to employees from Telegram.
 - More of each AI app's own steps visible and controlled, such as Claude Code changing files.
 
-Missing something? [Tell us](https://github.com/Dom-in/RivoBot/issues).
+Missing something? [Tell us](https://github.com/Domin-Studio/RivoBot/issues).
