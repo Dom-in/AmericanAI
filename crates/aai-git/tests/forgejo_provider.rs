@@ -36,6 +36,10 @@ struct World {
     merge_refused: bool,
     merged: bool,
     protection_readable: bool,
+    /// The pull request list spans two pages; `aai/fix` is on the second.
+    pulls_paged: bool,
+    /// A server without Actions: `/actions/runs` is not a route.
+    no_actions: bool,
 }
 
 #[derive(Clone, Default)]
@@ -168,6 +172,18 @@ fn answer(
         ("POST", "/repos/acme/widgets/pulls") => {
             (StatusCode::CREATED, pull(12, "aai/fix", false), None)
         }
+        ("GET", "/repos/acme/widgets/pulls") if world.pulls_paged && !query.contains("page=2") => (
+            ok,
+            json!([pull(13, "other", false), pull(11, "older", false)]),
+            Some(format!(
+                "<{base}/api/v1/repos/acme/widgets/pulls?limit=50&page=2&sort=recentupdate&state=open>; rel=\"next\", <{base}/api/v1/repos/acme/widgets/pulls?limit=50&page=2&sort=recentupdate&state=open>; rel=\"last\""
+            )),
+        ),
+        ("GET", "/repos/acme/widgets/pulls") if world.pulls_paged => (
+            ok,
+            json!([pull(10, "elsewhere", false), pull(12, "aai/fix", false)]),
+            None,
+        ),
         ("GET", "/repos/acme/widgets/pulls") => (
             ok,
             json!([pull(12, "aai/fix", false), pull(13, "other", false)]),
@@ -230,6 +246,11 @@ fn answer(
         ("GET", "/repos/acme/widgets/branch_protections/main") => (
             StatusCode::FORBIDDEN,
             json!({"message": "Must be an admin", "url": ""}),
+            None,
+        ),
+        ("GET", "/repos/acme/widgets/actions/runs") if world.no_actions => (
+            StatusCode::NOT_FOUND,
+            json!({"message": "404 page not found", "url": ""}),
             None,
         ),
         ("GET", "/repos/acme/widgets/actions/runs") => (
@@ -440,7 +461,70 @@ async fn a_pull_request_is_opened_with_labels_reviewers_and_draft_marker() {
         .await
         .unwrap();
     assert_eq!(found.items.len(), 1);
-    assert!(fake.last("/pulls").query.contains("head=aai%2Ffix"));
+    // Only parameters of Forgejo's published `repoListPullRequests`.
+    let asked = fake.last("/pulls").query;
+    assert!(
+        !asked.contains("head=") && !asked.contains("base="),
+        "{asked}"
+    );
+    assert!(asked.contains("state=open"), "{asked}");
+}
+
+#[tokio::test]
+async fn a_pull_request_on_a_later_page_is_found_by_its_branch() {
+    let (fake, p) = setup().await;
+    fake.0.lock().unwrap().pulls_paged = true;
+    let found = p
+        .list_pull_requests(
+            &widgets(),
+            &PullQuery {
+                head: Some("acme:aai/fix".into()),
+                ..PullQuery::default()
+            },
+        )
+        .await
+        .unwrap();
+    let numbers: Vec<u64> = found.items.iter().map(|pr| pr.number).collect();
+    assert_eq!(numbers, [12]);
+    assert!(found.next.is_none(), "every page was read");
+    let pages: Vec<String> = fake
+        .0
+        .lock()
+        .unwrap()
+        .seen
+        .iter()
+        .filter(|s| s.path.ends_with("/pulls"))
+        .map(|s| s.query.clone())
+        .collect();
+    assert_eq!(pages.len(), 2, "{pages:?}");
+    assert!(pages[1].contains("page=2"), "{pages:?}");
+
+    // Without a branch, one page is one page: the caller pages on.
+    let first = p
+        .list_pull_requests(&widgets(), &PullQuery::default())
+        .await
+        .unwrap();
+    assert_eq!(first.items.len(), 2);
+    assert!(first.next.is_some());
+}
+
+#[tokio::test]
+async fn a_server_without_actions_leaves_that_right_unknown() {
+    let (fake, p) = setup().await;
+    fake.0.lock().unwrap().no_actions = true;
+    assert_eq!(
+        p.probe_right(&widgets(), TokenRight::Actions)
+            .await
+            .unwrap(),
+        RightState::Unknown
+    );
+    // The other rights are still established.
+    assert_eq!(
+        p.probe_right(&widgets(), TokenRight::Contents)
+            .await
+            .unwrap(),
+        RightState::Granted
+    );
 }
 
 #[tokio::test]

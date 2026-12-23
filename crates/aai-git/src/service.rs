@@ -276,9 +276,24 @@ impl GitService {
     /// Replace an account's token after verifying the new one. Until it is
     /// verified, everything keeps using the old one. A token of a different
     /// login is refused: the connected repositories belong to this one.
-    pub async fn rotate_token(&self, id: GitAccountId, token: &str) -> GitResult<GitAccount> {
+    ///
+    /// `provider` is the provider the token was entered for. A token for an
+    /// account of another provider is refused before anything is sent: a
+    /// GitHub token must never reach a Forgejo server, nor the reverse.
+    pub async fn rotate_token(
+        &self,
+        id: GitAccountId,
+        provider: ProviderKind,
+        token: &str,
+    ) -> GitResult<GitAccount> {
         let token = token.trim();
         let account = self.require_account(id).await?;
+        if account.provider != provider {
+            return Err(GitError::ProviderMismatch {
+                account: account.provider,
+                requested: provider,
+            });
+        }
         let user = self
             .providers
             .provider_with(&account, token)?

@@ -423,3 +423,46 @@ fn token_shapes() {
         assert!(!looks_like_forgejo_token(bad), "{bad}");
     }
 }
+
+/// Defence in depth (S241): the form names the provider, the account to
+/// replace names its own. When they differ the token is refused before it
+/// is sent anywhere, so a GitHub token never reaches a Forgejo server and a
+/// Forgejo token never reaches GitHub.
+#[tokio::test]
+async fn a_token_never_replaces_an_account_of_another_provider() {
+    let w = World::new().await;
+    let forgejo = w.connected(GOOD).await;
+    let before = w.requests();
+
+    // A GitHub token offered for the Forgejo account.
+    let err = w
+        .core
+        .connect_github(&w.owner, GITHUB_TOKEN, Some(forgejo.id))
+        .await
+        .unwrap_err();
+    assert_eq!(err.code(), "invalid");
+    assert!(err.to_string().contains("provider_mismatch"), "{err}");
+    assert!(!err.to_string().contains(GITHUB_TOKEN));
+    assert_eq!(w.requests(), before, "the Forgejo server saw nothing");
+    assert_eq!(w.stored(forgejo.id).as_deref(), Some(GOOD));
+
+    // A Forgejo token offered for a GitHub account. Its address is the
+    // stand-in, so a token sent to it would be seen.
+    let github = w.connected(NEWER).await;
+    aai_storage::sqlx::query("UPDATE git_accounts SET provider = 'github' WHERE id = ?")
+        .bind(github.id.to_string())
+        .execute(w.core.db.pool())
+        .await
+        .unwrap();
+    let before = w.requests();
+    let err = w
+        .core
+        .connect_forgejo(&w.owner, None, GOOD, Some(github.id))
+        .await
+        .unwrap_err();
+    assert_eq!(err.code(), "invalid");
+    assert!(err.to_string().contains("provider_mismatch"), "{err}");
+    assert_eq!(w.requests(), before, "nothing was sent anywhere");
+    assert_eq!(w.stored(github.id).as_deref(), Some(NEWER));
+    assert!(!w.audit().await.contains(GOOD));
+}

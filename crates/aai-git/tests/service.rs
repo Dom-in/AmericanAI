@@ -290,9 +290,33 @@ async fn a_rejected_token_leaves_nothing_behind() {
     // Rotating to a bad token keeps the working one.
     let account = f.account().await;
     assert!(matches!(
-        f.service.rotate_token(account.id, bad).await,
+        f.service
+            .rotate_token(account.id, ProviderKind::GitHub, bad)
+            .await,
         Err(GitError::Auth(_))
     ));
+    assert_eq!(
+        f.tokens.get(&account.token_ref()).unwrap().as_deref(),
+        Some(TOKEN)
+    );
+
+    // A token entered for another provider is refused before it is sent.
+    let err = f
+        .service
+        .rotate_token(account.id, ProviderKind::Forgejo, "0123456789abcdef")
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(
+            err,
+            GitError::ProviderMismatch {
+                account: ProviderKind::GitHub,
+                requested: ProviderKind::Forgejo
+            }
+        ),
+        "{err:?}"
+    );
+    assert_eq!(err.kind(), "provider_mismatch");
     assert_eq!(
         f.tokens.get(&account.token_ref()).unwrap().as_deref(),
         Some(TOKEN)
